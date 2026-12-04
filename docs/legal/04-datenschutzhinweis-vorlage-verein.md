@@ -30,7 +30,7 @@ Die Daten liegen in der Schweiz. Wir geben sie nicht für Werbung weiter.
 
 ## Wie lange
 
-Anwesenheiten und J+S-Daten bewahren wir auf, solange es J+S verlangt [Frist durch Verein/Anwalt bestätigen], danach löschen wir sie. Daten von Personen, die den Verein verlassen, löschen wir spätestens [Frist] nach dem Austritt.
+Anwesenheiten und J+S-Daten bewahren wir auf, solange es J+S verlangt [Frist durch den Verein festlegen], danach löschen wir sie. Daten von Personen, die den Verein verlassen, löschen wir spätestens [Frist] nach dem Austritt.
 
 ## Ihre Rechte
 
