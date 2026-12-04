@@ -44,7 +44,7 @@ Status: proposed · Date: 2026-12-04 · Deciders: the maintainers (approve migra
 
 7. **Golden proof that v1 did not change.** Pull request 1 records v1 answers on the seeded fixture club as golden JSON; every later pull request of the move leaves them equal, and existing route tests keep their expected values (imports excepted).
     - The test never reads today's date: requests use fixed dates (`/plan` and `/calendar` with `from=2026-09-14&to=2026-10-31`, `/attendance?date=2026-09-14`; the test first asserts the fixture has sessions there).
-    - Normalised in the test: ids (each UUID replaced by its first-seen index; the seed stays random), `createdAt`, `lastOpened` and `usernameLoginUntil` (the seed sets it to today plus 42 days). Excluded: the plan preview `token` (a hash over the stored codes).
+    - Normalised in the test: ids (each UUID replaced by its first-seen index; the seed stays random), `createdAt`, `lastOpened`, `recordedAt`, `at` and `lastLoginAt` (server-clock timestamps) and `usernameLoginUntil` (the seed sets it to today plus 42 days). Excluded: the plan preview `token` (a hash over the stored codes).
     - Reads: `GET /me` and login per role, `/people`, `/gymnasts`, `/groups`, `/trainings`, `/halls`, `/disciplines`, `/plan`, `/coach-slots`, `/calendar`, `/attendance`, `/elements`, `/element-lists`, the J+S and NDS exports and the club export.
     - Writes: person create and patch with `gymnast`, attendance `PUT`, calendar create, group-session `PATCH` with disciplines, each followed by the reads it changes; v1-spelled codes round-trip, `SSB` included.
     - Fixture additions, made by the golden test itself (not in `seed.ts`): a gymnast without a group and a hall with an `SSB` resource.

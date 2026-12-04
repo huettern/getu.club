@@ -1,0 +1,84 @@
+{
+  "days": [
+    {
+      "date": "2026-09-14",
+      "planned": 7,
+      "open": 7,
+      "recorded": 0,
+      "openMine": 1,
+      "plannedMine": 1
+    },
+    {
+      "date": "2026-09-18",
+      "planned": 8,
+      "open": 8,
+      "recorded": 0,
+      "openMine": 0,
+      "plannedMine": 0
+    },
+    {
+      "date": "2026-09-21",
+      "planned": 7,
+      "open": 7,
+      "recorded": 0,
+      "openMine": 1,
+      "plannedMine": 1
+    },
+    {
+      "date": "2026-09-25",
+      "planned": 8,
+      "open": 8,
+      "recorded": 0,
+      "openMine": 0,
+      "plannedMine": 0
+    },
+    {
+      "date": "2026-10-12",
+      "planned": 7,
+      "open": 7,
+      "recorded": 0,
+      "openMine": 1,
+      "plannedMine": 1
+    },
+    {
+      "date": "2026-10-16",
+      "planned": 8,
+      "open": 8,
+      "recorded": 0,
+      "openMine": 0,
+      "plannedMine": 0
+    },
+    {
+      "date": "2026-10-19",
+      "planned": 7,
+      "open": 7,
+      "recorded": 0,
+      "openMine": 1,
+      "plannedMine": 1
+    },
+    {
+      "date": "2026-10-23",
+      "planned": 8,
+      "open": 8,
+      "recorded": 0,
+      "openMine": 0,
+      "plannedMine": 0
+    },
+    {
+      "date": "2026-10-26",
+      "planned": 7,
+      "open": 7,
+      "recorded": 0,
+      "openMine": 1,
+      "plannedMine": 1
+    },
+    {
+      "date": "2026-10-30",
+      "planned": 8,
+      "open": 8,
+      "recorded": 0,
+      "openMine": 0,
+      "plannedMine": 0
+    }
+  ]
+}

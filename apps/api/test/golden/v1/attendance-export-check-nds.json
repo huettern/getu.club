@@ -1,0 +1,15 @@
+{
+  "rows": 0,
+  "warnings": [
+    {
+      "personId": "<id 0>",
+      "name": "Golden Ohne Gruppe",
+      "issue": "missing"
+    },
+    {
+      "personId": "<id 1>",
+      "name": "Joel",
+      "issue": "missing"
+    }
+  ]
+}

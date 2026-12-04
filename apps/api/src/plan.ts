@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { HttpError } from "./errors.js";
+import { packets, type PacketId } from "./packets.js";
 
 // Pure schedule generation: rules + existing rows + range in, a diff out. No database, no clock (today is a parameter).
 
@@ -7,7 +8,7 @@ export type HallRef = { id: string; name: string };
 export type Resources = Record<string, Record<string, number>>; // hall id -> discipline code -> apparatus count; a missing code counts as 0
 
 export type Rules = {
-  trainings: { id: string; name: string; color: string; pos: number; archived: boolean }[];
+  trainings: { id: string; name: string; color: string; pos: number; archived: boolean; packet?: PacketId }[]; // packet defaults to "getu", the only one v1 writes
   times: { id: string; trainingId: string; weekday: number; start: string; end: string; hall: HallRef }[];
   groups: { id: string; trainingId: string; name: string; coachesNeeded: number; rotation: string[]; perSession: number; pos: number; archived: boolean }[];
   regular: { groupId: string; timeId: string; personId: string }[];
@@ -42,42 +43,21 @@ export type Summary = { create: number; update: number; unchanged: number; remov
 export type Skipped = { date: string; training: string | null; label: string };
 export type Diff = { items: Item[]; skipped: Skipped[]; summary: Summary; clashes: Clash[]; ops: Op[]; token: string };
 
-export type ClashInput = { date: string; hall: HallRef; start: string; end: string; training: string; group: string; disciplines: string[]; planned: boolean };
+export type ClashInput = { packet?: PacketId; date: string; hall: HallRef; start: string; end: string; training: string; group: string; disciplines: string[]; planned: boolean };
 export type Clash = { date: string; hall: HallRef; discipline: string; from: string; to: string; capacity: number; groups: { training: string; group: string }[] };
 
-const mins = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
-const hhmm = (m: number) => `${String(Math.floor(Math.round(m) / 60)).padStart(2, "0")}:${String(Math.round(m) % 60).padStart(2, "0")}`;
-const fix = (m: number) => Math.round(m * 1e6) / 1e6; // block borders are fractions of minutes; equal borders must compare equal
-
-/** Disciplines are ordered blocks of equal length. Per date, hall and discipline: every maximal time span in which more planned group sessions are on the discipline than the hall has of it. Touching ends do not overlap. */
+/** Clashes among planned group sessions. Each packet checks only its own trainings' group sessions (ADR 0013 decision 3). */
 export function findClashes(items: ClashInput[], resources: Resources): Clash[] {
-  const out: Clash[] = [];
-  const planned = items.filter((g) => g.planned);
-  for (const key of new Set(planned.map((g) => `${g.date}|${g.hall.id}`))) {
-    const mine = planned.filter((g) => `${g.date}|${g.hall.id}` === key);
-    const blocks = mine.flatMap((g) => {
-      const a = mins(g.start), d = (mins(g.end) - a) / (g.disciplines.length || 1);
-      return g.disciplines.map((discipline, k) => ({ discipline, from: fix(a + k * d), to: fix(a + (k + 1) * d), who: { training: g.training, group: g.group } }));
-    });
-    for (const discipline of new Set(blocks.map((b) => b.discipline))) {
-      const bs = blocks.filter((b) => b.discipline === discipline);
-      const capacity = resources[mine[0].hall.id]?.[discipline] ?? 0;
-      const cuts = [...new Set(bs.flatMap((b) => [b.from, b.to]))].sort((a, b) => a - b);
-      let span: { from: number; to: number; groups: { training: string; group: string }[] } | null = null;
-      for (let i = 0; i < cuts.length - 1; i++) {
-        const active = bs.filter((b) => b.from <= cuts[i] && b.to >= cuts[i + 1]);
-        if (active.length <= capacity) { span = null; continue; }
-        if (!span) {
-          span = { from: cuts[i], to: cuts[i + 1], groups: [] };
-          out.push({ date: mine[0].date, hall: mine[0].hall, discipline, from: "", to: "", capacity, groups: span.groups });
-        }
-        span.to = cuts[i + 1];
-        for (const b of active) if (!span.groups.some((g) => g.training === b.who.training && g.group === b.who.group)) span.groups.push(b.who);
-        Object.assign(out[out.length - 1], { from: hhmm(span.from), to: hhmm(span.to) });
-      }
-    }
-  }
-  return out.sort((a, b) => a.date.localeCompare(b.date) || a.from.localeCompare(b.from) || a.discipline.localeCompare(b.discipline));
+  const who = new Map<string, { training: string; group: string }>(); // one object per training and group, so a packet lists each once
+  const intern = (i: ClashInput) => {
+    const key = `${i.training}\0${i.group}`;
+    if (!who.has(key)) who.set(key, { training: i.training, group: i.group });
+    return who.get(key)!;
+  };
+  const halls = new Map(items.map((i) => [i.hall.id, i.hall]));
+  return [...new Set(items.map((i) => i.packet ?? "getu"))].flatMap((id) =>
+    packets[id].clashes(items.filter((i) => (i.packet ?? "getu") === id).map((i) => ({ date: i.date, facility: i.hall.id, start: i.start, end: i.end, resources: i.disciplines, planned: i.planned, who: intern(i) })), resources)
+      .map((c) => ({ date: c.date, hall: halls.get(c.facility)!, discipline: c.resource, from: c.from, to: c.to, capacity: c.capacity, groups: c.who })));
 }
 
 /** ISO weekday of a YYYY-MM-DD date, 1 = Monday. */
@@ -85,13 +65,6 @@ export const isoWeekday = (d: string) => ((new Date(d + "T00:00:00Z").getUTCDay(
 export const addDays = (d: string, n: number) => new Date(Date.parse(d + "T00:00:00Z") + n * 86400_000).toISOString().slice(0, 10);
 
 const sameSlots = (a: (string | null)[], b: (string | null)[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
-
-/** The next `perSession` entries of the ring after the last discipline held; start at the first entry when there is none. */
-export function nextDisciplines(rotation: string[], perSession: number, last: string[] | undefined): string[] {
-  if (!rotation.length || !perSession) return [];
-  const prev = last?.length ? rotation.indexOf(last[last.length - 1]) : -1;
-  return Array.from({ length: perSession }, (_, k) => rotation[(prev + 1 + k) % rotation.length]);
-}
 
 export function computeDiff(rules: Rules, existing: Existing, range: { from: string; to: string; mode?: Mode }, today: string): Diff {
   const { from, to } = range;
@@ -154,7 +127,7 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
           slots = eg.slots.map((s) => s.personId);
           action = mode === "rebuild" && (eg.edited || ex!.edited || holds(eg)) ? "kept" : "unchanged";
         } else {
-          disciplines = nextDisciplines(g.rotation, g.perSession, last.get(g.id));
+          disciplines = packets[tr.packet ?? "getu"].next({ rotation: g.rotation, perSession: g.perSession }, last.get(g.id));
           const exp = expectedSlots(g, t.id, date, keptSlots.map((s) => s.personId));
           slots = [...keptSlots.map((s) => s.personId), ...exp];
           action = "create";
@@ -174,7 +147,7 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
         const planned = eff.planned && (eg?.status ?? "planned") === "planned";
         if (disciplines.length && planned) last.set(g.id, disciplines); // cancelled rows do not advance the rotation
         rows.push({ group: g.name, action, before, disciplines, coaches: slots.map(person) });
-        finals.push({ date, ...eff, planned, training: tr.name, group: g.name, disciplines });
+        finals.push({ packet: tr.packet, date, ...eff, planned, training: tr.name, group: g.name, disciplines });
       }
 
       if (!ex) {
@@ -215,7 +188,7 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
 
   const removed = new Set(ops.flatMap((o) => (o.op === "removeSession" ? [o.id] : [])));
   for (const x of existing.sessions.filter((x) => !seen.has(x.id) && !removed.has(x.id)))
-    for (const g of x.groups) finals.push({ date: x.date, hall: x.hall, start: x.start, end: x.end, planned: x.status === "planned" && g.status === "planned", training: training.get(x.trainingId)?.name ?? "", group: rules.groups.find((r) => r.id === g.groupId)?.name ?? "", disciplines: g.disciplines });
+    for (const g of x.groups) finals.push({ packet: training.get(x.trainingId)?.packet, date: x.date, hall: x.hall, start: x.start, end: x.end, planned: x.status === "planned" && g.status === "planned", training: training.get(x.trainingId)?.name ?? "", group: rules.groups.find((r) => r.id === g.groupId)?.name ?? "", disciplines: g.disciplines });
   const clashes = [...new Set(finals.map((f) => f.date))].sort().flatMap((d) => findClashes(finals.filter((f) => f.date === d), rules.resources));
 
   items.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)); // stable: ties keep training order
