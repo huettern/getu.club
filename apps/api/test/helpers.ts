@@ -126,8 +126,8 @@ export const ymd = (offsetDays: number) => {
 export async function makeTraining(db: pg.Pool, date: string, start: string, people: (string | null)[], end = "23:59") {
   const t = (await db.query("INSERT INTO training (name, pos) VALUES ($1, 0) RETURNING id", [`T${randomUUID()}`])).rows[0].id;
   const g = (await db.query("INSERT INTO training_group (training_id, name, level, coaches_needed, pos) VALUES ($1, $2, 'x', 1, 0) RETURNING id", [t, `G${randomUUID()}`])).rows[0].id;
-  const h = (await db.query("INSERT INTO hall (name) VALUES ('H') ON CONFLICT (club_id, name) DO UPDATE SET name = 'H' RETURNING id")).rows[0].id;
-  const x = (await db.query("INSERT INTO session (training_id, date, start_time, end_time, hall_id) VALUES ($1, $2, $3, $4, $5) RETURNING id", [t, date, start, end, h])).rows[0].id;
+  const h = (await db.query("INSERT INTO facility (name) VALUES ('H') ON CONFLICT (club_id, name) DO UPDATE SET name = 'H' RETURNING id")).rows[0].id;
+  const x = (await db.query("INSERT INTO session (training_id, date, start_time, end_time, facility_id) VALUES ($1, $2, $3, $4, $5) RETURNING id", [t, date, start, end, h])).rows[0].id;
   const gs = (await db.query("INSERT INTO group_session (session_id, group_id) VALUES ($1, $2) RETURNING id", [x, g])).rows[0].id;
   const slots: string[] = [];
   for (const name of people) {

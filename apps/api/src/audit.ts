@@ -18,7 +18,7 @@ export const clubActor = (name: string) => (name.startsWith("Plattform") ? name 
 /** 2026-11-13 to 13.11.2026 */
 export const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
 
-/** Name of a row in a table that has one (training, hall, training_group, person). */
+/** Name of a row in a table that has one (training, facility, training_group, person). */
 export const nameOf = async (c: Q, table: string, id: string) => (await c.query(`SELECT name FROM ${table} WHERE id = $1`, [id])).rows[0]?.name ?? "?";
 
 /** "«Training» 13.11.2026" for a session, "«Training» · Gruppe · 13.11.2026" for a group session. */

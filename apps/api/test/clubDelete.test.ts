@@ -11,7 +11,7 @@ describe("deleteClub", () => {
   it("removes every row of the club, keeps the other club, the accounts and the audit history", async () => {
     const b = (await createClub(s.db, { slug: "b-club", name: "B Club", adminEmail: "bea@example.test", adminName: "Bea" }, "http://x", "Plattform (CLI)")).club.id;
     await withClub(s.db, b, async (c) => {
-      await c.query("INSERT INTO hall (name) VALUES ('Halle B')");
+      await c.query("INSERT INTO facility (name) VALUES ('Halle B')");
       const t = (await c.query("INSERT INTO training (name, pos) VALUES ('T', 0) RETURNING id")).rows[0].id;
       const g = (await c.query("INSERT INTO training_group (name, level, coaches_needed, training_id, pos) VALUES ('G', 'x', 1, $1, 0) RETURNING id", [t])).rows[0].id;
       await c.query("INSERT INTO person (name, roles, section, gymnast_group_id) VALUES ('Turner', '{gymnast}', 'Tu', $1)", [g]);
@@ -23,7 +23,7 @@ describe("deleteClub", () => {
     const aBefore = (await clubRowCounts(s.db, a))!.counts;
     const accounts = (await s.db.query("SELECT count(*)::int AS n FROM account")).rows[0].n;
     const bInfo = (await clubRowCounts(s.db, "b-club"))!;
-    expect(bInfo.counts.hall).toBe(1);
+    expect(bInfo.counts.facility).toBe(1);
     expect(bInfo.counts.person).toBe(2);
 
     await deleteClub(s.db, "b-club", "Plattform (CLI)");
