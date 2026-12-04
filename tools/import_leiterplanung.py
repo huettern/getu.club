@@ -132,8 +132,6 @@ def parse_xlsx(path):
             trainings.append({"date": d, "group": key, "disciplines": disc, "coaches": coaches.get(key, [])})
 
     return {
-        "disciplines": [{"code": "Ba", "name": "Barren"}, {"code": "Re", "name": "Reck"}, {"code": "Bo", "name": "Boden"},
-                        {"code": "SSB", "name": "Schulstufenbarren"}, {"code": "SR", "name": "Schaukelringe"}, {"code": "Sp", "name": "Sprung"}],
         "groups": groups, "people": people, "trainings": trainings, "absences": absences, "dayNotes": day_notes,
     }
 
