@@ -1,0 +1,11 @@
+{
+  "id": "<id 0>",
+  "name": "Golden Neu",
+  "roles": [
+    "gymnast"
+  ],
+  "groupId": "<id 1>",
+  "archived": false,
+  "jsNumber": null,
+  "hasLogin": false
+}

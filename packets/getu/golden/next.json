@@ -1,0 +1,102 @@
+[
+  {
+    "input": {
+      "settings": {
+        "rotation": [
+          "Ba",
+          "Re",
+          "Bo",
+          "SR",
+          "Sp"
+        ],
+        "perSession": 3
+      },
+      "last": [
+        "Bo",
+        "SR",
+        "Sp"
+      ]
+    },
+    "output": [
+      "Ba",
+      "Re",
+      "Bo"
+    ]
+  },
+  {
+    "input": {
+      "settings": {
+        "rotation": [
+          "Ba",
+          "Re",
+          "Bo",
+          "SR",
+          "Sp"
+        ],
+        "perSession": 3
+      }
+    },
+    "output": [
+      "Ba",
+      "Re",
+      "Bo"
+    ]
+  },
+  {
+    "input": {
+      "settings": {
+        "rotation": [
+          "Ba",
+          "Re",
+          "Bo",
+          "SR",
+          "Sp"
+        ],
+        "perSession": 3
+      },
+      "last": [
+        "Ba",
+        "Re",
+        "Bo"
+      ]
+    },
+    "output": [
+      "SR",
+      "Sp",
+      "Ba"
+    ]
+  },
+  {
+    "input": {
+      "settings": {
+        "rotation": [],
+        "perSession": 0
+      },
+      "last": [
+        "Ba"
+      ]
+    },
+    "output": []
+  },
+  {
+    "input": {
+      "settings": {
+        "rotation": [
+          "Ba",
+          "Re",
+          "Bo",
+          "SR",
+          "Sp"
+        ],
+        "perSession": 0
+      }
+    },
+    "output": []
+  },
+  {
+    "input": {
+      "settings": null
+    },
+    "output": []
+  }
+]

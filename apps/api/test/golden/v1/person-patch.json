@@ -1,0 +1,18 @@
+{
+  "id": "<id 0>",
+  "name": "Golden Hilfsleiter",
+  "roles": [
+    "coach",
+    "head_coach"
+  ],
+  "section": "Tu",
+  "hasLogin": false,
+  "gymnastGroupId": null,
+  "jsNumber": null,
+  "coachFunction": "hilfsleiter",
+  "email": null,
+  "emailState": "missing",
+  "loginState": "none",
+  "inviteExpiresAt": null,
+  "lastLoginAt": "<time>"
+}

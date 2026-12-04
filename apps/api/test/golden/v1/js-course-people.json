@@ -1,0 +1,98 @@
+[
+  {
+    "personId": "<id 0>",
+    "name": "Golden Ohne Gruppe",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 1>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 2>",
+    "name": "Joel",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 1>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 3>",
+    "name": "Luca",
+    "inCourseAs": "leiter",
+    "groups": [
+      {
+        "id": "<id 1>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 4>",
+    "name": "Patrick",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 1>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 5>",
+    "name": "Rafael",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 1>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 6>",
+    "name": "Reto",
+    "inCourseAs": "leiter",
+    "groups": [
+      {
+        "id": "<id 1>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 7>",
+    "name": "Silas",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 1>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 8>",
+    "name": "Tobias",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 1>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  }
+]

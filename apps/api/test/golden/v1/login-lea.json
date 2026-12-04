@@ -1,0 +1,29 @@
+{
+  "id": "<id 0>",
+  "name": "Lea",
+  "username": "lea",
+  "email": "lea@getu.test",
+  "emailVerified": true,
+  "usernameLoginUntil": "<time>",
+  "roles": [
+    "coach",
+    "head_coach",
+    "club_admin",
+    "js_coach"
+  ],
+  "section": "Tu",
+  "platformAdmin": true,
+  "club": {
+    "id": "<id 1>",
+    "slug": "tv-musterdorf",
+    "name": "TV Musterdorf",
+    "hasLogo": false,
+    "features": [
+      "trainingsplan",
+      "attendance",
+      "elements",
+      "lists"
+    ],
+    "status": "active"
+  }
+}

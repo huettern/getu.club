@@ -1,0 +1,395 @@
+[
+  {
+    "slot": {
+      "id": "<id 0>",
+      "groupSessionId": "<id 1>",
+      "origin": "regular",
+      "until": null,
+      "person": {
+        "id": "<id 2>",
+        "name": "Marco"
+      }
+    },
+    "session": {
+      "id": "<id 3>",
+      "date": "2026-09-14",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 4>",
+        "name": "Turnhalle"
+      },
+      "status": "planned",
+      "training": {
+        "id": "<id 5>",
+        "name": "Turner Jugend",
+        "color": "petrol"
+      }
+    },
+    "groupSession": {
+      "id": "<id 1>",
+      "disciplines": [],
+      "status": "planned",
+      "group": {
+        "id": "<id 6>",
+        "name": "Tu 1",
+        "level": "Rookies - K1"
+      },
+      "slots": [
+        {
+          "id": "<id 0>",
+          "groupSessionId": "<id 1>",
+          "origin": "regular",
+          "until": null,
+          "person": {
+            "id": "<id 2>",
+            "name": "Marco"
+          }
+        },
+        {
+          "id": "<id 7>",
+          "groupSessionId": "<id 1>",
+          "origin": "regular",
+          "until": null,
+          "person": {
+            "id": "<id 8>",
+            "name": "Ueli"
+          }
+        }
+      ]
+    },
+    "myConflict": null
+  },
+  {
+    "slot": {
+      "id": "<id 9>",
+      "groupSessionId": "<id 10>",
+      "origin": "regular",
+      "until": null,
+      "person": {
+        "id": "<id 2>",
+        "name": "Marco"
+      }
+    },
+    "session": {
+      "id": "<id 11>",
+      "date": "2026-09-18",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 4>",
+        "name": "Turnhalle"
+      },
+      "status": "planned",
+      "training": {
+        "id": "<id 5>",
+        "name": "Turner Jugend",
+        "color": "petrol"
+      }
+    },
+    "groupSession": {
+      "id": "<id 10>",
+      "disciplines": [],
+      "status": "planned",
+      "group": {
+        "id": "<id 12>",
+        "name": "Tu 3",
+        "level": "K3 - K4"
+      },
+      "slots": [
+        {
+          "id": "<id 9>",
+          "groupSessionId": "<id 10>",
+          "origin": "regular",
+          "until": null,
+          "person": {
+            "id": "<id 2>",
+            "name": "Marco"
+          }
+        }
+      ]
+    },
+    "myConflict": null
+  },
+  {
+    "slot": {
+      "id": "<id 13>",
+      "groupSessionId": "<id 14>",
+      "origin": "regular",
+      "until": null,
+      "person": {
+        "id": "<id 2>",
+        "name": "Marco"
+      }
+    },
+    "session": {
+      "id": "<id 15>",
+      "date": "2026-09-21",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 4>",
+        "name": "Turnhalle"
+      },
+      "status": "planned",
+      "training": {
+        "id": "<id 5>",
+        "name": "Turner Jugend",
+        "color": "petrol"
+      }
+    },
+    "groupSession": {
+      "id": "<id 14>",
+      "disciplines": [],
+      "status": "planned",
+      "group": {
+        "id": "<id 6>",
+        "name": "Tu 1",
+        "level": "Rookies - K1"
+      },
+      "slots": [
+        {
+          "id": "<id 13>",
+          "groupSessionId": "<id 14>",
+          "origin": "regular",
+          "until": null,
+          "person": {
+            "id": "<id 2>",
+            "name": "Marco"
+          }
+        }
+      ]
+    },
+    "myConflict": null
+  },
+  {
+    "slot": {
+      "id": "<id 16>",
+      "groupSessionId": "<id 17>",
+      "origin": "regular",
+      "until": null,
+      "person": {
+        "id": "<id 2>",
+        "name": "Marco"
+      }
+    },
+    "session": {
+      "id": "<id 18>",
+      "date": "2026-10-19",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 4>",
+        "name": "Turnhalle"
+      },
+      "status": "planned",
+      "training": {
+        "id": "<id 5>",
+        "name": "Turner Jugend",
+        "color": "petrol"
+      }
+    },
+    "groupSession": {
+      "id": "<id 17>",
+      "disciplines": [
+        "SR",
+        "Sp",
+        "Ba"
+      ],
+      "status": "planned",
+      "group": {
+        "id": "<id 6>",
+        "name": "Tu 1",
+        "level": "Rookies - K1"
+      },
+      "slots": [
+        {
+          "id": "<id 16>",
+          "groupSessionId": "<id 17>",
+          "origin": "regular",
+          "until": null,
+          "person": {
+            "id": "<id 2>",
+            "name": "Marco"
+          }
+        },
+        {
+          "id": "<id 19>",
+          "groupSessionId": "<id 17>",
+          "origin": "regular",
+          "until": null,
+          "person": {
+            "id": "<id 8>",
+            "name": "Ueli"
+          }
+        }
+      ]
+    },
+    "myConflict": null
+  },
+  {
+    "slot": {
+      "id": "<id 20>",
+      "groupSessionId": "<id 21>",
+      "origin": "regular",
+      "until": null,
+      "person": {
+        "id": "<id 2>",
+        "name": "Marco"
+      }
+    },
+    "session": {
+      "id": "<id 22>",
+      "date": "2026-10-23",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 4>",
+        "name": "Turnhalle"
+      },
+      "status": "planned",
+      "training": {
+        "id": "<id 23>",
+        "name": "Aktive",
+        "color": "slate"
+      }
+    },
+    "groupSession": {
+      "id": "<id 21>",
+      "disciplines": [
+        "SR",
+        "Sp",
+        "Ba"
+      ],
+      "status": "planned",
+      "group": {
+        "id": "<id 24>",
+        "name": "Tu/Ti",
+        "level": "K5+"
+      },
+      "slots": [
+        {
+          "id": "<id 20>",
+          "groupSessionId": "<id 21>",
+          "origin": "regular",
+          "until": null,
+          "person": {
+            "id": "<id 2>",
+            "name": "Marco"
+          }
+        }
+      ]
+    },
+    "myConflict": null
+  },
+  {
+    "slot": {
+      "id": "<id 25>",
+      "groupSessionId": "<id 26>",
+      "origin": "regular",
+      "until": null,
+      "person": {
+        "id": "<id 2>",
+        "name": "Marco"
+      }
+    },
+    "session": {
+      "id": "<id 27>",
+      "date": "2026-10-26",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 4>",
+        "name": "Turnhalle"
+      },
+      "status": "planned",
+      "training": {
+        "id": "<id 5>",
+        "name": "Turner Jugend",
+        "color": "petrol"
+      }
+    },
+    "groupSession": {
+      "id": "<id 26>",
+      "disciplines": [
+        "Sp",
+        "Ba",
+        "Re"
+      ],
+      "status": "planned",
+      "group": {
+        "id": "<id 6>",
+        "name": "Tu 1",
+        "level": "Rookies - K1"
+      },
+      "slots": [
+        {
+          "id": "<id 25>",
+          "groupSessionId": "<id 26>",
+          "origin": "regular",
+          "until": null,
+          "person": {
+            "id": "<id 2>",
+            "name": "Marco"
+          }
+        }
+      ]
+    },
+    "myConflict": null
+  },
+  {
+    "slot": {
+      "id": "<id 28>",
+      "groupSessionId": "<id 29>",
+      "origin": "regular",
+      "until": null,
+      "person": {
+        "id": "<id 2>",
+        "name": "Marco"
+      }
+    },
+    "session": {
+      "id": "<id 30>",
+      "date": "2026-10-30",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 4>",
+        "name": "Turnhalle"
+      },
+      "status": "planned",
+      "training": {
+        "id": "<id 5>",
+        "name": "Turner Jugend",
+        "color": "petrol"
+      }
+    },
+    "groupSession": {
+      "id": "<id 29>",
+      "disciplines": [
+        "Ba",
+        "Re",
+        "Bo"
+      ],
+      "status": "planned",
+      "group": {
+        "id": "<id 12>",
+        "name": "Tu 3",
+        "level": "K3 - K4"
+      },
+      "slots": [
+        {
+          "id": "<id 28>",
+          "groupSessionId": "<id 29>",
+          "origin": "regular",
+          "until": null,
+          "person": {
+            "id": "<id 2>",
+            "name": "Marco"
+          }
+        }
+      ]
+    },
+    "myConflict": null
+  }
+]

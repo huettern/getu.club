@@ -1,5 +1,5 @@
 <!--
-Note for us (English): Draft by Claude, not legal advice. Processing agreement under Art. 9 nDSG between the club (controller) and the platform (processor). Accepted by a club admin for the club when the club is created, before any personal data. If members live in the EU and GDPR applies, the lawyer adds the Art. 28 GDPR clauses (largely covered below). Annex 1 is generated from privacy/data-inventory.md; Annex 2 from the threat model and ADR 0009; Annex 3 is the public subprocessor list.
+Note for us (English): Draft by Claude, not legal advice. Processing agreement under Art. 9 nDSG between the club (controller) and the platform (processor). Accepted by a club admin for the club when the club is created, before any personal data. If members live in the EU and GDPR applies, the maintainers add the Art. 28 GDPR clauses (largely covered below). Annex 1 is generated from privacy/data-inventory.md; Annex 2 from the threat model and ADR 0009; Annex 3 is the public subprocessor list.
 -->
 
 # Vertrag über die Auftragsbearbeitung (ABV)

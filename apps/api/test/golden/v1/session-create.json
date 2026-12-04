@@ -1,0 +1,76 @@
+{
+  "id": "<id 0>",
+  "date": "2026-09-14",
+  "startTime": "21:00",
+  "endTime": "22:30",
+  "hall": {
+    "id": "<id 1>",
+    "name": "Golden Halle"
+  },
+  "status": "planned",
+  "training": {
+    "id": "<id 2>",
+    "name": "Turner Jugend",
+    "color": "petrol"
+  },
+  "groups": [
+    {
+      "id": "<id 3>",
+      "disciplines": [],
+      "status": "planned",
+      "group": {
+        "id": "<id 4>",
+        "name": "Tu 1",
+        "level": "Rookies - K1"
+      },
+      "slots": [
+        {
+          "id": "<id 5>",
+          "groupSessionId": "<id 3>",
+          "origin": null,
+          "until": null,
+          "person": null
+        }
+      ]
+    },
+    {
+      "id": "<id 6>",
+      "disciplines": [],
+      "status": "planned",
+      "group": {
+        "id": "<id 7>",
+        "name": "Tu 2",
+        "level": "K1 - K2"
+      },
+      "slots": [
+        {
+          "id": "<id 8>",
+          "groupSessionId": "<id 6>",
+          "origin": null,
+          "until": null,
+          "person": null
+        }
+      ]
+    },
+    {
+      "id": "<id 9>",
+      "disciplines": [],
+      "status": "planned",
+      "group": {
+        "id": "<id 10>",
+        "name": "Tu 3",
+        "level": "K3 - K4"
+      },
+      "slots": [
+        {
+          "id": "<id 11>",
+          "groupSessionId": "<id 9>",
+          "origin": null,
+          "until": null,
+          "person": null
+        }
+      ]
+    }
+  ],
+  "clashes": []
+}

@@ -1,0 +1,1195 @@
+{
+  "summary": {
+    "create": 60,
+    "update": 0,
+    "unchanged": 0,
+    "remove": 0,
+    "kept": 0,
+    "conflicts": 0,
+    "clashes": 0
+  },
+  "items": [
+    {
+      "action": "create",
+      "date": "2099-01-05",
+      "training": "Turner Jugend",
+      "color": "petrol",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu 1",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Bo",
+            "SR",
+            "Sp"
+          ],
+          "coaches": [
+            {
+              "name": "Marco"
+            }
+          ]
+        },
+        {
+          "group": "Tu 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Re",
+            "Bo",
+            "SR"
+          ],
+          "coaches": [
+            {
+              "name": "Ueli"
+            }
+          ]
+        },
+        {
+          "group": "Tu 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "coaches": [
+            {
+              "name": "Reto"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-05",
+      "training": "Aktive",
+      "color": "slate",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu/Ti",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Sp",
+            "Ba",
+            "Re"
+          ],
+          "coaches": [
+            {
+              "name": "Lea"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-05",
+      "training": "Turnerinnen Jugend 2",
+      "color": "plum",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Ti 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Ines"
+            }
+          ]
+        },
+        {
+          "group": "Ti 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Doris"
+            }
+          ]
+        },
+        {
+          "group": "Ti 4",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Eva"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-09",
+      "training": "Turnerinnen Jugend 1",
+      "color": "plum",
+      "startTime": "17:15",
+      "endTime": "18:45",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Ti 1",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Petra"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-09",
+      "training": "Turner Jugend",
+      "color": "petrol",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu 1",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "coaches": [
+            {
+              "name": "Urs"
+            }
+          ]
+        },
+        {
+          "group": "Tu 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Sp",
+            "Ba",
+            "Re"
+          ],
+          "coaches": [
+            {
+              "name": "Timo"
+            }
+          ]
+        },
+        {
+          "group": "Tu 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "SR",
+            "Sp",
+            "Ba"
+          ],
+          "coaches": [
+            {
+              "name": "Luca"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-09",
+      "training": "Aktive",
+      "color": "slate",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu/Ti",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Bo",
+            "SR",
+            "Sp"
+          ],
+          "coaches": [
+            {
+              "name": "Marco"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-09",
+      "training": "Turnerinnen Jugend 2",
+      "color": "plum",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Ti 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Sonja"
+            }
+          ]
+        },
+        {
+          "group": "Ti 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Julia"
+            }
+          ]
+        },
+        {
+          "group": "Ti 4",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Greta"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-12",
+      "training": "Turner Jugend",
+      "color": "petrol",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu 1",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "SR",
+            "Sp",
+            "Ba"
+          ],
+          "coaches": [
+            {
+              "name": "Marco"
+            }
+          ]
+        },
+        {
+          "group": "Tu 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Bo",
+            "SR",
+            "Sp"
+          ],
+          "coaches": [
+            {
+              "name": "Ueli"
+            }
+          ]
+        },
+        {
+          "group": "Tu 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Re",
+            "Bo",
+            "SR"
+          ],
+          "coaches": [
+            {
+              "name": "Reto"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-12",
+      "training": "Aktive",
+      "color": "slate",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu/Ti",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "coaches": [
+            {
+              "name": "Lea"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-12",
+      "training": "Turnerinnen Jugend 2",
+      "color": "plum",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Ti 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Ines"
+            }
+          ]
+        },
+        {
+          "group": "Ti 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Doris"
+            }
+          ]
+        },
+        {
+          "group": "Ti 4",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Eva"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-16",
+      "training": "Turnerinnen Jugend 1",
+      "color": "plum",
+      "startTime": "17:15",
+      "endTime": "18:45",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Ti 1",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Petra"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-16",
+      "training": "Turner Jugend",
+      "color": "petrol",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu 1",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Re",
+            "Bo",
+            "SR"
+          ],
+          "coaches": [
+            {
+              "name": "Urs"
+            }
+          ]
+        },
+        {
+          "group": "Tu 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "coaches": [
+            {
+              "name": "Timo"
+            }
+          ]
+        },
+        {
+          "group": "Tu 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Sp",
+            "Ba",
+            "Re"
+          ],
+          "coaches": [
+            {
+              "name": "Luca"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-16",
+      "training": "Aktive",
+      "color": "slate",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu/Ti",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "SR",
+            "Sp",
+            "Ba"
+          ],
+          "coaches": [
+            {
+              "name": "Marco"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-16",
+      "training": "Turnerinnen Jugend 2",
+      "color": "plum",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Ti 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Sonja"
+            }
+          ]
+        },
+        {
+          "group": "Ti 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Julia"
+            }
+          ]
+        },
+        {
+          "group": "Ti 4",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Greta"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-19",
+      "training": "Turner Jugend",
+      "color": "petrol",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu 1",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Sp",
+            "Ba",
+            "Re"
+          ],
+          "coaches": [
+            {
+              "name": "Marco"
+            }
+          ]
+        },
+        {
+          "group": "Tu 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "SR",
+            "Sp",
+            "Ba"
+          ],
+          "coaches": [
+            {
+              "name": "Ueli"
+            }
+          ]
+        },
+        {
+          "group": "Tu 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Bo",
+            "SR",
+            "Sp"
+          ],
+          "coaches": [
+            {
+              "name": "Reto"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-19",
+      "training": "Aktive",
+      "color": "slate",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu/Ti",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Re",
+            "Bo",
+            "SR"
+          ],
+          "coaches": [
+            {
+              "name": "Lea"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-19",
+      "training": "Turnerinnen Jugend 2",
+      "color": "plum",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Ti 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Ines"
+            }
+          ]
+        },
+        {
+          "group": "Ti 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Doris"
+            }
+          ]
+        },
+        {
+          "group": "Ti 4",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Eva"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-23",
+      "training": "Turnerinnen Jugend 1",
+      "color": "plum",
+      "startTime": "17:15",
+      "endTime": "18:45",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Ti 1",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Petra"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-23",
+      "training": "Turner Jugend",
+      "color": "petrol",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu 1",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Bo",
+            "SR",
+            "Sp"
+          ],
+          "coaches": [
+            {
+              "name": "Urs"
+            }
+          ]
+        },
+        {
+          "group": "Tu 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Re",
+            "Bo",
+            "SR"
+          ],
+          "coaches": [
+            {
+              "name": "Timo"
+            }
+          ]
+        },
+        {
+          "group": "Tu 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "coaches": [
+            {
+              "name": "Luca"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-23",
+      "training": "Aktive",
+      "color": "slate",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu/Ti",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Sp",
+            "Ba",
+            "Re"
+          ],
+          "coaches": [
+            {
+              "name": "Marco"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-23",
+      "training": "Turnerinnen Jugend 2",
+      "color": "plum",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Ti 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Sonja"
+            }
+          ]
+        },
+        {
+          "group": "Ti 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Julia"
+            }
+          ]
+        },
+        {
+          "group": "Ti 4",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Greta"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-26",
+      "training": "Turner Jugend",
+      "color": "petrol",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu 1",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "coaches": [
+            {
+              "name": "Marco"
+            }
+          ]
+        },
+        {
+          "group": "Tu 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Sp",
+            "Ba",
+            "Re"
+          ],
+          "coaches": [
+            {
+              "name": "Ueli"
+            }
+          ]
+        },
+        {
+          "group": "Tu 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "SR",
+            "Sp",
+            "Ba"
+          ],
+          "coaches": [
+            {
+              "name": "Reto"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-26",
+      "training": "Aktive",
+      "color": "slate",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu/Ti",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Bo",
+            "SR",
+            "Sp"
+          ],
+          "coaches": [
+            {
+              "name": "Lea"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-26",
+      "training": "Turnerinnen Jugend 2",
+      "color": "plum",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Ti 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Ines"
+            }
+          ]
+        },
+        {
+          "group": "Ti 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Doris"
+            }
+          ]
+        },
+        {
+          "group": "Ti 4",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Eva"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-30",
+      "training": "Turnerinnen Jugend 1",
+      "color": "plum",
+      "startTime": "17:15",
+      "endTime": "18:45",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Ti 1",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Petra"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-30",
+      "training": "Turner Jugend",
+      "color": "petrol",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu 1",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "SR",
+            "Sp",
+            "Ba"
+          ],
+          "coaches": [
+            {
+              "name": "Urs"
+            }
+          ]
+        },
+        {
+          "group": "Tu 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Bo",
+            "SR",
+            "Sp"
+          ],
+          "coaches": [
+            {
+              "name": "Timo"
+            }
+          ]
+        },
+        {
+          "group": "Tu 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Re",
+            "Bo",
+            "SR"
+          ],
+          "coaches": [
+            {
+              "name": "Luca"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-30",
+      "training": "Aktive",
+      "color": "slate",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Tu/Ti",
+          "action": "create",
+          "before": null,
+          "disciplines": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "coaches": [
+            {
+              "name": "Marco"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "action": "create",
+      "date": "2099-01-30",
+      "training": "Turnerinnen Jugend 2",
+      "color": "plum",
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "hall": {
+        "id": "<id 0>",
+        "name": "Turnhalle"
+      },
+      "groups": [
+        {
+          "group": "Ti 2",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Sonja"
+            }
+          ]
+        },
+        {
+          "group": "Ti 3",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Julia"
+            }
+          ]
+        },
+        {
+          "group": "Ti 4",
+          "action": "create",
+          "before": null,
+          "disciplines": [],
+          "coaches": [
+            {
+              "name": "Greta"
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "skipped": [],
+  "clashes": []
+}

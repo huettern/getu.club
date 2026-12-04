@@ -1,0 +1,46 @@
+{
+  "id": "<id 0>",
+  "disciplines": [
+    "SSB",
+    "Re",
+    "Bo"
+  ],
+  "status": "planned",
+  "group": {
+    "id": "<id 1>",
+    "name": "Tu 2",
+    "level": "K1 - K2"
+  },
+  "slots": [
+    {
+      "id": "<id 2>",
+      "groupSessionId": "<id 0>",
+      "origin": null,
+      "until": null,
+      "person": null
+    }
+  ],
+  "clashes": [
+    {
+      "date": "2026-09-14",
+      "hall": {
+        "id": "<id 3>",
+        "name": "Golden Halle"
+      },
+      "discipline": "SSB",
+      "from": "21:00",
+      "to": "21:30",
+      "capacity": 1,
+      "groups": [
+        {
+          "training": "Turner Jugend",
+          "group": "Tu 1"
+        },
+        {
+          "training": "Turner Jugend",
+          "group": "Tu 2"
+        }
+      ]
+    }
+  ]
+}

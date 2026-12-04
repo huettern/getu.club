@@ -1,0 +1,847 @@
+[
+  {
+    "id": "<id 0>",
+    "name": "Andreas",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 1>"
+  },
+  {
+    "id": "<id 2>",
+    "name": "Anna",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 3>",
+    "name": "Beat",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 1>"
+  },
+  {
+    "id": "<id 4>",
+    "name": "Bettina",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 5>"
+  },
+  {
+    "id": "<id 6>",
+    "name": "Carla",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 5>"
+  },
+  {
+    "id": "<id 7>",
+    "name": "Chantal",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 8>",
+    "name": "Chloé",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 9>"
+  },
+  {
+    "id": "<id 10>",
+    "name": "Claudia",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 11>",
+    "name": "David",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 12>"
+  },
+  {
+    "id": "<id 13>",
+    "name": "Dennis",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 12>"
+  },
+  {
+    "id": "<id 14>",
+    "name": "Doris",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 15>",
+    "name": "Elena",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 16>"
+  },
+  {
+    "id": "<id 17>",
+    "name": "Eva",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 18>",
+    "name": "Fiona",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 5>"
+  },
+  {
+    "id": "<id 19>",
+    "name": "Florian",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 12>"
+  },
+  {
+    "id": "<id 20>",
+    "name": "Gabriel",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 1>"
+  },
+  {
+    "id": "<id 21>",
+    "name": "Greta",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 22>",
+    "name": "Hanna",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 5>"
+  },
+  {
+    "id": "<id 23>",
+    "name": "Heidi",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 24>",
+    "name": "Ines",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 25>",
+    "name": "Jannis",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 12>"
+  },
+  {
+    "id": "<id 26>",
+    "name": "Jasmin",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 9>"
+  },
+  {
+    "id": "<id 27>",
+    "name": "Joel",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 28>"
+  },
+  {
+    "id": "<id 29>",
+    "name": "Julia",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 30>",
+    "name": "Karin",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 31>",
+    "name": "Kevin",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 32>"
+  },
+  {
+    "id": "<id 33>",
+    "name": "Larissa",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 34>"
+  },
+  {
+    "id": "<id 35>",
+    "name": "Laura",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 36>",
+    "name": "Laura",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 12>"
+  },
+  {
+    "id": "<id 37>",
+    "name": "Lea",
+    "roles": [
+      "coach",
+      "head_coach",
+      "club_admin",
+      "js_coach"
+    ],
+    "section": "Tu",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 38>",
+    "name": "Lisa",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 34>"
+  },
+  {
+    "id": "<id 39>",
+    "name": "Livio",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 32>"
+  },
+  {
+    "id": "<id 40>",
+    "name": "Luca",
+    "roles": [
+      "coach"
+    ],
+    "section": "Tu",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 41>",
+    "name": "Lukas",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 12>"
+  },
+  {
+    "id": "<id 42>",
+    "name": "Manuel",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 12>"
+  },
+  {
+    "id": "<id 43>",
+    "name": "Manuela",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 16>"
+  },
+  {
+    "id": "<id 44>",
+    "name": "Mara",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 9>"
+  },
+  {
+    "id": "<id 45>",
+    "name": "Marcel",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 1>"
+  },
+  {
+    "id": "<id 46>",
+    "name": "Marco",
+    "roles": [
+      "coach"
+    ],
+    "section": "Tu",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 47>",
+    "name": "Max",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 32>"
+  },
+  {
+    "id": "<id 48>",
+    "name": "Melanie",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 34>"
+  },
+  {
+    "id": "<id 49>",
+    "name": "Miriam",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 16>"
+  },
+  {
+    "id": "<id 50>",
+    "name": "Moritz",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 32>"
+  },
+  {
+    "id": "<id 51>",
+    "name": "Nadja",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 16>"
+  },
+  {
+    "id": "<id 52>",
+    "name": "Nils",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 1>"
+  },
+  {
+    "id": "<id 53>",
+    "name": "Noel",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 32>"
+  },
+  {
+    "id": "<id 54>",
+    "name": "Olivia",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 34>"
+  },
+  {
+    "id": "<id 55>",
+    "name": "Pascal",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 32>"
+  },
+  {
+    "id": "<id 56>",
+    "name": "Patrick",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 28>"
+  },
+  {
+    "id": "<id 57>",
+    "name": "Petra",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 58>",
+    "name": "Rafael",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 28>"
+  },
+  {
+    "id": "<id 59>",
+    "name": "Rahel",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 9>"
+  },
+  {
+    "id": "<id 60>",
+    "name": "Reto",
+    "roles": [
+      "coach"
+    ],
+    "section": "Tu",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 61>",
+    "name": "Ruth",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 62>",
+    "name": "Sabrina",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 12>"
+  },
+  {
+    "id": "<id 63>",
+    "name": "Samuel",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 32>"
+  },
+  {
+    "id": "<id 64>",
+    "name": "Silas",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 28>"
+  },
+  {
+    "id": "<id 65>",
+    "name": "Simon",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 1>"
+  },
+  {
+    "id": "<id 66>",
+    "name": "Sonja",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 67>",
+    "name": "Stefan",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 12>"
+  },
+  {
+    "id": "<id 68>",
+    "name": "Sven",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 32>"
+  },
+  {
+    "id": "<id 69>",
+    "name": "Tanja",
+    "roles": [
+      "coach"
+    ],
+    "section": "Ti",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 70>",
+    "name": "Test Umsteiger",
+    "roles": [
+      "coach"
+    ],
+    "section": "Tu",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 71>",
+    "name": "Timo",
+    "roles": [
+      "coach",
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 12>"
+  },
+  {
+    "id": "<id 72>",
+    "name": "Tina",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 16>"
+  },
+  {
+    "id": "<id 73>",
+    "name": "Tobias",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 28>"
+  },
+  {
+    "id": "<id 74>",
+    "name": "Ueli",
+    "roles": [
+      "coach"
+    ],
+    "section": "Tu",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": null
+  },
+  {
+    "id": "<id 75>",
+    "name": "Urs",
+    "roles": [
+      "coach",
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": true,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 12>"
+  },
+  {
+    "id": "<id 76>",
+    "name": "Vanessa",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Ti",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 16>"
+  },
+  {
+    "id": "<id 77>",
+    "name": "Yannick",
+    "roles": [
+      "gymnast"
+    ],
+    "section": "Tu",
+    "hasLogin": false,
+    "jsNumber": null,
+    "coachFunction": "leiter",
+    "gymnastGroupId": "<id 12>"
+  }
+]

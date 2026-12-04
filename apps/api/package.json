@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "pnpm --filter @getu/packet-getu build && tsx watch src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
     "test": "vitest run",
@@ -14,6 +14,7 @@
   },
   "dependencies": {
     "@fastify/cookie": "^11.1.5",
+    "@getu/packet-getu": "workspace:*",
     "fastify": "^5.12.8",
     "nodemailer": "^10.6.0",
     "pg": "^8.23.1"
