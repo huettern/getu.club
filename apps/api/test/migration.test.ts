@@ -1,14 +1,20 @@
 import { randomUUID } from "node:crypto";
-import { readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import pg from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
-import { migrate } from "../src/db.js";
+import { migrate, migrationFiles, type Migration } from "../src/db.js";
+import { packets } from "../src/packets.js";
 import { hashPassword } from "../src/password.js";
 import { assertTestUrl } from "./helpers.js";
 
 const URL_ = process.env.TEST_DATABASE_URL ?? "postgres://getu_test:getu_test@127.0.0.1:54329/getu_test";
 const dir = new URL("../migrations/", import.meta.url);
+// These tests were written for the 030 schema, and the packet migrations 031 and 032 have their own tests below.
+const to030 = (all: Migration[]) => all.filter((f) => f.name < "031");
 
 let admin: pg.Pool, db: pg.Pool, schema: string;
 beforeAll(async () => {
@@ -58,8 +64,8 @@ describe("migrations 002_trainingsplan and 003_halls_colors", () => {
     await db.query("INSERT INTO day_note (date, text) VALUES ('2026-09-28', 'Herbstferien'), ('2026-10-02', 'Herbstferien')");
     await db.query("INSERT INTO absence (person_id, date, kind) VALUES ($1, '2026-09-21', 'A')", [anna]);
 
-    await migrate(db); // runs 002 and 003
-    expect((await db.query("SELECT name FROM schema_migration ORDER BY name")).rows.map((r) => r.name)).toEqual(readdirSync(dir).sort());
+    await migrate(db, to030); // runs 002 and 003
+    expect((await db.query("SELECT name FROM schema_migration ORDER BY name")).rows.map((r) => r.name)).toEqual(readdirSync(dir).sort().filter((f) => f < "031"));
 
     const n = async (sql: string) => (await db.query(sql)).rows[0].n;
     expect(await n("SELECT count(*)::int AS n FROM group_session")).toBe(trainings);
@@ -105,8 +111,8 @@ describe("migrations 002_trainingsplan and 003_halls_colors", () => {
       await p.query("INSERT INTO login_attempt (username, failures, since) VALUES ('ghost', 2, now())");
       await p.query("INSERT INTO audit_log (actor, area, action, text) VALUES ('x', 'auth', 'a', 't')");
 
-      await migrate(p);
-      await migrate(p); // a second run changes nothing
+      await migrate(p, to030);
+      await migrate(p, to030); // a second run changes nothing
       const q = await inClub(p, sc);
 
       expect((await q.query("SELECT token_hash, purpose, email FROM invite ORDER BY token_hash")).rows).toEqual([{ token_hash: "h-anna", purpose: "reset", email: null }, { token_hash: "h-berta", purpose: "invite", email: null }]);
@@ -156,8 +162,8 @@ describe("migration 013_rename_ri_to_sr", () => {
       await p.query("INSERT INTO element_list (kind, name, apparatus, updated_by) VALUES ('routine', 'r', 'Ri', $1)", [person]);
       await p.query("INSERT INTO hall (name) VALUES ('Default')"); // column default at 012 still names Ri
 
-      await migrate(p);
-      await migrate(p);
+      await migrate(p, to030);
+      await migrate(p, to030);
       const c = await inClub(p, sc);
       await c.query(readFileSync(new URL("013_rename_ri_to_sr.sql", dir), "utf8")); // the SQL itself is idempotent
 
@@ -174,7 +180,9 @@ describe("migration 013_rename_ri_to_sr", () => {
       await c.query("INSERT INTO hall (name) VALUES ('New')");
       expect((await q("SELECT resources FROM hall WHERE name = 'New'"))[0].resources).toEqual({ Ba: 1, Re: 1, Bo: 1, SR: 1, Sp: 1 }); // 013 was just re-run: its default predates SSB
 
-      // the app code runs on the migrated data: a rotation with SR validates and the hall resources read back
+      // the app code runs on the migrated data (through 032 too): a rotation with SR validates and the hall resources read back in v1 spelling
+      await c.query("DELETE FROM discipline"); // this test's names are placeholders, which 032 would refuse (tested below)
+      await migrate(p);
       const app = buildApp(p, { appEnv: "test", publicUrl: "http://localhost:8080", version: "x", buildDate: "", backupDir: "", dump: [], mailEnabled: false, smtpHost: "", smtpPort: 1025, smtpUser: "", smtpPassword: "", mailFrom: "" });
       await c.query("UPDATE account SET password_hash = $1 WHERE id = $2", [await hashPassword("ein-passwort-123"), person]);
       await c.query("UPDATE person SET roles = '{club_admin}' WHERE id = $1", [person]);
@@ -246,7 +254,7 @@ describe("migration 014_multi_club", () => {
       const before = Object.fromEntries(await Promise.all(tables.map(async (t) => [t, await count(t)])));
       expect(before.person).toBe(3);
 
-      await migrate(p);
+      await migrate(p, to030);
       const club = (await p.query("SELECT id, slug, name FROM club")).rows;
       expect(club).toEqual([{ id: expect.any(String), slug: "tv-rgste-d-rfer", name: "TV Ärgste Dörfer" }]);
 
@@ -301,9 +309,9 @@ describe("migration 022_js_number_unique", () => {
       const add = (c: string, name: string, js: string | null) => p.query("INSERT INTO person (club_id, name, roles, section, js_number) VALUES ($1, $2, '{gymnast}', 'Tu', $3)", [c, name, js]);
       await add(club, "Anna", "1234567");
       await add(club, "Berta", "1234567");
-      await expect(migrate(p)).rejects.toThrow(/1234567 is held by 2 people/);
+      await expect(migrate(p, to030)).rejects.toThrow(/1234567 is held by 2 people/);
       await p.query("UPDATE person SET js_number = NULL WHERE name = 'Berta'");
-      await migrate(p);
+      await migrate(p, to030);
       await add(other, "Clara", "1234567"); // another club may hold it
       await expect(add(club, "Dora", "1234567")).rejects.toThrow(/person_club_js_number/);
       await add(club, "Eva", null);
@@ -345,7 +353,7 @@ describe("migration 023_leitung_per_group", () => {
       await q.query("INSERT INTO attendance_group (date, group_id) VALUES ($1, $2), ($1, $3)", [D, g1, g3]);
       await q.query("INSERT INTO attendance_leader (date, person_id) VALUES ($1, $2), ($1, $3), ($4, $5)", [D, anna, berta, E, dora]);
 
-      await migrate(p);
+      await migrate(p, to030);
       const rows = (await q.query("SELECT l.date::text AS date, pe.name AS person, g.name AS \"group\", l.function FROM attendance_leader l JOIN person pe ON pe.id = l.person_id JOIN training_group g ON g.id = l.group_id ORDER BY 1, 2, 3")).rows;
       expect(rows).toEqual([
         { date: D, person: "Anna", group: "G1", function: "leiter" }, { date: D, person: "Anna", group: "G2", function: "leiter" },
@@ -360,6 +368,232 @@ describe("migration 023_leitung_per_group", () => {
       await q.query("INSERT INTO attendance_driver (date, person_id) VALUES ($1, $2)", [D, anna]);
       await expect(q.query("UPDATE person SET coach_function = 'chef' WHERE id = $1", [anna])).rejects.toThrow(/coach_function/);
       await q.end();
+    } finally {
+      await p.end();
+      await admin.query(`DROP SCHEMA ${sc} CASCADE`);
+    }
+  });
+});
+
+describe("the migration runner", () => {
+  it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
+    const names = migrationFiles().map((f) => f.name);
+    expect(names).toEqual([...names].sort());
+    expect(names.slice(-2)).toEqual(["031_getu_group.sql", "032_packets.sql"]);
+  });
+
+  it("refuses a repeated number and a missing packet folder", () => {
+    const root = mkdtempSync(join(tmpdir(), "getu-mig-"));
+    const put = (d: string, f: string) => { mkdirSync(join(root, d), { recursive: true }); writeFileSync(join(root, d, f), "SELECT 1;"); };
+    put("apps/api/migrations", "001_a.sql");
+    const at = pathToFileURL(`${root}/`);
+    expect(() => migrationFiles(["x"], at)).toThrow(/migrations folder .*packets\/x\/migrations\/ is missing/);
+    put("packets/x/migrations", "002_b.sql");
+    expect(migrationFiles(["x"], at).map((f) => f.name)).toEqual(["001_a.sql", "002_b.sql"]);
+    put("packets/x/migrations", "002_c.sql");
+    expect(() => migrationFiles(["x"], at)).toThrow(/share the number of 002_c.sql/);
+    put("packets/x/migrations", "Bad Name.sql");
+    expect(() => migrationFiles(["x"], at)).toThrow(/Bad Name.sql does not match/);
+  });
+
+  it("has the migrations folder of every registered packet in the image (the Dockerfile copies it into the runtime stage)", () => {
+    const runtime = readFileSync(new URL("../Dockerfile", import.meta.url), "utf8").split(/^FROM /m).pop()!;
+    for (const id of Object.keys(packets)) expect(runtime).toContain(`COPY packets/${id}/migrations packets/${id}/migrations\n`);
+  });
+});
+
+describe("migrations 031_getu_group and 032_packets", () => {
+  const manifest = JSON.parse(readFileSync(new URL("../../../packets/getu/manifest.json", import.meta.url), "utf8"));
+
+  // Builds a schema at 030 with the one club, loads data through `setup` on a pool scoped to the club, and hands both pools to `run`.
+  async function at030(setup: (q: pg.Pool) => Promise<void>, run: (p: pg.Pool, q: pg.Pool) => Promise<void>) {
+    const sc = `t_${randomUUID().replace(/-/g, "")}`;
+    await admin.query(`CREATE SCHEMA ${sc}`);
+    const p = new pg.Pool({ connectionString: URL_, options: `-c search_path=${sc}` });
+    try {
+      await migrate(p, to030);
+      const q = await inClub(p, sc);
+      try {
+        await setup(q);
+        await run(p, q);
+      } finally {
+        await q.end();
+      }
+    } finally {
+      await p.end();
+      await admin.query(`DROP SCHEMA ${sc} CASCADE`);
+    }
+  }
+  const disciplines = (q: pg.Pool, rename: Record<string, string> = {}) =>
+    q.query("INSERT INTO discipline (code, name, pos) SELECT c, n, i FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS x(c, n, i)", [
+      ["Ba", "Re", "Bo", "SSB", "SR", "Sp"],
+      ["Barren", "Reck", "Boden", "Schulstufenbarren", "Schaukelringe", "Sprung"].map((n) => rename[n] ?? n),
+    ]);
+  const one = async (q: pg.Pool, sql: string, args: unknown[] = []) => (await q.query(sql, args)).rows[0].id as string;
+  // Adds a training with one group and a hall with the given resources, which every case needs.
+  async function plan(q: pg.Pool, resources: object, rotation = ["Sp", "SR", "Ba"]) {
+    const tr = await one(q, "INSERT INTO training (name, pos) VALUES ('T', 0) RETURNING id");
+    const g = await one(q, "INSERT INTO training_group (training_id, name, level, coaches_needed, rotation, per_session, pos) VALUES ($1, 'G', 'x', 1, $2, 2, 0) RETURNING id", [tr, rotation]);
+    await q.query("INSERT INTO hall (name, resources) VALUES ('H', $1)", [JSON.stringify(resources)]);
+    return { tr, g };
+  }
+
+  it("the expected discipline rows of 032 are the manifest's", () => {
+    const sql = readFileSync(new URL("032_packets.sql", dir), "utf8");
+    const rows = [...sql.matchAll(/'([A-Z]+)\|([^']+)'/g)].map((m) => [m[1], m[2]]);
+    expect(rows).toEqual(manifest.resourceTypes.map((r: { code: string }) => [r.code, manifest.terms.de[`resource.${r.code}`]]));
+  });
+
+  it.each([
+    ["two resource keys that collide once upper-cased", (q: pg.Pool) => plan(q, { Ba: 1, BA: 2 }), /hall [0-9a-f-]+: resource keys collide/],
+    ["an unknown resource key", (q: pg.Pool) => plan(q, { Ba: 1, Xx: 2 }), /hall [0-9a-f-]+ has the resource code "Xx"/],
+    ["an unknown code in a rotation", (q: pg.Pool) => plan(q, {}, ["Ba", "Xx"]), /training_group .* has the resource code "Xx"/],
+    ["a NULL element in a rotation", (q: pg.Pool) => plan(q, {}, ["Ba", null as unknown as string]), /training_group .* has the resource code "<NULL>"/],
+    ["discipline rows that differ from the manifest", async (q: pg.Pool) => { await plan(q, {}); await disciplines(q, { Reck: "Stange" }); }, /discipline rows differ from the GeTu manifest: .*Re\|Stange/],
+  ])("%s: raises, and the 030 schema stays intact", async (_name, setup, message) => {
+    await at030(setup as (q: pg.Pool) => Promise<void>, async (p, q) => {
+      await expect(migrate(p)).rejects.toThrow(message);
+      expect((await q.query("SELECT max(name) AS m FROM schema_migration")).rows[0].m).toBe("030_push_ios.sql");
+      expect((await q.query("SELECT to_regclass('packet_getu_group') AS t")).rows[0].t).toBeNull();
+      const cols = (await q.query("SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name IN ('training_group', 'group_session', 'club', 'training')")).rows.map((r) => r.column_name);
+      expect(cols).toEqual(expect.arrayContaining(["rotation", "per_session", "disciplines"]));
+      expect(cols).not.toContain("packets");
+      expect(cols).not.toContain("packet");
+    });
+  });
+
+  it("moves ugly data in one run: upper-cased codes, a packet row per group, people untouched", async () => {
+    await at030(async (q) => {
+      await disciplines(q);
+      const { tr, g } = await plan(q, { Ba: 1, Re: 2, Bo: 0, SSB: 0, SR: 1, Sp: 1 });
+      const g2 = await one(q, "INSERT INTO training_group (training_id, name, level, coaches_needed, pos, archived) VALUES ($1, 'G2', 'x', 1, 1, true) RETURNING id", [tr]); // empty rotation, archived
+      await q.query("INSERT INTO hall (name, resources) VALUES ('Leer', '{}'), ('Teil', '{\"SR\":3}')");
+      const hall = await one(q, "SELECT id FROM hall WHERE name = 'H'");
+      const x = await one(q, "INSERT INTO session (training_id, date, start_time, end_time, hall_id) VALUES ($1, '2026-09-14', '18:00', '19:00', $2) RETURNING id", [tr, hall]);
+      await q.query("INSERT INTO group_session (session_id, group_id, disciplines) VALUES ($1, $2, '{Bo,SSB,Sp}'), ($1, $3, '{}')", [x, g, g2]);
+      // Ugly people rows: a group id on a person without the gymnast role, an archived gymnast and a gymnast without a group.
+      await q.query("INSERT INTO person (name, roles, section, gymnast_group_id) VALUES ('Leiter', '{coach}', 'Tu', $1)", [g]);
+      await q.query("INSERT INTO person (name, roles, section, gymnast_group_id, gymnast_archived) VALUES ('Alt', '{gymnast}', 'Ti', $1, true)", [g]);
+      await q.query("INSERT INTO person (name, roles, section) VALUES ('Ohne', '{gymnast}', 'Tu')");
+    }, async (p, q) => {
+      await migrate(p);
+      const rows = async (sql: string) => (await q.query(sql)).rows;
+      expect(await rows("SELECT g.name, k.rotation, k.per_session FROM packet_getu_group k JOIN training_group g ON g.id = k.group_id ORDER BY g.name")).toEqual([
+        { name: "G", rotation: ["SP", "SR", "BA"], per_session: 2 }, { name: "G2", rotation: [], per_session: 0 }]);
+      expect(await rows("SELECT resources FROM group_session ORDER BY cardinality(resources) DESC")).toEqual([{ resources: ["BO", "SSB", "SP"] }, { resources: [] }]);
+      expect(await rows("SELECT name, resources FROM hall ORDER BY name")).toEqual([
+        { name: "H", resources: { BA: 1, RE: 2, BO: 0, SSB: 0, SR: 1, SP: 1 } }, { name: "Leer", resources: {} }, { name: "Teil", resources: { SR: 3 } }]);
+      expect(await rows("SELECT packets FROM club")).toEqual([{ packets: ["getu"] }]);
+      expect(await rows("SELECT DISTINCT packet FROM training")).toEqual([{ packet: "getu" }]);
+      expect((await rows("SELECT to_regclass('discipline') AS t"))[0].t).toBeNull();
+      expect(await rows("SELECT name, gymnast_archived, gymnast_group_id IS NOT NULL AS grouped FROM person ORDER BY name")).toEqual([
+        { name: "Alt", gymnast_archived: true, grouped: true }, { name: "Leiter", gymnast_archived: false, grouped: true }, { name: "Ohne", gymnast_archived: false, grouped: false }]);
+      // The new shape holds: the hall default is the manifest's, a group's row goes with the group, and the CHECKs refuse bad rows.
+      await q.query("INSERT INTO hall (name) VALUES ('Neu')");
+      expect((await rows("SELECT resources FROM hall WHERE name = 'Neu'"))[0].resources).toEqual({ BA: 1, RE: 1, BO: 1, SSB: 0, SR: 1, SP: 1 });
+      await expect(q.query("UPDATE packet_getu_group SET per_session = 9")).rejects.toThrow(/packet_getu_group_per_session/);
+      await expect(q.query("UPDATE club SET packets = '{getu,other}'")).rejects.toThrow(/club_packets_v1/);
+      await q.query("UPDATE club SET features = '{trainingsplan}'");
+      await expect(q.query("UPDATE club SET packets = '{}', features = '{trainingsplan,elements}'")).rejects.toThrow(/club_packets_features/);
+      const g3 = await one(q, "INSERT INTO training_group (training_id, name, level, coaches_needed, pos) VALUES ((SELECT id FROM training), 'G3', 'x', 1, 2) RETURNING id");
+      await q.query("INSERT INTO packet_getu_group (group_id, rotation, per_session) VALUES ($1, '{BA}', 1)", [g3]);
+      await q.query("DELETE FROM training_group WHERE id = $1", [g3]);
+      expect(await rows("SELECT 1 FROM packet_getu_group")).toHaveLength(2);
+    });
+  });
+
+  it("032 refuses to run without a packet row per group", async () => {
+    await at030(async (q) => { await plan(q, {}); }, async (p, q) => {
+      await expect(migrate(p, (all) => all.filter((f) => f.name < "031" || f.name.startsWith("032")))).rejects.toThrow(/032 needs packet_getu_group/);
+      expect((await q.query("SELECT max(name) AS m FROM schema_migration")).rows[0].m).toBe("030_push_ios.sql");
+    });
+  });
+
+  it("032 refuses to run when packet_getu_group exists with another row count", async () => {
+    await at030(async (q) => { await plan(q, {}); }, async (p, q) => {
+      await expect(migrate(p, (all) => all.filter((f) => f.name < "031" || f.name.startsWith("032")))).rejects.toThrow(/032 needs packet_getu_group/);
+      await q.query("CREATE TABLE packet_getu_group (club_id uuid, group_id uuid)");
+      await expect(migrate(p, (all) => all.filter((f) => f.name < "031" || f.name.startsWith("032")))).rejects.toThrow(/032 needs packet_getu_group/);
+      expect((await q.query("SELECT max(name) AS m FROM schema_migration")).rows[0].m).toBe("030_push_ios.sql");
+    });
+  });
+
+  it("raises as an owner without BYPASSRLS, because row security would hide every row, and leaves the 030 schema intact", async () => {
+    const owner = `mig_owner_${randomUUID().replace(/-/g, "").slice(0, 8)}`;
+    const url = new URL(URL_);
+    url.username = owner;
+    url.password = "owner";
+    await admin.query(`CREATE ROLE ${owner} LOGIN NOSUPERUSER NOBYPASSRLS PASSWORD 'owner'`);
+    const saved = process.env.DB_APP_PASSWORD;
+    delete process.env.DB_APP_PASSWORD; // Setting a role password needs CREATEROLE, which the owner lacks.
+    try {
+      await at030(async (q) => { await plan(q, { Ba: 1 }); }, async (p, q) => {
+        const sc = (await q.query("SELECT current_schema() AS s")).rows[0].s;
+        await q.query(`DO $$ DECLARE t text; BEGIN FOR t IN SELECT tablename FROM pg_tables WHERE schemaname = '${sc}' LOOP EXECUTE format('ALTER TABLE %I.%I OWNER TO ${owner}', '${sc}', t); END LOOP; END $$`);
+        await q.query(`ALTER SCHEMA ${sc} OWNER TO ${owner}`);
+        const o = new pg.Pool({ connectionString: url.toString(), options: `-c search_path=${sc}` });
+        try {
+          await expect(migrate(o)).rejects.toThrow(/row-level security/);
+        } finally {
+          await o.end();
+        }
+        expect((await q.query("SELECT max(name) AS m FROM schema_migration")).rows[0].m).toBe("030_push_ios.sql");
+        expect((await q.query("SELECT to_regclass('packet_getu_group') AS t")).rows[0].t).toBeNull();
+      });
+    } finally {
+      if (saved !== undefined) process.env.DB_APP_PASSWORD = saved;
+      await admin.query(`DROP OWNED BY ${owner}`);
+      await admin.query(`DROP ROLE ${owner}`);
+    }
+  });
+});
+
+describe("a full migrate", () => {
+  it("gives every club table row security, the club_isolation policy and exactly the four data grants of the app role", async () => {
+    const sc = `t_${randomUUID().replace(/-/g, "")}`;
+    await admin.query(`CREATE SCHEMA ${sc}`);
+    const p = new pg.Pool({ connectionString: URL_, options: `-c search_path=${sc}` });
+    try {
+      await migrate(p);
+      const rows = (await p.query(
+        `SELECT c.relname AS t, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,
+           (SELECT string_agg(pg_get_expr(o.polqual, o.polrelid), ' ') FROM pg_policy o WHERE o.polrelid = c.oid AND o.polname = 'club_isolation') AS policy,
+           (SELECT string_agg(g.privilege_type, ',' ORDER BY g.privilege_type) FROM information_schema.role_table_grants g WHERE g.table_schema = $1 AND g.table_name = c.relname AND g.grantee = 'getu_app') AS grants
+         FROM pg_class c WHERE c.relnamespace = $1::regnamespace AND c.relkind = 'r'
+           AND EXISTS (SELECT 1 FROM pg_attribute a WHERE a.attrelid = c.oid AND a.attname = 'club_id' AND NOT a.attisdropped)
+           AND c.relname NOT IN ('login_session', 'invite') ORDER BY 1`, [sc],
+      )).rows;
+      expect(rows.length).toBeGreaterThan(30);
+      for (const r of rows) expect({ ...r, policy: r.policy?.includes("app.club_id") }, r.t).toEqual({ t: r.t, rls: true, forced: true, policy: true, grants: "DELETE,INSERT,SELECT,UPDATE" });
+    } finally {
+      await p.end();
+      await admin.query(`DROP SCHEMA ${sc} CASCADE`);
+    }
+  });
+
+  it("leaves no schema_migration table behind when the first run fails, so the next start can succeed", async () => {
+    const sc = `t_${randomUUID().replace(/-/g, "")}`;
+    await admin.query(`CREATE SCHEMA ${sc}`);
+    const p = new pg.Pool({ connectionString: URL_, options: `-c search_path=${sc}` });
+    try {
+      await expect(migrate(p, (all) => [...all.slice(0, 1), { name: "002_broken.sql", path: join(tmpdir(), "getu-no-such-file.sql") }])).rejects.toThrow(/ENOENT/);
+      expect((await p.query("SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = $1", [sc])).rows[0].n).toBe(0);
+      await migrate(p);
+      expect((await p.query("SELECT count(*)::int AS n FROM schema_migration")).rows[0].n).toBeGreaterThan(30);
+    } finally {
+      await p.end();
+      await admin.query(`DROP SCHEMA ${sc} CASCADE`);
+    }
+  });
+
+  it("refuses to start when a pending migration sorts below an applied one", async () => {
+    const sc = `t_${randomUUID().replace(/-/g, "")}`;
+    await admin.query(`CREATE SCHEMA ${sc}`);
+    const p = new pg.Pool({ connectionString: URL_, options: `-c search_path=${sc}` });
+    try {
+      await migrate(p);
+      await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 032_packets.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);
