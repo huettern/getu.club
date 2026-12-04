@@ -213,7 +213,7 @@ describe("halls and colours", () => {
     const x = (await lea("POST", "/sessions", { trainingId: t.id, date: "2031-08-04", startTime: "10:00", endTime: "11:00", hallId: h.id })).json();
     expect(x.training).toMatchObject({ name: "Farbe", color: "slate" });
     await lea("POST", `/trainings/${t.id}/groups`, { name: "F 1", level: "x", coachesNeeded: 1 }); // after the session: no group session in it yet
-    const gs = (await s.db.query("INSERT INTO group_session (session_id, group_id, disciplines) SELECT $1, id, '{Re}' FROM training_group WHERE training_id = $2 RETURNING id", [x.id, t.id])).rows[0].id;
+    const gs = (await s.db.query("INSERT INTO group_session (session_id, group_id, resources) SELECT $1, id, '{RE}' FROM training_group WHERE training_id = $2 RETURNING id", [x.id, t.id])).rows[0].id;
     const clashes = (await lea("PATCH", `/group-sessions/${gs}`, { disciplines: ["Re"] })).json().clashes;
     expect(clashes).toMatchObject([{ hall: h, discipline: "Re", capacity: 0, from: "10:00", to: "11:00" }]);
     expect((await lea("PATCH", `/group-sessions/${gs}`, { disciplines: ["SSB"] })).json().clashes).toMatchObject([{ discipline: "SSB", capacity: 0 }]); // a new hall has no Schulstufenbarren

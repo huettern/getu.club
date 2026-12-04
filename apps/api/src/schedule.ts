@@ -4,6 +4,8 @@ import { audit, fields, groupSessionLabel, sessionLabel } from "./audit.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { findClashes, type Resources } from "./plan.js";
+import type { PacketId } from "./packets.js";
+import { fromV1, toV1, v1Disciplines } from "./v1codes.js";
 
 export const SLOT_SQL = `SELECT s.id, s.group_session_id AS "groupSessionId", s.origin, to_char(s.until_time, 'HH24:MI') AS until,
   CASE WHEN p.id IS NULL THEN NULL ELSE json_build_object('id', p.id, 'name', p.name) END AS person
@@ -28,14 +30,14 @@ export async function loadSessionBases(q: Q, where: string, params: unknown[]) {
 /** Group sessions matching `where` (SQL over gs and g), by group position, each with its slots (people first). */
 export async function loadGroupSessions(q: Q, where: string, params: unknown[]) {
   const { rows } = await q.query(
-    `SELECT gs.id, gs.session_id AS "sessionId", gs.disciplines, gs.status,
+    `SELECT gs.id, gs.session_id AS "sessionId", gs.resources AS disciplines, gs.status,
        json_build_object('id', g.id, 'name', g.name, 'level', g.level) AS "group"
      FROM group_session gs JOIN training_group g ON g.id = gs.group_id
      WHERE ${where} ORDER BY g.pos, g.name`,
     params,
   );
   const slots = (await q.query(`${SLOT_SQL} WHERE s.group_session_id = ANY($1) ORDER BY s.person_id IS NULL, s.seq`, [rows.map((r) => r.id)])).rows;
-  return rows.map((r) => ({ ...r, slots: slots.filter((s) => s.groupSessionId === r.id) }));
+  return rows.map((r) => ({ ...r, disciplines: r.disciplines.map(toV1), slots: slots.filter((s) => s.groupSessionId === r.id) }));
 }
 
 const noSessionId = ({ sessionId, ...g }: { sessionId: string }) => g;
@@ -49,13 +51,15 @@ export async function loadSessions(q: Q, where: string, params: unknown[]) {
 /** Apparatus per hall and discipline, for the clash check. */
 export const hallResources = async (q: Q): Promise<Resources> => Object.fromEntries((await q.query("SELECT id, resources FROM hall")).rows.map((h) => [h.id, h.resources]));
 
-/** Discipline clashes among already loaded sessions of one date. */
-const clashesOf = (sessions: any[], resources: Resources) =>
+const trainingPackets = async (q: Q) => new Map<string, PacketId>((await q.query("SELECT id, packet FROM training")).rows.map((r) => [r.id, r.packet]));
+
+/** Discipline clashes among already loaded sessions of one date; the sessions carry v1 codes, the packet checks the stored ones. */
+const clashesOf = (sessions: any[], resources: Resources, packetOf: Map<string, PacketId>) =>
   findClashes(sessions.flatMap((x) => x.groups.map((g: any) => ({
-    date: x.date, hall: x.hall, start: x.startTime, end: x.endTime, training: x.training.name, group: g.group.name, disciplines: g.disciplines,
+    packet: packetOf.get(x.training.id), date: x.date, hall: x.hall, start: x.startTime, end: x.endTime, training: x.training.name, group: g.group.name, disciplines: g.disciplines.map(fromV1),
     planned: x.status === "planned" && g.status === "planned",
-  }))), resources);
-const clashesOn = async (q: Q, date: string) => clashesOf(await loadSessions(q, "x.date = $1", [date]), await hallResources(q));
+  }))), resources).map((c) => ({ ...c, discipline: toV1(c.discipline) }));
+const clashesOn = async (q: Q, date: string) => clashesOf(await loadSessions(q, "x.date = $1", [date]), await hallResources(q), await trainingPackets(q));
 
 export async function sessionById(q: Q, id: string) {
   const s = (await loadSessions(q, "x.id = $1", [id]))[0];
@@ -90,9 +94,9 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
   const head = auth(db, "head_coach");
 
   api.get("/groups", coach, async () =>
-    (await db.query(`SELECT g.id, g.training_id AS "trainingId", g.name, g.level, g.coaches_needed AS "coachesNeeded", g.rotation, g.per_session AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM person x WHERE x.gymnast_group_id = g.id AND NOT x.gymnast_archived AND 'gymnast' = ANY(x.roles)) AS "gymnastCount"
-      FROM training_group g JOIN training t ON t.id = g.training_id ORDER BY t.pos, t.name, g.pos, g.name`)).rows);
-  api.get("/disciplines", coach, async () => (await db.query("SELECT code, name FROM discipline ORDER BY pos")).rows);
+    (await db.query(`SELECT g.id, g.training_id AS "trainingId", g.name, g.level, g.coaches_needed AS "coachesNeeded", COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM person x WHERE x.gymnast_group_id = g.id AND NOT x.gymnast_archived AND 'gymnast' = ANY(x.roles)) AS "gymnastCount"
+      FROM training_group g JOIN training t ON t.id = g.training_id LEFT JOIN packet_getu_group p ON p.group_id = g.id ORDER BY t.pos, t.name, g.pos, g.name`)).rows.map((g) => ({ ...g, rotation: g.rotation.map(toV1) })));
+  api.get("/disciplines", coach, async () => v1Disciplines());
 
   api.get("/plan", { preValidation: auth(db), schema: { querystring: { type: "object", required: ["from", "to"], properties: { from: date, to: date } } } }, async (req) => {
     const { from, to } = req.query as { from: string; to: string };
@@ -106,13 +110,14 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
     )).rows;
     const absences = (await db.query(`SELECT a.date::text AS date, a.kind, json_build_object('id', p.id, 'name', p.name) AS person FROM absence a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2 AND a.kind <> 'P' ORDER BY p.name`, [from, to])).rows;
     const resources = await hallResources(db);
+    const packetOf = await trainingPackets(db);
     const dates = [...new Set([...sessions, ...calendar, ...absences].map((x) => x.date))].sort();
     return dates.map((d) => ({
       date: d,
       calendar: calendar.filter((c) => c.date === d).map((c) => ({ label: c.label, noTraining: c.noTraining, trainingId: c.trainingId, hallId: c.hallId })),
       absences: absences.filter((a) => a.date === d).map((a) => ({ person: a.person, kind: a.kind })),
       sessions: sessions.filter((s) => s.date === d),
-      clashes: clashesOf(sessions.filter((s) => s.date === d), resources),
+      clashes: clashesOf(sessions.filter((s) => s.date === d), resources, packetOf),
     }));
   });
 
@@ -150,9 +155,9 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
 
   api.patch("/group-sessions/:id", { preValidation: head, schema: { body: { type: "object", additionalProperties: false, properties: { disciplines, status } } } }, async (req) => {
     const { id } = req.params as { id: string };
-    const body = req.body as object;
+    const body = req.body as { disciplines?: string[] };
     await tx(db, async (c) => {
-      await patchRow(c, "group_session", id, body, { disciplines: "disciplines", status: "status" }, Object.keys(body).length ? ", edited = true" : "");
+      await patchRow(c, "group_session", id, body.disciplines ? { ...body, disciplines: body.disciplines.map(fromV1) } : body, { disciplines: "resources", status: "status" }, Object.keys(body).length ? ", edited = true" : "");
       if (Object.keys(body).length) await audit(c, req.user!, "plan", "group_session.update", `Gruppentermin ${await groupSessionLabel(c, id)} geändert: ${fields(body)}`, { groupSessionId: id });
     });
     const date = (await db.query("SELECT x.date::text AS date FROM group_session gs JOIN session x ON x.id = gs.session_id WHERE gs.id = $1", [id])).rows[0].date;

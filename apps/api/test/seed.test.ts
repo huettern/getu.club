@@ -38,7 +38,7 @@ describe("seed", () => {
 
   it("has no discipline clashes on any seeded date", async () => {
     const { rows } = await s.db.query(`SELECT x.date::text AS date, json_build_object('id', h.id, 'name', h.name) AS hall, to_char(x.start_time, 'HH24:MI') AS start, to_char(x.end_time, 'HH24:MI') AS "end",
-      t.name AS training, g.name AS "group", gs.disciplines, (x.status = 'planned' AND gs.status = 'planned') AS planned
+      t.name AS training, g.name AS "group", gs.resources AS disciplines, (x.status = 'planned' AND gs.status = 'planned') AS planned
       FROM group_session gs JOIN session x ON x.id = gs.session_id JOIN hall h ON h.id = x.hall_id JOIN training t ON t.id = x.training_id JOIN training_group g ON g.id = gs.group_id`);
     const resources = Object.fromEntries((await s.db.query("SELECT id, resources FROM hall")).rows.map((h) => [h.id, h.resources]));
     const byDate = Map.groupBy(rows, (r) => r.date);

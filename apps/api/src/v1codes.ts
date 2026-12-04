@@ -1,0 +1,18 @@
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+
+// The database stores resource codes upper case (ADR 0001 decision 9); v1 clients know only their frozen spelling (ADR 0014 decision 4).
+const V1: Record<string, string> = { BA: "Ba", RE: "Re", BO: "Bo", SSB: "SSB", SR: "SR", SP: "Sp" };
+const STORED = Object.fromEntries(Object.entries(V1).map(([s, v]) => [v, s]));
+
+export const toV1 = (code: string) => V1[code] ?? code;
+export const fromV1 = (code: string) => STORED[code] ?? code;
+/** A resource count map (`{ BA: 1 }`) with its keys in the other spelling, in jsonb's key order (shorter first, then bytewise), which v1 answers had. */
+export const mapKeys = (o: Record<string, number>, f: (c: string) => string) =>
+  Object.fromEntries(Object.entries(o).map(([k, v]) => [f(k), v] as const).sort(([a], [b]) => a.length - b.length || (a < b ? -1 : 1)));
+
+/** GET /disciplines: the codes and German names of the packet manifest, in its order, in v1 spelling. */
+export function v1Disciplines(): { code: string; name: string }[] {
+  const m = JSON.parse(readFileSync(createRequire(import.meta.url).resolve("@getu/packet-getu/manifest.json"), "utf8"));
+  return m.resourceTypes.map((r: { code: string }) => ({ code: toV1(r.code), name: m.terms.de[`resource.${r.code}`] }));
+}

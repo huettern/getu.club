@@ -1,11 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import pg from "pg";
+import { packets } from "./packets.js";
 
 export type Db = pg.Pool;
 export type Q = pg.Pool | pg.PoolClient;
 
-const migrationsDir = new URL("../migrations/", import.meta.url);
+const repoRoot = new URL("../../../", import.meta.url); // src/ and dist/ both sit in apps/api
 
 /** What a request may see: its club (club tables) and, for the club list, its account's own person rows. Empty = nothing. */
 export type Scope = { clubId?: string; accountId?: string };
@@ -68,17 +69,34 @@ async function ensureAppRole(pool: Db) {
   }
 }
 
-export async function migrate(pool: Db): Promise<void> {
+export type Migration = { name: string; url: URL };
+
+/** The migrations of the core (`apps/api/migrations/`) and of every registered packet (`packets/<id>/migrations/`), in lexical order of file name. A missing packet folder or a repeated number refuses. */
+export function migrationFiles(ids: string[] = Object.keys(packets), root = repoRoot): Migration[] {
+  const dirs = [new URL("apps/api/migrations/", root), ...ids.map((id) => new URL(`packets/${id}/migrations/`, root))];
+  for (const d of dirs) if (!existsSync(d)) throw new Error(`Refusing to start: migrations folder ${d.pathname} is missing.`);
+  const all = dirs.flatMap((d) => readdirSync(d).filter((f) => f.endsWith(".sql")).map((name) => ({ name, url: new URL(name, d) })));
+  all.sort((a, b) => (a.name < b.name ? -1 : 1));
+  const dup = all.find((f, i) => i > 0 && f.name.split("_")[0] === all[i - 1].name.split("_")[0]);
+  if (dup) throw new Error(`Refusing to start: two migrations share the number of ${dup.name}.`);
+  return all;
+}
+
+/** Applies every pending migration in one transaction: a failed release leaves the previous schema intact. `select` narrows the file list (tests stop at an older schema). */
+export async function migrate(pool: Db, select: (all: Migration[]) => Migration[] = (all) => all): Promise<void> {
+  const files = select(migrationFiles()); // before any write, so a missing folder changes nothing
   await ensureAppRole(pool);
   await pool.query("CREATE TABLE IF NOT EXISTS schema_migration (name text PRIMARY KEY)");
   const done = new Set((await pool.query("SELECT name FROM schema_migration")).rows.map((r) => r.name));
-  for (const f of readdirSync(migrationsDir).filter((f) => f.endsWith(".sql")).sort()) {
-    if (done.has(f)) continue;
-    await tx(pool, async (c) => {
-      await c.query(readFileSync(new URL(f, migrationsDir), "utf8"));
-      await c.query("INSERT INTO schema_migration (name) VALUES ($1)", [f]);
-    }, {});
-  }
+  const pending = files.filter((f) => !done.has(f.name));
+  if (!pending.length) return;
+  await tx(pool, async (c) => {
+    for (const f of pending) {
+      await c.query(readFileSync(f.url, "utf8"));
+      await c.query("INSERT INTO schema_migration (name) VALUES ($1)", [f.name]);
+      await c.query("SELECT set_config('app.club_id', '', true)"); // 014 sets the club for its own file; each file starts without one, as when files ran in their own transactions
+    }
+  }, {});
 }
 
 const tables = async (pool: Db) =>

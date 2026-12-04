@@ -115,6 +115,7 @@ beforeAll(async () => {
   ids.hall = await ins("hall", { name: `${MARK} Halle` });
   ids.training = await ins("training", { name: `${MARK} Training`, pos: 0 });
   ids.group = await ins("training_group", { name: `${MARK} Gruppe`, level: "x", coaches_needed: 1, training_id: ids.training, pos: 0 });
+  await ins("packet_getu_group", { group_id: ids.group, rotation: ["BA"], per_session: 1 }, "group_id");
   await s.db.query("UPDATE person SET gymnast_group_id = $2 WHERE id = $1", [ids.gymnastPerson, ids.group]);
   ids.gymnast = ids.gymnastPerson;
   ids.time = await ins("training_time", { training_id: ids.training, weekday: 3, start_time: "17:00", end_time: "18:00", hall_id: ids.hall });
