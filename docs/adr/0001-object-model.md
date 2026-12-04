@@ -52,8 +52,8 @@ The core is sport-neutral; everything GeTu moves into the GeTu packet ([ADR 0013
 | `group_session` | `group_session` (kept) | `disciplines` becomes `resources text[]`: ordered resource type codes the group uses; their meaning is the packet's plan logic | `resources`: structure |
 | `calendar_entry` | `calendar_entry` | `hall_id` becomes `facility_id`; `kind` value `hall_closed` stays while v1 is served | `facility_id`: structure |
 | `discipline` (global) | *(dropped)* | codes, order and names come from the packet manifest (`packets/getu/manifest.json`) | none |
-| *(none)* | `packet_getu_group (club_id, group_id, rotation text[], per_session int)` | new; primary key `(club_id, group_id)`, composite key to `training_group`, `CHECK (per_session BETWEEN 0 AND cardinality(rotation))`; no row means an empty rotation | all structure |
-| `element`, `element_pictogram`, `element_import`, `element_abbreviation`, `element_hint`, `element_list`, `element_list_item`, `element_list_assignee` | `packet_getu_element`, `packet_getu_element_pictogram`, `packet_getu_element_import`, `packet_getu_element_abbreviation`, `packet_getu_element_hint`, `packet_getu_element_list`, `packet_getu_element_list_item`, `packet_getu_element_list_assignee` | tables (and their indexes) renamed, columns unchanged | unchanged, as in `privacy/data-inventory.md` |
+| *(none)* | `packet_getu_group (club_id, group_id, rotation text[], per_session int)` | new; primary key `(club_id, group_id)`, composite key to `training_group`, `CHECK (per_session BETWEEN 0 AND cardinality(rotation))`; no row means an empty rotation; codes upper case (decision 9) | all structure |
+| `element`, `element_pictogram`, `element_import`, `element_abbreviation`, `element_hint`, `element_list`, `element_list_item`, `element_list_assignee` | `packet_getu_element`, `packet_getu_element_pictogram`, `packet_getu_element_import`, `packet_getu_element_abbreviation`, `packet_getu_element_hint`, `packet_getu_element_list`, `packet_getu_element_list_item`, `packet_getu_element_list_assignee` | tables (and their indexes) renamed, columns unchanged; `apparatus` values and their CHECKs upper case (decision 9) | unchanged, as in `privacy/data-inventory.md` |
 | `coach_slot`, `regular_coach`, `absence`, `attendance*`, `js_course*`, `audit_log`, `setting`, push and auth tables | unchanged | none in this move | — |
 
 Every table that is new or renamed keeps the club pattern: `club_id` with the request-scope default, `ENABLE` and `FORCE ROW LEVEL SECURITY`, the `club_isolation` policy, composite keys and explicit grants to `getu_app`.
@@ -62,8 +62,9 @@ Every table that is new or renamed keeps the club pattern: `club_id` with the re
 4. **Data class per column.** Every column carries one class in a comment and in `docs/privacy/data-inventory.md`: `meta` (platform metadata, plaintext), `structure` (pseudonymous ids, dates, times, codes, plaintext), `club_words` (encrypted, scope `club`), `personal` (encrypted, scope `people`), `js` (encrypted, scope `js`). A CI check fails when a migration adds a column without a class comment. Every column the move adds or renames is `meta` or `structure`, so phase 4 only replaces `club_words`, `personal` and `js` columns by their `_ct` twins and moves nothing else.
 5. **Encrypted columns** are `bytea` holding the envelope of the crypto spec §5, named `<field>_ct`. No plaintext twin survives the migration.
 6. **Keep RLS as a second wall**, not the only one: keep `FORCE RLS`, composite keys and `NOBYPASSRLS`, and add the missing revokes (ADR 0003).
-7. **`person.section` (`Tu`/`Ti`) is dropped** from the core when v1 is retired (v1 still returns it; no client shows it). If a GeTu club needs the split, it becomes a column of `packet_getu_group`, not a property of a person. (Gender is not needed for J+S export; the NDS file has no such column.)
+7. **`person.section` (`Tu`/`Ti`) is dropped** when v1 is retired (v1 still returns it; no client shows it). No Tu/Ti split replaces it, neither on a person nor on a group (maintainers, 4 Dec). (Gender is not needed for J+S export; the NDS file has no such column.)
 8. **Participant logins stay out** (decision 5): a member whose only role is `participant` has no `account_id`; the CHECK in the table above enforces it.
+9. **GeTu resource codes are upper case**: `BA`, `RE`, `BO`, `SSB`, `SR`, `SP`. The move stores them upper case: each migration that touches a column holding codes converts it (`packet_getu_group.rotation`, `group_session.resources`, the keys of `facility.resources`, `apparatus` in `packet_getu_element` and `packet_getu_element_list`). v1 keeps its frozen spelling (`Ba`, `Re`, `Bo`, `SSB`, `SR`, `Sp`) through one lookup at the v1 edge, which goes with v1. Converting only at v2 was rejected: storage and the manifest would differ in case until then, so the server would map internally as well as at the edge.
 
 Not in this move, each with the work that needs it: activity type per session (`session.kind`, replacing `attendance_day.kind`, before a club runs two packets on one day), `js_course.age_band` and `js_recognition` (J+S module), `privacy_acceptance` and `account_key` (ADR 0008, phase 4), `training.color` as an open token (v2 contract).
 
@@ -71,7 +72,7 @@ Not in this move, each with the work that needs it: activity type per session (`
 
 - Plan generation keeps working on ids, codes and times. The rotation and the clash rule move into the packet's pure plan function; the core diff calls it (ADR 0013).
 - The v1 wire stays byte-for-byte the same for the GeTu club: `/disciplines` reads the manifest, `/gymnasts` reads `participation`, `rotation` and `perSession` come from `packet_getu_group`.
-- Dropping `section` is a visible change only in data; no client shows it. Confirm with the maintainers before the v1 contract step.
+- Dropping `section` is a visible change only in data; no client shows it.
 
 ## Alternatives considered
 

@@ -20,14 +20,14 @@ Status: proposed · Date: 2026-12-04 · Deciders: the maintainers (approve migra
 
     | Step | Ships in | Schema | Wire | Released Android and iOS builds |
     |---|---|---|---|---|
-    | Move, pull requests 1 to 5 | staging at each merge; one production server release after pull request 5 | `031` to `035` | v1 unchanged | see no change |
+    | Move, pull requests 1 to 5 | staging at each merge; one production server release after pull request 5, not one per pull request | `031` to `035` | v1 unchanged | see no change |
     | v2 expand | the next server release | none | `/api/v2` served beside v1; v2 clients send `X-Client: <platform>/<version>` | see no change |
     | v2 migrate | store releases of the v2 apps | none | none | update at their own pace; old builds keep v1 |
-    | v1 contract | the server release after the retirement date the maintainers set | one migration: drop `person.section`, rename `hall_closed` to `facility_closed` | every `/api/v1` route answers 426 `client_outdated` | an old build shows its generic error until updated (it cannot decode the new code) |
+    | v1 contract | the server release after the retirement gate below holds | one migration: drop `person.section`, rename `hall_closed` to `facility_closed` | every `/api/v1` route answers 426 `client_outdated` | get 426 `client_outdated` |
 
-    v1 is retired before the contract step of phase 4, because after it the server cannot produce v1's plaintext fields.
+    **Retirement gate (maintainers, 4 Dec).** v1 is retired only once (a) an Android internal-testing release that uses v2 exists, and (b) the app shows the user an in-app notice to update. There is no date. The gate must hold before the contract step of phase 4, because after it the server cannot produce v1's plaintext fields.
 
-4. **No v1 enum gains a value during the move.** The API maps the role `participant` to `gymnast` and back at the v1 edge; resource codes stay the six GeTu codes; `club.packets` is limited to `{getu}` by a CHECK while v1 is served, so no other packet's codes or sessions can reach a v1 client.
+4. **No v1 enum gains a value during the move.** The API maps the role `participant` to `gymnast` and back at the v1 edge; resource codes are stored upper case (ADR 0001 decision 9) and reach v1 in its frozen spelling (`Ba`, `Re`, `Bo`, `SSB`, `SR`, `Sp`) through one lookup at the v1 edge, in both directions; `club.packets` is limited to `{getu}` by a CHECK while v1 is served, so no other packet's codes or sessions can reach a v1 client.
 
 5. **Proof that v1 did not change.** Pull request 1 records the v1 responses of the seeded fixture club (fixed dates, no reading of today's date) as golden JSON: `GET /me`, `/people`, `/gymnasts`, `/groups`, `/trainings`, `/halls`, `/disciplines`, `/plan`, `/coach-slots`, `/calendar`, `/attendance`, `/elements`, `/element-lists`. Every later pull request of the move must leave them byte-for-byte equal, and the existing route tests keep their expected values (only tests that query tables by name change). Before the production release, the same requests run against an anonymised production dump before and after `031` to `035` (internal restore drill, reliability).
 
@@ -50,6 +50,7 @@ Status: proposed · Date: 2026-12-04 · Deciders: the maintainers (approve migra
     | `Group.rotation`, `Group.perSession` | `GET` and `PUT /packets/getu/groups/{id}` with `{ rotation, perSession }` |
     | `GroupSession.disciplines`, `Clash.discipline`, the `disciplines` key of `PATCH /group-sessions/{id}` | `resources`, `resource` |
     | enums `DisciplineCode`, `Apparatus` | plain strings |
+    | codes `Ba`, `Re`, `Bo`, `Sp` | `BA`, `RE`, `BO`, `SP` (as stored) |
     | `Role` value `gymnast` | `participant` |
     | `Me.section`, `Person.section`, `Section` | removed |
     | `Person.gymnastGroupId` | `groupIds` |
@@ -60,10 +61,10 @@ Status: proposed · Date: 2026-12-04 · Deciders: the maintainers (approve migra
 In this order; each one leaves staging working. Every migration pull request also gets `security`, `reliability` and `privacy` (data inventory rows), and the code owner's approval.
 
 1. **Packet package and plan split** (`packet-getu:`, `api:`; coder-api, Sonnet). Owns `pnpm-workspace.yaml`, `packets/getu/` (package, `manifest.json`, `plan.ts`, golden tests), `apps/api/src/plan.ts`, new `apps/api/src/packets.ts`, `apps/api/package.json`, `apps/api/Dockerfile`, `apps/api/test/plan.test.ts`, new `apps/api/test/v1-golden.test.ts` with `apps/api/test/golden/v1/`. No schema change. Check: `pnpm stack:test-db && pnpm test` green with no expected value changed in existing tests; `docker build -f apps/api/Dockerfile .`.
-2. **Packets in the schema** (coder-api, Sonnet). Owns `packets/getu/migrations/031_getu_group.sql` (create `packet_getu_group`, copy `rotation` and `per_session`), `apps/api/migrations/032_packets.sql` (`club.packets` and its CHECKs, `training.packet`, drop `training_group.rotation` and `per_session`, `group_session.disciplines` to `resources`, drop `discipline`), the runner in `apps/api/src/db.ts` (all migration folders, duplicate-number test), and the queries in `rules.ts`, `planning.ts`, `schedule.ts`, `seed.ts`, plus `apps/api/test/migration.test.ts` (a `030` fixture moved: same rotations, same codes per group session, `GET /disciplines` equal). Check: `pnpm test`, v1 golden unchanged.
-3. **Hall to facility** (coder-api, Sonnet). Owns `apps/api/migrations/033_facility.sql` (table, `hall_id` columns, indexes and constraints renamed; default `'{}'`, new facilities get the manifest defaults) and every API file and test that names `hall` in SQL. Check: `pnpm test`, v1 golden unchanged.
-4. **Participants** (coder-api, Sonnet; also `security` for the role change). Owns `apps/api/migrations/034_participation.sql` (table `participation` with RLS and grants, copy from `gymnast_group_id`, role `gymnast` to `participant`, `gymnast_archived` to `participant_archived`, the login CHECK after a check that names offending rows) and the queries in `gymnasts.ts`, `people.ts`, `auth.ts`, `attendance.ts`, `js.ts`, `nds.ts`, `schedule.ts`, `elementLists.ts`, `seed.ts` and their tests. Check: `pnpm test`, v1 golden unchanged, migration test (every gymnast keeps its group and role).
-5. **GeTu elements into the packet** (coder-api, Sonnet). Owns `packets/getu/migrations/035_getu_elements.sql` (the eight `element*` tables renamed to `packet_getu_*`), `elements.ts`, `elementLists.ts`, `clubs.ts`, `seed.ts`, `features.ts` (`PACKET_OF`) and their tests. Check: `pnpm test`, v1 golden unchanged, a route test that an `elements` route answers 403 `feature_off` for a club without `getu`.
+2. **Packets in the schema** (coder-api, Sonnet). Owns `packets/getu/migrations/031_getu_group.sql` (create `packet_getu_group`, copy `rotation` and `per_session`), `apps/api/migrations/032_packets.sql` (`club.packets` and its CHECKs, `training.packet`, drop `training_group.rotation` and `per_session`, `group_session.disciplines` to `resources`, drop `discipline`; both migrations upper-case the codes they copy), the v1 code lookup (new `apps/api/src/v1codes.ts`, used by every v1 input and output that carries a code), the runner in `apps/api/src/db.ts` (all migration folders, duplicate-number test), and the queries in `rules.ts`, `planning.ts`, `schedule.ts`, `seed.ts` (upper-cases the codes of the seed files on load), plus `apps/api/test/migration.test.ts` (a `030` fixture moved: same rotations and codes per group session, upper case, `GET /disciplines` equal). Check: `pnpm test`, v1 golden unchanged.
+3. **Hall to facility** (coder-api, Sonnet). Owns `apps/api/migrations/033_facility.sql` (table, `hall_id` columns, indexes and constraints renamed; resource keys upper case; default `'{}'`, new facilities get the manifest defaults) and every API file and test that names `hall` in SQL. Check: `pnpm test`, v1 golden unchanged.
+4. **Participants** (coder-api, Sonnet; also `security` for the role change). Owns `apps/api/migrations/034_participation.sql` (table `participation` with RLS and grants, copy from `gymnast_group_id`, role `gymnast` to `participant`, `gymnast_archived` to `participant_archived`, the login CHECK) and the queries in `gymnasts.ts`, `people.ts`, `auth.ts`, `attendance.ts`, `js.ts`, `nds.ts`, `schedule.ts`, `elementLists.ts`, `seed.ts` and their tests. Check: `pnpm test`, v1 golden unchanged, migration test (every gymnast keeps its group and role).
+5. **GeTu elements into the packet** (coder-api, Sonnet). Owns `packets/getu/migrations/035_getu_elements.sql` (the eight `element*` tables renamed to `packet_getu_*`; `apparatus` values and CHECKs upper case; the v1 import and responses go through the code lookup), `elements.ts`, `elementLists.ts`, `clubs.ts`, `seed.ts`, `features.ts` (`PACKET_OF`) and their tests. Check: `pnpm test`, v1 golden unchanged, a route test that an `elements` route answers 403 `feature_off` for a club without `getu`.
 
 No web, Android or iOS pull request belongs to the move. The contract change of the move is text only (descriptions in `api/openapi.yaml`). Follow-ups for `docs`: `docs/packets.md` and the `mkdocs.yml` nav entries for ADR 0013 and 0014.
 
@@ -73,13 +74,13 @@ No web, Android or iOS pull request belongs to the move. The contract change of 
 2. API: `/api/v2` routes, `X-Client`, 426 `client_outdated`, packet plugin `packets/getu/server.ts` (coder-api).
 3. Web: types generated from the v2 bundle, `routineCheck.ts` moved into the packet, terms from the manifest (coder-web).
 4. Android and 5. iOS: v2 daily tasks only, manifest bundled, `X-Client` sent, admin screens removed (coder-android, coder-ios).
-6. v1 contract: v1 routes removed, the v1 contract migration (coder-api), after the retirement date.
+6. v1 contract: v1 routes removed, the v1 contract migration and the v1 code lookup deleted (coder-api), once the retirement gate holds.
 
 ## Consequences
 
 - The schema reaches its final names while every released app keeps working unchanged; the risky parts (data moves) are proven against golden v1 responses and a production copy before production sees them.
 - Four server-only pull requests touch most SQL in `apps/api/src`; they must merge in order.
-- v1 lives until the v2 apps are out; the retirement date is a maintainer decision, bounded by phase 4.
+- v1 lives until the retirement gate holds, and no longer than phase 4's contract step.
 
 ## Alternatives
 
