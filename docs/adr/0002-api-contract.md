@@ -16,7 +16,7 @@ Problems:
 
 ## Decision
 
-1. **`/api/v2`**, split into one file per module (`core/`, `js/`, `platform/`, `packets/getu/`, `crypto/`), bundled into one `openapi.yaml` in CI with Redocly CLI. v1 stays served unchanged until the last v1 app build is retired.
+1. **`/api/v2`**, split into one file per module (`core/`, `js/`, `platform/`, `packets/getu/`, `crypto/`), bundled with Redocly CLI; the file layout (`api/v2/*.yaml` plus `packets/<id>/openapi.yaml`, bundled into the committed `api/v2/openapi.yaml`) is ADR 0014 decision 11. v1 stays served unchanged until the maintainers retire it (ADR 0014 decision 3).
 2. **Generator-safe subset**, checked by a lint rule in CI: no `oneOf`/`anyOf`/`not`; nullable only as `nullable` properties that are **not required** (absent = unchanged, explicit `null` = clear, documented once), PATCH bodies as separate schemas per operation; enums are **open** for clients (`x-extensible-enum`), and every client decodes unknown values to an `unknown` case.
 3. **Web generates too**: `openapi-typescript` produces the types; the hand-written types in `api.ts` go away.
 4. **Encrypted fields have one schema**, `Sealed` (string, base64url of the envelope in crypto spec §5), and a sibling `x-data-class` annotation on every property (`meta`, `structure`, `club_words`, `personal`, `js`). The privacy agent checks that every new property has one.
