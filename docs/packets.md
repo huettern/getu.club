@@ -28,14 +28,14 @@ The packet's test checks that every resource code has its `resource.<code>` term
 
 `plan.ts` exports two functions. They take codes and times only.
 
-- `next(settings, last)`: the next `perSession` resource codes of the rotation, continuing after the last code of the group's previous session. It starts at the first code when there is none, and returns an empty list when the group has no settings.
+- `next(settings, last)`: the next `perSession` resource codes of the rotation, continuing after the last code of the group's previous session. It starts at the first code when there is none, and returns an empty list when the group has no settings, an empty rotation or `perSession` 0.
 - `clashes(items, capacity)`: per date, facility and resource, the spans in which more planned group sessions use a resource than the facility has of it. A session's duration is split evenly into one block per resource. Touching block ends do not overlap. Each item carries a `who` value that the packet passes back unchanged.
 
 ## How the core calls it
 
 - `apps/api/src/packets.ts` is the registry: one line per packet.
 - `computeDiff` in `apps/api/src/plan.ts` calls the packet's `next` for each group session that gets resources.
-- `findClashes` in `apps/api/src/plan.ts` groups the items by packet, calls the packet's `clashes`, and maps the result to the API's clash shape. Schedule and tests call this wrapper, not the packet directly.
+- `findClashes` in `apps/api/src/plan.ts` groups the items by packet, calls the packet's `clashes`, and maps the result to the API's clash shape. `computeDiff` in the same file, `apps/api/src/schedule.ts` and `apps/api/test/seed.test.ts` call this wrapper, not the packet directly.
 - A training with no `packet` uses `getu`.
 
 ## Tests and builds
@@ -44,4 +44,4 @@ The packet's test checks that every resource code has its `resource.<code>` term
 - `apps/api/vitest.config.ts` maps `@getu/packet-getu` to `packets/getu/plan.ts`, so API tests run on the source and need no build.
 - The `dev` script of `apps/api` builds the packet once, then starts the server. After you edit `plan.ts`, restart `dev`.
 
-Known limit: the API checks clashes per packet, so two packets on one facility at the same time are not compared with each other (`shortcut` from ADR 0013). What comes later (packet migrations, the packet's part of the v2 contract, moving the core tables) is in [ADR 0014](adr/0014-core-packet-move.md).
+Known limit: the API checks clashes per packet, so two packets on one facility at the same time are not compared with each other (ADR 0013, decision 3). What comes later (packet migrations, the packet's part of the v2 contract, moving the core tables) is in [ADR 0014](adr/0014-core-packet-move.md).
