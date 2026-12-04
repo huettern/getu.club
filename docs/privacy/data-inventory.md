@@ -1,6 +1,6 @@
 # Data inventory: every stored field today, its class and its fate
 
-Date: 2026-12-03 · Source: getu migrations `001`–`030` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
+Date: 2026-12-03 · Source: getu migrations `001`–`032` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
 
 ## Platform (global, no club_id)
 
