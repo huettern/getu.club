@@ -1,10 +1,13 @@
--- GeTu packet: the rotation settings of a group move out of the core table training_group (ADR 0014 decision 6).
--- Creates the new shape and copies the data; 032 drops the old columns after its own check that every group has a row here.
+-- Moves the rotation settings of a group out of the core table training_group (ADR 0014 decision 6).
+-- Migration 032 drops the old columns after it checks that every group has a row here.
 
--- upper-cases one GeTu resource code; anything else aborts the whole migration, naming the row
+-- An owner without BYPASSRLS would read zero rows through FORCE ROW LEVEL SECURITY, so a filtered read must raise instead.
+SELECT set_config('row_security', 'off', true);
+
+-- Upper-cases one GeTu resource code, and aborts the whole migration on anything else (a NULL included), naming the row in `what`.
 CREATE FUNCTION pg_temp.getu_code(c text, what text) RETURNS text LANGUAGE plpgsql AS $$
 BEGIN
-  IF upper(c) NOT IN ('BA', 'RE', 'BO', 'SSB', 'SR', 'SP') THEN RAISE EXCEPTION '% has the resource code "%", which is not a GeTu code', what, c; END IF;
+  IF c IS NULL OR upper(c) NOT IN ('BA', 'RE', 'BO', 'SSB', 'SR', 'SP') THEN RAISE EXCEPTION '% has the resource code "%", which is not a GeTu code', what, c; END IF;
   RETURN upper(c);
 END $$;
 
