@@ -224,6 +224,8 @@ describe("a row cannot reference another club's row", () => {
     const aPerson = (await s.db.query("SELECT id FROM person WHERE club_id = $1 LIMIT 1", [s.clubId])).rows[0].id;
     await cross("INSERT INTO session (club_id, training_id, date, start_time, end_time, facility_id) VALUES ($1, $2, '2026-12-24', '10:00', '11:00', $3)", B, ids.training, aHall);
     await cross("INSERT INTO session (club_id, training_id, date, start_time, end_time, facility_id) VALUES ($1, $2, '2026-12-24', '10:00', '11:00', $3)", B, aTraining, ids.hall);
+    await cross("INSERT INTO training_time (club_id, training_id, weekday, start_time, end_time, facility_id) VALUES ($1, $2, 1, '10:00', '11:00', $3)", B, ids.training, aHall);
+    await cross("INSERT INTO calendar_entry (club_id, from_date, to_date, label, facility_id) VALUES ($1, '2026-12-24', '2026-12-24', 'x', $2)", B, aHall);
     await cross("INSERT INTO coach_slot (club_id, group_session_id, person_id, origin) VALUES ($1, $2, $3, 'regular')", B, ids.groupSession, aPerson);
     await cross("UPDATE person SET gymnast_group_id = (SELECT id FROM training_group WHERE club_id = $1 LIMIT 1) WHERE id = $2", s.clubId, ids.person);
     await cross("INSERT INTO packet_getu_group (club_id, group_id, rotation, per_session) VALUES ($1, (SELECT id FROM training_group WHERE club_id = $2 LIMIT 1), '{}', 0)", B, s.clubId);
