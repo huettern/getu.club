@@ -21,6 +21,27 @@ jobs:
             git log -1 --format=%B "$c" > msg; echo "$(git log -1 --format='%h %s' "$c")"; bash .githooks/commit-msg msg
           done
 
+  # Platform jobs run only when their files (or the contract, or CI itself) change; a skipped job counts as passed.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      api-web: ${{ steps.diff.outputs.api-web }}
+      android: ${{ steps.diff.outputs.android }}
+      ios: ${{ steps.diff.outputs.ios }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: diff
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          files=$(git diff --name-only "$BASE" HEAD) || files=.github/  # No usable base commit, so every job runs.
+          echo "$files"
+          grep -qvE '^(apps/(android|ios)/|docs/)|\.md$' <<<"$files" && echo api-web=true >> "$GITHUB_OUTPUT"
+          grep -qE '^(\.github/|api/|apps/android/)' <<<"$files" && echo android=true >> "$GITHUB_OUTPUT"
+          grep -qE '^(\.github/|api/|apps/ios/|package\.json$)' <<<"$files" && echo ios=true >> "$GITHUB_OUTPUT"
+          true
+
   scans:
     runs-on: ubuntu-latest
     steps:
@@ -37,6 +58,8 @@ jobs:
         run: npx --yes @redocly/cli@1 lint api/openapi.yaml
 
   api-web:
+    needs: changes
+    if: needs.changes.outputs.api-web == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -49,6 +72,8 @@ jobs:
       - run: pnpm build
 
   android:
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -58,6 +83,8 @@ jobs:
       - run: cd apps/android && ./gradlew testDebugUnitTest
 
   ios:
+    needs: changes
+    if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
     steps:
       - uses: actions/checkout@v4
