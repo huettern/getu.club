@@ -63,6 +63,13 @@ jobs:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
       - run: brew install xcodegen
+      # Some macos-26 images ship Xcode without an iOS simulator runtime, so make sure the test device exists.
+      - name: simulator
+        run: |
+          xcrun simctl list devices available | grep -q 'iPhone 17 (' || {
+            xcrun simctl list runtimes | grep -q '^iOS' || xcodebuild -downloadPlatform iOS
+            xcrun simctl create 'iPhone 17' 'iPhone 17'
+          }
       - run: pnpm ios:test
 
   docs:
