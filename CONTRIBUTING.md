@@ -33,7 +33,7 @@ Write comments for a reader who knows the language but neither this code nor Swi
 
 1. One short-lived branch per task from `main` (`feat/`, `fix/`, `docs/`).
 2. One change per pull request. Its title is the commit subject on `main` and follows the commit rules: a scope prefix (`api:`, `web:`, `android:`, `ios:`, `docs:`, `tools:`, `seed:`, `infra:`, `ci:`, `test:`, `crypto:`, `packet-<name>:`), no work-package names. Commits on the branch follow the same rules. `.githooks/commit-msg` checks commits locally; CI checks the commits and the title.
-3. Signed commits.
+3. Signed commits on the branch; GitHub signs the squash commit on `main`.
 4. Pull request using the template. All required checks green; changes under `crypto/`, auth, permissions, migrations and `docs/legal/` also need the code owner.
 5. The maintainer merges with «Squash and merge» (or enables auto-merge). GitHub signs the squash commit; its body keeps the branch's commit messages. A branch behind `main` merges without a rebase; only a conflict needs one.
 
