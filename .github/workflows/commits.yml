@@ -14,8 +14,13 @@ jobs:
       - name: PR title is the squash commit subject (CONTRIBUTING.md, Git flow)
         env:
           TITLE: ${{ github.event.pull_request.title }}
-        run: printf '%s\n' "$TITLE" > msg && bash .githooks/commit-msg msg
+        # GitHub appends " (#N)" to the squash subject, so the title keeps 8 characters free of the hook's 100.
+        run: |
+          case "$TITLE" in Merge\ *|fixup!*|squash!*) echo "title: needs a scope prefix" >&2; exit 1 ;; esac
+          [ ${#TITLE} -le 92 ] || { echo "title: over 92 characters" >&2; exit 1; }
+          printf '%s\n' "$TITLE" > msg && bash .githooks/commit-msg msg
       - name: commit messages follow CONTRIBUTING.md
+        if: always()
         run: |
           for c in $(git rev-list ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}); do
             git log -1 --format=%B "$c" > msg; echo "$(git log -1 --format='%h %s' "$c")"; bash .githooks/commit-msg msg
