@@ -89,6 +89,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     // a duplicate name is a unique violation, which surfaces as 400 validation
     const id = await tx(db, async (c) => {
       const id = (await c.query("INSERT INTO facility (name, resources) VALUES ($1, $2) RETURNING id", [b.name, storedKeys(full(b.resources ?? { Ba: 1, Re: 1, Bo: 1, SSB: 0, SR: 1, Sp: 1 }))])).rows[0].id;
+      // The audit action names stay v1: stored history and v1 are frozen.
       await audit(c, req.user!, "plan", "hall.create", `Halle «${b.name}» angelegt`);
       return id;
     });
