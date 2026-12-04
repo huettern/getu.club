@@ -9,7 +9,7 @@ info:
 
     Clubs: an account (one e-mail) can be a member of several clubs. After login the person picks a club (`GET /me/clubs`, `PUT /me/club`); the choice is stored in the session. Every club route answers 409 `club_required` until a club is chosen, and then only ever sees data of that club. Public endpoints (`/auth/*`, `/public/*`, invite pages) never return club data.
 
-    Version 1 is frozen and is the API of the GeTu sport packet (ADR 0013, ADR 0014): released apps decode it, so no path, field or enum value changes until it is retired. Behind it the schema is sport-neutral: discipline codes are the GeTu packet's facility resource types (`packets/getu/manifest.json`), a hall is a facility, and a gymnast is a person with the role `participant`, shown here as `gymnast`. New work goes to `/api/v2`.
+    Version 1 is frozen and is the API of the GeTu sport packet (ADR 0013, ADR 0014): released apps decode it, so no path, field or enum value changes until it is retired. Behind it the schema is sport-neutral: discipline codes are the GeTu packet's facility resource types (`packets/getu/manifest.json`, stored upper case as `BA`, `RE`, `BO`, `SSB`, `SR`, `SP`) in this version's frozen spelling, a hall is a facility, and a gymnast is a person with the role `participant`, shown here as `gymnast`. New work goes to `/api/v2`.
 servers:
   - url: /api/v1
 security:
@@ -1833,7 +1833,7 @@ paths:
       operationId: listDisciplines
       tags: [schedule]
       summary: List disciplines
-      description: Role coach. The GeTu packet's resource types in manifest order, named by its German terms; read from the manifest, not stored per club.
+      description: Role coach. The GeTu packet's resource types in manifest order, in this version's spelling, named by its German terms; read from the manifest, not stored per club.
       responses:
         '200':
           description: All disciplines.
@@ -4028,7 +4028,7 @@ components:
         name: { type: string }
     HallResources:
       type: object
-      description: Apparatus count per discipline code (the GeTu packet's resource types); a missing code counts as 0. A new hall gets the manifest defaults.
+      description: Apparatus count per discipline code (the GeTu packet's resource types, in this version's spelling); a missing code counts as 0. A new hall gets the manifest defaults.
       additionalProperties: false
       properties:
         Ba: { type: integer, minimum: 0 }
