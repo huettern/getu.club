@@ -1,6 +1,6 @@
 # ADR 0001: Object model (schema)
 
-Status: proposed · Date: 2026-12-03 · Deciders: the maintainers (approve migrations) · Reviewed by: architect, privacy
+Status: proposed · Date: 2026-12-03, revised 2026-12-04 · Deciders: the maintainers (approve migrations) · Reviewed by: architect, privacy
 
 ## Context
 
@@ -34,43 +34,53 @@ getu's schema (29 migrations, `001` to `030`, no `011`) grew around one GeTu clu
 
 ## Decision
 
-1. **Fresh migration baseline** `v2/0001_baseline.sql` for the new platform. The existing club moves in place (decision 11) through a one-time, tested migration script from the getu schema at `030` to the baseline, not through 30 replayed migrations. Old migrations stay in the private getu archive.
-2. **Core entities with sport-neutral names** (UI words come from the packet term catalogue):
+The core is sport-neutral; everything GeTu moves into the GeTu packet ([ADR 0013](0013-sport-packets.md)). The move keeps every table that is already neutral under its current name: a rename costs a change to every query and buys nothing when the word is not a sport word. How the existing club gets there, release by release, is [ADR 0014](0014-core-packet-move.md).
 
-| Today | New | Notes |
-|---|---|---|
-| `club` | `club` | plus `club_packet (club_id, packet_id, version, settings jsonb)`; a club may enable several packets |
-| `account` | `account` | plus `privacy_acceptance (account_id, doc_version, accepted_at, channel)`; key material in `account_key` (crypto spec §4) |
-| `person` | `member` | roles `club_admin`, `head_coach`, `coach`, `participant`; `js_coach` stays an extra capability flag, not a rank |
-| `person` with role `gymnast` | `member` with role `participant` + `participation (member_id, group_id, from, to)` | history instead of one `gymnast_group_id`; archive by `to` |
-| *(none)* | `offer` | sport (packet id), age band (`kids` 5–10, `youth` 10–20, `adult`), optional `js_course_id` |
-| `training` | `training` | belongs to an offer; `color` becomes a free token key validated by the client theme |
-| `training_group` | `group` | belongs to a training; `coaches_needed`, `level`; packet settings in `group_packet_settings jsonb` (today's rotation, per_session go there for GeTu) |
-| `hall` | `facility` | `resources jsonb` keyed by the packet's resource types |
-| `training_time` | `schedule_rule` | unchanged shape |
-| `session`, `group_session` | `activity`, `group_activity` | add `activity_type` (training, competition, training_day, camp) **per activity**, replacing `attendance_day.kind` |
-| `coach_slot`, `absence`, `regular_coach` | same | unchanged rules |
-| `attendance*` | same, keyed by `group_activity` where possible | `attendance_day` keeps only per-day flags |
-| `discipline` | packet data, not a table | GeTu packet ships its resource types; per-activity codes stay `text[]` |
-| `element*` | `packet_getu.element*` | moved under a packet schema prefix; still per club (club-side import, decision 12) |
-| `js_course` | `js_course` | add `sport` and `age_band` |
-| *(none)* | `js_recognition (member_id, sport, level, valid_to)` | encrypted fields (crypto spec) |
+1. **Migrations.** The move is a short run of numbered migrations on the existing chain (`031` to `035`), applied in one transaction, deployed on staging after each merge and proven on the fictional seed and by a drill on the production host (ADR 0014). This replaces the single move script: one script cannot be merged in parts, and staging must work after every merge. A fresh baseline (`v2/0001_baseline.sql`, a schema-only squash) is cut **once, after the encryption migrations of phase 4**, for new installations only; a database that has the last chain migration is marked as at the baseline. A CI test compares the schema of chain and baseline.
+2. **Core and packet tables** (final names; data class per column as in decision 4):
 
-3. **Packet tables live in a namespace per packet** (`packet_getu_*` tables or a Postgres schema per packet; choose in phase 3). The core never references packet tables; packets reference core ids.
-4. **Data class per column.** Every column carries one class in a comment and in `docs/privacy/data-inventory.md`: `meta` (platform metadata, plaintext), `structure` (pseudonymous ids, dates, times, codes, plaintext), `club_words` (encrypted, scope `club`), `personal` (encrypted, scope `people`), `js` (encrypted, scope `js`). A CI check fails when a migration adds a column without a class comment.
+| Today | After the move | Columns that change | Class |
+|---|---|---|---|
+| `club` | `club` | add `packets text[] NOT NULL DEFAULT '{getu}'`: packet ids switched on for the club, `CHECK (packets <@ '{getu}')` while v1 is served; `elements` and `lists` in `features` need `getu` in `packets` (CHECK) | `packets`: meta |
+| `person` | `person` (kept: already neutral) | role value `gymnast` becomes `participant`; `gymnast_archived` becomes `participant_archived`; `gymnast_group_id` dropped (data to `participation`); `section` stays only while v1 is served, then dropped (decision 7) | `participant_archived`: structure; `section`: personal until dropped |
+| `person.gymnast_group_id` | `participation (club_id, person_id, group_id)` | new table, primary key all three, composite keys to `person` and `training_group` with `ON DELETE CASCADE`, RLS and grants; one row per group a participant trains in, so a participant can be in a GeTu and a Unihockey group; the API allows one group per participant while v1 is served | `person_id`, `group_id`: structure, plaintext also after phase 4 (decision 4) |
+| `training` | `training` | add `packet text NOT NULL DEFAULT 'getu'` (packet id; the default goes with v1); it decides the packet of the training's groups and sessions. `color` unchanged in this move | `packet`: structure |
+| `training_group` | `training_group` (kept: `group` is an SQL keyword) | drop `rotation`, `per_session` and their CHECK (data to `packet_getu_group`) | none new |
+| `training_time` | `training_time` | `hall_id` becomes `facility_id` | `facility_id`: structure |
+| `hall` | `facility` | table and its indexes and constraints renamed; `resources jsonb` keyed by resource type codes of the club's packets, column default the GeTu manifest default (upper case) until the v1 contract step, then `'{}'` | `name`: club_words; `resources`, `archived`: structure |
+| `session` | `session` (kept) | `hall_id` becomes `facility_id` | `facility_id`: structure |
+| `group_session` | `group_session` (kept) | `disciplines` becomes `resources text[]`: ordered resource type codes the group uses; their meaning is the packet's plan logic | `resources`: structure |
+| `calendar_entry` | `calendar_entry` | `hall_id` becomes `facility_id`; `kind` value `hall_closed` stays while v1 is served | `facility_id`: structure |
+| `discipline` (global) | *(dropped)* | codes, order and names come from the packet manifest (`packets/getu/manifest.json`) | none |
+| *(none)* | `packet_getu_group (club_id, group_id, rotation text[], per_session int)` | new; primary key `(club_id, group_id)`, composite key to `training_group` with `ON DELETE CASCADE`, RLS and grants, `CHECK (per_session BETWEEN 0 AND cardinality(rotation))`; one row per group; codes upper case (decision 9) | all structure |
+| `element`, `element_pictogram`, `element_import`, `element_abbreviation`, `element_hint`, `element_list`, `element_list_item`, `element_list_assignee` | `packet_getu_element`, `packet_getu_element_pictogram`, `packet_getu_element_import`, `packet_getu_element_abbreviation`, `packet_getu_element_hint`, `packet_getu_element_list`, `packet_getu_element_list_item`, `packet_getu_element_list_assignee` | tables (and their indexes) renamed, columns unchanged; `apparatus` values and their CHECKs upper case (decision 9) | unchanged, as in `privacy/data-inventory.md` |
+| `coach_slot`, `regular_coach`, `absence`, `attendance*`, `js_course*`, `audit_log`, `setting`, push and auth tables | unchanged | none in this move | — |
+
+Every table that is new or renamed keeps the club pattern: `club_id` with the request-scope default, `ENABLE` and `FORCE ROW LEVEL SECURITY`, the `club_isolation` policy, composite keys and explicit grants to `getu_app`.
+
+3. **Packet namespace: table prefix `packet_<id>_`** in the one application schema. Tests isolate each file in its own Postgres schema through `search_path` (`apps/api/test/helpers.ts`), and the runner, RLS loops and grants all work on `current_schema()`; a Postgres schema per packet would break both. Rule: no core table, key or migration refers to a packet table (one exception: the precondition guard at the start of `032`, ADR 0014); packet tables refer to core ids.
+4. **Data class per column.** Every column carries one class in a comment and in `docs/privacy/data-inventory.md`: `meta` (platform metadata, plaintext), `structure` (pseudonymous ids, dates, times, codes, plaintext), `club_words` (encrypted, scope `club`), `personal` (encrypted, scope `people`), `js` (encrypted, scope `js`). The class is a `COMMENT ON COLUMN … IS 'class: <class>'`; a test after `migrate()` fails for any column without one, except an allowlist of the columns as they were at `030`, so new and renamed tables and columns must carry one (ADR 0014, pull request 0). Every column the move adds is `meta` or `structure`; renamed columns keep their class (`facility.name` is `club_words`; the `packet_getu_element*` tables hold `club_words` and `personal`); phase 4 adds `_ct` columns on the final names. `participation` stays plaintext `structure` after phase 4, on the condition that all J+S data is encrypted: without J+S numbers and courses next to it, group membership by member id reveals only pseudonymous structure; the threat model lists it as metadata.
 5. **Encrypted columns** are `bytea` holding the envelope of the crypto spec §5, named `<field>_ct`. No plaintext twin survives the migration.
 6. **Keep RLS as a second wall**, not the only one: keep `FORCE RLS`, composite keys and `NOBYPASSRLS`, and add the missing revokes (ADR 0003).
-7. **`person.section` (`Tu`/`Ti`) is dropped** from the core. If a GeTu club needs the split, it becomes a group attribute in the GeTu packet settings, not a property of a person. (Gender is not needed for J+S export; the NDS file has no such column.)
-8. **Participant logins stay out** (decision 5): `participant` members have no `account_id` in v1, and the schema rejects one until the feature exists.
+7. **`person.section` (`Tu`/`Ti`) is dropped** when v1 is retired (v1 still returns it; no client shows it). It is personal data of minors, kept only for v1 compatibility, and must be dropped before phase 4 seals `person.name`: there is no `section_ct`. No Tu/Ti split replaces it, neither on a person nor on a group (maintainers, 4 Dec). (Gender is not needed for J+S export; the NDS file has no such column.)
+8. **Participant logins: v1 behaviour unchanged.** v1 creates a login for a person whose only role is `gymnast` today (`POST /people` with roles `[gymnast]` and an e-mail, `apps/api/src/auth.ts`; `PATCH` likewise), so the move adds no CHECK against it. Decision 5 (no participant logins) is enforced with v2.
+9. **GeTu resource codes are upper case**: `BA`, `RE`, `BO`, `SSB`, `SR`, `SP`. The move stores them upper case: each migration that touches a column holding codes converts it (`packet_getu_group.rotation`, `group_session.resources`, the keys of `facility.resources`, `apparatus` in `packet_getu_element` and `packet_getu_element_list`). v1 keeps its frozen spelling (`Ba`, `Re`, `Bo`, `SSB`, `SR`, `Sp`) through one lookup at the v1 edge, which goes with v1. Converting only at v2 was rejected: storage and the manifest would differ in case until then, so the server would map internally as well as at the edge.
+
+Not in this move, each with the work that needs it: activity type per session (`session.kind`, replacing `attendance_day.kind`, before a club runs two packets on one day), `js_course.age_band` and `js_recognition` (J+S module), `privacy_acceptance` and `account_key` (ADR 0008, phase 4), `training.color` as an open token (v2 contract).
 
 ## Consequences
 
-- Phase 3 writes the baseline, the GeTu packet tables and the move script; golden-file tests run the move on an anonymised copy of production.
-- Plan generation (`plan.ts`) keeps working on ids, codes and times. Its inputs change names, not shape.
-- The NDS export needs per-activity types, which fixes the TODO that Wettkampf, Trainingstag and Lagertag are counted but not exported.
-- Dropping `section` is a visible change for the existing club; check with the maintainers during the port whether the club uses it anywhere beyond the people list.
+- Plan generation keeps working on ids, codes and times. The rotation and the clash rule move into the packet's pure plan function; the core diff calls it (ADR 0013).
+- The v1 wire stays byte-for-byte the same for the GeTu club: `/disciplines` reads the manifest, `/gymnasts` reads `participation`, `rotation` and `perSession` come from `packet_getu_group`.
+- Dropping `section` is a visible change only in data; no client shows it.
 
 ## Alternatives considered
 
-- Keep the getu schema and add sport columns: cheaper now, but leaves GeTu concepts (`discipline`, `gymnast`) in every query and blocks a second packet. Rejected.
+- Keep the getu schema and add sport columns: leaves `discipline` and `gymnast` in every query and blocks a second packet. Rejected.
 - One generic EAV table for packet data: flexible, unindexable and untyped. Rejected.
+- `training_group.packet_settings jsonb` instead of `packet_getu_group`: loses the CHECK and the types for one join saved. Rejected.
+- A Postgres schema per packet: breaks the per-test-file schema isolation and every `current_schema()` loop. Rejected.
+- `club_packet (club_id, packet_id, version, settings)`: no packet has per-club settings, and packet migrations are global, so a version per club means nothing; `club.packets` mirrors `club.features`. Rejected until a packet needs club settings.
+- An `offer` entity (sport, age band, J+S course): `training.packet` and the J+S course with its groups already say it. Rejected until an offer needs data of its own.
+- Renaming `person` to `member`, `session`/`group_session` to `activity`/`group_activity`, `training_time` to `schedule_rule`: neutral already, every query would change for no behaviour. Rejected.
+- `participation` with `from`/`to` dates: attendance rows already record the group of each date. Rejected.

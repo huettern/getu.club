@@ -8,6 +8,8 @@ info:
     Roles: `coach` < `head_coach` < `club_admin` (administers the club); a higher role includes the lower ones. `js_coach` is an additional role next to them (coach + J+S-Coach, admin + J+S-Coach), set only by a club_admin; it alone, not head_coach or club_admin, reads and writes J+S numbers, runs the NDS import and the J+S export and changes the season (`PUT /settings/season`, also club_admin). `Me.platformAdmin` is an account flag, independent of the club roles: it gates the platform routes (`/backups*`, `GET /admin/status`, `GET /platform/clubs`, `POST /platform/clubs`) and the platform keys of `PATCH /settings`. `/backups*` and `/admin/status` also need a chosen club (409 `club_required`).
 
     Clubs: an account (one e-mail) can be a member of several clubs. After login the person picks a club (`GET /me/clubs`, `PUT /me/club`); the choice is stored in the session. Every club route answers 409 `club_required` until a club is chosen, and then only ever sees data of that club. Public endpoints (`/auth/*`, `/public/*`, invite pages) never return club data.
+
+    Version 1 is frozen (ADR 0014): released apps decode it, so no path, field or enum value changes until it is retired.
 servers:
   - url: /api/v1
 security:
