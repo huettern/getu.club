@@ -8,8 +8,6 @@ info:
     Roles: `coach` < `head_coach` < `club_admin` (administers the club); a higher role includes the lower ones. `js_coach` is an additional role next to them (coach + J+S-Coach, admin + J+S-Coach), set only by a club_admin; it alone, not head_coach or club_admin, reads and writes J+S numbers, runs the NDS import and the J+S export and changes the season (`PUT /settings/season`, also club_admin). `Me.platformAdmin` is an account flag, independent of the club roles: it gates the platform routes (`/backups*`, `GET /admin/status`, `GET /platform/clubs`, `POST /platform/clubs`) and the platform keys of `PATCH /settings`. `/backups*` and `/admin/status` also need a chosen club (409 `club_required`).
 
     Clubs: an account (one e-mail) can be a member of several clubs. After login the person picks a club (`GET /me/clubs`, `PUT /me/club`); the choice is stored in the session. Every club route answers 409 `club_required` until a club is chosen, and then only ever sees data of that club. Public endpoints (`/auth/*`, `/public/*`, invite pages) never return club data.
-
-    Version 1 is frozen and is the API of the GeTu sport packet (ADR 0013, ADR 0014): released apps decode it, so no path, field or enum value changes until it is retired. Behind it the schema is sport-neutral: discipline codes are the GeTu packet's facility resource types (`packets/getu/manifest.json`, stored upper case as `BA`, `RE`, `BO`, `SSB`, `SR`, `SP`) in this version's frozen spelling, a hall is a facility, and a gymnast is a person with the role `participant`, shown here as `gymnast`. New work goes to `/api/v2`.
 servers:
   - url: /api/v1
 security:
@@ -1833,7 +1831,7 @@ paths:
       operationId: listDisciplines
       tags: [schedule]
       summary: List disciplines
-      description: Role coach. The GeTu packet's resource types in manifest order, in this version's spelling, named by its German terms; read from the manifest, not stored per club.
+      description: Role coach.
       responses:
         '200':
           description: All disciplines.
@@ -3562,7 +3560,7 @@ components:
     NullableItemNote: { type: [string, 'null'], maxLength: 200 }
     NullableApparatus: { type: [string, 'null'], enum: [Bo, Re, Ba, SSB, SR, Sp, null] }
     NullableCategory: { type: [string, 'null'], enum: [K1, K2, K3, K4, K5, K6, K7, DH, null] }
-    Role: { type: string, enum: [coach, head_coach, club_admin, js_coach, gymnast], description: '`js_coach` is held in addition to a coach role (400 `validation` without one) and gives no other rights. `gymnast` is stored as the core role `participant`; a person whose only role it is has no login.' }
+    Role: { type: string, enum: [coach, head_coach, club_admin, js_coach, gymnast], description: '`js_coach` is held in addition to a coach role (400 `validation` without one) and gives no other rights.' }
     CoachFunction: { type: string, enum: [leiter, hilfsleiter], description: 'Function of a coach in the J+S courses and for pay; default `leiter`.' }
     NullableInt: { type: [integer, 'null'] }
     Feature:
@@ -3710,7 +3708,7 @@ components:
         club: { $ref: '#/components/schemas/Club' }
         roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
         lastOpened: { type: boolean }
-    Section: { type: string, enum: [Tu, Ti], description: 'Kept for version 1 only; dropped from the schema when version 1 is retired (ADR 0001 decision 7).' }
+    Section: { type: string, enum: [Tu, Ti] }
     SlotOrigin:
       type: [string, 'null']
       enum: [regular, claimed, assigned, null]
@@ -4028,7 +4026,7 @@ components:
         name: { type: string }
     HallResources:
       type: object
-      description: Apparatus count per discipline code (the GeTu packet's resource types, in this version's spelling); a missing code counts as 0. A new hall gets the manifest defaults.
+      description: Apparatus count per discipline code; a missing code counts as 0.
       additionalProperties: false
       properties:
         Ba: { type: integer, minimum: 0 }

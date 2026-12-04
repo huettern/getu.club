@@ -21,7 +21,7 @@ Problems:
 3. **Web generates too**: `openapi-typescript` produces the types; the hand-written types in `api.ts` go away.
 4. **Encrypted fields have one schema**, `Sealed` (string, base64url of the envelope in crypto spec §5), and a sibling `x-data-class` annotation on every property (`meta`, `structure`, `club_words`, `personal`, `js`). The privacy agent checks that every new property has one.
 5. **Minimum client version**: every client sends `X-Client: <platform>/<version>`; the server answers `426 client_outdated` with the store link when a build is below `minClientVersion` (platform setting). Breaking changes follow expand, migrate, contract.
-6. **Packet routes** live under `/api/v2/packets/{packetId}/…` and are switched by `club_packet`, the same way `features.ts` switches features today (keep that mechanism).
+6. **Packet routes** live under the literal prefix `/api/v2/packets/<id>/` (one prefix per packet, not a path parameter) and are switched by `club.packets`, the same way `features.ts` switches features today (ADR 0013).
 7. Keep problem codes stable across v1 and v2; new codes only for new cases (`client_outdated`, `privacy_acceptance_required`, `key_setup_required`, `grant_expired`).
 
 ## Consequences

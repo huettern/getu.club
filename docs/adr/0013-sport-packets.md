@@ -35,7 +35,6 @@ Today the GeTu parts sit in the core: `discipline` (global table), `hall.resourc
       ],
       "terms": {
         "de": {
-          "packet": "Geräteturnen",
           "resource.BA": "Barren", "resource.RE": "Reck", "resource.BO": "Boden",
           "resource.SSB": "Schulstufenbarren", "resource.SR": "Schaukelringe", "resource.SP": "Sprung"
         }
@@ -45,7 +44,7 @@ Today the GeTu parts sit in the core: `discipline` (global table), `hall.resourc
 
     - `id`: lower-case letters only; it is the table prefix, the route prefix, the value in `club.packets` and `training.packet`, and the commit scope.
     - `resourceTypes`: ordered (the order `GET /disciplines` and the plan show); `code` is unique across all packets in the repository; `default` is the count a new facility gets. GeTu codes are upper case; storage converts in the move and v1 keeps its frozen spelling through a lookup at its edge (ADR 0001 decision 9).
-    - `terms`: per language a flat map of key to word. `de` now; `fr` and `it` are added as further maps with the same keys. Keys are added with the code that reads them (`participant`, `participants`, `resource`, `resources` come with the v2 clients). A test checks that every language has the same keys and every resource code has its `resource.<code>`.
+    - `terms`: per language a flat map of key to word. `de` now; `fr` and `it` are added as further maps with the same keys. Keys are added with the code that reads them (`packet`, `participant`, `participants`, `resource`, `resources` come with the v2 clients). A test checks that every language has the same keys and every resource code has its `resource.<code>`.
     - `js`: the J+S sport per age band (`{ "kids": …, "youth": … }`), values from the BASPO NDS sport list, added with the J+S module once checked against the specification (ADR 0010 decision 4).
     - The catalogue schema is the packet's migrations plus its import format (`ElementsFile`) in the packet's contract part; no content (decision 12).
     - Validation rules are code, not data: `routineCheck.ts` in the packet for the web; the native mirrors keep their test cases in step with it (CONTRIBUTING, parity rule).
