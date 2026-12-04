@@ -13,7 +13,7 @@ Date: 2026-12-03 · Source: getu migrations `001`–`030` · Classes: `meta`, `s
 | login_session.* | hashed token, account, club, expiry | meta | keep |
 | invite.* | hashed token, purpose, e-mail, expiry | meta | keep; add invite MAC fields (crypto spec §6.3) |
 | login_attempt.login | tried login string (may be any text) | meta | keep 1 day, as today |
-| club.slug, name, status, features, created_at | club identity | meta | keep; `name` stays plaintext (needed for login and club list) — say so in the processing agreement |
+| club.slug, name, status, features, packets, created_at | club identity | meta | keep; `name` stays plaintext (needed for login and club list) — say so in the processing agreement |
 | club.logo, logo_type | club logo | meta | keep (public-facing) |
 | platform_setting.* | login rules, backup state, privacy URL | meta | keep |
 | platform_audit.text, actor | platform actions | meta | keep; must not contain member names (ADR 0012) |
@@ -34,10 +34,10 @@ Date: 2026-12-03 · Source: getu migrations `001`–`030` · Classes: `meta`, `s
 | person.js_number | J+S person number **(M)** | js | seal + blind index |
 | person.coach_function | Leiter/Hilfsleiter | js | seal (pay-relevant) |
 | training.name, group.name, group.level, hall.name, calendar_entry.label | club words | club_words | seal |
-| training.color, pos, archived | display | structure | keep |
-| training_time, session, group_session (times, dates, weekdays, status, edited, disciplines) | schedule | structure | keep |
+| training.color, pos, archived, packet | display, packet of the training | structure | keep |
+| training_time, session, group_session (times, dates, weekdays, status, edited, resources) | schedule | structure | keep |
 | hall.resources | apparatus counts | structure | keep |
-| group.rotation, per_session, coaches_needed | plan settings | structure | keep (GeTu packet settings) |
+| packet_getu_group.rotation, per_session; group.coaches_needed | plan settings | structure | keep (GeTu packet settings) |
 | regular_coach, coach_slot (person_id, origin, until_time) | who coaches when | structure | keep (linkable to coach e-mail, see threat model §7) |
 | absence (person_id, date, kind) | coach availability | structure | keep (same caveat) |
 | attendance_day.kind, duration_min, saved_by/at | day type | structure | kind moves to activity; keep |
