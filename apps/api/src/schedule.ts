@@ -95,7 +95,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
 
   api.get("/groups", coach, async () =>
     (await db.query(`SELECT g.id, g.training_id AS "trainingId", g.name, g.level, g.coaches_needed AS "coachesNeeded", COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM person x WHERE x.gymnast_group_id = g.id AND NOT x.gymnast_archived AND 'gymnast' = ANY(x.roles)) AS "gymnastCount"
-      FROM training_group g JOIN training t ON t.id = g.training_id LEFT JOIN packet_getu_group p ON p.group_id = g.id ORDER BY t.pos, t.name, g.pos, g.name`)).rows.map((g) => ({ ...g, rotation: g.rotation.map(toV1) })));
+      FROM training_group g JOIN training t ON t.id = g.training_id LEFT JOIN packet_getu_group p ON p.club_id = g.club_id AND p.group_id = g.id ORDER BY t.pos, t.name, g.pos, g.name`)).rows.map((g) => ({ ...g, rotation: g.rotation.map(toV1) })));
   api.get("/disciplines", coach, async () => v1Disciplines());
 
   api.get("/plan", { preValidation: auth(db), schema: { querystring: { type: "object", required: ["from", "to"], properties: { from: date, to: date } } } }, async (req) => {

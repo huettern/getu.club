@@ -1,12 +1,13 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import pg from "pg";
 import { packets } from "./packets.js";
 
 export type Db = pg.Pool;
 export type Q = pg.Pool | pg.PoolClient;
 
-const repoRoot = new URL("../../../", import.meta.url); // src/ and dist/ both sit in apps/api
+const repoRoot = new URL("../../../", import.meta.url); // Both src/ and dist/ sit in apps/api.
 
 /** What a request may see: its club (club tables) and, for the club list, its account's own person rows. Empty = nothing. */
 export type Scope = { clubId?: string; accountId?: string };
@@ -69,32 +70,44 @@ async function ensureAppRole(pool: Db) {
   }
 }
 
-export type Migration = { name: string; url: URL };
+export type Migration = { name: string; path: string };
 
-/** The migrations of the core (`apps/api/migrations/`) and of every registered packet (`packets/<id>/migrations/`), in lexical order of file name. A missing packet folder or a repeated number refuses. */
+const NAME = /^\d{3}_[a-z0-9_]+\.sql$/;
+
+/** Lists the migrations of the core and of every registered packet in lexical order of file name; a missing packet folder, a malformed name or a repeated number refuses. */
 export function migrationFiles(ids: string[] = Object.keys(packets), root = repoRoot): Migration[] {
   const dirs = [new URL("apps/api/migrations/", root), ...ids.map((id) => new URL(`packets/${id}/migrations/`, root))];
   for (const d of dirs) if (!existsSync(d)) throw new Error(`Refusing to start: migrations folder ${d.pathname} is missing.`);
-  const all = dirs.flatMap((d) => readdirSync(d).filter((f) => f.endsWith(".sql")).map((name) => ({ name, url: new URL(name, d) })));
+  const all = dirs.flatMap((d) => readdirSync(d).filter((f) => f.endsWith(".sql")).map((name) => ({ name, path: fileURLToPath(new URL(name, d)) })));
+  const bad = all.find((f) => !NAME.test(f.name));
+  if (bad) throw new Error(`Refusing to start: the migration name ${bad.name} does not match ${NAME}.`);
   all.sort((a, b) => (a.name < b.name ? -1 : 1));
   const dup = all.find((f, i) => i > 0 && f.name.split("_")[0] === all[i - 1].name.split("_")[0]);
   if (dup) throw new Error(`Refusing to start: two migrations share the number of ${dup.name}.`);
   return all;
 }
 
-/** Applies every pending migration in one transaction: a failed release leaves the previous schema intact. `select` narrows the file list (tests stop at an older schema). */
+/** Applies every pending migration in one transaction, so a failed release leaves the previous schema intact. `select` narrows the file list, which lets tests stop at an older schema. */
 export async function migrate(pool: Db, select: (all: Migration[]) => Migration[] = (all) => all): Promise<void> {
-  const files = select(migrationFiles()); // before any write, so a missing folder changes nothing
+  const files = select(migrationFiles()); // Read before any write, so a missing folder changes nothing.
   await ensureAppRole(pool);
-  await pool.query("CREATE TABLE IF NOT EXISTS schema_migration (name text PRIMARY KEY)");
-  const done = new Set((await pool.query("SELECT name FROM schema_migration")).rows.map((r) => r.name));
-  const pending = files.filter((f) => !done.has(f.name));
-  if (!pending.length) return;
   await tx(pool, async (c) => {
+    // A stuck lock or statement must fail the start instead of hanging it.
+    await c.query("SET LOCAL lock_timeout = '10s'");
+    await c.query("SET LOCAL statement_timeout = '10min'");
+    await c.query("SELECT pg_advisory_xact_lock(hashtext('getu-migrate'))");
+    // Created inside the transaction, so a failed first run leaves no table that makes the database look non-empty.
+    await c.query("CREATE TABLE IF NOT EXISTS schema_migration (name text PRIMARY KEY)");
+    const done = new Set((await c.query("SELECT name FROM schema_migration")).rows.map((r) => r.name as string));
+    const pending = files.filter((f) => !done.has(f.name));
+    if (!pending.length) return;
+    const last = [...done].sort().pop();
+    if (last && pending[0].name < last) throw new Error(`Refusing to start: ${pending[0].name} is pending but ${last} is already applied.`);
     for (const f of pending) {
-      await c.query(readFileSync(f.url, "utf8"));
+      await c.query(readFileSync(f.path, "utf8"));
       await c.query("INSERT INTO schema_migration (name) VALUES ($1)", [f.name]);
-      await c.query("SELECT set_config('app.club_id', '', true)"); // 014 sets the club for its own file; each file starts without one, as when files ran in their own transactions
+      // Migration 014 sets the club and 031 turns row security off, both for the rest of the transaction, so each file starts clean.
+      await c.query("SELECT set_config('app.club_id', '', true), set_config('row_security', 'on', true)");
     }
   }, {});
 }

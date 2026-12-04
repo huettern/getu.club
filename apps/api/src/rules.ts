@@ -19,7 +19,7 @@ const body = (properties: object, required: string[] = []) => ({ body: { type: "
 async function loadGroups(q: Q, where: string, params: unknown[]) {
   const groups = (await q.query(
     `SELECT g.id, g.training_id AS "trainingId", g.name, g.level, g.coaches_needed AS "coachesNeeded", COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM person x WHERE x.gymnast_group_id = g.id AND NOT x.gymnast_archived AND 'gymnast' = ANY(x.roles)) AS "gymnastCount"
-     FROM training_group g LEFT JOIN packet_getu_group p ON p.group_id = g.id WHERE ${where} ORDER BY g.pos, g.name`,
+     FROM training_group g LEFT JOIN packet_getu_group p ON p.club_id = g.club_id AND p.group_id = g.id WHERE ${where} ORDER BY g.pos, g.name`,
     params,
   )).rows;
   const regular = (await q.query(
@@ -61,6 +61,7 @@ const timeById = async (q: Q, id: string) => {
 
 const full = (r: object) => ({ Ba: 0, Re: 0, Bo: 0, SSB: 0, SR: 0, Sp: 0, ...r }); // a missing discipline counts as 0
 const HALL_SQL = "SELECT id, name, resources, archived FROM hall";
+const storedKeys = (o: object) => Object.fromEntries(Object.entries(o).map(([k, v]) => [fromV1(k), v]));
 const hallV1 = (h: { resources: Record<string, number> }) => ({ ...h, resources: mapKeys(h.resources, toV1) });
 const hallById = async (q: Q, id: string) => {
   const h = (await q.query(`${HALL_SQL} WHERE id = $1`, [id])).rows[0];
@@ -87,7 +88,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     const b = req.body as { name: string; resources?: object };
     // a duplicate name is a unique violation, which surfaces as 400 validation
     const id = await tx(db, async (c) => {
-      const id = (await c.query("INSERT INTO hall (name, resources) VALUES ($1, $2) RETURNING id", [b.name, mapKeys(full(b.resources ?? { Ba: 1, Re: 1, Bo: 1, SSB: 0, SR: 1, Sp: 1 }), fromV1)])).rows[0].id;
+      const id = (await c.query("INSERT INTO hall (name, resources) VALUES ($1, $2) RETURNING id", [b.name, storedKeys(full(b.resources ?? { Ba: 1, Re: 1, Bo: 1, SSB: 0, SR: 1, Sp: 1 }))])).rows[0].id;
       await audit(c, req.user!, "plan", "hall.create", `Halle «${b.name}» angelegt`);
       return id;
     });
@@ -101,7 +102,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     await tx(db, async (c) => {
       // the older Android app does not send SSB: keep the stored count instead of zeroing it
       const old = b.resources ? (await c.query("SELECT resources FROM hall WHERE id = $1", [id])).rows[0]?.resources : null;
-      await patchRow(c, "hall", id, b.resources ? { ...b, resources: mapKeys({ ...full({}), SSB: old?.SSB ?? 0, ...b.resources }, fromV1) } : b, { name: "name", resources: "resources", archived: "archived" });
+      await patchRow(c, "hall", id, b.resources ? { ...b, resources: storedKeys({ ...full({}), SSB: old?.SSB ?? 0, ...b.resources }) } : b, { name: "name", resources: "resources", archived: "archived" });
       await audit(c, req.user!, "plan", "hall.update", `Halle «${await nameOf(c, "hall", id)}» geändert: ${fields(b)}`, { hallId: id });
     });
     return hallById(db, id);
@@ -194,8 +195,17 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
       // regular coaches point at times of the old training
       if (b.trainingId) await c.query("DELETE FROM regular_coach r USING training_group g WHERE g.id = $1 AND r.group_id = g.id AND g.training_id <> $2", [id, b.trainingId]);
       await patchRow(c, "training_group", id, b, groupCols);
-      // rotation and perSession live in the GeTu packet's table; a CHECK violation (perSession above the rotation) surfaces as 400 validation
-      if (rotation || perSession !== undefined) await c.query("UPDATE packet_getu_group SET rotation = COALESCE($2, rotation), per_session = COALESCE($3, per_session) WHERE group_id = $1", [id, rotation?.map(fromV1) ?? null, perSession ?? null]);
+      // Rotation and perSession live in the GeTu packet's table; a CHECK violation (perSession above the rotation) surfaces as 400 validation.
+      if (rotation || perSession !== undefined) {
+        await c.query(
+          // The proposed row carries the stored values for the fields not sent, because its CHECK runs before the conflict is resolved.
+          `INSERT INTO packet_getu_group (club_id, group_id, rotation, per_session)
+           SELECT g.club_id, g.id, COALESCE($2::text[], e.rotation, '{}'), COALESCE($3::int, e.per_session, 0)
+           FROM training_group g LEFT JOIN packet_getu_group e ON e.club_id = g.club_id AND e.group_id = g.id WHERE g.id = $1
+           ON CONFLICT (club_id, group_id) DO UPDATE SET rotation = EXCLUDED.rotation, per_session = EXCLUDED.per_session`,
+          [id, rotation?.map(fromV1) ?? null, perSession ?? null],
+        );
+      }
       await audit(c, req.user!, "plan", "group.update", `Gruppe «${await nameOf(c, "training_group", id)}» geändert: ${fields(req.body as object)}`, { groupId: id });
     });
     return groupById(db, id);

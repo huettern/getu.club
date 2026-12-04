@@ -70,7 +70,7 @@ const BODY: Record<string, (i: Record<string, string | number>) => unknown> = {
   "POST /trainings/{id}/times": () => ({ weekday: 3, startTime: "18:00", endTime: "19:00", hallId: ids.hall }),
   "POST /trainings/{id}/groups": () => ({ name: `${MARK} g`, level: "x", coachesNeeded: 1 }),
   "PATCH /training-times/{id}": () => ({ weekday: 4 }),
-  "PATCH /groups/{id}": () => ({ name: `${MARK} hacked` }),
+  "PATCH /groups/{id}": () => ({ name: `${MARK} hacked`, rotation: ["Sp"], perSession: 1 }),
   "PUT /groups/{id}/regular-coaches": () => [{ timeId: ids.time, personId: ids.person }],
   "PATCH /calendar/{id}": () => ({ label: `${MARK} hacked`, trainingId: null, hallId: null }),
   "POST /elements/{id}/hints": () => ({ body: `${MARK} hacked` }),
@@ -226,6 +226,7 @@ describe("a row cannot reference another club's row", () => {
     await cross("INSERT INTO session (club_id, training_id, date, start_time, end_time, hall_id) VALUES ($1, $2, '2026-12-24', '10:00', '11:00', $3)", B, aTraining, ids.hall);
     await cross("INSERT INTO coach_slot (club_id, group_session_id, person_id, origin) VALUES ($1, $2, $3, 'regular')", B, ids.groupSession, aPerson);
     await cross("UPDATE person SET gymnast_group_id = (SELECT id FROM training_group WHERE club_id = $1 LIMIT 1) WHERE id = $2", s.clubId, ids.person);
+    await cross("INSERT INTO packet_getu_group (club_id, group_id, rotation, per_session) VALUES ($1, (SELECT id FROM training_group WHERE club_id = $2 LIMIT 1), '{}', 0)", B, s.clubId);
     await cross("INSERT INTO element_list (club_id, kind, name, apparatus, updated_by) VALUES ($1, 'list', 'x', 'Bo', $2)", B, aPerson);
   });
 });

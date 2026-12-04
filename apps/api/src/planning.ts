@@ -18,7 +18,7 @@ async function loadState(q: Q, from: string, to: string): Promise<{ rules: Rules
   const rules: Rules = {
     trainings: await rows("SELECT id, name, color, pos, archived, packet FROM training"),
     times: await rows(`SELECT t.id, t.training_id AS "trainingId", t.weekday, ${T("t.start_time")} AS start, ${T("t.end_time")} AS "end", json_build_object('id', h.id, 'name', h.name) AS hall FROM training_time t JOIN hall h ON h.id = t.hall_id`),
-    groups: await rows(`SELECT g.id, g.training_id AS "trainingId", g.name, g.coaches_needed AS "coachesNeeded", COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived FROM training_group g LEFT JOIN packet_getu_group p ON p.group_id = g.id`),
+    groups: await rows(`SELECT g.id, g.training_id AS "trainingId", g.name, g.coaches_needed AS "coachesNeeded", COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived FROM training_group g LEFT JOIN packet_getu_group p ON p.club_id = g.club_id AND p.group_id = g.id`),
     regular: await rows(`SELECT group_id AS "groupId", training_time_id AS "timeId", person_id AS "personId" FROM regular_coach`),
     calendar: await rows(`SELECT from_date::text AS "from", to_date::text AS "to", label, no_training AS "noTraining", training_id AS "trainingId", hall_id AS "hallId" FROM calendar_entry WHERE from_date <= $2 AND to_date >= $1`, [from, to]),
     absencesA: await rows(`SELECT person_id AS "personId", date::text AS date FROM absence WHERE kind = 'A' AND date BETWEEN $1 AND $2`, [from, to]),
