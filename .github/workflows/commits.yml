@@ -1,0 +1,22 @@
+name: commits
+# Own workflow so a PR title edit re-runs only this check, not the whole CI.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited]
+permissions:
+  contents: read
+jobs:
+  commits:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: PR title is the squash commit subject (CONTRIBUTING.md, Git flow)
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: printf '%s\n' "$TITLE" > msg && bash .githooks/commit-msg msg
+      - name: commit messages follow CONTRIBUTING.md
+        run: |
+          for c in $(git rev-list ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}); do
+            git log -1 --format=%B "$c" > msg; echo "$(git log -1 --format='%h %s' "$c")"; bash .githooks/commit-msg msg
+          done
