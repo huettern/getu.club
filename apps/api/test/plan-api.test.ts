@@ -277,3 +277,17 @@ describe("roles", () => {
     expect((await marco("GET", "/groups")).statusCode).toBe(200); // the plain list stays open to coaches
   });
 });
+
+describe("group settings in the packet table", () => {
+  it("keeps the stored rotation when only perSession is sent, and the default perSession when only rotation is sent", async () => {
+    const read = async (id: string) => (await lea("GET", "/groups")).json().find((g: any) => g.id === id);
+    await lea("PATCH", `/groups/${group.id}`, { rotation: ["Ba", "Re", "Bo"], perSession: 1 });
+    expect((await lea("PATCH", `/groups/${group.id}`, { perSession: 2 })).statusCode).toBe(200);
+    expect(await read(group.id)).toMatchObject({ rotation: ["Ba", "Re", "Bo"], perSession: 2 });
+    // A group inserted directly in SQL has no packet row yet.
+    const bare = (await s.db.query("INSERT INTO training_group (training_id, name, level, coaches_needed, pos) VALUES ($1, 'Bare', 'x', 1, 9) RETURNING id", [training.id])).rows[0].id;
+    expect(await read(bare)).toMatchObject({ rotation: [], perSession: 0 });
+    expect((await lea("PATCH", `/groups/${bare}`, { rotation: ["Sp", "Ba"] })).statusCode).toBe(200);
+    expect(await read(bare)).toMatchObject({ rotation: ["Sp", "Ba"], perSession: 0 });
+  });
+});
