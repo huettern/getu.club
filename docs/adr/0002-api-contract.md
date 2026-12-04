@@ -1,6 +1,6 @@
 # ADR 0002: API contract
 
-Status: proposed · Date: 2026-12-03 · Reviewed by: architect
+Status: proposed · Date: 2026-12-03 · Reviewed by: architect · Timing, file layout and v2 renames: [ADR 0014](0014-core-packet-move.md)
 
 ## Context
 

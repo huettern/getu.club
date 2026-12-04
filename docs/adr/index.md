@@ -16,3 +16,5 @@ One record per component or cross-cutting decision. A record is proposed, accept
 | [0010](0010-seeds-tools-content.md) | Seeds, tools and packet content |
 | [0011](0011-agent-setup-and-repos.md) | Repositories and git flow |
 | [0012](0012-server-written-text.md) | Text the server writes |
+| [0013](0013-sport-packets.md) | Sport packets |
+| [0014](0014-core-packet-move.md) | Moving to the core and packet model |
