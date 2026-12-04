@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Studie: Auswahlfelder</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="box-sizing: border-box; padding: 40px; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px; display: flex; flex-direction: column; gap: 24px">
+
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 28px; line-height: 36px">Studie: Auswahlfelder</h1>
+<p style="margin: 0; color: #5b6663; max-width: 760px">Wo wir heute Dropdowns haben, was daran stört und wie sie schöner, handytauglich und bei grossen Listen (Personen) schnell durchsuchbar werden.</p>
+</div>
+
+<div style="background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px">
+<h2 style="margin: 0; font-size: 20px; line-height: 28px">Was heute stört</h2>
+<ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px">
+<li>Native Auswahl sieht auf jedem Gerät anders aus und passt nicht zum Rest.</li>
+<li>Die Felder sind 40 px hoch, Fingerziel wären 44 bis 48 px.</li>
+<li>Keine Suche: bei 50+ Personen (Protokoll, «Bestehende Person») scrollt man ewig.</li>
+<li>Gruppen sind nur Namen. Training und Zeit helfen beim Erkennen, fehlen aber.</li>
+<li>Kurze Listen (2 bis 3 Optionen) brauchen gar kein Dropdown, alles sollte sichtbar sein.</li>
+</ul>
+</div>
+
+<div style="background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px">
+<h2 style="margin: 0; font-size: 20px; line-height: 28px">Regel nach Anzahl Optionen</h2>
+<div style="display: flex; gap: 16px">
+<div style="flex:1;border:1.5px solid #1c2422;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:600;color:#5b6663">2 bis 3</span><span style="font-weight:600">Segmentiert oder Chips</span><span style="font-size:14px;line-height:20px;color:#5b6663">Alles sichtbar, ein Tippen. Beispiel: Rolle, Tag, Zeitraum.</span></div>
+<div style="flex:1;border:1.5px solid #1c2422;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:600;color:#5b6663">4 bis 10</span><span style="font-weight:600">Liste ohne Suche</span><span style="font-size:14px;line-height:20px;color:#5b6663">Popover am Feld auf dem Desktop, Sheet von unten auf dem Handy. Zweitzeile für Kontext. Beispiel: Gruppe.</span></div>
+<div style="flex:1;border:1.5px solid #1c2422;border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:4px"><span style="font-size:12px;font-weight:600;color:#5b6663">mehr als 10</span><span style="font-weight:600">Liste mit Suche</span><span style="font-size:14px;line-height:20px;color:#5b6663">Suchfeld oben, zuletzt gewählte Personen zuerst, «neu anlegen» am Ende. Beispiel: Personen.</span></div>
+</div>
+</div>
+
+<div style="background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px">
+<h2 style="margin: 0; font-size: 20px; line-height: 28px">Bestand</h2>
+<table style="border-collapse: collapse; width: 100%; font-size: 14px; line-height: 20px">
+<thead><tr><th style="padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left">Seite</th><th style="padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left">Feld</th><th style="padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left">Optionen</th><th style="padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left">Heute</th><th style="padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left">Vorschlag</th></tr></thead>
+<tbody><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Admin › Turner:innen</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Gruppe (Hinzufügen)</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">8</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl, 40 px</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Liste ohne Suche, Zeit als Zweitzeile</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Admin › Turner:innen</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Bestehende Person</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">7</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Suchfeld mit Treffern (Personen wachsen auf 50+)</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Admin › Turner:innen</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Gruppe pro Zeile</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">8</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl in Tabelle</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Popover ohne Suche, auf dem Handy Sheet</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Admin › Personen</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Rolle</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">3</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Segmentiert: Leitung · Admin · Nur Login</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Admin › Personen</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Turner:in in Gruppe</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">9</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Liste ohne Suche</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Admin › Kalender</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Zeitraum</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">3</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Segmentiert</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Admin › Kalender</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Art</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">6</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Liste ohne Suche</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Admin › Kalender</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Gilt für / Wirkung</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">2 bis 9</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Segmentiert bei 2, sonst Liste</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Admin › Trainingsplan</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Tag</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">2</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Segmentiert: Mo · Fr</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Admin › Trainingsplan</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Halle</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">1</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Kein Feld, nur Text, bis eine zweite Halle existiert</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Admin › System</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Protokoll: Bereich</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">6</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Chips oder Liste</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Admin › System</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Protokoll: Person</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">50+</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Suchfeld mit Unschärfe</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Leiterplanung Handy</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Training</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">5</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Native Auswahl, 44 px</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Sheet ohne Suche</td></tr><tr><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Anwesenheit</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;font-weight:600">Leitung, Gruppen</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">6 und 8</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Chips (kein Dropdown)</td><td style="padding:8px 8px;border-bottom:1px solid #d9d5cb">Bleibt, passt gut</td></tr></tbody>
+</table>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">Nicht durchgesehen: Trainingsplan Handy, Anmelden, Start.</p>
+</div>
+
+<div style="background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px">
+<h2 style="margin: 0; font-size: 20px; line-height: 28px">Muster: Desktop, ausprobieren</h2>
+<p style="margin: 0; color: #5b6663">Links die Personenauswahl mit Suche (zum Beispiel «mar», «chloe» oder «uely» tippen, Pfeiltasten und Enter gehen auch). Rechts die Gruppenauswahl ohne Suche.</p>
+<div style="display: flex; gap: 32px; align-items: flex-start; min-height: 470px">
+<div style="width: 400px"><dc-import name="Dropdown-Picker" hint-size="400px,470px" kind="person" mode="popover" label="Bestehende Person" placeholder="Person wählen …" startOpen="true"></dc-import></div>
+<div style="width: 400px"><dc-import name="Dropdown-Picker" hint-size="400px,470px" kind="group" mode="popover" label="Gruppe" placeholder="Gruppe wählen …" startValue="tu2"></dc-import></div>
+</div>
+</div>
+
+<div style="background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px">
+<h2 style="margin: 0; font-size: 20px; line-height: 28px">Suche: was «gut» heisst</h2>
+<p style="margin: 0; color: #5b6663; max-width: 760px">Die Suche läuft im Browser über Name und Gruppe. Gross/klein, Akzente und Umlaute sind egal. Jedes getippte Wort muss passen, bessere Treffer stehen oben. Bei 50 Personen ist das sofort, ein Server ist nicht nötig. Bei mehreren hundert wäre eine serverseitige Ähnlichkeitssuche (Trigramme) der nächste Schritt.</p>
+<table style="border-collapse: collapse; width: 100%; font-size: 14px; line-height: 20px">
+<thead><tr><th style="padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left">Eingabe</th><th style="padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left">Findet</th><th style="padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left">Warum</th></tr></thead>
+<tbody><tr><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-family:ui-monospace,Menlo,monospace">mar</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-weight:600">Marco</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Anfang des Namens</td></tr><tr><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-family:ui-monospace,Menlo,monospace">macro</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-weight:600">Marco</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Buchstabendreher</td></tr><tr><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-family:ui-monospace,Menlo,monospace">chloe</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-weight:600">Chloé</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Akzente und Umlaute ignoriert</td></tr><tr><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-family:ui-monospace,Menlo,monospace">uely</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-weight:600">Ueli</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;color:#5b6663">ä wird zu a, ae zählt auch</td></tr><tr><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-family:ui-monospace,Menlo,monospace">tu 3</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-weight:600">Tu 3 · K3 – K4</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;color:#5b6663">mehrere Wörter, alle müssen passen</td></tr><tr><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-family:ui-monospace,Menlo,monospace">aktive</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-weight:600">Jannis, Lukas, David …</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Suche geht auch über die Gruppe</td></tr><tr><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-family:ui-monospace,Menlo,monospace">stfn</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;font-weight:600">Stefan</td><td style="padding:8px;border-bottom:1px solid #d9d5cb;color:#5b6663">Buchstaben in Reihenfolge, ohne Lücken zu tippen</td></tr></tbody>
+</table>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">Rangfolge: Wortanfang, dann Teilstück, dann ein Tippfehler (Dreher, ein Buchstabe falsch), zuletzt Buchstaben in Reihenfolge. Treffer werden markiert, die Zahl steht unter dem Feld.</p>
+</div>
+
+<div style="background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:12px">
+<h2 style="margin: 0; font-size: 20px; line-height: 28px">Handy</h2>
+<ul style="margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 4px">
+<li>Feld 48 px hoch, Zeilen 52 px, Suchfeld 48 px mit Schriftgrösse 16 px (verhindert Zoom auf iOS).</li>
+<li>Auswahl öffnet als Sheet von unten, Hintergrund abgedunkelt, «Schliessen» und Tippen daneben schliessen es.</li>
+<li>Suchfeld bleibt oben, Liste scrollt darunter. Das Feld mit × leert die Suche.</li>
+<li>Die drei Handy-Boards rechts zeigen geschlossen, Personensuche mit «mar» und die Gruppenliste.</li>
+</ul>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script>
+class Component extends DCLogic {
+renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

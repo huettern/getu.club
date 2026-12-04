@@ -1,0 +1,279 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { isoWeekday } from "../src/plan.js";
+import { as, setup, ymd } from "./helpers.js";
+
+let s: Awaited<ReturnType<typeof setup>>;
+let lea: Awaited<ReturnType<typeof as>>;
+let training: { id: string; times: { id: string }[] };
+let group: { id: string };
+let hall: { id: string; name: string };
+const newHall = async (name: string) => { const h = (await lea("POST", "/halls", { name })).json(); return { id: h.id as string, name: h.name as string }; };
+const count = async (table: string) => (await s.db.query(`SELECT count(*)::int AS n FROM ${table}`)).rows[0].n;
+
+beforeAll(async () => {
+  s = await setup();
+  lea = await as(s.app, "lea");
+  // only our own training generates: everything seeded is archived
+  await s.db.query("UPDATE training SET archived = true");
+  await s.db.query("DELETE FROM calendar_entry"); // the seeded holidays would block the dates under test
+  hall = await newHall("H");
+  const t = (await lea("POST", "/trainings", { name: "Plan Test" })).json();
+  const time = (await lea("POST", `/trainings/${t.id}/times`, { weekday: isoWeekday(ymd(3)), startTime: "18:00", endTime: "19:00", hallId: hall.id })).json();
+  group = (await lea("POST", `/trainings/${t.id}/groups`, { name: "PT 1", level: "x", coachesNeeded: 1, rotation: ["Ba", "Re", "Bo", "SR", "Sp"], perSession: 3 })).json();
+  const marco = (await s.db.query("SELECT p.id FROM person p JOIN account a ON a.id = p.account_id WHERE a.username = 'marco'")).rows[0].id;
+  await lea("PUT", `/groups/${group.id}/regular-coaches`, [{ timeId: time.id, personId: marco }]);
+  training = { id: t.id, times: [time] };
+});
+afterAll(() => s.close());
+
+const range = () => ({ from: ymd(1), to: ymd(30) });
+
+describe("preview and generate", () => {
+  it("preview writes nothing; generate applies exactly the previewed diff; a second run creates nothing", async () => {
+    const before = await count("session");
+    const p = (await lea("POST", "/plan/preview", range())).json();
+    expect(await count("session")).toBe(before);
+    expect(p.summary).toMatchObject({ create: 4, update: 0, remove: 0, clashes: 0 });
+    expect(p.items[0]).toMatchObject({ action: "create", training: "Plan Test", startTime: "18:00", endTime: "19:00", color: "petrol", hall, groups: [{ group: "PT 1", action: "create", before: null, disciplines: ["Ba", "Re", "Bo"], coaches: [{ name: "Marco" }] }] });
+    expect(p.items.map((i: any) => i.date)).toEqual([...p.items.map((i: any) => i.date)].sort());
+
+    const g = await lea("POST", "/plan/generate", { ...range(), token: p.token });
+    expect(g.statusCode).toBe(200);
+    expect(g.json()).toEqual(p.summary);
+    expect(await count("session")).toBe(before + 4);
+    expect((await s.db.query("SELECT edited, training_time_id FROM session WHERE training_id = $1 LIMIT 1", [training.id])).rows[0]).toEqual({ edited: false, training_time_id: training.times[0].id });
+
+    const again = (await lea("POST", "/plan/preview", range())).json();
+    expect(again.summary).toEqual({ create: 0, update: 0, unchanged: 4, remove: 0, kept: 0, conflicts: 0, clashes: 0 });
+    expect(again.items.map((i: any) => i.action)).toEqual(["unchanged", "unchanged", "unchanged", "unchanged"]);
+    expect((await lea("POST", "/plan/generate", { ...range(), token: again.token })).json().create).toBe(0);
+    expect(await count("session")).toBe(before + 4);
+  });
+
+  it("the second run continues the rotation from the existing rows", async () => {
+    const r = { from: ymd(31), to: ymd(40) };
+    const p = (await lea("POST", "/plan/preview", r)).json();
+    expect(p.items[0].groups[0].disciplines).toEqual(["Bo", "SR", "Sp"]); // 4 sessions of 3 went before and ended on Re
+    await lea("POST", "/plan/generate", { ...r, token: p.token });
+  });
+
+  it("a stale token changes nothing and gives 409 preview_stale", async () => {
+    const r = { from: ymd(60), to: ymd(90) };
+    const p = (await lea("POST", "/plan/preview", r)).json();
+    expect(p.summary.create).toBeGreaterThan(0);
+    await lea("PATCH", `/groups/${group.id}`, { coachesNeeded: 2 }); // the rules changed after the preview
+    const before = await count("session");
+    const res = await lea("POST", "/plan/generate", { ...r, token: p.token });
+    expect(res.statusCode).toBe(409);
+    expect(res.json()).toMatchObject({ code: "preview_stale", status: 409 });
+    expect(await count("session")).toBe(before);
+    await lea("PATCH", `/groups/${group.id}`, { coachesNeeded: 1 });
+  });
+
+  it("rebuild updates generated rows to the new rules and keeps edited ones", async () => {
+    const r = range();
+    const sessions = (await s.db.query("SELECT id FROM session WHERE training_id = $1 AND date BETWEEN $2 AND $3 ORDER BY date", [training.id, r.from, r.to])).rows;
+    const [vonHand, neu] = [await newHall("Von Hand"), await newHall("Neue Halle")];
+    await lea("PATCH", `/sessions/${sessions[0].id}`, { hallId: vonHand.id }); // edited
+    await lea("PATCH", `/training-times/${training.times[0].id}`, { hallId: neu.id });
+    const fill = (await lea("POST", "/plan/preview", r)).json();
+    expect(fill.summary.update).toBe(0); // fill never changes existing rows
+    const p = (await lea("POST", "/plan/preview", { ...r, mode: "rebuild" })).json();
+    expect(p.summary).toMatchObject({ update: 3, kept: 1 });
+    expect((await lea("POST", "/plan/generate", { ...r, mode: "rebuild", token: p.token })).statusCode).toBe(200);
+    const halls = (await s.db.query("SELECT h.name AS hall FROM session x JOIN hall h ON h.id = x.hall_id WHERE x.training_id = $1 AND x.date BETWEEN $2 AND $3 ORDER BY x.date", [training.id, r.from, r.to])).rows.map((x) => x.hall);
+    expect(halls).toEqual(["Von Hand", "Neue Halle", "Neue Halle", "Neue Halle"]);
+  });
+
+  it("rejects a range in the past or longer than 366 days", async () => {
+    expect((await lea("POST", "/plan/preview", { from: ymd(-1), to: ymd(5) })).json().code).toBe("validation");
+    expect((await lea("POST", "/plan/preview", { from: ymd(1), to: ymd(368) })).json().code).toBe("validation");
+    expect((await lea("POST", "/plan/preview", { from: ymd(1), to: ymd(5), mode: "nope" })).json().code).toBe("validation");
+    expect((await lea("POST", "/plan/generate", { from: ymd(1), to: ymd(5) })).json().code).toBe("validation"); // token missing
+  });
+});
+
+describe("discipline clashes", () => {
+  it("generate is refused with 409 discipline_clash unless allowClashes, PATCH and /plan report them", async () => {
+    // a second training in the same hall and time with the same rotation clashes with "Plan Test"
+    const t2 = (await lea("POST", "/trainings", { name: "Clash Test" })).json();
+    const day = isoWeekday(ymd(3)) === 1 ? "2031-03-04" : "2031-03-03"; // after the seeded sheet; not the weekday of the time "Plan Test" already has (a second time on it would double its sessions)
+    await lea("POST", `/trainings/${t2.id}/times`, { weekday: isoWeekday(day), startTime: "18:00", endTime: "19:00", hallId: hall.id });
+    await lea("POST", `/trainings/${t2.id}/groups`, { name: "CT 1", level: "x", coachesNeeded: 1, rotation: ["Ba"], perSession: 1 });
+    await lea("PATCH", `/groups/${group.id}`, { rotation: ["Ba"], perSession: 1 });
+    await lea("POST", `/trainings/${training.id}/times`, { weekday: isoWeekday(day), startTime: "18:00", endTime: "19:00", hallId: hall.id });
+    const r = { from: day, to: day };
+    const p = (await lea("POST", "/plan/preview", r)).json();
+    expect(p.summary.clashes).toBeGreaterThan(0);
+    expect(p.clashes[0]).toMatchObject({ date: day, hall, capacity: 1 });
+    const before = await count("session");
+    const refused = await lea("POST", "/plan/generate", { ...r, token: p.token });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().code).toBe("discipline_clash");
+    expect(await count("session")).toBe(before);
+    expect((await lea("POST", "/plan/generate", { ...r, token: p.token, allowClashes: true })).statusCode).toBe(200);
+    expect(await count("session")).toBe(before + 2);
+
+    const days = (await lea("GET", `/plan?from=${day}&to=${day}`)).json();
+    expect(days[0].clashes.length).toBe(p.summary.clashes);
+    const x = days[0].sessions[0];
+    const patched = await lea("PATCH", `/sessions/${x.id}`, { hallId: (await newHall("Woanders")).id });
+    expect(patched.statusCode).toBe(200);
+    expect(patched.json().groups).toBeDefined();
+    expect(patched.json().clashes.length).toBeLessThan(p.summary.clashes);
+    const g = await lea("PATCH", `/group-sessions/${x.groups[0].id}`, { disciplines: ["SR"] });
+    expect(g.json()).toMatchObject({ disciplines: ["SR"], clashes: expect.any(Array) });
+    const one = await lea("POST", "/sessions", { trainingId: t2.id, date: "2031-03-04", startTime: "10:00", endTime: "11:00", hallId: hall.id });
+    expect(one.json().clashes).toEqual([]);
+    await lea("PATCH", `/trainings/${t2.id}`, { archived: true });
+  });
+});
+
+describe("rotation start", () => {
+  it("a cancelled group session before the range is skipped for the starting point", async () => {
+    const t = (await lea("POST", "/trainings", { name: "Rot Test" })).json();
+    const day = "2031-05-05";
+    await lea("POST", `/trainings/${t.id}/times`, { weekday: isoWeekday(day), startTime: "18:00", endTime: "19:00", hallId: (await newHall("Rot")).id });
+    const g = (await lea("POST", `/trainings/${t.id}/groups`, { name: "RT 1", level: "x", coachesNeeded: 1, rotation: ["Ba", "Re", "Bo", "SR", "Sp"], perSession: 3 })).json();
+    const first = (await lea("POST", "/plan/preview", { from: day, to: day })).json();
+    await lea("POST", "/plan/generate", { from: day, to: day, token: first.token, allowClashes: true }); // Ba Re Bo
+    const gs = (await s.db.query("SELECT gs.id FROM group_session gs WHERE gs.group_id = $1", [g.id])).rows[0].id;
+    await lea("PATCH", `/group-sessions/${gs}`, { status: "cancelled" });
+    const next = "2031-05-12";
+    expect((await lea("POST", "/plan/preview", { from: next, to: next })).json().items.find((i: any) => i.training === "Rot Test").groups[0].disciplines).toEqual(["Ba", "Re", "Bo"]);
+    await lea("PATCH", `/group-sessions/${gs}`, { status: "planned" });
+    expect((await lea("POST", "/plan/preview", { from: next, to: next })).json().items.find((i: any) => i.training === "Rot Test").groups[0].disciplines).toEqual(["SR", "Sp", "Ba"]);
+    await lea("PATCH", `/trainings/${t.id}`, { archived: true });
+  });
+});
+
+describe("rules", () => {
+  it("validates regular coaches: times of the group's training, people with the coach role", async () => {
+    const other = (await lea("POST", "/trainings", { name: "Anderes" })).json();
+    const otherTime = (await lea("POST", `/trainings/${other.id}/times`, { weekday: 2, startTime: "10:00", endTime: "11:00", hallId: hall.id })).json();
+    const max = (await s.db.query("SELECT id FROM person WHERE name = 'Max'")).rows[0].id; // a gymnast
+    const marco = (await s.db.query("SELECT p.id FROM person p JOIN account a ON a.id = p.account_id WHERE a.username = 'marco'")).rows[0].id;
+    expect((await lea("PUT", `/groups/${group.id}/regular-coaches`, [{ timeId: otherTime.id, personId: marco }])).json().code).toBe("validation");
+    expect((await lea("PUT", `/groups/${group.id}/regular-coaches`, [{ timeId: training.times[0].id, personId: max }])).json().code).toBe("validation");
+    const ok = await lea("PUT", `/groups/${group.id}/regular-coaches`, []);
+    expect(ok.json().regularCoaches).toEqual([]);
+    await lea("PUT", `/groups/${group.id}/regular-coaches`, [{ timeId: training.times[0].id, personId: marco }]);
+  });
+
+  it("rejects a duplicate name and perSession above the rotation, archives instead of deleting, deletes a time without losing sessions", async () => {
+    expect((await lea("POST", "/trainings", { name: "Plan Test" })).json().code).toBe("validation");
+    expect((await lea("PATCH", `/groups/${group.id}`, { perSession: 9 })).json().code).toBe("validation");
+    expect((await lea("PATCH", `/trainings/${training.id}`, { archived: true })).json().archived).toBe(true);
+    expect((await lea("PATCH", `/trainings/${training.id}`, { archived: false })).json().archived).toBe(false);
+    const before = await count("session");
+    expect((await lea("DELETE", `/training-times/${training.times[0].id}`)).statusCode).toBe(204);
+    expect(await count("session")).toBe(before);
+    expect((await s.db.query("SELECT count(*)::int AS n FROM session WHERE training_time_id IS NULL AND training_id = $1", [training.id])).rows[0].n).toBeGreaterThan(0);
+    expect((await lea("DELETE", `/training-times/${training.times[0].id}`)).statusCode).toBe(404);
+  });
+
+  it("creates, changes and deletes calendar entries", async () => {
+    const c = (await lea("POST", "/calendar", { from: "2032-01-10", to: "2032-01-12", label: "Lager", noTraining: true })).json();
+    expect(c).toMatchObject({ from: "2032-01-10", to: "2032-01-12", label: "Lager", noTraining: true, trainingId: null, hallId: null, kind: "event" });
+    expect((await lea("PATCH", `/calendar/${c.id}`, { to: "2032-01-09", trainingId: null, hallId: null })).json().code).toBe("validation");
+    expect((await lea("PATCH", `/calendar/${c.id}`, { label: "Lager 2", trainingId: null, hallId: null })).json().label).toBe("Lager 2");
+    expect((await lea("GET", "/calendar?from=2032-01-12&to=2032-01-20")).json()).toHaveLength(1);
+    expect((await lea("DELETE", `/calendar/${c.id}`)).statusCode).toBe(204);
+    expect((await lea("DELETE", `/calendar/${c.id}`)).statusCode).toBe(404);
+  });
+});
+
+describe("halls and colours", () => {
+  it("lists halls to any login, creates with one of each by default, keeps a hall in use by archiving it", async () => {
+    const marco = await as(s.app, "marco");
+    const turnhalle = (await marco("GET", "/halls")).json().find((h: any) => h.name === "Turnhalle");
+    expect(turnhalle).toEqual({ id: expect.any(String), name: "Turnhalle", resources: { Ba: 1, Re: 1, Bo: 1, SSB: 0, SR: 1, Sp: 1 }, archived: false });
+    const h = (await lea("POST", "/halls", { name: "Aussen", resources: { Re: 2 } }));
+    expect(h.statusCode).toBe(201);
+    expect(h.json().resources).toEqual({ Ba: 0, Re: 2, Bo: 0, SSB: 0, SR: 0, Sp: 0 });
+    expect((await lea("POST", "/halls", { name: "Aussen" })).json().code).toBe("validation"); // duplicate
+    expect((await lea("POST", "/halls", { name: "Y", resources: { Xx: 1 } })).json().code).toBe("validation");
+    const p = await lea("PATCH", `/halls/${h.json().id}`, { resources: { Ba: 1, Re: 1, Bo: 1, SR: 1, Sp: 1 }, archived: true, name: "Aussenplatz" });
+    expect(p.json()).toMatchObject({ name: "Aussenplatz", archived: true, resources: { Re: 1, Ba: 1 } });
+    // SSB: settable, kept when a client that does not know it patches the other counts, clash-checked like any discipline
+    expect((await lea("PATCH", `/halls/${h.json().id}`, { resources: { SSB: 2 } })).json().resources.SSB).toBe(2);
+    expect((await lea("PATCH", `/halls/${h.json().id}`, { resources: { Ba: 1, Re: 1, Bo: 1, SR: 1, Sp: 1 } })).json().resources).toEqual({ Ba: 1, Re: 1, Bo: 1, SSB: 2, SR: 1, Sp: 1 });
+    expect((await lea("PATCH", `/halls/00000000-0000-0000-0000-000000000000`, {})).statusCode).toBe(404);
+    expect((await lea("POST", "/sessions", { trainingId: training.id, date: "2031-07-07", startTime: "10:00", endTime: "11:00", hallId: "00000000-0000-0000-0000-000000000000" })).json().code).toBe("validation");
+  });
+
+  it("a hall with a resource of 0 makes the plan report a clash; trainings carry a colour", async () => {
+    const t = (await lea("POST", "/trainings", { name: "Farbe", color: "plum" })).json();
+    expect(t.color).toBe("plum");
+    expect((await lea("PATCH", `/trainings/${t.id}`, { color: "slate" })).json().color).toBe("slate");
+    expect((await lea("PATCH", `/trainings/${t.id}`, { color: "pink" })).json().code).toBe("validation");
+    expect((await lea("POST", "/trainings", { name: "Standard" })).json().color).toBe("petrol");
+    const h = await newHall("Ohne Reck");
+    await lea("PATCH", `/halls/${h.id}`, { resources: { Ba: 1, Bo: 1, SR: 1, Sp: 1 } });
+    const x = (await lea("POST", "/sessions", { trainingId: t.id, date: "2031-08-04", startTime: "10:00", endTime: "11:00", hallId: h.id })).json();
+    expect(x.training).toMatchObject({ name: "Farbe", color: "slate" });
+    await lea("POST", `/trainings/${t.id}/groups`, { name: "F 1", level: "x", coachesNeeded: 1 }); // after the session: no group session in it yet
+    const gs = (await s.db.query("INSERT INTO group_session (session_id, group_id, disciplines) SELECT $1, id, '{Re}' FROM training_group WHERE training_id = $2 RETURNING id", [x.id, t.id])).rows[0].id;
+    const clashes = (await lea("PATCH", `/group-sessions/${gs}`, { disciplines: ["Re"] })).json().clashes;
+    expect(clashes).toMatchObject([{ hall: h, discipline: "Re", capacity: 0, from: "10:00", to: "11:00" }]);
+    expect((await lea("PATCH", `/group-sessions/${gs}`, { disciplines: ["SSB"] })).json().clashes).toMatchObject([{ discipline: "SSB", capacity: 0 }]); // a new hall has no Schulstufenbarren
+    await lea("PATCH", `/trainings/${t.id}`, { archived: true });
+  });
+
+  it("the preview lists dates a no_training entry suppresses", async () => {
+    const day = "2031-09-01"; // a Monday
+    const t = (await lea("POST", "/trainings", { name: "Ferien Test" })).json();
+    await lea("POST", `/trainings/${t.id}/times`, { weekday: isoWeekday(day), startTime: "18:00", endTime: "19:00", hallId: hall.id });
+    await lea("POST", "/calendar", { from: day, to: day, label: "Betriebsferien", noTraining: true });
+    const p = (await lea("POST", "/plan/preview", { from: day, to: day })).json();
+    expect(p.items).toEqual([]);
+    expect(p.skipped).toEqual([{ date: day, training: null, label: "Betriebsferien" }]);
+    await lea("PATCH", `/trainings/${t.id}`, { archived: true });
+  });
+});
+
+describe("calendar kind, hall and affected sessions", () => {
+  it("validates kind and the one-scope rule, and lists affected sessions", async () => {
+    const day = ymd(10); // same weekday as the Plan Test time, a session earlier tests left alone
+    expect((await lea("POST", "/plan/generate", { ...range(), token: (await lea("POST", "/plan/preview", range())).json().token })).statusCode).toBe(200);
+    const hall = { id: (await s.db.query("SELECT hall_id AS id FROM session WHERE training_id = $1 AND date = $2", [training.id, day])).rows[0].id };
+    const base = { from: day, to: day, label: "Halle zu", noTraining: true };
+    expect((await lea("POST", "/calendar", { ...base, trainingId: training.id, hallId: hall.id })).json().code).toBe("validation");
+    expect((await lea("POST", "/calendar", { ...base, kind: "nope" })).json().code).toBe("validation");
+    const c = (await lea("POST", "/calendar", { ...base, hallId: hall.id, kind: "hall_closed" })).json();
+    expect(c).toMatchObject({ hallId: hall.id, trainingId: null, kind: "hall_closed" });
+    expect((await lea("PATCH", `/calendar/${c.id}`, { trainingId: training.id, hallId: hall.id })).json().code).toBe("validation");
+    expect((await lea("PATCH", `/calendar/${c.id}`, { trainingId: training.id })).json().code).toBe("validation");
+    expect((await lea("PATCH", `/calendar/${c.id}`, { trainingId: training.id, hallId: null })).json()).toMatchObject({ trainingId: training.id, hallId: null });
+    await lea("PATCH", `/calendar/${c.id}`, { trainingId: null, hallId: hall.id });
+    const aff = (await lea("GET", "/calendar/affected")).json();
+    expect(aff).toEqual([{ date: day, training: { id: training.id, name: "Plan Test" }, entry: { id: c.id, label: "Halle zu" } }]);
+    const day2 = (await lea("GET", `/plan?from=${day}&to=${day}`)).json()[0];
+    expect(day2.calendar).toEqual([{ label: "Halle zu", noTraining: true, trainingId: null, hallId: hall.id }]);
+    await s.db.query("UPDATE session SET edited = true WHERE date = $1", [day]);
+    expect((await lea("GET", "/calendar/affected")).json()).toEqual([]);
+    await lea("DELETE", `/calendar/${c.id}`);
+  });
+});
+
+describe("roles", () => {
+  it("a plain coach gets 403 on every management endpoint, no login gets 401", async () => {
+    const marco = await as(s.app, "marco");
+    const id = "00000000-0000-0000-0000-000000000000";
+    const calls: [string, string, unknown?][] = [
+      ["POST", "/plan/preview", range()], ["POST", "/plan/generate", { ...range(), token: "x" }],
+      ["GET", "/trainings"], ["POST", "/trainings", { name: "X" }], ["PATCH", `/trainings/${id}`, {}],
+      ["POST", `/trainings/${id}/times`, { weekday: 1, startTime: "10:00", endTime: "11:00", hallId: id }],
+      ["PATCH", `/training-times/${id}`, {}], ["DELETE", `/training-times/${id}`],
+      ["POST", `/trainings/${id}/groups`, { name: "X", level: "x", coachesNeeded: 1 }], ["PATCH", `/groups/${id}`, {}], ["PUT", `/groups/${id}/regular-coaches`, []],
+      ["GET", "/calendar?from=2030-01-01&to=2030-01-02"], ["GET", "/calendar/affected"], ["POST", "/calendar", { from: "2030-01-01", to: "2030-01-02", label: "x" }], ["PATCH", `/calendar/${id}`, {}], ["DELETE", `/calendar/${id}`],
+      ["POST", "/sessions", { trainingId: id, date: "2030-01-01", startTime: "10:00", endTime: "11:00", hallId: id }], ["PATCH", `/sessions/${id}`, {}],
+      ["POST", "/halls", { name: "X" }], ["PATCH", `/halls/${id}`, {}],
+      ["PATCH", `/group-sessions/${id}`, {}], ["POST", `/group-sessions/${id}/slots`], ["DELETE", `/coach-slots/${id}`], ["PUT", `/coach-slots/${id}/assignee`, { personId: null }],
+    ];
+    for (const [m, url, body] of calls) expect([m, url, (await marco(m as any, url, body)).statusCode]).toEqual([m, url, 403]);
+    const anon = await s.app.inject({ method: "GET", url: "/api/v1/trainings" });
+    expect(anon.statusCode).toBe(401);
+    expect((await marco("GET", "/groups")).statusCode).toBe(200); // the plain list stays open to coaches
+  });
+});

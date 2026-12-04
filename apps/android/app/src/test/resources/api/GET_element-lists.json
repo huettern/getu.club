@@ -1,0 +1,37 @@
+[
+ {
+  "id": "00000000-0000-4000-8000-000000000300",
+  "kind": "list",
+  "name": "Aufwärmen K3",
+  "apparatus": null,
+  "category": null,
+  "itemCount": 2,
+  "people": [],
+  "groups": [],
+  "updatedAt": "2026-01-10T10:00:00Z",
+  "updatedBy": {
+   "id": "00000000-0000-4000-8000-000000000002",
+   "name": "Marcel Beispiel"
+  }
+ },
+ {
+  "id": "00000000-0000-4000-8000-000000000301",
+  "kind": "routine",
+  "name": "Kür Jasmin",
+  "apparatus": "Bo",
+  "category": "K3",
+  "itemCount": 1,
+  "people": [
+   {
+    "id": "00000000-0000-4000-8000-000000000003",
+    "name": "Jasmin Probe"
+   }
+  ],
+  "groups": [],
+  "updatedAt": "2026-01-11T10:00:00Z",
+  "updatedBy": {
+   "id": "00000000-0000-4000-8000-000000000002",
+   "name": "Marcel Beispiel"
+  }
+ }
+]

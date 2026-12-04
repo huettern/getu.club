@@ -1,0 +1,171 @@
+{
+ "comment": "PLACEHOLDER until the club supplies the real list of trainings, times, halls and groups. Group keys match seed/leiterplanung.json.",
+ "trainings": [
+  {
+   "key": "tu",
+   "name": "Turner Jugend",
+   "color": "petrol",
+   "times": [
+    {
+     "weekday": 1,
+     "startTime": "18:00",
+     "endTime": "20:00",
+     "hall": "Turnhalle"
+    },
+    {
+     "weekday": 5,
+     "startTime": "18:00",
+     "endTime": "20:00",
+     "hall": "Turnhalle"
+    }
+   ],
+   "groups": [
+    {
+     "key": "tu1",
+     "name": "Tu 1",
+     "level": "Rookies - K1",
+     "coachesNeeded": 1,
+     "rotation": [
+      "Bo",
+      "SR",
+      "Sp",
+      "Ba",
+      "Re"
+     ],
+     "perSession": 3
+    },
+    {
+     "key": "tu2",
+     "name": "Tu 2",
+     "level": "K1 - K2",
+     "coachesNeeded": 1,
+     "rotation": [
+      "Re",
+      "Bo",
+      "SR",
+      "Sp",
+      "Ba"
+     ],
+     "perSession": 3
+    },
+    {
+     "key": "tu3",
+     "name": "Tu 3",
+     "level": "K3 - K4",
+     "coachesNeeded": 1,
+     "rotation": [
+      "Ba",
+      "Re",
+      "Bo",
+      "SR",
+      "Sp"
+     ],
+     "perSession": 3
+    }
+   ]
+  },
+  {
+   "key": "tuti",
+   "name": "Aktive",
+   "color": "slate",
+   "times": [
+    {
+     "weekday": 1,
+     "startTime": "18:00",
+     "endTime": "20:00",
+     "hall": "Turnhalle"
+    },
+    {
+     "weekday": 5,
+     "startTime": "18:00",
+     "endTime": "20:00",
+     "hall": "Turnhalle"
+    }
+   ],
+   "groups": [
+    {
+     "key": "tu4",
+     "name": "Tu/Ti",
+     "level": "K5+",
+     "coachesNeeded": 1,
+     "rotation": [
+      "Sp",
+      "Ba",
+      "Re",
+      "Bo",
+      "SR"
+     ],
+     "perSession": 3
+    }
+   ]
+  },
+  {
+   "key": "ti1",
+   "name": "Turnerinnen Jugend 1",
+   "color": "plum",
+   "times": [
+    {
+     "weekday": 5,
+     "startTime": "17:15",
+     "endTime": "18:45",
+     "hall": "Turnhalle"
+    }
+   ],
+   "groups": [
+    {
+     "key": "ti1",
+     "name": "Ti 1",
+     "level": "K1",
+     "coachesNeeded": 1,
+     "rotation": [],
+     "perSession": 0
+    }
+   ]
+  },
+  {
+   "key": "ti2",
+   "name": "Turnerinnen Jugend 2",
+   "color": "plum",
+   "times": [
+    {
+     "weekday": 1,
+     "startTime": "18:00",
+     "endTime": "20:00",
+     "hall": "Turnhalle"
+    },
+    {
+     "weekday": 5,
+     "startTime": "18:00",
+     "endTime": "20:00",
+     "hall": "Turnhalle"
+    }
+   ],
+   "groups": [
+    {
+     "key": "ti2",
+     "name": "Ti 2",
+     "level": "K2",
+     "coachesNeeded": 1,
+     "rotation": [],
+     "perSession": 0
+    },
+    {
+     "key": "ti3",
+     "name": "Ti 3",
+     "level": "K3",
+     "coachesNeeded": 1,
+     "rotation": [],
+     "perSession": 0
+    },
+    {
+     "key": "ti4",
+     "name": "Ti 4",
+     "level": "K4",
+     "coachesNeeded": 1,
+     "rotation": [],
+     "perSession": 0
+    }
+   ]
+  }
+ ]
+}

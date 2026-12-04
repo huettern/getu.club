@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Plattform: Vereine</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0f6466}a:hover{color:#1c2422}
+.rail a{position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#ffffff;text-decoration:none}
+.rail a .lbl{display:none;position:absolute;left:56px;top:10px;padding:4px 10px;background:#1c2422;color:#ffffff;border-radius:4px;font-size:14px;line-height:20px;white-space:nowrap;z-index:5}
+.rail a:hover .lbl,.rail a:focus .lbl{display:block}
+.in{min-height:40px;box-sizing:border-box;padding:0 10px;border:1px solid #5b6663;border-radius:8px;font:inherit;background:#fff;color:#1c2422;width:100%}
+.in[disabled]{background:#f6f4ef;color:#5b6663}
+.num{width:72px;text-align:center}
+.th{padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left;white-space:nowrap}
+.td{padding:10px 8px;border-bottom:1px solid #d9d5cb;vertical-align:middle}
+.btn{min-height:44px;box-sizing:border-box;padding:0 14px;border:1.5px solid #1c2422;border-radius:8px;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+.btn.pri{background:#0f6466;border-color:#0f6466;color:#ffffff}
+.btn.del{border-color:#b3261e;color:#b3261e}
+.btn.sm{min-height:36px;padding:0 10px}
+.ib{width:44px;height:44px;border:0;background:transparent;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:#1c2422;cursor:pointer}
+.tab{min-height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;text-decoration:none;color:#5b6663}
+.tab[aria-current]{color:#1c2422;font-weight:700;border-bottom:3px solid #0f6466}
+.chip{display:inline-block;padding:2px 8px;border:1px solid #5b6663;border-radius:4px;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap;color:#1c2422}
+.chip.ok{border-color:#2b7348;color:#2b7348}
+.chip.warn{border-color:#a8500a;color:#a8500a}
+.chip.off{border-color:#b3261e;color:#b3261e}
+.chip.soft{border-color:#d9ecea;background:#d9ecea;color:#0f6466}
+.chip.mute{border-color:#d9d5cb;color:#5b6663}
+.lab{font-size:12px;line-height:16px;font-weight:600;color:#5b6663}
+.card{box-sizing:border-box;background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.h2{margin:0;font-size:22px;line-height:28px;font-weight:600}
+.h3{margin:0;font-size:17px;line-height:24px;font-weight:600}
+.hint{margin:0;font-size:14px;line-height:20px;color:#5b6663}
+.kv{margin:0;display:grid;grid-template-columns:minmax(140px,auto) 1fr;gap:6px 16px;font-size:14px;line-height:20px}
+.kv dt{color:#5b6663}.kv dd{margin:0}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.seg{display:inline-flex;border:1px solid #5b6663;border-radius:8px;overflow:hidden}
+.seg button{min-height:40px;padding:0 12px;border:0;border-right:1px solid #5b6663;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:#0f6466;color:#ffffff;font-weight:600}
+.logo{width:40px;height:40px;flex:0 0 40px;border-radius:8px;border:1px solid #d9d5cb;background:#f6f4ef;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#5b6663}
+.sw{position:relative;width:52px;height:32px;flex:0 0 52px;border-radius:16px;border:2px solid #5b6663;background:#ffffff;box-sizing:border-box;cursor:pointer;padding:0}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:10px;background:#5b6663}
+.sw[aria-checked="true"]{background:#0f6466;border-color:#0f6466}
+.sw[aria-checked="true"]::after{left:24px;background:#ffffff}
+.sw[disabled]{border-color:#d9d5cb;cursor:not-allowed}
+.sw[disabled]::after{background:#d9d5cb}
+.note{box-sizing:border-box;border-radius:8px;padding:10px 12px;font-size:14px;line-height:20px;background:#d9ecea;color:#1c2422}
+.note.warn{background:#fbe9e7}
+.menu{position:absolute;right:8px;top:48px;z-index:4;min-width:240px;background:#ffffff;border:1px solid #d9d5cb;border-radius:8px;box-shadow:0 8px 24px rgba(28,36,34,.16);padding:4px;display:flex;flex-direction:column}
+.menu a,.menu button{min-height:44px;display:flex;align-items:center;padding:0 12px;border:0;background:transparent;font:inherit;font-size:14px;color:#1c2422;text-align:left;text-decoration:none;border-radius:4px;cursor:pointer}
+.menu hr{border:0;border-top:1px solid #d9d5cb;margin:4px 0;width:100%}
+.dlg{box-sizing:border-box;background:#ffffff;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px;box-shadow:0 16px 48px rgba(28,36,34,.24);flex:1 1 360px;max-width:440px;min-width:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; display: flex; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+<nav class="rail" aria-label="Plattform-Navigation" style="flex: 0 0 64px; box-sizing: border-box; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #0f6466; color: #ffffff">
+<span style="height: 40px; display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; line-height: 13px; font-weight: 700; text-align: center">GeTu<br>.club</span>
+<a href="Plattform-Vereine.dc.html" aria-label="Vereine" aria-current="page" style="background: #ffffff; color: #0f6466"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 21h18M5 21V9l7-5 7 5v12"></path><path d="M9 21v-6h6v6"></path></svg><span class="lbl">Vereine</span></a>
+<a href="Plattform-System.dc.html" aria-label="System und Sicherungen"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg><span class="lbl">System und Sicherungen</span></a>
+<a href="Plattform-Einstieg.dc.html" aria-label="Plattform verlassen: zur Vereinswahl" style="margin-top: auto"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"></path></svg><span class="lbl">Plattform verlassen</span></a>
+<a href="#konto" aria-label="Konto: Lea" style="margin-top: 4px; width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid #ffffff; font-size: 14px; font-weight: 600">L</a>
+</nav>
+<main style="flex: 1 1 auto; min-width: 0; box-sizing: border-box; padding: 0 0 48px; display: flex; flex-direction: column">
+<div style="box-sizing: border-box; padding: 6px 32px; background: #d9ecea; color: #0f6466; font-size: 13px; line-height: 20px; font-weight: 600; display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between"><span>GeTu.club Plattform</span><span style="font-weight: 500">Du bist in keinem Verein. Trainings, Turner:innen und Anwesenheit der Vereine siehst du hier nicht.</span></div>
+<div style="box-sizing: border-box; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 24px; max-width: 1280px; width: 100%">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px; max-width: 720px">
+<h1 style="margin: 0; font-size: 32px; line-height: 36px; font-weight: 700">Vereine</h1>
+<p class="hint">Alle Vereine auf GeTu.club. Hier legst du Vereine an, verwaltest ihre Mitglieder mit Login und Rollen und schaltest Funktionen pro Verein ein oder aus.</p>
+</div>
+<a class="btn pri" href="Plattform-Verein-erstellen.dc.html"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"></path></svg> Verein erstellen</a>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 16px">
+<div class="card" style="flex: 1 1 200px"><span class="lab">Vereine</span><span style="font-size: 28px; line-height: 32px; font-weight: 700">3</span><span class="hint">2 aktiv · 1 gesperrt</span></div>
+<div class="card" style="flex: 1 1 200px"><span class="lab">Personen mit Login</span><span style="font-size: 28px; line-height: 32px; font-weight: 700">21</span><span class="hint">in allen Vereinen, jede Person einmal gezählt</span></div>
+<div class="card" style="flex: 1 1 200px"><span class="lab">Offene Einladungen</span><span style="font-size: 28px; line-height: 32px; font-weight: 700">2</span><span class="hint">davon 1 erste:r Vereinsadmin</span></div>
+</div>
+<section class="card">
+<div style="display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+<div class="fld" style="flex: 1 1 260px; max-width: 360px"><label class="lab" for="q">Verein suchen</label><input id="q" class="in" type="search" placeholder="Name oder Kürzel"></div>
+<div class="fld"><span class="lab" id="stl">Status</span><div class="seg" role="group" aria-labelledby="stl"><button type="button" aria-pressed="true">Alle 3</button><button type="button" aria-pressed="false">Aktiv 2</button><button type="button" aria-pressed="false">Gesperrt 1</button></div></div>
+</div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 980px; border-collapse: collapse; font-size: 14px; line-height: 20px">
+<thead><tr><th class="th">Verein</th><th class="th">Status</th><th class="th" style="text-align: right">Mitglieder</th><th class="th">Vereinsadmins</th><th class="th">Funktionen</th><th class="th">Erstellt</th><th class="th">Letzte Anmeldung</th><th class="th"><span class="sr">Aktion</span></th></tr></thead>
+<tbody><tr>
+<td class="td"><div style="display: flex; align-items: center; gap: 12px"><span class="logo" aria-hidden="true">TM</span><div><a href="Plattform-Verein-Mitglieder.dc.html" style="font-weight: 600">TV Musterdorf</a><div style="font-size: 13px; color: #5b6663"><code>tv-musterdorf</code></div></div></div></td>
+<td class="td"><span class="chip ok">Aktiv</span></td><td class="td" style="text-align: right">14</td><td class="td">Lea Muster, Moritz Beispiel</td><td class="td"><div style="display: flex; flex-wrap: wrap; gap: 4px"><span class="chip soft" title="Trainingsplan">Plan</span> <span class="chip soft" title="Anwesenheit">Anw.</span> <span class="chip soft" title="Elemente">Elem.</span> <span class="chip soft" title="Übungen und Listen">Übg.</span></div></td><td class="td" style="white-space: nowrap">12.11.2026</td><td class="td" style="white-space: nowrap">heute, 16:02</td>
+<td class="td" style="text-align: right"><a class="btn sm" href="Plattform-Verein-Mitglieder.dc.html" aria-label="TV Musterdorf öffnen">Öffnen</a></td>
+</tr><tr>
+<td class="td"><div style="display: flex; align-items: center; gap: 12px"><span class="logo" aria-hidden="true">TB</span><div><a href="Plattform-Verein-Mitglieder.dc.html" style="font-weight: 600">TV Beispielberg</a><div style="font-size: 13px; color: #5b6663"><code>tv-beispielberg</code></div></div></div></td>
+<td class="td"><span class="chip ok">Aktiv</span></td><td class="td" style="text-align: right">1</td><td class="td"><span>Petra Probst</span> <span class="chip warn">Einladung offen</span></td><td class="td"><div style="display: flex; flex-wrap: wrap; gap: 4px"><span class="chip soft" title="Trainingsplan">Plan</span> <span class="chip soft" title="Anwesenheit">Anw.</span> <span class="chip mute" title="Elemente">Elem. aus</span> <span class="chip mute" title="Übungen und Listen">Übg. aus</span></div></td><td class="td" style="white-space: nowrap">25.11.2026</td><td class="td" style="white-space: nowrap">–</td>
+<td class="td" style="text-align: right"><a class="btn sm" href="Plattform-Verein-Mitglieder.dc.html" aria-label="TV Beispielberg öffnen">Öffnen</a></td>
+</tr><tr>
+<td class="td"><div style="display: flex; align-items: center; gap: 12px"><span class="logo" aria-hidden="true">TT</span><div><a href="Plattform-Verein-Mitglieder.dc.html" style="font-weight: 600">Turnverein Testhausen</a><div style="font-size: 13px; color: #5b6663"><code>tv-testhausen</code></div></div></div></td>
+<td class="td"><span class="chip off">Gesperrt</span></td><td class="td" style="text-align: right">6</td><td class="td">Rolf Rahmen</td><td class="td"><div style="display: flex; flex-wrap: wrap; gap: 4px"><span class="chip soft" title="Trainingsplan">Plan</span> <span class="chip mute" title="Anwesenheit">Anw. aus</span> <span class="chip soft" title="Elemente">Elem.</span> <span class="chip soft" title="Übungen und Listen">Übg.</span></div></td><td class="td" style="white-space: nowrap">18.11.2026</td><td class="td" style="white-space: nowrap">20.11.2026</td>
+<td class="td" style="text-align: right"><a class="btn sm" href="Plattform-Verein-Mitglieder.dc.html" aria-label="Turnverein Testhausen öffnen">Öffnen</a></td>
+</tr></tbody>
+</table>
+</div>
+<p class="hint">«Mitglieder» zählt Personen mit Login (Leiter:in, Hauptleiter:in, Vereinsadmin), keine Turner:innen. Funktionen: Plan = Trainingsplan, Anw. = Anwesenheit, Elem. = Elemente, Übg. = Übungen und Listen.</p>
+</section>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

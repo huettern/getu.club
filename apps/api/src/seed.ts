@@ -1,0 +1,165 @@
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import type pg from "pg";
+import { tx, useClub, type Db } from "./db.js";
+import { applyElements, type ElementsFile } from "./elements.js";
+import { hashPassword } from "./password.js";
+import { isoWeekday } from "./plan.js";
+
+// src/ and dist/ both sit in apps/api, so the repo root is three levels up
+const seedFile = (name: string) => new URL(`../../../seed/${name}`, import.meta.url);
+
+type SeedFile = {
+  disciplines: { code: string; name: string }[];
+  groups: { key: string; name: string; level: string; coachesNeeded: number }[];
+  people: { key: string; name: string; roles: string[]; section: string }[];
+  trainings: { date: string; group: string; disciplines: string[]; coaches: string[] }[];
+  absences: { person: string; date: string; kind: string }[];
+  regularCoaches: { group: string; weekday: number; coaches: string[] }[];
+  calendar: { from: string; to: string; label: string; kind: string; noTraining: boolean }[];
+};
+// the hand-editable rule set
+type RulesFile = {
+  trainings: { key: string; name: string; color: string; times: { weekday: number; startTime: string; endTime: string; hall: string }[]; groups: { key: string; name: string; level: string; coachesNeeded: number; rotation: string[]; perSession: number }[] }[];
+};
+
+/** Seeds an empty database: the rules from seed/trainings.json, then the sheet's occurrences as sessions (the generator is not used). Returns false when people already exist. */
+export async function seed(pool: Db): Promise<boolean> {
+  const m = (await pool.query("SELECT env FROM app_environment")).rows[0]?.env;
+  if (!m) throw new Error("Seed refused: no environment marker in the database.");
+  if (m === "prod") throw new Error("Seed refused: this is the production database.");
+  // shortcut: one hash (one salt) for all dev logins, dev only; seed is refused on prod above
+  const devHash = await hashPassword(process.env.SEED_PASSWORD || "getu-dev");
+  return tx(pool, async (c) => {
+    await useClub(c); // the one club of a fresh database (created by the migration)
+    if ((await c.query("SELECT 1 FROM person LIMIT 1")).rowCount) return false;
+    await loadSheet(c, devHash);
+    // a login with a username only, to walk the move to e-mail login
+    const acc = (await c.query("INSERT INTO account (username, password_hash) VALUES ('umsteiger', $1) RETURNING id", [devHash])).rows[0].id;
+    await c.query("INSERT INTO person (name, account_id, roles, section) VALUES ('Test Umsteiger', $1, '{coach}', 'Tu')", [acc]);
+    await c.query("INSERT INTO platform_setting (key, value) VALUES ('usernameLoginUntil', to_jsonb(((now() AT TIME ZONE 'Europe/Zurich')::date + 42)::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value");
+    const first = await loadGymnasts(c);
+    // the STV catalogue is not in the repository; without it there are no elements, so no lists or hints either
+    const catalogue = seedFile("stv-elements/elements.json");
+    if (existsSync(catalogue)) {
+      const raw = readFileSync(catalogue);
+      await applyElements(c, JSON.parse(raw.toString("utf8")) as ElementsFile, null, createHash("sha256").update(raw).digest("hex"));
+      await loadElementLists(c, first);
+    }
+    return true;
+  });
+}
+
+/** Loads rules, people and sessions into the (scoped) club of an empty database. With a hash every non-gymnast gets an account with username = key, the verified e-mail key@getu.test and that password; the sheet's admin is platform admin and club admin. With null nobody gets a login (bootstrap). Returns person name -> id. */
+export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promise<Map<string, string>> {
+  const d: SeedFile = JSON.parse(readFileSync(seedFile("leiterplanung.json"), "utf8"));
+  const r: RulesFile = JSON.parse(readFileSync(seedFile("trainings.json"), "utf8"));
+  const personId = new Map(d.people.map((p) => [p.key, randomUUID()]));
+  const j = (v: unknown) => JSON.stringify(v);
+  const insert = (sql: string, rows: unknown[]) => c.query(sql, [j(rows)]);
+
+  await insert("INSERT INTO discipline (code, name, pos) SELECT code, name, pos FROM jsonb_to_recordset($1) AS x(code text, name text, pos int)", d.disciplines.map((x, i) => ({ ...x, pos: i })));
+  const logins = d.people.filter((p) => devHash && !p.roles.includes("gymnast"));
+  // the account reuses the person's id
+  await c.query(
+    "INSERT INTO account (id, username, email, email_verified_at, password_hash, platform_admin) SELECT id, username, email, now(), $2, platform_admin FROM jsonb_to_recordset($1) AS x(id uuid, username text, email text, platform_admin boolean)",
+    [j(logins.map((p) => ({ id: personId.get(p.key), username: p.key, email: `${p.key}@getu.test`, platform_admin: p.roles.includes("admin") }))), devHash],
+  );
+  await insert(
+    "INSERT INTO person (id, name, account_id, roles, section) SELECT id, name, account_id, ARRAY(SELECT jsonb_array_elements_text(roles)), section FROM jsonb_to_recordset($1) AS x(id uuid, name text, account_id uuid, roles jsonb, section text)",
+    d.people.map((p) => ({ id: personId.get(p.key), name: p.name, section: p.section, roles: p.roles.map((r) => (r === "admin" ? "club_admin" : r)), account_id: logins.includes(p) ? personId.get(p.key) : null })),
+  );
+
+  // rules
+  const trainingId = new Map(r.trainings.map((t) => [t.key, randomUUID()]));
+  const groupId = new Map(r.trainings.flatMap((t) => t.groups.map((g) => [g.key, randomUUID()] as const)));
+  const groupTraining = new Map(r.trainings.flatMap((t) => t.groups.map((g) => [g.key, t.key] as const)));
+  const groupNeed = new Map(r.trainings.flatMap((t) => t.groups.map((g) => [g.key, g.coachesNeeded] as const)));
+  // one time per training and weekday; the sheet's Monday/Friday rows map onto them
+  const times = r.trainings.flatMap((t) => t.times.map((x) => ({ ...x, id: randomUUID(), training: t.key })));
+  const timeOf = (training: string, weekday: number) => times.find((x) => x.training === training && x.weekday === weekday);
+
+  await insert("INSERT INTO training (id, name, color, pos) SELECT id, name, color, pos FROM jsonb_to_recordset($1) AS x(id uuid, name text, color text, pos int)", r.trainings.map((t, i) => ({ id: trainingId.get(t.key), name: t.name, color: t.color, pos: i })));
+  // one hall per distinct name, one of every discipline (the column default)
+  const hallId = new Map([...new Set(times.map((x) => x.hall))].map((name) => [name, randomUUID()]));
+  await insert("INSERT INTO hall (id, name) SELECT id, name FROM jsonb_to_recordset($1) AS x(id uuid, name text)", [...hallId].map(([name, id]) => ({ id, name })));
+  await insert(
+    "INSERT INTO training_time (id, training_id, weekday, start_time, end_time, hall_id) SELECT id, training_id, weekday, start_time::time, end_time::time, hall_id FROM jsonb_to_recordset($1) AS x(id uuid, training_id uuid, weekday int, start_time text, end_time text, hall_id uuid)",
+    times.map((x) => ({ id: x.id, training_id: trainingId.get(x.training), weekday: x.weekday, start_time: x.startTime, end_time: x.endTime, hall_id: hallId.get(x.hall) })),
+  );
+  await insert(
+    "INSERT INTO training_group (id, training_id, name, level, coaches_needed, rotation, per_session, pos) SELECT id, training_id, name, level, coaches_needed, ARRAY(SELECT jsonb_array_elements_text(rotation)), per_session, pos FROM jsonb_to_recordset($1) AS x(id uuid, training_id uuid, name text, level text, coaches_needed int, rotation jsonb, per_session int, pos int)",
+    r.trainings.flatMap((t) => t.groups.map((g, i) => ({ id: groupId.get(g.key), training_id: trainingId.get(t.key), name: g.name, level: g.level, coaches_needed: g.coachesNeeded, rotation: g.rotation, per_session: g.perSession, pos: i }))),
+  );
+  await insert(
+    "INSERT INTO regular_coach (group_id, training_time_id, person_id) SELECT group_id, training_time_id, person_id FROM jsonb_to_recordset($1) AS x(group_id uuid, training_time_id uuid, person_id uuid)",
+    d.regularCoaches.flatMap((rc) => {
+      const t = timeOf(groupTraining.get(rc.group)!, rc.weekday);
+      return t ? rc.coaches.map((p) => ({ group_id: groupId.get(rc.group), training_time_id: t.id, person_id: personId.get(p) })) : [];
+    }),
+  );
+  await insert("INSERT INTO calendar_entry (from_date, to_date, label, kind, no_training) SELECT from_date, to_date, label, kind, no_training FROM jsonb_to_recordset($1) AS x(from_date date, to_date date, label text, kind text, no_training boolean)", d.calendar.map((e) => ({ from_date: e.from, to_date: e.to, label: e.label, kind: e.kind, no_training: e.noTraining })));
+
+  // occurrences: one session per training and date, one group session per sheet row
+  const sessions = new Map<string, { id: string; training_id: string; training_time_id: string; date: string; start_time: string; end_time: string; hall_id: string }>();
+  // the sheet plans coaches during holidays; a noTraining entry means no session there
+  const held = d.trainings.filter((o) => !d.calendar.some((e) => e.noTraining && e.from <= o.date && o.date <= e.to));
+  const groupSessions = held.map((o) => {
+    const training = groupTraining.get(o.group)!;
+    const t = timeOf(training, isoWeekday(o.date));
+    if (!t) throw new Error(`Seed: ${training} has no training time on ${o.date}`);
+    const key = `${training}|${o.date}`;
+    if (!sessions.has(key)) sessions.set(key, { id: randomUUID(), training_id: trainingId.get(training)!, training_time_id: t.id, date: o.date, start_time: t.startTime, end_time: t.endTime, hall_id: hallId.get(t.hall)! });
+    return { id: randomUUID(), session_id: sessions.get(key)!.id, group_id: groupId.get(o.group), disciplines: o.disciplines, o };
+  });
+  await insert(
+    "INSERT INTO session (id, training_id, training_time_id, date, start_time, end_time, hall_id) SELECT id, training_id, training_time_id, date, start_time::time, end_time::time, hall_id FROM jsonb_to_recordset($1) AS x(id uuid, training_id uuid, training_time_id uuid, date date, start_time text, end_time text, hall_id uuid)",
+    [...sessions.values()],
+  );
+  await insert(
+    "INSERT INTO group_session (id, session_id, group_id, disciplines) SELECT id, session_id, group_id, ARRAY(SELECT jsonb_array_elements_text(disciplines)) FROM jsonb_to_recordset($1) AS x(id uuid, session_id uuid, group_id uuid, disciplines jsonb)",
+    groupSessions.map(({ o, ...g }) => g),
+  );
+  const slots = groupSessions.flatMap((g) => {
+    const n = Math.max(groupNeed.get(g.o.group) ?? 0, g.o.coaches.length);
+    return Array.from({ length: n }, (_, i) => {
+      const p = g.o.coaches[i];
+      return { group_session_id: g.id, person_id: p ? personId.get(p) : null, origin: p ? "regular" : null };
+    });
+  });
+  await insert("INSERT INTO coach_slot (group_session_id, person_id, origin) SELECT group_session_id, person_id, origin FROM jsonb_to_recordset($1) AS x(group_session_id uuid, person_id uuid, origin text)", slots);
+  await insert("INSERT INTO absence (person_id, date, kind) SELECT person_id, date, kind FROM jsonb_to_recordset($1) AS x(person_id uuid, date date, kind text)", d.absences.map((a) => ({ person_id: personId.get(a.person), date: a.date, kind: a.kind })));
+  return new Map(d.people.map((p) => [p.name, personId.get(p.key)!]));
+}
+
+/** Dev and test only (loadSheet alone is what bootstrap uses): invented gymnasts per group name. Urs and Timo (coaches) and the sheet's group-less gymnasts (Max, Nils, Moritz) are linked instead of duplicated; any other equal name (a coach called Laura) becomes a new person. */
+async function loadGymnasts(c: pg.PoolClient) {
+  let first: { id: string; name: string; groupId: string; group: string } | undefined;
+  const d: Record<string, string[]> = JSON.parse(readFileSync(seedFile("gymnasts.json"), "utf8"));
+  for (const [group, names] of Object.entries(d)) {
+    const g = (await c.query("SELECT g.id, CASE WHEN t.name LIKE 'Turnerinnen%' THEN 'Ti' ELSE 'Tu' END AS section FROM training_group g JOIN training t ON t.id = g.training_id WHERE g.name = $1", [group])).rows[0];
+    if (!g) throw new Error(`Seed: gymnasts.json names the unknown group ${group}`);
+    for (const name of names) {
+      const linked = await c.query("UPDATE person SET roles = CASE WHEN 'gymnast' = ANY(roles) THEN roles ELSE array_append(roles, 'gymnast') END, gymnast_group_id = $2 WHERE name = $1 AND gymnast_group_id IS NULL AND (roles = '{gymnast}' OR name IN ('Urs', 'Timo')) RETURNING id", [name, g.id]);
+      const id = linked.rowCount ? linked.rows[0].id : (await c.query("INSERT INTO person (name, roles, section, gymnast_group_id) VALUES ($1, '{gymnast}', $3, $2) RETURNING id", [name, g.id, g.section])).rows[0].id;
+      first ??= { id, name, groupId: g.id, group };
+    }
+  }
+  return first!;
+}
+
+/** Dev and test only: one valid K5 Boden routine for the first gymnast, one mixed list for the first group, two hints on element 123 (texts from the Element wireframe). */
+async function loadElementLists(c: pg.PoolClient, first: { id: string; name: string; groupId: string; group: string }) {
+  const who = async (name: string) => (await c.query("SELECT id FROM person WHERE name = $1 AND 'coach' = ANY(roles)", [name])).rows[0].id;
+  const by = await who("Karin");
+  const add = async (kind: string, name: string, apparatus: string | null, category: string | null, ids: number[], assignee: "person_id" | "group_id", to: string) => {
+    const id = (await c.query("INSERT INTO element_list (kind, name, apparatus, category, updated_by) VALUES ($1, $2, $3, $4, $5) RETURNING id", [kind, name, apparatus, category, by])).rows[0].id;
+    await c.query("INSERT INTO element_list_item (list_id, position, element_id) SELECT $1, ord, e FROM unnest($2::int[]) WITH ORDINALITY AS t(e, ord)", [id, ids]);
+    await c.query(`INSERT INTO element_list_assignee (list_id, ${assignee}) VALUES ($1, $2)`, [id, to]);
+  };
+  await add("routine", `Boden K5 – ${first.name}`, "Bo", "K5", [2, 16, 38, 5, 12, 70], "person_id", first.id);
+  await add("list", `${first.group} – aktuell im Training`, null, null, [2, 16, 38, 5, 12, 70, 123, 611], "group_id", first.groupId);
+  const hint = "INSERT INTO element_hint (element_id, author_id, body, created_at) VALUES (123, $1, $2, clock_timestamp())";
+  await c.query(hint, [by, "**Häufigster Fehler:** Hände zu spät aufsetzen, dann rollt das Kind über den Kopf.\n\n- Hände schon im Stand neben die Ohren, Daumen zum Ohr\n- Erst auf schiefer Ebene, dann flach"]);
+  await c.query(hint, [await who("Lea"), "Ab K3 *Arme gestreckt*: mit Rolle rückwärts zum Liegestütz üben, bevor die gestreckte Variante kommt."]);
+}

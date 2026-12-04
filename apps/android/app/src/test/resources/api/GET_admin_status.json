@@ -1,0 +1,15 @@
+{
+ "env": "test",
+ "version": "0.1.0",
+ "buildDate": "2026-01-01",
+ "publicUrl": "https://example.org",
+ "database": {
+  "reachable": true,
+  "migration": "016"
+ },
+ "lastBackup": {
+  "at": "2026-01-10T03:00:00Z",
+  "ok": true
+ },
+ "sessions": 3
+}

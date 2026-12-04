@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Elemente (Handy)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.tabbar{height:64px;flex-shrink:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#ffffff;border-top:1px solid #d9d5cb;font-size:12px;line-height:16px;font-weight:500}
+.tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-decoration:none;color:#5b6663;border-top:3px solid #ffffff}
+.tabbar a[aria-current]{color:#1c2422;font-weight:700;border-top-color:#1c2422}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1.5px solid #1c2422;border-radius:8px;overflow:hidden}
+.seg a{min-height:40px;display:flex;align-items:center;justify-content:center;text-decoration:none;font-size:14px;font-weight:600}
+.seg a[aria-current]{background:#1c2422;color:#ffffff}
+.fchip{flex-shrink:0;min-height:40px;box-sizing:border-box;padding:0 12px;border:1px solid #5b6663;border-radius:20px;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:4px}
+.on{background:#1c2422;border-color:#1c2422;color:#ffffff}
+.exp{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;background:#d9ecea;font-size:13px;line-height:18px}
+.row{display:flex;align-items:center;border-bottom:1px solid #d9d5cb;background:#ffffff}
+.rowlink{flex:1 1 auto;min-width:0;min-height:72px;box-sizing:border-box;padding:10px 4px 10px 16px;display:flex;flex-direction:column;gap:6px;text-decoration:none}
+.thumb{width:100%;max-width:200px;height:40px;border-radius:4px;background:#efece5;border:1px solid #d9d5cb}
+.ttl{font-size:15px;line-height:20px;font-weight:600}
+.meta{display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:12px;line-height:16px;color:#5b6663}
+.chip{display:inline-block;padding:0 6px;border:1px solid #5b6663;border-radius:4px;font-size:12px;line-height:18px;font-weight:600;color:#1c2422}
+.add{flex-shrink:0;width:44px;height:44px;margin-right:8px;border:1.5px solid #0f6466;border-radius:8px;background:#ffffff;color:#0f6466;display:flex;align-items:center;justify-content:center}
+</style>
+</helmet>
+<div style="width: 390px; height: 1400px; box-sizing: border-box; display: flex; flex-direction: column; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<header style="flex-shrink: 0; box-sizing: border-box; padding: 10px 16px 12px; display: flex; flex-direction: column; gap: 10px; background: #ffffff; border-bottom: 1px solid #d9d5cb">
+<h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">Elemente</h1>
+<nav class="seg" aria-label="Bereich"><a href="Elemente-Handy.dc.html" aria-current="page">Katalog</a><a href="Uebung.dc.html">Übungen und Listen</a></nav>
+<div style="position: relative">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b6663" stroke-width="2" stroke-linecap="round" style="position: absolute; left: 12px; top: 14px"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+<label for="hs" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Elemente suchen</label>
+<input id="hs" type="search" value="rolle rw" style="width: 100%; min-height: 48px; box-sizing: border-box; padding: 0 12px 0 40px; border: 1.5px solid #1c2422; border-radius: 8px; font: inherit; font-size: 16px; background: #ffffff; color: #1c2422">
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center"><span style="font-size: 13px; color: #5b6663">Gesucht nach:</span><span class="exp"><span style="color: #5b6663">rw</span> → <strong>rückwärts</strong></span></div>
+<div role="group" aria-label="Filter" style="display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 2px">
+<button type="button" class="fchip on">Gerät: BO <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+<button type="button" class="fchip">Schwierigkeit <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+<button type="button" class="fchip">Gruppe <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+<button type="button" class="fchip">Stufe <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+</div>
+</header>
+
+<main style="flex-grow: 1; display: flex; flex-direction: column">
+<div style="padding: 10px 16px; display: flex; justify-content: space-between; align-items: center; font-size: 14px; line-height: 20px"><span><strong>4</strong> Elemente</span><a href="#auswahl" style="min-height: 44px; display: flex; align-items: center; font-weight: 600">Auswählen</a></div>
+
+<div class="row" style="border-top: 1px solid #d9d5cb"><a class="rowlink" href="Element-Handy.dc.html"><span class="thumb" aria-hidden="true"></span><span class="ttl">Rolle rückwärts</span><span class="meta"><span class="chip">BO</span><span class="chip" style="border-color: #d9d5cb; font-weight: 500">B</span><span class="chip" style="border-color: #d9d5cb; font-weight: 500">K1-W</span><span class="chip" style="border-color: #d9d5cb; font-weight: 500">+3</span><span>Rollen</span></span></a><button type="button" class="add" aria-label="Rolle rückwärts zu Übung oder Liste"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+
+<div class="row"><a class="rowlink" href="Element-Handy.dc.html"><span class="thumb" aria-hidden="true"></span><span class="ttl">Rolle rückwärts mit gestreckten Beinen</span><span class="meta"><span class="chip">BO</span><span class="chip" style="border-color: #d9d5cb; font-weight: 500">K1-W</span><span class="chip" style="border-color: #d9d5cb; font-weight: 500">+3</span></span></a><button type="button" class="add" aria-label="Zu Übung oder Liste"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+
+<div class="row"><a class="rowlink" href="Element-Handy.dc.html"><span class="thumb" aria-hidden="true"></span><span class="ttl">Rolle rückwärts auf schiefer Ebene</span><span class="meta"><span class="chip">BO</span><span class="chip" style="border-color: #d9d5cb; font-weight: 500">K1-W</span></span></a><button type="button" class="add" aria-label="Zu Übung oder Liste"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+
+<div class="row"><a class="rowlink" href="Element-Handy.dc.html"><span class="thumb" aria-hidden="true"></span><span class="ttl">Sprung rückwärts und Bauchrolle rückwärts</span><span class="meta"><span class="chip">BO</span><span class="chip">SW6</span><span>Überschläge vorwärts / Überschläge rückwärts</span></span></a><button type="button" class="add" aria-label="Zu Übung oder Liste"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button></div>
+
+<section aria-labelledby="sheet" style="margin-top: 24px; background: #ffffff; border-top: 1px solid #d9d5cb; border-radius: 16px 16px 0 0; box-shadow: 0 -4px 16px rgba(28,36,34,0.12); padding: 8px 16px 16px; display: flex; flex-direction: column; gap: 12px">
+<span aria-hidden="true" style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #d9d5cb"></span>
+<div style="display: flex; justify-content: space-between; align-items: center"><h2 id="sheet" style="margin: 0; font-size: 17px; line-height: 24px">Zu Übung oder Liste</h2><span style="font-size: 13px; color: #5b6663">Beispiel: nach Tippen auf +</span></div>
+<p style="margin: 0; font-size: 14px; line-height: 20px"><strong>Rolle rückwärts</strong></p>
+<div style="display: flex; flex-direction: column">
+<label style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #d9d5cb; font-size: 15px"><input type="radio" name="ziel" checked style="width: 20px; height: 20px"> Übung: Boden K4 – Luca <span style="margin-left: auto; font-size: 12px; color: #5b6663">am Ende</span></label>
+<label style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #d9d5cb; font-size: 15px"><input type="radio" name="ziel" style="width: 20px; height: 20px"> Liste: Tu 1 – aktuell im Training</label>
+<label style="min-height: 48px; display: flex; align-items: center; gap: 10px; border-top: 1px solid #d9d5cb; font-size: 15px"><input type="radio" name="ziel" style="width: 20px; height: 20px"> Neue Liste …</label>
+</div>
+<button type="button" style="min-height: 48px; border: 0; border-radius: 8px; background: #0f6466; color: #ffffff; font: inherit; font-weight: 600">Hinzufügen</button>
+</section>
+</main>
+
+<nav class="tabbar" aria-label="Hauptnavigation">
+<a href="Trainingsplan-Handy.dc.html"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M8 3v4M16 3v4"></path></svg>Trainingsplan</a>
+<a href="Anwesenheit-Handy.dc.html"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-10"></path></svg>Anwesenheit</a>
+<a href="Elemente-Handy.dc.html" aria-current="page"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"></circle><path d="M12 7v7M7 9l5 2 5-2M12 14l-4 6M12 14l4 6"></path></svg>Elemente</a>
+<a href="#mehr"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>Mehr</a>
+</nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1400}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

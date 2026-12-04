@@ -1,0 +1,201 @@
+import { FormEvent, useState } from 'react'
+import { useOutletContext, useSearchParams } from 'react-router-dom'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { api, ApiError, auditQuery, Me, PlatformArea, PlatformAuditFilter } from './api'
+import { errText, Live, useAct } from './act'
+import { opts, Select } from './Select'
+import { KIND_LABEL, newCount, safePath, shorten } from './mail'
+import { Segmented } from './Segmented'
+import { BackupTable, MAIL_HINT, MailBlock, Num, num, SettingsCard, StatusCard, TestMail, txt } from './SystemAdmin'
+import { day, dayTime } from './platformUi'
+
+const AREAS: [PlatformArea, string][] = [['clubs', 'Vereine'], ['members', 'Mitglieder'], ['features', 'Funktionen'], ['admins', 'Plattform-Admins'], ['system', 'System'], ['backup', 'Sicherung']]
+
+/** `/plattform/system`: what holds for all clubs. */
+export function PlatformSystem() {
+  const settings = useQuery({ queryKey: ['platform', 'settings'], queryFn: api.platformSettings })
+  const { msg, run } = useAct()
+  const [busy, setBusy] = useState(false)
+  const s = settings.data
+  return (
+    <>
+      <h1>System</h1>
+      <p className="muted">Was für alle Vereine gilt: Server, Sicherungen, Anmelderegeln, E-Mail-Versand, Plattform-Admins.</p>
+      {settings.isError && <p role="alert" className="error">Die Einstellungen konnten nicht geladen werden.</p>}
+      <div className="cards one">
+        <StatusCard />
+        {s && (
+          <>
+            <SettingsCard s={s} patch={api.patchPlatformSettings} title="Datensicherung" hint="Eine Sicherung enthält die ganze Datenbank, alle Vereine. Wiederherstellen geschieht bewusst nicht hier, sondern durch den Betreiber auf dem Server."
+              parse={(f) => ({ backupEnabled: f.get('backupEnabled') === 'on', backupTime: txt(f, 'backupTime'), backupKeepDays: num(f, 'backupKeepDays') })}
+              extra={<button type="button" className="btn" disabled={busy} onClick={async () => { setBusy(true); await run(api.createBackup, 'Sicherung erstellt.'); setBusy(false) }}>{busy ? 'Sichern …' : 'Jetzt sichern'}</button>}>
+              {(s) => (
+                <>
+                  <div className="fields">
+                    <label className="check"><input name="backupEnabled" type="checkbox" defaultChecked={s.backupEnabled} /> Täglich automatisch sichern</label>
+                    <label>Uhrzeit<input name="backupTime" type="time" defaultValue={s.backupTime} required /></label>
+                    <Num name="backupKeepDays" label="Aufbewahren (Tage)" value={s.backupKeepDays} min={1} max={365} />
+                  </div>
+                  <BackupTable />
+                </>
+              )}
+            </SettingsCard>
+            <SettingsCard s={s} patch={api.patchPlatformSettings} title="Anmelden und Sicherheit" hint="Gilt für alle Konten, in allen Vereinen."
+              parse={(f) => ({ sessionDays: num(f, 'sessionDays'), maxFailedLogins: num(f, 'maxFailedLogins'), lockMinutes: num(f, 'lockMinutes'), passwordMinLength: num(f, 'passwordMinLength'), inviteDays: num(f, 'inviteDays') })}
+              extra={<button type="button" className="btn danger" onClick={() => confirm('Alle anderen Personen in allen Vereinen abmelden? Deine eigene Sitzung bleibt bestehen.') && run(api.revokeAllSessions, (r) => `${r.removed} Sitzungen abgemeldet.`)}>Alle abmelden, alle Vereine</button>}>
+              {(s) => (
+                <div className="fields roomy">
+                  <Num name="sessionDays" label="Sitzung läuft ab nach (Tage)" value={s.sessionDays} min={1} max={365} />
+                  <Num name="maxFailedLogins" label="Sperre nach Fehlversuchen" value={s.maxFailedLogins} min={1} max={100} />
+                  <Num name="lockMinutes" label="Dauer der Sperre (Minuten)" value={s.lockMinutes} min={1} max={1440} />
+                  <Num name="passwordMinLength" label="Passwort, Mindestlänge" value={s.passwordMinLength} min={8} max={128} />
+                  <Num name="inviteDays" label="Einmal-Link gültig (Tage)" value={s.inviteDays} min={1} max={90} />
+                </div>
+              )}
+            </SettingsCard>
+            <SettingsCard s={s} patch={api.patchPlatformSettings} title="E-Mail-Versand" hint={MAIL_HINT}
+              parse={(f) => ({ webmasterEmail: txt(f, 'webmasterEmail'), resetMinutes: num(f, 'resetMinutes'), passwordResetEnabled: f.get('passwordResetEnabled') === 'on', privacyUrl: txt(f, 'privacyUrl') })}
+              extra={<TestMail />}>
+              {(s) => (
+                <>
+                  <MailBlock />
+                  <div className="fields roomy">
+                    <label>Webmaster (erhält Feedback und Fehlermeldungen)<input name="webmasterEmail" type="email" defaultValue={s.webmasterEmail} maxLength={200} autoCapitalize="none" /></label>
+                    <Num name="resetMinutes" label="Link «Passwort vergessen» gültig (Minuten)" value={s.resetMinutes} min={5} max={1440} />
+                    <label className="check"><input name="passwordResetEnabled" type="checkbox" defaultChecked={s.passwordResetEnabled} /> «Passwort vergessen?» auf der Anmeldeseite anbieten</label>
+                    <label>Link zur Datenschutzerklärung (Anmeldeseite)<input name="privacyUrl" type="url" defaultValue={s.privacyUrl} maxLength={500} placeholder="https://…" /></label>
+                  </div>
+                </>
+              )}
+            </SettingsCard>
+          </>
+        )}
+      </div>
+      <Admins />
+      <PlatformFeedback />
+      <PlatformLog />
+      {msg && <Live msg={msg} />}
+    </>
+  )
+}
+
+function Admins() {
+  const me = useOutletContext<Me>()
+  const q = useQuery({ queryKey: ['platform', 'admins'], queryFn: api.platformAdmins })
+  const { msg, run } = useAct()
+  const [email, setEmail] = useState('')
+  const [error, setError] = useState('')
+  const add = async (e: FormEvent) => {
+    e.preventDefault()
+    setError('')
+    try {
+      await api.addPlatformAdmin(email.trim())
+      setEmail('')
+      run(async () => {}, 'Plattform-Admin hinzugefügt.')
+    } catch (err) {
+      setError(err instanceof ApiError && err.status === 404 ? 'Zu dieser E-Mail gibt es kein GeTu.club-Konto.' : errText(err))
+    }
+  }
+  return (
+    <section className="card">
+      <h2>Plattform-Admins</h2>
+      <p className="muted">Plattform-Admins sehen diesen Bereich. In einen Verein kommen sie nur, wenn sie dort Mitglied sind. Hinzufügen geht nur für ein bestehendes GeTu.club-Konto (per E-Mail).</p>
+      <form className="fields" onSubmit={add}>
+        <label>E-Mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="none" maxLength={200} required /></label>
+        <button className="btn">Plattform-Admin hinzufügen</button>
+      </form>
+      {error && <p role="alert" className="error">{error}</p>}
+      <div className="scroll">
+        <table className="plan edit-table wide mid left stack">
+          <thead><tr>{['Name', 'E-Mail', 'Mitglied in', 'Seit', 'Aktion'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+          <tbody>
+            {(q.data ?? []).map((a) => (
+              <tr key={a.accountId}>
+                <th scope="row">{a.name}{a.email === me.email && ' (Du)'}</th>
+                <td>{a.email ?? '–'}</td>
+                <td>{a.clubs.join(', ') || '–'}</td>
+                <td>{day(a.since)}</td>
+                <td><button type="button" className="link" onClick={() => confirm(`${a.name} als Plattform-Admin entfernen?`) && run(() => api.removePlatformAdmin(a.accountId), 'Entfernt.')}>Entfernen</button></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted sm">Die oder der letzte Plattform-Admin kann nicht entfernt werden, auch nicht sich selbst.</p>
+      {msg && <Live msg={msg} />}
+    </section>
+  )
+}
+
+function PlatformLog() {
+  const [params] = useSearchParams()
+  const [f, setF] = useState<PlatformAuditFilter>({ clubId: params.get('verein') ?? undefined })
+  const clubs = useQuery({ queryKey: ['platform', 'clubs'], queryFn: api.platformClubs })
+  const log = useInfiniteQuery({ queryKey: ['platform', 'audit', f], queryFn: ({ pageParam }) => api.platformAudit(f, pageParam), initialPageParam: undefined as string | undefined, getNextPageParam: (p) => p.nextCursor ?? undefined })
+  const set = (k: string, v: string) => setF({ ...f, [k]: v || undefined })
+  const rows = log.data?.pages.flatMap((p) => p.items) ?? []
+  return (
+    <section className="card">
+      <h2>Plattform-Protokoll</h2>
+      <p className="muted">Alles, was Plattform-Admins tun, und was das System für alle Vereine tut. Einträge lassen sich nicht ändern oder löschen.</p>
+      <div className="fields">
+        <Select label="Verein" value={f.clubId ?? ''} onChange={(v) => set('clubId', v)} options={[{ value: '', label: 'Alle Vereine' }, ...(clubs.data ?? []).map((c) => ({ value: c.id, label: c.name }))]} />
+        <Select label="Bereich" value={f.area ?? ''} onChange={(v) => set('area', v)} options={[{ value: '', label: 'Alle Bereiche' }, ...opts(AREAS)]} />
+        <label>Von<input type="date" value={f.from ?? ''} onChange={(e) => set('from', e.target.value)} /></label>
+        <label>Bis<input type="date" value={f.to ?? ''} onChange={(e) => set('to', e.target.value)} /></label>
+      </div>
+      {log.isError && <p role="alert" className="error">Das Protokoll konnte nicht geladen werden.</p>}
+      <div className="scroll">
+        <table className="plan edit-table wide stack">
+          <thead><tr>{['Zeit', 'Person', 'Verein', 'Bereich', 'Was'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((r) => <tr key={r.id}><td style={{ whiteSpace: 'nowrap' }}>{dayTime(r.at)}</td><td>{r.actor}</td><td>{r.clubName ?? '–'}</td><td>{AREAS.find(([k]) => k === r.area)?.[1]}</td><td>{r.text}</td></tr>)}
+            {!log.isLoading && rows.length === 0 && <tr><td colSpan={5} className="muted">Keine Einträge.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      <div className="seg" style={{ justifyContent: 'space-between' }}>
+        {log.hasNextPage ? <button className="link" onClick={() => log.fetchNextPage()} disabled={log.isFetchingNextPage}>Ältere Einträge laden</button> : <span />}
+        <a className="link" href={`/api/v1/platform/audit.csv?${auditQuery(f)}`}>Als CSV herunterladen</a>
+      </div>
+    </section>
+  )
+}
+
+/** All feedback of all clubs, read only; the screenshot and «erledigt» stay in the club's own admin. */
+function PlatformFeedback() {
+  const [f, setF] = useState<{ clubId?: string; status?: string }>({})
+  const clubs = useQuery({ queryKey: ['platform', 'clubs'], queryFn: api.platformClubs })
+  const q = useQuery({ queryKey: ['platform', 'feedback', f], queryFn: () => api.platformFeedback(f) })
+  const rows = q.data ?? []
+  return (
+    <section className="card">
+      <div className="row"><h2>Feedback</h2>{newCount(rows) > 0 && <span className="chip">{newCount(rows)} neu</span>}</div>
+      <p className="muted">Rückmeldungen aus allen Vereinen, neueste zuerst (höchstens 200). Sie gehen zusätzlich an den Webmaster. Erledigt markieren können die Vereinsadmins im jeweiligen Verein.</p>
+      <div className="fields gap-b">
+        <Select label="Verein" value={f.clubId ?? ''} onChange={(v) => setF({ ...f, clubId: v || undefined })} options={[{ value: '', label: 'Alle Vereine' }, ...(clubs.data ?? []).map((c) => ({ value: c.id, label: c.name }))]} />
+        <Segmented label="Status" value={f.status ?? ''} onChange={(v) => setF({ ...f, status: v || undefined })} options={[{ value: '', label: 'Alle' }, { value: 'new', label: 'Neu' }, { value: 'done', label: 'Erledigt' }]} />
+      </div>
+      {q.isError && <p role="alert" className="error">Das Feedback konnte nicht geladen werden.</p>}
+      <div className="scroll">
+        <table className="plan edit-table wide mid left stack">
+          <thead><tr>{['Zeit', 'Verein', 'Von', 'Art', 'Seite', 'Text', 'Status'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td style={{ whiteSpace: 'nowrap' }}>{dayTime(r.at)}</td>
+                <td>{r.clubName}</td>
+                <td>{r.person?.name ?? '–'}</td>
+                <td>{KIND_LABEL[r.kind]}</td>
+                <td>{!r.page ? <span className="muted">–</span> : safePath(r.page.path) ? <a href={r.page.path}>{r.page.title || r.page.path}</a> : r.page.title || r.page.path}</td>
+                <td title={r.text}>{r.text.length > 80 ? <details><summary>{shorten(r.text)}</summary>{r.text}</details> : r.text}{r.hasScreenshot && <small className="muted block">mit Bildschirmfoto</small>}</td>
+                <td>{r.status === 'new' ? <span className="chip">Neu</span> : <span className="chip none">Erledigt</span>}</td>
+              </tr>
+            ))}
+            {q.isSuccess && rows.length === 0 && <tr><td colSpan={7} className="muted">Noch kein Feedback.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  )
+}

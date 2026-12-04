@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Element: Rolle rückwärts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.rail a{position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#5b6663;text-decoration:none}
+.rail a .lbl{display:none;position:absolute;left:56px;top:10px;padding:4px 10px;background:#1c2422;color:#ffffff;border-radius:4px;font-size:14px;line-height:20px;white-space:nowrap;z-index:2}
+.rail a:hover .lbl,.rail a:focus .lbl{display:block}
+.btn{min-height:44px;box-sizing:border-box;padding:0 14px;border:1.5px solid #1c2422;border-radius:8px;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.pri{background:#0f6466;border-color:#0f6466;color:#ffffff}
+.chip{display:inline-block;padding:2px 8px;border:1px solid #5b6663;border-radius:4px;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}
+.soft{border-color:#d9d5cb;font-weight:500}
+.card{box-sizing:border-box;background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.h2{margin:0;font-size:17px;line-height:24px;font-weight:600}
+.hint{margin:0;font-size:14px;line-height:20px;color:#5b6663}
+.kv{margin:0;display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:6px 16px;font-size:14px;line-height:20px}
+.kv dt{color:#5b6663}.kv dd{margin:0}
+.crit{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:8px;font-size:16px;line-height:24px}
+.later{border:1.5px dashed #5b6663;background:#fbfaf7}
+.badge{font-size:11px;line-height:16px;font-weight:700;letter-spacing:0.06em;padding:1px 6px;border-radius:4px;border:1px solid #5b6663;color:#5b6663}
+.li{display:flex;align-items:center;gap:12px;padding:8px 0;border-top:1px solid #d9d5cb;font-size:14px;line-height:20px}
+.thumb{flex:0 0 96px;height:36px;border-radius:4px;background:#efece5;border:1px solid #d9d5cb}
+.tab{min-height:40px;padding:0 12px;display:flex;align-items:center;font-size:14px;text-decoration:none;color:#5b6663}
+</style>
+</helmet>
+<div style="min-height: 1900px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<nav class="rail" aria-label="Hauptnavigation" style="flex: 0 0 64px; box-sizing: border-box; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #ffffff; border-right: 1px solid #d9d5cb">
+<span style="height: 40px; display: flex; align-items: center; font-size: 14px; font-weight: 700">GeTu</span>
+<a href="Start-Desktop.dc.html" aria-label="Start"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"></path></svg><span class="lbl">Start</span></a>
+<a href="Trainingsplan.dc.html" aria-label="Trainingsplan"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M8 3v4M16 3v4"></path></svg><span class="lbl">Trainingsplan</span></a>
+<a href="Anwesenheit.dc.html" aria-label="Anwesenheit"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-10"></path></svg><span class="lbl">Anwesenheit</span></a>
+<a href="Elemente.dc.html" aria-label="Elemente" aria-current="page" style="background: #1c2422; color: #ffffff"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"></circle><path d="M12 7v7M7 9l5 2 5-2M12 14l-4 6M12 14l4 6"></path></svg><span class="lbl">Elemente</span></a>
+<a href="Admin-Elemente.dc.html" aria-label="Admin" style="margin-top: 24px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg><span class="lbl">Admin</span></a>
+<a href="Feedback.dc.html" aria-label="Feedback senden" style="margin-top: auto"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4z"></path><path d="M9 10h6"></path></svg><span class="lbl">Feedback senden</span></a>
+<a href="#konto" aria-label="Konto: Lea" style="margin-top: 4px; width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid #5b6663; color: #1c2422; font-size: 14px; font-weight: 600">N</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 20px">
+
+<nav aria-label="Pfad" style="font-size: 14px; line-height: 20px; color: #5b6663; display: flex; flex-wrap: wrap; gap: 6px"><a href="Elemente.dc.html">Elemente</a><span aria-hidden="true">›</span><a href="Elemente.dc.html">Boden</a><span aria-hidden="true">›</span><a href="Elemente.dc.html">Rollen</a></nav>
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 8px; min-width: 0; flex: 1 1 480px">
+<h1 style="margin: 0; font-size: 32px; line-height: 36px; font-weight: 700">Rolle rückwärts</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 6px; align-items: center"><span class="chip">BO · Boden</span><span class="chip soft">ohne SW</span><span class="chip soft">B</span><span class="chip soft">K1-W</span><span class="chip soft">K2-P</span><span class="chip soft">K3-W</span><span class="chip soft">K4-W</span><span class="hint" style="margin-left: 4px">Rollen · STV-Nr. 123</span></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" class="btn pri">Zu Übung oder Liste …</button>
+<button type="button" class="btn">Turner:in zuweisen</button>
+<button type="button" class="btn" style="border-color: #5b6663; font-weight: 500">Drucken</button>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<div style="flex: 1 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+<figure style="margin: 0; display: flex; flex-direction: column; gap: 6px">
+<div role="img" aria-label="Piktogramm: Rolle rückwärts" style="aspect-ratio: 8 / 3; border-radius: 16px; background: #ffffff; border: 1px solid #d9d5cb; display: flex; align-items: center; justify-content: center; color: #5b6663; font-size: 14px">Piktogramm (Bewegungsablauf, 800 × 300 px aus dem STV-Katalog)</div>
+<figcaption class="hint" style="font-size: 12px; line-height: 16px">Bild: STV-Elementkatalog. Nur für den Verein, nicht öffentlich.</figcaption>
+</figure>
+
+<section class="card" aria-labelledby="krit">
+<h2 id="krit" class="h2">Ausführungskriterien</h2>
+<ul class="crit">
+<li>Harmonische Rollbewegung</li>
+<li>Füsse nah hinter die Hände</li>
+<li>Blick Richtung Knie, runder Rücken</li>
+<li>Ab K3: Arme gestreckt</li>
+</ul>
+<p class="hint" style="font-size: 12px; line-height: 16px">Text aus dem STV-Katalog, Stand Import 12.11.2026. Wird beim nächsten Import überschrieben; eigene Ergänzungen gehören in die Vereinsnotizen.</p>
+</section>
+
+<section class="card" aria-labelledby="notiz">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<h2 id="notiz" class="h2">Hinweise der Leiter:innen <span class="hint" style="font-weight: 400">({{count}})</span></h2>
+<sc-if value="{{notEditing}}" hint-placeholder-val="{{ true }}"><button type="button" class="btn" onClick="{{startNew}}">Hinweis schreiben</button></sc-if>
+</div>
+<p class="hint">Für alle Leiter:innen sichtbar. Hängt an der STV-Nr. und bleibt bei jedem Katalog-Import erhalten.</p>
+
+<sc-if value="{{editing}}" hint-placeholder-val="{{ false }}">
+<div style="border: 1.5px solid #1c2422; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; gap: 4px; border-bottom: 1px solid #d9d5cb">
+<button type="button" class="tab" onClick="{{showWrite}}" aria-pressed="{{writePressed}}" style="border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 14px; color: {{writeFg}}; font-weight: {{writeFw}}; border-bottom: 3px solid {{writeBd}}">Schreiben</button>
+<button type="button" class="tab" onClick="{{showPreview}}" aria-pressed="{{prevPressed}}" style="border: 0; background: transparent; cursor: pointer; font: inherit; font-size: 14px; color: {{prevFg}}; font-weight: {{prevFw}}; border-bottom: 3px solid {{prevBd}}">Vorschau</button>
+</div>
+<sc-if value="{{tabWrite}}" hint-placeholder-val="{{ true }}">
+<label for="md" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Hinweis in Markdown</label>
+<textarea id="md" rows="6" value="{{draft}}" onChange="{{onDraft}}" style="width: 100%; box-sizing: border-box; padding: 8px 10px; border: 1px solid #5b6663; border-radius: 8px; font: 14px/20px ui-monospace, Menlo, monospace; color: #1c2422; resize: vertical"></textarea>
+<p class="hint" style="font-size: 12px; line-height: 16px">Einfaches Markdown: **fett**, *kursiv*, Zeile mit «- » = Aufzählung, Leerzeile = neuer Absatz.</p>
+</sc-if>
+<sc-if value="{{tabPreview}}" hint-placeholder-val="{{ false }}">
+<div style="min-height: 120px; font-size: 15px; line-height: 22px; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{previewBlocks}}" as="b" hint-placeholder-count="2">
+<sc-if value="{{b.isPara}}" hint-placeholder-val="{{ true }}"><p style="margin: 0"><sc-for list="{{b.segs}}" as="g" hint-placeholder-count="2"><span style="font-weight: {{g.fw}}; font-style: {{g.fs}}">{{g.t}}</span></sc-for></p></sc-if>
+<sc-if value="{{b.isList}}" hint-placeholder-val="{{ false }}"><ul style="margin: 0; padding-left: 20px"><sc-for list="{{b.items}}" as="li" hint-placeholder-count="2"><li><sc-for list="{{li.segs}}" as="g" hint-placeholder-count="2"><span style="font-weight: {{g.fw}}; font-style: {{g.fs}}">{{g.t}}</span></sc-for></li></sc-for></ul></sc-if>
+</sc-for>
+</div>
+</sc-if>
+<div style="display: flex; gap: 8px; justify-content: flex-end"><button type="button" class="btn" style="border-color: #5b6663; font-weight: 500" onClick="{{cancel}}">Abbrechen</button><button type="button" class="btn pri" onClick="{{save}}">Speichern</button></div>
+</div>
+</sc-if>
+
+<sc-for list="{{notes}}" as="n" hint-placeholder-count="2">
+<article style="border-top: 1px solid #d9d5cb; padding-top: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px"><span style="font-size: 14px; line-height: 20px"><strong>{{n.author}}</strong> <span class="hint" style="display: inline">· {{n.when}}</span></span>
+<sc-if value="{{n.mine}}" hint-placeholder-val="{{ false }}"><span style="display: flex; gap: 12px; font-size: 14px"><button type="button" onClick="{{n.edit}}" style="border: 0; background: transparent; padding: 0; min-height: 32px; font: inherit; text-decoration: underline; cursor: pointer; color: #1c2422">Bearbeiten</button><button type="button" onClick="{{n.remove}}" style="border: 0; background: transparent; padding: 0; min-height: 32px; font: inherit; text-decoration: underline; cursor: pointer; color: #b3261e">Löschen</button></span></sc-if>
+</div>
+<div style="font-size: 15px; line-height: 22px; display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{n.blocks}}" as="b" hint-placeholder-count="2">
+<sc-if value="{{b.isPara}}" hint-placeholder-val="{{ true }}"><p style="margin: 0"><sc-for list="{{b.segs}}" as="g" hint-placeholder-count="2"><span style="font-weight: {{g.fw}}; font-style: {{g.fs}}">{{g.t}}</span></sc-for></p></sc-if>
+<sc-if value="{{b.isList}}" hint-placeholder-val="{{ false }}"><ul style="margin: 0; padding-left: 20px"><sc-for list="{{b.items}}" as="li" hint-placeholder-count="2"><li><sc-for list="{{li.segs}}" as="g" hint-placeholder-count="2"><span style="font-weight: {{g.fw}}; font-style: {{g.fs}}">{{g.t}}</span></sc-for></li></sc-for></ul></sc-if>
+</sc-for>
+</div>
+</article>
+</sc-for>
+<sc-if value="{{noNotes}}" hint-placeholder-val="{{ false }}"><p class="hint">Noch keine Hinweise. Was hilft beim Lernen dieses Elements?</p></sc-if>
+<p class="hint" style="font-size: 12px; line-height: 16px">Vorübungen und Fotos/Videos folgen später als eigene Bereiche.</p>
+</section>
+</div>
+
+<aside style="flex: 1 1 340px; min-width: 0; max-width: 440px; display: flex; flex-direction: column; gap: 24px">
+<section class="card" aria-labelledby="kat">
+<h2 id="kat" class="h2">Katalog</h2>
+<dl class="kv">
+<dt>STV-Nr.</dt><dd>123</dd>
+<dt>Gerät</dt><dd>Boden</dd>
+<dt>Schwierigkeit</dt><dd>– (Elemente für K-Stufen und B)</dd>
+<dt>Stufen</dt><dd>B, K1-W, K2-P, K3-W, K4-W</dd>
+<dt>Elementgruppe</dt><dd>Rollen</dd>
+<dt>Halteelement</dt><dd>Nein</dd>
+<dt>Stand</dt><dd>Import 12.11.2026 · <a href="#stv">Im STV-Katalog öffnen</a></dd>
+</dl>
+</section>
+
+<section class="card" aria-labelledby="ueb">
+<h2 id="ueb" class="h2">In Übungen und Listen</h2>
+<div style="display: flex; flex-direction: column">
+<a href="Uebung.dc.html" class="li" style="text-decoration: none"><span style="flex: 1 1 auto"><strong>Boden K4 – Luca</strong><br><span class="hint" style="font-size: 12px">Übung · Position 2 von 8</span></span></a>
+<a href="Uebung.dc.html" class="li" style="text-decoration: none"><span style="flex: 1 1 auto"><strong>Tu 1 – aktuell im Training</strong><br><span class="hint" style="font-size: 12px">Liste · 14 Elemente</span></span></a>
+</div>
+</section>
+
+<section class="card later" aria-labelledby="lernt">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 8px"><h2 id="lernt" class="h2">Wird gelernt von</h2><span class="badge">SPÄTER</span></div>
+<div style="display: flex; flex-direction: column; font-size: 14px; line-height: 20px">
+<div class="li"><span style="flex: 1 1 auto">Luca</span><span class="chip" style="color: #2b7348; border-color: #2b7348">✓ Kann</span></div>
+<div class="li"><span style="flex: 1 1 auto">Lio</span><span class="chip soft">Lernt</span></div>
+<div class="li"><span style="flex: 1 1 auto">Mattia</span><span class="chip soft">Lernt</span></div>
+</div>
+<p class="hint" style="font-size: 12px; line-height: 16px">Kommt über die Zuweisung einer Übung oder Liste an Turner:innen.</p>
+</section>
+
+<section class="card" aria-labelledby="aehn">
+<h2 id="aehn" class="h2">Gleiche Gruppe: Rollen</h2>
+<div style="display: flex; flex-direction: column">
+<a href="Element.dc.html" class="li" style="text-decoration: none"><span class="thumb" aria-hidden="true"></span><span>Rolle rückwärts mit gestreckten Beinen</span></a>
+<a href="Element.dc.html" class="li" style="text-decoration: none"><span class="thumb" aria-hidden="true"></span><span>Rolle vorwärts ohne Aufstützen der Hände</span></a>
+</div>
+</section>
+</aside>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1900}}'>
+/* Tiny Markdown subset for coach hints (same rules belong in the API/web app):
+   blank line = new block; lines starting with "- " or "* " = list items;
+   **bold**, *italic*. Everything else is plain text: never rendered as HTML. */
+function inline(t){
+  var out=[], re=/(\*\*[^*]+\*\*|\*[^*]+\*)/g, last=0, m;
+  while((m=re.exec(t))){ if(m.index>last) out.push({t:t.slice(last,m.index),fw:"400",fs:"normal"});
+    var bold=m[0].indexOf("**")===0; out.push({t:m[0].replace(/^\*\*?|\*\*?$/g,""),fw:bold?"700":"400",fs:bold?"normal":"italic"}); last=m.index+m[0].length; }
+  if(last<t.length) out.push({t:t.slice(last),fw:"400",fs:"normal"});
+  return out;
+}
+function md(src){
+  return src.split(/\n\s*\n/).map(function(chunk){
+    var lines=chunk.split("\n").filter(function(l){return l.trim();});
+    if(lines.length&&lines.every(function(l){return /^\s*[-*] /.test(l);}))
+      return {isList:true,isPara:false,items:lines.map(function(l){return {segs:inline(l.replace(/^\s*[-*] /,""))};}),segs:[]};
+    return {isPara:true,isList:false,segs:inline(lines.join(" ")),items:[]};
+  }).filter(function(b){return b.segs.length||b.items.length;});
+}
+const ME="Lea";
+class Component extends DCLogic {
+constructor(p){super(p);this.state={editing:null,tab:"w",draft:"",notes:[
+{id:1,author:"Karin",when:"2.10.2026",text:"**Häufigster Fehler:** Hände zu spät aufsetzen, dann rollt das Kind über den Kopf.\n\n- Hände schon im Stand neben die Ohren, Daumen zum Ohr\n- Erst auf schiefer Ebene, dann flach"},
+{id:2,author:"Lea",when:"14.11.2026",text:"Ab K3 *Arme gestreckt*: mit Rolle rückwärts zum Liegestütz üben, bevor die gestreckte Variante kommt."}]};}
+renderVals(){
+var self=this,st=this.state,ed=st.editing!==null,w=st.tab==="w";
+var tab=function(on){return on?{fg:"#1c2422",fw:"700",bd:"#1c2422",pr:"true"}:{fg:"#5b6663",fw:"400",bd:"transparent",pr:"false"};};
+var tw=tab(w),tp=tab(!w);
+var notes=st.notes.map(function(n){return{author:n.author,when:n.when,blocks:md(n.text),mine:n.author===ME,
+edit:function(){self.setState({editing:n.id,draft:n.text,tab:"w"});},
+remove:function(){self.setState({notes:st.notes.filter(function(x){return x.id!==n.id;})});}};});
+return{count:st.notes.length,notes:notes,noNotes:st.notes.length===0,editing:ed,notEditing:!ed,
+startNew:function(){self.setState({editing:0,draft:"",tab:"w"});},
+draft:st.draft,onDraft:function(e){self.setState({draft:e.target.value});},
+tabWrite:w,tabPreview:!w,previewBlocks:md(st.draft),
+showWrite:function(){self.setState({tab:"w"});},showPreview:function(){self.setState({tab:"p"});},
+writeFg:tw.fg,writeFw:tw.fw,writeBd:tw.bd,writePressed:tw.pr,prevFg:tp.fg,prevFw:tp.fw,prevBd:tp.bd,prevPressed:tp.pr,
+cancel:function(){self.setState({editing:null});},
+save:function(){if(!st.draft.trim()){self.setState({editing:null});return;}
+var list=st.editing?st.notes.map(function(n){return n.id===st.editing?Object.assign({},n,{text:st.draft,when:"heute"}):n;}):st.notes.concat([{id:Date.now(),author:ME,when:"heute",text:st.draft}]);
+self.setState({notes:list,editing:null});}};
+}
+}
+</script>
+</body>
+</html>

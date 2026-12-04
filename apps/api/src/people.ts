@@ -1,0 +1,122 @@
+import { audit } from "./audit.js";
+import type { Q } from "./db.js";
+import { HttpError } from "./errors.js";
+import { linkMail, mailReady, queueMail } from "./mail.js";
+import { newToken, sha256 } from "./password.js";
+import { getSettings } from "./settings.js";
+
+// The people logic shared by the club's own admin (auth.ts) and the platform admin (platform.ts). Every function runs in the club's scope (`c` is a transaction in a club) and audits with `by`:
+// a user, or a plain name for the platform ("Plattform-Admin Lea": the club's log then shows who it was without a person row).
+type By = { id: string; name: string } | string;
+
+export const CLUB = "nullif(current_setting('app.club_id', true), '')::uuid"; // the request's club, for rows that need it without a column default
+export const when = (d: Date | string) => new Date(d).toLocaleString("de-CH", { timeZone: "Europe/Zurich", dateStyle: "short", timeStyle: "short" });
+export const LEADER_ROLES = ["coach", "head_coach", "club_admin"];
+export const roleText = (r: string[]) => (r.includes("club_admin") ? "Admin" : r.includes("head_coach") ? "Hauptleiter" : r.includes("coach") ? "Leiter" : "ohne Login-Rolle");
+export const jsTaken = (e: any) => (e.code === "23505" && e.constraint === "person_club_js_number" ? new HttpError(409, "js_number_taken") : e);
+export const taken = (e: any) => (e.code === "23505" ? (e.constraint === "person_club_js_number" ? jsTaken(e) : new HttpError(409, "email_taken")) : e);
+
+/** Locks all club admins (so concurrent changes cannot both pass) and refuses when `id` is the last unlocked one. */
+export const keepAnAdmin = async (c: Q, id: string) => {
+  const admins = (await c.query("SELECT p.id, COALESCE(a.login_locked, false) AS login_locked FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE 'club_admin' = ANY(p.roles) FOR UPDATE OF p")).rows;
+  const others = admins.filter((a) => a.id !== id && !a.login_locked).length;
+  if (!others && admins.some((a) => a.id === id && !a.login_locked)) throw new HttpError(409, "last_admin");
+};
+
+/** Name, e-mail (already cleaned), roles and login lock of a person; returns the German list of what changed ("" when nothing). `self` is the caller's own person, who cannot lock themselves. */
+export async function updatePerson(c: Q, id: string, b: { name?: string; email?: string; roles?: string[]; loginLocked?: boolean; jsNumber?: string | null; coachFunction?: string }, by: By, self?: string) {
+  const cur = (await c.query("SELECT p.name, p.roles, p.js_number, p.coach_function, p.account_id, a.email, COALESCE(a.email_verified_at IS NOT NULL, false) AS verified, COALESCE(a.login_locked, false) AS login_locked FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE p.id = $1 FOR UPDATE OF p", [id])).rows[0];
+  if (!cur) throw new HttpError(404, "not_found");
+  if (b.roles?.includes("js_coach") && !b.roles.some((r) => LEADER_ROLES.includes(r))) throw new HttpError(400, "validation"); // J+S-Coach is held next to a coach role
+  const locking = b.loginLocked === true && !!cur.account_id && !cur.login_locked;
+  if (locking && id === self) throw new HttpError(409, "cannot_lock_self");
+  if (locking || (b.roles && !b.roles.includes("club_admin") && cur.roles.includes("club_admin"))) await keepAnAdmin(c, id);
+  const newEmail = b.email !== undefined && b.email !== cur.email?.toLowerCase();
+  let acc: string | null = cur.account_id;
+  try {
+    await c.query("UPDATE person SET name = COALESCE($2, name), roles = COALESCE($3, roles), js_number = CASE WHEN $4 THEN $5 ELSE js_number END, coach_function = COALESCE($6, coach_function) WHERE id = $1", [id, b.name ?? null, b.roles ?? null, b.jsNumber !== undefined, b.jsNumber ?? null, b.coachFunction ?? null]);
+    if (acc && b.loginLocked !== undefined) await c.query("UPDATE account SET login_locked = $2 WHERE id = $1", [acc, b.loginLocked]);
+    if (newEmail) {
+      if (acc) await c.query("UPDATE account SET email = $2, email_verified_at = NULL WHERE id = $1", [acc, b.email]);
+      else {
+        acc = (await c.query("INSERT INTO account (email) VALUES ($1) RETURNING id", [b.email])).rows[0].id;
+        await c.query("UPDATE person SET account_id = $2 WHERE id = $1", [id, acc]);
+      }
+    }
+  } catch (e) {
+    throw taken(e);
+  }
+  if (newEmail) await c.query("DELETE FROM invite WHERE person_id = $1 AND used_at IS NULL", [id]); // made for the old address
+  if (acc && (locking || (newEmail && cur.verified))) await c.query("DELETE FROM login_session WHERE account_id = $1", [acc]);
+  const what = [
+    b.name !== undefined && b.name !== cur.name && `Name «${cur.name}» zu «${b.name}»`,
+    newEmail && `E-Mail zu «${b.email}»`,
+    b.roles && roleText(b.roles) !== roleText(cur.roles) && `Rolle zu ${roleText(b.roles)}`,
+    b.roles && b.roles.includes("js_coach") !== cur.roles.includes("js_coach") && (b.roles.includes("js_coach") ? "J+S-Coach gesetzt" : "J+S-Coach entfernt"),
+    b.coachFunction && b.coachFunction !== cur.coach_function && `Funktion zu ${b.coachFunction === "leiter" ? "Leiter/in" : "Hilfsleiter/in"}`,
+    b.jsNumber !== undefined && b.jsNumber !== cur.js_number && "J+S-Nummer",
+    b.loginLocked !== undefined && !!cur.account_id && b.loginLocked !== cur.login_locked && (b.loginLocked ? "Login gesperrt" : "Login entsperrt"),
+  ].filter(Boolean);
+  const text = what.length ? `Person «${cur.name}» geändert: ${what.join(", ")}` : "";
+  if (text) await audit(c, by, "people", "person.update", text, { personId: id });
+  return text;
+}
+
+/**
+ * Takes a person out of the club. `delete` removes the row (the club admin's "Person entfernen"); `unlink` is the platform's: the row stays when it is a gymnast or has history
+ * (attendance, hints, log authorship), without account and coach roles. Both: 409 `last_admin` / `person_in_use`, the sessions of the account in this club end, an account nobody belongs to any more goes too.
+ */
+export async function removePerson(c: Q, id: string, by: By, mode: "delete" | "unlink") {
+  const cur = (await c.query("SELECT name, roles, account_id FROM person WHERE id = $1 FOR UPDATE", [id])).rows[0];
+  if (!cur) throw new HttpError(404, "not_found");
+  if (cur.roles.includes("club_admin")) await keepAnAdmin(c, id);
+  if ((await c.query("SELECT 1 FROM coach_slot WHERE person_id = $1 UNION ALL SELECT 1 FROM regular_coach WHERE person_id = $1 LIMIT 1", [id])).rowCount) throw new HttpError(409, "person_in_use");
+  const keep = (roles: string[]) => c.query("UPDATE person SET account_id = NULL, roles = $2 WHERE id = $1", [id, roles]);
+  if (mode === "delete") await c.query("DELETE FROM person WHERE id = $1", [id]);
+  else if (cur.roles.includes("gymnast")) await keep(["gymnast"]);
+  else {
+    await c.query("SAVEPOINT remove_person");
+    try {
+      await c.query("DELETE FROM person WHERE id = $1", [id]);
+    } catch (e: any) {
+      if (e.code !== "23503") throw e;
+      await c.query("ROLLBACK TO SAVEPOINT remove_person");
+      await keep([]);
+    }
+  }
+  if (cur.account_id) {
+    await c.query("DELETE FROM login_session WHERE account_id = $1 AND club_id = " + CLUB, [cur.account_id]);
+    // an account nobody belongs to any more goes too, so its address is free again; the account scope lets the check see its persons in other clubs
+    await c.query("SELECT set_config('app.account_id', $1, true)", [cur.account_id]);
+    await c.query("DELETE FROM account WHERE id = $1 AND NOT platform_admin AND NOT EXISTS (SELECT 1 FROM person WHERE account_id = $1)", [cur.account_id]);
+  }
+  await audit(c, by, "people", "person.delete", `Person «${cur.name}» entfernt`);
+  return cur.name as string;
+}
+
+/** A one-time link for a person with an address: invite, or reset when the account has a password. `intro` is the invite mail's opening (the reset mail has its own). */
+export async function invitePerson(c: Q, publicUrl: string, id: string, o: { by: By; send?: boolean; intro: string }) {
+  const t = newToken();
+  // lock the person so concurrent invites cannot both survive
+  const p = (await c.query("SELECT p.name, p.account_id, a.email, COALESCE(a.password_hash IS NOT NULL, false) AS pw FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE p.id = $1 FOR UPDATE OF p", [id])).rows[0];
+  if (!p) throw new HttpError(404, "not_found");
+  if (!p.email) throw new HttpError(400, "validation");
+  const purpose = p.pw ? "reset" : "invite";
+  // a person with a password: this is the reset, the old password stops working at once
+  if (p.pw) {
+    await c.query("UPDATE account SET password_hash = NULL WHERE id = $1", [p.account_id]);
+    await c.query("DELETE FROM login_session WHERE account_id = $1", [p.account_id]);
+  }
+  await c.query("DELETE FROM invite WHERE person_id = $1 AND used_at IS NULL AND purpose = $2", [id, purpose]);
+  const { rows } = await c.query(`INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at) VALUES ($1, $2, $3, ${CLUB}, $4, $5, now() + make_interval(days => $6)) RETURNING expires_at`, [sha256(t), id, p.account_id, purpose, p.email, (await getSettings(c)).inviteDays]);
+  // never the link or token itself
+  await audit(c, o.by, "people", p.pw ? "person.reset" : "invite.create", p.pw ? `Passwort von «${p.name}» zurückgesetzt, neuer Einmal-Link erzeugt` : `Einmal-Link für «${p.name}» erzeugt`, { personId: id });
+  const link = `${publicUrl}/einladung/${t}`;
+  const until = `Der Link funktioniert einmal und ist gültig bis ${when(rows[0].expires_at)}.`;
+  const mail = p.pw
+    ? linkMail({ kind: "reset", to: p.email, subject: "Neues Passwort für GeTu.club", name: p.name, publicUrl, intro: "Für dein Login wurde ein neues Passwort angefordert. Über diesen Link setzt du es:", button: "Neues Passwort setzen", link, outro: `${until}\nWarst du das nicht? Dann ignoriere diese E-Mail, dein Passwort bleibt wie es ist.` })
+    : linkMail({ kind: "invite", to: p.email, subject: "Dein Login für GeTu.club", name: p.name, publicUrl, intro: o.intro, button: "Passwort setzen", link, outro: `${until}\nDu hast diese E-Mail nicht erwartet? Dann ignoriere sie einfach.` });
+  const mailQueued = (o.send ?? mailReady()) && (await queueMail(c, mail));
+  if (mailQueued) await audit(c, o.by, "mail", p.pw ? "mail.reset_queued" : "mail.invite_queued", p.pw ? `Passwort-Link an «${p.name}» in die Warteschlange gestellt` : `Einladung an «${p.name}» in die Warteschlange gestellt`, { personId: id });
+  return { url: link, expiresAt: rows[0].expires_at, mailQueued };
+}

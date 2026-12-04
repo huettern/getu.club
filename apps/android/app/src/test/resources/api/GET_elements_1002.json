@@ -1,0 +1,39 @@
+{
+ "element": {
+  "id": 1002,
+  "title": "Kippe",
+  "apparatus": "Re",
+  "difficulty": "B",
+  "levels": [
+   "K3"
+  ],
+  "groups": [],
+  "criteria": [
+   "Hüfte offen"
+  ],
+  "pictogram": null,
+  "withdrawn": false
+ },
+ "hints": [
+  {
+   "id": "00000000-0000-4000-8000-000000000200",
+   "elementId": 1002,
+   "body": "Zuerst an der tiefen Stange üben.",
+   "author": {
+    "id": "00000000-0000-4000-8000-000000000002",
+    "name": "Marcel Beispiel"
+   },
+   "createdAt": "2026-01-10T10:00:00Z",
+   "updatedAt": "2026-01-10T10:00:00Z",
+   "mine": false
+  }
+ ],
+ "lists": [
+  {
+   "id": "00000000-0000-4000-8000-000000000300",
+   "kind": "list",
+   "name": "Aufwärmen K3",
+   "position": 1
+  }
+ ]
+}

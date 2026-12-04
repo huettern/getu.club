@@ -1,0 +1,40 @@
+# Plain HTTP on :80. Locally that is http://localhost:8080; in production a
+# Cloudflare Tunnel (cloudflared, private network) terminates TLS and forwards to this port.
+{
+	servers {
+		# believe the tunnel's client address header, so the API sees the real visitor, not cloudflared
+		trusted_proxies static private_ranges
+		client_ip_headers Cf-Connecting-Ip X-Forwarded-For
+	}
+}
+
+:80 {
+	encode gzip
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy same-origin
+		X-Frame-Options DENY
+		X-Robots-Tag noindex
+		# the app loads nothing from other origins; inline styles are used by the UI (colour keys), scripts are not inline
+		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+	handle /robots.txt {
+		header Content-Type text/plain
+		respond <<TXT
+			User-agent: *
+			Disallow: /
+			TXT 200
+	}
+	handle /api/* {
+		reverse_proxy api:3000 {
+			# one address, set by Caddy, never a client-supplied chain
+			header_up X-Forwarded-For {client_ip}
+		}
+	}
+	handle {
+		root * /srv
+		try_files {path} /index.html
+		file_server
+	}
+}

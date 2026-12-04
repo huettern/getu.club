@@ -1,0 +1,7 @@
+{
+ "count": 2,
+ "attendance": [
+  { "date": "2026-11-20", "group": { "id": "00000000-0000-4000-8000-000000000070", "name": "Gruppe A" }, "training": { "id": "00000000-0000-4000-8000-000000000060", "name": "Dienstag Gruppen" }, "mine": true },
+  { "date": "2026-11-17", "group": { "id": "00000000-0000-4000-8000-000000000071", "name": "Gruppe B" }, "training": { "id": "00000000-0000-4000-8000-000000000060", "name": "Dienstag Gruppen" }, "mine": false }
+ ]
+}

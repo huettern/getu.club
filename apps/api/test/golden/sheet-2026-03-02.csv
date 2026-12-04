@@ -1,0 +1,11 @@
+﻿Datum;Wochentag;Beginn;Ende;Training;Gruppe;Halle;Rolle;Nachname;Vorname;Status
+2026-03-02;Mo;18:30;20:00;Training A;Gruppe A;H;Leiter:in;;Marco;anwesend
+2026-03-02;Mo;18:30;20:00;Training A;Gruppe A;H;Leiter:in;;Urs;anwesend
+2026-03-02;Mo;18:30;20:00;Training A;Gruppe A;H;Turner:in;;Nils;abwesend
+2026-03-02;Mo;18:30;20:00;Training A;Gruppe A;H;Turner:in;"Muster; ""Jr""";Noel;anwesend
+2026-03-02;Mo;18:30;20:00;Training B;Gruppe B;H;Turner:in;;Moritz;anwesend
+2026-03-02;Mo;18:30;20:00;Training B;Gruppe B;H;Turner:in;;Samuel;anwesend
+2026-03-02;Mo;20:30;21:15;Training C;Gruppe C;H;Leiter:in;;Lea;anwesend
+2026-03-02;Mo;20:30;21:15;Training C;Gruppe C;H;Turner:in;;Livio;anwesend
+2026-03-02;Mo;21:30;22:30;Training D;Gruppe D;H;;;;kein Training
+2026-03-02;Mo;22:30;23:30;Training E;Gruppe E;H;;;;kein Training

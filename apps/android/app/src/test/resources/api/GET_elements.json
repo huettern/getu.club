@@ -1,0 +1,65 @@
+[
+ {
+  "id": 1001,
+  "title": "Rolle vorwärts",
+  "apparatus": "Bo",
+  "difficulty": "A",
+  "levels": [
+   "K1",
+   "K2"
+  ],
+  "groups": [],
+  "criteria": [
+   "Beine gestreckt",
+   "Kopf eingezogen"
+  ],
+  "pictogram": null,
+  "withdrawn": false
+ },
+ {
+  "id": 1002,
+  "title": "Kippe",
+  "apparatus": "Re",
+  "difficulty": "B",
+  "levels": [
+   "K3"
+  ],
+  "groups": [],
+  "criteria": [
+   "Hüfte offen"
+  ],
+  "pictogram": null,
+  "withdrawn": false
+ },
+ {
+  "id": 1003,
+  "title": "Handstand abrollen",
+  "apparatus": "Bo",
+  "difficulty": "B",
+  "levels": [
+   "K3",
+   "K4"
+  ],
+  "groups": [],
+  "criteria": [
+   "Körperspannung"
+  ],
+  "pictogram": null,
+  "withdrawn": false
+ },
+ {
+  "id": 1004,
+  "title": "Felge rückwärts",
+  "apparatus": "Ba",
+  "difficulty": "C",
+  "levels": [
+   "K5"
+  ],
+  "groups": [],
+  "criteria": [
+   "Schwung"
+  ],
+  "pictogram": null,
+  "withdrawn": false
+ }
+]

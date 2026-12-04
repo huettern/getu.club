@@ -1,0 +1,75 @@
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  commits:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - name: commit messages follow CONTRIBUTING.md
+        run: |
+          for c in $(git rev-list ${{ github.event.pull_request.base.sha }}..${{ github.event.pull_request.head.sha }}); do
+            git log -1 --format=%B "$c" > msg; echo "$(git log -1 --format='%h %s' "$c")"; bash .githooks/commit-msg msg
+          done
+
+  scans:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: bash tools/anonymity-scan.sh
+      - name: no TODO markers in code (CONTRIBUTING.md, Comments)
+        run: "! git grep -nwE 'TODO|FIXME|XXX|HACK' -- ':!*.md' ':!*.png' ':!*.html' ':!pnpm-lock.yaml' ':!.github/'"
+      - run: node tools/licence-check.mjs
+      - name: contract lint
+        run: npx --yes @redocly/cli@1 lint api/openapi.yaml
+
+  api-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: pnpm }
+      - run: pnpm install --frozen-lockfile
+      - run: docker compose -f compose.test.yaml up -d --wait
+      - run: pnpm test
+      - run: pnpm build
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - uses: gradle/actions/setup-gradle@v4
+      - run: cd apps/android && ./gradlew testDebugUnitTest
+
+  ios:
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - run: brew install xcodegen
+      - run: pnpm ios:test
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements-docs.txt
+      - run: zensical build --strict

@@ -1,0 +1,130 @@
+import SwiftUI
+
+private let envNames = ["dev": "Entwicklung", "test": "Testumgebung"]
+
+/// Environment bar (only outside production), LoginFlow / club select / e-mail step / tabs, by the state of `AppModel`.
+struct RootView: View {
+    let app: AppModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            // The ink reaches into the status bar region; the text stays below it. Above the screens, whose backgrounds may reach up.
+            if let name = app.env.flatMap({ envNames[$0] }) {
+                Text(name).tok("caption").kerning(0.5).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity, minHeight: 20).background(Tok.ink.ignoresSafeArea(edges: .top)).zIndex(1)
+            }
+            if !app.ready { ProgressView().tint(Tok.petrol).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            else if app.me == nil { LoginFlow(app: app) }
+            else if app.needsClub { ClubSelectView(app: app) }
+            else if app.needsEmailStep { EmailStepView(app: app) }
+            else { ShellView(app: app) }
+        }
+        .background(Tok.surface.ignoresSafeArea())
+        .overlay(alignment: .bottom) {
+            if let t = app.toast {
+                HStack(spacing: Tok.space4) {
+                    Text(t).tok("label").foregroundStyle(Tok.ink)
+                    if let undo = app.toastUndo { Button(app.toastLabel) { app.toast = nil; app.toastUndo = nil; undo() }.tok("label").fontWeight(.semibold).foregroundStyle(Tok.petrol) }
+                }
+                .padding(.horizontal, Tok.space4).padding(.vertical, 12)
+                    .background(Tok.surfaceRaised, in: Capsule()).overlay(Capsule().stroke(Tok.line, lineWidth: 1)).shadow(radius: 6, y: 2)
+                    .padding(.bottom, 80).transition(.opacity).accessibilityAddTraits(.updatesFrequently)
+            }
+        }
+        .animation(.default, value: app.toast)
+        .task { await app.start() }
+    }
+}
+
+/// Login with «Passwort vergessen» one level above it.
+struct LoginFlow: View {
+    let app: AppModel
+    @State private var forgot = false
+    var body: some View {
+        NavigationStack {
+            LoginView(app: app) { forgot = true }
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(isPresented: $forgot) { ForgotView(app: app) { forgot = false } }
+        }
+    }
+}
+
+/// Tab bar of the logged-in app (the same tabs as Android's bottom bar plus «Mehr»), gated by the club's features.
+enum AppTab: Hashable { case start, anwesend, plan, leitung, mehr }
+
+struct ShellView: View {
+    @Bindable var app: AppModel
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let me = app.me, !me.emailVerified { EmailBanner(app: app, me: me) }
+            TabView(selection: $app.tab) {
+                StartView(app: app).tabItem { Label("Start", systemImage: "house") }.tag(AppTab.start)
+                if app.on(.attendance) { AnwesendView(app: app).tabItem { Label("Anwesenheit", systemImage: "checklist") }.tag(AppTab.anwesend) }
+                if app.on(.trainingsplan) {
+                    PlanView(app: app).tabItem { Label("Plan", systemImage: "calendar") }.tag(AppTab.plan)
+                    LeitungView(app: app).tabItem { Label("Leitung", systemImage: "person.2") }.tag(AppTab.leitung)
+                }
+                MoreView(app: app).tabItem { Label("Mehr", systemImage: "ellipsis") }.tag(AppTab.mehr)
+            }
+            .tint(Tok.petrol)
+        }
+    }
+}
+
+/// «Mehr»: the rows of Android's more sheet, gated like there.
+struct MoreView: View {
+    let app: AppModel
+    @State private var clubs = 0
+    @State private var feedback = false
+    @State private var fbDraft = FeedbackDraft()
+    @State private var fbPage: Components.Schemas.FeedbackPage?
+    @State private var fbShot: UIImage?
+
+    var body: some View {
+        let me = app.me
+        let manager = me?.roles.contains { $0 == .head_coach || $0 == .club_admin } == true
+        let jsCoach = me?.roles.contains(.js_coach) == true
+        NavigationStack {
+            List {
+                if let me {
+                    Section {
+                        if let club = app.club { ClubMark(club: club, height: 40, rev: app.logoRev) }
+                        HStack(spacing: Tok.space4) {
+                            Text(String(me.name.prefix(1))).tok("title").frame(width: 48, height: 48).background(Tok.petrolSoft, in: Circle())
+                            VStack(alignment: .leading) {
+                                Text(me.name).tok("heading").foregroundStyle(Tok.ink)
+                                Text(([me.email.flatMap { $0.isEmpty ? nil : $0 }].compactMap { $0 } + [me.roles.contains(.club_admin) ? "Admin" : me.roles.contains(.head_coach) ? "Hauptleitung" : "Leitung"]).joined(separator: " · "))
+                                    .tok("label").fontWeight(.regular).foregroundStyle(Tok.inkMuted)
+                            }
+                        }
+                    }
+                }
+                Section("Navigation") {
+                    if app.on(.elements) { NavigationLink { ElementeView(app: app) } label: { rowLabel("Elemente", "figure.gymnastics") } }
+                    if app.on(.trainingsplan) {
+                        NavigationLink { MeineView(app: app) } label: { rowLabel("Meine Einsätze", "person", sub: "Deine Tage als Leitung und deine Fahrten") }
+                        NavigationLink { NotificationsView(app: app, manager: manager) } label: { rowLabel("Benachrichtigungen", "bell", sub: "Leitung gesucht und Anwesenheit") }
+                    }
+                    if manager || jsCoach { NavigationLink { AdminView(app: app) } label: { rowLabel("Admin", "gearshape", sub: "Für die Hauptleitung, Admin und J+S-Coaches") }.accessibilityIdentifier("more.admin") }
+                }
+                Section("Konto") {
+                    if clubs > 1 { Button { app.leaveClub() } label: { rowLabel("Verein wechseln", "building.2", sub: app.club?.name) }.buttonStyle(.plain) }
+                    Button { fbShot = captureScreen(); fbPage = capturePage("/mehr", "", PAGE_TITLES["/mehr"]); feedback = true } label: { rowLabel("Feedback senden", "bubble.left") }
+                        .buttonStyle(.plain).accessibilityIdentifier("more.feedback")
+                    Button { app.logout() } label: { Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right") }
+                        .foregroundStyle(Tok.ink).accessibilityIdentifier("more.logout")
+                }
+            }
+            .navigationTitle("Mehr")
+            .sheet(isPresented: $feedback) {
+                if let me { FeedbackSheet(me: me, page: fbPage, screen: fbShot, draft: $fbDraft, onSent: { feedback = false; fbDraft = FeedbackDraft(); app.show(THANKS) }, onClose: { feedback = false }) }
+            }
+            .task(id: app.club?.id) { if let m = try? await Api.call({ try await Api.client.listMyClubs().ok.body.json }) { clubs = m.count } }
+        }
+    }
+
+    private func rowLabel(_ title: String, _ icon: String, sub: String? = nil) -> some View {
+        Label { VStack(alignment: .leading) { Text(title); if let sub { Text(sub).tok("caption").foregroundStyle(Tok.inkMuted) } } } icon: { Image(systemName: icon) }
+    }
+}

@@ -1,0 +1,64 @@
+import pg from "pg";
+import { buildApp } from "./app.js";
+import { startBackupTimer } from "./backup.js";
+import { prepareDatabase } from "./db.js";
+import { assertMailGuard, setTransport, smtpTransport, startMailWorker } from "./mail.js";
+import { fcmTransport } from "./fcm.js";
+import { apnsTransport, routePush } from "./apns.js";
+import { setPushTransport, startReminderWorker } from "./reminders.js";
+import { seed } from "./seed.js";
+
+const appEnv = process.env.APP_ENV ?? "";
+if (!["dev", "test", "prod"].includes(appEnv)) {
+  console.error('APP_ENV must be "dev", "test" or "prod".');
+  process.exit(1);
+}
+const publicUrl = process.env.PUBLIC_URL ?? "http://localhost:8080";
+// the owner connection migrates, seeds and dumps; requests and workers connect as getu_app, which row-level security binds
+const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
+const appPool = new pg.Pool({ connectionString: process.env.DATABASE_APP_URL ?? process.env.DATABASE_URL });
+
+try {
+  await prepareDatabase(pool, appEnv);
+  if (process.env.SEED_ON_START === "true") await seed(pool);
+  const role = (await appPool.query("SELECT rolsuper OR rolbypassrls AS bypass FROM pg_roles WHERE rolname = current_user")).rows[0];
+  if (role.bypass && appEnv === "prod") throw new Error("Refusing to run: the request path (DATABASE_APP_URL) must connect as a role without superuser and BYPASSRLS.");
+} catch (e) {
+  console.error(String(e));
+  process.exit(1);
+}
+
+const backupDir = process.env.BACKUP_DIR ?? "/backups";
+const cfg = {
+  appEnv, publicUrl, backupDir,
+  version: process.env.APP_VERSION ?? "dev",
+  buildDate: process.env.APP_BUILD_DATE ?? "",
+  dump: ["pg_dump", "-Fc", "--dbname", process.env.DATABASE_URL ?? ""],
+  mailEnabled: process.env.MAIL_ENABLED === "true",
+  smtpHost: process.env.SMTP_HOST ?? "",
+  smtpPort: Number(process.env.SMTP_PORT ?? 587),
+  smtpUser: process.env.SMTP_USER ?? "",
+  smtpPassword: process.env.SMTP_PASSWORD ?? "",
+  mailFrom: process.env.MAIL_FROM ?? "",
+};
+try {
+  assertMailGuard(cfg);
+} catch (e) {
+  console.error(String(e));
+  process.exit(1);
+}
+if (cfg.mailEnabled) {
+  setTransport(smtpTransport(cfg));
+  startMailWorker(appPool, cfg);
+}
+startBackupTimer(appPool, cfg);
+const fcm = process.env.FCM_SERVICE_ACCOUNT_FILE ? fcmTransport(process.env.FCM_SERVICE_ACCOUNT_FILE) : null;
+const apns = process.env.APNS_KEY_FILE ? apnsTransport({ keyFile: process.env.APNS_KEY_FILE, keyId: process.env.APNS_KEY_ID ?? "", teamId: process.env.APNS_TEAM_ID ?? "", topic: process.env.APNS_TOPIC ?? "", sandbox: process.env.APNS_SANDBOX === "true" }) : null;
+if (!fcm) console.log("FCM_SERVICE_ACCOUNT_FILE is not set: Android reminders are not sent.");
+if (!apns) console.log("APNS_KEY_FILE is not set: iOS reminders are not sent.");
+if (fcm || apns) {
+  setPushTransport(routePush(fcm, apns));
+  startReminderWorker(appPool);
+}
+const app = buildApp(appPool, cfg);
+await app.listen({ port: Number(process.env.PORT ?? 3000), host: "0.0.0.0" });

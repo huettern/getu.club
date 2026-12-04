@@ -1,0 +1,256 @@
+import SwiftUI
+
+/// One range for table, day list and navigator: two weeks from `from`, as the web; the UI state of the screen lives here too, so snapshots can set it.
+@Observable @MainActor
+final class PlanModel {
+    var from = mondayOf(today())
+    var all: [Day]?
+    var disciplines: [Components.Schemas.Discipline] = []
+    var people: [Components.Schemas.Person]?
+    var error = false
+    var table = false
+    /// "all" or a training id.
+    var tid = "all"
+    var mine = false
+    var selDate: String?
+    var selGs: String?
+    var editing = false
+    var pickTraining = false
+    var past = false
+
+    init(from: String? = nil, all: [Day]? = nil, disciplines: [Components.Schemas.Discipline] = [], people: [Components.Schemas.Person]? = nil, error: Bool = false) {
+        if let from { self.from = from }
+        self.all = all; self.disciplines = disciplines; self.people = people; self.error = error
+    }
+
+    func reload() async {
+        let from = self.from
+        do {
+            let all = try await Api.call { try await Api.client.getPlan(query: .init(from: from, to: addDays(from, 13))).ok.body.json }
+            let disc = disciplines.isEmpty ? try await Api.call { try await Api.client.listDisciplines().ok.body.json } : disciplines
+            guard from == self.from else { return } // the navigator moved on while this was loading
+            self.all = all; disciplines = disc; error = false
+        } catch {
+            self.error = true
+        }
+    }
+
+    func setFrom(_ f: String) {
+        from = f; all = nil
+        Task { await reload() }
+    }
+
+    func loadPeople() async {
+        if people == nil { people = try? await Api.call { try await Api.client.listPeople().ok.body.json } }
+    }
+
+    func pick(_ date: String, _ gs: String) { selDate = date; selGs = gs }
+    func close() { selDate = nil; selGs = nil; editing = false }
+
+    /// The plan with the training filter and «Nur meine» applied.
+    func flt(_ days: [Day], _ me: String) -> [Day] {
+        let a = tid == "all" ? days : filterDays(days, tid, me)
+        return mine ? filterDays(a, "mine", me) : a
+    }
+    var names: [String: String] { Dictionary(disciplines.map { ($0.code.rawValue, $0.name) }, uniquingKeysWith: { a, _ in a }) }
+}
+
+/// Trainingsplan: two-week navigator, Tage and Tabelle, group sheet, filter sheet, head-coach edit sheet.
+struct PlanView: View {
+    let app: AppModel
+    @State private var model: PlanModel
+    init(app: AppModel, model: PlanModel = PlanModel()) { self.app = app; _model = State(initialValue: model) }
+
+    var body: some View {
+        if let me = app.me {
+            @Bindable var m = model
+            let now = today()
+            let all = m.all ?? []
+            let trainings = buildTable(all, m.from).trainings
+            NavigationStack {
+                VStack(spacing: 0) {
+                    header(trainings)
+                    Divider().overlay(Tok.line)
+                    ApparatusLegend()
+                    if m.error { ErrorBox("Der Plan konnte nicht geladen werden.").padding(Tok.space4) }
+                    if m.all == nil && !m.error { ProgressView().tint(Tok.petrol).frame(maxWidth: .infinity).padding(Tok.space6) }
+                    if m.table { tableBody(me, all, now) } else { daysBody(me, all, now) }
+                }
+                .background(Tok.surface)
+                .navigationTitle("Trainingsplan").lightBar()
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) { Button { m.setFrom(mondayOf(now)) } label: { Label("Heute", systemImage: "calendar") }.tint(Tok.petrol) }
+                }
+            }
+            .task { if m.all == nil && !m.error { await m.reload() } }
+            .onChange(of: app.tab) { _, t in if t == .plan { Task { await m.reload() } } } // the Start's claims change the plan
+            .sheet(isPresented: $m.pickTraining) {
+                PickerSheet(title: "Training", options: [Opt(id: "all", label: "Alle Trainings")] + trainings.map { Opt(id: $0.id, label: $0.name, color: $0.color) }, selected: m.tid, onPick: { m.tid = $0; m.pickTraining = false }, onClose: { m.pickTraining = false })
+            }
+            .sheet(isPresented: Binding(get: { m.selGs != nil && groupOf(m) != nil }, set: { if !$0 { m.close() } })) {
+                GroupSheetView(app: app, model: m)
+            }
+        }
+    }
+
+    private func groupOf(_ m: PlanModel) -> GroupSession? {
+        m.all?.first { $0.date == m.selDate }?.sessions.flatMap(\.groups).first { $0.id == m.selGs }
+    }
+
+    private func header(_ trainings: [TableTraining]) -> some View {
+        @Bindable var m = model
+        return VStack(spacing: Tok.space2) {
+            HStack {
+                Button { m.setFrom(addDays(m.from, -7)) } label: { Image(systemName: "chevron.left").frame(width: 44, height: 44) }.accessibilityLabel("Vorherige Woche")
+                Spacer()
+                Text(tableRange(m.from)).tok("heading").foregroundStyle(Tok.ink)
+                Spacer()
+                Button { m.setFrom(addDays(m.from, 7)) } label: { Image(systemName: "chevron.right").frame(width: 44, height: 44) }.accessibilityLabel("Nächste Woche")
+            }
+            .foregroundStyle(Tok.petrol)
+            Picker("Ansicht", selection: $m.table) { Text("Tage").tag(false); Text("Tabelle").tag(true) }.pickerStyle(.segmented)
+            HStack(spacing: Tok.space2) {
+                GChip(label: "Nur meine", selected: m.mine) { m.mine.toggle() }
+                // The web's Tabelle has no training filter, only «Nur meine»; the board shows both. Web wins.
+                if !m.table { GChip(label: trainings.first { $0.id == m.tid }?.name ?? "Alle Trainings", selected: m.tid != "all", dropdown: true) { m.pickTraining = true } }
+                Spacer(minLength: 0)
+            }
+        }
+        .padding(.horizontal, Tok.space4).padding(.vertical, Tok.space2).background(Tok.surfaceRaised)
+    }
+
+    // MARK: Tage
+
+    private func daysBody(_ me: Components.Schemas.Me, _ all: [Day], _ now: String) -> some View {
+        @Bindable var m = model
+        let cards = m.flt(all, me.id).filter { !$0.sessions.isEmpty || (m.tid == "all" && !m.mine && !$0.calendar.isEmpty) }
+        let earlier = cards.filter { $0.date < now }
+        let shownCards = m.past ? cards : cards.filter { $0.date >= now }
+        let next = nextTraining(all, now, me.id)
+        let names = m.names
+        return List {
+            if next != nil || (m.all != nil && cards.isEmpty) {
+                Section {
+                    if let next {
+                        Button { m.pick(next.day.date, next.group.id) } label: {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("DEIN NÄCHSTES TRAINING").tok("caption").foregroundStyle(Tok.inkMuted)
+                                Text("\(formatDay(next.day.date)) · \(next.group.group.name) · \(next.session.startTime)").tok("heading").foregroundStyle(Tok.ink).multilineTextAlignment(.leading)
+                                let others = next.group.slots.compactMap { $0.person.flatMap { $0.id == me.id ? nil : $0.name } }
+                                let line = [next.group.disciplines.map(abbr).joined(separator: " · "), others.isEmpty ? "" : "mit \(others.joined(separator: ", "))"].filter { !$0.isEmpty }.joined(separator: " · ")
+                                if !line.isEmpty { Muted(line) }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                    }
+                    if m.all != nil && cards.isEmpty { Text("In diesen zwei Wochen gibt es keine Trainings.").tok("body").foregroundStyle(Tok.ink) }
+                }
+            }
+            if !earlier.isEmpty {
+                Section { GButton(m.past ? "Frühere Tage ausblenden" : "Frühere Tage anzeigen (\(earlier.count))") { m.past.toggle() }.listRowBackground(Color.clear) } // default insets: at zero the section's rounded clip cuts the button's border
+            }
+            ForEach(shownCards, id: \.date) { d in daySection(d, me, names) }
+        }
+        .listStyle(.insetGrouped).scrollContentBackground(.hidden)
+        .refreshable { await m.reload() }
+        // Swipe right = earlier week, left = later week.
+        .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { v in
+            guard abs(v.translation.width) > 64, abs(v.translation.width) > 2 * abs(v.translation.height) else { return }
+            m.setFrom(addDays(m.from, v.translation.width > 0 ? -7 : 7))
+        })
+    }
+
+    private func daySection(_ d: Day, _ me: Components.Schemas.Me, _ names: [String: String]) -> some View {
+        Section {
+            ForEach(d.sessions, id: \.id) { s in
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: Tok.space2) {
+                        ColorSquare(color: s.training.color)
+                        Text(s.training.name).tok("label").fontWeight(.semibold).foregroundStyle(Tok.ink).strikethrough(s.status == .cancelled)
+                    }
+                    Muted("\(s.startTime)–\(s.endTime) · \(s.hall.name)")
+                }
+                .padding(.bottom, 2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .listRowBackground(s.training.color.soft)
+                .overlay(alignment: .bottom) { Rectangle().fill(s.training.color.accent).frame(height: 2).padding(.horizontal, -Tok.space4).offset(y: 10) }
+                .accessibilityAddTraits(.isHeader)
+                ForEach(s.groups, id: \.id) { g in groupRow(d, s, g, me) }
+            }
+        } header: {
+            VStack(alignment: .leading, spacing: Tok.space2) {
+                HStack(alignment: .bottom) {
+                    Text(formatDay(d.date)).tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    VStack(alignment: .trailing) {
+                        ForEach([(Components.Schemas.AbsenceKind.A, "Abwesend"), (.E, "Eventuell")], id: \.1) { k, label in
+                            let who = d.absences.filter { $0.kind == k }.map(\.person.name)
+                            if !who.isEmpty { Muted("\(label): \(who.joined(separator: ", "))") }
+                        }
+                    }
+                }
+                ForEach(d.calendar, id: \.label) { Muted($0.label) }
+                ForEach(Array(d.clashes.enumerated()), id: \.offset) { _, c in
+                    Text("Gerätekonflikt: \(c.from)–\(c.to) · \(c.hall.name) · \(names[c.discipline.rawValue] ?? abbr(c.discipline)): \(c.groups.map(\.group).joined(separator: " und ")), die Halle hat nur \(c.capacity)")
+                        .tok("label").foregroundStyle(Tok.absent)
+                }
+            }
+            .textCase(nil)
+        }
+    }
+
+    private func groupRow(_ d: Day, _ s: Session, _ g: GroupSession, _ me: Components.Schemas.Me) -> some View {
+        let cancelled = s.status == .cancelled || g.status == .cancelled
+        let take = canTake(d, s, g, me.id) && !hasEnded(s.date, s.endTime)
+        let open = g.slots.first { $0.person == nil }
+        return HStack(spacing: Tok.space2) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: Tok.space2) {
+                    Text(g.group.name).tok("body").fontWeight(.bold).foregroundStyle(Tok.ink).strikethrough(cancelled)
+                    ForEach(g.disciplines, id: \.self) { Apparatus(code: $0.rawValue) }
+                    if cancelled { Text("Fällt aus").tok("caption").foregroundStyle(Tok.absent) }
+                }
+                coachesLine(g, me.id).tok("label").fontWeight(.regular).foregroundStyle(Tok.ink).lineLimit(1)
+                ForEach(Set(g.slots.compactMap { untilWarning($0.until, s.endTime) }).sorted(), id: \.self) { Text($0).tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber) }
+            }
+            .padding(.vertical, Tok.space2)
+            Spacer(minLength: 0)
+            if take, let open {
+                GTextButton("Übernehmen") { claim(open, g, d.date, s) }.fixedSize().buttonStyle(.borderless)
+                    .accessibilityLabel("Übernehmen, \(g.group.name), \(formatDay(d.date))")
+            } else {
+                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Tok.inkMuted).accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: 56)
+        .contentShape(Rectangle()).onTapGesture { model.pick(d.date, g.id) }
+        .listRowBackground(g.holds(me.id) ? Tok.petrolSoft : Tok.surfaceRaised)
+        .accessibilityElement(children: .contain).accessibilityAddTraits(.isButton).accessibilityHint("Details").accessibilityIdentifier("plan.group")
+    }
+
+    private func claim(_ slot: CoachSlot, _ g: GroupSession, _ date: String, _ s: Session) {
+        let m = model, id = slot.id
+        Task {
+            await app.act(reload: { await m.reload() }, undo: { _ = try await Api.call { try await Api.client.releaseSlot(path: .init(id: id)).ok } }) {
+                _ = try await Api.call { try await Api.client.claimSlot(path: .init(id: id)).ok }
+                return "\(g.group.name) am \(formatDay(date)) übernommen"
+            }
+        }
+    }
+
+    // MARK: Tabelle
+
+    private func tableBody(_ me: Components.Schemas.Me, _ all: [Day], _ now: String) -> some View {
+        let m = model
+        let rot = buildRotated(all, m.from, me.id, onlyMine: m.mine)
+        return ScrollView {
+            VStack(alignment: .leading, spacing: Tok.space4) {
+                if m.all != nil && rot.trainings.isEmpty { Text(m.mine ? "Du hast in diesen zwei Wochen keine Trainings." : "Keine Trainings.").tok("body").foregroundStyle(Tok.ink).padding(.horizontal, Tok.space4) }
+                else { PlanTableView(rot: rot, nextCol: rot.dates.firstIndex { $0.date >= now } ?? -1) { m.pick($0, $1) } }
+                Muted("Zelle antippen öffnet die Gruppe.").padding(.horizontal, Tok.space4)
+            }
+            .padding(.top, Tok.space4)
+        }
+        .refreshable { await m.reload() }
+    }
+}

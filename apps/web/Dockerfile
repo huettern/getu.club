@@ -1,0 +1,21 @@
+# Build context is the repo root (see compose.yaml).
+FROM node:22-alpine AS build
+ARG APP_ENV
+ENV VITE_APP_ENV=$APP_ENV
+ARG PUBLIC_URL
+ENV PUBLIC_URL=$PUBLIC_URL
+RUN corepack enable
+WORKDIR /repo
+COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
+COPY apps/web/package.json apps/web/
+# the lockfile lists every workspace project, so its manifest must be present
+COPY apps/api/package.json apps/api/
+RUN pnpm install --frozen-lockfile --filter @getu/web...
+COPY apps/web/index.html apps/web/tsconfig.json apps/web/vite.config.ts apps/web/
+COPY apps/web/public apps/web/public
+COPY apps/web/src apps/web/src
+RUN pnpm --filter @getu/web build
+
+FROM caddy:2-alpine
+COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=build /repo/apps/web/dist /srv

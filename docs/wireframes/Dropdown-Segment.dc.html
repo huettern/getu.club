@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Segmentierte Auswahl (Bauteil)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="display: flex; flex-direction: column; gap: 4px; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+<span style="{{labelStyle}}">{{label}}</span>
+<div role="radiogroup" aria-label="{{label}}" style="display: flex; border: 1.5px solid #5b6663; border-radius: 10px; overflow: hidden; background: #ffffff">
+<sc-for list="{{items}}" as="i" hint-placeholder-count="3">
+<button type="button" role="radio" aria-checked="{{i.on}}" onClick="{{i.pick}}" style="{{i.style}}">{{i.text}}</button>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"label":{"editor":"text","default":"Auswahl"},"options":{"editor":"text","default":"a~Eins|b~Zwei|c~Drei"},"startValue":{"editor":"text","default":""},"hideLabel":{"editor":"boolean","default":false},"$preview":{"width":360,"height":72}}'>
+class Component extends DCLogic {
+renderVals() {
+const p = this.props || {};
+const opts = (p.options || '').split('|').filter(Boolean).map((x) => { const a = x.split('~'); return { id: a[0], text: a[1] || a[0] }; });
+const s = this.state || {};
+const val = s.value === undefined ? (p.startValue || (opts[0] && opts[0].id)) : s.value;
+const hide = p.hideLabel === true || p.hideLabel === 'true';
+return {
+label: p.label || 'Auswahl',
+labelStyle: hide ? 'position: absolute; width: 1px; height: 1px; overflow: hidden' : 'font-size: 12px; line-height: 16px; font-weight: 600; color: #5b6663',
+items: opts.map((o, i) => ({
+text: o.text,
+on: o.id === val,
+pick: () => this.setState({ value: o.id }),
+style: 'flex: 1 1 0; min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 0; ' + (i > 0 ? 'border-left: 1.5px solid #5b6663; ' : '') + 'background: ' + (o.id === val ? '#1c2422' : '#ffffff') + '; color: ' + (o.id === val ? '#ffffff' : '#1c2422') + '; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer'
+}))
+};
+}
+}
+</script>
+</body>
+</html>

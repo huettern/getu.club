@@ -1,0 +1,153 @@
+// Attendance logic of one day. Mirrored in Android `logic/Attendance.kt` with the same test cases.
+import type { AttendanceGroup, AttendanceKind, AttendanceLogEntry, CalendarDay } from './api'
+
+export type GroupDiff = { groupId: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean }
+
+/** Tätigkeit with the line each option carries in the list. */
+export const KINDS: { value: AttendanceKind; hint: string }[] = [
+  { value: 'Training', hint: 'Dauer je Gruppe aus dem Trainingsplan' },
+  { value: 'Wettkampf', hint: 'Dauer wählen (optional), Fahrten erfassen' },
+  { value: 'Trainingstag', hint: '240 oder 300 Minuten' },
+  { value: 'Lagertag', hint: 'Ganzer Tag, ohne Dauer' },
+]
+export const TRAININGSTAG_MIN = [240, 300]
+export const WETTKAMPF_MIN = [60, 75, 90, 120, 150, 180, 210, 240, 270, 300] // BASPO list
+
+/** The duration a kind may carry: kept when allowed; Trainingstag needs one (240 by default), Training and Lagertag have none. */
+export const durationFor = (kind: AttendanceKind, current: number | null): number | null =>
+  kind === 'Trainingstag' ? (current !== null && TRAININGSTAG_MIN.includes(current) ? current : 240)
+    : kind === 'Wettkampf' && current !== null && WETTKAMPF_MIN.includes(current) ? current : null
+
+/** «240 Min. · 4 Std.», «90 Min. · 1,5 Std.» */
+export const durationLabel = (m: number) => `${m} Min. · ${String(m / 60).replace('.', ',')} Std.`
+
+const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
+
+/**
+ * Per group the members toggled against what the server returned, and its Leitung (`leaders`: the ids now shown per group id); groups without a change are left out.
+ * `moved` members cannot be changed. A group's Leitung is sent only once it is in `leaders` (edited, or the plan's list confirmed per group): the plan's pre-fill is never sent implicitly.
+ */
+export const attendanceDiff = (loaded: AttendanceGroup[], present: Set<string>, empties: Set<string> = new Set(), leaders: Record<string, string[]> = {}): GroupDiff[] =>
+  loaded.flatMap((g) => {
+    const ms = g.members.filter((m) => !m.moved)
+    const added = ms.filter((m) => !m.present && present.has(m.id)).map((m) => m.id)
+    const removed = ms.filter((m) => m.present && !present.has(m.id)).map((m) => m.id)
+    // «Kein Training / niemand da» counts only while nobody of the group is marked present, and not again when already saved so
+    const empty = empties.has(g.group.id) && !g.empty && !ms.some((m) => present.has(m.id)) && !g.members.some((m) => m.moved && present.has(m.id))
+    const now = leaders[g.group.id] ?? g.leaders.map((l) => l.id)
+    const edited = !sameIds(now, g.leaders.map((l) => l.id))
+    const send = g.group.id in leaders && (edited || g.leadersPrefilled)
+    if (!added.length && !removed.length && !empty && !send) return []
+    return [{ groupId: g.group.id, added, removed, ...(send && { leaders: now }), ...(empty && { empty }) }]
+  })
+
+export const changeCount = (d: GroupDiff[]) => d.reduce((n, g) => n + g.added.length + g.removed.length + (g.empty ? 1 : 0) + (g.leaders ? 1 : 0), 0)
+
+export const presentIds = (groups: AttendanceGroup[]) => new Set(groups.flatMap((g) => g.members.filter((m) => m.present).map((m) => m.id)))
+
+/** The line under «Leitung» of a group, from what the server returned. Only «Leitung offen» is a problem; the plan's Leitung is a neutral pre-fill. */
+export const leaderStatus = (g: Pick<AttendanceGroup, 'leaders' | 'leadersPrefilled' | 'openSlots' | 'startTime'>) => {
+  if (g.openSlots) return g.openSlots === 1 ? 'Leitung offen' : `${g.openSlots} Leitungen offen`
+  if (!g.leadersPrefilled && g.leaders.length) return 'Gespeichert'
+  if (g.leadersPrefilled) return 'Aus Plan'
+  return g.startTime ? 'Noch keine Leitung' : 'Kein Plan an diesem Tag'
+}
+
+/** Everybody who leads a group today, once, with the groups: the rows of the Fahrten card (sorted by name). */
+export const fahrtRows = (groups: AttendanceGroup[], leaders: Record<string, string[]>, names: Map<string, string>) => {
+  const by = new Map<string, string[]>()
+  for (const g of groups) for (const id of leaders[g.group.id] ?? g.leaders.map((l) => l.id)) by.set(id, [...(by.get(id) ?? []), g.group.name])
+  return [...by].map(([id, gs]) => ({ id, name: names.get(id) ?? '', groups: gs.join(', ') })).sort((a, b) => a.name.localeCompare(b.name, 'de'))
+}
+
+/** A planned group nobody has recorded yet (and not edited here): the card is highlighted. Days without a plan highlight nothing. */
+export const needsRecording = (g: Pick<AttendanceGroup, 'startTime' | 'recordedBy'>, changed: boolean) => g.startTime !== null && !g.recordedBy && !changed
+
+export type DayState = 'none' | 'planned' | 'open' | 'tracked'
+
+/** Calendar cell of a date: nothing, still to come, a training with a group not recorded yet, or everything recorded. */
+export const dayState = (d: CalendarDay | undefined, date: string, today: string): DayState =>
+  !d ? 'none' : date > today ? 'planned' : d.open > 0 ? 'open' : 'tracked'
+
+/** «7 offen»: groups still open that day. */
+export const openLabel = (d: CalendarDay | undefined) => (d && d.open > 0 ? `${d.open} offen` : '')
+
+/** The day the page opens on: today when it has a training, else the latest day up to today with a group still open, else today. */
+export const defaultDate = (days: CalendarDay[], today: string) =>
+  days.some((d) => d.date === today && d.planned > 0) ? today : days.filter((d) => d.date < today && d.open > 0).map((d) => d.date).sort().at(-1) ?? today
+
+/** The training day (up to `max`) closest to `date`, for the jump link on a day without training; a tie goes to the earlier day. */
+export const nearestTraining = (days: CalendarDay[], date: string, max: string) =>
+  days.filter((d) => d.date !== date && d.date <= max && d.planned > 0).map((d) => d.date)
+    .sort((a, b) => Math.abs(Date.parse(a) - Date.parse(date)) - Math.abs(Date.parse(b) - Date.parse(date)) || (a < b ? -1 : 1))[0]
+
+/** The days of a month 'YYYY-MM' as ISO dates, with `null` for the blanks before the 1st (weeks start on Monday). */
+export const monthGrid = (month: string): (string | null)[] => {
+  const first = new Date(`${month}-01T00:00:00Z`)
+  const n = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate()
+  return [...Array((first.getUTCDay() + 6) % 7).fill(null), ...Array.from({ length: n }, (_, i) => `${month}-${String(i + 1).padStart(2, '0')}`)]
+}
+
+export const addMonths = (month: string, n: number) => {
+  const d = new Date(`${month}-01T00:00:00Z`)
+  d.setUTCMonth(d.getUTCMonth() + n)
+  return d.toISOString().slice(0, 7)
+}
+
+const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
+export const monthLabel = (month: string) => `${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`
+
+/** Something unsaved: any group change, the day's Tätigkeit or the Fahrten. */
+export const hasEdits = (diff: GroupDiff[], dayChanged: boolean, driversChanged: boolean) => dayChanged || driversChanged || diff.length > 0
+
+/** What the unsaved-changes dialog will write: «Ti 4: 1 anwesend · Leitung bei 1 Gruppe». One group is named; several are summed. */
+export const saveSummary = (groups: AttendanceGroup[], diff: GroupDiff[], dayChanged: boolean, driversChanged: boolean) => {
+  const sum = (f: (d: GroupDiff) => number) => diff.reduce((n, d) => n + f(d), 0)
+  const lead = sum((d) => (d.leaders ? 1 : 0))
+  const [added, removed, empty] = [sum((d) => d.added.length), sum((d) => d.removed.length), sum((d) => (d.empty ? 1 : 0))]
+  const parts = [added && `${added} anwesend`, removed && `${removed} abwesend`, empty && 'Kein Training', lead && `Leitung bei ${lead} ${lead === 1 ? 'Gruppe' : 'Gruppen'}`, dayChanged && 'Tätigkeit', driversChanged && 'Fahrten'].filter(Boolean)
+  const who = diff.length === 1 ? `${groups.find((g) => g.group.id === diff[0].groupId)!.group.name}: ` : ''
+  return parts.length ? who + parts.join(' · ') : 'Keine Änderungen'
+}
+
+export type GroupTone = 'changed' | 'done' | 'empty' | 'need' | 'none'
+
+/**
+ * One line per group card. With names: «✓ Erfasst: N von M da» (or the unsaved count). Nobody there: either the saved «Kein Training / niemand da», or `action` (empty text), the link that marks it.
+ * The server never keeps a group recorded with nobody and not marked empty (it returns to not recorded), so the action always covers that case.
+ */
+export const groupStatus = (recorded: boolean, empty: boolean, there: number, total: number, changed: boolean, need: boolean): { tone: GroupTone; text: string; action: boolean } =>
+  there > 0 ? (changed ? { tone: 'changed', text: `${there} von ${total} da · noch nicht gespeichert`, action: false }
+    : recorded ? { tone: 'done', text: `✓ Erfasst: ${there} von ${total} da`, action: false } : { tone: 'none', text: `${there} von ${total} da`, action: false })
+    : recorded && empty ? { tone: 'empty', text: 'Kein Training / niemand da', action: false }
+      : { tone: need ? 'need' : 'none', text: '', action: true }
+
+/** «vor 6 Std.» from the age in milliseconds. */
+export const relTime = (ms: number) => {
+  const m = Math.floor(ms / 60_000)
+  return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.floor(m / 60)} Std.` : `vor ${Math.floor(m / 1440)} Tg.`
+}
+
+const firstName = (n: string) => n.split(' ')[0]
+
+/**
+ * A log entry in plain language, built from the structured fields. An older server sends only `text`, which is then shown as it is.
+ * `entryKind` «drivers» is the Fahrt list, «group» the attendance, Leitung or «Kein Training» of `group`.
+ */
+export const logSentence = (e: Pick<AttendanceLogEntry, 'text' | 'by' | 'group' | 'entryKind' | 'added' | 'removed' | 'empty' | 'leaders' | 'drivers'>) => {
+  const who = firstName(e.by.name)
+  if (e.entryKind === 'drivers') return e.drivers?.length ? `Fahrt: ${e.drivers.join(', ')}` : 'Fahrt: keine Fahrt erfasst'
+  if (e.entryKind !== 'group' || !e.group) return e.text
+  const g = e.group.name
+  const out = [
+    e.added?.length && `${who} hat ${e.added.join(', ')} (${g}) als anwesend markiert`,
+    e.removed?.length && `${who} hat ${e.removed.join(', ')} (${g}) als abwesend markiert`,
+    e.empty && `${who} hat ${g} als «Kein Training» erfasst`,
+    e.leaders && (e.leaders.length ? `${who} hat die Leitung von ${g} auf ${e.leaders.join(', ')} gesetzt` : `${who} hat die Leitung von ${g} entfernt`),
+  ].filter(Boolean)
+  return out.length ? out.join('; ') : e.text
+}
+
+/** The calendar day as seen with «Nur meine Gruppen»: its open count is the caller's own (`openMine`, `plannedMine`; an older server has none); a day without own groups is empty. */
+export const dayFor = (d: CalendarDay | undefined, onlyMine: boolean): CalendarDay | undefined =>
+  d && onlyMine ? d.plannedMine === 0 ? undefined : { ...d, open: d.openMine ?? d.open, planned: d.plannedMine ?? d.planned } : d

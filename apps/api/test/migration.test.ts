@@ -1,0 +1,368 @@
+import { randomUUID } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
+import pg from "pg";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildApp } from "../src/app.js";
+import { migrate } from "../src/db.js";
+import { hashPassword } from "../src/password.js";
+import { assertTestUrl } from "./helpers.js";
+
+const URL_ = process.env.TEST_DATABASE_URL ?? "postgres://getu_test:getu_test@127.0.0.1:54329/getu_test";
+const dir = new URL("../migrations/", import.meta.url);
+
+let admin: pg.Pool, db: pg.Pool, schema: string;
+beforeAll(async () => {
+  assertTestUrl(URL_);
+  admin = new pg.Pool({ connectionString: URL_, max: 1 });
+  schema = `t_${randomUUID().replace(/-/g, "")}`;
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  db = new pg.Pool({ connectionString: URL_, options: `-c search_path=${schema}` });
+});
+afterAll(async () => {
+  await db.end();
+  await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+  await admin.end();
+});
+
+/** A pool on the migrated schema `sc` with the one club preset, for direct SQL (club columns default from it). */
+async function inClub(p: pg.Pool, sc: string) {
+  const club = (await p.query("SELECT id FROM club")).rows[0].id;
+  return new pg.Pool({ connectionString: URL_, options: `-c search_path=${sc} -c app.club_id=${club}` });
+}
+
+describe("migrations 002_trainingsplan and 003_halls_colors", () => {
+  it("moves a demonstrator database over: same number of group sessions and coach slots as trainings and slots", async () => {
+    // schema as the demonstrator left it (001 only), with demonstrator-shaped data
+    await db.query("CREATE TABLE schema_migration (name text PRIMARY KEY)");
+    await db.query(readFileSync(new URL("001_init.sql", dir), "utf8"));
+    await db.query("INSERT INTO schema_migration VALUES ('001_init.sql')");
+    const person = async (name: string) => (await db.query("INSERT INTO person (name, username, roles, section) VALUES ($1, $1, '{coach}', 'Tu') RETURNING id", [name])).rows[0].id;
+    const [anna, berta] = [await person("anna"), await person("berta")];
+    const groups: string[] = [];
+    for (const [name, section, hall] of [["Tu 1", "Tu", "Turnhalle"], ["Ti 1", "Ti", " turnhalle "]]) { // the same hall, spelled two ways
+      groups.push((await db.query("INSERT INTO training_group (name, level, section, coaches_needed, start_time, end_time, hall) VALUES ($1, 'K1', $2, 1, '18:00', '20:00', $3) RETURNING id", [name, section, hall])).rows[0].id);
+    }
+    let trainings = 0, slots = 0;
+    // 2 groups x 10 Mondays and Fridays; the Ti group once with other times; one cancelled
+    for (const [gi, g] of groups.entries()) {
+      for (let i = 0; i < 10; i++) {
+        const date = new Date(Date.parse("2026-09-14T00:00:00Z") + (i % 2 ? 4 : 0) * 86400_000 + Math.floor(i / 2) * 7 * 86400_000).toISOString().slice(0, 10);
+        const start = gi === 1 && i === 9 ? "17:15" : "18:00";
+        const t = (await db.query("INSERT INTO training (date, group_id, start_time, end_time, hall, status, disciplines) VALUES ($1, $2, $3, '20:00', $4, $5, $6) RETURNING id", [date, g, start, gi === 1 ? " turnhalle " : "Turnhalle", i === 3 ? "cancelled" : "planned", i % 2 ? ["Ba", "Re"] : []])).rows[0].id;
+        trainings++;
+        await db.query("INSERT INTO coach_slot (training_id, person_id, origin) VALUES ($1, $2, 'regular')", [t, i % 2 ? anna : berta]);
+        await db.query("INSERT INTO coach_slot (training_id) VALUES ($1)", [t]);
+        slots += 2;
+      }
+    }
+    await db.query("INSERT INTO day_note (date, text) VALUES ('2026-09-28', 'Herbstferien'), ('2026-10-02', 'Herbstferien')");
+    await db.query("INSERT INTO absence (person_id, date, kind) VALUES ($1, '2026-09-21', 'A')", [anna]);
+
+    await migrate(db); // runs 002 and 003
+    expect((await db.query("SELECT name FROM schema_migration ORDER BY name")).rows.map((r) => r.name)).toEqual(readdirSync(dir).sort());
+
+    const n = async (sql: string) => (await db.query(sql)).rows[0].n;
+    expect(await n("SELECT count(*)::int AS n FROM group_session")).toBe(trainings);
+    expect(await n("SELECT count(*)::int AS n FROM coach_slot")).toBe(slots);
+    expect(await n("SELECT count(*)::int AS n FROM session")).toBe(trainings);
+    expect(await n("SELECT count(*)::int AS n FROM coach_slot WHERE person_id IS NOT NULL")).toBe(trainings);
+    expect(await n("SELECT count(*)::int AS n FROM group_session WHERE status = 'cancelled'")).toBe(2);
+    expect(await n("SELECT count(*)::int AS n FROM group_session WHERE cardinality(disciplines) = 2")).toBe(10);
+    // each group became a training with the times its trainings really used; sessions point at them
+    expect(await n("SELECT count(*)::int AS n FROM training")).toBe(2);
+    expect(await n("SELECT count(*)::int AS n FROM training_time")).toBe(2 + 3); // Mon+Fri each, plus the one 17:15 Friday of Ti 1
+    expect(await n("SELECT count(*)::int AS n FROM session WHERE training_time_id IS NULL OR edited")).toBe(0);
+    expect(await n("SELECT count(*)::int AS n FROM calendar_entry WHERE no_training = false AND training_id IS NULL")).toBe(2);
+    expect(await n("SELECT count(*)::int AS n FROM absence")).toBe(1);
+    expect((await db.query("SELECT to_regclass('day_note') AS t, to_regclass('legacy_training') AS l")).rows[0]).toEqual({ t: null, l: null });
+    expect((await db.query("SELECT rotation, per_session FROM training_group LIMIT 1")).rows[0]).toEqual({ rotation: [], per_session: 0 });
+    // 003: "Turnhalle" and " turnhalle " become one hall with one of each discipline; every time and session points at it
+    expect((await db.query("SELECT name, resources FROM hall")).rows).toEqual([{ name: "Turnhalle", resources: { Ba: 1, Re: 1, Bo: 1, SSB: 0, SR: 1, Sp: 1 } }]); // 003 wrote Ri, 013 renamed it, 029 added SSB
+    expect(await n("SELECT count(*)::int AS n FROM session WHERE hall_id IS NOT NULL")).toBe(trainings);
+    expect(await n("SELECT count(*)::int AS n FROM training_time WHERE hall_id IS NOT NULL")).toBe(5);
+    expect(await n("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = current_schema() AND column_name IN ('hall', 'valid_from', 'valid_to')")).toBe(0);
+    expect((await db.query("SELECT DISTINCT color FROM training")).rows).toEqual([{ color: "petrol" }]);
+  });
+
+  it("007 and 008 add the gymnast columns and the attendance tables", async () => {
+    const cols = (await db.query("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()")).rows.map((r) => `${r.table_name}.${r.column_name}`);
+    for (const c of ["person.gymnast_group_id", "person.gymnast_archived", "attendance_day.kind", "attendance_day.saved_by", "attendance_leader.person_id", "attendance_group.recorded_by", "attendance.group_id", "attendance_log.detail"]) expect(cols).toContain(c);
+  });
+
+  it("009 moves production-shaped data: usernames stay, open links get a purpose, logins keep working", async () => {
+    const sc = `t_${randomUUID().replace(/-/g, "")}`;
+    await admin.query(`CREATE SCHEMA ${sc}`);
+    const p = new pg.Pool({ connectionString: URL_, options: `-c search_path=${sc}` });
+    try {
+      await p.query("CREATE TABLE schema_migration (name text PRIMARY KEY)");
+      for (const f of readdirSync(dir).sort().filter((f) => f < "009")) {
+        await p.query(readFileSync(new URL(f, dir), "utf8"));
+        await p.query("INSERT INTO schema_migration VALUES ($1)", [f]);
+      }
+      const person = async (name: string, hash: string | null) => (await p.query("INSERT INTO person (name, username, password_hash, roles, section) VALUES ($1, $2, $3, '{coach}', 'Tu') RETURNING id", [name, name.toLowerCase(), hash])).rows[0].id;
+      const [anna, berta] = [await person("Anna", await hashPassword("ein-passwort-123")), await person("Berta", null)];
+      await p.query("INSERT INTO invite (token_hash, person_id, expires_at) VALUES ('h-anna', $1, now() + interval '1 day'), ('h-berta', $2, now() + interval '1 day')", [anna, berta]);
+      await p.query("INSERT INTO login_attempt (username, failures, since) VALUES ('ghost', 2, now())");
+      await p.query("INSERT INTO audit_log (actor, area, action, text) VALUES ('x', 'auth', 'a', 't')");
+
+      await migrate(p);
+      await migrate(p); // a second run changes nothing
+      const q = await inClub(p, sc);
+
+      expect((await q.query("SELECT token_hash, purpose, email FROM invite ORDER BY token_hash")).rows).toEqual([{ token_hash: "h-anna", purpose: "reset", email: null }, { token_hash: "h-berta", purpose: "invite", email: null }]);
+      expect((await q.query("SELECT a.username, a.email, a.email_verified_at, a.password_hash IS NOT NULL AS pw FROM person p JOIN account a ON a.id = p.account_id ORDER BY p.name")).rows).toEqual([
+        { username: "anna", email: null, email_verified_at: null, pw: true }, { username: "berta", email: null, email_verified_at: null, pw: false },
+      ]);
+      expect((await q.query("SELECT login, failures FROM login_attempt")).rows).toEqual([{ login: "ghost", failures: 2 }]);
+      expect((await q.query("SELECT value FROM platform_setting WHERE key = 'usernameLoginUntil'")).rows[0].value).toMatch(/^\d{4}-\d\d-\d\d$/);
+      await q.query("INSERT INTO audit_log (actor, area, action, text) VALUES ('System', 'mail', 'mail.failed', 't')");
+      await expect(q.query("INSERT INTO account (email) VALUES ('ANNA@x.ch'), ('anna@x.ch')")).rejects.toThrow(/account_email_lower/);
+      for (const t of ["mail_outbox", "feedback"]) expect((await q.query("SELECT to_regclass($1) AS t", [t])).rows[0].t).toBe(t);
+
+      // the old username login still works through the unchanged endpoint
+      const app = buildApp(p, { appEnv: "test", publicUrl: "http://localhost:8080", version: "x", buildDate: "", backupDir: "", dump: [], mailEnabled: false, smtpHost: "", smtpPort: 1025, smtpUser: "", smtpPassword: "", mailFrom: "" });
+      expect((await app.inject({ method: "POST", url: "/api/v1/auth/session", payload: { login: "anna", password: "ein-passwort-123" } })).statusCode).toBe(200);
+      expect((await app.inject({ method: "POST", url: "/api/v1/auth/session", payload: { login: "anna", password: "falsch" } })).statusCode).toBe(401);
+      expect((await q.query("SELECT failures FROM login_attempt WHERE login = 'anna'")).rows[0].failures).toBe(1);
+      await app.close();
+      await q.end();
+    } finally {
+      await p.end();
+      await admin.query(`DROP SCHEMA ${sc} CASCADE`);
+    }
+  });
+});
+
+describe("migration 013_rename_ri_to_sr", () => {
+  it("rewrites every stored Ri (production-shaped data at 012), twice over, and the app works afterwards", async () => {
+    const sc = `t_${randomUUID().replace(/-/g, "")}`;
+    await admin.query(`CREATE SCHEMA ${sc}`);
+    const p = new pg.Pool({ connectionString: URL_, options: `-c search_path=${sc}` });
+    try {
+      await p.query("CREATE TABLE schema_migration (name text PRIMARY KEY)");
+      for (const f of readdirSync(dir).sort().filter((f) => f < "013")) {
+        await p.query(readFileSync(new URL(f, dir), "utf8"));
+        await p.query("INSERT INTO schema_migration VALUES ($1)", [f]);
+      }
+      const ring = ["Ba", "Re", "Bo", "Ri", "Sp"];
+      await p.query("INSERT INTO discipline (code, name, pos) SELECT c, c, i FROM unnest($1::text[]) WITH ORDINALITY AS x(c, i)", [ring]);
+      const person = (await p.query("INSERT INTO person (name, username, roles, section) VALUES ('anna', 'anna', '{coach}', 'Tu') RETURNING id")).rows[0].id;
+      const tr = (await p.query("INSERT INTO training (name, pos) VALUES ('Tu', 0) RETURNING id")).rows[0].id;
+      const g = (await p.query("INSERT INTO training_group (training_id, name, level, coaches_needed, rotation, per_session, pos) VALUES ($1, 'G', 'K1', 1, $2, 3, 0) RETURNING id", [tr, ["Sp", "Ri", "Ba", "Re", "Bo"]])).rows[0].id;
+      const hall = (await p.query("INSERT INTO hall (name, resources) VALUES ('Aussen', '{\"Ba\":0,\"Re\":2,\"Bo\":0,\"Ri\":3,\"Sp\":0}') RETURNING id")).rows[0].id;
+      const s = (await p.query("INSERT INTO session (training_id, date, start_time, end_time, hall_id) VALUES ($1, '2026-11-16', '18:00', '20:00', $2) RETURNING id", [tr, hall])).rows[0].id;
+      await p.query("INSERT INTO group_session (session_id, group_id, disciplines) VALUES ($1, $2, $3)", [s, g, ["Bo", "Ri", "Sp"]]);
+      await p.query("INSERT INTO element (id, title, apparatus) VALUES (1, 'a', 'Ri'), (2, 'b', 'Bo'), (3, 'c', NULL)");
+      await p.query("INSERT INTO element_list (kind, name, apparatus, updated_by) VALUES ('routine', 'r', 'Ri', $1)", [person]);
+      await p.query("INSERT INTO hall (name) VALUES ('Default')"); // column default at 012 still names Ri
+
+      await migrate(p);
+      await migrate(p);
+      const c = await inClub(p, sc);
+      await c.query(readFileSync(new URL("013_rename_ri_to_sr.sql", dir), "utf8")); // the SQL itself is idempotent
+
+      const q = async (sql: string) => (await c.query(sql)).rows;
+      expect(await q("SELECT code FROM discipline ORDER BY pos")).toEqual(["Ba", "Re", "Bo", "SSB", "SR", "Sp"].map((code) => ({ code })));
+      expect(await q("SELECT rotation FROM training_group")).toEqual([{ rotation: ["Sp", "SR", "Ba", "Re", "Bo"] }]);
+      expect(await q("SELECT disciplines FROM group_session")).toEqual([{ disciplines: ["Bo", "SR", "Sp"] }]);
+      expect(await q("SELECT name, resources FROM hall ORDER BY name")).toEqual([
+        { name: "Aussen", resources: { Ba: 0, Re: 2, Bo: 0, SSB: 0, SR: 3, Sp: 0 } }, { name: "Default", resources: { Ba: 1, Re: 1, Bo: 1, SSB: 0, SR: 1, Sp: 1 } }]);
+      expect(await q("SELECT id, apparatus FROM element ORDER BY id")).toEqual([{ id: 1, apparatus: "SR" }, { id: 2, apparatus: "Bo" }, { id: 3, apparatus: null }]);
+      expect(await q("SELECT apparatus FROM element_list")).toEqual([{ apparatus: "SR" }]);
+      await expect(c.query("INSERT INTO element (id, title, apparatus) VALUES (9, 'x', 'Ri')")).rejects.toThrow(/element_apparatus_check/);
+      await expect(c.query("INSERT INTO element_list (kind, name, apparatus, updated_by) VALUES ('list', 'x', 'Ri', $1)", [person])).rejects.toThrow(/element_list_apparatus_check/);
+      await c.query("INSERT INTO hall (name) VALUES ('New')");
+      expect((await q("SELECT resources FROM hall WHERE name = 'New'"))[0].resources).toEqual({ Ba: 1, Re: 1, Bo: 1, SR: 1, Sp: 1 }); // 013 was just re-run: its default predates SSB
+
+      // the app code runs on the migrated data: a rotation with SR validates and the hall resources read back
+      const app = buildApp(p, { appEnv: "test", publicUrl: "http://localhost:8080", version: "x", buildDate: "", backupDir: "", dump: [], mailEnabled: false, smtpHost: "", smtpPort: 1025, smtpUser: "", smtpPassword: "", mailFrom: "" });
+      await c.query("UPDATE account SET password_hash = $1 WHERE id = $2", [await hashPassword("ein-passwort-123"), person]);
+      await c.query("UPDATE person SET roles = '{club_admin}' WHERE id = $1", [person]);
+      const login = await app.inject({ method: "POST", url: "/api/v1/auth/session", payload: { login: "anna", password: "ein-passwort-123" } });
+      const headers = { cookie: String(login.headers["set-cookie"]).split(";")[0] };
+      expect((await app.inject({ method: "GET", url: "/api/v1/disciplines", headers })).json().map((d: any) => d.code)).toEqual(["Ba", "Re", "Bo", "SSB", "SR", "Sp"]);
+      expect((await app.inject({ method: "GET", url: "/api/v1/halls", headers })).json().find((h: any) => h.name === "Aussen").resources).toEqual({ Ba: 0, Re: 2, Bo: 0, SSB: 0, SR: 3, Sp: 0 });
+      expect((await app.inject({ method: "PATCH", url: `/api/v1/groups/${g}`, headers, payload: { rotation: ["SR", "Sp"], perSession: 2 } })).statusCode).toBe(200);
+      expect((await app.inject({ method: "PATCH", url: `/api/v1/groups/${g}`, headers, payload: { rotation: ["Ri"] } })).statusCode).toBe(400);
+      await app.close();
+      await c.end();
+    } finally {
+      await p.end();
+      await admin.query(`DROP SCHEMA ${sc} CASCADE`);
+    }
+  });
+});
+
+describe("migration 014_multi_club", () => {
+  it("keeps every row, gives each the one club, and moves logins to accounts", async () => {
+    const sc = `t_${randomUUID().replace(/-/g, "")}`;
+    await admin.query(`CREATE SCHEMA ${sc}`);
+    const p = new pg.Pool({ connectionString: URL_, options: `-c search_path=${sc}` });
+    try {
+      await p.query("CREATE TABLE schema_migration (name text PRIMARY KEY)");
+      for (const f of readdirSync(dir).sort().filter((f) => f < "014")) {
+        await p.query(readFileSync(new URL(f, dir), "utf8"));
+        await p.query("INSERT INTO schema_migration VALUES ($1)", [f]);
+      }
+      const one = async (sql: string, args: unknown[] = []) => (await p.query(sql, args)).rows[0].id;
+      // production-shaped data at 013: an admin with a login, a coach with a suggested address only, a gymnast without a login
+      const hash = await hashPassword("ein-passwort-123");
+      const lea = await one("INSERT INTO person (name, username, email, email_verified_at, password_hash, roles, section, last_login_at) VALUES ('Lea', 'lea', 'lea@x.ch', now(), $1, '{coach,head_coach,admin}', 'Tu', now()) RETURNING id", [hash]);
+      const kai = await one("INSERT INTO person (name, email, roles, section) VALUES ('Kai', 'kai@x.ch', '{coach}', 'Tu') RETURNING id");
+      const max = await one("INSERT INTO person (name, roles, section) VALUES ('Max', '{gymnast}', 'Tu') RETURNING id");
+      await p.query("INSERT INTO discipline (code, name, pos) VALUES ('Ba', 'Barren', 0)");
+      const hall = await one("INSERT INTO hall (name) VALUES ('Halle') RETURNING id");
+      const tr = await one("INSERT INTO training (name, pos) VALUES ('Tu', 0) RETURNING id");
+      const tt = await one("INSERT INTO training_time (training_id, weekday, start_time, end_time, hall_id) VALUES ($1, 1, '18:00', '20:00', $2) RETURNING id", [tr, hall]);
+      const g = await one("INSERT INTO training_group (training_id, name, level, coaches_needed, pos) VALUES ($1, 'G', 'K1', 1, 0) RETURNING id", [tr]);
+      await p.query("INSERT INTO regular_coach (group_id, training_time_id, person_id) VALUES ($1, $2, $3)", [g, tt, lea]);
+      const x = await one("INSERT INTO session (training_id, training_time_id, date, start_time, end_time, hall_id) VALUES ($1, $2, '2026-12-07', '18:00', '20:00', $3) RETURNING id", [tr, tt, hall]);
+      const gs = await one("INSERT INTO group_session (session_id, group_id) VALUES ($1, $2) RETURNING id", [x, g]);
+      await p.query("INSERT INTO coach_slot (group_session_id, person_id, origin) VALUES ($1, $2, 'regular'), ($1, NULL, NULL)", [gs, lea]);
+      await p.query("INSERT INTO absence (person_id, date, kind) VALUES ($1, '2026-12-07', 'A')", [kai]);
+      await p.query("INSERT INTO calendar_entry (from_date, to_date, label) VALUES ('2026-12-24', '2026-12-26', 'Weihnachten')");
+      await p.query("INSERT INTO attendance_day (date, kind) VALUES ('2026-12-07', 'Training')");
+      await p.query("INSERT INTO attendance_leader (date, person_id) VALUES ('2026-12-07', $1)", [lea]);
+      await p.query("INSERT INTO attendance_group (date, group_id) VALUES ('2026-12-07', $1)", [g]);
+      await p.query("INSERT INTO attendance (date, person_id, group_id) VALUES ('2026-12-07', $1, $2)", [max, g]);
+      await p.query("INSERT INTO attendance_log (date, person_id, group_id, text) VALUES ('2026-12-07', $1, $2, 't')", [lea, g]);
+      await p.query("INSERT INTO element_pictogram (sha256, png, thumb, bytes) VALUES ('h1', '\\x00', '\\x00', 1)");
+      await p.query("INSERT INTO element (id, title, apparatus, pictogram) VALUES (1, 'E', 'Bo', 'h1'), (2, 'F', NULL, NULL)");
+      await p.query("INSERT INTO element_import (person_id, file_sha256, summary) VALUES ($1, 'f', '{}')", [lea]);
+      await p.query("INSERT INTO element_hint (element_id, author_id, body) VALUES (1, $1, 'Tipp')", [lea]);
+      const list = await one("INSERT INTO element_list (kind, name, updated_by) VALUES ('list', 'L', $1) RETURNING id", [lea]);
+      await p.query("INSERT INTO element_list_item (list_id, position, element_id) VALUES ($1, 1, 1)", [list]);
+      await p.query("INSERT INTO element_list_assignee (list_id, person_id) VALUES ($1, $2)", [list, max]);
+      await p.query("INSERT INTO setting (key, value) VALUES ('clubName', '\"TV Ärgste Dörfer\"'), ('sessionDays', '14'), ('loginNotice', '\"Hallo\"'), ('lastBackup', '{}')");
+      await p.query("INSERT INTO audit_log (person_id, actor, area, action, text) VALUES ($1, 'Lea', 'system', 'x', 't')", [lea]);
+      await p.query("INSERT INTO mail_outbox (kind, to_addr, subject, text_body, html_body) VALUES ('invite', 'a@b.ch', 's', 't', 'h')");
+      await p.query("INSERT INTO feedback (person_id, kind, text, env) VALUES ($1, 'bug', 'text', 'test')", [kai]);
+      await p.query("INSERT INTO login_session (token_hash, person_id, expires_at) VALUES ('s1', $1, now() + interval '1 day')", [lea]);
+      await p.query("INSERT INTO invite (token_hash, person_id, expires_at) VALUES ('i1', $1, now() + interval '1 day')", [kai]);
+      await p.query("INSERT INTO login_attempt (login, failures, since) VALUES ('ghost', 1, now())");
+
+      const tables = (await p.query("SELECT table_name FROM information_schema.tables WHERE table_schema = $1 AND table_type = 'BASE TABLE' ORDER BY 1", [sc])).rows.map((r) => r.table_name as string);
+      const count = async (t: string) => Number((await p.query(`SELECT count(*) FROM ${t}`)).rows[0].count);
+      const before = Object.fromEntries(await Promise.all(tables.map(async (t) => [t, await count(t)])));
+      expect(before.person).toBe(3);
+
+      await migrate(p);
+      const club = (await p.query("SELECT id, slug, name FROM club")).rows;
+      expect(club).toEqual([{ id: expect.any(String), slug: "tv-rgste-d-rfer", name: "TV Ärgste Dörfer" }]);
+
+      // same rows in every table that existed; setting split in three places (club name, platform keys; the old club texts of the login page stay unread)
+      const after = Object.fromEntries(await Promise.all(tables.map(async (t) => [t, await count(t)])));
+      for (const t of tables) if (t !== "setting" && t !== "schema_migration") expect(after[t], t).toBe(before[t]);
+      expect(after.setting + (await count("platform_setting")) + 1 /* clubName is club.name */).toBe(before.setting);
+      expect((await p.query("SELECT key FROM setting")).rows).toEqual([{ key: "loginNotice" }]);
+      expect((await p.query("SELECT key FROM platform_setting ORDER BY key")).rows.map((r) => r.key)).toEqual(["lastBackup", "sessionDays", "usernameLoginUntil"]);
+
+      // every club table has the club on every row; the global ones have no club_id or may have NULL
+      const withClubCol = (await p.query("SELECT table_name FROM information_schema.columns WHERE table_schema = $1 AND column_name = 'club_id' ORDER BY 1", [sc])).rows.map((r) => r.table_name as string);
+      expect(withClubCol).toHaveLength(28 + 3 + 1 + 2 + 2); // 28 club tables, 3 from 020 (push_device, person_pref, push_sent), attendance_driver from 023, js_course and js_course_group from 025, login_session and invite
+      for (const t of withClubCol.filter((t) => t !== "login_session" && t !== "invite")) {
+        expect((await p.query(`SELECT count(*)::int AS n FROM ${t} WHERE club_id IS DISTINCT FROM $1`, [club[0].id])).rows[0].n, t).toBe(0);
+        expect((await p.query("SELECT relrowsecurity AND relforcerowsecurity AS on FROM pg_class WHERE oid = $1::regclass", [t])).rows[0].on, t).toBe(true);
+      }
+      expect((await p.query("SELECT count(*)::int AS n FROM login_session WHERE club_id = $1 AND account_id = $2", [club[0].id, lea])).rows[0].n).toBe(1);
+
+      // logins moved: one account per person with login data (the gymnast has none); the admin is platform admin and club admin
+      expect((await p.query("SELECT a.username, a.email, a.email_verified_at IS NOT NULL AS verified, a.password_hash IS NOT NULL AS pw, a.platform_admin, p.roles FROM person p JOIN account a ON a.id = p.account_id ORDER BY p.name")).rows).toEqual([
+        { username: null, email: "kai@x.ch", verified: false, pw: false, platform_admin: false, roles: ["coach"] },
+        { username: "lea", email: "lea@x.ch", verified: true, pw: true, platform_admin: true, roles: ["coach", "head_coach", "club_admin"] },
+      ]);
+      expect((await p.query("SELECT account_id FROM person WHERE id = $1", [max])).rows[0].account_id).toBeNull();
+      expect((await p.query("SELECT account_id, person_id FROM invite")).rows).toEqual([{ account_id: kai, person_id: kai }]);
+      expect((await p.query("SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = $1 AND table_name = 'person' AND column_name IN ('username', 'email', 'password_hash', 'email_verified_at', 'last_login_at', 'login_locked')", [sc])).rows[0].n).toBe(0);
+      // the element catalogue keys carry the club: the same STV id can exist in a second club
+      const b = (await p.query("INSERT INTO club (slug, name) VALUES ('b', 'B') RETURNING id")).rows[0].id;
+      await p.query("INSERT INTO element (club_id, id, title) VALUES ($1, 1, 'E in B')", [b]);
+      await p.query("INSERT INTO hall (club_id, name) VALUES ($1, 'Halle')", [b]);
+    } finally {
+      await p.end();
+      await admin.query(`DROP SCHEMA ${sc} CASCADE`);
+    }
+  });
+});
+
+describe("migration 022_js_number_unique", () => {
+  it("refuses a duplicate J+S number in one club, then makes the number unique per club", async () => {
+    const sc = `t_${randomUUID().replace(/-/g, "")}`;
+    await admin.query(`CREATE SCHEMA ${sc}`);
+    const p = new pg.Pool({ connectionString: URL_, options: `-c search_path=${sc}` });
+    try {
+      await p.query("CREATE TABLE schema_migration (name text PRIMARY KEY)");
+      for (const f of readdirSync(dir).sort().filter((f) => f < "022")) {
+        await p.query(readFileSync(new URL(f, dir), "utf8"));
+        await p.query("INSERT INTO schema_migration VALUES ($1)", [f]);
+      }
+      const club = (await p.query("SELECT id FROM club")).rows[0].id;
+      const other = (await p.query("INSERT INTO club (slug, name) VALUES ('b', 'B') RETURNING id")).rows[0].id;
+      const add = (c: string, name: string, js: string | null) => p.query("INSERT INTO person (club_id, name, roles, section, js_number) VALUES ($1, $2, '{gymnast}', 'Tu', $3)", [c, name, js]);
+      await add(club, "Anna", "1234567");
+      await add(club, "Berta", "1234567");
+      await expect(migrate(p)).rejects.toThrow(/1234567 is held by 2 people/);
+      await p.query("UPDATE person SET js_number = NULL WHERE name = 'Berta'");
+      await migrate(p);
+      await add(other, "Clara", "1234567"); // another club may hold it
+      await expect(add(club, "Dora", "1234567")).rejects.toThrow(/person_club_js_number/);
+      await add(club, "Eva", null);
+      await add(club, "Fia", null); // no number: no limit
+    } finally {
+      await p.end();
+      await admin.query(`DROP SCHEMA ${sc} CASCADE`);
+    }
+  });
+});
+
+describe("migration 023_leitung_per_group", () => {
+  it("moves day leaders to groups: slot holders to their groups, the others to every recorded group", async () => {
+    const sc = `t_${randomUUID().replace(/-/g, "")}`;
+    await admin.query(`CREATE SCHEMA ${sc}`);
+    const p = new pg.Pool({ connectionString: URL_, options: `-c search_path=${sc}` });
+    try {
+      await p.query("CREATE TABLE schema_migration (name text PRIMARY KEY)");
+      for (const f of readdirSync(dir).sort().filter((f) => f < "023")) {
+        await p.query(readFileSync(new URL(f, dir), "utf8"));
+        await p.query("INSERT INTO schema_migration VALUES ($1)", [f]);
+      }
+      const q = await inClub(p, sc);
+      const one = async (sql: string, args: unknown[] = []) => (await q.query(sql, args)).rows[0].id as string;
+      const person = (name: string) => one("INSERT INTO person (name, roles, section) VALUES ($1, '{coach}', 'Tu') RETURNING id", [name]);
+      const [anna, berta, dora] = [await person("Anna"), await person("Berta"), await person("Dora")];
+      const tr = await one("INSERT INTO training (name, pos) VALUES ('T', 0) RETURNING id");
+      const hall = await one("INSERT INTO hall (name) VALUES ('H') RETURNING id");
+      const group = (name: string) => one("INSERT INTO training_group (training_id, name, level, coaches_needed, pos) VALUES ($1, $2, 'x', 1, 0) RETURNING id", [tr, name]);
+      const [g1, g2, g3] = [await group("G1"), await group("G2"), await group("G3")];
+      const D = "2026-12-07", E = "2026-12-08";
+      const x = await one("INSERT INTO session (training_id, date, start_time, end_time, hall_id) VALUES ($1, $2, '18:00', '19:00', $3) RETURNING id", [tr, D, hall]);
+      for (const g of [g1, g2]) { // Anna holds a slot in G1 and G2 on D
+        const gs = await one("INSERT INTO group_session (session_id, group_id) VALUES ($1, $2) RETURNING id", [x, g]);
+        await q.query("INSERT INTO coach_slot (group_session_id, person_id, origin) VALUES ($1, $2, 'regular')", [gs, anna]);
+      }
+      await q.query("INSERT INTO attendance_day (date, kind) VALUES ($1, 'Training'), ($2, 'Training')", [D, E]);
+      // D: G1 and G3 are recorded (G2, Anna's second slot, is not: she still leads it through her slot); Berta has no slot. E: Dora leads, but no group was recorded.
+      await q.query("INSERT INTO attendance_group (date, group_id) VALUES ($1, $2), ($1, $3)", [D, g1, g3]);
+      await q.query("INSERT INTO attendance_leader (date, person_id) VALUES ($1, $2), ($1, $3), ($4, $5)", [D, anna, berta, E, dora]);
+
+      await migrate(p);
+      const rows = (await q.query("SELECT l.date::text AS date, pe.name AS person, g.name AS \"group\", l.function FROM attendance_leader l JOIN person pe ON pe.id = l.person_id JOIN training_group g ON g.id = l.group_id ORDER BY 1, 2, 3")).rows;
+      expect(rows).toEqual([
+        { date: D, person: "Anna", group: "G1", function: "leiter" }, { date: D, person: "Anna", group: "G2", function: "leiter" },
+        { date: D, person: "Berta", group: "G1", function: "leiter" }, { date: D, person: "Berta", group: "G3", function: "leiter" },
+      ]);
+      // Dora led on a day without a recorded group: no group to go to, dropped
+      expect(rows.some((r) => r.person === "Dora")).toBe(false);
+      // the new shape: one row per group and person, Lagertag and durations allowed, Fahrt table in place
+      await expect(q.query("INSERT INTO attendance_leader (date, group_id, person_id) VALUES ($1, $2, $3)", [D, g1, anna])).rejects.toThrow(/attendance_leader_pkey/);
+      await q.query("UPDATE attendance_day SET kind = 'Lagertag' WHERE date = $1", [D]);
+      await q.query("UPDATE attendance_day SET kind = 'Trainingstag', duration_min = 240 WHERE date = $1", [E]);
+      await q.query("INSERT INTO attendance_driver (date, person_id) VALUES ($1, $2)", [D, anna]);
+      await expect(q.query("UPDATE person SET coach_function = 'chef' WHERE id = $1", [anna])).rejects.toThrow(/coach_function/);
+      await q.end();
+    } finally {
+      await p.end();
+      await admin.query(`DROP SCHEMA ${sc} CASCADE`);
+    }
+  });
+});

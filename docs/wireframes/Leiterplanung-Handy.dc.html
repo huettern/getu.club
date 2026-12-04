@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Leiterplanung (Handy)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.tabbar{height:64px;flex-shrink:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:#ffffff;border-top:1px solid #d9d5cb;font-size:12px;line-height:16px;font-weight:500}
+.tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-decoration:none;color:#5b6663;border-top:3px solid #ffffff}
+.tabbar a[aria-current]{color:#1c2422;font-weight:700;border-top-color:#1c2422}
+.in{min-height:44px;box-sizing:border-box;padding:0 10px;border:1px solid #5b6663;border-radius:8px;font:inherit;font-size:14px;background:#fff;color:#1c2422}
+.day{margin:0;padding:16px 16px 8px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:17px;line-height:24px;font-weight:600}
+.day span{font-size:14px;line-height:20px;font-weight:600;color:#a8500a}
+.list{background:#ffffff;border-top:1px solid #d9d5cb;border-bottom:1px solid #d9d5cb}
+.it{min-height:64px;box-sizing:border-box;padding:8px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.it + .it{border-top:1px solid #d9d5cb}
+.it .t{display:flex;flex-direction:column;min-width:0}
+.it .g{display:flex;align-items:center;gap:8px;font-weight:600}
+.it .m{font-size:14px;line-height:20px;color:#5b6663}
+.sq{width:10px;height:10px;border-radius:2px;flex-shrink:0}
+.take{flex-shrink:0;min-height:44px;box-sizing:border-box;padding:0 12px;border:1.5px solid #0f6466;border-radius:8px;background:#0f6466;color:#ffffff;font:inherit;font-size:14px;font-weight:600}
+.take[disabled]{background:#ffffff;border-color:#d9d5cb;color:#5b6663}
+.fold{min-height:56px;box-sizing:border-box;padding:8px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;background:#ffffff;border-top:1px solid #d9d5cb;text-decoration:none}
+.fold:last-of-type{border-bottom:1px solid #d9d5cb}
+</style>
+</helmet>
+<div style="width: 390px; height: 1500px; box-sizing: border-box; display: flex; flex-direction: column; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<header style="height: 56px; flex-shrink: 0; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; background: #ffffff; border-bottom: 1px solid #d9d5cb">
+<h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 700">Leiterplanung</h1>
+</header>
+
+<main style="flex-grow: 1; display: flex; flex-direction: column">
+
+<div style="padding: 12px 16px; display: flex; flex-direction: column; gap: 8px; background: #ffffff; border-bottom: 1px solid #d9d5cb">
+<p style="margin: 0"><strong>18 offene Plätze</strong> in den nächsten zwei Wochen</p>
+<select class="in" aria-label="Training"><option>Alle Trainings</option><option>Turner Jugend</option><option>Aktive</option><option>Turnerinnen Jugend 1</option><option>Turnerinnen Jugend 2</option></select>
+</div>
+
+<section aria-labelledby="l1">
+<h2 id="l1" class="day">Fr, 13. Nov. <span>5 offen</span></h2>
+<div class="list">
+<div class="it"><span class="t"><span class="g"><span class="sq" aria-hidden="true" style="background: #7a3b69"></span>Ti 1</span><span class="m">Turnerinnen Jugend 1 · 17:15–18:45</span><span class="m">Du leitest dann schon Tu 1</span></span><button type="button" class="take" disabled>Übernehmen</button></div>
+<div class="it"><span class="t"><span class="g"><span class="sq" aria-hidden="true" style="background: #3d4a5c"></span>Tu/Ti K5+</span><span class="m">Aktive · 18:00–20:00 · RE BO RI</span><span class="m">Du leitest dann schon Tu 1</span></span><button type="button" class="take" disabled>Übernehmen</button></div>
+<div class="it"><span class="t"><span class="g"><span class="sq" aria-hidden="true" style="background: #7a3b69"></span>Ti 2</span><span class="m">Turnerinnen Jugend 2 · 18:00–20:00</span><span class="m">Du leitest dann schon Tu 1</span></span><button type="button" class="take" disabled>Übernehmen</button></div>
+<div class="it"><span class="t"><span class="g"><span class="sq" aria-hidden="true" style="background: #7a3b69"></span>Ti 3</span><span class="m">Turnerinnen Jugend 2 · 18:00–20:00</span><span class="m">Du leitest dann schon Tu 1</span></span><button type="button" class="take" disabled>Übernehmen</button></div>
+<div class="it"><span class="t"><span class="g"><span class="sq" aria-hidden="true" style="background: #7a3b69"></span>Ti 4</span><span class="m">Turnerinnen Jugend 2 · 18:00–20:00</span><span class="m">Du leitest dann schon Tu 1</span></span><button type="button" class="take" disabled>Übernehmen</button></div>
+</div>
+</section>
+
+<section aria-labelledby="l2">
+<h2 id="l2" class="day">Mo, 16. Nov. <span>4 offen</span></h2>
+<div class="list">
+<div class="it"><span class="t"><span class="g"><span class="sq" aria-hidden="true" style="background: #3d4a5c"></span>Tu/Ti K5+</span><span class="m">Aktive · 18:00–20:00 · SP BA RE</span></span><button type="button" class="take">Übernehmen</button></div>
+<div class="it"><span class="t"><span class="g"><span class="sq" aria-hidden="true" style="background: #7a3b69"></span>Ti 2</span><span class="m">Turnerinnen Jugend 2 · 18:00–20:00</span></span><button type="button" class="take">Übernehmen</button></div>
+<div class="it"><span class="t"><span class="g"><span class="sq" aria-hidden="true" style="background: #7a3b69"></span>Ti 3</span><span class="m">Turnerinnen Jugend 2 · 18:00–20:00</span></span><button type="button" class="take">Übernehmen</button></div>
+<div class="it"><span class="t"><span class="g"><span class="sq" aria-hidden="true" style="background: #7a3b69"></span>Ti 4</span><span class="m">Turnerinnen Jugend 2 · 18:00–20:00</span></span><button type="button" class="take">Übernehmen</button></div>
+</div>
+</section>
+
+<section aria-labelledby="l3" style="display: flex; flex-direction: column">
+<h2 id="l3" class="day" style="color: #5b6663; font-size: 14px; line-height: 20px">Nächste Woche</h2>
+<a class="fold" href="#fr20" aria-expanded="false"><span style="font-weight: 600">Fr, 20. Nov.</span><span style="display: flex; align-items: center; gap: 8px"><span style="font-size: 14px; color: #a8500a; font-weight: 600">5 offen</span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b6663" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></span></a>
+<a class="fold" href="#mo23" aria-expanded="false"><span style="font-weight: 600">Mo, 23. Nov.</span><span style="display: flex; align-items: center; gap: 8px"><span style="font-size: 14px; color: #a8500a; font-weight: 600">4 offen</span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b6663" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"></path></svg></span></a>
+</section>
+
+<div style="padding: 16px">
+<a href="#spaeter" style="min-height: 48px; box-sizing: border-box; display: flex; align-items: center; justify-content: center; border: 1.5px solid #1c2422; border-radius: 8px; font-weight: 600; text-decoration: none">Spätere Termine · [n] offen</a>
+</div>
+
+</main>
+
+<nav class="tabbar" aria-label="Hauptnavigation">
+<a href="Trainingsplan-Handy.dc.html"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M8 3v4M16 3v4"></path></svg>Trainingsplan</a>
+<a href="Leiterplanung-Handy.dc.html" aria-current="page"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M17 8v6M14 11h6"></path></svg>Leiterplanung</a>
+<a href="#meine"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"></circle><path d="M5 20c0-3.9 3.1-6.5 7-6.5s7 2.6 7 6.5"></path></svg>Meine</a>
+<a href="#mehr"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>Mehr</a>
+</nav>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

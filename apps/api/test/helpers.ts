@@ -1,0 +1,138 @@
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import pg from "pg";
+import { buildApp } from "../src/app.js";
+import { prepareDatabase } from "../src/db.js";
+import { seed } from "../src/seed.js";
+
+/** The STV catalogue is not in the repository; tests that need its elements skip without it. */
+export const haveCatalogue = existsSync(new URL("../../../seed/stv-elements/elements.json", import.meta.url));
+
+const URL_ = process.env.TEST_DATABASE_URL ?? "postgres://getu_test:getu_test@127.0.0.1:54329/getu_test";
+
+/** Refuse anything that is not clearly a test database. */
+export function assertTestUrl(url: string) {
+  const name = new URL(url).pathname.slice(1);
+  if (!name.includes("test")) throw new Error(`Refusing database "${name}": name must contain "test".`);
+}
+
+const has = (cmd: string) => spawnSync(cmd, ["--version"]).status === 0;
+const TEST_DB_CONTAINER = "getu-test-db-test-1";
+const inContainer = () => spawnSync("docker", ["exec", TEST_DB_CONTAINER, "true"]).status === 0;
+/** Local pg_dump if there is one, else the one inside the test database container (the tests need a real dump, not a stub). Only the test's own schema is dumped. */
+const dumpCommand = (schema: string) =>
+  has("pg_dump") ? ["pg_dump", "-Fc", "-n", schema, "--dbname", URL_] : ["docker", "exec", TEST_DB_CONTAINER, "pg_dump", "-Fc", "-n", schema, "-U", "getu_test", "-d", "getu_test"];
+/** Output of `pg_restore --list` for a dump file's bytes, or null when neither a local client nor the container is available. */
+export function restoreList(dump: Buffer) {
+  const cmd = has("pg_restore") ? ["pg_restore", "--list"] : inContainer() ? ["docker", "exec", "-i", TEST_DB_CONTAINER, "pg_restore", "--list"] : null;
+  return cmd && spawnSync(cmd[0], cmd.slice(1), { input: dump, encoding: "utf8" });
+}
+
+/** The request path connects as getu_app, the role that row-level security binds (the owner of the test database is a superuser and would bypass it). */
+export const appUrl = () => {
+  const u = new URL(URL_);
+  u.username = "getu_app";
+  u.password = process.env.DB_APP_PASSWORD!;
+  return u.toString();
+};
+
+/** Fresh schema in the test database, migrated and (optionally) seeded, plus an app on top. `db` is the owner with the club preset (direct SQL in tests); `appDb` is what the app uses. */
+export async function setup(opts: { seed?: boolean } = {}) {
+  assertTestUrl(URL_);
+  const admin = new pg.Pool({ connectionString: URL_, max: 1 });
+  const hasMarker = (await admin.query("SELECT to_regclass('public.app_environment') AS t")).rows[0].t;
+  const marker = hasMarker && (await admin.query("SELECT env FROM public.app_environment")).rows[0]?.env;
+  if (marker && marker !== "test") throw new Error(`Refusing database with environment marker "${marker}".`);
+  const schema = `t_${randomUUID().replace(/-/g, "")}`;
+  await admin.query(`CREATE SCHEMA ${schema}`);
+  const boot = new pg.Pool({ connectionString: URL_, options: `-c search_path=${schema}` });
+  await prepareDatabase(boot, "test");
+  if (opts.seed !== false) await seed(boot);
+  const clubId: string = (await boot.query("SELECT id FROM club")).rows[0].id;
+  await boot.end();
+  const db = new pg.Pool({ connectionString: URL_, options: `-c search_path=${schema} -c app.club_id=${clubId}` });
+  const appDb = new pg.Pool({ connectionString: appUrl(), options: `-c search_path=${schema}` });
+  const cfg = { appEnv: "test", publicUrl: "http://localhost:8080", version: "abc1234", buildDate: "2026-11-12", backupDir: await mkdtemp(`${tmpdir()}/getu-backups-`), dump: dumpCommand(schema), mailEnabled: false, smtpHost: "", smtpPort: 1025, smtpUser: "", smtpPassword: "", mailFrom: "GeTu <noreply@getu.test>" };
+  const app = buildApp(appDb, cfg);
+  await app.ready();
+  return {
+    app,
+    db,
+    appDb,
+    clubId,
+    cfg,
+    async close() {
+      await app.close();
+      await appDb.end();
+      await db.end();
+      await rm(cfg.backupDir, { recursive: true, force: true });
+      await admin.query(`DROP SCHEMA ${schema} CASCADE`);
+      await admin.end();
+    },
+  };
+}
+
+/** Gives a person without login data an account that holds only this (unverified) address. */
+export async function giveEmail(db: pg.Pool, personId: string, email: string) {
+  const acc = (await db.query("INSERT INTO account (email) VALUES ($1) RETURNING id", [email])).rows[0].id;
+  await db.query("UPDATE person SET account_id = $2 WHERE id = $1", [personId, acc]);
+}
+
+/** An open one-time link for a person (the account and club come from the person). */
+export const addInvite = (db: pg.Pool, hash: string, personId: string, purpose: string, email: string | null, expires = "1 day") =>
+  db.query("INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at) SELECT $1, p.id, p.account_id, p.club_id, $3, $4, now() + $5::interval FROM person p WHERE p.id = $2", [hash, personId, purpose, email, expires]);
+
+/** A person in the one club with an account (password: that of the seeded coach marco, unless `pw` is false). */
+export async function addLogin(db: pg.Pool, o: { name?: string; username?: string | null; email?: string | null; verified?: boolean; roles?: string; pw?: boolean; locked?: boolean } = {}) {
+  const acc = (await db.query(
+    "INSERT INTO account (username, email, email_verified_at, password_hash, login_locked) SELECT $1, $2, CASE WHEN $3 THEN now() END, CASE WHEN $4 THEN password_hash END, $5 FROM account WHERE username = 'marco' RETURNING id",
+    [o.username ?? null, o.email ?? null, o.verified ?? false, o.pw ?? true, o.locked ?? false],
+  )).rows[0].id as string;
+  const id = (await db.query("INSERT INTO person (name, account_id, roles, section) VALUES ($1, $2, $3::text[], 'Tu') RETURNING id", [o.name ?? o.username ?? "Person", acc, o.roles ?? "{coach}"])).rows[0].id as string;
+  return { id, accountId: acc };
+}
+
+type App = Awaited<ReturnType<typeof setup>>["app"];
+
+export async function login(app: App, who: string, password = "getu-dev") {
+  // a fresh client IP per login, so the per-IP limit (30 per 10 minutes) does not trip over the many logins of a test file
+  const ip = () => `10.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`;
+  const post = (l: string) => app.inject({ method: "POST", url: "/api/v1/auth/session", payload: { login: l, password }, headers: { "x-forwarded-for": ip() } });
+  // seeded people log in with <name>@getu.test; people the tests create have only a username (or a full address)
+  let r = who.includes("@") ? await post(who) : await post(`${who}@getu.test`);
+  if (r.statusCode === 401 && !who.includes("@")) r = await post(who);
+  const c = r.cookies.find((c) => c.name === "getu_session");
+  return { res: r, cookie: c ? { getu_session: c.value } : {} };
+}
+
+/** Returns a request helper bound to one user's cookie. */
+export async function as(app: App, username: string) {
+  const { cookie } = await login(app, username);
+  return (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: unknown) =>
+    app.inject({ method, url: `/api/v1${url}`, cookies: cookie, payload: payload as any });
+}
+
+export const ymd = (offsetDays: number) => {
+  // Zurich "today" plus offset, as YYYY-MM-DD
+  const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Zurich" }));
+  d.setDate(d.getDate() + offsetDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+};
+
+/** A session on its own training and group (so it cannot clash with the seed), with one slot per `people` entry (null = open). */
+export async function makeTraining(db: pg.Pool, date: string, start: string, people: (string | null)[], end = "23:59") {
+  const t = (await db.query("INSERT INTO training (name, pos) VALUES ($1, 0) RETURNING id", [`T${randomUUID()}`])).rows[0].id;
+  const g = (await db.query("INSERT INTO training_group (training_id, name, level, coaches_needed, pos) VALUES ($1, $2, 'x', 1, 0) RETURNING id", [t, `G${randomUUID()}`])).rows[0].id;
+  const h = (await db.query("INSERT INTO hall (name) VALUES ('H') ON CONFLICT (club_id, name) DO UPDATE SET name = 'H' RETURNING id")).rows[0].id;
+  const x = (await db.query("INSERT INTO session (training_id, date, start_time, end_time, hall_id) VALUES ($1, $2, $3, $4, $5) RETURNING id", [t, date, start, end, h])).rows[0].id;
+  const gs = (await db.query("INSERT INTO group_session (session_id, group_id) VALUES ($1, $2) RETURNING id", [x, g])).rows[0].id;
+  const slots: string[] = [];
+  for (const name of people) {
+    const pid = name && (await db.query("SELECT p.id FROM person p JOIN account a ON a.id = p.account_id WHERE a.username = $1", [name])).rows[0].id;
+    slots.push((await db.query("INSERT INTO coach_slot (group_session_id, person_id, origin) VALUES ($1, $2, $3) RETURNING id", [gs, pid, pid ? "regular" : null])).rows[0].id);
+  }
+  return { sessionId: x as string, groupSessionId: gs as string, slots };
+}

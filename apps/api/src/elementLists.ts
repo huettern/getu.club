@@ -1,0 +1,194 @@
+import type { FastifyInstance } from "fastify";
+import { audit } from "./audit.js";
+import { auth } from "./auth.js";
+import { tx, type Db, type Q } from "./db.js";
+import { HttpError } from "./errors.js";
+
+// Hints on elements, search abbreviations, Uebungen and Listen. Positions of list items start at 1.
+
+const uuid = { type: "string", format: "uuid" };
+const APPARATUS = ["Bo", "Re", "Ba", "SSB", "SR", "Sp"];
+const bad = () => new HttpError(400, "validation");
+const notFound = () => new HttpError(404, "not_found");
+const EL = `jsonb_build_object('id', e.id, 'title', e.title, 'apparatus', e.apparatus, 'difficulty', e.difficulty, 'levels', e.levels, 'groups', e.groups, 'criteria', e.criteria, 'pictogram', e.pictogram, 'withdrawn', e.withdrawn_at IS NOT NULL)`;
+const HINT = `SELECT h.id, h.element_id AS "elementId", h.body, jsonb_build_object('id', a.id, 'name', a.name) AS author, h.created_at AS "createdAt", h.updated_at AS "updatedAt", h.author_id = $1 AS mine FROM element_hint h JOIN person a ON a.id = h.author_id`;
+
+type Input = { kind: "routine" | "list"; name: string; apparatus: string | null; category: string | null; items: { elementId: number; note: string | null }[]; people: string[]; groups: string[] };
+
+const inputSchema = {
+  type: "object", additionalProperties: false, required: ["kind", "name", "apparatus", "category", "items", "people", "groups"],
+  properties: {
+    kind: { enum: ["routine", "list"] },
+    name: { type: "string", minLength: 1, maxLength: 120 },
+    apparatus: { enum: [...APPARATUS, null] },
+    category: { enum: ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "DH", null] },
+    items: { type: "array", maxItems: 60, items: { type: "object", additionalProperties: false, required: ["elementId", "note"], properties: { elementId: { type: "integer", minimum: 1 }, note: { type: ["string", "null"], maxLength: 200 } } } },
+    people: { type: "array", maxItems: 50, items: uuid },
+    groups: { type: "array", maxItems: 20, items: uuid },
+  },
+};
+
+const elementId = (v: string) => {
+  const n = Number(v);
+  if (!/^\d+$/.test(v) || n < 1 || n > 2147483647) throw bad();
+  return n;
+};
+
+/** Beyond the schema: kind rules, every element exists (withdrawn ones too), people are gymnasts, groups exist. */
+async function checkInput(c: Q, b: Input) {
+  if ((b.kind === "routine" && !b.apparatus) || (b.kind === "list" && b.category)) throw bad();
+  const ids = [...new Set(b.items.map((i) => i.elementId))];
+  if (ids.length && (await c.query("SELECT count(*)::int AS n FROM element WHERE id = ANY($1)", [ids])).rows[0].n !== ids.length) throw bad();
+  const people = [...new Set(b.people)], groups = [...new Set(b.groups)];
+  if (people.length && (await c.query("SELECT count(*)::int AS n FROM person WHERE id = ANY($1) AND 'gymnast' = ANY(roles)", [people])).rows[0].n !== people.length) throw bad();
+  if (groups.length && (await c.query("SELECT count(*)::int AS n FROM training_group WHERE id = ANY($1)", [groups])).rows[0].n !== groups.length) throw bad();
+  return { people, groups };
+}
+
+const writeChildren = async (c: Q, id: string, b: Input, a: { people: string[]; groups: string[] }) => {
+  await c.query("DELETE FROM element_list_item WHERE list_id = $1", [id]);
+  await c.query("DELETE FROM element_list_assignee WHERE list_id = $1", [id]);
+  await c.query("INSERT INTO element_list_item (list_id, position, element_id, note) SELECT $1, ord, e, n FROM unnest($2::int[], $3::text[]) WITH ORDINALITY AS t(e, n, ord)", [id, b.items.map((i) => i.elementId), b.items.map((i) => i.note)]);
+  await c.query("INSERT INTO element_list_assignee (list_id, person_id) SELECT $1, unnest($2::uuid[])", [id, a.people]);
+  await c.query("INSERT INTO element_list_assignee (list_id, group_id) SELECT $1, unnest($2::uuid[])", [id, a.groups]);
+};
+
+const HEAD = `SELECT l.id, l.kind, l.name, l.apparatus, l.category, l.updated_at AS "updatedAt", jsonb_build_object('id', u.id, 'name', u.name) AS "updatedBy" FROM element_list l JOIN person u ON u.id = l.updated_by`;
+
+/** Summaries (no items) with people and groups attached; `withItems` adds the full items. */
+async function loadLists(c: Q, where: string, args: unknown[], withItems: boolean) {
+  const rows: any[] = (await c.query(`${HEAD} ${where} ORDER BY l.updated_at DESC, l.id`, args)).rows;
+  const ids = rows.map((r) => r.id);
+  const by = <T extends { list_id: string }>(xs: T[]) => (id: string) => xs.filter((x) => x.list_id === id).map(({ list_id, ...x }) => x);
+  const people = by((await c.query("SELECT a.list_id, p.id, p.name FROM element_list_assignee a JOIN person p ON p.id = a.person_id WHERE a.list_id = ANY($1) ORDER BY p.name", [ids])).rows);
+  const groups = by((await c.query("SELECT a.list_id, g.id, g.name FROM element_list_assignee a JOIN training_group g ON g.id = a.group_id WHERE a.list_id = ANY($1) ORDER BY g.name", [ids])).rows);
+  const items = withItems
+    ? by((await c.query(`SELECT i.list_id, ${EL} AS element, i.note FROM element_list_item i JOIN element e ON e.id = i.element_id WHERE i.list_id = ANY($1) ORDER BY i.position`, [ids])).rows)
+    : by((await c.query("SELECT list_id, count(*)::int AS n FROM element_list_item WHERE list_id = ANY($1) GROUP BY list_id", [ids])).rows as any);
+  return rows.map((r) => ({ ...r, ...(withItems ? { items: items(r.id) } : { itemCount: (items(r.id)[0] as any)?.n ?? 0 }), people: people(r.id), groups: groups(r.id) }));
+}
+const oneList = async (c: Q, id: string) => {
+  const l = (await loadLists(c, "WHERE l.id = $1", [id], true))[0];
+  if (!l) throw notFound();
+  return l;
+};
+
+export function elementListRoutes(api: FastifyInstance, db: Db) {
+  const coach = { preValidation: auth(db, "coach") };
+  const admin = { preValidation: auth(db, "club_admin") };
+
+  api.get("/elements/:id", coach, async (req) => {
+    const id = elementId((req.params as any).id);
+    const element = (await db.query(`SELECT ${EL} AS element FROM element e WHERE e.id = $1`, [id])).rows[0]?.element;
+    if (!element) throw notFound();
+    const hints = (await db.query(`${HINT} WHERE h.element_id = $2 ORDER BY h.created_at, h.id`, [req.user!.id, id])).rows;
+    const lists = (await db.query("SELECT l.id, l.kind, l.name, min(i.position)::int AS position FROM element_list_item i JOIN element_list l ON l.id = i.list_id WHERE i.element_id = $1 GROUP BY l.id ORDER BY l.name, l.id", [id])).rows;
+    return { element, hints, lists };
+  });
+
+  const hintBody = { type: "object", additionalProperties: false, required: ["body"], properties: { body: { type: "string", minLength: 1, maxLength: 4000 } } };
+
+  api.post("/elements/:id/hints", { ...coach, schema: { body: hintBody } }, async (req, reply) => {
+    const id = elementId((req.params as any).id);
+    if (!(await db.query("SELECT 1 FROM element WHERE id = $1", [id])).rowCount) throw notFound();
+    const h = (await db.query("INSERT INTO element_hint (element_id, author_id, body) VALUES ($1, $2, $3) RETURNING id", [id, req.user!.id, (req.body as any).body])).rows[0];
+    reply.status(201);
+    return (await db.query(`${HINT} WHERE h.id = $2`, [req.user!.id, h.id])).rows[0];
+  });
+
+  api.patch("/element-hints/:id", { ...coach, schema: { body: hintBody } }, async (req) => {
+    const id = (req.params as any).id;
+    const h = (await db.query("SELECT author_id FROM element_hint WHERE id = $1", [id])).rows[0];
+    if (!h) throw notFound();
+    if (h.author_id !== req.user!.id) throw new HttpError(403, "forbidden");
+    await db.query("UPDATE element_hint SET body = $2, updated_at = now() WHERE id = $1", [id, (req.body as any).body]);
+    return (await db.query(`${HINT} WHERE h.id = $2`, [req.user!.id, id])).rows[0];
+  });
+
+  api.delete("/element-hints/:id", coach, async (req, reply) => {
+    const id = (req.params as any).id;
+    await tx(db, async (c) => {
+      const h = (await c.query("SELECT h.author_id, h.element_id, a.name FROM element_hint h JOIN person a ON a.id = h.author_id WHERE h.id = $1 FOR UPDATE OF h", [id])).rows[0];
+      if (!h) throw notFound();
+      const own = h.author_id === req.user!.id;
+      if (!own && !req.user!.roles.includes("club_admin")) throw new HttpError(403, "forbidden");
+      await c.query("DELETE FROM element_hint WHERE id = $1", [id]);
+      if (!own) await audit(c, req.user!, "elements", "hint.delete", `Hinweis von «${h.name}» zu Element ${h.element_id} gelöscht`, { hintId: id, elementId: h.element_id, authorId: h.author_id });
+    });
+    return reply.status(204).send();
+  });
+
+  const abbrs = async (c: Q) => (await c.query("SELECT abbr, expansion FROM element_abbreviation ORDER BY abbr")).rows;
+  api.get("/element-abbreviations", coach, () => abbrs(db));
+  api.put(
+    "/element-abbreviations",
+    { ...admin, schema: { body: { type: "array", maxItems: 200, items: { type: "object", additionalProperties: false, required: ["abbr", "expansion"], properties: { abbr: { type: "string", minLength: 1, maxLength: 10, pattern: "^[a-z0-9]+$" }, expansion: { type: "string", minLength: 1, maxLength: 60 } } } } } },
+    async (req) => {
+      const b = req.body as { abbr: string; expansion: string }[];
+      // `sw` + digit is the difficulty filter, a number is the STV number: neither can be an abbreviation
+      if (b.some((x) => /^(sw[0-9]|[0-9]+)$/.test(x.abbr)) || new Set(b.map((x) => x.abbr)).size !== b.length) throw bad();
+      return tx(db, async (c) => {
+        await c.query("DELETE FROM element_abbreviation");
+        await c.query("INSERT INTO element_abbreviation (abbr, expansion) SELECT * FROM unnest($1::text[], $2::text[])", [b.map((x) => x.abbr), b.map((x) => x.expansion)]);
+        await audit(c, req.user!, "elements", "abbreviations.update", `Abkürzungen geändert (${b.length} Einträge)`, { count: b.length });
+        return abbrs(c);
+      });
+    },
+  );
+
+  api.get("/element-lists", coach, async () => loadLists(db, "", [], false));
+
+  api.post("/element-lists", { ...coach, schema: { body: inputSchema } }, async (req, reply) => {
+    const b = req.body as Input;
+    const list = await tx(db, async (c) => {
+      const a = await checkInput(c, b);
+      const id = (await c.query("INSERT INTO element_list (kind, name, apparatus, category, updated_by) VALUES ($1, $2, $3, $4, $5) RETURNING id", [b.kind, b.name, b.apparatus, b.category, req.user!.id])).rows[0].id;
+      await writeChildren(c, id, b, a);
+      await audit(c, req.user!, "elements", "list.create", `${b.kind === "routine" ? "Übung" : "Liste"} «${b.name}» angelegt`, { listId: id });
+      return oneList(c, id);
+    });
+    reply.status(201);
+    return list;
+  });
+
+  api.get("/element-lists/:id", coach, async (req) => oneList(db, (req.params as any).id));
+
+  api.put("/element-lists/:id", { ...coach, schema: { body: { ...inputSchema, required: [...inputSchema.required, "updatedAt"], properties: { ...inputSchema.properties, updatedAt: { type: "string", format: "date-time" } } } } }, async (req) => {
+    const id = (req.params as any).id;
+    const b = req.body as Input & { updatedAt: string };
+    return tx(db, async (c) => {
+      // JS dates carry milliseconds, the column microseconds
+      const cur = (await c.query("SELECT date_trunc('milliseconds', updated_at) = $2::timestamptz AS fresh FROM element_list WHERE id = $1 FOR UPDATE", [id, b.updatedAt])).rows[0];
+      if (!cur) throw notFound();
+      if (!cur.fresh) throw new HttpError(409, "list_stale");
+      const a = await checkInput(c, b);
+      await c.query("UPDATE element_list SET kind = $2, name = $3, apparatus = $4, category = $5, updated_at = now(), updated_by = $6 WHERE id = $1", [id, b.kind, b.name, b.apparatus, b.category, req.user!.id]);
+      await writeChildren(c, id, b, a);
+      return oneList(c, id);
+    });
+  });
+
+  api.post("/element-lists/:id/items", { ...coach, schema: { body: { type: "object", additionalProperties: false, required: ["elementIds"], properties: { elementIds: { type: "array", minItems: 1, maxItems: 60, items: { type: "integer", minimum: 1 } } } } } }, async (req) => {
+    const id = (req.params as any).id;
+    const ids = (req.body as { elementIds: number[] }).elementIds;
+    return tx(db, async (c) => {
+      if (!(await c.query("SELECT 1 FROM element_list WHERE id = $1 FOR UPDATE", [id])).rowCount) throw notFound();
+      const n = (await c.query("SELECT count(*)::int AS n FROM element_list_item WHERE list_id = $1", [id])).rows[0].n;
+      const uniq = [...new Set(ids)];
+      if (n + ids.length > 60 || (await c.query("SELECT count(*)::int AS n FROM element WHERE id = ANY($1)", [uniq])).rows[0].n !== uniq.length) throw bad();
+      await c.query("INSERT INTO element_list_item (list_id, position, element_id) SELECT $1, $2 + ord, e FROM unnest($3::int[]) WITH ORDINALITY AS t(e, ord)", [id, n, ids]);
+      await c.query("UPDATE element_list SET updated_at = now(), updated_by = $2 WHERE id = $1", [id, req.user!.id]);
+      return oneList(c, id);
+    });
+  });
+
+  api.delete("/element-lists/:id", coach, async (req, reply) => {
+    const id = (req.params as any).id;
+    await tx(db, async (c) => {
+      const l = (await c.query("DELETE FROM element_list WHERE id = $1 RETURNING kind, name", [id])).rows[0];
+      if (!l) throw notFound();
+      await audit(c, req.user!, "elements", "list.delete", `${l.kind === "routine" ? "Übung" : "Liste"} «${l.name}» gelöscht`, { listId: id });
+    });
+    return reply.status(204).send();
+  });
+}

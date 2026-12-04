@@ -1,0 +1,3 @@
+# Transparency
+
+What the platform stores and who processes it: the [data inventory](privacy/data-inventory.md) lists every field with its data class. The legal texts below are drafts until reviewed by a Swiss lawyer; they are versioned here so the accepted version can always be shown. Subprocessors and the metadata list follow with phase 4.

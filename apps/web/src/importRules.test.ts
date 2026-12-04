@@ -1,0 +1,31 @@
+import { describe, expect, it } from 'vitest'
+import { abbrErrors, changeText, firstProblem, massWithdrawal } from './importRules'
+
+describe('abbreviation validation', () => {
+  it('accepts good rows and rejects the contract cases', () => {
+    const rows = [['rw', 'rückwärts'], ['sw', 'seitwärts'], ['sw4', 'x'], ['123', 'x'], ['Rw', 'x'], ['', 'x'], ['kb', ''], ['rw', 'dup'], ['abcdefghijk', 'x']].map(([abbr, expansion]) => ({ abbr, expansion }))
+    expect(abbrErrors(rows).map((e: string) => e !== '')).toEqual([false, false, true, true, true, true, true, true, true])
+  })
+})
+
+describe('withdrawal threshold', () => {
+  it('is max(10, 10 %) and strictly greater', () => {
+    expect(massWithdrawal(10, 100)).toBe(false)
+    expect(massWithdrawal(11, 100)).toBe(true)
+    expect(massWithdrawal(88, 888)).toBe(false)
+    expect(massWithdrawal(89, 888)).toBe(true)
+  })
+})
+
+describe('preview text', () => {
+  it('formats changes', () => {
+    expect(changeText({ field: 'levels', from: ['K3-W'], to: ['K2-W', 'K3-W'] })).toBe('Stufen: K3-W → K2-W, K3-W')
+    expect(changeText({ field: 'criteria', from: ['a'], to: ['a', 'b'] })).toBe('Kriterien: 1 → 2 Zeilen')
+    expect(changeText({ field: 'apparatus', from: null, to: 'Ba' })).toBe('Gerät: – → Ba')
+  })
+  it('finds the first problem', () => {
+    expect(firstProblem('{')).toMatch(/JSON/)
+    expect(firstProblem('{"schemaVersion":2}')).toMatch(/schemaVersion/)
+    expect(firstProblem('{"schemaVersion":3,"elements":[]}')).toMatch(/elements/)
+  })
+})

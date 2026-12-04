@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Admin: Elemente</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.rail a{position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#5b6663;text-decoration:none}
+.rail a .lbl{display:none;position:absolute;left:56px;top:10px;padding:4px 10px;background:#1c2422;color:#ffffff;border-radius:4px;font-size:14px;line-height:20px;white-space:nowrap;z-index:2}
+.rail a:hover .lbl,.rail a:focus .lbl{display:block}
+.in{min-height:40px;box-sizing:border-box;padding:0 10px;border:1px solid #5b6663;border-radius:8px;font:inherit;background:#fff;color:#1c2422;width:100%}
+.th{padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left}
+.td{padding:8px;border-bottom:1px solid #d9d5cb;vertical-align:top}
+.btn{min-height:44px;box-sizing:border-box;padding:0 14px;border:1.5px solid #1c2422;border-radius:8px;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.pri{background:#0f6466;border-color:#0f6466;color:#ffffff}
+.tab{min-height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;text-decoration:none;color:#5b6663}
+.chip{display:inline-block;padding:2px 8px;border:1px solid #5b6663;border-radius:4px;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}
+.lab{font-size:12px;line-height:16px;font-weight:600;color:#5b6663}
+.card{flex:1 1 380px;min-width:0;box-sizing:border-box;background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.h2{margin:0;font-size:22px;line-height:28px;font-weight:600}
+.h3{margin:0;font-size:17px;line-height:24px;font-weight:600}
+.hint{margin:0;font-size:14px;line-height:20px;color:#5b6663}
+.kv{margin:0;display:grid;grid-template-columns:minmax(140px,auto) 1fr;gap:6px 16px;font-size:14px;line-height:20px}
+.kv dt{color:#5b6663}.kv dd{margin:0}
+.stat{flex:1 1 120px;border:1px solid #d9d5cb;border-radius:8px;padding:10px 12px;display:flex;flex-direction:column}
+.stat strong{font-size:22px;line-height:28px}
+.stat span{font-size:13px;line-height:18px;color:#5b6663}
+summary{min-height:44px;display:flex;align-items:center;gap:8px;cursor:pointer;font-weight:600;font-size:15px}
+.diff{display:grid;grid-template-columns:110px 1fr;gap:4px 12px;font-size:13px;line-height:18px;padding:4px 0 10px 24px}
+.old{text-decoration:line-through;color:#5b6663}
+.new{font-weight:600}
+code{font-family:ui-monospace,Menlo,monospace;font-size:13px}
+</style>
+</helmet>
+<div style="min-height: 2200px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<nav class="rail" aria-label="Hauptnavigation" style="flex: 0 0 64px; box-sizing: border-box; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #ffffff; border-right: 1px solid #d9d5cb">
+<span style="height: 40px; display: flex; align-items: center; font-size: 14px; font-weight: 700">GeTu</span>
+<a href="Start-Desktop.dc.html" aria-label="Start"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"></path></svg><span class="lbl">Start</span></a>
+<a href="Trainingsplan.dc.html" aria-label="Trainingsplan"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M8 3v4M16 3v4"></path></svg><span class="lbl">Trainingsplan</span></a>
+<a href="Anwesenheit.dc.html" aria-label="Anwesenheit"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-10"></path></svg><span class="lbl">Anwesenheit</span></a>
+<a href="Elemente.dc.html" aria-label="Elemente"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"></circle><path d="M12 7v7M7 9l5 2 5-2M12 14l-4 6M12 14l4 6"></path></svg><span class="lbl">Elemente</span></a>
+<a href="Admin-Trainingsplan.dc.html" aria-label="Admin" aria-current="page" style="margin-top: 24px; background: #1c2422; color: #ffffff"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg><span class="lbl">Admin</span></a>
+<a href="Feedback.dc.html" aria-label="Feedback senden" style="margin-top: auto"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4z"></path><path d="M9 10h6"></path></svg><span class="lbl">Feedback senden</span></a>
+<a href="#konto" aria-label="Konto: Lea" style="margin-top: 4px; width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid #5b6663; color: #1c2422; font-size: 14px; font-weight: 600">N</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 24px">
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 32px; line-height: 36px; font-weight: 700">Admin</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #d9d5cb; font-size: 14px; line-height: 20px">
+<a class="tab" href="Admin-Trainingsplan.dc.html">Trainingsplan</a>
+<a class="tab" href="Admin-Kalender.dc.html">Kalender</a>
+<a class="tab" href="Admin-Turner.dc.html">Turner:innen</a>
+<a class="tab" href="Admin-Gruppen.dc.html">Gruppen</a>
+<a class="tab" href="Admin-Personen.dc.html">Personen und Logins</a>
+<a class="tab" href="Admin-Elemente.dc.html" aria-current="page" style="color: #1c2422; font-weight: 700; border-bottom: 3px solid #1c2422">Elemente</a>
+<a class="tab" href="Admin-System.dc.html">System</a>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px">
+<section class="card" aria-labelledby="kst">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px"><h2 id="kst" class="h2">Katalog</h2><span class="chip" style="border-width: 2px">Stand 12.11.2026</span></div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<div class="stat"><strong>888</strong><span>Elemente aktiv</span></div>
+<div class="stat"><strong>0</strong><span>zurückgezogen</span></div>
+<div class="stat"><strong>721</strong><span>Piktogramme · 21 MB</span></div>
+<div class="stat"><strong>721</strong><span>Vorschaubilder · ≈ 3 MB</span></div>
+</div>
+<dl class="kv">
+<dt>Quelle</dt><dd>elements.stv-fsg.ch/geraeteturnen · Scrape vom 10.3.2026</dd>
+<dt>Letzter Import</dt><dd>12.11.2026, 20:30 · Lea · 0 Änderungen</dd>
+<dt>Katalog für die App</dt><dd>Version <code>e7a1…</code> · 59 KB gzip · von [n] Geräten geladen</dd>
+</dl>
+<p class="hint">Die App lädt den Text-Katalog einmal und sucht auf dem Gerät. Nach einem Import bekommt sie die neue Version beim nächsten Öffnen.</p>
+</section>
+
+<section class="card" aria-labelledby="dq">
+<h2 id="dq" class="h2">Datenqualität</h2>
+<p class="hint">Was im STV-Katalog fehlt oder auffällt. Korrekturen unten bleiben bei jedem Import bestehen.</p>
+<table style="width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px">
+<tbody>
+<tr><td class="td"><span class="chip" style="color: #a8500a; border-color: #a8500a">1</span></td><td class="td">Element ohne Gerät: Nr. 883 «Stütz vorlings, Rolle vorwärts zum Sitz»</td><td class="td" style="text-align: right"><a href="#korr">Korrigiert ✓</a></td></tr>
+<tr><td class="td"><span class="chip">37</span></td><td class="td">Elemente ohne Piktogramm</td><td class="td" style="text-align: right"><a href="#liste">Anzeigen</a></td></tr>
+<tr><td class="td"><span class="chip">23</span></td><td class="td">Kriterium lautet nur «Animation ausstehend» (wird in der App ausgeblendet)</td><td class="td" style="text-align: right"><a href="#liste">Anzeigen</a></td></tr>
+<tr><td class="td"><span class="chip">10</span></td><td class="td">Stufen-Codes ohne Namen (B, K1-P … K4-W, L)</td><td class="td" style="text-align: right"><a href="#stufen">Namen erfassen</a></td></tr>
+</tbody>
+</table>
+</section>
+</div>
+
+<section style="background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px"><h2 class="h2">Katalog aktualisieren</h2><span class="hint">Nur Admins · selten, wenn der STV den Katalog ändert</span></div>
+
+<ol style="margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; line-height: 20px">
+<li style="flex: 1 1 220px; border: 1px solid #d9d5cb; border-radius: 8px; padding: 10px 12px"><strong>1 · Scrapen (Entwickler)</strong><br><span class="hint">Auf dem eigenen Rechner: <code>tools/stv-elements</code>, dann <code>export_json.py &gt; elements.json</code></span></li>
+<li style="flex: 1 1 220px; border: 1.5px solid #1c2422; border-radius: 8px; padding: 10px 12px"><strong>2 · Datei prüfen</strong><br><span class="hint">Hochladen zeigt, was sich ändern würde. Noch nichts gespeichert.</span></li>
+<li style="flex: 1 1 220px; border: 1px solid #d9d5cb; border-radius: 8px; padding: 10px 12px"><strong>3 · Importieren</strong><br><span class="hint">Eine Transaktion, vorher automatische Sicherung.</span></li>
+</ol>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px; border: 1.5px dashed #5b6663; border-radius: 8px">
+<svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#5b6663" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V4M8 8l4-4 4 4M5 14v6h14v-6"></path></svg>
+<span style="flex: 1 1 260px; font-size: 14px; line-height: 20px"><strong>elements.json</strong> · 28,5 MB · schemaVersion 2 · 892 Elemente, 724 Piktogramme<br><span class="hint">Geprüft: Format, Bilder (PNG, Hash), keine fremden Felder</span></span>
+<button type="button" class="btn">Andere Datei wählen</button>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h3 class="h3">Vorschau</h3>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<span class="chip" style="font-size: 14px; padding: 4px 10px">5 neu</span>
+<span class="chip" style="font-size: 14px; padding: 4px 10px">3 geändert</span>
+<span class="chip" style="font-size: 14px; padding: 4px 10px; color: #a8500a; border-color: #a8500a">1 zurückgezogen</span>
+<span class="chip" style="font-size: 14px; padding: 4px 10px">0 wieder da</span>
+<span class="chip" style="font-size: 14px; padding: 4px 10px; border-color: #d9d5cb; font-weight: 500">883 unverändert</span>
+</div>
+
+<details style="border-top: 1px solid #d9d5cb">
+<summary>▸ Neu (5)</summary>
+<div style="padding: 0 0 8px 24px; font-size: 14px; line-height: 22px">Nr. 890 · BO · SW6 · [Titel] · Nr. 891 · SSB · SW5 · [Titel] · …</div>
+</details>
+
+<details open style="border-top: 1px solid #d9d5cb">
+<summary>▾ Geändert (3)</summary>
+<div style="font-size: 14px; line-height: 20px; padding-left: 24px"><strong>Nr. 765 · BA · Winkelstütz --</strong></div>
+<div class="diff"><span class="hint">Stufen</span><span><span class="old">K3-W, K4-W</span> → <span class="new">K2-W, K3-W, K4-W</span></span></div>
+<div style="font-size: 14px; line-height: 20px; padding-left: 24px"><strong>Nr. 474 · RE · Fallkippe</strong></div>
+<div class="diff"><span class="hint">Kriterien</span><span>+ 1 Zeile: <span class="new">«Kopf in Verlängerung der Wirbelsäule»</span></span><span class="hint">Piktogramm</span><span>neues Bild <a href="#vergleich">Vergleichen</a></span></div>
+<div style="font-size: 14px; line-height: 20px; padding-left: 24px"><strong>Nr. 883 · Stütz vorlings, Rolle vorwärts zum Sitz</strong></div>
+<div class="diff"><span class="hint">Gerät</span><span>im Katalog weiterhin leer · <strong>Korrektur bleibt: BA</strong></span></div>
+</details>
+
+<details open style="border-top: 1px solid #d9d5cb; border-bottom: 1px solid #d9d5cb">
+<summary>▾ Zurückgezogen (1)</summary>
+<div style="padding: 0 0 10px 24px; font-size: 14px; line-height: 20px; display: flex; flex-direction: column; gap: 4px"><span><strong>Nr. 657 · BA · Doppelsalto rückwärts gebückt zum Aussenquerstand</strong></span><span class="hint">Verwendet in 1 Übung («Barren Aktive – Lio»). Bleibt gespeichert und wird dort mit «nicht mehr im Katalog» markiert.</span></div>
+</details>
+
+<p class="hint">Mehr als 10 % zurückgezogen (z. B. abgebrochener Scrape): Import wird gestoppt und braucht eine extra Bestätigung.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end">
+<button type="button" class="btn">Abbrechen</button>
+<button type="button" class="btn pri">9 Änderungen importieren</button>
+</div>
+</div>
+</section>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px">
+<section id="korr" class="card" aria-labelledby="kor">
+<h2 id="kor" class="h2">Korrekturen am Katalog</h2>
+<p class="hint">Werden nach jedem Import wieder angewendet. Der STV-Text selbst bleibt unverändert gespeichert.</p>
+<table style="width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px">
+<thead><tr><th class="th">Nr.</th><th class="th">Feld</th><th class="th">Katalog → Verein</th><th class="th">Von</th></tr></thead>
+<tbody>
+<tr><td class="td">883</td><td class="td">Gerät</td><td class="td">leer → BA</td><td class="td">Lea</td></tr>
+<tr><td class="td">alle</td><td class="td">Kriterien</td><td class="td">«Animation ausstehend» ausblenden</td><td class="td">System</td></tr>
+</tbody>
+</table>
+<div><button type="button" class="btn">+ Korrektur</button></div>
+</section>
+
+<section class="card" aria-labelledby="abk">
+<h2 id="abk" class="h2">Abkürzungen für die Suche</h2>
+<p class="hint">Gilt für alle. Eine Abkürzung findet das ausgeschriebene Wort; Gross/klein und Umlaute sind egal.</p>
+<table style="width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px">
+<thead><tr><th class="th">Kürzel</th><th class="th">Bedeutet</th><th class="th"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Aktion</span></th></tr></thead>
+<tbody>
+<tr><td class="td"><code>rw</code></td><td class="td">rückwärts</td><td class="td" style="text-align: right"><a href="#e">Ändern</a></td></tr>
+<tr><td class="td"><code>vw</code></td><td class="td">vorwärts</td><td class="td" style="text-align: right"><a href="#e">Ändern</a></td></tr>
+<tr><td class="td"><code>sw</code></td><td class="td">seitwärts (mit Zahl, z. B. <code>sw6</code>: Schwierigkeit)</td><td class="td" style="text-align: right"><a href="#e">Ändern</a></td></tr>
+<tr><td class="td"><code>vl</code> · <code>rl</code></td><td class="td">vorlings · rücklings</td><td class="td" style="text-align: right"><a href="#e">Ändern</a></td></tr>
+<tr><td class="td"><code>geh</code> · <code>geb</code> · <code>gegr</code> · <code>gestr</code></td><td class="td">gehockt · gebückt · gegrätscht · gestreckt</td><td class="td" style="text-align: right"><a href="#e">Ändern</a></td></tr>
+<tr><td class="td"><code>hst</code> · <code>dr</code> · <code>nsp</code> · <code>halb</code></td><td class="td">Handstand · Drehung · Niedersprung · ½</td><td class="td" style="text-align: right"><a href="#e">Ändern</a></td></tr>
+</tbody>
+</table>
+<div style="display: flex; gap: 8px; align-items: flex-end"><div style="flex: 0 1 120px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="k1">Kürzel</label><input id="k1" class="in" type="text" value=""></div><div style="flex: 1 1 200px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="k2">Bedeutet</label><input id="k2" class="in" type="text" value=""></div><button type="button" class="btn">Hinzufügen</button></div>
+</section>
+</div>
+
+<section style="background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h2 class="h2">Frühere Importe</h2>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; line-height: 20px">
+<thead><tr><th class="th">Zeitpunkt</th><th class="th">Person</th><th class="th">Ergebnis</th><th class="th">Datei</th></tr></thead>
+<tbody>
+<tr><td class="td">12.11.2026, 20:30</td><td class="td">Lea</td><td class="td">888 neu (Erstimport)</td><td class="td"><code>9f2c…41ab</code></td></tr>
+<tr><td class="td">[Datum, Zeit]</td><td class="td">— (Testdaten)</td><td class="td">888 neu</td><td class="td"><code>9f2c…41ab</code></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":2200}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

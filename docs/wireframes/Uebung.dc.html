@@ -1,0 +1,493 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Übungen und Listen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.rail a{position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#5b6663;text-decoration:none}
+.rail a .lbl{display:none;position:absolute;left:56px;top:10px;padding:4px 10px;background:#1c2422;color:#ffffff;border-radius:4px;font-size:14px;line-height:20px;white-space:nowrap;z-index:2}
+.rail a:hover .lbl,.rail a:focus .lbl{display:block}
+.tab{min-height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;text-decoration:none;color:#5b6663}
+.in{min-height:44px;box-sizing:border-box;padding:0 10px;border:1px solid #5b6663;border-radius:8px;font:inherit;font-size:14px;background:#fff;color:#1c2422}
+.lab{font-size:12px;line-height:16px;font-weight:600;color:#5b6663}
+.btn{min-height:44px;box-sizing:border-box;padding:0 14px;border:1.5px solid #1c2422;border-radius:8px;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.pri{background:#0f6466;border-color:#0f6466;color:#ffffff}
+.ib{width:36px;height:36px;border:1px solid #d9d5cb;border-radius:8px;background:#ffffff;color:#1c2422;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;padding:0}
+.chip{display:inline-block;padding:1px 7px;border:1px solid #5b6663;border-radius:4px;font-size:12px;line-height:18px;font-weight:600;white-space:nowrap}
+.card{box-sizing:border-box;background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.h2{margin:0;font-size:17px;line-height:24px;font-weight:600}
+.hint{margin:0;font-size:13px;line-height:18px;color:#5b6663}
+.seg{display:inline-grid;grid-template-columns:1fr 1fr;border:1.5px solid #1c2422;border-radius:8px;overflow:hidden}
+.seg button{min-height:40px;padding:0 14px;border:0;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.it{display:flex;align-items:center;gap:10px;padding:10px 0;border-top:1px solid #d9d5cb}
+.num{flex:0 0 28px;height:28px;border-radius:14px;background:#1c2422;color:#ffffff;font-size:13px;font-weight:700;display:flex;align-items:center;justify-content:center}
+.thumb{flex:0 0 120px;height:45px;border-radius:4px;background:#efece5;border:1px solid #d9d5cb}
+.grip{flex:0 0 16px;color:#5b6663;cursor:grab}
+.listlink{display:flex;flex-direction:column;padding:10px 12px;border-radius:8px;text-decoration:none;font-size:14px;line-height:20px}
+.pill{display:inline-flex;align-items:center;gap:6px;min-height:32px;padding:0 4px 0 10px;border:1px solid #5b6663;border-radius:16px;font-size:14px}
+.pill button{width:28px;height:28px;border:0;background:transparent;cursor:pointer;color:#5b6663;font-size:16px}
+</style>
+</helmet>
+<div style="min-height: 1950px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<nav class="rail" aria-label="Hauptnavigation" style="flex: 0 0 64px; box-sizing: border-box; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #ffffff; border-right: 1px solid #d9d5cb">
+<span style="height: 40px; display: flex; align-items: center; font-size: 14px; font-weight: 700">GeTu</span>
+<a href="Start-Desktop.dc.html" aria-label="Start"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"></path></svg><span class="lbl">Start</span></a>
+<a href="Trainingsplan.dc.html" aria-label="Trainingsplan"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M8 3v4M16 3v4"></path></svg><span class="lbl">Trainingsplan</span></a>
+<a href="Anwesenheit.dc.html" aria-label="Anwesenheit"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-10"></path></svg><span class="lbl">Anwesenheit</span></a>
+<a href="Elemente.dc.html" aria-label="Elemente" aria-current="page" style="background: #1c2422; color: #ffffff"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"></circle><path d="M12 7v7M7 9l5 2 5-2M12 14l-4 6M12 14l4 6"></path></svg><span class="lbl">Elemente</span></a>
+<a href="Admin-Elemente.dc.html" aria-label="Admin" style="margin-top: 24px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg><span class="lbl">Admin</span></a>
+<a href="Feedback.dc.html" aria-label="Feedback senden" style="margin-top: auto"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4z"></path><path d="M9 10h6"></path></svg><span class="lbl">Feedback senden</span></a>
+<a href="#konto" aria-label="Konto: Lea" style="margin-top: 4px; width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid #5b6663; color: #1c2422; font-size: 14px; font-weight: 600">N</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 32px; line-height: 36px; font-weight: 700">Elemente</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #d9d5cb; font-size: 14px; line-height: 20px">
+<a class="tab" href="Elemente.dc.html">Katalog</a>
+<a class="tab" href="Uebung.dc.html" aria-current="page" style="color: #1c2422; font-weight: 700; border-bottom: 3px solid #1c2422">Übungen und Listen</a>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<aside aria-label="Alle Übungen und Listen" style="flex: 0 1 260px; min-width: 220px; display: flex; flex-direction: column; gap: 8px">
+<button type="button" class="btn pri" style="justify-content: center">Neue Übung oder Liste</button>
+<input class="in" type="search" aria-label="Übungen und Listen filtern" placeholder="Filtern …">
+<span class="lab" style="margin-top: 8px">ÜBUNGEN (REIHENFOLGE ZÄHLT)</span>
+<a class="listlink" href="Uebung.dc.html" aria-current="page" style="background: #d9ecea"><strong>{{name}}</strong><span class="hint">{{appCode}} · {{catLabel}} · {{count}} Elemente · Luca</span></a>
+<a class="listlink" href="#u2"><strong>Reck K4 – Luca</strong><span class="hint">RE · 7 Elemente · Luca</span></a>
+<a class="listlink" href="#u3"><strong>Ringe K3 Pflicht</strong><span class="hint">RI · 6 Elemente · 4 Turner:innen</span></a>
+<span class="lab" style="margin-top: 8px">LISTEN</span>
+<a class="listlink" href="#l1"><strong>Tu 1 – aktuell im Training</strong><span class="hint">gemischt · 14 Elemente · Gruppe Tu 1</span></a>
+<a class="listlink" href="#l2"><strong>Tu 1 – nächste Stufe</strong><span class="hint">gemischt · 9 Elemente · Gruppe Tu 1</span></a>
+<p class="hint" style="margin-top: 8px">Eine Liste darf Geräte mischen (z. B. Fokus-Liste einer Gruppe für die Trainingsvorschläge). Eine Übung gehört zu einem Gerät, die Reihenfolge ist die Wettkampfübung.</p>
+</aside>
+
+<section class="card" aria-labelledby="titel" style="flex: 1 1 520px; min-width: 0">
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px">
+<div style="flex: 1 1 280px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="titel">Name</label><input id="titel" class="in" type="text" value="{{name}}" style="font-size: 17px; font-weight: 600"></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><span class="lab" id="lart">Art</span>
+<div class="seg" role="group" aria-labelledby="lart"><button type="button" aria-pressed="{{isUebung}}" onClick="{{setUebung}}" style="background: {{uBg}}; color: {{uFg}}">Übung</button><button type="button" aria-pressed="{{isListe}}" onClick="{{setListe}}" style="background: {{lBg}}; color: {{lFg}}">Liste</button></div></div>
+<div style="flex: 0 1 170px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="geraet">Gerät</label><select id="geraet" class="in" value="{{app}}" onChange="{{onApp}}"><option value="Bo">BO · Boden</option><option value="Re">RE · Reck</option><option value="Ba">BA · Barren</option><option value="SSB">SSB · Schulstufenbarren</option><option value="Ri">RI · Schaukelringe</option><option value="Sp">SP · Sprung</option></select></div>
+<div style="flex: 0 1 150px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="kat">Geturnt in Kategorie</label><select id="kat" class="in" value="{{cat}}" onChange="{{onCat}}"><option value="K1">K1</option><option value="K2">K2</option><option value="K3">K3</option><option value="K4">K4</option><option value="K5">K5</option><option value="K6">K6</option><option value="K7">K7</option><option value="DH">D/H (Damen/Herren)</option></select></div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px">
+<span class="lab" style="margin-right: 4px">Zugewiesen an</span>
+<span class="pill">Luca <button type="button" aria-label="Luca entfernen">×</button></span>
+<button type="button" class="btn" style="min-height: 32px; border-radius: 16px; border-width: 1px; font-weight: 500">+ Turner:in oder Gruppe</button>
+<span class="hint" style="margin-left: auto">Geändert von Lea, heute 19:12</span>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; padding-top: 4px">
+<h2 class="h2">{{count}} Elemente <span class="hint" style="font-weight: 400">· {{orderHint}}</span></h2>
+</div>
+
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{items}}" as="it" hint-placeholder-count="6">
+<div class="it">
+<span class="grip" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="6" r="1.6"></circle><circle cx="15" cy="6" r="1.6"></circle><circle cx="9" cy="12" r="1.6"></circle><circle cx="15" cy="12" r="1.6"></circle><circle cx="9" cy="18" r="1.6"></circle><circle cx="15" cy="18" r="1.6"></circle></svg></span>
+<span class="num" style="background: {{it.numBg}}">{{it.n}}</span>
+<span class="thumb" aria-hidden="true"></span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 2px">
+<a href="Element.dc.html" style="font-size: 15px; line-height: 20px; font-weight: 600; text-decoration: none">{{it.title}}</a>
+<span style="display: flex; flex-wrap: wrap; gap: 4px; align-items: center"><span class="chip">{{it.code}}</span><span class="chip">{{it.sw}}</span><sc-for list="{{it.levels}}" as="l" hint-placeholder-count="1"><span class="chip" style="border-color: #d9d5cb; font-weight: 500">{{l}}</span></sc-for><sc-if value="{{it.hasWarn}}" hint-placeholder-val="{{ false }}"><span class="chip" style="color: #a8500a; border-color: #a8500a">{{it.warn}}</span></sc-if><input type="text" aria-label="Notiz" placeholder="Notiz (z. B. Verbindung, Hilfestellung)" value="{{it.note}}" style="flex: 1 1 160px; min-width: 120px; min-height: 28px; border: 0; border-bottom: 1px dashed #d9d5cb; font: inherit; font-size: 13px; color: #1c2422; background: transparent"></span>
+</span>
+<span style="display: flex; gap: 4px; flex-shrink: 0">
+<button type="button" class="ib" aria-label="Nach oben" onClick="{{it.up}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 15l6-6 6 6"></path></svg></button>
+<button type="button" class="ib" aria-label="Nach unten" onClick="{{it.down}}"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 9l6 6 6-6"></path></svg></button>
+<button type="button" class="ib" aria-label="Entfernen" onClick="{{it.remove}}" style="color: #b3261e"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</span>
+</div>
+</sc-for>
+</div>
+
+<sc-if value="{{showChecks}}" hint-placeholder-val="{{ true }}">
+<section aria-labelledby="pruef" style="border: 1px solid #d9d5cb; border-radius: 8px; padding: 12px; display: flex; flex-direction: column; gap: 6px; background: #fbfaf7">
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px">
+<h3 id="pruef" style="margin: 0; font-size: 15px; line-height: 20px">Prüfung für {{catLabel}} · {{appName}}</h3>
+<span style="font-size: 13px; line-height: 18px; font-weight: 600; color: {{sumColor}}">{{summary}}</span>
+</div>
+<p class="hint">{{formatText}}</p>
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="5">
+<div style="display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; border-top: 1px solid #d9d5cb; font-size: 14px; line-height: 20px">
+<span aria-hidden="true" style="flex: 0 0 20px; font-weight: 700; color: {{c.color}}">{{c.icon}}</span>
+<span style="flex: 1 1 auto; min-width: 0"><span class="sr-only" style="position: absolute; width: 1px; height: 1px; overflow: hidden">{{c.status}}: </span>{{c.text}}<sc-if value="{{c.hasDetail}}" hint-placeholder-val="{{ false }}"><br><span class="hint">{{c.detail}}</span></sc-if></span>
+<span style="flex-shrink: 0; font-size: 12px; line-height: 20px; color: #5b6663">{{c.ref}}</span>
+</div>
+</sc-for>
+<p class="hint" style="font-size: 12px; line-height: 16px">Nach STV «Weisungen Einzelgeräteturnen 2026». ✓ erfüllt · ✗ fehlt (mit Abzug) · ? von Hand prüfen. Hinweis, kein Ersatz für das Kampfgericht.</p>
+</section>
+</sc-if>
+
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid #d9d5cb">
+<div style="display: flex; flex-wrap: wrap; gap: 8px"><a class="btn" href="Uebung-PDF.dc.html">A4-Handout (PDF)</a><button type="button" class="btn" style="border-color: #5b6663; font-weight: 500">Duplizieren</button></div>
+<button type="button" class="btn" style="border-color: #b3261e; color: #b3261e">Löschen</button>
+</div>
+</section>
+
+<aside class="card" aria-labelledby="add" style="flex: 0 1 320px; min-width: 260px">
+<h2 id="add" class="h2">Element hinzufügen</h2>
+<input class="in" type="search" aria-label="Im Katalog suchen" value="{{q}}" onChange="{{onQ}}" placeholder="Suchen, z. B. «salto vw»">
+<p class="hint">Gleiche Suche wie im Katalog, vorgefiltert auf das Gerät der Übung.</p>
+<div style="display: flex; flex-direction: column">
+<sc-for list="{{cands}}" as="c" hint-placeholder-count="5">
+<div style="display: flex; align-items: center; gap: 8px; padding: 8px 0; border-top: 1px solid #d9d5cb">
+<span style="flex: 1 1 auto; min-width: 0; font-size: 14px; line-height: 20px">{{c.title}}<br><span class="hint">{{c.code}} · {{c.sw}} {{c.lv}}</span></span>
+<button type="button" class="ib" aria-label="{{c.label}}" onClick="{{c.add}}" style="border-color: #0f6466; color: #0f6466"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"></path></svg></button>
+</div>
+</sc-for>
+</div>
+<a href="Elemente.dc.html" style="font-size: 14px; font-weight: 600">Im ganzen Katalog suchen</a>
+<div style="border: 1.5px dashed #5b6663; border-radius: 8px; padding: 10px; font-size: 13px; line-height: 18px; color: #5b6663">Später: eigene Einträge ohne Katalog-Nr. (z. B. Verbindungsteil, Vorübung) als Zeile einfügen.</div>
+</aside>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1950}}'>
+/* =========================================================================
+   SAMPLE ELEMENTS: real rows from seed/stv-elements/elements.json
+   [id, title, apparatus, difficulty (SW) or null, levels, Elementgruppe]
+   levels: "K4-P" = Pflichtelement K4, "K4-W" = Wahlelement K4,
+           "B" = Basiselement (all 82 have no SW), "L" = unclear (2 Barren swings)
+   In the app this comes from GET /elements (whole catalogue, client side).
+   ========================================================================= */
+const EL = {
+  2:["½ Drehung zum Handstand","Bo","SW5",[],"Standarten / Handstand"],
+  16:["Aus Kauerstellung: Aufrollen zum Handstand Beinhaltung gegrätscht","Bo","SW5",["K4-W"],"Rollen"],
+  17:["Aus Kauerstellung: Aufrollen zum Handstand Beinhaltung gehockt","Bo","SW5",["K4-W"],"Rollen"],
+  15:["Aus Kauerstellung: Aufrollen zum Handstand Beinhaltung gebückt","Bo","SW6",["K4-W"],"Rollen"],
+  38:["Bögli rückwärts","Bo","SW6",["K4-W"],"Überschläge vorwärts / Überschläge rückwärts"],
+  5:["¾ Salto vorwärts zum Liegestütz rücklings","Bo","SW6",[],"Salti vorwärts"],
+  12:["Aus Handstand: Bauchrolle rückwärts","Bo","SW4",[],"Rollen"],
+  70:["Handstandhüpfen und abrollen mit gestreckten Armen","Bo","SW4",["K3-W","K4-W"],"Standarten / Handstand"],
+  85:["Hochschwingen zum Handstand und abrollen zum Stand","Bo","SW4",["K2-P","K3-P","K4-W"],"Standarten / Handstand"],
+  67:["Grätschwinkelstütz --","Bo","SW5",["K4-W"],"Kraftelemente"],
+  160:["Salto vorwärts gehockt","Bo","SW6",[],"Salti vorwärts"],
+  1:["1 ½ Salto vorwärts","Bo","SW7",[],"Salti vorwärts"],
+  4:["¼ Drehung und Salto seitwärts","Bo","SW7",[],"Überschläge seitwärts / Salti seitwärts"],
+  13:["Aus Handstand: Durchschub zum Querspagat --","Bo","SW7",[],"Sitzarten"],
+  123:["Rolle rückwärts","Bo",null,["B","K1-W","K2-P","K3-W","K4-W"],"Rollen"],
+  765:["Winkelstütz --","Ba","SW5",["K3-W","K4-W"],"Stützarten / Sitzarten / Waagen"],
+  735:["Schwebekippe zum Grätschsitz","Ba","SW5",["K4-W"],"Kippen"],
+  611:["Ab Minitrampolin: Wende (mindestens 45°) zum Vorschwung","Ba","SW5",[],"Wenden"],
+  612:["Ab Sprungbrett: Sprung zur Rolle vorwärts in Kipplage","Ba","SW6",[],"Rollen"],
+  614:["Am Barrenende: Rückschwung im Beugestütz und Überschlag vorwärts zum Niedersprung","Ba","SW5",[],"Überschläge"],
+  657:["Doppelsalto rückwärts gebückt zum Aussenquerstand","Ba","SW7",[],"Salti"],
+  379:["Salto vorwärts gestreckt","Sp","SW6",[],"Salti vorwärts"],
+  365:["Salto rückwärts gehockt","Sp","SW6",[],"Salti rückwärts / Salti seitwärts"],
+  386:["Spreizsalto vorwärts","Sp","SW7",[],"Salti vorwärts"],
+  338:["1 ½ Salto vorwärts gestreckt","Sp","SW7",[],"Salti vorwärts"],
+  408:["⅞ Bückumschwung vorwärts mit Griffwechsel","Re","SW5",["K4-W"],"Umschwünge"],
+  412:["⅞ Grätschumschwung vorwärts mit Griffwechsel","Re","SW5",[],"Umschwünge"],
+  474:["Fallkippe","Re","SW6",[],"Kippen"],
+  482:["Felge vorwärts","Re","SW6",[],"Felgen"]
+};
+const CODE = {Bo:"BO",Re:"RE",Ba:"BA",SSB:"SSB",Ri:"RI",Sp:"SP"};
+const NAME = {Bo:"Boden",Re:"Reck",Ba:"Barren",SSB:"Schulstufenbarren",Ri:"Schaukelringe",Sp:"Sprung"};
+
+/* =========================================================================
+   RULES: STV «Weisungen Einzelgeräteturnen 2026» (weisungen.pdf, repo root,
+   not tracked). Section numbers in [brackets]. The Weisungen are re-issued
+   every year: compare against the new PDF and edit the tables below.
+   Everything below the tables is generic and should not need changes.
+   ========================================================================= */
+
+// The 8 categories a routine can be performed in [2.2]. "DH" = Kategorie Damen/Herren
+// (minimum age: Turnerinnen 22, Turner 25 [2.4]).
+const CATS = ["K1","K2","K3","K4","K5","K6","K7","DH"];
+const CAT_LABEL = {K1:"K1",K2:"K2",K3:"K3",K4:"K4",K5:"K5",K6:"K6",K7:"K7",DH:"K D/H"};
+
+// [2.3] Disziplinen: what is performed per category and apparatus.
+//   {p:2, w:4}  K1–4 «2P/4W»: 2 Pflicht- and 4 Wahlelemente from the Wettkampfprogramm
+//               of that category. We match them by the catalogue level codes
+//               "<cat>-P" / "<cat>-W" (e.g. "K4-W").
+//   "pflicht"   the whole routine is a fixed Pflichtübung: nothing to choose, nothing to check.
+//   "kuer"      free routine (Kür, «6 Kür») -> rules in KUER below.
+//   "sprung"    two free jumps («2 Kür») -> rules in SPRUNG below.
+//   Missing key: the apparatus is not part of the Weisungen for that category.
+//   Barren is turned by Turner only (Turnerinnen: 4-Kampf) [2.1, 2.3].
+//   Schulstufenbarren (SSB) does not appear in the EGT Weisungen at all.
+const FORMAT = {
+  K1:{Re:{p:2,w:2}, Bo:{p:2,w:4}, Ri:"pflicht",   Sp:"pflicht", Ba:"pflicht"},
+  K2:{Re:{p:2,w:3}, Bo:{p:2,w:4}, Ri:"pflicht",   Sp:"pflicht", Ba:"pflicht"},
+  K3:{Re:{p:2,w:3}, Bo:{p:2,w:4}, Ri:"pflicht",   Sp:"pflicht", Ba:{p:2,w:3}},
+  K4:{Re:{p:2,w:3}, Bo:{p:2,w:4}, Ri:{p:2,w:3},   Sp:"pflicht", Ba:{p:2,w:3}},
+  K5:{Re:"kuer",    Bo:"kuer",    Ri:"kuer",      Sp:"sprung",  Ba:"kuer"},
+  K6:{Re:"kuer",    Bo:"kuer",    Ri:"kuer",      Sp:"sprung",  Ba:"kuer"},
+  K7:{Re:"kuer",    Bo:"kuer",    Ri:"kuer",      Sp:"sprung",  Ba:"kuer"},
+  DH:{Re:"kuer",    Bo:"kuer",    Ri:"kuer",      Sp:"sprung",  Ba:"kuer"}
+};
+
+// [3.1.1] Zusammenstellung Kür: at least 6 different elements.
+//   fixed: n elements with EXACTLY this SW («2x SW 5»). Too high or too low costs 0.30 per SW step [2.11.2.7].
+//   range: n elements with SW in [min..max] («4x SW 4-7»). Too low = «aufgestuft», 0.30 per SW step.
+//   dismountMin: the Abgang needs at least this SW («Abgang mind. SW 5»).
+const KUER = {
+  K5:{fixed:{n:2,sw:5}, range:{n:4,min:4,max:7}, dismountMin:5},
+  K6:{fixed:{n:2,sw:6}, range:{n:4,min:5,max:7}, dismountMin:6},
+  K7:{fixed:{n:2,sw:7}, range:{n:4,min:6,max:7}, dismountMin:7},
+  DH:{fixed:null,       range:{n:6,min:5,max:7}, dismountMin:5}
+};
+const KUER_MIN_ELEMENTS = 6;
+// [3.1.1 *] «Ausnahme Boden: letztes Element und Schlusspose frei» -> no dismount check.
+const DISMOUNT_FREE = {Bo:true};
+// ASSUMPTION (not explicit in the Weisungen): the Abgang is the last element in the
+// list and is one of the 6 counted elements. If the Abgang must come on top of the 6,
+// set this to false: the check then asks for 6 elements before the last one.
+const DISMOUNT_IS_ONE_OF_THE_SIX = true;
+
+// [3.1.2] Sprung K5–K7, D/H: two DIFFERENT jumps, one per slot (order of the slots is free).
+// K1–4 Sprung is a Pflichtübung (see FORMAT).
+const SPRUNG = {
+  K5:[{min:5,max:5},{min:5,max:7}],
+  K6:[{min:6,max:6},{min:6,max:7}],
+  K7:[{min:7,max:7},{min:7,max:7}],
+  DH:[{min:5,max:7},{min:5,max:7}]
+};
+
+// [3.1.1] Gerätespezifische Anforderungen (Kür). One element can fulfil only ONE requirement.
+// The catalogue has no Strukturgruppen numbers (StrG 1.06, 1.09–1.12 …), so these are
+// HEURISTICS on the title. Improve them here (or replace by a manual tick per element).
+//   test(e)   element fulfils the requirement
+//   rotations the requirement needs n elements with different rotation (see ROTATION)
+//   manual    cannot be decided from catalogue data -> shown as "?"
+const APPARATUS_REQ = {
+  Bo:[{label:"1 Element zum oder durch den Handstand (I-Pose)", test:function(e){return /handstand/i.test(e.title);}},
+      {label:"2 Elemente mit unterschiedlicher Rotation (mind. 2 von 3)", rotations:2}],
+  Ba:[{label:"1 Halteelement (2 Sekunden, im Titel «--»)", test:function(e){return e.title.indexOf("--")>=0;}}],
+  Re:[{label:"Nur Hochreck: mind. 1 Schwungelement durch den Hang", manual:true}],
+  Ri:[], Sp:[]
+};
+// Rotation of an element, guessed from the title (used by the Boden requirement above).
+// vw / rw / sw = the 3 rotations of [3.1.1]. Order matters: first match wins.
+const ROTATION = [
+  {key:"sw", re:/seitwärts|\bRad\b/i},
+  {key:"rw", re:/rückwärts|Flick/i},
+  {key:"vw", re:/vorwärts/i}
+];
+
+// [2.11.1.5, 2.11.1.6] Leer- und Zwischenschwünge, only Reck, Barren, Schaukelringe.
+// Not visible in an element list, so only shown as a reminder.
+function swingRule(cat, app){
+  if (["Re","Ba","Ri"].indexOf(app) < 0) return null;
+  if (["K1","K2","K3"].indexOf(cat) >= 0) return "Leer- und Zwischenschwünge erlaubt.";
+  if (cat === "K4") return app === "Ri" ? "Höchstens 1 Leerschwung (auch im Sturzhang), keine Zwischenschwünge." : "Leer- und Zwischenschwünge frei.";
+  var leer = {Re:"Höchstens 1 Leerschwung", Ri:"Höchstens 1 Leerschwung (auch im Sturzhang)", Ba:"Höchstens 2 Leerschwünge, nicht nacheinander"}[app];
+  return leer + ", keine Zwischenschwünge.";
+}
+
+// [2.11.2.7, 2.11.2.8, 2.11.3.4] Deductions shown next to a failed check (points).
+const DEDUCT = {
+  missingElementK14: 1.20,  // fehlendes Pflicht- oder Wahlelement (K1–4)
+  missingElement:    1.20,  // fehlendes Element (K5+)
+  swStep:            0.30,  // Schwierigkeitswert zu tief oder zu hoch, pro SW
+  basisCounted:      1.20,  // zählendes Basiselement
+  missingReq:        0.30,  // fehlende (gerätespezifische) Anforderung
+  noDismount:        1.20,  // kein Ausgang oder Basiselement als Ausgang
+  dismountSwStep:    0.30,  // Ausgang unter dem SW der Kategorie, pro SW
+  sprungWrong:       3.00,  // Sprung entspricht nicht der verlangten SW
+  sprungSame:        3.00   // beide Sprünge gleich: Abzug beim zweiten
+};
+
+/* ======================= generic check engine ========================== */
+function sw(e){ return e.sw ? Number(e.sw.slice(2)) : 0; }
+function pts(x){ return x.toFixed(2) + " Pt"; }
+function ok(text, ref, detail){ return {state:"ok", text:text, ref:ref, detail:detail||""}; }
+function bad(text, ref, ded, detail){ return {state:"bad", text:text, ref:ref, ded:ded||0, detail:detail||""}; }
+function ask(text, ref, detail){ return {state:"ask", text:text, ref:ref, detail:detail||""}; }
+
+// Returns {format, checks[]} for an ordered list of element objects.
+function evaluate(app, cat, list){
+  var checks = [], fmt = (FORMAT[cat] || {})[app];
+  // Elements of another apparatus and repeated elements never count [2.11.1.3].
+  var seen = {}, own = [];
+  list.forEach(function(e){
+    if (e.app !== app) return;
+    if (seen[e.id]) return; seen[e.id] = true; own.push(e);
+  });
+  var foreign = list.filter(function(e){ return e.app !== app; }).length;
+  var dup = list.filter(function(e){ return e.app === app; }).length - own.length;
+  if (foreign) checks.push(bad(foreign + " Element(e) von einem anderen Gerät zählen nicht", "2.3"));
+  if (dup) checks.push(bad(dup + " Element(e) doppelt: Wiederholungen zählen nicht für die Anforderung", "2.11.1.3"));
+
+  if (!fmt) {
+    checks.push(ask(NAME[app] + " ist in den EGT-Weisungen für " + CAT_LABEL[cat] + " nicht geregelt", "2.3",
+      app === "SSB" ? "Schulstufenbarren kommt im Einzelgeräteturnen nicht vor." : ""));
+    return {format:"Nicht geregelt", checks:checks};
+  }
+  if (app === "Ba") checks.push(ask("Barren turnen nur Turner (Turnerinnen: 4-Kampf ohne Barren)", "2.1"));
+
+  if (fmt === "pflicht") {
+    checks.push(ask("Pflichtübung: Ablauf ist im Wettkampfprogramm " + CAT_LABEL[cat] + " vorgegeben", "2.3",
+      "Keine Elementwahl. Liste dient nur als Gedankenstütze."));
+    return {format:"Pflichtübung", checks:checks};
+  }
+
+  if (typeof fmt === "object") {                       // K1–4: «xP/yW»
+    var pCode = cat + "-P", wCode = cat + "-W", nP = 0, nW = 0, off = 0;
+    own.forEach(function(e){
+      if (e.levels.indexOf(pCode) >= 0) nP++;
+      else if (e.levels.indexOf(wCode) >= 0) nW++;
+      else off++;
+    });
+    var fmtText = fmt.p + " Pflicht- und " + fmt.w + " Wahlelemente aus dem Wettkampfprogramm " + cat;
+    checks.push(nP >= fmt.p ? ok(fmt.p + " Pflichtelemente (" + pCode + ")", "2.3")
+      : bad("Pflichtelemente: " + nP + " von " + fmt.p, "2.11.2.7", (fmt.p - nP) * DEDUCT.missingElementK14));
+    checks.push(nW >= fmt.w ? ok(fmt.w + " Wahlelemente (" + wCode + ")", "2.3")
+      : bad("Wahlelemente: " + nW + " von " + fmt.w, "2.11.2.7", (fmt.w - nW) * DEDUCT.missingElementK14));
+    if (off) checks.push(bad(off + " Element(e) stehen nicht im Programm " + cat + " und zählen nicht", "2.3"));
+    checks.push(ask("Ausgang entspricht der Kategorie und steht im Wettkampfprogramm", "2.11.2.8",
+      "Sonst 0.30 Pt, ohne Ausgang 1.20 Pt."));
+    var sr = swingRule(cat, app); if (sr) checks.push(ask(sr, "2.11.1.5"));
+    return {format:fmtText, checks:checks};
+  }
+
+  if (fmt === "sprung") {                              // K5+: two different jumps
+    var slots = SPRUNG[cat], jumps = list.filter(function(e){ return e.app === "Sp"; });
+    var fits = function(e, s){ return sw(e) >= s.min && sw(e) <= s.max; };
+    var desc = slots.map(function(s){ return s.min === s.max ? "SW" + s.min : "SW" + s.min + "–" + s.max; }).join(" + ");
+    if (jumps.length !== 2) checks.push(bad("Genau 2 Sprünge nötig, in der Liste: " + jumps.length, "3.1.2"));
+    else {
+      var a = jumps[0], b = jumps[1];
+      var miss = Math.min((fits(a,slots[0])?0:1) + (fits(b,slots[1])?0:1), (fits(a,slots[1])?0:1) + (fits(b,slots[0])?0:1));
+      checks.push(miss === 0 ? ok("Schwierigkeit: " + desc, "3.1.2")
+        : bad("Schwierigkeit verlangt " + desc + ", " + miss + " Sprung passt nicht", "2.11.3.4", miss * DEDUCT.sprungWrong));
+      checks.push(a.id !== b.id ? ok("Zwei verschiedene Sprünge", "3.1.2")
+        : bad("Beide Sprünge gleich", "2.11.3.4", DEDUCT.sprungSame));
+    }
+    checks.push(ask(cat === "K6" || cat === "K7" ? "Gewertet wird der Durchschnitt beider Sprünge" : "Gewertet wird der bessere Sprung", "2.11.3.4"));
+    return {format:"2 verschiedene Sprünge (" + desc + ")", checks:checks};
+  }
+
+  /* ---- Kür K5–K7, D/H ---- */
+  var rule = KUER[cat];
+  var basis = own.filter(function(e){ return e.levels.indexOf("B") >= 0 || !e.sw; });
+  var counted = own.filter(function(e){ return basis.indexOf(e) < 0; });
+  if (basis.length) checks.push(bad(basis.length + " Basiselement(e) ohne SW zählen nicht als Anforderung", "3.1.1",
+    basis.length * DEDUCT.basisCounted, basis.map(function(e){ return e.title; }).join(", ")));
+
+  var pool = counted.slice();
+  if (!DISMOUNT_IS_ONE_OF_THE_SIX && pool.length) pool = pool.slice(0, -1);
+  var need = KUER_MIN_ELEMENTS;
+  checks.push(pool.length >= need ? ok("Mindestens " + need + " verschiedene Elemente mit SW (" + pool.length + ")", "3.1.1")
+    : bad("Elemente mit SW: " + pool.length + " von " + need, "2.11.2.7", (need - pool.length) * DEDUCT.missingElement));
+
+  // Fill the fixed slots with the closest SW, then the range slots with the highest remaining.
+  // Every SW step away from the slot costs DEDUCT.swStep («aufgestuft» or «zu hoch»).
+  var rest = pool.slice(), fmtParts = [];
+  if (rule.fixed) {
+    rest.sort(function(x, y){ return Math.abs(sw(x) - rule.fixed.sw) - Math.abs(sw(y) - rule.fixed.sw); });
+    var fx = rest.splice(0, rule.fixed.n);
+    var dev = fx.reduce(function(s, e){ return s + Math.abs(sw(e) - rule.fixed.sw); }, 0);
+    var lbl = rule.fixed.n + "× SW" + rule.fixed.sw;
+    fmtParts.push(lbl);
+    checks.push(dev === 0 && fx.length === rule.fixed.n ? ok(lbl, "3.1.1")
+      : bad(lbl + ": " + fx.map(function(e){ return e.sw; }).join(", ") || lbl, "2.11.2.7", dev * DEDUCT.swStep, "Je SW daneben 0.30 Pt; fehlende Elemente siehe oben."));
+  }
+  rest.sort(function(x, y){ return sw(y) - sw(x); });
+  var rg = rest.slice(0, rule.range.n), r = rule.range;
+  var devR = rg.reduce(function(s, e){ return s + Math.max(0, r.min - sw(e)) + Math.max(0, sw(e) - r.max); }, 0);
+  var lblR = r.n + "× SW" + r.min + "–" + r.max;
+  fmtParts.push(lblR);
+  checks.push(devR === 0 && rg.length === r.n ? ok(lblR, "3.1.1")
+    : bad(lblR + (devR ? ": zu leichte Elemente werden aufgestuft" : ": zu wenige Elemente"), "2.11.2.7", devR * DEDUCT.swStep));
+
+  // Abgang = last element of the list.
+  var last = list.length ? list[list.length - 1] : null;
+  fmtParts.push("Abgang mind. SW" + rule.dismountMin);
+  if (DISMOUNT_FREE[app]) checks.push(ok("Boden: letztes Element und Schlusspose frei", "3.1.1"));
+  else if (!last || basis.indexOf(last) >= 0 || last.app !== app) checks.push(bad("Kein gültiger Abgang (letztes Element)", "2.11.2.8", DEDUCT.noDismount));
+  else if (sw(last) < rule.dismountMin) checks.push(bad("Abgang " + last.sw + ", verlangt mind. SW" + rule.dismountMin, "2.11.2.8", (rule.dismountMin - sw(last)) * DEDUCT.dismountSwStep));
+  else checks.push(ok("Abgang " + last.sw + " (mind. SW" + rule.dismountMin + ")", "3.1.1"));
+
+  // Bewegungsvielfalt: elements from different structure groups (we only have the Elementgruppe).
+  var groups = {}; counted.forEach(function(e){ if (e.group) groups[e.group] = true; });
+  var ng = Object.keys(groups).length;
+  checks.push(ng >= 2 ? ok("Elemente aus " + ng + " verschiedenen Elementgruppen", "3.1.1")
+    : ask("Elemente aus verschiedenen Strukturgruppen wählen (Bewegungsvielfalt)", "3.1.1"));
+
+  // Gerätespezifische Anforderungen, each element used at most once.
+  var used = {};
+  (APPARATUS_REQ[app] || []).forEach(function(req){
+    if (req.manual) { checks.push(ask(req.label, "3.1.1")); return; }
+    if (req.rotations) {
+      var rot = {};
+      counted.forEach(function(e){
+        if (used[e.id]) return;
+        for (var i = 0; i < ROTATION.length; i++) if (ROTATION[i].re.test(e.title)) { if (!rot[ROTATION[i].key]) { rot[ROTATION[i].key] = e; } break; }
+      });
+      var keys = Object.keys(rot);
+      keys.forEach(function(k){ used[rot[k].id] = true; });
+      checks.push(keys.length >= req.rotations ? ok(req.label + ": " + keys.join(", "), "3.1.1", "Geschätzt aus den Titeln.")
+        : bad(req.label, "2.11.2.7", DEDUCT.missingReq, "Gefunden: " + (keys.join(", ") || "keine") + ". Geschätzt aus den Titeln."));
+      return;
+    }
+    // prefer an element without a rotation, so it stays free for the rotation requirement
+    var cand = counted.filter(function(e){ return !used[e.id] && req.test(e); });
+    cand.sort(function(x, y){ return (ROTATION.some(function(r){ return r.re.test(x.title); }) ? 1 : 0) - (ROTATION.some(function(r){ return r.re.test(y.title); }) ? 1 : 0); });
+    if (cand.length) { used[cand[0].id] = true; checks.push(ok(req.label, "3.1.1", cand[0].title)); }
+    else checks.push(bad(req.label, "2.11.2.7", DEDUCT.missingReq));
+  });
+
+  var srk = swingRule(cat, app); if (srk) checks.push(ask(srk, "2.11.1.5"));
+  return {format:"Kür: " + fmtParts.join(", "), checks:checks};
+}
+
+/* ============================ component ================================ */
+function fold(s){return s.toLowerCase().replace(/ä/g,"a").replace(/ö/g,"o").replace(/ü/g,"u");}
+function el(id){var r=EL[id];return {id:id,title:r[0],app:r[1],sw:r[2],levels:r[3],group:r[4]};}
+class Component extends DCLogic {
+constructor(p){super(p);this.state={kind:"u",app:"Bo",cat:"K5",ids:[2,16,38,5,12,70],notes:{38:"aus Rad-Anlauf",70:"2 Hüpfer, dann abrollen"},q:""};}
+move(i,d){var a=this.state.ids.slice();var j=i+d;if(j<0||j>=a.length)return;var t=a[i];a[i]=a[j];a[j]=t;this.setState({ids:a});}
+renderVals(){
+var self=this,st=this.state,isU=st.kind==="u";
+var list=st.ids.map(el);
+var res=evaluate(st.app,st.cat,list);
+var fmt=(FORMAT[st.cat]||{})[st.app];
+var kuer=fmt==="kuer";
+var seen={};
+var items=list.map(function(e,i){
+var warn="";
+if(e.app!==st.app)warn="anderes Gerät";
+else if(seen[e.id])warn="doppelt";
+else if(kuer&&(!e.sw||e.levels.indexOf("B")>=0))warn="Basiselement, zählt nicht";
+else if(typeof fmt==="object"&&e.levels.indexOf(st.cat+"-P")<0&&e.levels.indexOf(st.cat+"-W")<0)warn="nicht im Programm "+st.cat;
+seen[e.id]=true;
+return{n:isU?String(i+1):"•",numBg:isU?"#1c2422":"#5b6663",title:e.title,code:CODE[e.app],sw:e.sw||"ohne SW",levels:e.levels,hasWarn:!!warn,warn:warn,note:st.notes[e.id]||"",
+up:function(){self.move(i,-1);},down:function(){self.move(i,1);},remove:function(){var a=st.ids.slice();a.splice(i,1);self.setState({ids:a});}};});
+var nBad=0,ded=0;
+var checks=res.checks.map(function(c){
+if(c.state==="bad"){nBad++;ded+=c.ded||0;}
+var icon=c.state==="ok"?"✓":(c.state==="bad"?"✗":"?");
+var color=c.state==="ok"?"#2b7348":(c.state==="bad"?"#b3261e":"#5b6663");
+var detail=c.detail||"";
+if(c.state==="bad"&&c.ded)detail=(detail?detail+" ":"")+"Abzug "+pts(c.ded)+".";
+return{icon:icon,color:color,status:c.state==="ok"?"Erfüllt":(c.state==="bad"?"Nicht erfüllt":"Von Hand prüfen"),text:c.text,detail:detail,hasDetail:!!detail,ref:c.ref};});
+var summary=nBad===0?"Alles erfüllt, was sich prüfen lässt":(nBad+" Punkt"+(nBad>1?"e":"")+" offen · Abzug Aufbau ca. "+pts(ded));
+var q=fold(st.q.trim()).replace(/\brw\b/,"ruckwarts").replace(/\bvw\b/,"vorwarts").replace(/\bsw\b/,"seitwarts");
+var cands=Object.keys(EL).map(Number).filter(function(id){var e=el(id);return e.app===st.app&&st.ids.indexOf(id)<0&&(!q||q.split(" ").every(function(t){return fold(e.title).indexOf(t)>=0;}));}).map(function(id){var e=el(id);return{title:e.title,code:CODE[e.app],sw:e.sw||"ohne SW",lv:e.levels.length?"· "+e.levels.join(" "):"",label:"Hinzufügen: "+e.title,add:function(){self.setState({ids:st.ids.concat([id])});}};});
+return{items:items,count:list.length,orderHint:isU?"Reihenfolge wie geturnt, letztes = Abgang":"ohne feste Reihenfolge",
+name:NAME[st.app]+" "+CAT_LABEL[st.cat]+" – Luca",appCode:CODE[st.app],appName:NAME[st.app],catLabel:CAT_LABEL[st.cat],
+app:st.app,onApp:function(e){self.setState({app:e.target.value});},
+cat:st.cat,onCat:function(e){self.setState({cat:e.target.value});},
+showChecks:isU,checks:checks,summary:summary,sumColor:nBad?"#b3261e":"#2b7348",formatText:res.format,
+isUebung:isU?"true":"false",isListe:isU?"false":"true",uBg:isU?"#1c2422":"#ffffff",uFg:isU?"#ffffff":"#1c2422",lBg:isU?"#ffffff":"#1c2422",lFg:isU?"#1c2422":"#ffffff",
+setUebung:function(){self.setState({kind:"u"});},setListe:function(){self.setState({kind:"l"});},
+q:st.q,onQ:function(e){self.setState({q:e.target.value});},cands:cands};
+}
+}
+</script>
+</body>
+</html>

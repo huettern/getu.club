@@ -1,0 +1,110 @@
+import { expect, test } from 'vitest'
+import type { Day, Session } from './api'
+import { apparatusName, buildRotated, buildTable, canTake, filterDays, myUpcoming, nextTraining, nextTrainingDay, tableRange } from './planTable'
+
+const g = (id: string, disciplines: ('Bo' | 'SR')[], slotPerson?: string, status: 'planned' | 'cancelled' = 'planned') =>
+  ({ id: 'gs' + id, group: { id, name: 'Tu ' + id, level: 'L' }, disciplines, status, slots: [{ id: 's' + id, groupSessionId: 'gs' + id, person: slotPerson ? { id: slotPerson, name: slotPerson } : null, origin: null }] })
+const sess = (t: string, groups: Session['groups'], status: 'planned' | 'cancelled' = 'planned'): Session => ({
+  id: 'x' + t, training: { id: t, name: 'T' + t, color: 'petrol' }, date: '', startTime: '18:00', endTime: '20:00', hall: { id: 'h', name: 'H' }, status, groups,
+})
+const day = (date: string, sessions: Session[], calendar: Day['calendar'] = []): Day => ({ date, calendar, absences: [], sessions, clashes: [] })
+
+const days = [
+  day('2026-11-09', [sess('1', [g('1', ['Bo', 'SR'], 'me'), g('2', [])]), sess('2', [g('3', ['SR'], undefined, 'cancelled')])]),
+  day('2026-11-10', [], [{ label: 'Ferien', noTraining: true, trainingId: null, hallId: null }]),
+  day('2026-11-11', [], [{ label: 'Hinweis', noTraining: false, trainingId: null, hallId: null }]),
+  day('2026-11-16', [sess('1', [g('1', ['SR'])], 'cancelled')]),
+]
+
+test('buildTable: columns, cells, closed days, weeks', () => {
+  const t = buildTable(days, '2026-11-12')
+  expect(t.trainings.map((x) => [x.name, x.groups.map((y) => y.name)])).toEqual([['T1', ['Tu 1', 'Tu 2']], ['T2', ['Tu 3']]])
+  expect(t.weeks.map((w) => w.label)).toEqual(['KW 46 · 9.–15. Nov. 2026', 'KW 47 · 16.–22. Nov. 2026'])
+  const [mon, tue] = t.weeks[0].rows
+  expect(t.weeks[0].rows).toHaveLength(2) // the note-only day has no row
+  expect(mon.cells.get('1')).toEqual({ kind: 'ok', disciplines: ['Bo', 'SR'] })
+  expect(mon.cells.get('3')).toEqual({ kind: 'cancelled' })
+  expect(tue.closed).toBe('Ferien')
+  expect(t.weeks[1].rows[0].cells.get('1')).toEqual({ kind: 'cancelled' })
+})
+
+test('filterDays by training and by own slot', () => {
+  expect(filterDays(days, '2', 'me')[0].sessions.map((s) => s.training.id)).toEqual(['2'])
+  const mine = filterDays(days, 'mine', 'me')
+  expect(mine[0].sessions[0].groups.map((x) => x.group.id)).toEqual(['1'])
+  expect(mine[0].sessions).toHaveLength(1)
+})
+
+test('buildTable orders trainings by start time, then name', () => {
+  const late = sess('2', [g('3', ['SR'])])
+  const early = { ...sess('1', [g('1', ['Bo'])]), startTime: '17:15' }
+  expect(buildTable([day('2026-11-09', [late, early])], '2026-11-12').trainings.map((x) => x.name)).toEqual(['T1', 'T2'])
+})
+
+test('buildRotated: groups with a cell per date, own groups, time label', () => {
+  const r = buildRotated(days, '2026-11-12', 'me')
+  expect(r.weeks).toEqual([{ label: 'KW 46', span: 2 }, { label: 'KW 47', span: 1 }])
+  expect(r.dates.map((x) => x.date)).toEqual(['2026-11-09', '2026-11-10', '2026-11-16'])
+  expect(r.dates[1].closed).toBe('Ferien')
+  expect(r.trainings.map((x) => [x.name, x.time, x.groups.map((y) => y.name)])).toEqual([['T1', 'Mo 18:00–20:00', ['Tu 1', 'Tu 2']], ['T2', 'Mo 18:00–20:00', ['Tu 3']]])
+  const tu1 = r.trainings[0].groups[0].cells
+  expect(tu1.map((c) => c.cell.kind)).toEqual(['ok', 'none', 'cancelled'])
+  expect(tu1[0]).toMatchObject({ gsId: 'gs1', mine: true })
+  expect(buildRotated(days, '2026-11-12', 'me', true).trainings.map((x) => x.groups.map((y) => y.id))).toEqual([['1']])
+})
+
+test('buildRotated: differing weekdays show the weekday', () => {
+  const fri = { ...sess('1', [g('1', ['Bo'])]), startTime: '17:15', endTime: '18:45' }
+  const r = buildRotated([day('2026-11-09', [sess('1', [g('1', ['Bo'])])]), day('2026-11-13', [fri])], '2026-11-12', 'me')
+  expect(r.trainings[0].time).toBe('Mo 18:00–20:00 · Fr 17:15–18:45')
+})
+
+test('nextTraining: first own planned session from today', () => {
+  const d = [day('2026-11-09', [sess('1', [g('1', [], 'me')])]), day('2026-11-16', [sess('1', [g('1', [], 'me', 'cancelled')])]), day('2026-11-20', [sess('1', [g('1', [], 'me')])])]
+  expect(nextTraining(d, '2026-11-12', 'me')?.day.date).toBe('2026-11-20')
+  expect(nextTraining(d, '2026-11-09', 'me')?.day.date).toBe('2026-11-09')
+  expect(nextTraining(d, '2026-11-12', 'other')).toBeNull()
+})
+
+test('canTake: open slot, no own slot in an overlapping session that day', () => {
+  const open = sess('1', [g('1', [])])
+  const own = sess('2', [g('2', [], 'me')])
+  const later = { ...sess('3', [g('3', [], 'me')]), startTime: '20:00', endTime: '21:00' } // touches, does not overlap
+  const gs = open.groups[0]
+  expect(canTake(day('d', [open]), open, gs, 'me')).toBe(true)
+  expect(canTake(day('d', [open, later]), open, gs, 'me')).toBe(true)
+  expect(canTake(day('d', [open, own]), open, gs, 'me')).toBe(false)
+  expect(canTake(day('d', [sess('1', [g('1', [], 'me')])]), open, gs, 'me')).toBe(false) // same session
+  expect(canTake(day('d', [sess('1', [g('1', [], 'x')])]), open, open.groups[0], 'me')).toBe(true)
+  expect(canTake(day('d', [open]), open, { ...gs, slots: [{ ...gs.slots[0], person: { id: 'x', name: 'x' } }] }, 'me')).toBe(false) // nothing open
+})
+
+test('nextTrainingDay: first date from today with a planned group, not cancelled, even without own slot', () => {
+  const r = nextTrainingDay(days, '2026-11-10')
+  expect(r).toBeNull() // 16.11. is cancelled
+  const r2 = nextTrainingDay(days, '2026-11-09')!
+  expect(r2.day.date).toBe('2026-11-09')
+  expect(r2.rows.map((x) => x.group.group.name)).toEqual(['Tu 1', 'Tu 2'])
+  expect(nextTrainingDay(days, '2026-11-17')).toBeNull()
+})
+
+test('myUpcoming: only own sessions from now on', () => {
+  expect(myUpcoming(days, '2026-11-09', 'me').length).toBe(1)
+  expect(myUpcoming(days, '2026-11-10', 'me')).toEqual([])
+})
+
+test('buildTable keeps groups without any apparatus plan (the Ti groups)', () => {
+  const t = buildTable(days, '2026-11-12')
+  expect(t.trainings[0].groups.map((x) => x.name)).toEqual(['Tu 1', 'Tu 2'])
+  expect(buildTable([day('2026-11-09', [sess('1', [g('2', [])])])], '2026-11-12').trainings[0].groups.map((x) => x.name)).toEqual(['Tu 2'])
+  expect(buildRotated([day('2026-11-09', [sess('1', [g('2', [])])])], '2026-11-12', 'me').trainings[0].groups.map((x) => x.name)).toEqual(['Tu 2'])
+})
+
+test('tableRange spans this and next week', () => {
+  expect(tableRange('2026-11-27')).toBe('KW 48–49 · 23. Nov.–6. Dez.')
+})
+
+test('apparatusName knows the six codes in any case and nothing else', () => {
+  expect(['Ba', 'RE', 'bo', 'SR', 'Sp', 'SSB'].map(apparatusName)).toEqual(['Barren', 'Reck', 'Boden', 'Schaukelringe', 'Sprung', 'Schulstufenbarren'])
+  expect(apparatusName('K1-P')).toBeUndefined()
+})

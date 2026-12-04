@@ -1,0 +1,54 @@
+{
+ "date": "__TODAY__",
+ "kind": "Training",
+ "durationMin": null,
+ "recorded": false,
+ "drivers": [],
+ "groups": [
+  {
+   "group": {
+    "id": "00000000-0000-4000-8000-000000000070",
+    "name": "Gruppe A",
+    "level": "K3",
+    "training": {
+     "id": "00000000-0000-4000-8000-000000000060",
+     "name": "Dienstag Gruppen",
+     "color": "petrol"
+    }
+   },
+   "startTime": "18:00",
+   "endTime": "19:30",
+   "mine": true,
+   "recordedBy": null,
+   "recordedAt": null,
+   "empty": false,
+   "members": [
+    {
+     "id": "00000000-0000-4000-8000-000000000003",
+     "name": "Jasmin Probe",
+     "present": false
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000004",
+     "name": "Yannick Muster",
+     "present": false
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000000005",
+     "name": "Manuela Test",
+     "present": false
+    }
+   ],
+   "leaders": [
+    {
+     "id": "00000000-0000-4000-8000-000000000001",
+     "name": "Lea Muster",
+     "function": "leiter"
+    }
+   ],
+   "leadersPrefilled": true,
+   "openSlots": 1
+  }
+ ],
+ "log": []
+}

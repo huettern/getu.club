@@ -1,0 +1,52 @@
+site_name: GeTu.club developer guide
+site_description: Club management for Swiss youth sport. Open source (AGPL-3.0).
+repo_url: https://github.com/huettern/getu.club
+edit_uri: edit/main/docs/
+copyright: GeTu.club, AGPL-3.0
+theme:
+  name: material
+  language: en
+markdown_extensions:
+  - tables
+  - admonition
+  - toc:
+      permalink: true
+nav:
+  - Overview: index.md
+  - Getting started: getting-started.md
+  - Architecture:
+      - Decision records: adr/index.md
+      - Object model: adr/0001-object-model.md
+      - API contract: adr/0002-api-contract.md
+      - API server: adr/0003-api-server.md
+      - Web app: adr/0004-web-app.md
+      - Android app: adr/0005-android.md
+      - iOS app: adr/0006-ios.md
+      - Design and brand: adr/0007-design.md
+      - Authentication: adr/0008-auth.md
+      - Operations and hosting: adr/0009-ops.md
+      - Seeds, tools and content: adr/0010-seeds-tools-content.md
+      - Repositories and git flow: adr/0011-agent-setup-and-repos.md
+      - Server-written text: adr/0012-server-written-text.md
+  - Data model:
+      - Data inventory: privacy/data-inventory.md
+      - Current build: demonstrator.md
+      - Glossary: glossary.md
+      - NDS export notes: nds/reference.md
+  - Clients:
+      - iOS: ios.md
+  - Security:
+      - Threat model: security/threat-model.md
+      - Crypto specification: security/crypto-spec.md
+      - Reviews: security/reviews/index.md
+  - Writing a sport packet: packets.md
+  - API reference: api.md
+  - Contributing: contributing.md
+  - Running your own instance: self-hosting.md
+  - Transparency:
+      - Overview: transparency.md
+      - Datenschutzvereinbarung: legal/01-datenschutzvereinbarung-registrierung.md
+      - Auftragsbearbeitungsvertrag: legal/02-auftragsbearbeitungsvertrag.md
+      - Nutzungsbedingungen: legal/03-nutzungsbedingungen-vereine.md
+      - Vorlage Datenschutzhinweis: legal/04-datenschutzhinweis-vorlage-verein.md
+      - Datenschutzerklärung: legal/05-datenschutzerklaerung-plattform.md

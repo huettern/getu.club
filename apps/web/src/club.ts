@@ -1,0 +1,28 @@
+import { ApiError, Feature, Me, Role } from './api'
+
+const LABEL: Record<Role, string> = { coach: 'Leitung', head_coach: 'Hauptleitung', club_admin: 'Vereinsadmin', js_coach: 'J+S-Coach', gymnast: 'Turner:in' }
+const ORDER: Role[] = ['coach', 'head_coach', 'club_admin', 'js_coach', 'gymnast']
+export const roleLabels = (roles: Role[]) => ORDER.filter((r) => roles.includes(r)).map((r) => LABEL[r]).join(', ')
+
+/** Up to two capitals for the logo-less card tile: «TV Musterdorf» gives TM. */
+export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('')
+
+/** Logged in without a club (several memberships, none chosen yet): the club routes would answer 409. */
+export const needsClub = (me: Me | undefined) => !!me && !me.club
+export const isClubRequired = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === 'club_required'
+
+export const isClubSuspended = (e: unknown) => e instanceof ApiError && e.status === 409 && e.code === 'club_suspended'
+export const isFeatureOff = (e: unknown) => e instanceof ApiError && e.status === 403 && e.code === 'feature_off'
+/** Features are switched per club; a platform area without a club has none. */
+export const hasFeature = (me: Me, f: Feature) => !!me.club?.features.includes(f)
+
+export const MAX_LOGO = 1024 * 1024
+export const LOGO_TYPES = ['image/png', 'image/svg+xml']
+/** Empty string = fine, else the German reason. */
+export const logoProblem = (f: { type: string; size: number }) =>
+  !LOGO_TYPES.includes(f.type) ? 'Das Logo muss eine PNG- oder SVG-Datei sein.' : f.size > MAX_LOGO ? 'Das Logo ist grösser als 1 MB.' : ''
+
+// The logo URL is stable, so a new upload needs a new query string to get past the browser cache.
+let rev = 0
+export const bumpLogo = () => void (rev = Date.now())
+export const logoUrl = () => '/api/v1/club/logo' + (rev ? `?v=${rev}` : '')

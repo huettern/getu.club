@@ -1,0 +1,258 @@
+import SwiftUI
+
+typealias BoardEntry = Components.Schemas.BoardEntry
+
+/// Plan of the next 14 days, open slots of the next 60 (the web Start's two queries); the UI state of the screen lives here too, so snapshots can set it.
+@Observable @MainActor
+final class StartModel {
+    var days: [Day]?
+    var open: [BoardEntry]?
+    var gaps: [Gap] = []
+    var error = false
+    var refreshing = false
+    var allTasks = false
+    var allGroups = false
+    /// "mine", "all" or "" (mine when there are own gaps).
+    var view = ""
+    /// Head coaches of a club with Anwesenheit also load their open attendances (set by the screen before it loads).
+    var withTasks = false
+
+    init(days: [Day]? = nil, open: [BoardEntry]? = nil, gaps: [Gap] = [], error: Bool = false) { self.days = days; self.open = open; self.gaps = gaps; self.error = error }
+
+    func reload() async {
+        refreshing = true
+        let now = today()
+        do {
+            let d = try await Api.call { try await Api.client.getPlan(query: .init(from: now, to: addDays(now, 14))).ok.body.json }
+            // The board only decorates; its failure must not hide the plan. Neither do the tasks.
+            let o = try? await Api.call { try await Api.client.listBoard(query: .init(state: .open, from: now, to: addDays(now, 60))).ok.body.json }
+            let g = withTasks ? ((try? await Api.call { try await Api.client.getMyTasks().ok.body.json })?.attendance ?? []) : []
+            days = d; open = o; gaps = g; error = false
+        } catch {
+            self.error = true
+        }
+        refreshing = false
+    }
+}
+
+/// Start: greeting, open attendances (head coaches), the next training, the next training day, open slots.
+struct StartView: View {
+    let app: AppModel
+    @State private var model: StartModel
+    init(app: AppModel, model: StartModel = StartModel()) { self.app = app; _model = State(initialValue: model) }
+
+    var body: some View {
+        if let me = app.me {
+            let plan = app.on(.trainingsplan), attendance = app.on(.attendance)
+            let manager = me.roles.contains { $0 == .head_coach || $0 == .club_admin }
+            NavigationStack {
+                ScrollView {
+                    content(me, plan: plan, attendance: attendance)
+                        .padding(Tok.space4).frame(maxWidth: 720).frame(maxWidth: .infinity)
+                }
+                .background(Tok.surface)
+                .refreshable { if plan { await model.reload() } }
+                .toolbar(.hidden, for: .navigationBar)
+                .task {
+                    model.withTasks = attendance && manager
+                    if plan && model.days == nil && !model.error { await model.reload() }
+                }
+                .onChange(of: app.tab) { _, t in if t == .start && plan { Task { await model.reload() } } } // other tabs change the plan
+            }
+        }
+    }
+
+    @ViewBuilder private func content(_ me: Components.Schemas.Me, plan: Bool, attendance: Bool) -> some View {
+        @Bindable var m = model
+        let now = today()
+        let days = m.days ?? []
+        let upcoming = myUpcoming(days, now, me.id)
+        let next = upcoming.first
+        let nday = nextTrainingDay(days, now)
+        let open = m.open ?? []
+        let nMine = m.gaps.filter { $0.mine == true }.count
+        let mine = (m.view.isEmpty ? (nMine > 0 ? "mine" : "all") : m.view) == "mine"
+        let shown = groupGaps(m.gaps, mine).flatMap(\.1)
+        let phase = next.map { phaseOf($0.day.date, $0.session.startTime, $0.session.endTime, now, nowTime()) } ?? .upcoming
+        VStack(alignment: .leading, spacing: Tok.space4) {
+            if let club = app.club { ClubMark(club: club, rev: app.logoRev) }
+            HStack {
+                VStack(alignment: .leading) {
+                    Text("Hoi \(me.name.split(separator: " ").first.map(String.init) ?? me.name)").tok("display").foregroundStyle(Tok.ink)
+                    Muted(longDate())
+                }
+                Spacer()
+                Button { app.tab = .mehr } label: {
+                    Text(String(me.name.prefix(1))).tok("title").foregroundStyle(Tok.ink).frame(width: 48, height: 48).background(Tok.petrolSoft, in: Circle())
+                }
+                .accessibilityLabel("Mehr, \(me.name)")
+            }
+            if m.error { ErrorBox("Der Plan konnte nicht geladen werden.") }
+            if !m.gaps.isEmpty { gapsPanel(shown, nMine: nMine, mine: mine) }
+            // Plan, Leiterplanung and Anwesenheit belong to the club's features; with Trainingsplan off Start is only the greeting.
+            if plan {
+                nextCard(me, next: next, nday: nday, now: now, phase: phase, attendance: attendance)
+                if let nday, m.allGroups { dayCard(me, nday, now: now) }
+                if !open.isEmpty { openCard(open) }
+                if upcoming.count > 1 && !open.isEmpty { listCard("Danach", Array(upcoming.dropFirst().prefix(3)), me) }
+                // No open slot to take: your own next Einsätze instead.
+                if open.isEmpty && !upcoming.isEmpty { listCard("Meine nächsten Einsätze", Array(upcoming.prefix(3)), me) }
+            }
+        }
+    }
+
+    private func longDate() -> String {
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "de_CH"); f.timeZone = TimeZone(identifier: "Europe/Zurich"); f.dateFormat = "EEEE, d. MMMM"
+        return f.string(from: currentDate())
+    }
+
+    private func gapsPanel(_ shown: [Gap], nMine: Int, mine: Bool) -> some View {
+        @Bindable var m = model
+        return VStack(alignment: .leading, spacing: Tok.space2) {
+            Text("Offene Anwesenheiten").tok("heading").foregroundStyle(Tok.amber).accessibilityAddTraits(.isHeader)
+            if nMine > 0 {
+                Picker("Anzeige", selection: Binding(get: { mine ? "mine" : "all" }, set: { m.view = $0 })) {
+                    Text("Meine (\(nMine))").tag("mine"); Text("Alle (\(m.gaps.count))").tag("all")
+                }
+                .pickerStyle(.segmented)
+            }
+            ForEach(groupByDate(m.allTasks ? shown : Array(shown.prefix(5))) { $0.date }, id: \.0) { d, list in
+                Text(formatDay(d)).tok("label").foregroundStyle(Tok.inkMuted).padding(.top, Tok.space2)
+                GCard(edge: Tok.amber, edgeWidth: 2) {
+                    ForEach(Array(list.enumerated()), id: \.offset) { i, t in
+                        if i > 0 { Divider().overlay(Tok.line) }
+                        Button { app.openAttendance(date: d, group: t.group.id) } label: {
+                            VStack(alignment: .leading, spacing: 0) {
+                                HStack(spacing: Tok.space2) {
+                                    Text(t.group.name).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
+                                    if t.mine == true { Text("Deine").tok("caption").foregroundStyle(Tok.inkMuted) }
+                                }
+                                Text("\(t.training.name) · nicht erfasst").tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).padding(.horizontal, Tok.space4).padding(.vertical, Tok.space2).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityLabel("Anwesenheit \(formatDay(d)) · \(t.group.name)")
+                    }
+                }
+            }
+            if shown.count > 5 { GTextButton(m.allTasks ? "Weniger anzeigen" : "Alle anzeigen (\(shown.count))") { m.allTasks.toggle() } }
+        }
+    }
+
+    private func nextCard(_ me: Components.Schemas.Me, next: Upcoming?, nday: NextDay?, now: String, phase: Phase, attendance: Bool) -> some View {
+        @Bindable var m = model
+        return GCard {
+            VStack(alignment: .leading, spacing: Tok.space2) {
+                // The web Start says "Nächstes Training"; «Dein nächstes Training» is the Trainingsplan's phone card.
+                Button { app.tab = .plan } label: {
+                    VStack(alignment: .leading, spacing: Tok.space2) {
+                        Text(nextLabel(phase, next?.day.date == now, attendance).uppercased()).tok("caption").foregroundStyle(Tok.inkMuted)
+                        if let next {
+                            WithDisc(g: next.group) {
+                                Text("\(formatDay(next.day.date)) · \(startGroupLabel(next.group.group.name, next.group.group.level))").tok("heading").foregroundStyle(Tok.ink).multilineTextAlignment(.leading)
+                            }
+                            Muted("\(next.session.startTime)–\(next.session.endTime) · \(next.session.hall.name) · \(coachNames(next.group, me.id))")
+                        } else if m.days != nil {
+                            Text("Kein Training in den nächsten 14 Tagen").tok("heading").foregroundStyle(Tok.ink)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                if let next, attendance, next.day.date <= now { GButton("Anwesenheit erfassen", primary: true) { app.tab = .anwesend } }
+                if nday != nil && !m.allGroups { GButton("Alle Gruppen anzeigen") { m.allGroups = true } }
+            }
+            .padding(Tok.space4)
+        }
+    }
+
+    private func dayCard(_ me: Components.Schemas.Me, _ nday: NextDay, now: String) -> some View {
+        VStack(alignment: .leading, spacing: Tok.space2) {
+            Text("Nächster Trainingstag · \(formatDay(nday.day.date))" + (nday.day.date == now ? " (heute)" : "")).tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+            GCard {
+                ForEach(Array(slotGroups(nday.rows) { "\($0.session.startTime)–\($0.session.endTime)" }.enumerated()), id: \.offset) { si, slot in
+                    if si > 0 { Divider().overlay(Tok.line) }
+                    Text(slot.0).tok("label").foregroundStyle(Tok.inkMuted).padding(.leading, Tok.space4).padding(.top, Tok.space2)
+                    ForEach(Array(slot.1.enumerated()), id: \.offset) { _, r in groupRow(r, me) }
+                }
+            }
+            GTextButton("Alle \(nday.rows.count) Gruppen im Plan") { app.tab = .plan }
+        }
+    }
+
+    private func groupRow(_ r: SessionGroup, _ me: Components.Schemas.Me) -> some View {
+        let g = r.group, own = g.holds(me.id), c = coachParts(g, me.id)
+        return VStack(alignment: .leading, spacing: 2) {
+            Text(startGroupLabel(g.group.name, g.group.level) + (own ? " (Du)" : "")).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
+            if g.disciplines.isEmpty { Muted("kein Geräteplan") } else { HStack(spacing: Tok.space2) { ForEach(g.disciplines, id: \.self) { Apparatus(code: $0.rawValue) } } }
+            if c.names.isEmpty && c.open == 0 { Muted("Leitung: –") }
+            else {
+                HStack {
+                    (Text("Leitung: " + c.names.joined(separator: ", ") + (!c.names.isEmpty && c.open > 0 ? ", " : "")).foregroundStyle(Tok.inkMuted)
+                        + (c.open > 0 ? Text((c.open > 1 ? "\(c.open)× " : "") + "Leitung offen").fontWeight(.semibold).foregroundStyle(Tok.amber) : Text("")))
+                        .tok("label")
+                    Spacer(minLength: 0)
+                    if c.open > 0 { GTextButton("Übernehmen") { app.tab = .leitung }.fixedSize() }
+                }
+            }
+            ForEach(Set(g.slots.compactMap { untilWarning($0.until, r.session.endTime) }).sorted(), id: \.self) { Text($0).tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber) }
+        }
+        .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).padding(.horizontal, Tok.space4).padding(.vertical, Tok.space2)
+        .background(own ? Tok.petrolSoft : Tok.surfaceRaised)
+        .contentShape(Rectangle()).onTapGesture { app.tab = .plan }
+        .accessibilityAddTraits(.isButton)
+    }
+
+    private func openCard(_ open: [BoardEntry]) -> some View {
+        VStack(alignment: .leading, spacing: Tok.space2) {
+            Text("Offene Leitungsplätze (\(open.count))").tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+            GCard {
+                ForEach(Array(open.prefix(3).enumerated()), id: \.offset) { i, e in
+                    if i > 0 { Divider().overlay(Tok.line) }
+                    let date = formatDay(e.session.date), g = e.groupSession, label = startGroupLabel(g.group.name, g.group.level)
+                    HStack(spacing: Tok.space2) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("\(date) · \(label)").tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
+                            Muted("\(e.session.startTime)–\(e.session.endTime) · \(e.session.training.name)")
+                            if let c = e.myConflict { Text("Du leitest dann schon \(c.group.name)").tok("label").fontWeight(.regular).foregroundStyle(Tok.amber) }
+                        }
+                        .padding(.vertical, Tok.space2)
+                        Spacer(minLength: 0)
+                        GButton("Übernehmen") { claim(e, date: date, label: label) }.frame(width: 132).disabled(e.myConflict != nil)
+                            .accessibilityLabel("Übernehmen, \(label), \(date)")
+                    }
+                    .frame(minHeight: 72).padding(.leading, Tok.space4).padding(.trailing, Tok.space2)
+                }
+            }
+            GTextButton("Zur Leiterplanung") { app.tab = .leitung }
+        }
+    }
+
+    private func listCard(_ title: String, _ list: [Upcoming], _ me: Components.Schemas.Me) -> some View {
+        VStack(alignment: .leading, spacing: Tok.space2) {
+            Text(title).tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+            GCard {
+                ForEach(Array(list.enumerated()), id: \.offset) { i, u in
+                    if i > 0 { Divider().overlay(Tok.line) }
+                    VStack(alignment: .leading, spacing: 2) {
+                        WithDisc(g: u.group) { Text("\(formatDay(u.day.date)) · \(startGroupLabel(u.group.group.name, u.group.group.level))").tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink) }
+                        Muted("\(u.session.startTime)–\(u.session.endTime) · \(u.session.hall.name) · \(coachNames(u.group, me.id))")
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading).padding(Tok.space4)
+                }
+            }
+        }
+    }
+
+    private func claim(_ e: BoardEntry, date: String, label: String) {
+        let m = model, id = e.slot.id
+        let undo: (() async throws -> Void)? = canUndo(e.session.date, e.session.startTime) ? { _ = try await Api.call { try await Api.client.releaseSlot(path: .init(id: id)).ok } } : nil
+        Task {
+            await app.act(reload: { await m.reload() }, undo: undo) {
+                _ = try await Api.call { try await Api.client.claimSlot(path: .init(id: id)).ok }
+                return "Übernommen: \(date) · \(label)"
+            }
+        }
+    }
+}

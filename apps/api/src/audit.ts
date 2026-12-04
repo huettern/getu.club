@@ -1,0 +1,36 @@
+import type { Q } from "./db.js";
+
+export type Area = "plan" | "calendar" | "people" | "system" | "auth" | "mail" | "elements" | "settings" | "pay";
+
+/** Appends to the change log. Pass the transaction `c` of the change itself, so both commit or neither. `who` is a user, or a plain name (a lockout names the username tried). */
+export const audit = (c: Q, who: { id: string; name: string } | string, area: Area, action: string, text: string, detail: object = {}) =>
+  c.query("INSERT INTO audit_log (person_id, actor, area, action, text, detail) VALUES ($1, $2, $3, $4, $5, $6)", [typeof who === "string" ? null : who.id, typeof who === "string" ? who : who.name, area, action, text, detail]);
+
+export type PlatformArea = "clubs" | "members" | "features" | "admins" | "system" | "backup";
+
+/** Appends to the platform log (global, no club). Pass the transaction `c` of the change itself. `by.accountId` is null for the CLI and the system. */
+export const platformAudit = (c: Q, by: { accountId?: string | null; name: string }, area: PlatformArea, action: string, text: string, clubId: string | null = null, detail: object = {}) =>
+  c.query("INSERT INTO platform_audit (account_id, actor, target_club_id, area, action, text, detail) VALUES ($1, $2, $3, $4, $5, $6, $7)", [by.accountId ?? null, by.name, clubId, area, action, text, detail]);
+
+/** How a platform admin appears in a club's change log (the club sees who changed its members; the CLI already names itself "Plattform ..."). */
+export const clubActor = (name: string) => (name.startsWith("Plattform") ? name : `Plattform-Admin ${name}`);
+
+/** 2026-11-13 to 13.11.2026 */
+export const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
+
+/** Name of a row in a table that has one (training, hall, training_group, person). */
+export const nameOf = async (c: Q, table: string, id: string) => (await c.query(`SELECT name FROM ${table} WHERE id = $1`, [id])).rows[0]?.name ?? "?";
+
+/** "«Training» 13.11.2026" for a session, "«Training» · Gruppe · 13.11.2026" for a group session. */
+export const sessionLabel = async (c: Q, id: string) =>
+  (await c.query(`SELECT '«' || t.name || '» ' || to_char(x.date, 'DD.MM.YYYY') AS l FROM session x JOIN training t ON t.id = x.training_id WHERE x.id = $1`, [id])).rows[0]?.l ?? "?";
+export const groupSessionLabel = async (c: Q, id: string) =>
+  (await c.query(`SELECT '«' || t.name || '» · ' || g.name || ' · ' || to_char(x.date, 'DD.MM.YYYY') AS l FROM group_session gs JOIN session x ON x.id = gs.session_id JOIN training t ON t.id = x.training_id JOIN training_group g ON g.id = gs.group_id WHERE gs.id = $1`, [id])).rows[0]?.l ?? "?";
+
+/** German names of request fields, for "geändert: Name, Farbe". */
+const FIELDS: Record<string, string> = {
+  name: "Name", color: "Farbe", pos: "Reihenfolge", archived: "Archiv", resources: "Geräte", weekday: "Tag", startTime: "Beginn", endTime: "Ende", hallId: "Halle",
+  level: "Stufe", coachesNeeded: "Leiter benötigt", rotation: "Rotation", perSession: "Geräte pro Training", trainingId: "Training", from: "Von", to: "Bis", label: "Bezeichnung",
+  noTraining: "Wirkung", kind: "Art", status: "Status", disciplines: "Geräte", email: "E-Mail", roles: "Rolle", loginLocked: "Login-Sperre",
+};
+export const fields = (b: object) => Object.keys(b).map((k) => FIELDS[k] ?? k).join(", ");

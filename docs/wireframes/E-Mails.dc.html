@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu: E-Mail-Vorlagen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.mail{border-bottom:1px solid #d9d5cb}
+.mail:last-child{border-bottom:0}
+.mail summary{list-style:none;min-height:64px;box-sizing:border-box;padding:12px 16px;display:flex;align-items:center;gap:16px;cursor:pointer}
+.mail summary::-webkit-details-marker{display:none}
+.mail summary:hover{background:#f6f4ef}
+.chev{flex:0 0 20px;transition:transform .15s}
+.mail[open] .chev{transform:rotate(90deg)}
+.kind{flex:0 0 180px;font-weight:600}
+.subj{flex:1 1 auto;min-width:0;font-size:14px;line-height:20px;color:#5b6663;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.to{flex:0 0 auto;font-size:13px;line-height:18px;color:#5b6663}
+.inner{margin:0 16px 16px 52px;border:1px solid #d9d5cb;border-radius:12px;max-width:640px}
+.hdr{margin:0;padding:12px 16px;display:grid;grid-template-columns:88px minmax(0,1fr);gap:2px 8px;border-bottom:1px solid #d9d5cb;font-size:13px;line-height:18px}
+.hdr dt{color:#5b6663}.hdr dd{margin:0;overflow-wrap:anywhere}
+.body{padding:20px 16px 24px;display:flex;flex-direction:column;gap:14px;font-size:15px;line-height:22px}
+.body p{margin:0}
+.cta{align-self:flex-start;min-height:44px;box-sizing:border-box;padding:0 20px;display:flex;align-items:center;background:#1c2422;color:#ffffff;border-radius:8px;font-weight:600;text-decoration:none}
+.small{font-size:13px;line-height:18px;color:#5b6663}
+.kv{margin:0;display:grid;grid-template-columns:96px minmax(0,1fr);gap:4px 12px;font-size:14px;line-height:20px}
+.kv dt{color:#5b6663}.kv dd{margin:0;overflow-wrap:anywhere}
+</style>
+</helmet>
+<div style="min-height: 1100px; box-sizing: border-box; padding: 32px; display: flex; flex-direction: column; gap: 24px; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 32px; line-height: 36px; font-weight: 700">E-Mail-Vorlagen</h1>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">Schlicht, auf Deutsch, mit Text-Version. Kein Tracking, keine Bilder von aussen. Absender immer GeTu &lt;[noreply@…]&gt;.</p>
+</div>
+
+<div style="background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; overflow: hidden">
+
+<details class="mail" open>
+<summary><svg class="chev" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg><span class="kind">Einladung</span><span class="subj">Dein Login für GeTu</span><span class="to">an die Person</span></summary>
+<div class="inner">
+<dl class="hdr"><dt>Von</dt><dd>GeTu &lt;[noreply@…]&gt;</dd><dt>An</dt><dd>[urs@…]</dd><dt>Betreff</dt><dd style="font-weight: 600">Dein Login für GeTu</dd></dl>
+<div class="body">
+<p>Hoi Urs</p>
+<p>Lea hat dir ein Login für GeTu eingerichtet, die Plattform der Geräteturnen-Leiter:innen des TV Musterdorf.</p>
+<p>Setze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.</p>
+<a class="cta" href="Passwort-setzen.dc.html">Passwort setzen</a>
+<p class="small">Der Link funktioniert einmal und ist gültig bis [Datum, Zeit]. Funktioniert der Knopf nicht: [https://…/einladung/…]</p>
+<p class="small">Du hast diese E-Mail nicht erwartet? Dann ignoriere sie einfach.</p>
+</div>
+</div>
+</details>
+
+<details class="mail">
+<summary><svg class="chev" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg><span class="kind">Passwort zurücksetzen</span><span class="subj">Neues Passwort für GeTu</span><span class="to">an die Person</span></summary>
+<div class="inner">
+<dl class="hdr"><dt>Von</dt><dd>GeTu &lt;[noreply@…]&gt;</dd><dt>An</dt><dd>[urs@…]</dd><dt>Betreff</dt><dd style="font-weight: 600">Neues Passwort für GeTu</dd></dl>
+<div class="body">
+<p>Hoi Urs</p>
+<p>Für dein Login wurde ein neues Passwort angefordert. Über diesen Link setzt du es:</p>
+<a class="cta" href="Passwort-setzen.dc.html">Neues Passwort setzen</a>
+<p class="small">Gültig für [60] Minuten und nur einmal. Funktioniert der Knopf nicht: [https://…/passwort/…]</p>
+<p class="small">Warst du das nicht? Dann ignoriere diese E-Mail, dein Passwort bleibt wie es ist. Angefordert am [Datum, Zeit].</p>
+</div>
+</div>
+</details>
+
+<details class="mail">
+<summary><svg class="chev" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg><span class="kind">E-Mail bestätigen</span><span class="subj">Bestätige deine E-Mail-Adresse für GeTu</span><span class="to">an die Person</span></summary>
+<div class="inner">
+<dl class="hdr"><dt>Von</dt><dd>GeTu &lt;[noreply@…]&gt;</dd><dt>An</dt><dd>[urs@…]</dd><dt>Betreff</dt><dd style="font-weight: 600">Bestätige deine E-Mail-Adresse für GeTu</dd></dl>
+<div class="body">
+<p>Hoi Urs</p>
+<p>Du hast diese Adresse für dein GeTu-Login hinterlegt. Bestätige sie über diesen Link; danach meldest du dich damit an, und der Benutzername «urs» gilt nicht mehr.</p>
+<a class="cta" href="Start-Desktop.dc.html">Adresse bestätigen</a>
+<p class="small">Gültig für [24] Stunden und nur einmal. Funktioniert der Knopf nicht: [https://…/email-bestaetigen/…]</p>
+<p class="small">Warst du das nicht? Dann ignoriere diese E-Mail; an deinem Login ändert sich nichts.</p>
+</div>
+</div>
+</details>
+
+<details class="mail">
+<summary><svg class="chev" aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"></path></svg><span class="kind">Feedback</span><span class="subj">[GeTu Feedback] Fehler · Anwesenheit</span><span class="to">an den Webmaster</span></summary>
+<div class="inner">
+<dl class="hdr"><dt>Von</dt><dd>GeTu &lt;[noreply@…]&gt;</dd><dt>Antwort an</dt><dd>Marco &lt;[marco@…]&gt;</dd><dt>An</dt><dd>[webmaster@…]</dd><dt>Betreff</dt><dd style="font-weight: 600">[GeTu Feedback] Fehler · Anwesenheit</dd></dl>
+<div class="body">
+<p style="white-space: pre-line">[Text der Rückmeldung, unverändert]</p>
+<dl class="kv" style="padding-top: 12px; border-top: 1px solid #d9d5cb">
+<dt>Von</dt><dd>Marco (Leiter)</dd>
+<dt>Art</dt><dd>Fehler</dd>
+<dt>Seite</dt><dd><a href="#seite">Anwesenheit · Fr, 13. Nov.</a> [https://…/anwesenheit?datum=2026-11-13]</dd>
+<dt>Version</dt><dd>[x.y] · Produktion</dd>
+<dt>Gerät</dt><dd>[Browser, Betriebssystem] · [390] px breit</dd>
+<dt>Zeit</dt><dd>[Datum, Zeit]</dd>
+</dl>
+<a class="cta" href="Admin-System.dc.html">In GeTu ansehen</a>
+<p class="small">«Antworten» im Mailprogramm schreibt direkt Marco.</p>
+</div>
+</div>
+</details>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1100}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

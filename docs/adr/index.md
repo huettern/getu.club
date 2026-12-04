@@ -1,0 +1,18 @@
+# Decision records
+
+One record per component or cross-cutting decision. A record is proposed, accepted or superseded; a later record supersedes an earlier one rather than editing it.
+
+| ADR | Topic |
+| --- | --- |
+| [0001](0001-object-model.md) | Object model (schema) |
+| [0002](0002-api-contract.md) | API contract |
+| [0003](0003-api-server.md) | API server |
+| [0004](0004-web-app.md) | Web app |
+| [0005](0005-android.md) | Android app |
+| [0006](0006-ios.md) | iOS app |
+| [0007](0007-design.md) | Design and brand |
+| [0008](0008-auth.md) | Authentication, sessions and key unlock |
+| [0009](0009-ops.md) | Operations and hosting |
+| [0010](0010-seeds-tools-content.md) | Seeds, tools and packet content |
+| [0011](0011-agent-setup-and-repos.md) | Repositories and git flow |
+| [0012](0012-server-written-text.md) | Text the server writes |

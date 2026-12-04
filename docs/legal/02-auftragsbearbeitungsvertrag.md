@@ -1,0 +1,93 @@
+<!--
+Note for us (English): Draft by Claude, not legal advice. Processing agreement under Art. 9 nDSG between the club (controller) and the platform (processor). Accepted by a club admin for the club when the club is created, before any personal data. If members live in the EU and GDPR applies, the lawyer adds the Art. 28 GDPR clauses (largely covered below). Annex 1 is generated from privacy/data-inventory.md; Annex 2 from the threat model and ADR 0009; Annex 3 is the public subprocessor list.
+-->
+
+# Vertrag über die Auftragsbearbeitung (ABV)
+
+Version [1.0] · zwischen
+
+**[Name des Vereins]**, [Adresse], vertreten durch die bei der Annahme angemeldete Person mit Admin-Rolle («Verein»)
+
+und
+
+**[Name/Firma des Betreibers]**, [Adresse] («Plattform»)
+
+## 1. Gegenstand
+
+1.1 Die Plattform stellt dem Verein die Software getu.club zur Verfügung (Trainingsplanung, Leitungsplanung, Anwesenheit, J+S-Kurse, NDS-Export, Entschädigung, Sport-Pakete) und bearbeitet dabei Personendaten im Auftrag des Vereins.
+
+1.2 Der Verein ist für die Bearbeitung der Vereinsdaten verantwortlich (Verantwortlicher). Die Plattform ist Auftragsbearbeiterin im Sinne von Art. 9 DSG. Für die Kontodaten der Nutzerinnen und Nutzer (Login, Sitzungen, Geräte) ist die Plattform selbst verantwortlich; dafür gilt die Datenschutzerklärung der Plattform.
+
+## 2. Art der Daten und betroffene Personen
+
+2.1 Betroffen sind Mitglieder des Vereins, Leiterinnen und Leiter, Teilnehmende (überwiegend Minderjährige) und deren Eltern.
+
+2.2 Datenkategorien, Zweck und Schutzklasse sind in **Anhang 1** aufgeführt. Der Verein erfasst keine AHV-Nummern, Gesundheitsdaten oder Fotos von Teilnehmenden auf der Plattform.
+
+## 3. Weisungen
+
+3.1 Die Plattform bearbeitet die Vereinsdaten nur so, wie es für die Erbringung der Dienste nötig ist, und nach dokumentierten Weisungen des Vereins. Die Konfiguration in der Software durch eine Person mit Admin-Rolle gilt als Weisung.
+
+3.2 Die Plattform informiert den Verein, wenn eine Weisung nach ihrer Ansicht gegen Datenschutzrecht verstösst.
+
+## 4. Verschlüsselung und Zugriff der Plattform
+
+4.1 Namen, Kontaktangaben, Anwesenheiten, J+S-Angaben, Entschädigungen und Texte des Vereins werden auf den Geräten der Vereinsmitglieder verschlüsselt (Ende-zu-Ende). Die Schlüssel verwahren die Mitglieder des Vereins. Die Plattform hat ohne Freigabe keinen Zugang zu diesen Inhalten.
+
+4.2 Unverschlüsselt bearbeitet die Plattform: Vereinsname und Kurzname, Login-E-Mails, Rollen, aktivierte Pakete sowie den Ablauf (Kennnummern, Daten, Zeiten, Ressourcen, Status von Leitungsplätzen, Art von Abwesenheiten). Diese Daten braucht die Plattform, um Anmeldung, Berechtigungen, Planerzeugung und Erinnerungen zu betreiben.
+
+4.3 **Support-Zugriff**: Die Plattform erhält Einblick in verschlüsselte Inhalte nur, wenn eine Person mit Admin-Rolle ihn in der Software freigibt, mit Umfang, Dauer (Standard 24 Stunden, höchstens 7 Tage) und Grund. Jede Freigabe und ihr Ende werden in einem für alle Admins sichtbaren, manipulationsgeschützten Protokoll festgehalten. Nach Ablauf werden die betroffenen Schlüssel erneuert.
+
+4.4 **Wiederherstellung**: Der Verein sorgt dafür, dass mindestens zwei Personen mit Admin-Rolle ihre Schlüssel eingerichtet haben, und bewahrt die Wiederherstellungsblätter sicher auf. Gehen alle Schlüssel und Wiederherstellungsmittel verloren, kann die Plattform die verschlüsselten Inhalte nicht wiederherstellen. Eine Hinterlegung des Wiederherstellungsschlüssels bei der Plattform ist nur auf ausdrücklichen, protokollierten Entscheid des Vereins möglich.
+
+## 5. Datensicherheit
+
+Die Plattform trifft die technischen und organisatorischen Massnahmen nach Art. 8 DSG und Art. 1–6 DSV, beschrieben in **Anhang 2**, und hält sie dem Stand der Technik entsprechend aktuell.
+
+## 6. Vertraulichkeit
+
+Personen, die bei der Plattform Zugang zu Systemen haben, sind zur Verschwiegenheit verpflichtet, auch nach Ende ihrer Tätigkeit.
+
+## 7. Unterauftragsbearbeiter
+
+7.1 Die Plattform setzt die in **Anhang 3** genannten Unterauftragsbearbeiter ein (Hosting in der Schweiz, E-Mail-Versand über Brevo in der EU, Apple und Google für inhaltslose Push-Mitteilungen).
+
+7.2 Neue oder geänderte Unterauftragsbearbeiter kündigt die Plattform mindestens 30 Tage im Voraus an. Der Verein kann aus wichtigem Grund widersprechen und den Vertrag auf den Wechsel hin kündigen.
+
+7.3 Eine Bekanntgabe von Vereinsdaten ins Ausland erfolgt nur, soweit Anhang 3 dies nennt und die Voraussetzungen von Art. 16 DSG erfüllt sind. Apple und Google erhalten keine Namen oder Vereinstexte.
+
+## 8. Unterstützung des Vereins
+
+8.1 Die Software ermöglicht dem Verein, Auskunft zu erteilen, Daten zu berichtigen, zu exportieren und zu löschen. Darüber hinaus unterstützt die Plattform den Verein im zumutbaren Rahmen bei Anfragen betroffener Personen und bei einer Datenschutz-Folgenabschätzung.
+
+8.2 Der Verein informiert seine Mitglieder und die Eltern minderjähriger Teilnehmender über die Bearbeitung (Vorlage: Datenschutzhinweis für Vereine) und holt, wo nötig, deren Einwilligung ein.
+
+## 9. Verletzungen der Datensicherheit
+
+9.1 Die Plattform meldet dem Verein eine Verletzung der Datensicherheit, die Vereinsdaten betrifft, so rasch als möglich, spätestens innert [48] Stunden nach Kenntnis, mit den Angaben nach Art. 15 DSV, soweit bekannt.
+
+9.2 Die Meldung an den EDÖB nach Art. 24 DSG obliegt dem Verein als Verantwortlichem; die Plattform unterstützt ihn dabei. Betrifft die Verletzung Kontodaten, meldet die Plattform selbst.
+
+## 10. Kontrollen
+
+Der Verein kann sich über die Einhaltung dieses Vertrags informieren: durch die öffentlich zugänglichen Sicherheitsdokumente und Prüfberichte, auf Anfrage durch schriftliche Auskunft und, bei begründetem Verdacht, durch eine Prüfung durch eine zur Verschwiegenheit verpflichtete Fachperson nach Vorankündigung.
+
+## 11. Dauer, Rückgabe und Löschung
+
+11.1 Der Vertrag gilt, solange der Verein die Plattform nutzt.
+
+11.2 Bei Vertragsende kann der Verein seine Daten während 60 Tagen selbst exportieren (entschlüsselt, über die Web-App). Danach löscht die Plattform die Vereinsdaten; Sicherungskopien werden im Rahmen der Aufbewahrung (höchstens 12 Monate) überschrieben und enthalten Inhalte nur verschlüsselt.
+
+## 12. Haftung und Schlussbestimmungen
+
+12.1 Die Haftung richtet sich nach den Nutzungsbedingungen für Vereine.
+
+12.2 Bei Widersprüchen geht dieser Vertrag den Nutzungsbedingungen in Fragen des Datenschutzes vor.
+
+12.3 Es gilt Schweizer Recht. Gerichtsstand ist [Ort].
+
+---
+
+**Anhang 1** – Datenkategorien, Zweck, Schutzklasse (aus der Dateninventur)
+**Anhang 2** – Technische und organisatorische Massnahmen (Verschlüsselung, Zugriffskonzept, Zeilen-Isolation pro Verein, verschlüsselte Sicherungen in der Schweiz mit Wiederherstellungstests, Protokollierung, Schwachstellenmeldung, Release-Prüfsummen)
+**Anhang 3** – Unterauftragsbearbeiter (Hosting: [Anbieter/eigene Infrastruktur, Ort]; E-Mail: Brevo (Sendinblue SAS), Frankreich/EU – nur Empfängeradresse und Vorname; Push: Apple Inc., Google LLC – nur Gerätekennung, kein Inhalt)

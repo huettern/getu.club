@@ -1,0 +1,68 @@
+import type { FastifyInstance, FastifyRequest } from "fastify";
+import { HttpError } from "./errors.js";
+
+/** Switchable per club (`club.features`). `REQUIRES` is the one place the dependencies live; the migration's CHECK repeats it. */
+export const FEATURES = ["trainingsplan", "attendance", "elements", "lists"] as const;
+export type Feature = (typeof FEATURES)[number];
+export const REQUIRES: Partial<Record<Feature, Feature>> = { attendance: "trainingsplan", lists: "elements" };
+
+/** 400 `feature_dependency` for a set that has a feature without its prerequisite. */
+export const checkFeatures = (f: readonly string[]) => {
+  for (const x of f) if (REQUIRES[x as Feature] && !f.includes(REQUIRES[x as Feature]!)) throw new HttpError(400, "feature_dependency");
+};
+
+const on = (f: Feature, ...keys: string[]) => keys.map((k) => [k, f] as const);
+
+/**
+ * Every route of the contract, as "METHOD /path" in OpenAPI form, with the feature that must be on for the club, or "core" (always on).
+ * A route missing here stops the app at startup (`guardFeatures`), and features.test.ts compares the keys with api/openapi.yaml.
+ * The structure stays usable with every feature off: trainings, training times, halls, groups, Turner:innen, people and the club's system are core.
+ */
+export const FEATURE_OF: Record<string, Feature | "core"> = Object.fromEntries([
+  ...on("trainingsplan",
+    "GET /plan", "POST /plan/preview", "POST /plan/generate",
+    "POST /sessions", "PATCH /sessions/{id}", "PATCH /group-sessions/{id}", "POST /group-sessions/{id}/slots",
+    "GET /coach-slots", "DELETE /coach-slots/{id}", "POST /coach-slots/{id}/claim", "POST /coach-slots/{id}/release", "PUT /coach-slots/{id}/assignee", "PUT /coach-slots/{id}/until", "PUT /me/absences",
+    "GET /calendar", "POST /calendar", "GET /calendar/affected", "PATCH /calendar/{id}", "DELETE /calendar/{id}",
+    "GET /me/absences", "PUT /me/absences/{date}", "DELETE /me/absences/{date}",
+    "GET /me/preferences", "PUT /me/preferences", "POST /me/devices", "DELETE /me/devices/{token}"),
+  ...on("attendance", "GET /attendance", "GET /attendance/calendar", "PUT /attendance/{date}", "GET /attendance/export", "GET /attendance/export/check", "POST /people/js-numbers/import",
+    "GET /js/courses", "POST /js/courses", "PATCH /js/courses/{id}", "GET /js/courses/{id}/people", "GET /js/courses/{id}/export", "GET /js/courses/{id}/export.csv", "GET /js/missing-numbers", "PUT /js/people/{id}/number",
+    "GET /me/tasks", "GET /pay/rates", "PUT /pay/rates", "GET /pay", "GET /pay.csv", "GET /pay/{personId}", "GET /me/einsaetze"),
+  ...on("elements",
+    "GET /elements", "GET /elements/pictograms/{sha256}", "POST /elements/import/preview", "POST /elements/import", "GET /element-imports", "GET /elements/{id}",
+    "POST /elements/{id}/hints", "PATCH /element-hints/{id}", "DELETE /element-hints/{id}", "GET /element-abbreviations", "PUT /element-abbreviations"),
+  ...on("lists", "GET /element-lists", "POST /element-lists", "GET /element-lists/{id}", "PUT /element-lists/{id}", "DELETE /element-lists/{id}", "POST /element-lists/{id}/items"),
+  ...[
+    "GET /healthz", "POST /auth/session", "DELETE /auth/session", "GET /me", "GET /auth/invites/{token}", "POST /auth/invites/{token}", "POST /auth/password-reset", "POST /me/email",
+    "DELETE /auth/sessions", "GET /public/login-page", "GET /me/clubs", "PUT /me/club", "GET /club/logo", "PUT /club/logo", "DELETE /club/logo",
+    "GET /settings", "PATCH /settings", "GET /settings/season", "PUT /settings/season", "GET /system/mail", "POST /system/mail/test", "POST /feedback", "GET /feedback", "PATCH /feedback/{id}", "GET /feedback/{id}/screenshot",
+    "GET /audit", "GET /audit.csv", "GET /admin/status", "GET /backups", "POST /backups", "GET /backups/{name}",
+    "GET /people", "GET /head-coaches", "POST /people", "PATCH /people/{id}", "DELETE /people/{id}", "DELETE /people/{id}/invite", "POST /people/{id}/invite",
+    "GET /gymnasts", "POST /gymnasts", "PATCH /gymnasts/{id}", "GET /groups", "GET /disciplines",
+    "GET /halls", "POST /halls", "PATCH /halls/{id}", "GET /trainings", "POST /trainings", "PATCH /trainings/{id}", "POST /trainings/{id}/times", "POST /trainings/{id}/groups",
+    "PATCH /training-times/{id}", "DELETE /training-times/{id}", "PATCH /groups/{id}", "PUT /groups/{id}/regular-coaches",
+    "GET /platform/clubs", "POST /platform/clubs", "GET /platform/clubs/{id}", "PATCH /platform/clubs/{id}", "PUT /platform/clubs/{id}/logo", "DELETE /platform/clubs/{id}/logo",
+    "GET /platform/accounts", "GET /platform/clubs/{id}/members", "POST /platform/clubs/{id}/members", "PATCH /platform/clubs/{id}/members/{personId}",
+    "DELETE /platform/clubs/{id}/members/{personId}", "POST /platform/clubs/{id}/members/{personId}/invite",
+    "GET /platform/admins", "POST /platform/admins", "DELETE /platform/admins/{accountId}", "GET /platform/settings", "PATCH /platform/settings",
+    "POST /platform/sessions/revoke", "GET /platform/audit", "GET /platform/audit.csv", "GET /platform/feedback", "GET /feedback-export", "GET /feedback-export/{id}/screenshot",
+  ].map((k) => [k, "core"] as const),
+]);
+
+/** preValidation after `auth`: 403 `feature_off` when the club of the request has the feature switched off. */
+export const needsFeature = (f: Feature) => async (req: FastifyRequest) => {
+  if (!req.features?.includes(f)) throw new HttpError(403, "feature_off");
+};
+
+/** Appends `needsFeature` to every route that belongs to a feature and refuses to start with a route that is not classified. Call before the routes are registered. */
+export function guardFeatures(api: FastifyInstance, prefix = "/api/v1") {
+  api.addHook("onRoute", (r) => {
+    const url = r.url.slice(prefix.length).replace(/:(\w+)/g, "{$1}");
+    for (const m of [r.method].flat().filter((m) => m !== "HEAD")) {
+      const f = FEATURE_OF[`${m} ${url}`];
+      if (!f) throw new Error(`Route ${m} ${url} is not classified in features.ts`);
+      if (f !== "core") r.preValidation = [...(r.preValidation ? [r.preValidation].flat() : []), needsFeature(f)] as typeof r.preValidation;
+    }
+  });
+}

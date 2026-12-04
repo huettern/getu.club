@@ -1,0 +1,18 @@
+[
+ {
+  "id": "00000000-0000-4000-8000-000000000070",
+  "trainingId": "00000000-0000-4000-8000-000000000060",
+  "name": "Gruppe A",
+  "level": "K3",
+  "coachesNeeded": 2,
+  "rotation": [
+   "Ba",
+   "Re"
+  ],
+  "perSession": 2,
+  "pos": 1,
+  "archived": false,
+  "gymnastCount": 2,
+  "regularCoaches": []
+ }
+]

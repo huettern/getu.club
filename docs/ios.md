@@ -1,0 +1,67 @@
+# iOS app
+
+Native iPhone and iPad app with the same scope as `apps/android`. Owner decisions (2026-11-28) are fixed below; agents implement without asking.
+
+## Decisions
+
+| Topic | Decision |
+|---|---|
+| Scope | Everything the Android app has (screens, flows, texts, admin sections). No `/plattform`, like Android. |
+| Design | Native SwiftUI controls (TabView, NavigationStack/SplitView, List, Form, sheets, swipe actions, SF Symbols, `.searchable`, `ShareLink`, `UIPrintInteractionController`) styled with the colours, type, spacing and radii of `apps/web/src/tokens.css`. Screens, flows and German texts match Android; layout and controls follow the iOS conventions. |
+| Devices | iPhone and iPad, iOS 17 minimum (owner decision 2026-11-29: support iPads stuck on iPadOS 17), portrait and landscape. iPad: `NavigationSplitView` where Android has list → detail (Elemente, Übungen und Listen, Admin sections); Trainingsplan Tabelle uses the full width. |
+| Stack | Swift 6, SwiftUI, `@Observable` view models, `async/await`. Project from `apps/ios/project.yml` via XcodeGen (`.xcodeproj` is generated, gitignored). |
+| API client | Generated at build time from `api/openapi.yaml` by Apple's `swift-openapi-generator` (SPM build plugin) + `swift-openapi-runtime` + `swift-openapi-urlsession`. No hand-written models except where Android has a `shortcut:` workaround (same gaps, same comment). |
+| Session | `URLSession` with `HTTPCookieStorage.shared` (persists the session cookie natively; no cookie jar class). Images via the same session (`AsyncImage` with a shared-session loader). SVG (club logo) through a small `WKWebView` view, PNG through `UIImage`. |
+| Push | APNs directly, no Firebase. API: `apps/api/src/apns.ts` next to `fcm.ts` (ES256 JWT from a `.p8`, HTTP/2 to `api.push.apple.com` / sandbox), selected per device by `platform`. Contract: `platform: [android, ios]`. Tapping a notification opens Anwesend at the newest open day, like Android. |
+| Distribution | Test app «GeTu Test» (`<bundle id>.staging`) against `https://test.getu.club` through TestFlight (internal group), uploaded by the release tooling outside this repository. No App Store listing, no production build in this work. |
+| Tests | XCTest: every Android logic module (`apps/android/.../logic/*.kt`) ported to `apps/ios/GeTu/Logic/*.swift` with **the same test cases** (`GeTuTests/Logic/*Tests.swift`). Screen renders with `swift-snapshot-testing` (render-only; PNGs written only by `ios:screens`) for the screens Android's Roborazzi tests cover (`apps/android/app/src/test/java/ch/getu/app/screens/`). One XCUITest smoke against the dev stack: login `lea@getu.test` → Start → Trainingsplan → logout. |
+| Parity rule | After this build, every user-facing change lands in web, Android **and** iOS; logic tests are mirrored in all clients. |
+| Commits | New scope `ios` (`.githooks/commit-msg`). One commit per scope as before. |
+
+## Environments
+
+| Config | Bundle id | API | Signing |
+|---|---|---|---|
+| Debug | `<bundle id>.dev` | `http://localhost:8080` (simulator shares the Mac's network; no `adb reverse`) | none (simulator) |
+| Staging | `<bundle id>.staging` | `https://test.getu.club` (`getu.stagingApiUrl` in `apps/android/gradle.properties`, one source) | automatic, App Store Connect API key |
+
+ATS: Debug allows `localhost` only (`NSAllowsLocalNetworking`); Staging is https only. Version: `CFBundleShortVersionString` = `0.1.<commit count>`, `CFBundleVersion` = build minute since 2026-01-01 (same rule as Android).
+
+## Layout
+
+```
+apps/ios/
+  project.yml                 XcodeGen: targets GeTu, GeTuTests, GeTuUITests; configs Debug, Staging
+  GeTu/
+    App/                      GeTuApp, AppModel (session, me, club, features), AppDelegate (APNs)
+    Api/                      openapi-generator-config.yaml, symlink openapi.yaml → ../../../api/openapi.yaml, Client.swift
+    Design/Tokens.swift       values ported from tokens.css
+    Logic/                    ports of apps/android/.../logic/*.kt
+    Screens/                  one file per Android screen (Login, ClubSelect, Start, Plan, Leitung, Meine, Anwesend, Elemente, Element, Uebungen, Uebung, Print, Feedback, Notifications, Admin*, Pay, NdsImport, Invite, EmailStep)
+    Resources/                Assets (AppIcon from brand/, brand symbol), Localizable not needed (German only, strings inline like Android)
+  GeTuTests/                  Logic/*Tests.swift, Screens/*SnapshotTests.swift, TokensTests.swift
+  GeTuUITests/SmokeTests.swift
+```
+
+`TokensTests` parses `apps/web/src/tokens.css` at test time and fails when a ported value drifts.
+
+## Commands (root `package.json`)
+
+- `ios:gen`: `cd apps/ios && xcodegen`
+- `ios:build`: gen, then `xcodebuild -scheme GeTu -configuration Debug -destination 'generic/platform=iOS Simulator' build`
+- `ios:test`: gen, then `xcodebuild test -scheme GeTu -destination 'platform=iOS Simulator,name=iPhone 17'` (logic + snapshots; the smoke test is skipped unless `GETU_SMOKE=1`)
+- `ios:screens`: same with snapshot recording on (plain `ios:test` only renders each screen and compares nothing; the PNGs are gitignored); PNGs under `apps/ios/GeTuTests/Screens/__Snapshots__/` (iPhone 360-pt-class and iPad sizes, light mode, 200 % Dynamic Type for one screen each)
+- `ios:smoke`: `GETU_SMOKE=1` UI test against `pnpm stack:dev`
+- `ios:staging "<notes>"`: release script (outside this repository): archive Staging, export with `destination: upload` (ExportOptions.plist, `-allowProvisioningUpdates -authenticationKeyPath/-ID/-IssuerID`), set the TestFlight «What to test» text to the notes via the App Store Connect API. Refuses with a clear message while the account files below are missing.
+
+## Prerequisites
+
+1. Install Xcode from the App Store (about 20 GB) and open it once.
+2. In a terminal: `sudo xcode-select -s /Applications/Xcode.app/Contents/Developer && sudo xcodebuild -license accept && xcodebuild -downloadPlatform iOS`
+3. `brew install xcodegen`.
+
+Signing and TestFlight uploads need an Apple Developer Program account and are done by the maintainer's release tooling, which is not part of this repository.
+
+## Not built yet
+
+App Store listing and review, production build and production APNs key, Android-to-iOS shared code, widgets, Apple Watch, Sign in with Apple, dark mode beyond what the tokens define, localisation other than German.

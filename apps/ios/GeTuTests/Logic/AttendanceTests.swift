@@ -1,0 +1,179 @@
+import XCTest
+@testable import GeTu
+
+// The cases of apps/android/.../logic/AttendanceTest.kt (ids are the names themselves instead of name-based UUIDs).
+final class AttendanceTests: XCTestCase {
+    typealias Member = AttGroup.membersPayloadPayload
+
+    private func grp(_ id: String, _ ms: [Member] = [], empty: Bool = false, leaders: [String] = [], prefilled: Bool = false, openSlots: Int = 0, startTime: String? = "18:00") -> AttGroup {
+        AttGroup(
+            leaders: leaders.map { .init(id: $0, name: $0, function: .leiter) }, leadersPrefilled: prefilled, openSlots: openSlots,
+            group: .init(id: id, name: id, level: "", training: .init(id: "t", name: "T")), startTime: startTime, endTime: nil, mine: false, recordedBy: nil, recordedAt: nil, empty: empty, members: ms
+        )
+    }
+    private func m(_ id: String, _ present: Bool, _ moved: Bool = false) -> Member { .init(id: id, name: id, present: present, moved: moved) }
+
+    private lazy var loaded = [grp("g1", [m("a", true), m("b", false), m("c", false)]), grp("g2", [m("d", true), m("e", false), m("m", true, true)])]
+
+    func testDiffPerGroupUnchangedGroupsOmitted() {
+        var p = presentIds(loaded)
+        XCTAssertEqual([], attendanceDiff(loaded, p))
+        p.insert("b"); p.remove("a")
+        XCTAssertEqual([GroupDiff(groupId: "g1", added: ["b"], removed: ["a"])], attendanceDiff(loaded, p))
+        XCTAssertEqual(2, changeCount(attendanceDiff(loaded, p)))
+    }
+
+    func testMovedMembersAreIgnored() {
+        var p = presentIds(loaded)
+        p.remove("m")
+        XCTAssertEqual([], attendanceDiff(loaded, p))
+    }
+
+    func testNoTrainingMarksAGroupWithNobodyPresentOnce() {
+        let l = [grp("g1", [m("a", false), m("b", false)]), grp("g2", [m("d", false)], empty: true), grp("g3", [m("e", true)])]
+        var p = presentIds(l)
+        let empties: Set = ["g1", "g2", "g3"]
+        XCTAssertEqual([GroupDiff(groupId: "g1", added: [], removed: [], empty: true)], attendanceDiff(l, p, empties)) // g2 already saved empty, g3 has someone present
+        XCTAssertEqual(1, changeCount(attendanceDiff(l, p, empties)))
+        p.insert("a")
+        XCTAssertEqual([GroupDiff(groupId: "g1", added: ["a"], removed: [])], attendanceDiff(l, p, empties)) // names win over the mark
+        var q = presentIds(l)
+        q.remove("e")
+        XCTAssertEqual([GroupDiff(groupId: "g1", added: [], removed: [], empty: true), GroupDiff(groupId: "g3", added: [], removed: ["e"], empty: true)], attendanceDiff(l, q, empties))
+    }
+
+    func testLeitungOnlyAnEditedListOrAPerGroupConfirmedPlanIsSentThePlanAloneNever() {
+        let l = [grp("g1", [m("a", false)], leaders: ["x", "y"]), grp("g2", [m("d", false)], leaders: ["p"], prefilled: true), grp("g3", [m("e", false)], leaders: ["q"], prefilled: true)]
+        var p = presentIds(l)
+        XCTAssertEqual([], attendanceDiff(Array(l.prefix(1)), p, [], ["g1": ["y", "x"]])) // same people, other order: no change
+        XCTAssertEqual([GroupDiff(groupId: "g1", added: [], removed: [], leaders: ["x"])], attendanceDiff(Array(l.prefix(1)), p, [], ["g1": ["x"]]))
+        XCTAssertEqual([GroupDiff(groupId: "g1", added: [], removed: [], leaders: [])], attendanceDiff(Array(l.prefix(1)), p, [], ["g1": []])) // clearing a saved list
+        p.insert("d")
+        XCTAssertEqual([GroupDiff(groupId: "g2", added: ["d"], removed: [])], attendanceDiff(l, p)) // g2 prefilled: names only, no Leitung; g3 nothing
+        XCTAssertEqual([], attendanceDiff(Array(l.suffix(1)), []))
+        XCTAssertEqual([GroupDiff(groupId: "g3", added: [], removed: [], leaders: ["q"])], attendanceDiff(Array(l.suffix(1)), [], [], ["g3": ["q"]])) // «Leitung bestätigen»
+        XCTAssertEqual(2, changeCount(attendanceDiff(l, p, [], ["g3": ["q"]])))
+        XCTAssertEqual([GroupDiff(groupId: "g4", added: ["f"], removed: [])], attendanceDiff([grp("g4", [m("f", false)], prefilled: true, openSlots: 1)], ["f"])) // only open slots: nothing to confirm
+    }
+
+    func testDauerFollowsTheTaetigkeit() {
+        XCTAssertNil(durationFor(.Training, 90))
+        XCTAssertNil(durationFor(.Lagertag, 240))
+        XCTAssertEqual([240, 240, 300], [nil, 180, 300].map { durationFor(.Trainingstag, $0) })
+        XCTAssertEqual([nil, nil, 180], [nil, 45, 180].map { durationFor(.Wettkampf, $0) })
+        XCTAssertEqual(["240 Min. · 4 Std.", "180 Min. · 3 Std.", "90 Min. · 1,5 Std."], [240, 180, 90].map(durationLabel))
+    }
+
+    func testLineUnderLeitung() {
+        XCTAssertEqual("Aus Plan", leaderStatus(grp("g", leaders: ["x"], prefilled: true)))
+        XCTAssertEqual("Leitung offen", leaderStatus(grp("g", leaders: ["x"], prefilled: true, openSlots: 1)))
+        XCTAssertEqual("2 Leitungen offen", leaderStatus(grp("g", openSlots: 2)))
+        XCTAssertEqual("Gespeichert", leaderStatus(grp("g", leaders: ["x"])))
+        XCTAssertEqual("", leaderStatus(grp("g", startTime: nil)))
+    }
+
+    func testFahrtenCardEverybodyWhoLeadsAGroupOnceWithTheGroups() {
+        let gs = [grp("Tu 3"), grp("Ti 3", leaders: ["reto"])]
+        let names = ["marco": "Marco", "timo": "Timo", "reto": "Reto"]
+        XCTAssertEqual(
+            [FahrtRow(id: "marco", name: "Marco", groups: "Tu 3, Ti 3"), FahrtRow(id: "reto", name: "Reto", groups: "Ti 3"), FahrtRow(id: "timo", name: "Timo", groups: "Tu 3")],
+            fahrtRows(gs, ["Tu 3": ["timo", "marco"], "Ti 3": ["reto", "marco"]], names)
+        )
+        XCTAssertEqual(["reto"], fahrtRows(gs, [:], names).map(\.id)) // saved leaders when nothing was edited
+    }
+
+    func testGroupsStillToRecord() {
+        let rec = grp("g")
+        XCTAssertTrue(needsRecording(rec, false))
+        XCTAssertFalse(needsRecording(rec, true)) // edited here, unsaved
+        var noPlan = rec; noPlan.startTime = nil
+        XCTAssertFalse(needsRecording(noPlan, false)) // no plan that day
+    }
+
+    func testCalendarDayStateMonthGridMonthNames() {
+        let d = { (open: Int) in CalDay(date: "2026-11-10", planned: 2, open: open, recorded: 2 - open) }
+        XCTAssertEqual([.none, .open, .tracked, .planned], [dayState(nil, "2026-11-10", "2026-11-20"), dayState(d(1), "2026-11-10", "2026-11-20"), dayState(d(0), "2026-11-10", "2026-11-20"), dayState(d(2), "2026-11-25", "2026-11-20")])
+        let g = monthGrid("2026-11") // 1 Nov 2026 is a Sunday
+        XCTAssertEqual(36, g.count)
+        XCTAssertTrue(g.prefix(6).allSatisfy { $0 == nil })
+        XCTAssertEqual("2026-11-01", g[6]); XCTAssertEqual("2026-11-30", g.last!)
+        XCTAssertEqual("2027-01", addMonths("2026-12", 1))
+        XCTAssertEqual("2025-12", addMonths("2026-01", -1))
+        XCTAssertEqual("November 2026", monthLabel("2026-11"))
+    }
+
+    func testSaveSummarySaysWhatIsWritten() {
+        let l = [grp("Ti 4", [m("a", false), m("b", true)], leaders: ["x", "y"], prefilled: true), grp("Tu 1", [m("c", false)], leaders: ["z"])]
+        var p = presentIds(l)
+        XCTAssertEqual("Keine Änderungen", saveSummary(l, attendanceDiff(l, p), false, false)) // the plan alone is nothing to save
+        XCTAssertEqual("Ti 4: Leitung bei 1 Gruppe", saveSummary(l, attendanceDiff(l, p, [], ["Ti 4": ["x", "y"]]), false, false))
+        p.insert("a"); p.insert("c")
+        XCTAssertEqual("2 anwesend", saveSummary(l, attendanceDiff(l, p), false, false))
+        XCTAssertEqual("Tu 1: 1 anwesend · Leitung bei 1 Gruppe · Tätigkeit · Fahrten", saveSummary(Array(l.dropFirst()), attendanceDiff(Array(l.dropFirst()), p, [], ["Tu 1": []]), true, true))
+        XCTAssertEqual("Keine Änderungen", saveSummary(l, [], false, false))
+        var q = presentIds(l)
+        XCTAssertFalse(hasEdits(attendanceDiff(l, q), false, false)) // the plan alone is no edit
+        XCTAssertEqual([true, true], [hasEdits(attendanceDiff(l, q), true, false), hasEdits(attendanceDiff(l, q), false, true)])
+        q.insert("a")
+        XCTAssertTrue(hasEdits(attendanceDiff(l, q), false, false))
+        XCTAssertTrue(hasEdits(attendanceDiff(Array(l.dropFirst()), presentIds(l), [], ["Tu 1": []]), false, false)) // an edited Leitung
+        XCTAssertTrue(hasEdits(attendanceDiff(l, q, [], ["Ti 4": ["x", "y"]]), false, false)) // a confirmed plan Leitung is the user's action
+    }
+
+    func testGroupStatusOneLineNeverNextToTheKeinTrainingAction() {
+        XCTAssertEqual(GroupStatus(tone: .done, text: "✓ Erfasst: 5 von 8 da", action: false), groupStatus(true, false, 5, 8, false, false))
+        XCTAssertEqual(GroupStatus(tone: .empty, text: "Kein Training / niemand da", action: false), groupStatus(true, true, 0, 8, false, false))
+        XCTAssertEqual(GroupStatus(tone: .none, text: "", action: true), groupStatus(true, false, 0, 8, false, false)) // saved with nobody and not marked empty: names not recorded
+        XCTAssertEqual(GroupStatus(tone: .need, text: "", action: true), groupStatus(false, false, 0, 8, false, true))
+        XCTAssertEqual(GroupStatus(tone: .none, text: "", action: true), groupStatus(false, false, 0, 8, false, false))
+        XCTAssertEqual(GroupStatus(tone: .empty, text: "Kein Training / niemand da", action: false), groupStatus(true, true, 0, 8, true, false)) // an unsaved Leitung change does not hide it
+        XCTAssertEqual(GroupStatus(tone: .changed, text: "3 von 8 da · noch nicht gespeichert", action: false), groupStatus(true, false, 3, 8, true, false))
+    }
+
+    func testChangeLogInPlainLanguage() {
+        let lea = Schemas.PersonRef(id: "lea", name: "Lea Muster"), tu1 = Schemas.PersonRef(id: "tu1", name: "Tu 1")
+        func e(_ group: Schemas.PersonRef? = tu1, kind: AttLog.entryKindPayload? = .group, added: [String]? = nil, removed: [String]? = nil, empty: Bool? = nil, leaders: [String]? = nil, drivers: [String]? = nil) -> AttLog {
+            AttLog(at: Date(timeIntervalSince1970: 1_780_000_000), by: lea, group: group, text: "anderer Text", entryKind: kind, added: added, removed: removed, empty: empty, leaders: leaders, drivers: drivers)
+        }
+        XCTAssertEqual("Lea hat Kevin (Tu 1) als anwesend markiert; Lea hat Anna, Urs (Tu 1) als abwesend markiert", logSentence(e(added: ["Kevin"], removed: ["Anna", "Urs"])))
+        XCTAssertEqual("Lea hat Tu 1 als «Kein Training» erfasst; Lea hat die Leitung von Tu 1 auf Marco, Timo gesetzt", logSentence(e(empty: true, leaders: ["Marco", "Timo"])))
+        XCTAssertEqual("Lea hat die Leitung von Tu 1 entfernt", logSentence(e(leaders: [])))
+        XCTAssertEqual("Fahrt: keine Fahrt erfasst", logSentence(e(nil, kind: .drivers, drivers: [])))
+        XCTAssertEqual("Fahrt: Greta, Urs", logSentence(e(nil, kind: .drivers, drivers: ["Greta", "Urs"])))
+        XCTAssertEqual("anderer Text", logSentence(e(kind: nil))) // an older server: the text as it is
+        XCTAssertEqual("anderer Text", logSentence(e())) // a group entry without any change
+    }
+
+    func testRelativeTimeAndOpenCountOfADay() {
+        XCTAssertEqual(["gerade eben", "vor 5 Min.", "vor 6 Std.", "vor 2 Tg."], [relTime(10_000), relTime(5 * 60_000), relTime(6 * 3_600_000), relTime(50 * 3_600_000)])
+        let d = { (open: Int) in CalDay(date: "2026-11-10", planned: 8, open: open, recorded: 8 - open) }
+        XCTAssertEqual(["", "2 offen", ""], [openLabel(nil), openLabel(d(2)), openLabel(d(0))])
+        // «Nur meine Gruppen»: openMine counts, an older server without it falls back to open
+        let mine = CalDay(date: "2026-11-10", planned: 8, open: 5, recorded: 3, openMine: 1)
+        var noMine = mine; noMine.openMine = nil
+        XCTAssertEqual([5, 1, 5], [dayFor(mine, false)!.open, dayFor(mine, true)!.open, dayFor(noMine, true)!.open])
+        XCTAssertNil(dayFor(nil, true))
+        XCTAssertEqual("1 offen", openLabel(dayFor(mine, true)))
+        var pm = mine; pm.plannedMine = 3
+        XCTAssertEqual("1 offen", openLabel(dayFor(pm, true)))
+        XCTAssertEqual("1 offen", openLabel(dayFor(mine, true))) // an older server without plannedMine
+        pm.plannedMine = 0
+        XCTAssertNil(dayFor(pm, true)) // none of my groups: no day
+    }
+
+    private func cd(_ date: String, _ planned: Int = 1, _ open: Int = 0) -> CalDay { CalDay(date: date, planned: planned, open: open, recorded: planned - open) }
+
+    func testDefaultDateTodayWithTrainingElseLatestOpenDayElseToday() {
+        XCTAssertEqual("2026-11-28", defaultDate([cd("2026-11-26", 2, 0), cd("2026-11-28", 2, 2)], "2026-11-28"))
+        XCTAssertEqual("2026-11-26", defaultDate([cd("2026-11-24", 2, 1), cd("2026-11-26", 2, 2), cd("2026-11-25", 2, 0)], "2026-11-28"))
+        XCTAssertEqual("2026-11-28", defaultDate([cd("2026-11-26", 2, 0)], "2026-11-28"))
+        XCTAssertEqual("2026-11-28", defaultDate([], "2026-11-28"))
+    }
+
+    func testNearestTrainingClosestDayUpToMaxTieGoesEarlier() {
+        XCTAssertEqual("2026-11-26", nearestTraining([cd("2026-11-24"), cd("2026-11-26")], "2026-11-28", "2026-11-28"))
+        XCTAssertEqual("2026-11-26", nearestTraining([cd("2026-11-26"), cd("2026-11-30")], "2026-11-28", "2026-11-28"))
+        XCTAssertEqual("2026-11-24", nearestTraining([cd("2026-11-24"), cd("2026-11-28", 0), cd("2026-11-30")], "2026-11-28", "2026-11-29"))
+        XCTAssertNil(nearestTraining([], "2026-11-28", "2026-11-28"))
+    }
+}

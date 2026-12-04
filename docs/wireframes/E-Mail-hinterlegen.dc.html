@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu: E-Mail-Adresse hinterlegen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.in{min-height:48px;box-sizing:border-box;padding:0 12px;border:1px solid #5b6663;border-radius:8px;font:inherit;background:#fff;color:#1c2422;width:100%}
+.lab{font-size:14px;line-height:20px;font-weight:600}
+.card{width:100%;max-width:400px;box-sizing:border-box;padding:24px;background:#ffffff;border:1.5px solid #1c2422;border-radius:16px;display:flex;flex-direction:column;gap:16px}
+.step{font-size:12px;line-height:16px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#5b6663}
+</style>
+</helmet>
+<div style="min-height: 820px; box-sizing: border-box; padding: 48px 16px; display: flex; flex-direction: column; align-items: center; gap: 24px; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<div style="display: flex; flex-direction: column; align-items: center; gap: 4px; text-align: center">
+<span style="font-size: 28px; line-height: 32px; font-weight: 700">GeTu</span>
+<span style="font-size: 14px; line-height: 20px; color: #5b6663">TV Musterdorf</span>
+</div>
+
+<div style="width: 100%; display: flex; flex-wrap: wrap; justify-content: center; align-items: flex-start; gap: 32px">
+
+<main class="card">
+<span class="step">Nach der Anmeldung mit Benutzername</span>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Hoi Urs, neu meldest du dich mit E-Mail an</h1>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">Der Benutzername «urs» funktioniert noch bis [Datum]. Mit der E-Mail-Adresse kannst du dein Passwort künftig selbst zurücksetzen. Dein Passwort bleibt gleich.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label class="lab" for="mail">E-Mail</label><input id="mail" class="in" type="email" inputmode="email" autocomplete="email" autocapitalize="off" spellcheck="false" value="[urs@…]"><span style="font-size: 14px; line-height: 20px; color: #5b6663">Vom Admin vorgeschlagen; du kannst sie ändern.</span></div>
+<button type="button" style="min-height: 48px; box-sizing: border-box; padding: 0 24px; background: #1c2422; color: #ffffff; border: 0; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer">Bestätigungslink senden</button>
+<a href="Start-Desktop.dc.html" style="min-height: 44px; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600">Später, weiter zu GeTu</a>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #5b6663">«Später» gibt es nur bis [Datum]. Danach erscheint diese Seite nach jeder Anmeldung, bis die Adresse bestätigt ist.</p>
+</main>
+
+<section class="card" aria-label="Nach dem Senden">
+<span class="step">Nach dem Senden</span>
+<div role="status" style="display: flex; flex-direction: column; gap: 8px">
+<svg aria-hidden="true" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#1c2422" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="M3 7l9 6 9-6"></path></svg>
+<h2 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Bestätige deine Adresse</h2>
+<p style="margin: 0; font-size: 14px; line-height: 20px">Wir haben einen Link an <strong>[urs@…]</strong> geschickt. Sobald du ihn öffnest, meldest du dich mit dieser Adresse an; der Benutzername gilt dann nicht mehr.</p>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">Du kannst GeTu bis dahin normal benutzen. Oben steht ein Hinweis, bis die Adresse bestätigt ist.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" style="flex: 1 1 140px; min-height: 48px; box-sizing: border-box; padding: 0 16px; background: #ffffff; color: #1c2422; border: 1.5px solid #1c2422; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Erneut senden</button>
+<button type="button" style="flex: 1 1 140px; min-height: 48px; box-sizing: border-box; padding: 0 16px; background: #ffffff; color: #1c2422; border: 1.5px solid #1c2422; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Adresse ändern</button>
+</div>
+<a href="Start-Desktop.dc.html" style="min-height: 48px; box-sizing: border-box; padding: 0 24px; display: flex; align-items: center; justify-content: center; background: #1c2422; color: #ffffff; border-radius: 8px; font-weight: 600; text-decoration: none">Weiter zu GeTu</a>
+</section>
+
+<section class="card" aria-label="Hinweis in der App">
+<span class="step">Hinweis oben in GeTu, bis bestätigt</span>
+<div role="status" style="padding: 12px; border: 1.5px solid #1c2422; border-radius: 8px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 20px">
+<span><strong>E-Mail noch nicht bestätigt.</strong> Ab [Datum] ist die Anmeldung nur noch mit E-Mail möglich.</span>
+<a href="#erneut" style="font-weight: 600">Link erneut senden</a>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">Kein Zugriff auf die Adresse? Melde dich bei [Name, Telefon oder Chat]; der Admin kann sie unter «Personen und Logins» korrigieren.</p>
+</section>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":820}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,135 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildPayCsv, computePay, count, einsaetze, total, type Fn, type LeaderRow } from "../src/pay.js";
+import { addLogin, as, makeTraining, setup, ymd } from "./helpers.js";
+
+const row = (o: Partial<LeaderRow>): LeaderRow => ({ date: "2026-11-02", personId: "p1", name: "Marco", groupId: "g1", groupName: "Tu 1", function: "leiter", time: "17:15", kind: "Training", durationMin: 90, ...o });
+const RATES = { leiter: 30, hilfsleiter: 20, fahrt: 15 };
+
+describe("einsaetze (pure)", () => {
+  it("two groups at the same time are one Einsatz, two times in one evening are two", () => {
+    expect(einsaetze([row({}), row({ groupId: "g2", groupName: "Tu 2" })], [])).toHaveLength(1);
+    expect(einsaetze([row({}), row({ groupId: "g2", groupName: "Tu 2" })], [])[0].groups.map((g) => g.name)).toEqual(["Tu 1", "Tu 2"]);
+    expect(einsaetze([row({}), row({ groupId: "g2", groupName: "Tu 2", time: "18:00" })], [])).toHaveLength(2);
+    expect(einsaetze([row({}), row({ date: "2026-11-09" })], [])).toHaveLength(2);
+  });
+
+  it("counts a non-Training day once per person and date, whatever the groups", () => {
+    const es = einsaetze([row({ kind: "Trainingstag", time: "17:15", durationMin: 240 }), row({ kind: "Trainingstag", groupId: "g2", time: "18:00", durationMin: 240 })], []);
+    expect(es).toHaveLength(1);
+    expect(es[0]).toMatchObject({ kind: "Trainingstag", time: null, durationMin: 240 });
+  });
+
+  it("groups without a planned session share one Einsatz per date", () => {
+    expect(einsaetze([row({ time: null }), row({ groupId: "g2", time: null })], [])).toHaveLength(1);
+  });
+
+  it("counts with the stored function, leiter winning inside one Einsatz", () => {
+    const es = einsaetze([row({ function: "hilfsleiter" }), row({ date: "2026-11-09", function: "leiter" }), row({ date: "2026-11-16", function: "hilfsleiter" }), row({ date: "2026-11-16", groupId: "g2", function: "leiter" })], []);
+    expect(es.map((e) => e.function)).toEqual(["hilfsleiter", "leiter", "leiter"]);
+    expect(count(es)).toEqual({ leiter: 2, hilfsleiter: 1, fahrten: 0 });
+  });
+
+  it("a Fahrt counts only on a Wettkampf day with a leader row", () => {
+    const w = row({ kind: "Wettkampf", date: "2026-11-21" });
+    const es = einsaetze([w, row({ personId: "p2", name: "Lea", date: "2026-11-21", kind: "Wettkampf" }), row({})], [{ date: "2026-11-21", personId: "p1" }, { date: "2026-11-02", personId: "p1" }, { date: "2026-11-21", personId: "p9" }]);
+    expect(es.map((e) => [e.name, e.date, e.drove])).toEqual([["Lea", "2026-11-21", false], ["Marco", "2026-11-02", false], ["Marco", "2026-11-21", true]]);
+    expect(count(es).fahrten).toBe(1);
+  });
+
+  it("rounds in cents and sums the rows", () => {
+    const es = einsaetze([row({}), row({ date: "2026-11-09" }), row({ date: "2026-11-16" })], []);
+    expect(total(count(es), { leiter: 0.07, hilfsleiter: 0, fahrt: 0 })).toBe(0.21);
+    const { rows, sum } = computePay([...es, ...einsaetze([row({ personId: "p2", name: "Anna", function: "hilfsleiter" })], [])], RATES);
+    expect(rows.map((r) => [r.person.name, r.leiter, r.hilfsleiter, r.total])).toEqual([["Anna", 0, 1, 20], ["Marco", 3, 0, 90]]);
+    expect(sum).toEqual({ leiter: 3, hilfsleiter: 1, fahrten: 0, total: 110 });
+  });
+
+  it("writes a CSV with BOM, CRLF, plain amounts and quoted fields", () => {
+    const es = einsaetze([row({ name: "Marco; \"M\"" }), row({ name: "Marco; \"M\"", kind: "Wettkampf", date: "2026-11-21" })], [{ date: "2026-11-21", personId: "p1" }]);
+    const csv = buildPayCsv(es, { leiter: 1000, hilfsleiter: 20, fahrt: 2000.5 }, "2026-08-01", "2026-11-27");
+    const lines = csv.split("\r\n");
+    expect(csv.startsWith("﻿Abrechnung 2026-08-01 bis 2026-11-27\r\n\r\nName;Einsätze Leiter/in;")).toBe(true);
+    expect(csv.endsWith("\r\n")).toBe(true);
+    expect(lines[3]).toBe('"Marco; ""M""";2;1000.00;0;20.00;1;2000.50;4000.50');
+    expect(lines[4]).toBe("Total;2;1000.00;0;20.00;1;2000.50;4000.50");
+    expect(lines.slice(6, 9)).toEqual(["Name;Datum;Tätigkeit;Gruppen;Zeit;Dauer;Als;Fahrt", '"Marco; ""M""";2026-11-02;Training;Tu 1;17:15;90;Leiter/in;', '"Marco; ""M""";2026-11-21;Wettkampf;Tu 1;;90;Leiter/in;ja']);
+  });
+});
+
+let s: Awaited<ReturnType<typeof setup>>;
+let marco: Awaited<ReturnType<typeof as>>, lea: Awaited<ReturnType<typeof as>>, head: Awaited<ReturnType<typeof as>>;
+const pid = async (name: string) => (await s.db.query("SELECT id FROM person WHERE name = $1", [name])).rows[0].id as string;
+const lead = (date: string, gsid: string, person: string, fn: Fn = "leiter") =>
+  s.db.query("INSERT INTO attendance_leader (date, group_id, person_id, function) SELECT $1, group_id, $3, $4 FROM group_session WHERE id = $2", [date, gsid, person, fn]);
+
+beforeAll(async () => {
+  s = await setup();
+  await addLogin(s.db, { username: "kopf", roles: "{coach,head_coach}" });
+  [marco, lea, head] = [await as(s.app, "marco"), await as(s.app, "lea"), await as(s.app, "kopf")];
+});
+afterAll(() => s.close());
+
+describe("pay routes", () => {
+  it("rates default to 0, only a club admin reads or changes them, a change is audited", async () => {
+    expect((await lea("GET", "/pay/rates")).json()).toEqual({ leiter: 0, hilfsleiter: 0, fahrt: 0 });
+    for (const call of [marco, head]) {
+      expect((await call("GET", "/pay/rates")).statusCode).toBe(403);
+      expect((await call("PUT", "/pay/rates", RATES)).statusCode).toBe(403);
+      expect((await call("GET", `/pay?from=${ymd(-5)}&to=${ymd(0)}`)).statusCode).toBe(403);
+      expect((await call("GET", `/pay.csv?from=${ymd(-5)}&to=${ymd(0)}`)).statusCode).toBe(403);
+      expect((await call("GET", `/pay/${await pid("Marco")}?from=${ymd(-5)}&to=${ymd(0)}`)).statusCode).toBe(403);
+    }
+    for (const bad of [{ ...RATES, leiter: -1 }, { ...RATES, fahrt: 1.005 }, { ...RATES, leiter: 1e9 }, { leiter: 1, hilfsleiter: 1 }, { ...RATES, extra: 1 }])
+      expect((await lea("PUT", "/pay/rates", bad)).statusCode, JSON.stringify(bad)).toBe(400);
+    expect((await lea("PUT", "/pay/rates", { leiter: 30, hilfsleiter: 20, fahrt: 15.5 })).json()).toEqual({ leiter: 30, hilfsleiter: 20, fahrt: 15.5 });
+    await lea("PUT", "/pay/rates", { leiter: 30, hilfsleiter: 20, fahrt: 15.5 }); // unchanged: no second line
+    expect((await s.db.query("SELECT area, action, text FROM audit_log WHERE area = 'pay'")).rows).toEqual([
+      { area: "pay", action: "pay.rates", text: "Ansätze geändert: Leiter/in 30.00, Hilfsleiter/in 20.00, Fahrt 15.50 (vorher 0.00, 0.00, 0.00)" },
+    ]);
+    await lea("PUT", "/pay/rates", RATES);
+  });
+
+  it("computes the table and a person's Einsätze from saved Leitung; Marco sees his own without money", async () => {
+    const [m, l] = [await pid("Marco"), await pid("Lea")];
+    const [d1, d2, d3] = [ymd(-30), ymd(-23), ymd(-16)];
+    const a = await makeTraining(s.db, d1, "17:15", []), b = await makeTraining(s.db, d1, "17:15", []), c = await makeTraining(s.db, d1, "18:30", []);
+    await lead(d1, a.groupSessionId, m); await lead(d1, b.groupSessionId, m); await lead(d1, c.groupSessionId, m, "hilfsleiter"); // 17:15 once, 18:30 once
+    await lead(d1, b.groupSessionId, l, "hilfsleiter");
+    const w = await makeTraining(s.db, d2, "10:00", []);
+    await lead(d2, w.groupSessionId, m);
+    await s.db.query("INSERT INTO attendance_day (date, kind, duration_min) VALUES ($1, 'Wettkampf', 180)", [d2]);
+    await s.db.query("INSERT INTO attendance_driver (date, person_id) VALUES ($1, $2)", [d2, m]);
+    const e = await makeTraining(s.db, d3, "17:15", []); // marked «niemand da»: no Einsatz
+    await lead(d3, e.groupSessionId, m);
+    await s.db.query("INSERT INTO attendance_group (date, group_id, empty) SELECT $1, group_id, true FROM group_session WHERE id = $2", [d3, e.groupSessionId]);
+
+    const range = `from=${ymd(-40)}&to=${ymd(0)}`;
+    const pay = (await lea("GET", `/pay?${range}`)).json();
+    expect(pay.rates).toEqual(RATES);
+    expect(pay.rows).toEqual([
+      { person: { id: l, name: "Lea" }, leiter: 0, hilfsleiter: 1, fahrten: 0, total: 20 },
+      { person: { id: m, name: "Marco" }, leiter: 2, hilfsleiter: 1, fahrten: 1, total: 2 * 30 + 20 + 15 },
+    ]);
+    expect(pay.sum).toEqual({ leiter: 2, hilfsleiter: 2, fahrten: 1, total: 115 });
+    expect((await lea("GET", `/pay?from=${ymd(-5)}&to=${ymd(-6)}`)).statusCode).toBe(400);
+    expect((await lea("GET", `/pay?from=${ymd(-500)}&to=${ymd(0)}`)).statusCode).toBe(400);
+
+    const one = (await lea("GET", `/pay/${m}?${range}`)).json();
+    expect(one.counts).toEqual({ leiter: 2, hilfsleiter: 1, fahrten: 1 });
+    expect(one.total).toBe(95);
+    expect(one.rows.map((r: any) => [r.date, r.kind, r.time, r.function, r.drove, r.groups.length])).toEqual([[d1, "Training", "17:15", "leiter", false, 2], [d1, "Training", "18:30", "hilfsleiter", false, 1], [d2, "Wettkampf", null, "leiter", true, 1]]);
+    expect(one.rows[2].durationMin).toBe(180);
+    expect((await lea("GET", `/pay/${crypto.randomUUID()}?${range}`)).statusCode).toBe(404);
+
+    const mine = (await marco("GET", `/me/einsaetze?${range}`)).json();
+    expect(mine.counts).toEqual(one.counts);
+    expect(mine.rows).toEqual(one.rows);
+    expect(JSON.stringify(mine)).not.toMatch(/total|rates|CHF/);
+    expect((await head("GET", `/me/einsaetze?${range}`)).json().rows).toEqual([]);
+
+    const csv = await lea("GET", `/pay.csv?${range}`);
+    expect(csv.headers["content-type"]).toContain("text/csv");
+    expect(csv.headers["content-disposition"]).toContain(`abrechnung-${ymd(-40)}-${ymd(0)}.csv`);
+    expect(csv.body).toContain("Marco;2;30.00;1;20.00;1;15.00;95.00");
+  });
+});

@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Anwesenheit (Bauteil)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<div style="display: flex; flex-direction: column; gap: 24px; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<section aria-label="Stand" style="background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px">
+<h2 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600">Stand für {{dateLabel}}</h2>
+<span style="font-size: 14px; line-height: 20px; font-weight: 600">{{recordedLabel}}</span>
+</div>
+<sc-if value="{{hasLog}}" hint-placeholder-val="{{true}}">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<sc-for list="{{log}}" as="e" hint-placeholder-count="2">
+<div style="display: flex; gap: 8px; font-size: 14px; line-height: 20px"><span style="flex: 0 0 48px; color: #5b6663">{{e.at}}</span><span><strong>{{e.by}}</strong> · {{e.text}}</span></div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{noLog}}" hint-placeholder-val="{{false}}">
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">Noch nichts erfasst.</p>
+</sc-if>
+<p style="margin: 0; font-size: 12px; line-height: 16px; color: #5b6663">Alle dürfen ergänzen und korrigieren. Gespeicherte Änderungen erscheinen hier mit Name und Uhrzeit.</p>
+</section>
+
+<section aria-label="Tag" style="background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-direction: column; gap: 4px; max-width: 280px">
+<label for="att-date" style="font-size: 12px; line-height: 16px; font-weight: 600; color: #5b6663">Datum</label>
+<input id="att-date" type="date" value="{{date}}" onChange="{{onDate}}" style="min-height: 48px; box-sizing: border-box; padding: 0 12px; border: 1px solid #5b6663; border-radius: 8px; font: inherit; background: #ffffff; color: #1c2422; width: 100%">
+<span style="font-size: 14px; line-height: 20px; color: #5b6663">{{dateLabel}}</span>
+</div>
+
+<div role="group" aria-label="Tätigkeit" style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #5b6663">Tätigkeit</span>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{kinds}}" as="o" hint-placeholder-count="3">
+<sc-if value="{{o.on}}" hint-placeholder-val="{{false}}">
+<button type="button" aria-pressed="true" onClick="{{o.pick}}" style="flex: 1 1 100px; min-height: 48px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1.5px solid #1c2422; border-radius: 8px; background: #1c2422; color: #ffffff; font: inherit; font-weight: 600; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>{{o.label}}</button>
+</sc-if>
+<sc-if value="{{o.off}}" hint-placeholder-val="{{true}}">
+<button type="button" aria-pressed="false" onClick="{{o.pick}}" style="flex: 1 1 100px; min-height: 48px; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; justify-content: center; border: 1.5px solid #5b6663; border-radius: 8px; background: #ffffff; color: #1c2422; font: inherit; font-weight: 500; cursor: pointer">{{o.label}}</button>
+</sc-if>
+</sc-for>
+</div>
+</div>
+
+<div role="group" aria-label="Leitung" style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #5b6663">Leitung</span>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px">
+<sc-for list="{{leiter}}" as="l" hint-placeholder-count="6">
+<sc-if value="{{l.on}}" hint-placeholder-val="{{false}}">
+<button type="button" aria-pressed="true" onClick="{{l.toggle}}" style="min-height: 48px; width: 100%; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1.5px solid #1c2422; border-radius: 8px; background: #1c2422; color: #ffffff; font: inherit; font-weight: 600; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>{{l.name}}</button>
+</sc-if>
+<sc-if value="{{l.off}}" hint-placeholder-val="{{true}}">
+<button type="button" aria-pressed="false" onClick="{{l.toggle}}" style="min-height: 48px; width: 100%; box-sizing: border-box; padding: 0 12px; display: flex; align-items: center; justify-content: center; border: 1.5px solid #5b6663; border-radius: 8px; background: #ffffff; color: #1c2422; font: inherit; font-weight: 500; cursor: pointer">{{l.name}}</button>
+</sc-if>
+</sc-for>
+</div>
+</div>
+
+</section>
+
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: -8px">
+<span style="font-size: 14px; line-height: 20px; color: #5b6663">Ein Speichern für den ganzen Tag</span>
+<div role="group" aria-label="Gruppen nach Zeit filtern" style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; color: #5b6663">Zeige</span>
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="3">
+<sc-if value="{{f.on}}" hint-placeholder-val="{{false}}">
+<button type="button" aria-pressed="true" onClick="{{f.pick}}" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #1c2422; border-radius: 8px; background: #1c2422; color: #ffffff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{f.label}}</button>
+</sc-if>
+<sc-if value="{{f.off}}" hint-placeholder-val="{{true}}">
+<button type="button" aria-pressed="false" onClick="{{f.pick}}" style="min-height: 44px; box-sizing: border-box; padding: 0 12px; border: 1.5px solid #5b6663; border-radius: 8px; background: #ffffff; color: #1c2422; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">{{f.label}}</button>
+</sc-if>
+</sc-for>
+</div>
+</div>
+
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+<sc-if value="{{g.firstOther}}" hint-placeholder-val="{{false}}">
+<h2 style="margin: 8px 0 -8px; font-size: 17px; line-height: 24px; font-weight: 600">Weitere Gruppen</h2>
+</sc-if>
+<section aria-label="{{g.name}}" style="background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column">
+<sc-if value="{{g.mine}}" hint-placeholder-val="{{false}}">
+<span style="font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: #5b6663">Deine Gruppe</span>
+</sc-if>
+<h3 style="margin: 0; font-size: 17px; line-height: 24px; font-weight: 600">{{g.name}}</h3>
+<span style="font-size: 14px; line-height: 20px; color: #5b6663">{{g.timeLabel}} · {{g.countLabel}}</span>
+<sc-if value="{{g.warn}}" hint-placeholder-val="{{false}}">
+<span style="font-size: 14px; line-height: 20px; font-weight: 600; color: #a8500a">{{g.status}}</span>
+</sc-if>
+<sc-if value="{{g.ok}}" hint-placeholder-val="{{true}}">
+<span style="font-size: 14px; line-height: 20px; color: #5b6663">{{g.status}}</span>
+</sc-if>
+</div>
+<button type="button" onClick="{{g.toggleAll}}" style="min-height: 44px; box-sizing: border-box; padding: 0 14px; border: 1.5px solid #1c2422; border-radius: 8px; background: #ffffff; color: #1c2422; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{g.allLabel}}</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px">
+<sc-for list="{{g.kids}}" as="k" hint-placeholder-count="6">
+<sc-if value="{{k.on}}" hint-placeholder-val="{{false}}">
+<button type="button" aria-pressed="true" onClick="{{k.toggle}}" style="min-height: 48px; width: 100%; box-sizing: border-box; padding: 0 8px; display: flex; align-items: center; justify-content: center; gap: 6px; border: 1.5px solid #1c2422; border-radius: 8px; background: #1c2422; color: #ffffff; font: inherit; font-weight: 600; cursor: pointer"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>{{k.name}}</button>
+</sc-if>
+<sc-if value="{{k.off}}" hint-placeholder-val="{{true}}">
+<button type="button" aria-pressed="false" onClick="{{k.toggle}}" style="min-height: 48px; width: 100%; box-sizing: border-box; padding: 0 8px; display: flex; align-items: center; justify-content: center; border: 1.5px solid #5b6663; border-radius: 8px; background: #ffffff; color: #1c2422; font: inherit; font-weight: 500; cursor: pointer">{{k.name}}</button>
+</sc-if>
+</sc-for>
+</div>
+</section>
+</sc-for>
+
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">Fehlt jemand? Hauptleiter und Admin legen Turner:innen unter <a href="Admin-Turner.dc.html" style="color: #1c2422; font-weight: 600">Admin › Turner</a> an und teilen sie einer Gruppe zu.</p>
+
+<sc-if value="{{notSaved}}" hint-placeholder-val="{{true}}">
+<div style="position: sticky; bottom: 0; background: #ffffff; border: 1.5px solid #1c2422; border-radius: 16px; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column">
+<span style="font-weight: 600">{{summary}}</span>
+<span style="font-size: 14px; line-height: 20px; color: #5b6663">{{dateLabel}} · {{kindLabel}} · {{groupsLabel}}</span>
+</div>
+<button type="button" onClick="{{save}}" style="min-height: 48px; box-sizing: border-box; padding: 0 24px; border: 1.5px solid #1c2422; border-radius: 8px; background: #1c2422; color: #ffffff; font: inherit; font-weight: 600; cursor: pointer">Tag speichern</button>
+</div>
+</sc-if>
+
+<sc-if value="{{saved}}" hint-placeholder-val="{{false}}">
+<div role="status" style="background: #ffffff; border: 1.5px solid #1c2422; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; align-items: center; gap: 8px">
+<svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"></path></svg>
+<span style="font-size: 17px; line-height: 24px; font-weight: 600">Tag gespeichert</span>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">{{summary}} · {{dateLabel}} · {{kindLabel}} · {{groupsLabel}}</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" onClick="{{edit}}" style="min-height: 48px; box-sizing: border-box; padding: 0 20px; border: 1.5px solid #1c2422; border-radius: 8px; background: #ffffff; color: #1c2422; font: inherit; font-weight: 600; cursor: pointer">Anpassen</button>
+<a href="Dashboard.dc.html" style="min-height: 48px; box-sizing: border-box; padding: 0 20px; display: flex; align-items: center; background: #1c2422; color: #ffffff; border-radius: 8px; font-weight: 600; text-decoration: none">Zum Start</a>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1900}}'>
+const GROUPS = [
+{ id: 'tu1', name: 'Tu 1 · Rookies – K1', slot: 1, mine: true, kids: ['Noel', 'Moritz', 'Samuel', 'Sven', 'Pascal', 'Livio', 'Kevin'] },
+{ id: 'tu2', name: 'Tu 2 · K1 – K2', slot: 1, kids: ['Marcel', 'Simon', 'Andreas', 'Beat', 'Gabriel'] },
+{ id: 'tu3', name: 'Tu 3 · K3 – K4', slot: 1, kids: ['Patrick', 'Silas', 'Tobias', 'Joel', 'Rafael'] },
+{ id: 'k5', name: 'Tu/Ti K5+ · Aktive', slot: 1, kids: ['Jannis', 'Lukas', 'David', 'Florian', 'Manuel', 'Yannick', 'Stefan', 'Dennis', 'Laura', 'Sabrina', 'Urs', 'Timo'] },
+{ id: 'ti1', name: 'Ti 1', slot: 0, kids: ['Tina', 'Miriam', 'Nadja', 'Manuela', 'Vanessa', 'Elena'] },
+{ id: 'ti2', name: 'Ti 2 · K2', slot: 1, kids: ['Rahel', 'Mara', 'Jasmin', 'Chloé'] },
+{ id: 'ti3', name: 'Ti 3 · K3', slot: 1, kids: ['Lisa', 'Melanie', 'Larissa', 'Olivia'] },
+{ id: 'ti4', name: 'Ti 4 · K4', slot: 1, kids: ['Bettina', 'Fiona', 'Carla', 'Hanna'] }
+];
+const LEITER = ['Lea', 'Marco', 'Urs', 'Ueli', 'Reto', 'Timo'];
+const SLOTS = ['17:15–18:45', '18:00–20:00'];
+const KINDS = ['Training', 'Wettkampf', 'Trainingstag'];
+const WD = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+const MO = ['Yannick.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sept.', 'Okt.', 'Nov.', 'Dez.'];
+
+const DEFAULTS = {
+'2026-11-13': {
+present: { 'Noel': true, 'Moritz': true, 'Samuel': true, 'Sven': true, 'Marcel': true, 'Simon': true, 'Beat': true },
+meta: { tu1: { by: 'Marco', at: '18:42' }, tu2: { by: 'Ueli', at: '19:05' } },
+log: [
+{ at: '19:05', by: 'Ueli', text: 'Tu 2 gespeichert' },
+{ at: '18:42', by: 'Marco', text: 'Tu 1 gespeichert' }
+]
+}
+};
+
+class Component extends DCLogic {
+cur() {
+const s = this.state || {};
+const date = s.date || '2026-11-13';
+const d = DEFAULTS[date] || { present: {}, meta: {}, log: [] };
+const base = s.base || d.present;
+return { s: s, date: date, base: base, present: s.present || base, meta: s.meta || d.meta, log: s.log || d.log };
+}
+getLeiter() {
+return (this.state && this.state.leiter) || { 'Lea': true, 'Marco': true };
+}
+renderVals() {
+const c = this.cur();
+const s = c.s;
+const date = c.date;
+const kind = s.kind == null ? 0 : s.kind;
+const filter = s.filter == null ? -1 : s.filter;
+const saved = !!s.saved;
+const present = c.present;
+const base = c.base;
+const meta = c.meta;
+const leiterSel = this.getLeiter();
+
+const d = new Date(date + 'T12:00:00');
+const dateLabel = isNaN(d.getTime()) ? '' : WD[d.getDay()] + ', ' + d.getDate() + '. ' + MO[d.getMonth()] + ' ' + d.getFullYear();
+
+const changedOf = (g) => g.kids.some((n) => !!present[n] !== !!base[n]);
+let nKids = 0;
+let nGroups = 0;
+let nRecorded = 0;
+GROUPS.forEach((g) => {
+const on = g.kids.filter((n) => present[n]).length;
+nKids += on;
+if (on > 0) { nGroups += 1; }
+if (meta[g.id]) { nRecorded += 1; }
+});
+
+const visible = GROUPS.filter((g) => filter === -1 || g.slot === filter);
+const groups = visible.map((g, i) => {
+const on = g.kids.filter((n) => present[n]).length;
+const all = on === g.kids.length;
+const changed = changedOf(g);
+const m = meta[g.id];
+const status = changed ? 'Geändert, noch nicht gespeichert' : (m ? 'Erfasst von ' + m.by + ', ' + m.at : 'Noch nicht erfasst');
+const warn = changed || !m;
+return {
+name: g.name,
+mine: !!g.mine,
+firstOther: i > 0 && !g.mine && !!visible[0].mine && !visible.slice(0, i).some((x) => !x.mine),
+timeLabel: SLOTS[g.slot],
+countLabel: on + ' von ' + g.kids.length + ' da',
+status: status,
+warn: warn,
+ok: !warn,
+allLabel: all ? 'Keine' : 'Alle',
+toggleAll: () => {
+const p = Object.assign({}, this.cur().present);
+g.kids.forEach((n) => { p[n] = !all; });
+this.setState({ present: p, saved: false });
+},
+kids: g.kids.map((n) => ({
+name: n,
+on: !!present[n],
+off: !present[n],
+toggle: () => {
+const p = Object.assign({}, this.cur().present);
+p[n] = !p[n];
+this.setState({ present: p, saved: false });
+}
+}))
+};
+});
+
+const nLeiter = LEITER.filter((n) => leiterSel[n]).length;
+const filterDefs = [{ v: -1, label: 'Alle' }, { v: 0, label: SLOTS[0] }, { v: 1, label: SLOTS[1] }];
+
+return {
+date: date,
+dateLabel: dateLabel,
+onDate: (e) => this.setState({ date: e.target.value, base: null, present: null, meta: null, log: null, saved: false }),
+log: c.log,
+hasLog: c.log.length > 0,
+noLog: c.log.length === 0,
+recordedLabel: nRecorded + ' von ' + GROUPS.length + ' Gruppen erfasst',
+kinds: KINDS.map((n, i) => ({ label: n, on: i === kind, off: i !== kind, pick: () => this.setState({ kind: i }) })),
+filters: filterDefs.map((f) => ({ label: f.label, on: f.v === filter, off: f.v !== filter, pick: () => this.setState({ filter: f.v }) })),
+leiter: LEITER.map((n) => ({
+name: n,
+on: !!leiterSel[n],
+off: !leiterSel[n],
+toggle: () => {
+const p = Object.assign({}, this.getLeiter());
+p[n] = !p[n];
+this.setState({ leiter: p });
+}
+})),
+groups: groups,
+summary: nKids + ' Turner:innen · ' + nLeiter + ' Leitung',
+groupsLabel: nGroups + ' Gruppen',
+kindLabel: KINDS[kind],
+saved: saved,
+notSaved: !saved,
+save: () => {
+const k = this.cur();
+const changedGroups = GROUPS.filter((g) => g.kids.some((n) => !!k.present[n] !== !!k.base[n]));
+const newMeta = Object.assign({}, k.meta);
+changedGroups.forEach((g) => { newMeta[g.id] = { by: 'Lea', at: 'jetzt' }; });
+const newLog = changedGroups.length
+? [{ at: 'jetzt', by: 'Lea', text: changedGroups.map((g) => g.name.split(' · ')[0]).join(', ') + ' gespeichert' }].concat(k.log)
+: k.log;
+this.setState({ saved: true, base: Object.assign({}, k.present), meta: newMeta, log: newLog });
+},
+edit: () => this.setState({ saved: false })
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,86 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { as, setup } from "./helpers.js";
+
+let s: Awaited<ReturnType<typeof setup>>;
+let lea: Awaited<ReturnType<typeof as>>, marco: Awaited<ReturnType<typeof as>>;
+const group = async (name: string) => (await s.db.query("SELECT id FROM training_group WHERE name = $1", [name])).rows[0].id;
+const audits = async (action: string) => (await s.db.query("SELECT text FROM audit_log WHERE action = $1 ORDER BY id", [action])).rows.map((r) => r.text);
+beforeAll(async () => {
+  s = await setup();
+  lea = await as(s.app, "lea");
+  marco = await as(s.app, "marco");
+});
+afterAll(() => s.close());
+
+describe("gymnasts", () => {
+  it("lists active gymnasts by name, filtered by group; coaches read, writes need head coach", async () => {
+    const all = (await marco("GET", "/gymnasts")).json();
+    expect(all).toHaveLength(49);
+    expect(all.map((g: any) => g.name)).toEqual([...all.map((g: any) => g.name)].sort((a, b) => a.localeCompare(b, "de")));
+    const tu2 = (await marco("GET", `/gymnasts?groupId=${await group("Tu 2")}`)).json();
+    expect(tu2.map((g: any) => g.name)).toEqual(["Andreas", "Beat", "Gabriel", "Marcel", "Nils", "Simon"]);
+    expect(tu2[0]).toMatchObject({ roles: ["gymnast"], archived: false, hasLogin: false });
+    expect((await marco("POST", "/gymnasts", { name: "X", groupId: await group("Tu 2") })).statusCode).toBe(403);
+    expect((await marco("PATCH", `/gymnasts/${tu2[0].id}`, { groupId: tu2[0].groupId, archived: true })).statusCode).toBe(403);
+  });
+
+  it("creates a new gymnast with the section of the group's training, and an audit row", async () => {
+    const ti = (await lea("POST", "/gymnasts", { name: "Neu Ti", groupId: await group("Ti 4") })).json();
+    const tu = (await lea("POST", "/gymnasts", { name: "Neu Tu", groupId: await group("Tu 2") })).json();
+    expect(ti).toMatchObject({ name: "Neu Ti", roles: ["gymnast"], groupId: await group("Ti 4"), hasLogin: false });
+    const sec = async (id: string) => (await s.db.query("SELECT section FROM person WHERE id = $1", [id])).rows[0].section;
+    expect([await sec(ti.id), await sec(tu.id)]).toEqual(["Ti", "Tu"]);
+    expect(await audits("gymnast.create")).toEqual(["Turner:in «Neu Ti» in «Ti 4» angelegt", "Turner:in «Neu Tu» in «Tu 2» angelegt"]);
+  });
+
+  it("gives an existing person the role and group, once", async () => {
+    const people = (await lea("GET", "/people")).json();
+    const luca = people.find((p: any) => p.name === "Luca");
+    expect(luca.gymnastGroupId).toBeNull();
+    const g = (await lea("POST", "/gymnasts", { personId: luca.id, groupId: await group("Tu 3") })).json();
+    expect(g).toMatchObject({ id: luca.id, roles: ["coach", "gymnast"], groupId: await group("Tu 3") });
+    expect((await lea("POST", "/gymnasts", { personId: luca.id, groupId: await group("Tu 3") })).statusCode).toBe(400);
+    expect((await lea("GET", "/people")).json().find((p: any) => p.id === luca.id).gymnastGroupId).toBe(await group("Tu 3"));
+  });
+
+  it("rejects bad creates: both or neither of name/personId, unknown or archived group, unknown person", async () => {
+    const gid = await group("Tu 1");
+    const me = (await lea("GET", "/people")).json().find((p: any) => p.name === "Lea").id;
+    for (const body of [{ groupId: gid }, { name: "A", personId: me, groupId: gid }, { name: "A", groupId: "00000000-0000-4000-8000-000000000000" }, { personId: "00000000-0000-4000-8000-000000000000", groupId: gid }, { name: "", groupId: gid }])
+      expect((await lea("POST", "/gymnasts", body)).statusCode, JSON.stringify(body)).toBe(400);
+    await s.db.query("UPDATE training_group SET archived = true WHERE name = 'Ti 3'");
+    expect((await lea("POST", "/gymnasts", { name: "A", groupId: await group("Ti 3") })).statusCode).toBe(400);
+    await s.db.query("UPDATE training_group SET archived = false WHERE name = 'Ti 3'");
+  });
+
+  it("moves, renames, archives and restores; groupCount follows; audit rows", async () => {
+    const count = async (name: string) => (await lea("GET", "/groups")).json().find((g: any) => g.name === name).gymnastCount;
+    expect([await count("Tu 1"), await count("Tu 2")]).toEqual([8, 7]); // 7 + Max; 5 + Nils + Neu Tu
+    const noe = (await lea("GET", `/gymnasts?groupId=${await group("Tu 1")}`)).json().find((g: any) => g.name === "Noel");
+    expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: await group("Tu 2") })).json().groupId).toBe(await group("Tu 2"));
+    expect([await count("Tu 1"), await count("Tu 2")]).toEqual([7, 8]);
+    expect(await audits("gymnast.move")).toEqual(["Turner:in «Noel» von «Tu 1» nach «Tu 2» verschoben"]);
+    expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: await group("Tu 2"), name: "Noe" })).json().name).toBe("Noe");
+
+    expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: await group("Tu 2"), archived: true })).json().archived).toBe(true);
+    expect(await count("Tu 2")).toBe(7);
+    expect((await lea("GET", "/gymnasts")).json().some((g: any) => g.id === noe.id)).toBe(false);
+    expect((await lea("GET", "/gymnasts?archived=true")).json().find((g: any) => g.id === noe.id).archived).toBe(true);
+    expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: await group("Tu 2"), archived: false })).json().archived).toBe(false);
+    expect(await audits("gymnast.archive")).toEqual(["Turner:in «Noe» archiviert", "Turner:in «Noe» wiederhergestellt"]);
+    expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: await group("Ti 3") })).statusCode).toBe(200);
+    s.db.query("UPDATE training_group SET archived = true WHERE name = 'Ti 1'");
+    expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: "00000000-0000-4000-8000-000000000000" })).statusCode).toBe(400);
+  });
+
+  it("groupId null: refused for a pure gymnast, removes the role from a person with another role", async () => {
+    const noe = (await lea("GET", "/gymnasts")).json().find((g: any) => g.name === "Noe");
+    expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: null })).statusCode).toBe(400);
+    const urs = (await lea("GET", "/gymnasts")).json().find((g: any) => g.name === "Urs");
+    expect(urs.roles).toEqual(["coach", "gymnast"]);
+    const r = (await lea("PATCH", `/gymnasts/${urs.id}`, { groupId: null })).json();
+    expect(r).toMatchObject({ roles: ["coach"], groupId: null });
+    expect((await lea("PATCH", `/gymnasts/${urs.id}`, { groupId: null, archived: true })).statusCode).toBe(404); // no longer a gymnast
+    expect((await lea("PATCH", "/gymnasts/00000000-0000-4000-8000-000000000000", { groupId: null, archived: true })).statusCode).toBe(404);
+  });
+});

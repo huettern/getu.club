@@ -1,0 +1,116 @@
+# Running your own instance
+
+Production runs as one Compose project: `db` (PostgreSQL 17), `api`, `proxy` (Caddy, serves the web app and forwards `/api`) and `cloudflared` (the tunnel). Nothing publishes a port to the LAN: Caddy trusts client-IP headers from private ranges, so only `cloudflared` (same Docker network) may reach it. The database is only reachable inside that network.
+
+Commands below use `docker compose --env-file .env.prod`; the file sets `COMPOSE_PROJECT_NAME=getu-prod`, so the containers and the volume `getu-prod_pgdata` never mix with dev.
+
+## Prerequisites
+
+- A Linux host with Docker Engine and the Compose plugin, git, outbound internet (Cloudflare, image pulls).
+- A Cloudflare account with the club's domain.
+
+## Tunnel and token
+
+1. Cloudflare Zero Trust > Networks > Tunnels > Create a tunnel > Cloudflared. Name it `getu`.
+2. Copy the token from the install command (the long string after `--token`).
+3. Public hostname: your hostname (e.g. `getu.example.ch`), service type `HTTP`, URL `http://proxy:80`. The route lives in Cloudflare, not in this repo; `proxy` resolves because `cloudflared` runs in the same Compose network.
+
+## `.env.prod`
+
+```sh
+git clone <repo> /srv/getu/app && cd /srv/getu/app
+cp .env.prod.example .env.prod   # never commit it
+```
+
+Set `DB_PASSWORD` and `DB_APP_PASSWORD` (both long random, URL-safe, different), `PUBLIC_URL` (`https://<hostname>`, used in invite links), `TUNNEL_TOKEN`, `BACKUP_DIR`. Create the backup folder writable by uid 1000 (the `node` user in the api container):
+
+```sh
+sudo mkdir -p /srv/getu/backups && sudo chown 1000:1000 /srv/getu/backups
+```
+
+## First start and bootstrap
+
+```sh
+export APP_VERSION=$(git rev-parse --short HEAD) APP_BUILD_DATE=$(date -u +%FT%TZ)   # shown in Plattform > System
+docker compose --env-file .env.prod --profile tunnel up -d --build
+docker compose --env-file .env.prod run --rm api node dist/bootstrap-cli.js --admin "<Name>" --email <address>
+```
+
+`bootstrap-cli` works only on an empty database (refuses if any person exists, or if the database belongs to another `APP_ENV`). It loads the rules from `seed/trainings.json` and the people and sessions from `seed/leiterplanung.json`, creates no usernames and no passwords, stores `<address>` as the admin's e-mail (verified once the link below is used), makes `<Name>` (as spelled in the sheet; an unknown name lists the valid ones and writes nothing) coach, head coach and admin, and prints one link: `https://<hostname>/einladung/<token>`. Open it and choose a password; the person then logs in with the e-mail address. Everyone else is invited from Admin > Personen (enter the e-mail, then «Einladen»).
+
+### Clubs: create, suspend, delete
+
+**Create.** From the shell: `docker compose --env-file .env.prod run --rm api node dist/club-cli.js --slug <a-z0-9-> --name "<Club>" --admin-email <address> [--admin-name "<Name>"]` creates the empty club and prints a one-time link (`/einladung/<token>`) for its first club admin. Send it to them; they set a password and log in with the e-mail address. `--admin-name` is needed only when the address has no account yet; if it already has a login, the club is only added to it (nothing printed to send; they choose it after login). In the web app: `/plattform` > Vereine > «Verein anlegen» (or `POST /platform/clubs`), which also queues the mail when mail is on. Both refuse a database whose marker differs from `APP_ENV`.
+
+**Suspend.** `/plattform` > Verein > «Sperren», with an optional reason. Members of the club can no longer open it: it shows as «Gesperrt» in their club selection, requests already running get `409 club_suspended`, and its queued mails wait. Nothing is deleted; «Entsperren» undoes it. Use this first when a club only pauses.
+
+**Delete.** CLI only, irreversible. Take a backup first (Plattform > System > Jetzt sichern, and copy it off the machine).
+
+```sh
+docker compose --env-file .env.prod run --rm api node dist/club-cli.js delete <slug>
+```
+
+Without `--yes` it prints the rows it would delete per table (`person: 31`, `session: 212`, ...) and then asks you to type the slug again; a non-interactive run without `--yes` deletes nothing and exits 1. `--yes` skips the question. It refuses an unknown slug and a database whose marker differs from `APP_ENV`, and deletes the club and every row of it in one transaction (all or nothing). Accounts are global and stay, also those left without any club (they can no longer log in to a club; remove them by hand if wanted). The platform change log keeps its entries about the club (only the link to the club is cleared) and gets one entry «Verein ... gelöscht» by «Plattform (CLI)». In development: `pnpm club:delete <slug>`.
+
+## Updating
+
+```sh
+cd /srv/getu/app && git pull
+export APP_VERSION=$(git rev-parse --short HEAD) APP_BUILD_DATE=$(date -u +%FT%TZ)
+docker compose --env-file .env.prod --profile tunnel up -d --build
+```
+
+Migrations run when the api starts. Take a backup first (Plattform > System > Jetzt sichern).
+
+### Deploying the multi-club migration (014)
+
+Several clubs share one database; row-level security (RLS) keeps their data apart. The api connects twice: as the owner (`DATABASE_URL`: migrations, seed, bootstrap, `pg_dump`) and, for every request and worker, as the role `getu_app` (`DATABASE_APP_URL`), which owns nothing and has no `BYPASSRLS`. The api creates that role at start and sets its password from `DB_APP_PASSWORD`.
+
+1. Take a backup (Plattform > System > Jetzt sichern) and copy the file off the machine: it is the only way back.
+2. Add `DB_APP_PASSWORD=<long random>` to `.env.prod` (see `.env.prod.example`; `compose.yaml` builds `DATABASE_APP_URL` from it). The api refuses to start without it, and in `prod` it refuses to serve requests when `DATABASE_APP_URL` connects as a superuser or a role with `BYPASSRLS`.
+3. Update as above. The migration gives the existing club a row in `club` (slug from the club name, name = setting `clubName`), moves logins from `person` to the global `account` table, turns today's `admin` into platform admin (account) plus `club_admin` (person role), moves login and backup settings to `platform_setting` and adds `club_id` and the isolation policy to every club table.
+4. Check: log in, open Plattform > System and a person list; `docker compose --env-file .env.prod exec db psql -U getu -d getu -c "select count(*) from person"` is unchanged.
+
+Migrations 017 and 018 (composite club keys; `inviteDays` and `webmasterEmail` become platform settings, copied from the first club) run on the same start and need the same backup first. 017 fails, and nothing is applied, if a row references another club's row.
+
+Rollback = restore the backup from step 1 (see Restoring); the old image reads the old schema only. A restore into a different database cluster needs the role first: start the api once against the empty database (it creates `getu_app`), stop it, then restore.
+
+## Backups
+
+The api writes `getu-<timestamp>-<trigger>.dump` files (`pg_dump -Fc`) to `${BACKUP_DIR}` on the host (`/backups` in the container): on a schedule, before every plan generation and on "Jetzt sichern". Copy that folder off the machine regularly; a backup on the same disk does not survive the disk. If backups fail with a permission error, fix the owner (uid 1000, see above).
+
+## Restoring
+
+1. Pick the file; check it: `docker compose --env-file .env.prod exec -T db pg_restore --list < /srv/getu/backups/<file> | head`.
+2. Stop the app, keep the database: `docker compose --env-file .env.prod stop api proxy cloudflared`.
+3. Drop and recreate the schema (this deletes the current data; the dump holds the whole database, marker row included):
+   `docker compose --env-file .env.prod exec db psql -U getu -d getu -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'`
+4. Restore: `docker compose --env-file .env.prod exec -T db pg_restore -U getu -d getu --no-owner < /srv/getu/backups/<file>`.
+5. Start again: `docker compose --env-file .env.prod --profile tunnel up -d`. The marker row comes back with the data, so the api accepts the database only as `prod`.
+
+To rehearse, do the same on a throwaway project (`-p getu-restoretest`, an env file with `APP_ENV=test`) and never against the live volume.
+
+## E-Mail
+
+Mail is an add-on: login, invite links copied by hand and everything else work with `MAIL_ENABLED=false`. Dev goes to Mailpit (http://localhost:8025), tests to an in-memory transport; dev and test refuse to start with another SMTP host. Provider: Brevo (free plan, 300 mails/day, EU) through plain SMTP, so switching providers is an env change.
+
+Steps (none of this can be proven from the dev machine):
+
+1. Create a Brevo account (free plan). Sending waits until Brevo approves the account; allow a few days. Sign the DPA in the account (Settings > GDPR).
+2. In Brevo, add the sending domain. In Cloudflare DNS add Brevo's verification TXT, the DKIM records Brevo shows, and SPF `v=spf1 include:spf.brevo.com ~all`. Merge with an existing SPF record: only one SPF record per name.
+3. DMARC: Brevo adds `v=DMARC1; p=none; rua=mailto:rua@dmarc.brevo.com` at `_dmarc.<domain>`. Keep that one; a domain can have only one DMARC record, so do not add a second. The reports go to Brevo. Tighten to `p=quarantine` once mail has run cleanly for a few weeks.
+4. Cloudflare Email Routing: forward `webmaster@<domain>` to your mailbox.
+5. Create an SMTP key in Brevo and put it into `.env.prod`: `MAIL_ENABLED=true`, `SMTP_HOST=smtp-relay.brevo.com`, `SMTP_PORT=587`, `SMTP_USER` (Brevo login), `SMTP_PASSWORD` (the SMTP key, not the account password), `MAIL_FROM="GeTu <noreply@<domain>>"`. Redeploy (see Updating). Brevo may only accept SMTP from authorised IPs. Mail leaves the home lab through the normal internet connection (the Cloudflare tunnel carries inbound traffic only), so a changing home IP would break sending. Deactivate the IP restriction in Brevo (Security > Authorised IPs); the SMTP key in `.env.prod` is the protection, and the free plan caps abuse at 300 mails a day. If sending stops, Plattform > System shows «Fehler» with the last error; login and hand-copied links are unaffected.
+6. In Plattform > System set the webmaster address and press «Test-E-Mail an mich senden» (needs your own verified e-mail). The card «E-Mail-Versand» shows Bereit / Aus / Fehler, today's count and the last error.
+7. Tell the coaches: log in as usual, enter your e-mail once, click the link. The deadline for username login is the setting `usernameLoginUntil` (migration 009 seeds deploy day + 42 days); the setting has no screen any more, change it in the database if needed. Until Brevo is approved you can switch «Passwort vergessen?» off there; it is hidden anyway while `MAIL_ENABLED=false`.
+
+Failed mails are retried after 1, 5 and 30 minutes, then marked failed and written to the Protokoll (area E-Mail). Links are removed from stored mail bodies once a mail is sent. Feedback is always stored (stored in the database) even when mail fails.
+
+## Attendance reminders (push)
+
+Head coaches get an Android notification when past trainings have no attendance. The api sends through Firebase Cloud Messaging HTTP v1 with a service account. Create it in the Firebase project (Project settings > Service accounts > Generate new private key), keep the JSON outside the repo and put it on the host as `secrets/fcm.json` next to `compose.yaml` (mode 600, never committed; `compose.yaml` mounts `secrets/` read-only at `/run/secrets`) and set `FCM_SERVICE_ACCOUNT_FILE=/run/secrets/fcm.json` in the env file. The account needs the role «Firebase Cloud Messaging API Admin». Without the variable the api logs «FCM_SERVICE_ACCOUNT_FILE is not set» at start and sends nothing; everything else works. The Android app needs the Firebase client file `google-services.json` at build time (`apps/android/app/google-services.json`, never committed; staging and release builds can instead read one file each from outside the repository, see `apps/android/app/build.gradle.kts`; debug builds need none). Use your own Firebase project, and a separate project and key for production (send-only), so a staging key cannot reach real members' phones. A tapped notification opens Anwesend at the newest open day.
+
+### iOS push (APNs)
+
+The api talks to APNs directly (HTTP/2, provider JWT signed with a `.p8` key; no Firebase). Create the key at developer.apple.com › Keys (capability «Apple Push Notifications service»), download the `.p8` once, put it on the host as `secrets/apns.p8` (mode 600, never committed) and set in the env file: `APNS_KEY_FILE=/run/secrets/apns.p8`, `APNS_KEY_ID` (the key's 10 characters), `APNS_TEAM_ID`, `APNS_TOPIC` (the app's bundle id, e.g. `<bundle id>.staging`; the bundle id must have the Push Notifications capability) and `APNS_SANDBOX`. TestFlight and App Store builds use the production APNs environment (`APNS_SANDBOX=false`); only builds run from Xcode (`aps-environment` development) use the sandbox (`true`). One key serves all apps of the team, but the topic and environment are per api instance, so the test server and production each have their own values. Without `APNS_KEY_FILE` the api logs «APNS_KEY_FILE is not set» at start and sends nothing to iPhones; Android is unaffected. Tokens APNs reports as `BadDeviceToken` or `Unregistered` (410) are deleted.
+

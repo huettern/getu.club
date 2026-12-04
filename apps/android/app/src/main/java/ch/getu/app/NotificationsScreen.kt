@@ -1,0 +1,93 @@
+package ch.getu.app
+
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import ch.getu.api.models.Preferences
+import kotlinx.coroutines.launch
+
+private val EVERY = listOf(1 to "Täglich", 2 to "Alle 2 Tage", 7 to "Wöchentlich")
+
+/** The web's Mehr › Benachrichtigungen, plus the permission prompt and the token registration (only this app receives the push). */
+@Composable
+fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -> Unit) {
+    val api = GetuApp.api
+    val ctx = LocalContext.current.applicationContext
+    val scope = rememberCoroutineScope()
+    var p by remember { mutableStateOf<Preferences?>(null) }
+    var failed by rememberSaveable { mutableStateOf(false) }
+    var error by rememberSaveable { mutableStateOf("") }
+    var pickHour by rememberSaveable { mutableStateOf(false) }
+    var pickOpenHour by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        try { api.call { api.attendance.getMyPreferences() }.also { p = it } } catch (e: ApiError) { failed = true }
+    }
+    // Android 13+ asks when the setting is turned on; a «no» leaves the setting saved and says what is missing.
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        if (!ok) scope.launch { snack.showSnackbar("Ohne Erlaubnis zeigt dein Telefon keine Benachrichtigungen an.") }
+        else scope.launch { Push.register(ctx) }
+    }
+
+    // Every change saves at once, like the admin screens; a failed save keeps the edit visible and says why.
+    fun commit(next: Preferences) {
+        p = next; error = ""
+        scope.launch {
+            try {
+                api.call { api.attendance.setMyPreferences(next) }
+                if (next.notifyAttendance || next.notifyOpenSlots) Push.register(ctx)
+                snack.showSnackbar("Gespeichert.")
+            } catch (e: ApiError) { error = errText(e) }
+        }
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        AppBar("Benachrichtigungen", onBack)
+        val cur = p
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Tok.space4), Arrangement.spacedBy(Tok.space4)) {
+            if (failed) ErrorText("Die Einstellungen konnten nicht geladen werden.")
+            else if (cur == null) Muted("Lädt …")
+            else {
+                SwitchRow("Wenn eine Gruppe keine Leitung hat", cur.notifyOpenSlots, {
+                    commit(cur.copy(notifyOpenSlots = it))
+                    if (it && Build.VERSION.SDK_INT >= 33 && !Push.granted(ctx)) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                })
+                if (cur.notifyOpenSlots) PickerField("Uhrzeit am Tag des Trainings", "%02d:00".format(cur.notifyOpenHour)) { pickOpenHour = true }
+                if (manager) {
+                    SwitchRow("Erinnerung an offene Anwesenheiten", cur.notifyAttendance, {
+                        commit(cur.copy(notifyAttendance = it))
+                        if (it && Build.VERSION.SDK_INT >= 33 && !Push.granted(ctx)) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    })
+                    if (cur.notifyAttendance) {
+                        PickerField("Uhrzeit", "%02d:00".format(cur.notifyHour)) { pickHour = true }
+                        Column(verticalArrangement = Arrangement.spacedBy(Tok.space1)) {
+                            Muted("Häufigkeit")
+                            GSegmented(EVERY.map { it.second }, EVERY.indexOfFirst { it.first == cur.notifyEvery }.coerceAtLeast(0), { commit(cur.copy(notifyEvery = EVERY[it].first)) })
+                        }
+                    }
+                }
+                Muted("Die Benachrichtigungen kommen in dieser App. Die Einstellung gilt auch für die Webseite.")
+                ErrorText(error)
+                if (pickOpenHour) PickerSheet("Uhrzeit", (0..23).map { Opt(it.toString(), "%02d:00".format(it)) }, cur.notifyOpenHour.toString(), { commit(cur.copy(notifyOpenHour = it.toInt())); pickOpenHour = false }, { pickOpenHour = false }, search = false)
+                if (pickHour) PickerSheet("Uhrzeit", (0..23).map { Opt(it.toString(), "%02d:00".format(it)) }, cur.notifyHour.toString(), { commit(cur.copy(notifyHour = it.toInt())); pickHour = false }, { pickHour = false }, search = false)
+            }
+        }
+    }
+}

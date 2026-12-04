@@ -1,0 +1,146 @@
+import type { FastifyInstance } from "fastify";
+import { audit } from "./audit.js";
+import { auth } from "./auth.js";
+import { tx, type Db, type Q } from "./db.js";
+import { HttpError } from "./errors.js";
+import { field } from "./nds.js";
+
+// Coach pay: Einsätze from the saved Leitung per group, rates as one club setting.
+
+const date = { type: "string", format: "date" };
+const MAX_DAYS = 400;
+const MAX_RATE = 100000;
+
+export type Rates = { leiter: number; hilfsleiter: number; fahrt: number };
+export const NO_RATES: Rates = { leiter: 0, hilfsleiter: 0, fahrt: 0 };
+export type Fn = "leiter" | "hilfsleiter";
+/** A leader row of a saved group with what the pure function needs: the group's planned start time that date (null: none) and the day's kind and duration. */
+export type LeaderRow = { date: string; personId: string; name: string; groupId: string; groupName: string; function: Fn; time: string | null; kind: string; durationMin: number | null };
+export type Einsatz = { personId: string; name: string; date: string; kind: string; time: string | null; durationMin: number | null; groups: { id: string; name: string }[]; function: Fn; drove: boolean };
+export type Counts = { leiter: number; hilfsleiter: number; fahrten: number };
+
+const cents = (n: number) => Math.round(n * 100);
+const chf = (c: number) => (c / 100).toFixed(2);
+const byName = (a: string, b: string) => a.localeCompare(b, "de");
+
+/**
+ * One Einsatz per person, date and distinct planned start time (Training days; groups without a plan share one «no time» Einsatz that date),
+ * and one per person and date on every other kind of day. The function is the stored one (`leiter` wins within an Einsatz). A Fahrt is a driver row on a Wettkampf day.
+ */
+export function einsaetze(leaders: LeaderRow[], drivers: { date: string; personId: string }[]): Einsatz[] {
+  const m = new Map<string, Einsatz>();
+  for (const r of leaders) {
+    const training = r.kind === "Training";
+    const key = [r.personId, r.date, training ? r.time ?? "" : ""].join("|");
+    let e = m.get(key);
+    if (!e) m.set(key, (e = { personId: r.personId, name: r.name, date: r.date, kind: r.kind, time: training ? r.time : null, durationMin: r.durationMin, groups: [], function: r.function, drove: false }));
+    if (!e.groups.some((g) => g.id === r.groupId)) e.groups.push({ id: r.groupId, name: r.groupName });
+    if (r.function === "leiter") e.function = "leiter";
+  }
+  const drove = new Set(drivers.map((d) => `${d.personId}|${d.date}`));
+  return [...m.values()]
+    .map((e) => ({ ...e, groups: e.groups.sort((a, b) => byName(a.name, b.name)), drove: e.kind === "Wettkampf" && drove.has(`${e.personId}|${e.date}`) }))
+    .sort((a, b) => byName(a.name, b.name) || a.personId.localeCompare(b.personId) || a.date.localeCompare(b.date) || (a.time ?? "").localeCompare(b.time ?? ""));
+}
+
+export const count = (es: Einsatz[]): Counts => ({ leiter: es.filter((e) => e.function === "leiter").length, hilfsleiter: es.filter((e) => e.function === "hilfsleiter").length, fahrten: es.filter((e) => e.drove).length });
+/** CHF, counts times rates, rounded to two decimals (summed in cents). */
+export const total = (c: Counts, r: Rates) => (c.leiter * cents(r.leiter) + c.hilfsleiter * cents(r.hilfsleiter) + c.fahrten * cents(r.fahrt)) / 100;
+
+/** One row per person with an Einsatz (sorted by name) and the sums. */
+export function computePay(es: Einsatz[], r: Rates) {
+  const by = new Map<string, Einsatz[]>();
+  for (const e of es) by.set(e.personId, [...(by.get(e.personId) ?? []), e]);
+  const rows = [...by.values()].map((p) => ({ person: { id: p[0].personId, name: p[0].name }, ...count(p), total: 0 }));
+  for (const row of rows) row.total = total(row, r);
+  rows.sort((a, b) => byName(a.person.name, b.person.name) || a.person.id.localeCompare(b.person.id));
+  const sum = rows.reduce((s, x) => ({ leiter: s.leiter + x.leiter, hilfsleiter: s.hilfsleiter + x.hilfsleiter, fahrten: s.fahrten + x.fahrten }), { leiter: 0, hilfsleiter: 0, fahrten: 0 });
+  return { rows, sum: { ...sum, total: total(sum, r) } };
+}
+
+/** The contract's CSV: BOM, `;`, CRLF; plain amounts («3000.00») so Excel reads numbers; then the Einsätze per person. */
+export function buildPayCsv(es: Einsatz[], r: Rates, from: string, to: string) {
+  const { rows, sum } = computePay(es, r);
+  const lines: string[][] = [
+    [`Abrechnung ${from} bis ${to}`], [],
+    ["Name", "Einsätze Leiter/in", "Ansatz Leiter/in", "Einsätze Hilfsleiter/in", "Ansatz Hilfsleiter/in", "Fahrten", "Ansatz Fahrt", "Total CHF"],
+    ...rows.map((x) => [x.person.name, x.leiter, chf(cents(r.leiter)), x.hilfsleiter, chf(cents(r.hilfsleiter)), x.fahrten, chf(cents(r.fahrt)), chf(cents(x.total))].map(String)),
+    ["Total", sum.leiter, chf(cents(r.leiter)), sum.hilfsleiter, chf(cents(r.hilfsleiter)), sum.fahrten, chf(cents(r.fahrt)), chf(cents(sum.total))].map(String), [],
+    ["Name", "Datum", "Tätigkeit", "Gruppen", "Zeit", "Dauer", "Als", "Fahrt"],
+    ...es.map((e) => [e.name, e.date, e.kind, e.groups.map((g) => g.name).join(", "), e.time ?? "", e.durationMin?.toString() ?? "", e.function === "leiter" ? "Leiter/in" : "Hilfsleiter/in", e.drove ? "ja" : ""]),
+  ];
+  return "﻿" + lines.map((l) => l.map(field).join(";")).join("\r\n") + "\r\n";
+}
+
+export const getRates = async (q: Q): Promise<Rates> => ({ ...NO_RATES, ...(await q.query("SELECT value FROM setting WHERE key = 'payRates'")).rows[0]?.value });
+
+/** Leader rows and drivers of a period from the saved Leitung (RLS limits them to the club); a group saved as «niemand da» gives none. */
+async function load(q: Q, from: string, to: string, personId?: string) {
+  const leaders: LeaderRow[] = (await q.query(
+    `SELECT to_char(l.date, 'YYYY-MM-DD') AS date, p.id AS "personId", p.name, g.id AS "groupId", g.name AS "groupName", l.function,
+       to_char(pl.start_time, 'HH24:MI') AS time, COALESCE(d.kind, 'Training') AS kind,
+       CASE WHEN COALESCE(d.kind, 'Training') = 'Training' THEN (extract(epoch FROM pl.end_time - pl.start_time) / 60)::int ELSE d.duration_min END AS "durationMin"
+     FROM attendance_leader l JOIN person p ON p.id = l.person_id JOIN training_group g ON g.id = l.group_id
+     LEFT JOIN attendance_day d ON d.date = l.date
+     LEFT JOIN attendance_group ag ON ag.date = l.date AND ag.group_id = l.group_id
+     LEFT JOIN LATERAL (SELECT x.start_time, x.end_time FROM group_session gs JOIN session x ON x.id = gs.session_id WHERE gs.group_id = l.group_id AND x.date = l.date AND x.status = 'planned' AND gs.status = 'planned' ORDER BY x.start_time LIMIT 1) pl ON true
+     WHERE l.date BETWEEN $1 AND $2 AND NOT COALESCE(ag.empty, false) AND ($3::uuid IS NULL OR l.person_id = $3)`,
+    [from, to, personId ?? null],
+  )).rows;
+  const drivers = (await q.query(`SELECT to_char(date, 'YYYY-MM-DD') AS date, person_id AS "personId" FROM attendance_driver WHERE date BETWEEN $1 AND $2`, [from, to])).rows;
+  return einsaetze(leaders, drivers);
+}
+
+export function payRoutes(api: FastifyInstance, db: Db) {
+  const admin = { preValidation: auth(db, "club_admin") };
+  const querystring = { type: "object", required: ["from", "to"], properties: { from: date, to: date } };
+  const range = (req: { query: unknown }) => {
+    const { from, to } = req.query as { from: string; to: string };
+    if (from > to || (Date.parse(to) - Date.parse(from)) / 864e5 >= MAX_DAYS) throw new HttpError(400, "validation");
+    return { from, to };
+  };
+  const rate = { type: "number", minimum: 0, maximum: MAX_RATE };
+
+  api.get("/pay/rates", admin, async () => getRates(db));
+
+  api.put("/pay/rates", { ...admin, schema: { body: { type: "object", additionalProperties: false, required: ["leiter", "hilfsleiter", "fahrt"], properties: { leiter: rate, hilfsleiter: rate, fahrt: rate } } } }, async (req) => {
+    const b = req.body as Rates;
+    if (Object.values(b).some((v) => Math.abs(v * 100 - Math.round(v * 100)) > 1e-6)) throw new HttpError(400, "validation"); // at most two decimals
+    const r: Rates = { leiter: cents(b.leiter) / 100, hilfsleiter: cents(b.hilfsleiter) / 100, fahrt: cents(b.fahrt) / 100 };
+    return tx(db, async (c) => {
+      const old = await getRates(c);
+      await c.query("INSERT INTO setting (key, value) VALUES ('payRates', $1) ON CONFLICT (club_id, key) DO UPDATE SET value = EXCLUDED.value", [r]);
+      if (old.leiter !== r.leiter || old.hilfsleiter !== r.hilfsleiter || old.fahrt !== r.fahrt)
+        await audit(c, req.user!, "pay", "pay.rates", `Ansätze geändert: Leiter/in ${chf(cents(r.leiter))}, Hilfsleiter/in ${chf(cents(r.hilfsleiter))}, Fahrt ${chf(cents(r.fahrt))} (vorher ${chf(cents(old.leiter))}, ${chf(cents(old.hilfsleiter))}, ${chf(cents(old.fahrt))})`, { from: old, to: r });
+      return r;
+    });
+  });
+
+  api.get("/pay", { ...admin, schema: { querystring } }, async (req) => {
+    const p = range(req), rates = await getRates(db);
+    return { ...p, rates, ...computePay(await load(db, p.from, p.to), rates) };
+  });
+
+  api.get("/pay.csv", { ...admin, schema: { querystring } }, async (req, reply) => {
+    const p = range(req);
+    reply.header("Content-Disposition", `attachment; filename="abrechnung-${p.from}-${p.to}.csv"`).type("text/csv; charset=utf-8");
+    return buildPayCsv(await load(db, p.from, p.to), await getRates(db), p.from, p.to);
+  });
+
+  api.get("/pay/:personId", { ...admin, schema: { params: { type: "object", properties: { personId: { type: "string", format: "uuid" } } }, querystring } }, async (req) => {
+    const p = range(req), id = (req.params as { personId: string }).personId;
+    const person = (await db.query("SELECT id, name FROM person WHERE id = $1", [id])).rows[0];
+    if (!person) throw new HttpError(404, "not_found");
+    const rates = await getRates(db), rows = await load(db, p.from, p.to, id), counts = count(rows);
+    return { person, ...p, rates, rows: rows.map(slim), counts, total: total(counts, rates) };
+  });
+
+  // own data only, never money
+  api.get("/me/einsaetze", { preValidation: auth(db, "coach"), schema: { querystring } }, async (req) => {
+    const p = range(req), rows = await load(db, p.from, p.to, req.user!.id);
+    return { ...p, rows: rows.map(slim), counts: count(rows) };
+  });
+}
+
+/** The contract's Einsatz: the person is the caller's or the path's, so it is left out of the row. */
+const slim = ({ personId: _p, name: _n, ...e }: Einsatz) => e;

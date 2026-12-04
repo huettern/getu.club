@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Admin: System</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.rail a{position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#5b6663;text-decoration:none}
+.rail a .lbl{display:none;position:absolute;left:56px;top:10px;padding:4px 10px;background:#1c2422;color:#ffffff;border-radius:4px;font-size:14px;line-height:20px;white-space:nowrap}
+.rail a:hover .lbl,.rail a:focus .lbl{display:block}
+.in{min-height:40px;box-sizing:border-box;padding:0 10px;border:1px solid #5b6663;border-radius:8px;font:inherit;background:#fff;color:#1c2422;width:100%}
+.num{width:72px;text-align:center}
+.th{padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left}
+.td{padding:8px;border-bottom:1px solid #d9d5cb;vertical-align:top}
+.btn{min-height:44px;box-sizing:border-box;padding:0 14px;border:1.5px solid #1c2422;border-radius:8px;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.tab{min-height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;text-decoration:none;color:#5b6663}
+.chip{display:inline-block;padding:2px 8px;border:1px solid #5b6663;border-radius:4px;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}
+.lab{font-size:12px;line-height:16px;font-weight:600;color:#5b6663}
+.card{flex:1 1 380px;min-width:0;box-sizing:border-box;background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.h2{margin:0;font-size:22px;line-height:28px;font-weight:600}
+.hint{margin:0;font-size:14px;line-height:20px;color:#5b6663}
+.kv{margin:0;display:grid;grid-template-columns:minmax(120px,auto) 1fr;gap:6px 16px;font-size:14px;line-height:20px}
+.kv dt{color:#5b6663}.kv dd{margin:0}
+</style>
+</helmet>
+<div style="min-height: 1700px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<nav class="rail" aria-label="Hauptnavigation" style="flex: 0 0 64px; box-sizing: border-box; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #ffffff; border-right: 1px solid #d9d5cb">
+<span style="height: 40px; display: flex; align-items: center; font-size: 14px; font-weight: 700">GeTu</span>
+<a href="Start-Desktop.dc.html" aria-label="Start"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"></path></svg><span class="lbl">Start</span></a>
+<a href="Trainingsplan.dc.html" aria-label="Trainingsplan"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M8 3v4M16 3v4"></path></svg><span class="lbl">Trainingsplan</span></a>
+<a href="Admin-Trainingsplan.dc.html" aria-label="Admin" aria-current="page" style="margin-top: 24px; background: #1c2422; color: #ffffff"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg><span class="lbl">Admin</span></a>
+<a href="#konto" aria-label="Konto: Lea" style="margin-top: auto; width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid #5b6663; color: #1c2422; font-size: 14px; font-weight: 600">N</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 24px">
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 32px; line-height: 36px; font-weight: 700">Admin</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #d9d5cb; font-size: 14px; line-height: 20px">
+<a class="tab" href="Admin-Trainingsplan.dc.html">Trainingsplan</a>
+<a class="tab" href="Admin-Kalender.dc.html">Kalender</a>
+<a class="tab" href="Admin-Personen.dc.html">Personen und Logins</a>
+<a class="tab" href="Admin-System.dc.html" aria-current="page" style="color: #1c2422; font-weight: 700; border-bottom: 3px solid #1c2422">System</a>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px">
+
+<section class="card">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<h2 class="h2">Status</h2>
+<span class="chip" style="border-width: 2px">Umgebung: Produktion</span>
+</div>
+<p class="hint">In der Testumgebung steht hier «Test», und ein Balken oben auf jeder Seite zeigt es an. Test und Produktion haben getrennte Datenbanken.</p>
+<dl class="kv">
+<dt>Version</dt><dd>[Version] · [Datum des Builds]</dd>
+<dt>Öffentliche Adresse</dt><dd>[https://…]</dd>
+<dt>Datenbank</dt><dd>[Erreichbar] · Schema [Version]</dd>
+<dt>Letzte Sicherung</dt><dd>[Datum, Zeit] · [Ergebnis]</dd>
+<dt>Angemeldet gerade</dt><dd>[n] Personen</dd>
+</dl>
+</section>
+
+<section class="card">
+<h2 class="h2">Zugriff und Sicherheit</h2>
+<p class="hint">Die Plattform ist öffentlich erreichbar. Ohne Login ist nur die Anmeldeseite sichtbar.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 12px">
+<div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="ssess">Sitzung läuft ab nach (Tage)</label><input id="ssess" class="in num" type="text" value="[n]"></div>
+<div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="sfail">Sperre nach Fehlversuchen</label><input id="sfail" class="in num" type="text" value="[n]"></div>
+<div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="slock">Dauer der Sperre (Minuten)</label><input id="slock" class="in num" type="text" value="[n]"></div>
+<div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="spw">Passwort, Mindestlänge</label><input id="spw" class="in num" type="text" value="[n]"></div>
+<div style="flex: 1 1 160px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="slink">Einmal-Link gültig (Tage)</label><input id="slink" class="in num" type="text" value="[n]"></div>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding-top: 12px; border-top: 1px solid #d9d5cb">
+<button type="button" class="btn" style="border-color: #b3261e; color: #b3261e">Alle Sitzungen abmelden</button>
+<button type="button" class="btn" style="background: #1c2422; color: #ffffff">Speichern</button>
+</div>
+</section>
+
+<section class="card">
+<h2 class="h2">Datensicherung</h2>
+<p class="hint">Eine Sicherung enthält die ganze Datenbank. Wiederherstellen geschieht bewusst nicht hier, sondern durch den Betreiber auf dem Server.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px">
+<label style="min-height: 44px; display: flex; align-items: center; gap: 8px; font-size: 14px"><input type="checkbox" checked> Täglich automatisch sichern</label>
+<div style="flex: 0 1 140px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="bzeit">Uhrzeit</label><input id="bzeit" class="in" type="text" value="[Zeit]"></div>
+<div style="flex: 0 1 180px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="bkeep">Aufbewahren (Tage)</label><input id="bkeep" class="in num" type="text" value="[n]"></div>
+<button type="button" class="btn">Jetzt sichern</button>
+</div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 420px; border-collapse: collapse; font-size: 14px; line-height: 20px">
+<thead><tr><th class="th">Zeitpunkt</th><th class="th">Auslöser</th><th class="th">Grösse</th><th class="th"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Aktion</span></th></tr></thead>
+<tbody>
+<tr><td class="td">[Datum, Zeit]</td><td class="td">Automatisch</td><td class="td">[Grösse]</td><td class="td" style="text-align: right"><a href="#dl">Herunterladen</a></td></tr>
+<tr><td class="td">[Datum, Zeit]</td><td class="td">Vor «Plan generieren»</td><td class="td">[Grösse]</td><td class="td" style="text-align: right"><a href="#dl">Herunterladen</a></td></tr>
+<tr><td class="td">[Datum, Zeit]</td><td class="td">Von Hand: Lea</td><td class="td">[Grösse]</td><td class="td" style="text-align: right"><a href="#dl">Herunterladen</a></td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="card">
+<h2 class="h2">Anmeldeseite</h2>
+<p class="hint">Die einzige Seite, die ohne Login sichtbar ist.</p>
+<div style="display: flex; flex-direction: column; gap: 4px"><label class="lab" for="averein">Vereinsname</label><input id="averein" class="in" type="text" value="TV Musterdorf"></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label class="lab" for="atext">Hinweis unter dem Formular</label><textarea id="atext" class="in" rows="3" style="padding: 8px 10px; min-height: 84px">[Hinweis, z. B. an wen man sich für ein Login wendet]</textarea></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label class="lab" for="akontakt">Kontakt bei Login-Problemen</label><input id="akontakt" class="in" type="text" value="[Name, Telefon oder Chat]"></div>
+<div style="display: flex; flex-direction: column; gap: 4px"><label class="lab" for="adsg">Link zur Datenschutzerklärung</label><input id="adsg" class="in" type="text" value="[https://…]"></div>
+<div style="display: flex; justify-content: flex-end"><button type="button" class="btn" style="background: #1c2422; color: #ffffff">Speichern</button></div>
+</section>
+
+</div>
+
+<section style="background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h2 class="h2">Protokoll</h2>
+<p class="hint">Wer hat was geändert. Einträge lassen sich nicht bearbeiten oder löschen.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px">
+<div style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="lber">Bereich</label><select id="lber" class="in"><option>Alle Bereiche</option><option>Trainingsplan</option><option>Kalender</option><option>Personen und Logins</option><option>System</option><option>Anmeldungen</option></select></div>
+<div style="flex: 0 1 200px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="lper">Person</label><select id="lper" class="in"><option>Alle Personen</option></select></div>
+<div style="flex: 0 1 160px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="lvon">Von</label><input id="lvon" class="in" type="text" value="[Datum]"></div>
+<div style="flex: 0 1 160px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="lbis">Bis</label><input id="lbis" class="in" type="text" value="[Datum]"></div>
+</div>
+<div style="overflow-x: auto">
+<table style="width: 100%; min-width: 760px; border-collapse: collapse; font-size: 14px; line-height: 20px">
+<thead><tr><th class="th">Zeit</th><th class="th">Person</th><th class="th">Bereich</th><th class="th">Was</th></tr></thead>
+<tbody>
+<tr><td class="td" style="white-space: nowrap">[Datum, Zeit]</td><td class="td">Lea</td><td class="td">Trainingsplan</td><td class="td">Plan generiert: [Von] bis [Bis], [n] neu, [n] überschrieben</td></tr>
+<tr><td class="td" style="white-space: nowrap">[Datum, Zeit]</td><td class="td">[Name]</td><td class="td">Trainingsplan</td><td class="td">Termin von Hand geändert: [Gruppe], [Datum]</td></tr>
+<tr><td class="td" style="white-space: nowrap">[Datum, Zeit]</td><td class="td">[Name]</td><td class="td">Kalender</td><td class="td">Eintrag hinzugefügt: [Bezeichnung]</td></tr>
+<tr><td class="td" style="white-space: nowrap">[Datum, Zeit]</td><td class="td">Lea</td><td class="td">Personen und Logins</td><td class="td">Einmal-Link erzeugt für [Name]</td></tr>
+<tr><td class="td" style="white-space: nowrap">[Datum, Zeit]</td><td class="td">[Benutzername]</td><td class="td">Anmeldungen</td><td class="td">Login gesperrt nach [n] Fehlversuchen</td></tr>
+<tr><td class="td" style="white-space: nowrap">[Datum, Zeit]</td><td class="td">System</td><td class="td">System</td><td class="td">Automatische Sicherung: [Ergebnis]</td></tr>
+</tbody>
+</table>
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px">
+<a href="#mehr" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600">Ältere Einträge laden</a>
+<a href="#csv" style="min-height: 44px; display: flex; align-items: center; font-size: 14px">Als CSV herunterladen</a>
+</div>
+</section>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1700}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

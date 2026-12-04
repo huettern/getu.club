@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Plattform: Einstieg</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0f6466}a:hover{color:#1c2422}
+.rail a{position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#ffffff;text-decoration:none}
+.rail a .lbl{display:none;position:absolute;left:56px;top:10px;padding:4px 10px;background:#1c2422;color:#ffffff;border-radius:4px;font-size:14px;line-height:20px;white-space:nowrap;z-index:5}
+.rail a:hover .lbl,.rail a:focus .lbl{display:block}
+.in{min-height:40px;box-sizing:border-box;padding:0 10px;border:1px solid #5b6663;border-radius:8px;font:inherit;background:#fff;color:#1c2422;width:100%}
+.in[disabled]{background:#f6f4ef;color:#5b6663}
+.num{width:72px;text-align:center}
+.th{padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left;white-space:nowrap}
+.td{padding:10px 8px;border-bottom:1px solid #d9d5cb;vertical-align:middle}
+.btn{min-height:44px;box-sizing:border-box;padding:0 14px;border:1.5px solid #1c2422;border-radius:8px;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap}
+.btn.pri{background:#0f6466;border-color:#0f6466;color:#ffffff}
+.btn.del{border-color:#b3261e;color:#b3261e}
+.btn.sm{min-height:36px;padding:0 10px}
+.ib{width:44px;height:44px;border:0;background:transparent;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;color:#1c2422;cursor:pointer}
+.tab{min-height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;text-decoration:none;color:#5b6663}
+.tab[aria-current]{color:#1c2422;font-weight:700;border-bottom:3px solid #0f6466}
+.chip{display:inline-block;padding:2px 8px;border:1px solid #5b6663;border-radius:4px;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap;color:#1c2422}
+.chip.ok{border-color:#2b7348;color:#2b7348}
+.chip.warn{border-color:#a8500a;color:#a8500a}
+.chip.off{border-color:#b3261e;color:#b3261e}
+.chip.soft{border-color:#d9ecea;background:#d9ecea;color:#0f6466}
+.chip.mute{border-color:#d9d5cb;color:#5b6663}
+.lab{font-size:12px;line-height:16px;font-weight:600;color:#5b6663}
+.card{box-sizing:border-box;background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.h2{margin:0;font-size:22px;line-height:28px;font-weight:600}
+.h3{margin:0;font-size:17px;line-height:24px;font-weight:600}
+.hint{margin:0;font-size:14px;line-height:20px;color:#5b6663}
+.kv{margin:0;display:grid;grid-template-columns:minmax(140px,auto) 1fr;gap:6px 16px;font-size:14px;line-height:20px}
+.kv dt{color:#5b6663}.kv dd{margin:0}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.seg{display:inline-flex;border:1px solid #5b6663;border-radius:8px;overflow:hidden}
+.seg button{min-height:40px;padding:0 12px;border:0;border-right:1px solid #5b6663;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;cursor:pointer;white-space:nowrap}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:#0f6466;color:#ffffff;font-weight:600}
+.logo{width:40px;height:40px;flex:0 0 40px;border-radius:8px;border:1px solid #d9d5cb;background:#f6f4ef;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:700;color:#5b6663}
+.sw{position:relative;width:52px;height:32px;flex:0 0 52px;border-radius:16px;border:2px solid #5b6663;background:#ffffff;box-sizing:border-box;cursor:pointer;padding:0}
+.sw::after{content:"";position:absolute;top:4px;left:4px;width:20px;height:20px;border-radius:10px;background:#5b6663}
+.sw[aria-checked="true"]{background:#0f6466;border-color:#0f6466}
+.sw[aria-checked="true"]::after{left:24px;background:#ffffff}
+.sw[disabled]{border-color:#d9d5cb;cursor:not-allowed}
+.sw[disabled]::after{background:#d9d5cb}
+.note{box-sizing:border-box;border-radius:8px;padding:10px 12px;font-size:14px;line-height:20px;background:#d9ecea;color:#1c2422}
+.note.warn{background:#fbe9e7}
+.menu{position:absolute;right:8px;top:48px;z-index:4;min-width:240px;background:#ffffff;border:1px solid #d9d5cb;border-radius:8px;box-shadow:0 8px 24px rgba(28,36,34,.16);padding:4px;display:flex;flex-direction:column}
+.menu a,.menu button{min-height:44px;display:flex;align-items:center;padding:0 12px;border:0;background:transparent;font:inherit;font-size:14px;color:#1c2422;text-align:left;text-decoration:none;border-radius:4px;cursor:pointer}
+.menu hr{border:0;border-top:1px solid #d9d5cb;margin:4px 0;width:100%}
+.dlg{box-sizing:border-box;background:#ffffff;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px;box-shadow:0 16px 48px rgba(28,36,34,.24);flex:1 1 360px;max-width:440px;min-width:0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+</style>
+</helmet>
+<div style="min-height: 980px; box-sizing: border-box; display: flex; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<main style="flex: 1 1 auto; min-width: 0; box-sizing: border-box; padding: 0 0 48px; display: flex; flex-direction: column">
+
+<div style="box-sizing: border-box; padding: 24px 32px 0; display: flex; flex-direction: column; gap: 24px; max-width: 1280px; width: 100%">
+<div style="display: flex; flex-direction: column; gap: 4px; max-width: 760px">
+<h1 style="margin: 0; font-size: 32px; line-height: 36px; font-weight: 700">Einstieg in die Plattform</h1>
+<p class="hint">Plattform-Admins sehen den Plattform-Bereich an zwei Orten. Wer nur Plattform-Admin ist und in keinem Verein Mitglied, landet nach dem Login direkt in «Vereine».</p>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start">
+<section style="flex: 1 1 460px; min-width: 0; display: flex; flex-direction: column; gap: 16px; background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; padding: 32px">
+<span class="lab">1 · Vereinswahl nach dem Login (/verein)</span>
+<h2 class="h2">Wähle deinen Verein</h2>
+<a class="card" href="#verein" style="flex-direction: row; align-items: center; gap: 16px; text-decoration: none; color: #1c2422; min-height: 72px"><span class="logo" aria-hidden="true">TM</span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-weight: 600">TV Musterdorf <span class="chip soft" style="margin-left: 6px">Zuletzt</span></span><span style="display: block; font-size: 14px; color: #5b6663">Vereinsadmin</span></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+<div class="card" style="flex-direction: row; align-items: center; gap: 16px; text-decoration: none; color: #1c2422; min-height: 72px; background: #f6f4ef"><span class="logo" aria-hidden="true">TT</span><span style="flex: 1 1 auto; min-width: 0"><span style="display: block; font-weight: 600">Turnverein Testhausen</span><span style="display: block; font-size: 14px; color: #5b6663">Zurzeit gesperrt. Wende dich an deinen Verein.</span></span><span class="chip off">Gesperrt</span></div>
+<div style="border-top: 1px solid #d9d5cb; padding-top: 16px; display: flex; flex-direction: column; gap: 8px">
+<span class="lab">Nur für Plattform-Admins</span>
+<a class="card" href="Plattform-Vereine.dc.html" style="flex-direction: row; align-items: center; gap: 16px; text-decoration: none; color: #ffffff; background: #0f6466; border-color: #0f6466; min-height: 72px"><span style="flex: 1 1 auto"><span style="display: block; font-weight: 600">GeTu.club Plattform</span><span style="display: block; font-size: 14px">Vereine, Mitglieder, Funktionen, Sicherungen</span></span><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a>
+</div>
+</section>
+<section style="flex: 1 1 380px; min-width: 0; display: flex; flex-direction: column; gap: 16px">
+<span class="lab">2 · Konto-Menü im Verein (unten in der Leiste)</span>
+<div style="position: relative; display: flex; gap: 0; min-height: 360px; background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; overflow: hidden">
+<div style="width: 64px; background: #ffffff; border-right: 1px solid #d9d5cb; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; padding: 12px 0"><span style="width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid #5b6663; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; background: #d9ecea">L</span></div>
+<div class="menu" role="menu" aria-label="Konto" style="position: absolute; left: 72px; right: auto; top: auto; bottom: 12px">
+<div style="padding: 8px 12px; font-size: 14px; line-height: 20px"><strong>Lea Muster</strong><br><span style="color: #5b6663">TV Musterdorf · Vereinsadmin</span></div>
+<hr>
+<a role="menuitem" href="#verein">Verein wechseln</a>
+<a role="menuitem" href="Plattform-Vereine.dc.html" style="font-weight: 600; color: #0f6466">GeTu.club Plattform</a>
+<a role="menuitem" href="#email">E-Mail und Passwort</a>
+<hr>
+<button type="button" role="menuitem">Abmelden</button>
+</div>
+</div>
+<div class="note">Die Plattform hat eine eigene petrolfarbene Leiste und oben den Balken «GeTu.club Plattform». So ist immer klar, dass man in keinem Verein ist. Im Verein bleibt alles wie heute; «Admin» heisst dort weiter «Admin» und ist für Vereinsadmins.</div>
+<div class="note warn">Android: kein Plattform-Bereich. Plattform-Admins ohne Mitgliedschaft sehen in der App «Die Plattform verwaltest du im Web auf getu.club.»</div>
+</section>
+</div>
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":980}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

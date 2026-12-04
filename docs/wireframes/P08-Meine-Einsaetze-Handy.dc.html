@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>Meine Einsätze – Handy</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.rail a{position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#5b6663;text-decoration:none}
+.rail a .lbl{display:none;position:absolute;left:56px;top:10px;padding:4px 10px;background:#1c2422;color:#ffffff;border-radius:4px;font-size:14px;line-height:20px;white-space:nowrap}
+.rail a:hover .lbl,.rail a:focus .lbl{display:block}
+.in{min-height:40px;box-sizing:border-box;padding:0 10px;border:1px solid #5b6663;border-radius:8px;font:inherit;background:#fff;color:#1c2422;width:100%}
+.in.bad{border:2px solid #b3261e}
+.in.ok{border-color:#2b7348}
+.th{padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left}
+.th.r,.td.r{text-align:right}
+.td{padding:10px 8px;border-bottom:1px solid #d9d5cb;vertical-align:middle}
+.btn{min-height:44px;box-sizing:border-box;padding:0 14px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid #1c2422;border-radius:8px;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none}
+.btn.p{background:#1c2422;color:#ffffff}
+.btn.d{border-color:#b3261e;color:#b3261e}
+.tab{min-height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;text-decoration:none;color:#5b6663}
+.chip{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border:1px solid #5b6663;border-radius:4px;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}
+.lab{font-size:12px;line-height:16px;font-weight:600;color:#5b6663}
+.card{background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.h2{margin:0;font-size:22px;line-height:28px;font-weight:600}
+.h3{margin:0;font-size:17px;line-height:24px;font-weight:600}
+.hint{margin:0;font-size:14px;line-height:20px;color:#5b6663}
+.cap{margin:0;font-size:12px;line-height:16px;color:#5b6663}
+.fld{display:flex;flex-direction:column;gap:4px}
+.seg{display:flex;border:1.5px solid #5b6663;border-radius:10px;overflow:hidden;background:#ffffff}
+.seg button{flex:1 1 0;min-height:44px;box-sizing:border-box;padding:0 12px;border:0;border-left:1.5px solid #5b6663;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.seg button:first-child{border-left:0}
+.seg button[aria-checked="true"]{background:#1c2422;color:#ffffff}
+.pick{width:100%;min-height:56px;box-sizing:border-box;padding:6px 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;border:1.5px solid #5b6663;border-radius:10px;background:#ffffff;color:#1c2422;font:inherit;text-align:left;cursor:pointer}
+.pick .v{display:flex;flex-direction:column;min-width:0}
+.pick .v b{font-weight:600}
+.pick .v span{font-size:14px;line-height:20px;color:#5b6663}
+.pick.open{border-color:#1c2422}
+.list{background:#ffffff;border:1.5px solid #1c2422;border-radius:10px;box-shadow:0 6px 18px rgba(28,36,34,0.18);display:flex;flex-direction:column;overflow:hidden}
+.opt{min-height:56px;box-sizing:border-box;padding:6px 16px;display:flex;align-items:center;justify-content:space-between;gap:8px;border:0;border-top:1px solid #d9d5cb;background:#ffffff;color:#1c2422;font:inherit;text-align:left;cursor:pointer}
+.opt:first-child{border-top:0}
+.opt[aria-selected="true"]{background:#d9ecea}
+.tg{min-height:48px;box-sizing:border-box;padding:0 12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1.5px solid #5b6663;border-radius:8px;background:#ffffff;color:#1c2422;font:inherit;font-weight:500;cursor:pointer}
+.tg[aria-pressed="true"]{border-color:#1c2422;background:#1c2422;color:#ffffff;font-weight:600}
+.tg.plan{border:1.5px dashed #0f6466;background:#d9ecea;color:#1c2422;font-weight:600}
+.tg.plan small{font-size:11px;line-height:14px;font-weight:600;color:#0f6466;padding:1px 4px;border:1px solid #0f6466;border-radius:4px}
+.tg.add{border-style:dashed;color:#1c2422}
+.tg.open{border:1.5px solid #a8500a;color:#a8500a;font-weight:600;background:#ffffff}
+.amber{color:#a8500a;font-weight:600}
+.okc{color:#2b7348;font-weight:600}
+.bad{color:#b3261e;font-weight:600}
+.ov{font-size:12px;line-height:16px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#5b6663}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.stat{background:#ffffff;border:1px solid #d9d5cb;border-radius:16px;padding:12px 16px;display:flex;flex-direction:column}
+.stat b{font-size:32px;line-height:36px;font-weight:700}
+.stat span{font-size:14px;line-height:20px;color:#5b6663}
+.warnrow{display:flex;gap:8px;align-items:flex-start;padding:10px 0;border-top:1px solid #d9d5cb;font-size:14px;line-height:20px}
+.warnrow:first-of-type{border-top:0}
+figure{margin:0}
+figcaption{font-size:14px;line-height:20px;font-weight:600;color:#5b6663}
+</style>
+</helmet>
+<div style="width: 390px; min-height: 1500px; box-sizing: border-box; padding: 16px; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px; display: flex; flex-direction: column; gap: 16px"><div style="display: flex; align-items: center; gap: 4px; margin: -4px 0 0 -8px"><a href="Main.dc.html" aria-label="Zurück zum Start" style="width: 44px; height: 44px; display: flex; align-items: center; justify-content: center"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M20 12H5M11 6l-6 6 6 6"></path></svg></a><h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Meine Einsätze</h1></div><p class="hint">Tage, an denen du als Leitung erfasst bist, aus der Anwesenheit. Zwei Gruppen zur selben Zeit zählen einmal.</p><div class="fld"><span class="lab">Zeitraum</span><div class="seg" role="radiogroup" aria-label="Zeitraum"><button type="button" role="radio" aria-checked="true">Saison</button><button type="button" role="radio" aria-checked="false">Jahr</button><button type="button" role="radio" aria-checked="false">Eigener Zeitraum</button></div></div><div class="fld"><span class="lab">Saison</span><button type="button" class="pick" aria-haspopup="listbox" aria-expanded="false"><span class="v"><b>2026/27</b><span>1. Aug. 2026 – 31. Juli 2027</span></span><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1c2422" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M6 9l6 6 6-6"></path></svg></button></div><div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px"><div class="stat"><b>24</b><span>Einsätze</span></div><div class="stat"><b>24</b><span>als Leiter/in</span></div><div class="stat"><b>0</b><span>als Hilfsleiter/in</span></div><div class="stat"><b>2</b><span>Fahrten</span></div></div><h2 class="ov" style="margin: 8px 0 0">November 2026</h2><div style="background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; display: flex; flex-direction: column"><div style="min-height: 64px; box-sizing: border-box; padding: 10px 16px; display: flex; align-items: center; gap: 12px;"><div style="flex: 1 1 auto; display: flex; flex-direction: column"><b style="font-weight: 600">Sa, 21. Nov. · Wettkampf</b><span class="hint">Tu 3 · 180 Min.</span></div><span class="chip" style="gap: 4px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M5 16V11l2-5h10l2 5v5"></path><path d="M3 16h18v3H3z"></path><circle cx="7.5" cy="19" r="1.5"></circle><circle cx="16.5" cy="19" r="1.5"></circle><path d="M5 11h14"></path></svg>Fahrt</span></div><div style="min-height: 64px; box-sizing: border-box; padding: 10px 16px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #d9d5cb"><div style="flex: 1 1 auto; display: flex; flex-direction: column"><b style="font-weight: 600">Fr, 20. Nov. · Training</b><span class="hint">Tu 1 · 18:00–20:00</span></div></div><div style="min-height: 64px; box-sizing: border-box; padding: 10px 16px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #d9d5cb"><div style="flex: 1 1 auto; display: flex; flex-direction: column"><b style="font-weight: 600">Mi, 18. Nov. · Training</b><span class="hint">Tu 1, Tu 2 · 18:00–20:00</span></div></div><div style="min-height: 64px; box-sizing: border-box; padding: 10px 16px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #d9d5cb"><div style="flex: 1 1 auto; display: flex; flex-direction: column"><b style="font-weight: 600">Fr, 13. Nov. · Training</b><span class="hint">Tu 1 · 18:00–20:00</span></div></div></div><h2 class="ov" style="margin: 8px 0 0">Oktober 2026</h2><div style="background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; display: flex; flex-direction: column"><div style="min-height: 64px; box-sizing: border-box; padding: 10px 16px; display: flex; align-items: center; gap: 12px;"><div style="flex: 1 1 auto; display: flex; flex-direction: column"><b style="font-weight: 600">Sa, 24. Okt. · Trainingstag</b><span class="hint">Tu 1 · 300 Min.</span></div></div><div style="min-height: 64px; box-sizing: border-box; padding: 10px 16px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #d9d5cb"><div style="flex: 1 1 auto; display: flex; flex-direction: column"><b style="font-weight: 600">Fr, 16. Okt. · Training</b><span class="hint">Tu 1 · 18:00–20:00</span></div></div><div style="min-height: 64px; box-sizing: border-box; padding: 10px 16px; display: flex; align-items: center; gap: 12px; border-top: 1px solid #d9d5cb"><div style="flex: 1 1 auto; display: flex; flex-direction: column"><b style="font-weight: 600">So, 4. Okt. · Wettkampf</b><span class="hint">Tu 1, Tu 2 · ohne Dauer</span></div><span class="chip" style="gap: 4px"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M5 16V11l2-5h10l2 5v5"></path><path d="M3 16h18v3H3z"></path><circle cx="7.5" cy="19" r="1.5"></circle><circle cx="16.5" cy="19" r="1.5"></circle><path d="M5 11h14"></path></svg>Fahrt</span></div></div><p class="hint">Fehlt ein Tag? Er zählt erst, wenn du in der Anwesenheit bei einer Gruppe als Leitung erfasst bist. Ergänze dich dort beim richtigen Tag; hier erscheint er nach dem Speichern.</p></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":1500}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

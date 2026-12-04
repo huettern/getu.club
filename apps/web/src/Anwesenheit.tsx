@@ -1,0 +1,360 @@
+import { useEffect, useState } from 'react'
+import { Link, useBlocker, useOutletContext, useSearchParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, AttendanceDay, AttendanceKind, Me } from './api'
+import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openLabel, presentIds, relTime, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
+import { errText } from './act'
+import { untilWarning } from './availability'
+import { addDays, formatDate, formatDay, today } from './dates'
+import { groupLabel } from './gymnasts'
+import { Segmented } from './Segmented'
+import { Sheet } from './Sheet'
+import { Select } from './Select'
+
+const COACH_ROLES = ['coach', 'head_coach', 'club_admin']
+const time = (at: string) => new Date(at).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
+const slot = (g: AttendanceDay['groups'][number]) => (g.startTime ? `${g.startTime}–${g.endTime}` : 'Ohne Zeit')
+const logKey = (e: AttendanceDay['log'][number]) => `${e.at}|${e.by.id}|${e.text}`
+const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((x) => b.has(x))
+const Warn = () => <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.5" /></svg>
+
+export function Attendance() {
+  const [params, setParams] = useSearchParams()
+  const max = today()
+  const asked = params.get('date') && params.get('date')! <= max ? params.get('date')! : ''
+  // Without a date: open on the latest training day still to record; the calendar of the last weeks also feeds the jump link of an empty day.
+  const cal = useQuery({ queryKey: ['attendance-calendar', 'recent', max], queryFn: () => api.attendanceCalendar(addDays(max, -61), max), staleTime: 60_000 })
+  const days = cal.data?.days ?? []
+  const date = asked || (cal.isLoading ? '' : defaultDate(days, max))
+  // Pin the default in the URL, else a save (which refetches the calendar) would move the page to another open day.
+  useEffect(() => { if (!asked && date) setParams((p) => { p.set('date', date); return p }, { replace: true }) }, [asked, date, setParams])
+  // Local edits must survive refetches, so the query never refreshes by itself.
+  const q = useQuery({ queryKey: ['attendance', date], queryFn: () => api.attendance(date), staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, enabled: !!date })
+  return (
+    <div className="att">
+      <h1>Anwesenheit</h1>
+      {(q.isLoading || !date) && <p className="muted" role="status">Lädt …</p>}
+      {q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
+      {q.data && <Day key={date} first={q.data} max={max} jump={nearestTraining(days, date, max)} onDate={(d) => setParams({ date: d })} />}
+    </div>
+  )
+}
+
+function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; jump?: string; onDate: (d: string) => void }) {
+  const me = useOutletContext<Me>()
+  const manager = me.roles.some((r) => r === 'head_coach' || r === 'club_admin')
+  const qc = useQueryClient()
+  const people = useQuery({ queryKey: ['people'], queryFn: api.people })
+  const [loaded, setLoaded] = useState(first)
+  const [present, setPresent] = useState(() => presentIds(first.groups))
+  const [empties, setEmpties] = useState<Set<string>>(new Set())
+  const [kind, setKind] = useState(first.kind)
+  const [duration, setDuration] = useState(first.durationMin)
+  const [leaders, setLeaders] = useState<Record<string, string[]>>({}) // only the groups whose Leitung was edited here
+  const [drivers, setDrivers] = useState(() => new Set(first.drivers.map((d) => d.id)))
+  const [slotFilter, setSlotFilter] = useState('')
+  const [showLog, setShowLog] = useState(false)
+  const [showCal, setShowCal] = useState(false)
+  const wanted = useSearchParams()[0].get('group') // from a task: bring that group into view
+  const [onlyMine, setOnlyMine] = useState(() => first.groups.some((g) => g.mine) && !first.groups.some((g) => g.group.id === wanted && !g.mine)) // a leader records their own groups
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+
+  const coaches = (people.data ?? []).filter((p) => p.roles.some((r) => COACH_ROLES.includes(r)))
+  const names = new Map([...coaches.map((p) => [p.id, p.name] as const), ...loaded.groups.flatMap((g) => g.leaders.map((l) => [l.id, l.name] as const))])
+  const leadersOf = (g: AttendanceDay['groups'][number]) => leaders[g.group.id] ?? g.leaders.map((l) => l.id)
+  const diff = attendanceDiff(loaded.groups, present, empties, leaders)
+  const driving = fahrtRows(loaded.groups, leaders, names).map((r) => r.id).filter((id) => drivers.has(id)) // a person who no longer leads cannot drive
+  const dayChanged = kind !== loaded.kind || duration !== loaded.durationMin
+  const driversChanged = !same(new Set(driving), new Set(loaded.drivers.map((d) => d.id)))
+  // Any in-app navigation (also another date) with unsaved edits asks first ; closing the tab asks via the browser.
+  const edited = hasEdits(diff, dayChanged, driversChanged)
+  const blocker = useBlocker(() => edited)
+  useEffect(() => {
+    if (!edited) return
+    const f = (e: BeforeUnloadEvent) => e.preventDefault()
+    addEventListener('beforeunload', f)
+    return () => removeEventListener('beforeunload', f)
+  }, [edited])
+  const edit = () => setError('')
+  useEffect(() => { if (wanted) document.getElementById(`g-${wanted}`)?.scrollIntoView?.({ block: 'start' }) }, [wanted])
+  const markEmpty = (id: string) => {
+    edit()
+    const n = new Set(empties)
+    n.has(id) ? n.delete(id) : n.add(id)
+    setEmpties(n)
+  }
+
+  const toggle = (id: string) => {
+    edit()
+    const n = new Set(present)
+    n.has(id) ? n.delete(id) : n.add(id)
+    setPresent(n)
+  }
+  const setAll = (g: AttendanceDay['groups'][number], on: boolean) => {
+    edit()
+    const n = new Set(present)
+    g.members.filter((m) => !m.moved).forEach((m) => (on ? n.add(m.id) : n.delete(m.id)))
+    setPresent(n)
+  }
+  const setLead = (g: AttendanceDay['groups'][number], ids: string[]) => (edit(), setLeaders({ ...leaders, [g.group.id]: ids }))
+  const pickKind = (k: AttendanceKind) => {
+    edit()
+    setKind(k)
+    setDuration(durationFor(k, duration))
+    if (k !== 'Wettkampf') setDrivers(new Set()) // a Fahrt belongs to a Wettkampf
+  }
+  const flipDriver = (id: string) => {
+    edit()
+    const n = new Set(drivers)
+    n.has(id) ? n.delete(id) : n.add(id)
+    setDrivers(n)
+  }
+  const changeDate = (d: string) => {
+    if (!d || d > max || d === loaded.date) return
+    onDate(d)
+  }
+
+  // scope: a group id saves only that group, 'day' only Tätigkeit and Fahrten, none (the unsaved-changes dialog) everything
+  const save = async (scope?: string): Promise<boolean> => {
+    setBusy(true)
+    setError('')
+    try {
+      const own = scope && scope !== 'day'
+      // a Fahrt is valid only for someone the server already knows as Leitung (plus this group's edit)
+      const known = new Set(fahrtRows(loaded.groups, own && leaders[scope] ? { [scope]: leaders[scope] } : {}, names).map((r) => r.id))
+      const sent = kind === 'Wettkampf' ? driving.filter((id) => !scope || known.has(id)) : []
+      const a = await api.saveAttendance(loaded.date, { kind, durationMin: duration, drivers: sent, groups: scope === 'day' ? [] : own ? diff.filter((d) => d.groupId === scope) : diff })
+      const seen = new Set(loaded.log.map(logKey))
+      const others = a.log.filter((e) => !seen.has(logKey(e)) && e.by.id !== me.id)
+      setNotice(others.length ? `Seit dem Laden geändert: ${others.map((e) => `${e.text} (${time(e.at)})`).join('; ')}` : '')
+      // the saved groups adopt the server's state, other groups keep their local edits
+      const done = a.groups.filter((g) => !scope || g.group.id === scope)
+      const fresh = presentIds(done)
+      const next = new Set([...present].filter((id) => !done.some((g) => g.members.some((m) => m.id === id))))
+      fresh.forEach((id) => next.add(id))
+      setLoaded(a)
+      setPresent(next)
+      setEmpties(new Set(scope === 'day' ? empties : [...empties].filter((id) => scope && id !== scope)))
+      setLeaders(scope === 'day' ? leaders : Object.fromEntries(Object.entries(leaders).filter(([id]) => scope && id !== scope)))
+      setKind(a.kind)
+      setDuration(a.durationMin)
+      setDrivers(new Set([...a.drivers.map((d) => d.id), ...[...drivers].filter((id) => !sent.includes(id) && kind === 'Wettkampf')]))
+      qc.invalidateQueries({ queryKey: ['attendance-calendar'] })
+      return true
+    } catch (e) {
+      setError(errText(e))
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const slots = [...new Set(loaded.groups.map(slot))]
+  const shown = loaded.groups.filter((g) => (!slotFilter || slot(g) === slotFilter) && (!onlyMine || g.mine))
+  const logBy = new Map<string, AttendanceDay['log']>()
+  for (const e of loaded.log) logBy.set(e.group?.name ?? 'Fahrten', [...(logBy.get(e.group?.name ?? 'Fahrten') ?? []), e])
+
+  const daySave = (dayChanged || driversChanged) && <button type="button" className="btn primary" disabled={busy} onClick={() => save('day')}>{dayChanged && driversChanged ? 'Tätigkeit und Fahrten speichern' : dayChanged ? 'Tätigkeit speichern' : 'Fahrten speichern'}</button>
+
+  const section = (title: string, list: typeof shown) =>
+    list.length > 0 && (
+      <section aria-label={title} className={'att' + (title === 'Deine Gruppe' ? ' mine' : ' others')}>
+        <h2>{title}</h2>
+        {list.map((g) => {
+          const ms = g.members.filter((m) => !m.moved)
+          const there = ms.filter((m) => present.has(m.id)).length
+          const all = there === ms.length
+          const d = diff.find((x) => x.groupId === g.group.id)
+          const changed = !!d
+          const ids = leadersOf(g)
+          const plan = new Set(g.leadersPrefilled ? g.leaders.map((l) => l.id) : [])
+          const status = leaderStatus(g)
+          const gs = groupStatus(!!g.recordedBy, g.empty, there, ms.length, changed, needsRecording(g, changed))
+          return (
+            <div className={'card' + (g.mine ? ' own' : '') + (needsRecording(g, changed) ? ' need' : '')} key={g.group.id} id={`g-${g.group.id}`}>
+              <div className="grp-head">
+                <div>
+                  <h3>{groupLabel(g.group)}</h3>
+                  <p className="muted">{g.startTime ? `${slot(g)} · ` : ''}{ms.length} Turner:innen</p>
+                </div>
+                <button type="button" className="btn" onClick={() => setAll(g, !all)} aria-label={`${all ? 'Keine' : 'Alle'}, ${g.group.name}`}>{all ? 'Keine' : 'Alle'}</button>
+              </div>
+              {gs.text && (
+                <p className={`gstat ${gs.tone}`} role="status">
+                  {gs.text}{g.recordedBy && !changed && <span className="muted"> · {g.recordedBy.name.split(' ')[0]}, {time(g.recordedAt!)}</span>}
+                </p>
+              )}
+              <div className="names">
+                {g.members.map((m) => (
+                  <button key={m.id} type="button" className={'tog' + (m.moved ? ' moved' : '')} aria-pressed={present.has(m.id)} disabled={m.moved} onClick={() => toggle(m.id)}>
+                    {m.name}{m.moved && <small> · nicht mehr in der Gruppe</small>}
+                  </button>
+                ))}
+              </div>
+              <div className="nt">
+                {gs.action && <button type="button" className="link" aria-pressed={empties.has(g.group.id)} onClick={() => markEmpty(g.group.id)}>{gs.tone === 'need' && <Warn />}{empties.has(g.group.id) ? '✓ ' : ''}Kein Training / niemand da</button>}
+              </div>
+              <div className="lead" role="group" aria-label={`Leitung, ${g.group.name}`}>
+                <div className="lead-h">
+                  <span className="lab">Leitung</span>
+                  <span className={status.includes('offen') ? 'amber' : 'muted'}>{status}</span>
+                </div>
+                <div className="chips">
+                  {ids.map((id) => {
+                    const early = untilWarning(g.leaders.find((l) => l.id === id)?.until, g.endTime ?? '24:00')
+                    return (
+                    <button key={id} type="button" className={'tg' + (plan.has(id) ? ' plan' : '')} aria-pressed="true" aria-label={`${names.get(id) ?? ''}${plan.has(id) ? ', aus dem Plan' : ''}, entfernen`} onClick={() => setLead(g, ids.filter((x) => x !== id))}>
+                      {names.get(id)}{plan.has(id) && <small>aus Plan</small>}{early && <small>{early}</small>}
+                    </button>
+                    )
+                  })}
+                  {Array.from({ length: g.openSlots }, (_, i) => <span key={i} className="tg open"><Warn />Offen</span>)}
+                  {g.leadersPrefilled && ids.length > 0 && !(g.group.id in leaders) && <button type="button" className="btn" onClick={() => setLead(g, ids)}>Leitung bestätigen</button>}
+                  <Select label={`Leitung hinzufügen, ${g.group.name}`} hideLabel value="" placeholder="+ Leitung" recent="leitung" search
+                    options={coaches.filter((p) => !ids.includes(p.id)).map((p) => ({ value: p.id, label: p.name }))} onChange={(v) => v && setLead(g, [...ids, v])} />
+                </div>
+              </div>
+              {changed && <button type="button" className="btn primary" disabled={busy} onClick={() => save(g.group.id)}>Speichern</button>}
+            </div>
+          )
+        })}
+      </section>
+    )
+
+  const rows = fahrtRows(loaded.groups, leaders, names)
+  return (
+    <>
+      <div className="dsw">
+        <button type="button" className="btn" aria-label="Vorheriger Tag" onClick={() => changeDate(addDays(loaded.date, -1))}>‹</button>
+        <button type="button" className="dsw-d" aria-expanded={showCal} aria-label={`${formatDay(loaded.date)}, Kalender ${showCal ? 'schliessen' : 'öffnen'}`} onClick={() => setShowCal(!showCal)}>
+          {formatDay(loaded.date)}{kind !== 'Training' && <small>{kind}</small>} <span aria-hidden="true">{showCal ? '▴' : '▾'}</span>
+        </button>
+        <button type="button" className="btn" aria-label="Nächster Tag" disabled={loaded.date >= max} onClick={() => changeDate(addDays(loaded.date, 1))}>›</button>
+      </div>
+      {showCal && <Month date={loaded.date} max={max} onlyMine={onlyMine} onPick={changeDate} />}
+
+      {!loaded.groups.length && (
+        <div className="card" role="status">
+          <p>Kein Training an diesem Tag.</p>
+          {jump && <button type="button" className="btn" onClick={() => changeDate(jump)}>Zum nächsten Training: {formatDay(jump)}</button>}
+        </div>
+      )}
+
+      <div className="filters">
+      {loaded.groups.some((g) => g.mine) && loaded.groups.some((g) => !g.mine) && (
+        <Segmented hideLabel label="Gruppen" value={onlyMine ? 'mine' : 'all'} onChange={(v) => setOnlyMine(v === 'mine')} options={[{ value: 'all', label: 'Alle Gruppen' }, { value: 'mine', label: 'Nur meine Gruppen' }]} />
+      )}
+
+      {slots.length > 1 && (
+        <div role="group" aria-label="Zeige">
+          <div className="chips">
+            {['', ...slots].map((s) => <button key={s} type="button" className="fchip" aria-pressed={slotFilter === s} onClick={() => setSlotFilter(s)}>{s || 'Alle'}</button>)}
+          </div>
+        </div>
+      )}
+      </div>
+
+      {section('Deine Gruppe', shown.filter((g) => g.mine))}
+      {section('Weitere Gruppen', shown.filter((g) => !g.mine))}
+
+      <div className="card">
+        <Select label="Tätigkeit" value={kind} options={KINDS.map((k) => ({ value: k.value, label: k.value, sub: k.hint }))} onChange={(v) => pickKind(v as AttendanceKind)} />
+        {kind === 'Trainingstag' && (
+          <Segmented label="Dauer" value={String(duration)} onChange={(v) => (edit(), setDuration(Number(v)))} options={TRAININGSTAG_MIN.map((m) => ({ value: String(m), label: durationLabel(m) }))} />
+        )}
+        {kind === 'Wettkampf' && (
+          <>
+            <Select label="Dauer" value={duration === null ? '' : String(duration)} onChange={(v) => (edit(), setDuration(v ? Number(v) : null))}
+              options={[{ value: '', label: 'Keine Dauer' }, ...WETTKAMPF_MIN.map((m) => ({ value: String(m), label: durationLabel(m) }))]} />
+            <small className="muted">Optional. Werte der BASPO-Liste: 60, 75, 90, 120 … 300 Minuten.</small>
+          </>
+        )}
+        <small className="muted">Die Tätigkeit gilt für den ganzen Tag und alle Gruppen.</small>
+        {kind !== 'Wettkampf' && daySave}
+      </div>
+
+      {kind === 'Wettkampf' && (
+        <section aria-label="Fahrten" className="att">
+          <h2>Fahrten</h2>
+          <div className="card">
+            <p className="muted">Wer an diesem Tag mit dem eigenen Auto Turner:innen an den Wettkampf fährt. Pro Person eine Fahrt pro Tag.</p>
+            {rows.map((r) => (
+              <div className="drive" key={r.id}>
+                <span>{r.name}<small>Leitung {r.groups}</small></span>
+                <button type="button" className="tg" aria-pressed={drivers.has(r.id)} onClick={() => flipDriver(r.id)} aria-label={`Fahrt, ${r.name}`}>Fahrt</button>
+              </div>
+            ))}
+            <p className="muted">Hier stehen alle, die heute bei einer Gruppe als Leitung erfasst sind.</p>
+            {daySave}
+          </div>
+        </section>
+      )}
+
+      <p className="muted">
+        Fehlt jemand?{' '}
+        {manager ? <Link to="/admin/turnerinnen">Turner:innen unter Admin anlegen und einer Gruppe zuteilen.</Link> : 'Frag die Hauptleitung, ob sie die Turner:in anlegt.'}
+      </p>
+
+      <section aria-label="Verlauf" className="card">
+        <button type="button" className="link" aria-expanded={showLog} onClick={() => setShowLog(!showLog)}>Verlauf ({loaded.log.length}) {showLog ? '▴' : '▾'}</button>
+        {showLog && (
+          <>
+            {loaded.log.length === 0 && <p className="muted">Noch nichts erfasst.</p>}
+            {[...logBy].map(([title, es]) => (
+              <div key={title}>
+                <h3>{title}</h3>
+                <ul className="muted" style={{ margin: 0, paddingLeft: 'var(--space-4)' }}>
+                  {es.map((e) => <li key={logKey(e)} title={time(e.at)}>{logSentence(e)} · {relTime(Date.now() - new Date(e.at).getTime())}</li>)}
+                </ul>
+              </div>
+            ))}
+            <p className="muted">Alle dürfen ergänzen und korrigieren. Gespeicherte Änderungen erscheinen hier mit Name und Zeit.</p>
+          </>
+        )}
+      </section>
+
+      {notice && <p role="status" className="card">{notice}</p>}
+      {error && <p role="alert" className="error">{error}</p>}
+      {blocker.state === 'blocked' && (
+        <Sheet label="Ungespeicherte Änderungen" modal onClose={() => blocker.reset()} head={<h2>Ungespeicherte Änderungen</h2>}>
+          <p>{saveSummary(loaded.groups, diff, dayChanged, driversChanged)}</p>
+          <button type="button" className="btn primary" disabled={busy} onClick={async () => ((await save()) ? blocker.proceed() : blocker.reset())}>Änderungen speichern</button>
+          <button type="button" className="btn danger" onClick={() => blocker.proceed()}>Verwerfen</button>
+          <button type="button" className="btn" data-autofocus onClick={() => blocker.reset()}>Abbrechen</button>
+        </Sheet>
+      )}
+    </>
+  )
+}
+
+/** Month calendar of the days with a training: green = everything recorded, amber = a group still open, grey outline = still to come. Tap picks the day. */
+function Month({ date, max, onlyMine, onPick }: { date: string; max: string; onlyMine: boolean; onPick: (d: string) => void }) {
+  const [month, setMonth] = useState(date.slice(0, 7))
+  const cells = monthGrid(month)
+  const q = useQuery({ queryKey: ['attendance-calendar', month], queryFn: () => api.attendanceCalendar(`${month}-01`, cells.at(-1)!), staleTime: 30_000 })
+  const by = new Map((q.data?.days ?? []).map((d) => [d.date, dayFor(d, onlyMine)!]))
+  const next = addMonths(month, 1)
+  return (
+    <section className="card cal" aria-label="Kalender">
+      <div className="cal-head">
+        <button type="button" className="btn" aria-label="Vorheriger Monat" onClick={() => setMonth(addMonths(month, -1))}>‹</button>
+        <h2>{monthLabel(month)}</h2>
+        <button type="button" className="btn" aria-label="Nächster Monat" disabled={`${next}-01` > max} onClick={() => setMonth(next)}>›</button>
+      </div>
+      {q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
+      <div className="cal-grid">
+        {['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'].map((d) => <span key={d} className="cal-dow">{d}</span>)}
+        {cells.map((c, i) => {
+          if (!c) return <span key={i} />
+          const st = dayState(by.get(c), c, max)
+          const n = openLabel(by.get(c))
+          const label = { none: 'kein Training', planned: 'Training geplant', open: 'noch nicht alles erfasst', tracked: 'erfasst' }[st]
+          return <button key={c} type="button" className={`cal-day ${st}${c === date ? ' sel' : ''}`} disabled={c > max} aria-current={c === date ? 'date' : undefined} aria-label={`${formatDate(c)}, ${label}${n && st === 'open' ? `, ${by.get(c)!.open} von ${by.get(c)!.planned} Gruppen offen` : ''}`} onClick={() => onPick(c)}>{Number(c.slice(8))}{st === 'open' && n ? <small>{n}</small> : st === 'tracked' ? <small aria-hidden="true">✓</small> : null}</button>
+        })}
+      </div>
+      <p className="muted cal-key"><span className="cal-day tracked">✓</span> alles erfasst <span className="cal-day open">2 offen</span> Gruppen noch nicht erfasst <span className="cal-day planned">·</span> geplant</p>
+    </section>
+  )
+}

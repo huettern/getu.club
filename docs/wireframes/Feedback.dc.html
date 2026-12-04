@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu: Feedback senden</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.rail a{position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#5b6663;text-decoration:none}
+.lab{font-size:14px;line-height:20px;font-weight:600}
+.seg{min-height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;gap:6px;border:1.5px solid #5b6663;border-radius:8px;font-size:14px;font-weight:600;cursor:pointer}
+.ph{background:#e9e5dc;border-radius:12px}
+</style>
+</helmet>
+<div style="min-height: 900px; box-sizing: border-box; position: relative; display: flex; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<nav class="rail" aria-label="Hauptnavigation" style="flex: 0 0 64px; box-sizing: border-box; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #ffffff; border-right: 1px solid #d9d5cb">
+<span style="height: 40px; display: flex; align-items: center; font-size: 14px; font-weight: 700">GeTu</span>
+<a href="Start-Desktop.dc.html" aria-label="Start"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"></path></svg></a>
+<a href="Trainingsplan.dc.html" aria-label="Trainingsplan" aria-current="page" style="background: #1c2422; color: #ffffff"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M8 3v4M16 3v4"></path></svg></a>
+<a href="#feedback" aria-label="Feedback senden" style="margin-top: auto; border: 1.5px solid #1c2422; color: #1c2422"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4z"></path><path d="M9 10h6"></path></svg></a>
+<a href="#konto" aria-label="Konto: Lea" style="margin-top: 4px; width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid #5b6663; color: #1c2422; font-size: 14px; font-weight: 600">N</a>
+</nav>
+
+<div aria-hidden="true" style="flex: 1 1 auto; box-sizing: border-box; padding: 24px 32px; display: flex; flex-direction: column; gap: 16px">
+<span style="font-size: 32px; line-height: 36px; font-weight: 700; color: #5b6663">Trainingsplan</span>
+<div class="ph" style="height: 56px"></div>
+<div class="ph" style="height: 320px"></div>
+<div class="ph" style="height: 240px"></div>
+</div>
+
+<div style="position: absolute; inset: 0; background: rgba(28, 36, 34, 0.45); display: flex; align-items: center; justify-content: center; padding: 24px 16px; box-sizing: border-box">
+<section role="dialog" aria-modal="true" aria-labelledby="fbt" style="width: 100%; max-width: 520px; box-sizing: border-box; padding: 24px; background: #ffffff; border: 1.5px solid #1c2422; border-radius: 16px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 12px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h1 id="fbt" style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Feedback senden</h1>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">Etwas funktioniert nicht oder könnte besser sein? Deine Nachricht geht an [Webmaster].</p>
+</div>
+<button type="button" aria-label="Schliessen" style="flex: 0 0 44px; width: 44px; height: 44px; display: flex; align-items: center; justify-content: center; background: #ffffff; border: 0; border-radius: 8px; color: #1c2422; cursor: pointer"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+
+<fieldset style="margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px">
+<legend class="lab" style="padding: 0; margin-bottom: 8px">Worum geht es?</legend>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<label class="seg" style="background: #1c2422; color: #ffffff; border-color: #1c2422"><input type="radio" name="art" checked style="margin: 0"> Fehler</label>
+<label class="seg"><input type="radio" name="art" style="margin: 0"> Verbesserung</label>
+<label class="seg"><input type="radio" name="art" style="margin: 0"> Frage</label>
+</div>
+</fieldset>
+
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label class="lab" for="fbtext">Was ist passiert, oder was wünschst du dir?</label>
+<textarea id="fbtext" rows="5" style="min-height: 132px; box-sizing: border-box; padding: 10px 12px; border: 1px solid #5b6663; border-radius: 8px; font: inherit; color: #1c2422; resize: vertical">[z. B. Beim Wechsel auf Woche 48 springt die Tabelle zurück auf heute.]</textarea>
+</div>
+
+<div style="padding: 12px; background: #f6f4ef; border-radius: 8px; display: flex; flex-direction: column; gap: 6px">
+<label style="min-height: 44px; display: flex; align-items: center; gap: 10px; font-size: 14px; line-height: 20px; font-weight: 600"><input type="checkbox" checked style="width: 20px; height: 20px; margin: 0"> Aktuelle Seite mitsenden</label>
+<p style="margin: 0 0 0 30px; font-size: 14px; line-height: 20px">Trainingsplan · Woche 48 <span style="color: #5b6663">([/trainingsplan?woche=48])</span></p>
+<p style="margin: 0 0 0 30px; font-size: 12px; line-height: 16px; color: #5b6663">Dazu Version [x.y], Browser und Bildschirmbreite. Keine Daten von Turner:innen.</p>
+</div>
+
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">Antworten kommen an [lea@…].</p>
+
+<div style="display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px">
+<button type="button" style="min-height: 48px; box-sizing: border-box; padding: 0 20px; background: #ffffff; color: #1c2422; border: 1.5px solid #1c2422; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer">Abbrechen</button>
+<button type="button" style="min-height: 48px; box-sizing: border-box; padding: 0 20px; background: #1c2422; color: #ffffff; border: 0; border-radius: 8px; font: inherit; font-weight: 600; cursor: pointer">Feedback senden</button>
+</div>
+</section>
+</div>
+
+<div role="status" style="position: absolute; right: 24px; bottom: 24px; max-width: 360px; box-sizing: border-box; padding: 12px 16px; background: #1c2422; color: #ffffff; border-radius: 8px; font-size: 14px; line-height: 20px"><strong>Danke!</strong> Dein Feedback ist angekommen.</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":900}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

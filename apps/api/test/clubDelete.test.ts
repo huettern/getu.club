@@ -1,0 +1,39 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { clubRowCounts, createClub, deleteClub } from "../src/clubs.js";
+import { withClub } from "../src/db.js";
+import { setup } from "./helpers.js";
+
+let s: Awaited<ReturnType<typeof setup>>;
+beforeAll(async () => { s = await setup(); });
+afterAll(() => s.close());
+
+describe("deleteClub", () => {
+  it("removes every row of the club, keeps the other club, the accounts and the audit history", async () => {
+    const b = (await createClub(s.db, { slug: "b-club", name: "B Club", adminEmail: "bea@example.test", adminName: "Bea" }, "http://x", "Plattform (CLI)")).club.id;
+    await withClub(s.db, b, async (c) => {
+      await c.query("INSERT INTO hall (name) VALUES ('Halle B')");
+      const t = (await c.query("INSERT INTO training (name, pos) VALUES ('T', 0) RETURNING id")).rows[0].id;
+      const g = (await c.query("INSERT INTO training_group (name, level, coaches_needed, training_id, pos) VALUES ('G', 'x', 1, $1, 0) RETURNING id", [t])).rows[0].id;
+      await c.query("INSERT INTO person (name, roles, section, gymnast_group_id) VALUES ('Turner', '{gymnast}', 'Tu', $1)", [g]);
+      await c.query("INSERT INTO audit_log (actor, area, action, text) VALUES ('x', 'system', 'only.b', 'nur B')");
+    });
+    const before = await clubRowCounts(s.db, "a-club-does-not-exist");
+    expect(before).toBeNull();
+    const a = (await s.db.query("SELECT slug FROM club WHERE id = $1", [s.clubId])).rows[0].slug;
+    const aBefore = (await clubRowCounts(s.db, a))!.counts;
+    const accounts = (await s.db.query("SELECT count(*)::int AS n FROM account")).rows[0].n;
+    const bInfo = (await clubRowCounts(s.db, "b-club"))!;
+    expect(bInfo.counts.hall).toBe(1);
+    expect(bInfo.counts.person).toBe(2);
+
+    await deleteClub(s.db, "b-club", "Plattform (CLI)");
+
+    expect((await s.db.query("SELECT 1 FROM club WHERE id = $1", [b])).rowCount).toBe(0);
+    for (const t of Object.keys(bInfo.counts)) expect((await s.db.query(`SELECT count(*)::int AS n FROM ${t} WHERE club_id = $1`, [b])).rows[0].n, t).toBe(0);
+    expect((await clubRowCounts(s.db, a))!.counts).toEqual(aBefore);
+    expect((await s.db.query("SELECT count(*)::int AS n FROM account")).rows[0].n).toBe(accounts);
+    const log = (await s.db.query("SELECT action, target_club_id FROM platform_audit WHERE action IN ('club.create', 'club.delete') AND detail->>'slug' = 'b-club' ORDER BY id")).rows;
+    expect(log).toEqual([{ action: "club.create", target_club_id: null }, { action: "club.delete", target_club_id: null }]);
+    await expect(deleteClub(s.db, "b-club", "Plattform (CLI)")).rejects.toThrow();
+  });
+});

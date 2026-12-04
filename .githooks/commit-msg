@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# Enforces the commit convention in CONTRIBUTING.md: scope prefix, no work-package or slice names.
+subject=$(head -n1 "$1")
+case "$subject" in Merge\ *|Revert\ *|fixup!*|squash!*) exit 0 ;; esac
+if ! printf '%s' "$subject" | grep -Eq '^(api|web|android|ios|docs|tools|seed|infra|ci|test|crypto|packet-[a-z]+): .+'; then
+  echo "commit-msg: subject must start with a scope, e.g. 'api: ...', 'web: ...', 'docs: ...' (api web android ios docs tools seed infra ci test crypto packet-<name>)." >&2; exit 1
+fi
+if printf '%s' "$subject" | grep -Eiq '\b(package|pkg|slice|work package|WP)[ -]?[0-9]+'; then
+  echo "commit-msg: do not name work packages or slices in commit messages." >&2; exit 1
+fi
+if [ "$(printf '%s' "$subject" | wc -c)" -gt 100 ]; then echo "commit-msg: subject over 100 characters." >&2; exit 1; fi

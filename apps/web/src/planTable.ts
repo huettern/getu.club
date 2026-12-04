@@ -1,0 +1,143 @@
+import { Day, DisciplineCode, GroupSession, Session } from './api'
+import { addDays, formatDay, formatWeek, isoWeek, mondayOf } from './dates'
+
+export type Filter = 'all' | 'mine' | (string & {}) // or a training id
+
+/** Two capitals for display; the API codes stay `Ba`, `Re`, ... */
+export const abbr = (c: DisciplineCode) => c.toUpperCase()
+/** Full name of an apparatus code (any letter case); undefined for an unknown one. */
+export const apparatusName = (c: string): string | undefined =>
+  ({ BO: 'Boden', RE: 'Reck', BA: 'Barren', SSB: 'Schulstufenbarren', SR: 'Schaukelringe', SP: 'Sprung' } as Record<string, string>)[c.toUpperCase()]
+export const LEGEND_NOTE = '– = kein Training, frei = Training ohne Geräteplan.'
+
+/** Range of the two-week table and its navigator: "KW 48–49 · 23. Nov.–6. Dez.". */
+export const tableRange = (now: string) => {
+  const m = mondayOf(now)
+  const end = addDays(m, 13)
+  return `KW ${isoWeek(m)}–${isoWeek(end)} · ${formatDay(m).slice(4)}–${formatDay(end).slice(4)}`
+}
+
+export const filterDays = (days: Day[], f: Filter, meId: string): Day[] =>
+  f === 'all'
+    ? days
+    : days.map((d) => ({
+        ...d,
+        sessions: d.sessions.flatMap((s) => {
+          if (f !== 'mine') return s.training.id === f ? [s] : []
+          const groups = s.groups.filter((g) => g.slots.some((x) => x.person?.id === meId))
+          return groups.length ? [{ ...s, groups }] : []
+        }),
+      }))
+
+/** Column order of trainings: earliest start, then name (the plan carries no `pos`). */
+export const byStart = (a: { start: string; name: string }, b: { start: string; name: string }) =>
+  a.start.localeCompare(b.start) || a.name.localeCompare(b.name, 'de', { numeric: true })
+
+export type Cell = { kind: 'none' } | { kind: 'cancelled' } | { kind: 'ok'; disciplines: DisciplineCode[] }
+export type Row = { date: string; notes: string[]; closed: string | null; cells: Map<string, Cell> }
+export type TableTrainings = { id: string; start: string; name: string; color: string; time: string; groups: { id: string; name: string; level: string }[] }[]
+
+/** Columns (trainings with their groups, in order of appearance) and the rows of the current and the next ISO week. */
+export function buildTable(days: Day[], now: string) {
+  const trainings = new Map<string, TableTrainings[number]>()
+  for (const d of days)
+    for (const s of d.sessions) {
+      const t = trainings.get(s.training.id) ?? { id: s.training.id, start: s.startTime, name: s.training.name, color: s.training.color, time: `${s.startTime}–${s.endTime}`, groups: [] }
+      if (s.startTime < t.start) (t.start = s.startTime), (t.time = `${s.startTime}–${s.endTime}`)
+      for (const g of s.groups) {
+        const known = t.groups.find((x) => x.id === g.group.id)
+        if (!known) t.groups.push({ id: g.group.id, name: g.group.name, level: g.group.level })
+      }
+      trainings.set(t.id, t)
+    }
+  const rowOf = (d: Day): Row | null => {
+    const closed = d.sessions.length === 0 ? (d.calendar.find((c) => c.noTraining)?.label ?? null) : null
+    if (d.sessions.length === 0 && !closed) return null
+    const cells = new Map<string, Cell>()
+    for (const s of d.sessions)
+      for (const g of s.groups)
+        cells.set(g.group.id, s.status === 'cancelled' || g.status === 'cancelled' ? { kind: 'cancelled' } : { kind: 'ok', disciplines: g.disciplines })
+    return { date: d.date, notes: d.calendar.filter((c) => !c.noTraining).map((c) => c.label), closed, cells }
+  }
+  const monday = mondayOf(now)
+  const weeks = [monday, addDays(monday, 7)].map((m) => ({
+    label: `KW ${isoWeek(m)} · ${formatWeek(m)}`,
+    rows: days.filter((d) => mondayOf(d.date) === m).flatMap((d) => rowOf(d) ?? []),
+  }))
+  return { trainings: [...trainings.values()].sort(byStart), weeks }
+}
+
+export type RotCell = { cell: Cell; gsId: string | null; mine: boolean }
+export type Rotated = {
+  weeks: { label: string; span: number }[]
+  dates: { date: string; closed: string | null }[]
+  trainings: { id: string; name: string; color: string; time: string; groups: { id: string; name: string; cells: RotCell[] }[] }[]
+}
+
+/** Phone table: trainings → groups → one cell per date column. `onlyMine` keeps only groups where `meId` holds a slot on any of the dates. */
+export function buildRotated(days: Day[], now: string, meId: string, onlyMine = false): Rotated {
+  const t = buildTable(days, now)
+  const rows = t.weeks.flatMap((w) => w.rows)
+  const dates = rows.map((r) => ({ date: r.date, closed: r.closed }))
+  const info = new Map<string, { gsId: string; mine: boolean }>() // date|groupId
+  const times = new Map<string, Map<string, string>>() // training → weekday → "18:00–20:00"
+  const mineGroups = new Set<string>()
+  for (const d of days.filter((d) => dates.some((x) => x.date === d.date)))
+    for (const s of d.sessions) {
+      const wd = formatDay(d.date).slice(0, 2)
+      times.set(s.training.id, (times.get(s.training.id) ?? new Map()).set(wd, `${s.startTime}–${s.endTime}`))
+      for (const g of s.groups) {
+        const mine = g.slots.some((x) => x.person?.id === meId)
+        if (mine) mineGroups.add(g.group.id)
+        info.set(`${d.date}|${g.group.id}`, { gsId: g.id, mine })
+      }
+    }
+  const colDays = new Set(dates.map((x) => formatDay(x.date).slice(0, 2)))
+  const timeLabel = (id: string) => {
+    const m = times.get(id) ?? new Map<string, string>()
+    const distinct = new Set(m.values())
+    return distinct.size === 1 && m.size === colDays.size ? [...distinct][0] : [...m].map(([wd, v]) => `${wd} ${v}`).join(' · ')
+  }
+  return {
+    weeks: t.weeks.filter((w) => w.rows.length).map((w) => ({ label: `KW ${isoWeek(mondayOf(w.rows[0].date))}`, span: w.rows.length })),
+    dates,
+    trainings: t.trainings.flatMap((x) => {
+      const groups = x.groups
+        .filter((g) => !onlyMine || mineGroups.has(g.id))
+        .map((g) => ({
+          id: g.id,
+          name: g.name,
+          cells: rows.map((r): RotCell => ({ cell: r.cells.get(g.id) ?? { kind: 'none' }, gsId: info.get(`${r.date}|${g.id}`)?.gsId ?? null, mine: info.get(`${r.date}|${g.id}`)?.mine ?? false })),
+        }))
+      return groups.length ? [{ id: x.id, name: x.name, color: x.color, time: timeLabel(x.id), groups }] : []
+    }),
+  }
+}
+
+/** Your planned group sessions from `now` on, in time order. */
+export function myUpcoming(days: Day[], now: string, meId: string) {
+  const out: { day: Day; session: Session; group: GroupSession }[] = []
+  for (const day of days.filter((d) => d.date >= now).sort((a, b) => a.date.localeCompare(b.date)))
+    for (const session of [...day.sessions].sort((a, b) => a.startTime.localeCompare(b.startTime)))
+      for (const group of session.groups)
+        if (session.status === 'planned' && group.status === 'planned' && group.slots.some((x) => x.person?.id === meId)) out.push({ day, session, group })
+  return out
+}
+
+/** Your next planned group session from `now` on. */
+export const nextTraining = (days: Day[], now: string, meId: string) => myUpcoming(days, now, meId)[0] ?? null
+
+/** The first date from `now` with a planned group session, with every planned group of it in time order. */
+export function nextTrainingDay(days: Day[], now: string) {
+  for (const day of days.filter((d) => d.date >= now).sort((a, b) => a.date.localeCompare(b.date))) {
+    const rows = [...day.sessions].sort((a, b) => a.startTime.localeCompare(b.startTime)).flatMap((session) =>
+      session.status === 'planned' ? session.groups.filter((g) => g.status === 'planned').map((group) => ({ session, group })) : [])
+    if (rows.length) return { day, rows }
+  }
+  return null
+}
+
+/** Mirrors the API's `already_coaching`: an open slot, and you hold no slot in any session of that day that overlaps in time (the same session included). */
+export const canTake = (day: Day, s: Session, g: GroupSession, meId: string) =>
+  s.status === 'planned' && g.status === 'planned' && g.slots.some((x) => !x.person) &&
+  !day.sessions.some((x) => x.startTime < s.endTime && x.endTime > s.startTime && x.groups.some((y) => y.slots.some((z) => z.person?.id === meId)))

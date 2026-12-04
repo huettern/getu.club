@@ -1,0 +1,46 @@
+[
+ {
+  "id": "00000000-0000-4000-8000-000000000001",
+  "name": "Lea Muster",
+  "roles": [
+   "club_admin",
+   "head_coach",
+   "coach"
+  ],
+  "section": "Tu",
+  "hasLogin": true,
+  "gymnastGroupId": null,
+  "email": "lea@example.org",
+  "emailState": "verified",
+  "loginState": "active",
+  "jsNumber": null,
+  "coachFunction": "leiter"
+ },
+ {
+  "id": "00000000-0000-4000-8000-000000000002",
+  "name": "Marcel Beispiel",
+  "roles": [
+   "coach"
+  ],
+  "section": "Tu",
+  "hasLogin": true,
+  "gymnastGroupId": null,
+  "email": "marcel@example.org",
+  "emailState": "verified",
+  "loginState": "invited",
+  "jsNumber": null,
+  "coachFunction": "leiter"
+ },
+ {
+  "id": "00000000-0000-4000-8000-000000000003",
+  "name": "Jasmin Probe",
+  "roles": [
+   "gymnast"
+  ],
+  "section": "Tu",
+  "hasLogin": false,
+  "gymnastGroupId": "00000000-0000-4000-8000-000000000070",
+  "jsNumber": null,
+  "coachFunction": "leiter"
+ }
+]

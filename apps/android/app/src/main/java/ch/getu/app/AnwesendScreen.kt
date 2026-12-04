@@ -1,0 +1,558 @@
+package ch.getu.app
+
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SelectableDates
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ch.getu.api.models.AttendanceDay
+import ch.getu.api.models.AttendanceCalendarDaysInner
+import ch.getu.api.models.AttendanceDayGroupsInner
+import ch.getu.api.models.AttendanceDayLogInner
+import ch.getu.api.models.AttendanceKind
+import ch.getu.api.models.Me
+import ch.getu.api.models.Person
+import ch.getu.api.models.SaveAttendanceRequest
+import ch.getu.api.models.SaveAttendanceRequestGroupsInner
+import ch.getu.app.logic.ATTENDANCE_KINDS
+import ch.getu.app.logic.DayState
+import ch.getu.app.logic.TRAININGSTAG_MIN
+import ch.getu.app.logic.WETTKAMPF_MIN
+import ch.getu.app.logic.GroupTone
+import ch.getu.app.logic.addDays
+import ch.getu.app.logic.addMonths
+import ch.getu.app.logic.defaultDate
+import ch.getu.app.logic.nearestTraining
+import ch.getu.app.logic.groupStatus
+import ch.getu.app.logic.hasEdits
+import ch.getu.app.logic.logSentence
+import ch.getu.app.logic.openLabel
+import ch.getu.app.logic.relTime
+import ch.getu.app.logic.saveSummary
+import ch.getu.app.logic.attendanceDiff
+import ch.getu.app.logic.dayState
+import ch.getu.app.logic.dayFor
+import ch.getu.app.logic.durationFor
+import ch.getu.app.logic.durationLabel
+import ch.getu.app.logic.fahrtRows
+import ch.getu.app.logic.groupLabel
+import ch.getu.app.logic.leaderStatus
+import ch.getu.app.logic.untilWarning
+import ch.getu.app.logic.monthGrid
+import ch.getu.app.logic.monthLabel
+import ch.getu.app.logic.needsRecording
+import ch.getu.app.logic.presentIds
+import ch.getu.app.logic.today
+import ch.getu.app.logic.formatDay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.time.Instant
+import java.time.LocalDate
+import java.time.OffsetDateTime
+import java.time.ZoneId
+import java.time.ZoneOffset
+import java.time.format.DateTimeFormatter
+import java.util.UUID
+
+private val COACH_ROLES = setOf(ch.getu.api.models.Role.coach, ch.getu.api.models.Role.head_coach, ch.getu.api.models.Role.club_admin)
+private val ZURICH = ZoneId.of("Europe/Zurich")
+private fun time(at: OffsetDateTime) = at.atZoneSameInstant(ZURICH).format(DateTimeFormatter.ofPattern("HH:mm"))
+private fun slot(g: AttendanceDayGroupsInner) = if (g.startTime != null) "${g.startTime}–${g.endTime}" else "Ohne Zeit"
+private fun logKey(e: AttendanceDayLogInner) = "${e.at}|${e.by.id}|${e.text}"
+private fun longDay(iso: String) = "${formatDay(iso)} ${iso.take(4)}"
+
+/** The web Attendance page. Local edits live here and survive rotation; a load replaces them (the web query never refetches by itself). */
+class AnwesendViewModel : ViewModel() {
+    private val api = GetuApp.api
+
+    data class State(
+        val loaded: AttendanceDay? = null, val present: Set<UUID> = emptySet(), val kind: AttendanceKind = AttendanceKind.Training, val duration: Int? = null,
+        val leaders: Map<UUID, List<UUID>> = emptyMap(), // only the groups whose Leitung was edited here
+        val drivers: Set<UUID> = emptySet(),
+        val coaches: List<Person> = emptyList(), val empties: Set<UUID> = emptySet(), val loading: Boolean = true, val loadError: Boolean = false, val busy: Boolean = false, val error: String = "", val notice: String = "",
+    ) {
+        val names get() = coaches.associate { it.id to it.name } + loaded?.groups.orEmpty().flatMap { g -> g.leaders.map { it.id to it.name } }
+        val diff get() = loaded?.let { attendanceDiff(it.groups, present, empties, leaders) }.orEmpty()
+        /** Everybody who leads a group now; a person who no longer leads cannot drive. */
+        val driving get() = loaded?.let { l -> fahrtRows(l.groups, leaders, names).map { it.id }.filter { it in drivers } }.orEmpty()
+        /** Something unsaved: worth a warning when leaving. */
+        val edits get() = loaded?.let { hasEdits(diff, kind != it.kind || duration != it.durationMin, driving.toSet() != it.drivers.map { d -> d.id }.toSet()) } ?: false
+        val dayChanged get() = loaded?.let { kind != it.kind || duration != it.durationMin } ?: false
+        val driversChanged get() = loaded?.let { driving.toSet() != it.drivers.map { d -> d.id }.toSet() } ?: false
+        fun leadersOf(g: AttendanceDayGroupsInner) = leaders[g.group.id] ?: g.leaders.map { it.id }
+    }
+
+    val state = MutableStateFlow(State())
+
+    private fun fresh(a: AttendanceDay, s: State = State()) = s.copy(
+        loaded = a, present = presentIds(a.groups), kind = a.kind, duration = a.durationMin, leaders = emptyMap(), drivers = a.drivers.map { it.id }.toSet(),
+        empties = emptySet(), loading = false, loadError = false, busy = false, error = "",
+    )
+
+    fun load(date: String) {
+        state.update { it.copy(loading = true, loadError = false) }
+        viewModelScope.launch {
+            try {
+                val a = api.call { api.attendance.getAttendance(LocalDate.parse(date)) }
+                // The leaders list only decorates; a failure must not hide the day.
+                val coaches = try { api.call { api.people.listPeople() }.filter { p -> p.roles.any { it in COACH_ROLES } } } catch (e: ApiError) { state.value.coaches }
+                state.update { fresh(a, State(coaches = coaches)) }
+            } catch (e: ApiError) {
+                state.update { it.copy(loading = false, loadError = true) }
+            }
+        }
+    }
+
+    private fun edit(f: (State) -> State) = state.update { f(it).copy(error = "") }
+    fun toggle(id: UUID) = edit { it.copy(present = if (id in it.present) it.present - id else it.present + id) }
+    fun setAll(g: AttendanceDayGroupsInner, on: Boolean) = edit { s ->
+        val ids = g.members.filter { it.moved != true }.map { it.id }
+        s.copy(present = if (on) s.present + ids else s.present - ids.toSet())
+    }
+    fun markEmpty(id: UUID) = edit { it.copy(empties = if (id in it.empties) it.empties - id else it.empties + id) }
+    fun setLeaders(g: AttendanceDayGroupsInner, ids: List<UUID>) = edit { it.copy(leaders = it.leaders + (g.group.id to ids)) }
+    fun flipDriver(id: UUID) = edit { it.copy(drivers = if (id in it.drivers) it.drivers - id else it.drivers + id) }
+    fun setDuration(m: Int?) = edit { it.copy(duration = m) }
+    /** A Fahrt belongs to a Wettkampf: another Tätigkeit clears it. */
+    fun setKind(k: AttendanceKind) = edit { it.copy(kind = k, duration = durationFor(k, it.duration), drivers = if (k == AttendanceKind.Wettkampf) it.drivers else emptySet()) }
+
+    /** The snackbar text, or null when the save failed (the reason is in `state.error`). `scope`: a group id saves only that group, "day" only Tätigkeit and Fahrten, null everything (the unsaved-changes dialog). */
+    suspend fun save(meId: UUID, scope: String? = null): String? {
+        val s = state.value
+        val l = s.loaded ?: return null
+        state.update { it.copy(busy = true, error = "") }
+        return try {
+            val own = scope != null && scope != "day"
+            // a Fahrt is valid only for someone the server already knows as Leitung (plus this group's edit)
+            val known = fahrtRows(l.groups, if (own) s.leaders.filterKeys { it.toString() == scope } else emptyMap(), s.names).map { it.id }.toSet()
+            val sent = if (s.kind == AttendanceKind.Wettkampf) s.driving.filter { scope == null || it in known } else emptyList()
+            val diff = when { scope == "day" -> emptyList(); own -> s.diff.filter { it.groupId.toString() == scope }; else -> s.diff }
+            val body = SaveAttendanceRequest(s.kind, s.duration, sent, diff.map { SaveAttendanceRequestGroupsInner(it.groupId, it.added, it.removed, it.leaders, if (it.empty) true else null) })
+            val a = api.call { api.attendance.saveAttendance(l.date, body) }
+            val seen = l.log.map(::logKey).toSet()
+            val others = a.log.filter { logKey(it) !in seen && it.by.id != meId }
+            val notice = if (others.isEmpty()) "" else "Seit dem Laden geändert: ${others.joinToString("; ") { "${logSentence(it)} (${time(it.at)})" }}"
+            state.update { cur ->
+                if (scope == null) fresh(a, cur).copy(notice = notice)
+                else {
+                    // the saved group adopts the server's state, other groups keep their local edits
+                    val done = a.groups.filter { it.group.id.toString() == scope }
+                    val gid = done.firstOrNull()?.group?.id
+                    val doneIds = done.flatMap { g -> g.members.map { it.id } }.toSet()
+                    cur.copy(
+                        loaded = a, present = cur.present.filter { it !in doneIds }.toSet() + presentIds(done), kind = a.kind, duration = a.durationMin,
+                        empties = cur.empties - setOfNotNull(gid), leaders = cur.leaders.filterKeys { it != gid },
+                        drivers = a.drivers.map { it.id }.toSet() + (if (s.kind == AttendanceKind.Wettkampf) cur.drivers.filter { it !in sent } else emptyList()),
+                        busy = false, error = "", notice = notice,
+                    )
+                }
+            }
+            "Gespeichert · " + (if (scope == null) diff.mapNotNull { d -> l.groups.find { it.group.id == d.groupId }?.group?.name }.ifEmpty { listOf(a.kind.value) }.joinToString(", ")
+                else l.groups.find { it.group.id.toString() == scope }?.group?.name ?: a.kind.value)
+        } catch (e: ApiError) {
+            state.update { it.copy(busy = false, error = errText(e)) }
+            null
+        }
+    }
+}
+
+/** Lets the bottom bar ask the attendance screen before it leaves: `dirty` = unsaved edits, `blocked` = the navigation waiting for the answer. */
+object AttendanceGuard {
+    var dirty by mutableStateOf(false)
+    var blocked by mutableStateOf<(() -> Unit)?>(null)
+}
+private const val NAV = "\u0000nav"
+
+@Composable
+fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null, wantedGroup: UUID? = null, vm: AnwesendViewModel = viewModel()) {
+    val st by vm.state.collectAsStateWithLifecycle()
+    val max = today()
+    // a task or notification opens the day of the gap with its group in view; a later date than today is never valid
+    // without a date: the latest training day still to record. Once chosen it stays (a save must not move the screen to another day).
+    var date by rememberSaveable { mutableStateOf(wantedDate?.takeIf { it <= max } ?: "") }
+    // the last weeks also feed the jump link of an empty day
+    var recent by remember { mutableStateOf<List<AttendanceCalendarDaysInner>>(emptyList()) }
+    LaunchedEffect(Unit) {
+        recent = try { GetuApp.api.call { GetuApp.api.attendance.getAttendanceCalendar(LocalDate.parse(addDays(max, -61)), LocalDate.parse(max)) }.days } catch (e: ApiError) { emptyList() }
+        if (date.isEmpty()) date = defaultDate(recent, max)
+    }
+    LaunchedEffect(date) { if (date.isNotEmpty() && st.loaded == null && !st.loadError) vm.load(date) }
+    val scope = rememberCoroutineScope()
+    var pending by rememberSaveable { mutableStateOf<String?>(null) } // what waits for the answer: a date, or "" for leaving the screen
+    var leaving by remember { mutableStateOf(false) }
+    fun changeDate(d: String) { if (d != date) { date = d; vm.load(d) } }
+    fun pickDay(d: String) { if (d != date) { if (st.edits) pending = d else changeDate(d) } }
+    fun cancel() { pending = null; AttendanceGuard.blocked = null }
+    fun proceed(d: String) {
+        pending = null
+        when (d) { "" -> leaving = true; NAV -> { AttendanceGuard.dirty = false; AttendanceGuard.blocked?.invoke(); AttendanceGuard.blocked = null }; else -> changeDate(d) }
+    }
+    SideEffect { AttendanceGuard.dirty = st.edits }
+    DisposableEffect(Unit) { onDispose { AttendanceGuard.dirty = false; AttendanceGuard.blocked = null } }
+    LaunchedEffect(AttendanceGuard.blocked) { if (AttendanceGuard.blocked != null) pending = NAV }
+    val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
+    BackHandler(enabled = st.edits && !leaving) { pending = "" }
+    LaunchedEffect(leaving) { if (leaving) dispatcher?.onBackPressed() }
+    fun save(which: String? = null, then: (() -> Unit)? = null) = scope.launch {
+        val text = vm.save(me.id, which) ?: return@launch
+        snack.currentSnackbarData?.dismiss()
+        then?.invoke()
+        // The screen stays editable, so «Anpassen» only closes the note; it is the boards' replacement for the web's result card.
+        snack.showSnackbar(text, "Anpassen", duration = SnackbarDuration.Long)
+    }
+
+    Column(Modifier.fillMaxSize()) {
+        AppBar("Anwesenheit")
+        val l = st.loaded
+        if (l == null) Column(Modifier.weight(1f).padding(Tok.space4), verticalArrangement = Arrangement.spacedBy(Tok.space4)) {
+            if (st.loadError) { ErrorText("Die Anwesenheit konnte nicht geladen werden."); GButton("Nochmals versuchen", { vm.load(date) }) }
+            else Muted("Lädt …")
+        } else {
+            Day(l, st, me, vm, date, wantedGroup, nearestTraining(recent, date, max), ::pickDay, { save(it) }, Modifier.weight(1f))
+        }
+    }
+
+    pending?.let { d ->
+        AlertDialog(
+            { cancel() }, title = { Text("Ungespeicherte Änderungen") }, text = { Text(st.loaded?.let { saveSummary(it.groups, st.diff, st.kind != it.kind || st.duration != it.durationMin, st.driversChanged) }.orEmpty()) },
+            confirmButton = {
+                Row {
+                    GTextButton("Verwerfen", { proceed(d) }, danger = true)
+                    GTextButton("Speichern", { save { proceed(d) }; pending = null })
+                }
+            },
+            dismissButton = { GTextButton("Abbrechen", { cancel() }) },
+            containerColor = Tok.surfaceRaised,
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: AnwesendViewModel, date: String, wantedGroup: UUID?, jump: String?, onPickDay: (String) -> Unit, onSave: (String) -> Unit, modifier: Modifier) {
+    val manager = me.roles.any { it == ch.getu.api.models.Role.head_coach || it == ch.getu.api.models.Role.club_admin }
+    var slotFilter by rememberSaveable { mutableStateOf("") }
+    var showLog by rememberSaveable { mutableStateOf(false) }
+    var showCal by rememberSaveable { mutableStateOf(false) }
+    // a leader records their own groups (except a link to a group that is not theirs)
+    var onlyMine by rememberSaveable { mutableStateOf(l.groups.any { it.mine } && l.groups.none { it.group.id == wantedGroup && !it.mine }) }
+    LaunchedEffect(date) { showCal = false }
+    var pickKind by rememberSaveable { mutableStateOf(false) }
+    var pickDuration by rememberSaveable { mutableStateOf(false) }
+    val slots = l.groups.map(::slot).distinct()
+    val shown = l.groups.filter { (slotFilter.isEmpty() || slot(it) == slotFilter) && (!onlyMine || it.mine) }
+    val max = today()
+
+    Column(modifier.verticalScroll(rememberScrollState()).padding(Tok.space4), Arrangement.spacedBy(Tok.space4)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
+            Box(Modifier.width(56.dp).semantics(mergeDescendants = true) { contentDescription = "Vorheriger Tag" }) { GButton("‹", { onPickDay(addDays(date, -1)) }) }
+            Box(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "${formatDay(date)}, Kalender ${if (showCal) "schliessen" else "öffnen"}" }) {
+                GButton(formatDay(date) + (if (st.kind != AttendanceKind.Training) " · ${st.kind.value}" else "") + (if (showCal) " ▴" else " ▾"), { showCal = !showCal })
+            }
+            Box(Modifier.width(56.dp).semantics(mergeDescendants = true) { contentDescription = "Nächster Tag" }) { GButton("›", { onPickDay(addDays(date, 1)) }, enabled = date < max) }
+        }
+        if (showCal) MonthCard(date, l, onlyMine, onPickDay)
+        if (l.groups.isEmpty()) GCard {
+            Column(Modifier.padding(Tok.space4).semantics(mergeDescendants = true) { }, Arrangement.spacedBy(Tok.space2)) {
+                Text("Kein Training an diesem Tag.", style = MaterialTheme.typography.bodyLarge)
+                if (jump != null) GButton("Zum nächsten Training: ${formatDay(jump)}", { onPickDay(jump) })
+            }
+        }
+        if (l.groups.any { it.mine } && l.groups.any { !it.mine }) GSegmented(listOf("Alle Gruppen", "Nur meine Gruppen"), if (onlyMine) 1 else 0, { onlyMine = it == 1 })
+        if (slots.size > 1) {
+            val opts = listOf("") + slots
+            var pick by rememberSaveable { mutableStateOf(false) }
+            if (opts.size <= 3) Column(verticalArrangement = Arrangement.spacedBy(Tok.space1)) {
+                Text("Zeige Gruppen", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
+                GSegmented(opts.map { it.ifEmpty { "Alle" } }, opts.indexOf(slotFilter), { slotFilter = opts[it] })
+            } else PickerField("Zeige Gruppen", slotFilter.ifEmpty { "Alle" }) { pick = true }
+            if (pick) PickerSheet("Zeige Gruppen", opts.map { Opt(it, it.ifEmpty { "Alle" }) }, slotFilter, { slotFilter = it; pick = false }, { pick = false })
+        }
+
+        val (mine, others) = shown.partition { it.mine }
+        mine.forEach { GroupCard(it, st, vm, "Deine Gruppe", it.group.id == wantedGroup, onSave) }
+        if (others.isNotEmpty()) {
+            HorizontalDivider(color = Tok.line, thickness = 2.dp)
+            Text("Weitere Gruppen", color = Tok.inkMuted, style = MaterialTheme.typography.titleMedium)
+        }
+        others.forEach { GroupCard(it, st, vm, null, it.group.id == wantedGroup, onSave) }
+
+        PickerField("Tätigkeit", st.kind.value) { pickKind = true }
+        Muted(ATTENDANCE_KINDS.first { it.first == st.kind }.second + ". Die Tätigkeit gilt für den ganzen Tag und alle Gruppen.")
+        if (st.kind == AttendanceKind.Trainingstag) Column(verticalArrangement = Arrangement.spacedBy(Tok.space1)) {
+            Text("Dauer", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
+            GSegmented(TRAININGSTAG_MIN.map { "$it Min." }, TRAININGSTAG_MIN.indexOf(st.duration), { vm.setDuration(TRAININGSTAG_MIN[it]) })
+        }
+        if (st.kind == AttendanceKind.Wettkampf) {
+            PickerField("Dauer", st.duration?.let(::durationLabel) ?: "Keine Dauer") { pickDuration = true }
+            Muted("Optional. BASPO-Liste: 60, 75, 90, 120 … 300 Min.")
+        }
+
+        if (st.kind == AttendanceKind.Wettkampf) {
+            Text("Fahrten", style = MaterialTheme.typography.titleMedium)
+            GCard {
+                Column(Modifier.padding(Tok.space4), Arrangement.spacedBy(Tok.space2)) {
+                    Muted("Wer heute mit dem eigenen Auto an den Wettkampf fährt.")
+                    fahrtRows(l.groups, st.leaders, st.names).forEach { r ->
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { Text(r.name, style = MaterialTheme.typography.bodyLarge); Muted("Leitung ${r.groups}") }
+                            GChip("Fahrt", r.id in st.drivers, { vm.flipDriver(r.id) })
+                        }
+                    }
+                    Muted("Hier stehen alle, die heute bei einer Gruppe als Leitung erfasst sind.")
+                }
+            }
+        }
+
+        if (st.dayChanged || st.driversChanged) GButton(
+            if (st.dayChanged && st.driversChanged) "Tätigkeit und Fahrten speichern" else if (st.dayChanged) "Tätigkeit speichern" else "Fahrten speichern",
+            { onSave("day") }, primary = true, enabled = !st.busy,
+        )
+        ErrorText(st.error)
+        GCard {
+            Column(Modifier.padding(Tok.space4), Arrangement.spacedBy(6.dp)) {
+                GTextButton("Verlauf (${l.log.size}) ${if (showLog) "▴" else "▾"}", { showLog = !showLog })
+                if (showLog) {
+                    if (l.log.isEmpty()) Muted("Noch nichts erfasst.")
+                    val now = System.currentTimeMillis()
+                    l.log.groupBy { it.group?.name ?: "Fahrten" }.forEach { (title, es) ->
+                        Text(title, style = MaterialTheme.typography.titleMedium)
+                        es.forEach { e -> Text("${logSentence(e)} · ${relTime(now - e.at.toInstant().toEpochMilli())}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal), color = Tok.inkMuted) }
+                    }
+                    Muted("Alle dürfen ergänzen und korrigieren. Gespeicherte Änderungen erscheinen hier mit Name und Zeit.")
+                }
+            }
+        }
+        if (st.notice.isNotEmpty()) GCard { Text(st.notice, Modifier.padding(Tok.space4), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal)) }
+        Muted("Fehlt jemand? " + if (manager) "Turner:innen unter Admin anlegen und einer Gruppe zuteilen." else "Frag die Hauptleitung, ob sie die Turner:in anlegt.")
+    }
+    if (pickKind) PickerSheet("Tätigkeit", ATTENDANCE_KINDS.map { (k, hint) -> Opt(k.value, k.value, sub = hint) }, st.kind.value, { v -> vm.setKind(AttendanceKind.entries.first { it.value == v }); pickKind = false }, { pickKind = false }, search = false)
+    if (pickDuration) PickerSheet("Dauer", listOf(Opt("", "Keine Dauer")) + WETTKAMPF_MIN.map { Opt(it.toString(), durationLabel(it)) }, st.duration?.toString().orEmpty(), { v -> vm.setDuration(v.toIntOrNull()); pickDuration = false }, { pickDuration = false }, search = false)
+}
+
+/** Month calendar of the days with a training: green check = all recorded, amber ! = a group still open, dashed = still to come. Tap picks the day. Reloads after each save. */
+@Composable
+private fun MonthCard(date: String, loaded: AttendanceDay, onlyMine: Boolean, onPick: (String) -> Unit) {
+    val api = GetuApp.api
+    val max = today()
+    var month by rememberSaveable { mutableStateOf(date.take(7)) }
+    LaunchedEffect(date) { month = date.take(7) }
+    val cells = monthGrid(month)
+    var days by remember { mutableStateOf<Map<String, AttendanceCalendarDaysInner>>(emptyMap()) }
+    // decorative: a failed load leaves the month without marks
+    LaunchedEffect(month, loaded) {
+        days = try { api.call { api.attendance.getAttendanceCalendar(LocalDate.parse("$month-01"), LocalDate.parse(cells.last()!!)) }.days.associateBy { it.date.toString() } } catch (e: ApiError) { emptyMap() }
+    }
+    GCard {
+        Column(Modifier.padding(Tok.space4), Arrangement.spacedBy(Tok.space2)) {
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Box(Modifier.width(56.dp).semantics(mergeDescendants = true) { contentDescription = "Vorheriger Monat" }) { GButton("‹", { month = addMonths(month, -1) }) }
+                Text(monthLabel(month), style = MaterialTheme.typography.titleMedium)
+                Box(Modifier.width(56.dp).semantics(mergeDescendants = true) { contentDescription = "Nächster Monat" }) { GButton("›", { month = addMonths(month, 1) }, enabled = addMonths(month, 1) + "-01" <= max) }
+            }
+            Row(Modifier.fillMaxWidth()) { listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So").forEach { Text(it, Modifier.weight(1f), color = Tok.inkMuted, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) } }
+            cells.chunked(7).forEach { week ->
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Tok.space1)) {
+                    week.forEach { c -> Box(Modifier.weight(1f)) { if (c != null) CalendarDay(c, dayState(dayFor(days[c], onlyMine), c, max), openLabel(dayFor(days[c], onlyMine)), c == date, c <= max, onPick) } }
+                    repeat(7 - week.size) { Box(Modifier.weight(1f)) }
+                }
+            }
+            Muted("✓ alles erfasst · ! 2 offen = Gruppen noch nicht erfasst (bei «Nur meine Gruppen» deine) · gestrichelt geplant")
+        }
+    }
+}
+
+@Composable
+private fun CalendarDay(c: String, st: DayState, open: String, selected: Boolean, enabled: Boolean, onPick: (String) -> Unit) {
+    val (bg, edge, fg) = if (selected) Triple(Tok.petrol, Tok.petrol, Color.White) else when (st) {
+        DayState.Tracked -> Triple(Tok.addSoft, Tok.present, Tok.present)
+        DayState.Open -> Triple(Tok.surfaceRaised, Tok.amber, Tok.amber)
+        else -> Triple(Color.Transparent, Color.Transparent, Tok.ink)
+    }
+    val label = when (st) { DayState.None -> "kein Training"; DayState.Planned -> "Training geplant"; DayState.Open -> "noch nicht alles erfasst"; DayState.Tracked -> "erfasst" }
+    Box(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).background(bg, MaterialTheme.shapes.medium)
+            .border(BorderStroke(1.5.dp, edge), MaterialTheme.shapes.medium)
+            .then(if (st == DayState.Planned && !selected) Modifier.drawBehind { drawRoundRect(Tok.inkMuted, cornerRadius = CornerRadius(8.dp.toPx()), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))) } else Modifier)
+            .alpha(if (enabled) 1f else 0.5f)
+            .clickable(enabled = enabled, role = Role.Button) { onPick(c) }.semantics { contentDescription = "${formatDay(c)}, $label" + if (open.isNotEmpty() && st == DayState.Open) ", $open" else "" },
+        Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(c.takeLast(2).toInt().toString() + when (st) { DayState.Tracked -> " ✓"; DayState.Open -> " !"; else -> "" }, color = fg, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (selected || st == DayState.Tracked || st == DayState.Open) FontWeight.Bold else FontWeight.Normal))
+            if (open.isNotEmpty() && st == DayState.Open) Text(open, color = fg, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, vm: AnwesendViewModel, overline: String?, wanted: Boolean, onSave: (String) -> Unit) {
+    val ms = g.members.filter { it.moved != true }
+    val here = ms.count { it.id in st.present }
+    val all = here == ms.size
+    val cols = if (LocalConfiguration.current.screenWidthDp < 400) 2 else 3
+    val bring = remember { BringIntoViewRequester() }
+    LaunchedEffect(wanted) { if (wanted) bring.bringIntoView() }
+    val ids = st.leadersOf(g)
+    val plan = if (g.leadersPrefilled) g.leaders.map { it.id }.toSet() else emptySet()
+    val status = leaderStatus(g)
+    var adding by rememberSaveable(g.group.id.toString()) { mutableStateOf(false) }
+    val changed = st.diff.any { it.groupId == g.group.id }
+    val need = needsRecording(g, changed)
+    val gs = groupStatus(g.recordedBy != null, g.empty, here, ms.size, changed, need)
+    GCard(Modifier.bringIntoViewRequester(bring), color = if (g.mine) Tok.petrolSoft else Tok.surfaceRaised, edge = if (need) Tok.amber else Tok.line, edgeWidth = if (need) 2.dp else 1.dp) {
+        Column(Modifier.padding(Tok.space4), Arrangement.spacedBy(12.dp)) {
+            if (overline != null) Text(overline.uppercase(), color = Tok.petrol, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+            Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(groupLabel(g.group.name, g.group.level), style = MaterialTheme.typography.titleMedium)
+                    Muted((if (g.startTime != null) "${slot(g)} · " else "") + "${ms.size} Turner:innen")
+                    if (gs.text.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
+                        Text(gs.text, color = when (gs.tone) { GroupTone.Done -> Tok.present; GroupTone.Need -> Tok.amber; GroupTone.Empty -> Tok.ink; else -> Tok.inkMuted }, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (gs.tone == GroupTone.Changed || gs.tone == GroupTone.None) FontWeight.Normal else FontWeight.Bold))
+                    }
+                    if (!changed) g.recordedBy?.let { Muted("Erfasst von ${it.name.substringBefore(' ')}, ${time(g.recordedAt!!)}") }
+                }
+                Box(Modifier.width(88.dp).semantics(mergeDescendants = true) { contentDescription = "${if (all) "Keine" else "Alle"}, ${g.group.name}" }) {
+                    GButton(if (all) "Keine" else "Alle", { vm.setAll(g, !all) })
+                }
+            }
+            g.members.chunked(cols).forEach { row ->
+                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Tok.space2)) {
+                    row.forEach { m -> Box(Modifier.weight(1f)) { NameToggle(m.name, m.id in st.present, m.moved == true) { vm.toggle(m.id) } } }
+                    repeat(cols - row.size) { Box(Modifier.weight(1f)) }
+                }
+            }
+            if (gs.action) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), Alignment.CenterStart) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
+                    if (gs.tone == GroupTone.Need) Icon(Icons.warn, null, Modifier.size(16.dp), tint = Tok.amber)
+                    GTextButton((if (g.group.id in st.empties) "✓ " else "") + "Kein Training / niemand da", { vm.markEmpty(g.group.id) })
+                }
+            }
+            HorizontalDivider(color = Tok.line)
+            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text("Leitung", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
+                if (status.isNotEmpty()) Text(status, color = if (status.contains("offen")) Tok.amber else Tok.inkMuted, style = MaterialTheme.typography.labelLarge)
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
+                ids.forEach { id -> LeaderChip(st.names[id].orEmpty(), id in plan) { vm.setLeaders(g, ids - id) } }
+                repeat(g.openSlots) { OpenChip() }
+                if (g.leadersPrefilled && ids.isNotEmpty() && g.group.id !in st.leaders) GButton("Leitung bestätigen", { vm.setLeaders(g, ids) })
+                Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Leitung hinzufügen, ${g.group.name}" }) { GButton("+ Leitung", { adding = true }) }
+            }
+            g.endTime?.let { end -> g.leaders.filter { it.id in ids }.mapNotNull { untilWarning(it.until, end) }.distinct() }.orEmpty()
+                .forEach { Text(it, color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)) }
+            if (changed) GButton("Speichern", { onSave(g.group.id.toString()) }, primary = true, enabled = !st.busy)
+        }
+    }
+    if (adding) PickerSheet("Leitung hinzufügen", st.coaches.filter { it.id !in ids }.map { Opt(it.id.toString(), it.name) }, "", { v -> vm.setLeaders(g, ids + UUID.fromString(v)); adding = false }, { adding = false }, search = true)
+}
+
+/** A leader of the group: dark when saved; dashed petrol-soft with the tag «Plan» while it only comes from the plan. Tap removes. */
+@Composable
+private fun LeaderChip(name: String, plan: Boolean, onRemove: () -> Unit) {
+    val fg = if (plan) Tok.ink else Color.White
+    Row(
+        Modifier.heightIn(min = 48.dp).background(if (plan) Tok.petrolSoft else Tok.ink, MaterialTheme.shapes.medium)
+            .then(if (plan) Modifier.drawBehind { drawRoundRect(Tok.petrol, cornerRadius = CornerRadius(8.dp.toPx()), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))) } else Modifier)
+            .clickable(role = Role.Button, onClick = onRemove).semantics { contentDescription = "$name${if (plan) ", aus dem Plan" else ""}, entfernen" }.padding(horizontal = 12.dp),
+        Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+    ) {
+        Icon(Icons.check, null, Modifier.size(16.dp), tint = fg)
+        Text(name, color = fg, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+        if (plan) Text("aus Plan", Modifier.border(1.dp, Tok.petrol, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp), color = Tok.petrol, style = MaterialTheme.typography.labelSmall)
+    }
+}
+
+/** An empty coach slot of the plan (amber, always with the word). */
+@Composable
+private fun OpenChip() =
+    Row(
+        Modifier.heightIn(min = 48.dp).background(Tok.surfaceRaised, MaterialTheme.shapes.medium).border(BorderStroke(1.5.dp, Tok.amber), MaterialTheme.shapes.medium).padding(horizontal = 12.dp),
+        Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
+    ) {
+        Icon(Icons.warn, null, Modifier.size(16.dp), tint = Tok.amber)
+        Text("Offen", color = Tok.amber, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+    }
+
+/** Selected = petrol-soft with a green check (not filled ink, as the web); a moved member is greyed and cannot be changed. */
+@Composable
+private fun NameToggle(name: String, on: Boolean, moved: Boolean, onChange: () -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (moved) 0.5f else 1f)
+            .background(if (on) Tok.petrolSoft else Tok.surfaceRaised, MaterialTheme.shapes.medium)
+            .border(BorderStroke(1.dp, if (on) Tok.petrol else Tok.inkMuted), MaterialTheme.shapes.medium)
+            .toggleable(on, !moved, Role.Checkbox) { onChange() }.padding(horizontal = Tok.space2, vertical = Tok.space1),
+        Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
+    ) {
+        if (on) Icon(Icons.check, null, Modifier.size(18.dp), tint = Tok.present)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal))
+            if (moved) Text("nicht mehr in der Gruppe", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
+        }
+    }
+}

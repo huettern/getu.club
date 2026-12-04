@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Admin: Turner:innen</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.rail a{position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#5b6663;text-decoration:none}
+.rail a .lbl{display:none;position:absolute;left:56px;top:10px;padding:4px 10px;background:#1c2422;color:#ffffff;border-radius:4px;font-size:14px;line-height:20px;white-space:nowrap}
+.rail a:hover .lbl,.rail a:focus .lbl{display:block}
+.in{min-height:40px;box-sizing:border-box;padding:0 10px;border:1px solid #5b6663;border-radius:8px;font:inherit;background:#fff;color:#1c2422;width:100%}
+.th{padding:6px 8px;font-weight:500;color:#5b6663;border-bottom:1px solid #d9d5cb;text-align:left}
+.td{padding:10px 8px;border-bottom:1px solid #d9d5cb;vertical-align:middle}
+.btn{min-height:44px;box-sizing:border-box;padding:0 14px;border:1.5px solid #1c2422;border-radius:8px;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.tab{min-height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;text-decoration:none;color:#5b6663}
+.chip{display:inline-block;padding:2px 8px;border:1px solid #5b6663;border-radius:4px;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap}
+.lab{font-size:12px;line-height:16px;font-weight:600;color:#5b6663}
+</style>
+</helmet>
+<div style="min-height: 1400px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<nav class="rail" aria-label="Hauptnavigation" style="flex: 0 0 64px; box-sizing: border-box; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #ffffff; border-right: 1px solid #d9d5cb">
+<span style="height: 40px; display: flex; align-items: center; font-size: 14px; font-weight: 700">GeTu</span>
+<a href="Dashboard.dc.html" aria-label="Start"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"></path></svg><span class="lbl">Start</span></a>
+<a href="Anwesenheit.dc.html" aria-label="Anwesenheit"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"></rect><path d="M9 4h6v3H9zM9 14l2 2 4-4"></path></svg><span class="lbl">Anwesenheit</span></a>
+<a href="Trainingsplan.dc.html" aria-label="Trainingsplan"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M8 3v4M16 3v4"></path></svg><span class="lbl">Trainingsplan</span></a>
+<a href="Admin-Trainingsplan.dc.html" aria-label="Admin" aria-current="page" style="margin-top: 24px; background: #1c2422; color: #ffffff"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg><span class="lbl">Admin</span></a>
+<a href="#konto" aria-label="Konto: Lea" style="margin-top: auto; width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid #5b6663; color: #1c2422; font-size: 14px; font-weight: 600">N</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 24px">
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 32px; line-height: 36px; font-weight: 700">Admin</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #d9d5cb; font-size: 14px; line-height: 20px">
+<a class="tab" href="Admin-Trainingsplan.dc.html">Trainingsplan</a>
+<a class="tab" href="Admin-Kalender.dc.html">Kalender</a>
+<a class="tab" href="Admin-Turner.dc.html" aria-current="page" style="color: #1c2422; font-weight: 700; border-bottom: 3px solid #1c2422">Turner:innen</a>
+<a class="tab" href="Admin-Gruppen.dc.html">Gruppen</a>
+<a class="tab" href="Admin-Personen.dc.html">Personen und Logins</a>
+<a class="tab" href="Admin-System.dc.html">System</a>
+</div>
+</div>
+
+<section style="background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Turner:in hinzufügen</h2>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">Turner:innen haben kein Login. Wer hier angelegt und einer Gruppe zugeteilt ist, erscheint in der Anwesenheitsliste. Namen lassen sich dort nicht von Hand eintippen. Die Gruppen kommen aus dem Trainingsplan und werden unter «Gruppen» verwaltet. Eine Person kann Turner:in und Leitung mit Login zugleich sein: Wer schon unter «Personen und Logins» steht, wird hier nur einer Gruppe zugeteilt.</p>
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px">
+<div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px"><label class="lab" for="tname">Name</label><input id="tname" class="in" type="text" placeholder="Vorname"></div>
+<div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px"><dc-import name="Dropdown-Picker" hint-size="100%,72px" kind="person" label="Oder bestehende Person" placeholder="– neue Person –"></dc-import></div>
+<div style="flex: 1 1 220px; display: flex; flex-direction: column; gap: 4px"><dc-import name="Dropdown-Picker" hint-size="100%,72px" kind="group" label="Gruppe" placeholder="Gruppe wählen …" startValue="tu1"></dc-import></div>
+<button type="button" class="btn" style="background: #1c2422; color: #ffffff">Hinzufügen</button>
+</div>
+</section>
+
+<section style="background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px">
+<h2 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Alle Turner:innen</h2>
+
+<div role="group" aria-label="Nach Gruppe filtern" style="display: flex; flex-wrap: wrap; gap: 8px">
+<sc-for list="{{filters}}" as="f" hint-placeholder-count="7">
+<sc-if value="{{f.on}}" hint-placeholder-val="{{false}}">
+<button type="button" aria-pressed="true" onClick="{{f.pick}}" style="min-height: 44px; box-sizing: border-box; padding: 0 14px; border: 1.5px solid #1c2422; border-radius: 8px; background: #1c2422; color: #ffffff; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">{{f.label}}</button>
+</sc-if>
+<sc-if value="{{f.off}}" hint-placeholder-val="{{true}}">
+<button type="button" aria-pressed="false" onClick="{{f.pick}}" style="min-height: 44px; box-sizing: border-box; padding: 0 14px; border: 1.5px solid #5b6663; border-radius: 8px; background: #ffffff; color: #1c2422; font: inherit; font-size: 14px; font-weight: 500; cursor: pointer">{{f.label}}</button>
+</sc-if>
+</sc-for>
+</div>
+
+<sc-if value="{{hasLast}}" hint-placeholder-val="{{false}}">
+<p role="status" style="margin: 0; font-size: 14px; line-height: 20px; font-weight: 600">{{last}}</p>
+</sc-if>
+<div style="overflow: visible">
+<table style="width: 100%; min-width: 640px; border-collapse: collapse; font-size: 14px; line-height: 20px">
+<thead><tr><th class="th">Name</th><th class="th">Gruppe</th><th class="th">Status</th><th class="th">Auch</th><th class="th"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden">Aktion</span></th></tr></thead>
+<tbody>
+<sc-for list="{{rows}}" as="r" hint-placeholder-count="7">
+<tr><td class="td" style="font-weight: 600">{{r.name}}</td><td class="td" style="min-width: 220px"><dc-import name="Dropdown-Picker" hint-size="220px,44px" kind="group" hideLabel="true" label="Gruppe von {{r.name}}" startValue="{{r.gid}}"></dc-import></td><td class="td"><span class="chip">Aktiv</span></td><td class="td"><sc-if value="{{r.isCoach}}" hint-placeholder-val="{{false}}"><span class="chip" style="border-width: 2px">{{r.also}}</span></sc-if><sc-if value="{{r.notCoach}}" hint-placeholder-val="{{true}}"><span style="color: #5b6663">–</span></sc-if></td><td class="td" style="text-align: right"><a href="#bearbeiten" style="display: inline-flex; align-items: center; min-height: 40px">Bearbeiten</a></td></tr>
+</sc-for>
+</tbody>
+</table>
+</div>
+<p style="margin: 0; font-size: 14px; line-height: 20px; color: #5b6663">Die Gruppe lässt sich direkt in der Zeile wechseln; die Person wandert dann in die andere Gruppe. «Bearbeiten» ändert den Namen. «Archivieren» nimmt jemanden aus der Anwesenheitsliste; die bisherigen Anwesenheiten bleiben erhalten.</p>
+</section>
+
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1400}}'>
+const GROUPS = [
+{ id: 'tu1', name: 'Tu 1 · Rookies – K1', kids: ['Noel', 'Moritz', 'Samuel', 'Sven', 'Pascal', 'Livio', 'Kevin'] },
+{ id: 'tu2', name: 'Tu 2 · K1 – K2', kids: ['Marcel', 'Simon', 'Andreas', 'Beat', 'Gabriel'] },
+{ id: 'tu3', name: 'Tu 3 · K3 – K4', kids: ['Patrick', 'Silas', 'Tobias', 'Joel', 'Rafael'] },
+{ id: 'k5', name: 'Tu/Ti K5+ · Aktive', kids: ['Jannis', 'Lukas', 'David', 'Florian', 'Manuel', 'Yannick', 'Stefan', 'Dennis', 'Laura', 'Sabrina', 'Urs', 'Timo'] },
+{ id: 'ti1', name: 'Ti 1', kids: ['Tina', 'Miriam', 'Nadja', 'Manuela', 'Vanessa', 'Elena'] },
+{ id: 'ti2', name: 'Ti 2 · K2', kids: ['Rahel', 'Mara', 'Jasmin', 'Chloé'] },
+{ id: 'ti3', name: 'Ti 3 · K3', kids: ['Lisa', 'Melanie', 'Larissa', 'Olivia'] },
+{ id: 'ti4', name: 'Ti 4 · K4', kids: ['Bettina', 'Fiona', 'Carla', 'Hanna'] }
+];
+
+const ALSO = { 'Urs': 'Leitung · Login', 'Timo': 'Leitung · Login' };
+
+class Component extends DCLogic {
+renderVals() {
+const st = this.state || {};
+const sel = st.filter || 'tu1';
+const assign = st.assign || {};
+const home = {};
+const names = {};
+const all = [];
+GROUPS.forEach((g) => {
+names[g.id] = g.name;
+g.kids.forEach((n) => { home[n] = g.id; all.push(n); });
+});
+const gid = (n) => assign[n] || home[n];
+const counts = {};
+all.forEach((n) => { counts[gid(n)] = (counts[gid(n)] || 0) + 1; });
+const filters = [{ id: 'all', label: 'Alle (' + all.length + ')' }].concat(GROUPS.map((g) => ({ id: g.id, label: g.name + ' (' + (counts[g.id] || 0) + ')' })));
+const rows = all.filter((n) => sel === 'all' || gid(n) === sel).map((n) => ({
+name: n,
+gid: gid(n),
+also: ALSO[n] || '',
+isCoach: !!ALSO[n],
+notCoach: !ALSO[n],
+change: (e) => {
+const a = Object.assign({}, (this.state && this.state.assign) || {});
+a[n] = e.target.value;
+this.setState({ assign: a, last: n + ' nach ' + names[e.target.value] + ' verschoben' });
+}
+}));
+return {
+filters: filters.map((f) => ({ label: f.label, on: f.id === sel, off: f.id !== sel, pick: () => this.setState({ filter: f.id }) })),
+rows: rows,
+hasLast: !!st.last,
+last: st.last || ''
+};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,72 @@
+# One stack, three environments. The env file decides which one:
+#   dev:  docker compose --env-file .env.dev -f compose.yaml -f compose.dev.yaml up --build
+#   prod: docker compose --env-file .env.prod --profile tunnel up -d --build
+# COMPOSE_PROJECT_NAME differs per env file, so containers, networks and the
+# database volume (<project>_pgdata) never overlap between environments.
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: getu
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in the env file}
+      POSTGRES_DB: getu
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U getu -d getu"]
+      interval: 5s
+      retries: 10
+    # no ports: the production database is reachable only inside this network
+
+  api:
+    build: { context: ., dockerfile: apps/api/Dockerfile, args: { APP_VERSION: "${APP_VERSION:-dev}", APP_BUILD_DATE: "${APP_BUILD_DATE:-}" } }
+    restart: unless-stopped
+    depends_on:
+      db: { condition: service_healthy }
+    environment:
+      APP_ENV: ${APP_ENV:?set APP_ENV in the env file}
+      # owner: migrations, seed, bootstrap, backups. The request path and the workers connect as getu_app (no ownership, no BYPASSRLS), so row-level security binds them.
+      DATABASE_URL: postgres://getu:${DB_PASSWORD}@db:5432/getu
+      DATABASE_APP_URL: postgres://getu_app:${DB_APP_PASSWORD}@db:5432/getu
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD in the env file}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
+      PORT: "3000"
+      BACKUP_DIR: /backups
+      MAIL_ENABLED: ${MAIL_ENABLED:-false}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      MAIL_FROM: ${MAIL_FROM:-}
+      # e.g. /run/secrets/fcm.json; unset sends no push
+      FCM_SERVICE_ACCOUNT_FILE: ${FCM_SERVICE_ACCOUNT_FILE:-}
+      # iOS push: e.g. /run/secrets/apns.p8; unset sends no iOS push
+      APNS_KEY_FILE: ${APNS_KEY_FILE:-}
+      APNS_KEY_ID: ${APNS_KEY_ID:-}
+      APNS_TEAM_ID: ${APNS_TEAM_ID:-}
+      APNS_TOPIC: ${APNS_TOPIC:-}
+      APNS_SANDBOX: ${APNS_SANDBOX:-false}
+    volumes:
+      - ${BACKUP_DIR:-./backups}:/backups
+      - ./secrets:/run/secrets:ro
+
+  proxy:
+    build: { context: ., dockerfile: apps/web/Dockerfile, args: { APP_ENV: "${APP_ENV}", PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}" } }
+    restart: unless-stopped
+    depends_on: [api]
+    # no ports: Caddy trusts client-IP headers from private ranges, so only cloudflared (same
+    # network) may reach it. Dev publishes a port in compose.dev.yaml.
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    profiles: [tunnel]
+    restart: unless-stopped
+    depends_on: [proxy]
+    command: tunnel --no-autoupdate run
+    environment:
+      # empty token = cloudflared refuses to start (a :? check here would also break dev)
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+
+volumes:
+  pgdata:

@@ -1,0 +1,9944 @@
+{
+ "disciplines": [
+  {
+   "code": "Ba",
+   "name": "Barren"
+  },
+  {
+   "code": "Re",
+   "name": "Reck"
+  },
+  {
+   "code": "Bo",
+   "name": "Boden"
+  },
+  {
+   "code": "SSB",
+   "name": "Schulstufenbarren"
+  },
+  {
+   "code": "SR",
+   "name": "Schaukelringe"
+  },
+  {
+   "code": "Sp",
+   "name": "Sprung"
+  }
+ ],
+ "groups": [
+  {
+   "key": "tu1",
+   "name": "Tu 1",
+   "level": "Rookies - K1",
+   "section": "Tu",
+   "coachesNeeded": 1,
+   "startTime": "18:00",
+   "endTime": "20:00",
+   "hall": "Turnhalle"
+  },
+  {
+   "key": "tu2",
+   "name": "Tu 2",
+   "level": "K1 - K2",
+   "section": "Tu",
+   "coachesNeeded": 1,
+   "startTime": "18:00",
+   "endTime": "20:00",
+   "hall": "Turnhalle"
+  },
+  {
+   "key": "tu3",
+   "name": "Tu 3",
+   "level": "K3 - K4",
+   "section": "Tu",
+   "coachesNeeded": 1,
+   "startTime": "18:00",
+   "endTime": "20:00",
+   "hall": "Turnhalle"
+  },
+  {
+   "key": "tu4",
+   "name": "Tu/Ti",
+   "level": "K5+",
+   "section": "Tu",
+   "coachesNeeded": 1,
+   "startTime": "18:00",
+   "endTime": "20:00",
+   "hall": "Turnhalle"
+  },
+  {
+   "key": "ti1",
+   "name": "Ti 1",
+   "level": "K1",
+   "section": "Ti",
+   "coachesNeeded": 1,
+   "startTime": "18:00",
+   "endTime": "20:00",
+   "hall": "Turnhalle"
+  },
+  {
+   "key": "ti2",
+   "name": "Ti 2",
+   "level": "K2",
+   "section": "Ti",
+   "coachesNeeded": 1,
+   "startTime": "18:00",
+   "endTime": "20:00",
+   "hall": "Turnhalle"
+  },
+  {
+   "key": "ti3",
+   "name": "Ti 3",
+   "level": "K3",
+   "section": "Ti",
+   "coachesNeeded": 1,
+   "startTime": "18:00",
+   "endTime": "20:00",
+   "hall": "Turnhalle"
+  },
+  {
+   "key": "ti4",
+   "name": "Ti 4",
+   "level": "K4",
+   "section": "Ti",
+   "coachesNeeded": 1,
+   "startTime": "18:00",
+   "endTime": "20:00",
+   "hall": "Turnhalle"
+  }
+ ],
+ "people": [
+  {
+   "key": "marco",
+   "name": "Marco",
+   "roles": [
+    "coach"
+   ],
+   "section": "Tu"
+  },
+  {
+   "key": "ueli",
+   "name": "Ueli",
+   "roles": [
+    "coach"
+   ],
+   "section": "Tu"
+  },
+  {
+   "key": "reto",
+   "name": "Reto",
+   "roles": [
+    "coach"
+   ],
+   "section": "Tu"
+  },
+  {
+   "key": "lea",
+   "name": "Lea",
+   "roles": [
+    "coach",
+    "head_coach",
+    "admin",
+    "js_coach"
+   ],
+   "section": "Tu"
+  },
+  {
+   "key": "urs",
+   "name": "Urs",
+   "roles": [
+    "coach"
+   ],
+   "section": "Tu"
+  },
+  {
+   "key": "timo",
+   "name": "Timo",
+   "roles": [
+    "coach"
+   ],
+   "section": "Tu"
+  },
+  {
+   "key": "luca",
+   "name": "Luca",
+   "roles": [
+    "coach"
+   ],
+   "section": "Tu"
+  },
+  {
+   "key": "anna",
+   "name": "Anna",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "claudia",
+   "name": "Claudia",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "heidi",
+   "name": "Heidi",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "chantal",
+   "name": "Chantal",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "ruth",
+   "name": "Ruth",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "ines",
+   "name": "Ines",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "doris",
+   "name": "Doris",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "eva",
+   "name": "Eva",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "petra",
+   "name": "Petra",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "sonja",
+   "name": "Sonja",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "julia",
+   "name": "Julia",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "greta",
+   "name": "Greta",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "karin",
+   "name": "Karin",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "laura",
+   "name": "Laura",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "tanja",
+   "name": "Tanja",
+   "roles": [
+    "coach"
+   ],
+   "section": "Ti"
+  },
+  {
+   "key": "max",
+   "name": "Max",
+   "roles": [
+    "gymnast"
+   ],
+   "section": "Tu"
+  },
+  {
+   "key": "nils",
+   "name": "Nils",
+   "roles": [
+    "gymnast"
+   ],
+   "section": "Tu"
+  },
+  {
+   "key": "moritz",
+   "name": "Moritz",
+   "roles": [
+    "gymnast"
+   ],
+   "section": "Tu"
+  }
+ ],
+ "trainings": [
+  {
+   "date": "2026-09-14",
+   "group": "tu1",
+   "disciplines": [],
+   "coaches": [
+    "marco",
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-09-14",
+   "group": "tu2",
+   "disciplines": [],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-09-14",
+   "group": "tu3",
+   "disciplines": [],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-09-14",
+   "group": "tu4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-09-14",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-09-14",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2026-09-14",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-09-18",
+   "group": "tu1",
+   "disciplines": [],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-09-18",
+   "group": "tu2",
+   "disciplines": [],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-09-18",
+   "group": "tu3",
+   "disciplines": [],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-09-18",
+   "group": "tu4",
+   "disciplines": [],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-09-18",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2026-09-18",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2026-09-18",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-09-18",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2026-09-21",
+   "group": "tu1",
+   "disciplines": [],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-09-21",
+   "group": "tu2",
+   "disciplines": [],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-09-21",
+   "group": "tu3",
+   "disciplines": [],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-09-21",
+   "group": "tu4",
+   "disciplines": [],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-09-21",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-09-21",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-09-21",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2026-09-25",
+   "group": "tu1",
+   "disciplines": [],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2026-09-25",
+   "group": "tu2",
+   "disciplines": [],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-09-25",
+   "group": "tu3",
+   "disciplines": [],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-09-25",
+   "group": "tu4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-09-25",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-09-25",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2026-09-25",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "karin"
+   ]
+  },
+  {
+   "date": "2026-09-25",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-09-28",
+   "group": "tu1",
+   "disciplines": [],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-09-28",
+   "group": "tu2",
+   "disciplines": [],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-09-28",
+   "group": "tu3",
+   "disciplines": [],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-09-28",
+   "group": "tu4",
+   "disciplines": [],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-09-28",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-09-28",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-09-28",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2026-10-02",
+   "group": "tu1",
+   "disciplines": [],
+   "coaches": [
+    "urs",
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-10-02",
+   "group": "tu2",
+   "disciplines": [],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-10-02",
+   "group": "tu3",
+   "disciplines": [],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-10-02",
+   "group": "tu4",
+   "disciplines": [],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-10-02",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2026-10-02",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-10-02",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2026-10-02",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "karin"
+   ]
+  },
+  {
+   "date": "2026-10-05",
+   "group": "tu1",
+   "disciplines": [],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-10-05",
+   "group": "tu2",
+   "disciplines": [],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-10-05",
+   "group": "tu3",
+   "disciplines": [],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-10-05",
+   "group": "tu4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-10-05",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-10-05",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-10-05",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-10-09",
+   "group": "tu1",
+   "disciplines": [],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2026-10-09",
+   "group": "tu2",
+   "disciplines": [],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-10-09",
+   "group": "tu3",
+   "disciplines": [],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-10-09",
+   "group": "tu4",
+   "disciplines": [],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-10-09",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2026-10-09",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2026-10-09",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-10-09",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2026-10-12",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-10-12",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-10-12",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-10-12",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2026-10-12",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-10-12",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-10-12",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2026-10-16",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2026-10-16",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-10-16",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-10-16",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2026-10-16",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2026-10-16",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2026-10-16",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-10-16",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-10-19",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "marco",
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-10-19",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-10-19",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-10-19",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-10-19",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-10-19",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-10-19",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2026-10-23",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2026-10-23",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-10-23",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-10-23",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-10-23",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2026-10-23",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2026-10-23",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-10-23",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2026-10-26",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-10-26",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-10-26",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-10-26",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2026-10-26",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-10-26",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-10-26",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-10-30",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-10-30",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-10-30",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-10-30",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-10-30",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2026-10-30",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2026-10-30",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-10-30",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2026-11-02",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-11-02",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-11-02",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-11-02",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-11-02",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-11-02",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-11-02",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2026-11-06",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "urs",
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-11-06",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-11-06",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-11-06",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2026-11-06",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2026-11-06",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2026-11-06",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-11-06",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-11-09",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-11-09",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-11-09",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-11-09",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-11-09",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-11-09",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-11-09",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2026-11-13",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-11-13",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-11-13",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-11-13",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2026-11-13",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2026-11-13",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2026-11-13",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-11-13",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2026-11-16",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-11-16",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-11-16",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-11-16",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2026-11-16",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-11-16",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-11-16",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-11-20",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2026-11-20",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-11-20",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-11-20",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-11-20",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2026-11-20",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-11-20",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2026-11-20",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "karin"
+   ]
+  },
+  {
+   "date": "2026-11-23",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "marco",
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-11-23",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-11-23",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-11-23",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-11-23",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-11-23",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-11-23",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2026-11-27",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2026-11-27",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-11-27",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-11-27",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2026-11-27",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-11-27",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2026-11-27",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "karin"
+   ]
+  },
+  {
+   "date": "2026-11-27",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-11-30",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-11-30",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-11-30",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-11-30",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-11-30",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-11-30",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2026-11-30",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2026-12-04",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "karin"
+   ]
+  },
+  {
+   "date": "2026-12-07",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-12-07",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-12-07",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-12-07",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2026-12-07",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-12-07",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-12-07",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-12-11",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "urs",
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-12-11",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-12-11",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-12-11",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-12-11",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2026-12-11",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-12-11",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2026-12-11",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "karin"
+   ]
+  },
+  {
+   "date": "2026-12-14",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-12-14",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-12-14",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-12-14",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-12-14",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-12-14",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-12-14",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2026-12-18",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-12-18",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2026-12-21",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-12-21",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-12-21",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-12-21",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2026-12-21",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2026-12-21",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-12-21",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2026-12-25",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2026-12-28",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "marco",
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-12-28",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2026-12-28",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2026-12-28",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2026-12-28",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2026-12-28",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2026-12-28",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-01-01",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2027-01-01",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2027-01-04",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2027-01-04",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2027-01-04",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2027-01-04",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2027-01-04",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2027-01-04",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2027-01-04",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2027-01-08",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2027-01-08",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2027-01-08",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2027-01-08",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-01-08",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2027-01-08",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2027-01-08",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2027-01-08",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-01-11",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2027-01-11",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2027-01-11",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2027-01-11",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2027-01-11",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2027-01-11",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2027-01-11",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2027-01-15",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "urs",
+    "timo"
+   ]
+  },
+  {
+   "date": "2027-01-15",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2027-01-15",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2027-01-15",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2027-01-15",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2027-01-15",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2027-01-15",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2027-01-15",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2027-01-18",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2027-01-18",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2027-01-18",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2027-01-18",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-01-18",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2027-01-18",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2027-01-18",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-01-22",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2027-01-22",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2027-01-22",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2027-01-22",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2027-01-22",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2027-01-22",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2027-01-22",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2027-01-22",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "karin"
+   ]
+  },
+  {
+   "date": "2027-01-25",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2027-01-25",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2027-01-25",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2027-01-25",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2027-01-25",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "date": "2027-01-25",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2027-01-25",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2027-01-29",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "date": "2027-01-29",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2027-01-29",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2027-01-29",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-01-29",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2027-01-29",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2027-01-29",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2027-01-29",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-01",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "marco",
+    "ueli"
+   ]
+  },
+  {
+   "date": "2027-02-01",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2027-02-01",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "date": "2027-02-01",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "date": "2027-02-01",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "date": "2027-02-01",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "date": "2027-02-01",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2027-02-05",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "date": "2027-02-05",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "date": "2027-02-05",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "date": "2027-02-05",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "date": "2027-02-05",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "date": "2027-02-05",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "date": "2027-02-05",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "date": "2027-02-05",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "date": "2027-02-08",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-08",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-08",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-08",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-08",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-08",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-08",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-12",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-12",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-12",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-12",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-12",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-12",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-12",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-12",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-15",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-15",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-15",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-15",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-15",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-15",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-15",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-19",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-19",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-19",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-19",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-19",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-19",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-19",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-19",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-22",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-22",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-22",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-22",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-22",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-22",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-22",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-26",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-26",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-26",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-26",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-26",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-26",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-26",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-02-26",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-01",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-01",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-01",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-01",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-01",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-01",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-01",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-05",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-05",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-05",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-05",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-05",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-05",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-05",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-05",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-08",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-08",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-08",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-08",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-08",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-08",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-08",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-12",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-12",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-12",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-12",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-12",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-12",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-12",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-12",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-15",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-15",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-15",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-15",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-15",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-15",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-15",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-19",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-19",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-19",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-19",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-19",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-19",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-19",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-19",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-22",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-22",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-22",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-22",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-22",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-22",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-22",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-26",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-26",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-26",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-26",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-26",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-26",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-26",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-26",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-29",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-29",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-29",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-29",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-29",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-29",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-03-29",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-02",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-02",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-02",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-02",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-02",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-02",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-02",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-02",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-05",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-05",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-05",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-05",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-05",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-05",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-05",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-09",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-09",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-09",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-09",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-09",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-09",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-09",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-09",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-12",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-12",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-12",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-12",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-12",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-12",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-12",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-16",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-16",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-16",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-16",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-16",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-16",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-16",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-16",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-19",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-19",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-19",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-19",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-19",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-19",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-19",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-23",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-23",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-23",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-23",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-23",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-23",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-23",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-23",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-26",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-26",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-26",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-26",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-26",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-26",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-26",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-30",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-30",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-30",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-30",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-30",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-30",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-30",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-04-30",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-03",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-03",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-03",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-03",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-03",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-03",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-03",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-07",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-07",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-07",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-07",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-07",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-07",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-07",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-07",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-10",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-10",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-10",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-10",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-10",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-10",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-10",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-14",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-14",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-14",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-14",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-14",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-14",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-14",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-14",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-17",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-17",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-17",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-17",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-17",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-17",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-17",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-21",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-21",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-21",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-21",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-21",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-21",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-21",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-21",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-24",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-24",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-24",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-24",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-24",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-24",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-24",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-28",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-28",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-28",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-28",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-28",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-28",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-28",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-28",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-31",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-31",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-31",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-31",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-31",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-31",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-05-31",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-04",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-04",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-04",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-04",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-04",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-04",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-04",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-04",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-07",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-07",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-07",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-07",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-07",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-07",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-07",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-11",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-11",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-11",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-11",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-11",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-11",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-11",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-11",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-14",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-14",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-14",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-14",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-14",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-14",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-14",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-18",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-18",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-18",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-18",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-18",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-18",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-18",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-18",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-21",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-21",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-21",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-21",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-21",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-21",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-21",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-25",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-25",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-25",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-25",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-25",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-25",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-25",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-25",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-28",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-28",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-28",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-28",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-28",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-28",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-06-28",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-02",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-02",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-02",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-02",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-02",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-02",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-02",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-02",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-05",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-05",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-05",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-05",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-05",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-05",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-05",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-09",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-09",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-09",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-09",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-09",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-09",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-09",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-09",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-12",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-12",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-12",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-12",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-12",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-12",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-12",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-16",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-16",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-16",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-16",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-16",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-16",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-16",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-16",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-19",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-19",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-19",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-19",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-19",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-19",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-19",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-23",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-23",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-23",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-23",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-23",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-23",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-23",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-23",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-26",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-26",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-26",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-26",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-26",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-26",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-26",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-30",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-30",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-30",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-30",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-30",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-30",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-30",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-07-30",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-02",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-02",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-02",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-02",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-02",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-02",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-02",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-06",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-06",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-06",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-06",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-06",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-06",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-06",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-06",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-09",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-09",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-09",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-09",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-09",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-09",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-09",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-13",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-13",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-13",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-13",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-13",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-13",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-13",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-13",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-16",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-16",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-16",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-16",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-16",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-16",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-16",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-20",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-20",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-20",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-20",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-20",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-20",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-20",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-20",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-23",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-23",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-23",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-23",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-23",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-23",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-23",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-27",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-27",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-27",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-27",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-27",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-27",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-27",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-27",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-30",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-30",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-30",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-30",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-30",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-30",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-08-30",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-03",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-03",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-03",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-03",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-03",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-03",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-03",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-03",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-06",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-06",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-06",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-06",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-06",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-06",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-06",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-10",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-10",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-10",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-10",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-10",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-10",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-10",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-10",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-13",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-13",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-13",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-13",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-13",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-13",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-13",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-17",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-17",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-17",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-17",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-17",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-17",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-17",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-17",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-20",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-20",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-20",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-20",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-20",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-20",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-20",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-24",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-24",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-24",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-24",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-24",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-24",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-24",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-24",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-27",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-27",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-27",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-27",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-27",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-27",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-09-27",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-01",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-01",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-01",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-01",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-01",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-01",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-01",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-01",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-04",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-04",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-04",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-04",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-04",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-04",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-04",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-08",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-08",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-08",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-08",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-08",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-08",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-08",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-08",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-11",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-11",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-11",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-11",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-11",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-11",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-11",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-15",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-15",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-15",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-15",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-15",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-15",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-15",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-15",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-18",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-18",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-18",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-18",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-18",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-18",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-18",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-22",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-22",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-22",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-22",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-22",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-22",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-22",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-22",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-25",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-25",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-25",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-25",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-25",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-25",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-25",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-29",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-29",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-29",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-29",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-29",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-29",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-29",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-10-29",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-01",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-01",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-01",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-01",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-01",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-01",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-01",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-05",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-05",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-05",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-05",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-05",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-05",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-05",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-05",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-08",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-08",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-08",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-08",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-08",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-08",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-08",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-12",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-12",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-12",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-12",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-12",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-12",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-12",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-12",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-15",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-15",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-15",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-15",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-15",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-15",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-15",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-19",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-19",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-19",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-19",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-19",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-19",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-19",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-19",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-22",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-22",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-22",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-22",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-22",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-22",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-22",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-26",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-26",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-26",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-26",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-26",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-26",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-26",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-26",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-29",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-29",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-29",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-29",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-29",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-29",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-11-29",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-03",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-03",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-03",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-03",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-03",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-03",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-03",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-03",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-06",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-06",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-06",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-06",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-06",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-06",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-06",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-10",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-10",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-10",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-10",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-10",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-10",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-10",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-10",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-13",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-13",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-13",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-13",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-13",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-13",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-13",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-17",
+   "group": "tu1",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-17",
+   "group": "tu2",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-17",
+   "group": "tu3",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-17",
+   "group": "tu4",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-17",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-17",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-17",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-17",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-20",
+   "group": "tu1",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-20",
+   "group": "tu2",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-20",
+   "group": "tu3",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-20",
+   "group": "tu4",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-20",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-20",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-20",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-24",
+   "group": "tu1",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-24",
+   "group": "tu2",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-24",
+   "group": "tu3",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-24",
+   "group": "tu4",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-24",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-24",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-24",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-24",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-27",
+   "group": "tu1",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-27",
+   "group": "tu2",
+   "disciplines": [
+    "Sp",
+    "Ba",
+    "Re"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-27",
+   "group": "tu3",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-27",
+   "group": "tu4",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-27",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-27",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-27",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-31",
+   "group": "tu1",
+   "disciplines": [
+    "SR",
+    "Sp",
+    "Ba"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-31",
+   "group": "tu2",
+   "disciplines": [
+    "Bo",
+    "SR",
+    "Sp"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-31",
+   "group": "tu3",
+   "disciplines": [
+    "Re",
+    "Bo",
+    "SR"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-31",
+   "group": "tu4",
+   "disciplines": [
+    "Ba",
+    "Re",
+    "Bo"
+   ],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-31",
+   "group": "ti1",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-31",
+   "group": "ti2",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-31",
+   "group": "ti3",
+   "disciplines": [],
+   "coaches": []
+  },
+  {
+   "date": "2027-12-31",
+   "group": "ti4",
+   "disciplines": [],
+   "coaches": []
+  }
+ ],
+ "absences": [
+  {
+   "person": "anna",
+   "date": "2026-09-14",
+   "kind": "A"
+  },
+  {
+   "person": "reto",
+   "date": "2026-09-14",
+   "kind": "A"
+  },
+  {
+   "person": "urs",
+   "date": "2026-09-18",
+   "kind": "A"
+  },
+  {
+   "person": "eva",
+   "date": "2026-09-25",
+   "kind": "A"
+  },
+  {
+   "person": "ines",
+   "date": "2026-09-25",
+   "kind": "A"
+  },
+  {
+   "person": "petra",
+   "date": "2026-10-02",
+   "kind": "A"
+  },
+  {
+   "person": "marco",
+   "date": "2026-10-05",
+   "kind": "A"
+  },
+  {
+   "person": "julia",
+   "date": "2026-10-12",
+   "kind": "A"
+  },
+  {
+   "person": "marco",
+   "date": "2026-10-12",
+   "kind": "A"
+  },
+  {
+   "person": "karin",
+   "date": "2026-10-23",
+   "kind": "A"
+  },
+  {
+   "person": "ueli",
+   "date": "2026-10-26",
+   "kind": "A"
+  },
+  {
+   "person": "urs",
+   "date": "2026-10-26",
+   "kind": "A"
+  },
+  {
+   "person": "reto",
+   "date": "2026-10-30",
+   "kind": "A"
+  },
+  {
+   "person": "petra",
+   "date": "2026-11-09",
+   "kind": "A"
+  },
+  {
+   "person": "tanja",
+   "date": "2026-11-13",
+   "kind": "A"
+  },
+  {
+   "person": "sonja",
+   "date": "2026-11-20",
+   "kind": "A"
+  },
+  {
+   "person": "karin",
+   "date": "2026-11-23",
+   "kind": "A"
+  },
+  {
+   "person": "eva",
+   "date": "2026-11-27",
+   "kind": "A"
+  },
+  {
+   "person": "heidi",
+   "date": "2026-11-27",
+   "kind": "A"
+  },
+  {
+   "person": "chantal",
+   "date": "2026-11-30",
+   "kind": "A"
+  },
+  {
+   "person": "doris",
+   "date": "2026-12-04",
+   "kind": "A"
+  },
+  {
+   "person": "eva",
+   "date": "2026-12-11",
+   "kind": "A"
+  },
+  {
+   "person": "laura",
+   "date": "2026-12-14",
+   "kind": "A"
+  },
+  {
+   "person": "sonja",
+   "date": "2026-12-14",
+   "kind": "A"
+  },
+  {
+   "person": "anna",
+   "date": "2026-12-28",
+   "kind": "A"
+  },
+  {
+   "person": "petra",
+   "date": "2027-01-08",
+   "kind": "A"
+  },
+  {
+   "person": "petra",
+   "date": "2027-01-18",
+   "kind": "A"
+  },
+  {
+   "person": "doris",
+   "date": "2027-01-22",
+   "kind": "A"
+  },
+  {
+   "person": "ines",
+   "date": "2027-01-25",
+   "kind": "A"
+  },
+  {
+   "person": "doris",
+   "date": "2027-02-01",
+   "kind": "A"
+  },
+  {
+   "person": "urs",
+   "date": "2027-02-05",
+   "kind": "A"
+  },
+  {
+   "person": "eva",
+   "date": "2027-02-12",
+   "kind": "A"
+  },
+  {
+   "person": "laura",
+   "date": "2027-02-15",
+   "kind": "A"
+  },
+  {
+   "person": "tanja",
+   "date": "2027-02-26",
+   "kind": "A"
+  },
+  {
+   "person": "eva",
+   "date": "2027-03-01",
+   "kind": "A"
+  },
+  {
+   "person": "lea",
+   "date": "2027-03-05",
+   "kind": "A"
+  },
+  {
+   "person": "karin",
+   "date": "2027-03-08",
+   "kind": "A"
+  },
+  {
+   "person": "sonja",
+   "date": "2027-03-08",
+   "kind": "A"
+  },
+  {
+   "person": "ueli",
+   "date": "2027-03-08",
+   "kind": "A"
+  },
+  {
+   "person": "doris",
+   "date": "2027-03-12",
+   "kind": "A"
+  },
+  {
+   "person": "ruth",
+   "date": "2027-03-12",
+   "kind": "A"
+  },
+  {
+   "person": "marco",
+   "date": "2027-04-02",
+   "kind": "A"
+  },
+  {
+   "person": "urs",
+   "date": "2027-04-02",
+   "kind": "A"
+  },
+  {
+   "person": "petra",
+   "date": "2027-04-05",
+   "kind": "A"
+  },
+  {
+   "person": "eva",
+   "date": "2027-04-09",
+   "kind": "A"
+  },
+  {
+   "person": "julia",
+   "date": "2027-04-26",
+   "kind": "A"
+  },
+  {
+   "person": "heidi",
+   "date": "2027-05-10",
+   "kind": "A"
+  },
+  {
+   "person": "julia",
+   "date": "2027-05-10",
+   "kind": "A"
+  },
+  {
+   "person": "laura",
+   "date": "2027-05-10",
+   "kind": "A"
+  },
+  {
+   "person": "ines",
+   "date": "2027-05-14",
+   "kind": "A"
+  },
+  {
+   "person": "lea",
+   "date": "2027-05-28",
+   "kind": "A"
+  },
+  {
+   "person": "julia",
+   "date": "2027-05-31",
+   "kind": "A"
+  },
+  {
+   "person": "chantal",
+   "date": "2027-06-11",
+   "kind": "A"
+  },
+  {
+   "person": "tanja",
+   "date": "2027-06-14",
+   "kind": "A"
+  },
+  {
+   "person": "urs",
+   "date": "2027-06-14",
+   "kind": "A"
+  },
+  {
+   "person": "urs",
+   "date": "2027-06-18",
+   "kind": "A"
+  },
+  {
+   "person": "tanja",
+   "date": "2027-06-21",
+   "kind": "A"
+  },
+  {
+   "person": "heidi",
+   "date": "2027-06-25",
+   "kind": "A"
+  },
+  {
+   "person": "lea",
+   "date": "2027-06-25",
+   "kind": "A"
+  },
+  {
+   "person": "eva",
+   "date": "2027-07-02",
+   "kind": "A"
+  },
+  {
+   "person": "karin",
+   "date": "2027-07-12",
+   "kind": "A"
+  },
+  {
+   "person": "claudia",
+   "date": "2027-07-23",
+   "kind": "A"
+  },
+  {
+   "person": "ruth",
+   "date": "2027-07-26",
+   "kind": "A"
+  },
+  {
+   "person": "tanja",
+   "date": "2027-07-30",
+   "kind": "A"
+  },
+  {
+   "person": "marco",
+   "date": "2027-08-09",
+   "kind": "A"
+  },
+  {
+   "person": "petra",
+   "date": "2027-08-09",
+   "kind": "A"
+  },
+  {
+   "person": "ruth",
+   "date": "2027-08-16",
+   "kind": "A"
+  },
+  {
+   "person": "reto",
+   "date": "2027-08-23",
+   "kind": "A"
+  },
+  {
+   "person": "lea",
+   "date": "2027-08-27",
+   "kind": "A"
+  },
+  {
+   "person": "luca",
+   "date": "2027-09-03",
+   "kind": "A"
+  },
+  {
+   "person": "julia",
+   "date": "2027-09-06",
+   "kind": "A"
+  },
+  {
+   "person": "petra",
+   "date": "2027-09-06",
+   "kind": "A"
+  },
+  {
+   "person": "sonja",
+   "date": "2027-09-17",
+   "kind": "A"
+  },
+  {
+   "person": "doris",
+   "date": "2027-09-20",
+   "kind": "A"
+  },
+  {
+   "person": "anna",
+   "date": "2027-09-24",
+   "kind": "A"
+  },
+  {
+   "person": "claudia",
+   "date": "2027-09-24",
+   "kind": "A"
+  },
+  {
+   "person": "lea",
+   "date": "2027-09-27",
+   "kind": "A"
+  },
+  {
+   "person": "timo",
+   "date": "2027-09-27",
+   "kind": "A"
+  },
+  {
+   "person": "karin",
+   "date": "2027-10-01",
+   "kind": "A"
+  },
+  {
+   "person": "luca",
+   "date": "2027-10-08",
+   "kind": "A"
+  },
+  {
+   "person": "petra",
+   "date": "2027-10-08",
+   "kind": "A"
+  },
+  {
+   "person": "greta",
+   "date": "2027-10-11",
+   "kind": "A"
+  },
+  {
+   "person": "claudia",
+   "date": "2027-10-22",
+   "kind": "A"
+  },
+  {
+   "person": "lea",
+   "date": "2027-10-22",
+   "kind": "A"
+  },
+  {
+   "person": "lea",
+   "date": "2027-10-25",
+   "kind": "A"
+  },
+  {
+   "person": "heidi",
+   "date": "2027-10-29",
+   "kind": "A"
+  },
+  {
+   "person": "urs",
+   "date": "2027-10-29",
+   "kind": "A"
+  },
+  {
+   "person": "ruth",
+   "date": "2027-11-01",
+   "kind": "A"
+  },
+  {
+   "person": "tanja",
+   "date": "2027-11-08",
+   "kind": "A"
+  },
+  {
+   "person": "sonja",
+   "date": "2027-11-12",
+   "kind": "A"
+  },
+  {
+   "person": "greta",
+   "date": "2027-11-15",
+   "kind": "A"
+  },
+  {
+   "person": "claudia",
+   "date": "2027-11-22",
+   "kind": "A"
+  },
+  {
+   "person": "chantal",
+   "date": "2027-11-26",
+   "kind": "A"
+  },
+  {
+   "person": "greta",
+   "date": "2027-11-26",
+   "kind": "A"
+  },
+  {
+   "person": "marco",
+   "date": "2027-11-26",
+   "kind": "A"
+  },
+  {
+   "person": "sonja",
+   "date": "2027-11-26",
+   "kind": "A"
+  },
+  {
+   "person": "ines",
+   "date": "2027-12-03",
+   "kind": "A"
+  },
+  {
+   "person": "lea",
+   "date": "2027-12-03",
+   "kind": "A"
+  },
+  {
+   "person": "julia",
+   "date": "2027-12-06",
+   "kind": "A"
+  },
+  {
+   "person": "karin",
+   "date": "2027-12-10",
+   "kind": "A"
+  },
+  {
+   "person": "eva",
+   "date": "2027-12-13",
+   "kind": "A"
+  },
+  {
+   "person": "eva",
+   "date": "2027-12-17",
+   "kind": "A"
+  },
+  {
+   "person": "sonja",
+   "date": "2027-12-17",
+   "kind": "A"
+  },
+  {
+   "person": "luca",
+   "date": "2027-12-20",
+   "kind": "A"
+  },
+  {
+   "person": "sonja",
+   "date": "2027-12-20",
+   "kind": "A"
+  },
+  {
+   "person": "urs",
+   "date": "2027-12-24",
+   "kind": "A"
+  },
+  {
+   "person": "ines",
+   "date": "2027-12-27",
+   "kind": "A"
+  },
+  {
+   "person": "urs",
+   "date": "2027-12-31",
+   "kind": "A"
+  }
+ ],
+ "dayNotes": [
+  {
+   "date": "2026-09-25",
+   "text": "Aufstellen Sommer-Cup"
+  },
+  {
+   "date": "2026-09-28",
+   "text": "Herbstferien"
+  },
+  {
+   "date": "2026-10-02",
+   "text": "Herbstferien"
+  },
+  {
+   "date": "2026-10-05",
+   "text": "Herbstferien"
+  },
+  {
+   "date": "2026-10-09",
+   "text": "Herbstferien"
+  },
+  {
+   "date": "2026-10-12",
+   "text": "Leitersitzung"
+  },
+  {
+   "date": "2026-11-27",
+   "text": "Delegiertenversammlung, Luca und Timo bis 19.15 anwesend"
+  },
+  {
+   "date": "2026-12-21",
+   "text": "Weihnachtsferien"
+  },
+  {
+   "date": "2026-12-25",
+   "text": "Weihnachtsferien"
+  },
+  {
+   "date": "2026-12-28",
+   "text": "Weihnachtsferien"
+  },
+  {
+   "date": "2027-01-01",
+   "text": "Weihnachtsferien"
+  },
+  {
+   "date": "2027-01-29",
+   "text": "Generalversammlung 2027"
+  },
+  {
+   "date": "2027-02-08",
+   "text": "Sportferien"
+  },
+  {
+   "date": "2027-02-12",
+   "text": "Sportferien"
+  },
+  {
+   "date": "2027-02-15",
+   "text": "Sportferien"
+  },
+  {
+   "date": "2027-02-19",
+   "text": "Sportferien"
+  },
+  {
+   "date": "2027-04-12",
+   "text": "Frühlingsferien"
+  },
+  {
+   "date": "2027-04-16",
+   "text": "Frühlingsferien"
+  },
+  {
+   "date": "2027-04-19",
+   "text": "Frühlingsferien"
+  },
+  {
+   "date": "2027-04-23",
+   "text": "Frühlingsferien"
+  },
+  {
+   "date": "2027-07-05",
+   "text": "Sommerferien"
+  },
+  {
+   "date": "2027-07-09",
+   "text": "Sommerferien"
+  },
+  {
+   "date": "2027-07-12",
+   "text": "Sommerferien"
+  },
+  {
+   "date": "2027-07-16",
+   "text": "Sommerferien"
+  },
+  {
+   "date": "2027-07-19",
+   "text": "Sommerferien"
+  },
+  {
+   "date": "2027-07-23",
+   "text": "Sommerferien"
+  },
+  {
+   "date": "2027-07-26",
+   "text": "Sommerferien"
+  },
+  {
+   "date": "2027-07-30",
+   "text": "Sommerferien"
+  },
+  {
+   "date": "2027-08-02",
+   "text": "Sommerferien"
+  },
+  {
+   "date": "2027-08-06",
+   "text": "Sommerferien"
+  },
+  {
+   "date": "2027-10-04",
+   "text": "Herbstferien"
+  },
+  {
+   "date": "2027-10-08",
+   "text": "Herbstferien"
+  },
+  {
+   "date": "2027-10-11",
+   "text": "Herbstferien"
+  },
+  {
+   "date": "2027-10-15",
+   "text": "Herbstferien"
+  },
+  {
+   "date": "2027-12-24",
+   "text": "Weihnachtsferien"
+  },
+  {
+   "date": "2027-12-27",
+   "text": "Weihnachtsferien"
+  },
+  {
+   "date": "2027-12-31",
+   "text": "Weihnachtsferien"
+  }
+ ],
+ "regularCoaches": [
+  {
+   "group": "ti1",
+   "weekday": 5,
+   "coaches": [
+    "petra"
+   ]
+  },
+  {
+   "group": "ti2",
+   "weekday": 1,
+   "coaches": [
+    "ines"
+   ]
+  },
+  {
+   "group": "ti2",
+   "weekday": 5,
+   "coaches": [
+    "sonja"
+   ]
+  },
+  {
+   "group": "ti3",
+   "weekday": 1,
+   "coaches": [
+    "doris"
+   ]
+  },
+  {
+   "group": "ti3",
+   "weekday": 5,
+   "coaches": [
+    "julia"
+   ]
+  },
+  {
+   "group": "ti4",
+   "weekday": 1,
+   "coaches": [
+    "eva"
+   ]
+  },
+  {
+   "group": "ti4",
+   "weekday": 5,
+   "coaches": [
+    "greta"
+   ]
+  },
+  {
+   "group": "tu1",
+   "weekday": 1,
+   "coaches": [
+    "marco"
+   ]
+  },
+  {
+   "group": "tu1",
+   "weekday": 5,
+   "coaches": [
+    "urs"
+   ]
+  },
+  {
+   "group": "tu2",
+   "weekday": 1,
+   "coaches": [
+    "ueli"
+   ]
+  },
+  {
+   "group": "tu2",
+   "weekday": 5,
+   "coaches": [
+    "timo"
+   ]
+  },
+  {
+   "group": "tu3",
+   "weekday": 1,
+   "coaches": [
+    "reto"
+   ]
+  },
+  {
+   "group": "tu3",
+   "weekday": 5,
+   "coaches": [
+    "luca"
+   ]
+  },
+  {
+   "group": "tu4",
+   "weekday": 1,
+   "coaches": [
+    "lea"
+   ]
+  },
+  {
+   "group": "tu4",
+   "weekday": 5,
+   "coaches": [
+    "marco"
+   ]
+  }
+ ],
+ "calendar": [
+  {
+   "from": "2026-09-25",
+   "to": "2026-09-25",
+   "label": "Aufstellen Sommer-Cup",
+   "kind": "event",
+   "noTraining": false
+  },
+  {
+   "from": "2026-09-28",
+   "to": "2026-10-09",
+   "label": "Herbstferien",
+   "kind": "school_holidays",
+   "noTraining": true
+  },
+  {
+   "from": "2026-10-12",
+   "to": "2026-10-12",
+   "label": "Leitersitzung",
+   "kind": "event",
+   "noTraining": false
+  },
+  {
+   "from": "2026-11-27",
+   "to": "2026-11-27",
+   "label": "Delegiertenversammlung, Luca und Timo bis 19.15 anwesend",
+   "kind": "event",
+   "noTraining": false
+  },
+  {
+   "from": "2026-12-21",
+   "to": "2027-01-01",
+   "label": "Weihnachtsferien",
+   "kind": "school_holidays",
+   "noTraining": true
+  },
+  {
+   "from": "2027-01-29",
+   "to": "2027-01-29",
+   "label": "Generalversammlung 2027",
+   "kind": "event",
+   "noTraining": false
+  },
+  {
+   "from": "2027-02-08",
+   "to": "2027-02-19",
+   "label": "Sportferien",
+   "kind": "school_holidays",
+   "noTraining": true
+  },
+  {
+   "from": "2027-04-12",
+   "to": "2027-04-23",
+   "label": "Frühlingsferien",
+   "kind": "school_holidays",
+   "noTraining": true
+  },
+  {
+   "from": "2027-07-05",
+   "to": "2027-08-06",
+   "label": "Sommerferien",
+   "kind": "school_holidays",
+   "noTraining": true
+  },
+  {
+   "from": "2027-10-04",
+   "to": "2027-10-15",
+   "label": "Herbstferien",
+   "kind": "school_holidays",
+   "noTraining": true
+  },
+  {
+   "from": "2027-12-24",
+   "to": "2027-12-31",
+   "label": "Weihnachtsferien",
+   "kind": "school_holidays",
+   "noTraining": true
+  }
+ ]
+}

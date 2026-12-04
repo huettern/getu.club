@@ -1,0 +1,173 @@
+package ch.getu.app.logic
+
+import ch.getu.api.models.AttendanceDayGroupsInner
+import ch.getu.api.models.AttendanceDayLogInner
+import ch.getu.api.models.AttendanceCalendarDaysInner
+import ch.getu.api.models.AttendanceKind
+import java.util.UUID
+
+// Port of apps/web/src/attendance.ts.
+data class GroupDiff(val groupId: UUID, val added: List<UUID>, val removed: List<UUID>, val leaders: List<UUID>? = null, val empty: Boolean = false)
+
+/** Tätigkeit with the line each option carries in the list. */
+val ATTENDANCE_KINDS = listOf(
+    AttendanceKind.Training to "Dauer je Gruppe aus dem Trainingsplan",
+    AttendanceKind.Wettkampf to "Dauer wählen (optional), Fahrten erfassen",
+    AttendanceKind.Trainingstag to "240 oder 300 Minuten",
+    AttendanceKind.Lagertag to "Ganzer Tag, ohne Dauer",
+)
+val TRAININGSTAG_MIN = listOf(240, 300)
+val WETTKAMPF_MIN = listOf(60, 75, 90, 120, 150, 180, 210, 240, 270, 300) // BASPO list
+
+/** The duration a kind may carry: kept when allowed; Trainingstag needs one (240 by default), Training and Lagertag have none. */
+fun durationFor(kind: AttendanceKind, current: Int?): Int? = when (kind) {
+    AttendanceKind.Trainingstag -> if (current != null && current in TRAININGSTAG_MIN) current else 240
+    AttendanceKind.Wettkampf -> if (current != null && current in WETTKAMPF_MIN) current else null
+    else -> null
+}
+
+/** «240 Min. · 4 Std.», «90 Min. · 1,5 Std.» */
+fun durationLabel(m: Int) = "$m Min. · ${(m / 60.0).toString().removeSuffix(".0").replace('.', ',')} Std."
+
+private fun sameIds(a: List<UUID>, b: List<UUID>) = a.size == b.size && a.all { it in b }
+
+/**
+ * Per group the members toggled against what the server returned, and its Leitung (`leaders`: the ids now shown per group id); groups without a change are left out.
+ * `moved` members cannot be changed. A group's Leitung is sent only once it is in `leaders` (edited, or the plan's list confirmed per group): the plan's pre-fill is never sent implicitly.
+ */
+fun attendanceDiff(loaded: List<AttendanceDayGroupsInner>, present: Set<UUID>, empties: Set<UUID> = emptySet(), leaders: Map<UUID, List<UUID>> = emptyMap()): List<GroupDiff> =
+    loaded.mapNotNull { g ->
+        val ms = g.members.filter { it.moved != true }
+        val added = ms.filter { !it.present && it.id in present }.map { it.id }
+        val removed = ms.filter { it.present && it.id !in present }.map { it.id }
+        // «Kein Training / niemand da» counts only while nobody of the group is marked present, and not again when already saved so
+        val empty = g.group.id in empties && !g.empty && g.members.none { it.id in present }
+        val now = leaders[g.group.id] ?: g.leaders.map { it.id }
+        val edited = !sameIds(now, g.leaders.map { it.id })
+        val send = g.group.id in leaders && (edited || g.leadersPrefilled)
+        if (added.isEmpty() && removed.isEmpty() && !empty && !send) null
+        else GroupDiff(g.group.id, added, removed, now.takeIf { send }, empty)
+    }
+
+fun changeCount(d: List<GroupDiff>) = d.sumOf { it.added.size + it.removed.size + (if (it.empty) 1 else 0) + (if (it.leaders != null) 1 else 0) }
+
+fun presentIds(groups: List<AttendanceDayGroupsInner>): Set<UUID> = groups.flatMap { g -> g.members.filter { it.present }.map { it.id } }.toSet()
+
+/** The line under «Leitung» of a group, from what the server returned. Only «Leitung offen» is a problem; the plan's Leitung is a neutral pre-fill. */
+fun leaderStatus(g: AttendanceDayGroupsInner): String = when {
+    g.openSlots > 0 -> if (g.openSlots == 1) "Leitung offen" else "${g.openSlots} Leitungen offen"
+    !g.leadersPrefilled && g.leaders.isNotEmpty() -> "Gespeichert"
+    g.leadersPrefilled -> "Aus Plan"
+    else -> ""
+}
+
+data class FahrtRow(val id: UUID, val name: String, val groups: String)
+
+/** Everybody who leads a group today, once, with the groups: the rows of the Fahrten card (sorted by name). */
+fun fahrtRows(groups: List<AttendanceDayGroupsInner>, leaders: Map<UUID, List<UUID>>, names: Map<UUID, String>): List<FahrtRow> {
+    val by = LinkedHashMap<UUID, List<String>>()
+    for (g in groups) for (id in leaders[g.group.id] ?: g.leaders.map { it.id }) by[id] = (by[id] ?: emptyList()) + g.group.name
+    return by.map { (id, gs) -> FahrtRow(id, names[id].orEmpty(), gs.joinToString(", ")) }.sortedWith { a, b -> java.text.Collator.getInstance(java.util.Locale.GERMAN).compare(a.name, b.name) }
+}
+
+/** A planned group nobody has recorded yet (and not edited here): the card is highlighted. Days without a plan highlight nothing. */
+fun needsRecording(g: AttendanceDayGroupsInner, changed: Boolean) = g.startTime != null && g.recordedBy == null && !changed
+
+enum class DayState { None, Planned, Open, Tracked }
+
+/** Calendar cell of a date: nothing, still to come, a training with a group not recorded yet, or everything recorded. */
+fun dayState(d: AttendanceCalendarDaysInner?, date: String, today: String) = when {
+    d == null -> DayState.None
+    date > today -> DayState.Planned
+    d.open > 0 -> DayState.Open
+    else -> DayState.Tracked
+}
+
+/** The calendar day as «Nur meine Gruppen» sees it: `open` is `openMine`, `planned` is `plannedMine` (an older server without them: all); none of my groups: no day. */
+fun dayFor(d: AttendanceCalendarDaysInner?, mine: Boolean) =
+    if (mine && d != null) d.takeIf { it.plannedMine != 0 }?.copy(open = d.openMine ?: d.open, planned = d.plannedMine ?: d.planned) else d
+
+/** «7 offen»: groups still open that day. */
+fun openLabel(d: AttendanceCalendarDaysInner?) = if (d != null && d.open > 0) "${d.open} offen" else ""
+
+/** The day the page opens on: today when it has a training, else the latest day up to today with a group still open, else today. */
+fun defaultDate(days: List<AttendanceCalendarDaysInner>, today: String) =
+    if (days.any { it.date.toString() == today && it.planned > 0 }) today
+    else days.filter { it.date.toString() < today && it.open > 0 }.maxOfOrNull { it.date.toString() } ?: today
+
+/** The training day (up to `max`) closest to `date`, for the jump link on a day without training; a tie goes to the earlier day. */
+fun nearestTraining(days: List<AttendanceCalendarDaysInner>, date: String, max: String): String? {
+    val at = java.time.LocalDate.parse(date).toEpochDay()
+    return days.filter { it.date.toString() != date && it.date.toString() <= max && it.planned > 0 }
+        .sortedWith(compareBy({ kotlin.math.abs(it.date.toEpochDay() - at) }, { it.date }))
+        .firstOrNull()?.date?.toString()
+}
+
+/** The days of a month 'YYYY-MM' as ISO dates, with `null` for the blanks before the 1st (weeks start on Monday). */
+fun monthGrid(month: String): List<String?> {
+    val first = java.time.LocalDate.parse("$month-01")
+    return List(first.dayOfWeek.value - 1) { null } + (1..first.lengthOfMonth()).map { "$month-${it.toString().padStart(2, '0')}" }
+}
+
+fun addMonths(month: String, n: Int) = java.time.YearMonth.parse(month).plusMonths(n.toLong()).toString()
+
+private val ATT_MONTH_NAMES = listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
+fun monthLabel(month: String) = "${ATT_MONTH_NAMES[month.drop(5).toInt() - 1]} ${month.take(4)}"
+
+/** Something unsaved: any group change, the day's Tätigkeit or the Fahrten. */
+fun hasEdits(diff: List<GroupDiff>, dayChanged: Boolean, driversChanged: Boolean) = dayChanged || driversChanged || diff.isNotEmpty()
+
+/** What the unsaved-changes dialog will write: «Ti 4: 1 anwesend · Leitung bei 1 Gruppe». One group is named; several are summed. */
+fun saveSummary(groups: List<AttendanceDayGroupsInner>, diff: List<GroupDiff>, dayChanged: Boolean, driversChanged: Boolean): String {
+    val lead = diff.count { it.leaders != null }
+    val added = diff.sumOf { it.added.size }
+    val removed = diff.sumOf { it.removed.size }
+    val empty = diff.count { it.empty }
+    val parts = listOfNotNull(
+        "$added anwesend".takeIf { added > 0 }, "$removed abwesend".takeIf { removed > 0 }, "Kein Training".takeIf { empty > 0 },
+        "Leitung bei $lead ${if (lead == 1) "Gruppe" else "Gruppen"}".takeIf { lead > 0 },
+        "Tätigkeit".takeIf { dayChanged }, "Fahrten".takeIf { driversChanged },
+    )
+    val who = if (diff.size == 1) groups.first { it.group.id == diff[0].groupId }.group.name + ": " else ""
+    return if (parts.isEmpty()) "Keine Änderungen" else who + parts.joinToString(" · ")
+}
+
+enum class GroupTone { Changed, Done, Empty, Need, None }
+
+/** One group's status line: `text` is empty when `action` (the «Kein Training / niemand da» link) shows instead, never both. */
+data class GroupStatus(val tone: GroupTone, val text: String, val action: Boolean)
+
+/**
+ * With names: «✓ Erfasst: N von M da» (or the unsaved count). Nobody there: the saved «Kein Training / niemand da», or the action that marks it.
+ * The server never keeps a group recorded with nobody and not marked empty (it returns to not recorded), so the action always covers that case.
+ */
+fun groupStatus(recorded: Boolean, empty: Boolean, there: Int, total: Int, changed: Boolean, need: Boolean): GroupStatus = when {
+    there > 0 && changed -> GroupStatus(GroupTone.Changed, "$there von $total da · noch nicht gespeichert", false)
+    there > 0 && recorded -> GroupStatus(GroupTone.Done, "✓ Erfasst: $there von $total da", false)
+    there > 0 -> GroupStatus(GroupTone.None, "$there von $total da", false)
+    recorded && empty -> GroupStatus(GroupTone.Empty, "Kein Training / niemand da", false)
+    else -> GroupStatus(if (need) GroupTone.Need else GroupTone.None, "", true)
+}
+
+/** «vor 6 Std.» from the age in milliseconds. */
+fun relTime(ms: Long): String {
+    val m = ms / 60_000
+    return when { m < 1 -> "gerade eben"; m < 60 -> "vor $m Min."; m < 1440 -> "vor ${m / 60} Std."; else -> "vor ${m / 1440} Tg." }
+}
+
+/** A log entry in plain language, built from the structured fields; `text` is shown only when they are missing. */
+fun logSentence(e: AttendanceDayLogInner): String {
+    val kind = e.entryKind ?: return e.text
+    if (kind == AttendanceDayLogInner.EntryKind.drivers) {
+        val d = e.drivers ?: return e.text
+        return if (d.isEmpty()) "Fahrt: keine Fahrt erfasst" else "Fahrt: ${d.joinToString(", ")}"
+    }
+    val group = e.group?.name ?: return e.text
+    val who = e.by.name.substringBefore(' ')
+    val out = mutableListOf<String>()
+    e.added?.takeIf { it.isNotEmpty() }?.let { out += "$who hat ${it.joinToString(", ")} ($group) als anwesend markiert" }
+    e.removed?.takeIf { it.isNotEmpty() }?.let { out += "$who hat ${it.joinToString(", ")} ($group) als abwesend markiert" }
+    if (e.empty == true) out += "$who hat $group als «Kein Training» erfasst"
+    e.leaders?.let { out += if (it.isEmpty()) "$who hat die Leitung von $group entfernt" else "$who hat die Leitung von $group auf ${it.joinToString(", ")} gesetzt" }
+    return if (out.isEmpty()) e.text else out.joinToString("; ")
+}

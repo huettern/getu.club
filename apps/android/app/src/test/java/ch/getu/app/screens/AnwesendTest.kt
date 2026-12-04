@@ -1,0 +1,83 @@
+package ch.getu.app.screens
+
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import java.time.LocalDate
+
+class AnwesendTest : ScreenTest() {
+    override fun stubs() {
+        if (testName == "loadErrorShowsGermanText") server.problem("GET", "/attendance", 500, "internal")
+        else server.onFixture("PUT", "/attendance/${LocalDate.now()}", "GET_attendance")
+    }
+
+    @Test fun saveSendsOnlyTheDelta() {
+        tab("Anwesenheit")
+        waitFor("Gruppe A", substring = true)
+        waitFor("Jasmin Probe")
+        shot("anwesend")
+        compose.onNode(hasText("Jasmin Probe")).performScrollTo().performClick()
+        waitFor("noch nicht gespeichert", substring = true)
+        tap("Speichern")
+        compose.waitUntil(10_000) { server.sent("PUT", "/attendance/${LocalDate.now()}").isNotEmpty() }
+        val g = bodyOf(server.sent("PUT", "/attendance/${LocalDate.now()}").single())["groups"].toString()
+        assertEquals(true, g.contains("00000000-0000-4000-8000-000000000003") && g.contains("\"removed\":[]"))
+    }
+
+    @Test fun noTrainingSavesTheGroupAsEmpty() {
+        tab("Anwesenheit")
+        waitFor("Jasmin Probe")
+        compose.onNode(hasText("Kein Training / niemand da")).performScrollTo().performClick()
+        waitFor("✓ Kein Training / niemand da")
+        tap("Speichern")
+        awaitSent("PUT", "/attendance/${LocalDate.now()}")
+        val g = bodyOf(server.sent("PUT", "/attendance/${LocalDate.now()}").single())["groups"].toString()
+        assertEquals(true, g.contains("\"empty\":true") && g.contains("\"added\":[]"))
+    }
+
+    @Test fun leitungFromThePlanIsSentOnlyOnceConfirmedForThatGroup() {
+        tab("Anwesenheit")
+        waitFor("Leitung offen")
+        waitFor("Offen")
+        waitFor("Lea Muster")
+        compose.onNode(hasText("Jasmin Probe")).performScrollTo().performClick()
+        tap("Speichern")
+        awaitSent("PUT", "/attendance/${LocalDate.now()}")
+        assertEquals(false, bodyOf(server.sent("PUT", "/attendance/${LocalDate.now()}").single())["groups"].toString().contains("leaders")) // the plan is never sent implicitly
+    }
+
+    @Test fun leitungBestaetigenSendsThePlanLeadersOfThatGroup() {
+        tab("Anwesenheit")
+        waitFor("Leitung offen")
+        compose.onNode(hasText("Leitung bestätigen")).performScrollTo().performClick()
+        tap("Speichern")
+        awaitSent("PUT", "/attendance/${LocalDate.now()}")
+        val g = bodyOf(server.sent("PUT", "/attendance/${LocalDate.now()}").single())["groups"].toString()
+        assertEquals(true, g.contains("\"leaders\":[\"00000000-0000-4000-8000-000000000001\"]") && g.contains("\"added\":[]"))
+    }
+
+    @Test fun loadErrorShowsGermanText() {
+        tab("Anwesenheit")
+        waitFor("Die Anwesenheit konnte nicht geladen werden.")
+    }
+
+    @Test fun thePlanAloneOffersNoSave() {
+        tab("Anwesenheit")
+        waitFor("Leitung offen")
+        compose.onAllNodesWithText("Speichern").assertCountEquals(0)
+        assertEquals(0, server.sent("PUT", "/attendance/${LocalDate.now()}").size)
+    }
+
+    @Test fun calendarMarksTodayOpenAndThereIsNoExport() {
+        tab("Anwesenheit")
+        waitFor("Kein Training / niemand da")
+        compose.onNode(hasContentDescription("Kalender öffnen", substring = true)).performClick()
+        waitFor("${LocalDate.now().dayOfMonth} !")
+        compose.onAllNodesWithText("Exportieren").assertCountEquals(0) // the default user is a J+S coach
+    }
+}

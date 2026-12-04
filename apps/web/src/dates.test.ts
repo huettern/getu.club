@@ -1,0 +1,54 @@
+import { expect, test } from 'vitest'
+import { addDays, formatDay, formatWeek, isoWeek, groupByDate, mondayOf, seasonEnd, trainingDates, releaseDeadline, canRelease, foldDates } from './dates'
+
+test('date helpers', () => {
+  expect(addDays('2026-10-25', 1)).toBe('2026-10-26') // across the DST change
+  expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
+  expect(mondayOf('2026-11-15')).toBe('2026-11-09') // Sunday
+  expect(mondayOf('2026-11-09')).toBe('2026-11-09')
+  expect(formatDay('2026-11-13')).toBe('Fr, 13. Nov.')
+})
+
+test('trainingDates keeps planned days only, capped', () => {
+  const d = (date: string, ...status: string[]) => ({ date, sessions: status.map((s) => ({ status: s })) })
+  const days = [d('2026-11-09', 'planned'), d('2026-11-10'), d('2026-11-11', 'cancelled'), d('2026-11-13', 'cancelled', 'planned'), d('2026-11-16', 'planned')]
+  expect(trainingDates(days, 8)).toEqual(['2026-11-09', '2026-11-13', '2026-11-16'])
+  expect(trainingDates(days, 2)).toEqual(['2026-11-09', '2026-11-13'])
+  expect(trainingDates([], 8)).toEqual([])
+})
+
+test('groupByDate keeps order', () => {
+  expect(groupByDate([{ d: 'a' }, { d: 'b' }, { d: 'a' }], (x) => x.d)).toEqual([
+    ['a', [{ d: 'a' }, { d: 'a' }]],
+    ['b', [{ d: 'b' }]],
+  ])
+})
+
+test('iso week and range', () => {
+  expect(isoWeek('2026-11-09')).toBe(46)
+  expect(isoWeek('2027-01-01')).toBe(53)
+  expect(formatWeek('2026-11-09')).toBe('9.–15. Nov. 2026')
+  expect(formatWeek('2026-11-30')).toBe('30. Nov.–6. Dez. 2026')
+  expect(formatWeek('2026-12-28')).toBe('28. Dez. 2026–3. Jan. 2027')
+})
+
+test('release deadline is 48 h before the start', () => {
+  expect(releaseDeadline('2026-11-13', '18:00')).toBe('Mi, 11. Nov., 18:00')
+  expect(canRelease('2026-11-13', '18:00', new Date('2026-11-11T17:59:00'))).toBe(true)
+  expect(canRelease('2026-11-13', '18:00', new Date('2026-11-11T18:01:00'))).toBe(false)
+})
+
+test('foldDates: 7 days open, 7 folded, rest later', () => {
+  const f = foldDates(['2026-11-12', '2026-11-18', '2026-11-19', '2026-11-25', '2026-11-26', '2027-01-05'], '2026-11-12')
+  expect(f).toEqual({ open: ['2026-11-12', '2026-11-18'], next: ['2026-11-19', '2026-11-25'], later: ['2026-11-26', '2027-01-05'] })
+})
+
+test('seasonEnd is the next 31 July, within the API limit', () => {
+  expect(seasonEnd('2026-11-28', '2026-11-30')).toBe('2027-07-31')
+  expect(seasonEnd('2027-07-31', '2027-08-02')).toBe('2027-08-02') // never before from
+  expect(seasonEnd('2027-07-31', '2027-07-26')).toBe('2027-07-31') // on the day itself
+  expect(seasonEnd('2027-08-01', '2027-08-02')).toBe('2028-07-31')
+  expect(seasonEnd('2026-01-10', '2026-01-12')).toBe('2026-07-31')
+  expect(seasonEnd('2026-08-01', '2026-08-03')).toBe('2027-07-31')
+  expect(seasonEnd('2026-12-28', '2026-01-01')).toBe('2027-01-01') // capped to 365 days after from
+})

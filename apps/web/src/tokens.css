@@ -1,0 +1,30 @@
+/* GeTu — generated from the design system's tokens.json. Do not add colours here. */
+@font-face { font-family: Barlow; font-weight: 600; font-display: swap; src: url(/fonts/barlow-latin-600-normal.woff2) format('woff2'); }
+@font-face { font-family: Barlow; font-weight: 700; font-display: swap; src: url(/fonts/barlow-latin-700-normal.woff2) format('woff2'); }
+:root {
+  --surface: #f6f4ef;        /* page background */
+  --surface-raised: #ffffff; /* cards, training tiles, sheets */
+  --line: #d9d5cb;           /* hairlines and dividers only */
+  --ink: #1c2422;            /* primary text */
+  --ink-muted: #5b6663;      /* secondary text, input borders */
+  --petrol: #0f6466;         /* primary action, active state; white text on it */
+  --petrol-soft: #d9ecea;    /* selected day, own training, assigned-coach chips */
+  --amber: #a8500a;          /* open training that needs a coach; always with the word "Offen" */
+  --present: #2b7348;        /* positive state, with a check mark */
+  --absent: #b3261e;         /* absent, destructive; with a label */
+  --slate: #3d4a5c;          /* training colour "slate": accent */
+  --slate-soft: #e3e7ec;     /* training colour "slate": header background */
+  --plum: #7a3b69;           /* training colour "plum": accent */
+  --plum-soft: #f1e1ec;      /* training colour "plum": header background */
+  --add-soft: #e3f1e7;       /* preview: new row (text uses --present) */
+  --absent-soft: #fbe9e7;    /* preview: overwritten row (text uses --absent) */
+  --petrol-light: #8fd3cf;   /* on petrol only, 24px and larger */
+  --petrol-line: #1b7a7c;    /* decorative rings on petrol, never text */
+  --training-slate: #3d4a5c; --training-slate-soft: #e3e7ec;
+  --training-plum: #7a3b69; --training-plum-soft: #f1e1ec;
+  --font-display: Barlow, system-ui, sans-serif; /* brand panel headlines only */
+  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --space-1: 4px; --space-2: 8px; --space-4: 16px; --space-6: 24px;
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 16px;
+}
+/* text styles: display 32/36 700 · title 22/28 600 · heading 17/24 600 · body 16/24 400 · label 14/20 500 · caption 12/16 500 */

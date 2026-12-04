@@ -1,0 +1,29 @@
+import { expect, test } from 'vitest'
+import { conflictQuestion, coLeadersLine, expandAll, hasEnded, isOpen, weekLabel } from './leiterplanung'
+
+test('weekLabel follows the calendar week, not the 7-day window', () => {
+  expect(weekLabel('2026-11-27', '2026-11-27')).toBe('Diese Woche')
+  expect(weekLabel('2026-11-30', '2026-11-27')).toBe('Nächste Woche') // KW 49
+  expect(weekLabel('2026-12-07', '2026-11-27')).toBe('KW 50')
+})
+
+test('hasEnded compares the end time', () => {
+  expect(hasEnded('2026-11-27', '20:00', new Date('2026-11-27T20:00:00'))).toBe(true)
+  expect(hasEnded('2026-11-27', '20:00', new Date('2026-11-27T19:59:00'))).toBe(false)
+})
+
+test('conflictQuestion', () => expect(conflictQuestion('Ti 4')).toBe('Du leitest gleichzeitig Ti 4 – trotzdem übernehmen?'))
+
+test('coLeadersLine names the other leaders', () => {
+  expect(coLeadersLine([{ person: { name: 'Lea' } }, { person: null }])).toBe('Mit Lea')
+  expect(coLeadersLine([{ person: { name: 'Lea' } }, { person: { name: 'Ben' } }, { person: null }])).toBe('Mit Lea, Ben')
+  expect(coLeadersLine([{ person: null }])).toBe('Sonst niemand eingeteilt')
+})
+
+test('expandAll: up to 3 days', () => {
+  expect([0, 3, 4].map(expandAll)).toEqual([true, true, false])
+})
+
+test('isOpen: one day in range is open on load, a toggle folds it', () => {
+  expect([isOpen(1, false), isOpen(1, true), isOpen(5, false), isOpen(5, true)]).toEqual([true, false, false, true])
+})

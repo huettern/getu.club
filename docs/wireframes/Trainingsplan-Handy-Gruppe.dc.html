@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Gruppe angetippt (Handy)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.lab{margin:0;font-size:12px;line-height:16px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#5b6663}
+.sub{display:flex;border:1px solid #d9d5cb;border-radius:8px;overflow:hidden}
+.sub>span{flex:1 1 0;padding:8px 0;display:flex;flex-direction:column;align-items:center;border-right:1px solid #d9d5cb;font-weight:600}
+.sub>span:last-child{border-right:0}
+.sub small{font-size:12px;line-height:16px;font-weight:400;color:#5b6663}
+.lr{min-height:56px;display:flex;align-items:center;justify-content:space-between;gap:12px;border-top:1px solid #d9d5cb}
+.btn{min-height:44px;box-sizing:border-box;padding:0 14px;border:1.5px solid #1c2422;border-radius:8px;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;font-weight:600}
+.pri{background:#0f6466;border-color:#0f6466;color:#ffffff}
+</style>
+</helmet>
+<div style="width: 390px; height: 844px; position: relative; overflow: hidden; box-sizing: border-box; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<div aria-hidden="true" style="height: 56px; box-sizing: border-box; padding: 0 16px; display: flex; align-items: center; background: #ffffff; border-bottom: 1px solid #d9d5cb; font-size: 22px; font-weight: 700">Trainingsplan</div>
+<div aria-hidden="true" style="padding: 16px; display: flex; flex-direction: column; gap: 8px">
+<div style="height: 56px; background: #ffffff; border-radius: 8px"></div>
+<div style="height: 56px; background: #ffffff; border-radius: 8px"></div>
+<div style="height: 56px; background: #ffffff; border-radius: 8px"></div>
+</div>
+<div aria-hidden="true" style="position: absolute; inset: 0; background: #1c2422; opacity: 0.45"></div>
+
+<section role="dialog" aria-modal="true" aria-labelledby="gt" style="position: absolute; left: 0; right: 0; bottom: 0; box-sizing: border-box; padding: 8px 16px 24px; background: #ffffff; border-radius: 16px 16px 0 0; display: flex; flex-direction: column; gap: 16px">
+<span aria-hidden="true" style="align-self: center; width: 40px; height: 4px; border-radius: 2px; background: #d9d5cb"></span>
+
+<div style="display: flex; align-items: flex-start; justify-content: space-between; gap: 8px">
+<div style="display: flex; flex-direction: column; gap: 2px">
+<span style="display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: #5b6663"><span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 2px; background: #0f6466"></span>Turner Jugend</span>
+<h2 id="gt" style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Tu 1 · Rookies – K1</h2>
+<span style="font-size: 14px; line-height: 20px; color: #5b6663">Fr, 13. Nov. · 18:00–20:00 · Turnhalle</span>
+</div>
+<button type="button" aria-label="Schliessen" style="width: 44px; height: 44px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; border: 0; background: transparent; color: #1c2422"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<p class="lab">Geräte</p>
+<div class="sub"><span>SP<small>Sprung</small></span><span>BA<small>Barren</small></span><span>RE<small>Reck</small></span></div>
+</div>
+
+<div style="display: flex; flex-direction: column">
+<p class="lab" style="padding-bottom: 8px">Leitung</p>
+<div class="lr"><span style="display: flex; flex-direction: column"><span style="font-weight: 600">Marco</span><span style="font-size: 13px; line-height: 18px; color: #5b6663">Stammleiter</span></span></div>
+<div class="lr" style="border-bottom: 1px solid #d9d5cb"><span style="display: flex; flex-direction: column"><span style="font-weight: 700">Lea (du)</span><span style="font-size: 13px; line-height: 18px; color: #5b6663">Abgeben möglich bis Mi, 11. Nov., 18:00</span></span><button type="button" class="btn">Abgeben</button></div>
+</div>
+
+<a href="#abwesend" style="min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 600">Ich bin an diesem Tag abwesend</a>
+
+<div style="padding-top: 12px; border-top: 1px solid #d9d5cb; display: flex; flex-direction: column; gap: 8px">
+<p class="lab">Nur für Hauptleiter</p>
+<div style="display: flex; gap: 8px">
+<button type="button" class="btn" style="flex: 1 1 0">Leiter einteilen</button>
+<button type="button" class="btn" style="flex: 1 1 0">Termin bearbeiten</button>
+</div>
+</div>
+</section>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>

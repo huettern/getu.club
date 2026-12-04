@@ -1,0 +1,8 @@
+# Changes here need the maintainer's approval (ADR 0011).
+**/crypto/        @huettern
+**/auth*          @huettern
+**/migrations/    @huettern
+**/permissions*   @huettern
+/docs/legal/      @huettern
+/docs/security/   @huettern
+/.github/         @huettern

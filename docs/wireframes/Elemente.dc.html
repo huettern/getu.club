@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Elemente</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#1c2422}a:hover{color:#5b6663}
+.rail a{position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#5b6663;text-decoration:none}
+.rail a .lbl{display:none;position:absolute;left:56px;top:10px;padding:4px 10px;background:#1c2422;color:#ffffff;border-radius:4px;font-size:14px;line-height:20px;white-space:nowrap;z-index:2}
+.rail a:hover .lbl,.rail a:focus .lbl{display:block}
+.tab{min-height:44px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;text-decoration:none;color:#5b6663}
+.in{min-height:44px;box-sizing:border-box;padding:0 10px;border:1px solid #5b6663;border-radius:8px;font:inherit;font-size:14px;background:#fff;color:#1c2422}
+.lab{font-size:12px;line-height:16px;font-weight:600;color:#5b6663}
+.fchip{min-height:36px;box-sizing:border-box;padding:0 12px;border:1px solid #5b6663;border-radius:18px;font:inherit;font-size:14px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.fchip span{font-weight:400;font-size:12px}
+.btn{min-height:44px;box-sizing:border-box;padding:0 14px;border:1.5px solid #1c2422;border-radius:8px;background:#ffffff;color:#1c2422;font:inherit;font-size:14px;font-weight:600;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+.pri{background:#0f6466;border-color:#0f6466;color:#ffffff}
+.chip{display:inline-block;padding:1px 7px;border:1px solid #5b6663;border-radius:4px;font-size:12px;line-height:18px;font-weight:600;white-space:nowrap;color:#1c2422}
+.row{display:flex;align-items:stretch;border-bottom:1px solid #d9d5cb}
+.rowbtn{flex:1 1 auto;min-width:0;display:flex;gap:12px;align-items:center;padding:8px 12px 8px 4px;border:0;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.thumb{flex:0 0 112px;height:42px;border-radius:4px;background:#efece5;border:1px solid #d9d5cb;display:flex;align-items:center;justify-content:center;font-size:10px;line-height:12px;color:#5b6663}
+.ck{flex:0 0 44px;display:flex;align-items:center;justify-content:center}
+.ck input{width:18px;height:18px}
+.ttl{font-size:15px;line-height:20px;font-weight:600}
+.meta{display:flex;flex-wrap:wrap;gap:4px 6px;align-items:center;font-size:12px;line-height:16px;color:#5b6663}
+.exp{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:4px;background:#d9ecea;color:#1c2422;font-size:13px;line-height:18px}
+.h2{margin:0;font-size:22px;line-height:28px;font-weight:600}
+.hint{margin:0;font-size:14px;line-height:20px;color:#5b6663}
+.crit{margin:0;padding-left:20px;display:flex;flex-direction:column;gap:6px;font-size:15px;line-height:22px}
+.later{border:1.5px dashed #5b6663;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:6px}
+</style>
+</helmet>
+<div style="min-height: 1500px; box-sizing: border-box; display: flex; flex-wrap: wrap; background: #f6f4ef; color: #1c2422; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px">
+
+<nav class="rail" aria-label="Hauptnavigation" style="flex: 0 0 64px; box-sizing: border-box; padding: 12px 0; display: flex; flex-direction: column; align-items: center; gap: 4px; background: #ffffff; border-right: 1px solid #d9d5cb">
+<span style="height: 40px; display: flex; align-items: center; font-size: 14px; font-weight: 700">GeTu</span>
+<a href="Start-Desktop.dc.html" aria-label="Start"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-7 8 7v9H4z"></path></svg><span class="lbl">Start</span></a>
+<a href="Trainingsplan.dc.html" aria-label="Trainingsplan"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="5" width="16" height="15" rx="2"></rect><path d="M4 10h16M8 3v4M16 3v4"></path></svg><span class="lbl">Trainingsplan</span></a>
+<a href="Anwesenheit.dc.html" aria-label="Anwesenheit"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l4 4 10-10"></path></svg><span class="lbl">Anwesenheit</span></a>
+<a href="Elemente.dc.html" aria-label="Elemente" aria-current="page" style="background: #1c2422; color: #ffffff"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2"></circle><path d="M12 7v7M7 9l5 2 5-2M12 14l-4 6M12 14l4 6"></path></svg><span class="lbl">Elemente</span></a>
+<a href="Admin-Elemente.dc.html" aria-label="Admin" style="margin-top: 24px"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"></circle><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"></path></svg><span class="lbl">Admin</span></a>
+<a href="Feedback.dc.html" aria-label="Feedback senden" style="margin-top: auto"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v11H10l-5 4v-4H4z"></path><path d="M9 10h6"></path></svg><span class="lbl">Feedback senden</span></a>
+<a href="#konto" aria-label="Konto: Lea" style="margin-top: 4px; width: 40px; height: 40px; border-radius: 20px; border: 1.5px solid #5b6663; color: #1c2422; font-size: 14px; font-weight: 600">N</a>
+</nav>
+
+<main style="flex: 999 1 560px; min-width: 0; box-sizing: border-box; padding: 24px 32px 48px; display: flex; flex-direction: column; gap: 16px">
+
+<div style="display: flex; flex-direction: column; gap: 12px">
+<h1 style="margin: 0; font-size: 32px; line-height: 36px; font-weight: 700">Elemente</h1>
+<div style="display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid #d9d5cb; font-size: 14px; line-height: 20px">
+<a class="tab" href="Elemente.dc.html" aria-current="page" style="color: #1c2422; font-weight: 700; border-bottom: 3px solid #1c2422">Katalog</a>
+<a class="tab" href="Uebung.dc.html">Übungen und Listen</a>
+</div>
+</div>
+
+<div style="display: flex; flex-direction: column; gap: 8px">
+<label for="esuche" style="position: absolute; width: 1px; height: 1px; overflow: hidden">Elemente suchen</label>
+<div style="position: relative; max-width: 760px">
+<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5b6663" stroke-width="2" stroke-linecap="round" style="position: absolute; left: 14px; top: 14px"><circle cx="11" cy="11" r="6.5"></circle><path d="M16 16l4.5 4.5"></path></svg>
+<input id="esuche" class="in" type="search" value="{{q}}" onChange="{{onQ}}" placeholder="Suchen: z. B. «rolle rw», «salto vw geh», «sw6 kippe», «#222»" autocomplete="off" style="width: 100%; min-height: 48px; padding-left: 44px; font-size: 16px; border-width: 1.5px; border-color: #1c2422">
+</div>
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 24px">
+<sc-if value="{{hasExp}}" hint-placeholder-val="{{ true }}">
+<span class="hint" style="font-size: 13px">Gesucht nach:</span>
+<sc-for list="{{exps}}" as="x" hint-placeholder-count="2"><span class="exp"><span style="color: #5b6663">{{x.from}}</span> → <strong>{{x.to}}</strong></span></sc-for>
+</sc-if>
+<sc-if value="{{noExp}}" hint-placeholder-val="{{ false }}"><span class="hint" style="font-size: 13px">Abkürzungen gehen auch: rw, vw, sw, vl, rl, geh, geb, gegr, gestr, hst, dr, nsp, ½ = 1/2 = halb. Gross/klein und Umlaute sind egal.</span></sc-if>
+</div>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px 24px; padding-bottom: 16px; border-bottom: 1px solid #d9d5cb">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span class="lab" id="lgeraet">Gerät</span>
+<div role="group" aria-labelledby="lgeraet" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{apps}}" as="a" hint-placeholder-count="7"><button type="button" class="fchip" aria-pressed="{{a.pressed}}" onClick="{{a.pick}}" title="{{a.name}}" style="background: {{a.bg}}; color: {{a.fg}}; border-color: {{a.bd}}">{{a.code}} <span>{{a.n}}</span></button></sc-for>
+</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span class="lab" id="lsw">Schwierigkeit</span>
+<div role="group" aria-labelledby="lsw" style="display: flex; flex-wrap: wrap; gap: 6px">
+<sc-for list="{{sws}}" as="s" hint-placeholder-count="5"><button type="button" class="fchip" aria-pressed="{{s.pressed}}" onClick="{{s.pick}}" style="background: {{s.bg}}; color: {{s.fg}}; border-color: {{s.bd}}">{{s.label}}</button></sc-for>
+</div>
+</div>
+<sc-if value="{{hasApp}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 4px; flex: 0 1 300px; min-width: 200px">
+<label class="lab" for="egruppe">Elementgruppe ({{appName}})</label>
+<select id="egruppe" class="in" value="{{group}}" onChange="{{onGroup}}">
+<option value="">Alle Gruppen</option>
+<sc-for list="{{groups}}" as="g" hint-placeholder-count="6"><option value="{{g.v}}">{{g.v}}</option></sc-for>
+</select>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 4px; flex: 0 1 150px">
+<label class="lab" for="estufe">Stufe</label>
+<select id="estufe" class="in" value="{{level}}" onChange="{{onLevel}}">
+<option value="">Alle</option>
+<option value="B">B</option><option value="K1-P">K1-P</option><option value="K1-W">K1-W</option><option value="K2-P">K2-P</option><option value="K2-W">K2-W</option><option value="K3-P">K3-P</option><option value="K3-W">K3-W</option><option value="K4-P">K4-P</option><option value="K4-W">K4-W</option><option value="L">L</option>
+</select>
+</div>
+<button type="button" class="btn" onClick="{{reset}}" style="border-color: #5b6663; font-weight: 500">Filter zurücksetzen</button>
+</div>
+
+<div style="display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start">
+
+<section aria-label="Treffer" style="flex: 1 1 520px; min-width: 0; display: flex; flex-direction: column; background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; overflow: hidden">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 16px; border-bottom: 1px solid #d9d5cb">
+<span style="font-size: 14px; line-height: 20px"><strong>{{count}}</strong> Elemente</span>
+<label style="display: flex; align-items: center; gap: 8px; font-size: 14px">Sortieren <select class="in" style="min-height: 36px"><option>Beste Treffer</option><option>Gerät, Schwierigkeit</option><option>Titel A–Z</option></select></label>
+</div>
+
+<sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 16px; background: #d9ecea; border-bottom: 1px solid #d9d5cb">
+<strong style="font-size: 14px">{{selCount}} ausgewählt</strong>
+<select class="in" aria-label="Ziel" style="min-height: 36px; flex: 1 1 200px"><option>Übung: Boden K4 – Luca</option><option>Liste: Tu 1 – aktuell im Training</option><option>Liste: Tu 1 – nächste Stufe</option><option>Neue Liste …</option></select>
+<button type="button" class="btn pri" style="min-height: 36px" onClick="{{addSel}}">Hinzufügen</button>
+<button type="button" class="btn" style="min-height: 36px; border-color: #5b6663; font-weight: 500" onClick="{{clearSel}}">Auswahl aufheben</button>
+</div>
+</sc-if>
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}">
+<div role="status" style="padding: 8px 16px; border-bottom: 1px solid #d9d5cb; font-size: 14px; color: #2b7348; font-weight: 600">✓ {{toast}}</div>
+</sc-if>
+
+<sc-for list="{{results}}" as="r" hint-placeholder-count="8">
+<div class="row" style="background: {{r.bg}}">
+<label class="ck"><input type="checkbox" checked="{{r.checked}}" onChange="{{r.toggle}}" aria-label="{{r.ckLabel}}"></label>
+<button type="button" class="rowbtn" onClick="{{r.open}}" aria-current="{{r.cur}}">
+<span class="thumb" aria-hidden="true">Piktogramm</span>
+<span style="flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 4px">
+<span class="ttl">{{r.title}}</span>
+<span class="meta"><span class="chip">{{r.code}}</span><sc-if value="{{r.hasSw}}" hint-placeholder-val="{{ true }}"><span class="chip">{{r.sw}}</span></sc-if><sc-for list="{{r.levels}}" as="l" hint-placeholder-count="1"><span class="chip" style="border-color: #d9d5cb; font-weight: 500">{{l}}</span></sc-for><span>{{r.group}}</span></span>
+</span>
+</button>
+</div>
+</sc-for>
+
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+<div style="padding: 32px 16px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start">
+<strong>Kein Element gefunden.</strong>
+<p class="hint">Weniger Wörter versuchen oder Filter zurücksetzen. Gesucht wird im Titel und in der Elementgruppe.</p>
+<button type="button" class="btn" onClick="{{reset}}">Alles zurücksetzen</button>
+</div>
+</sc-if>
+<p class="hint" style="padding: 10px 16px; font-size: 12px; line-height: 16px">Muster mit {{total}} echten Elementen aus dem Katalog. Die App lädt alle 888 einmal (≈ 60 KB) und sucht auf dem Gerät, ohne Wartezeit.</p>
+</section>
+
+<aside aria-label="Element" style="flex: 1 1 420px; min-width: 0; max-width: 560px; box-sizing: border-box; background: #ffffff; border: 1px solid #d9d5cb; border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 16px">
+<sc-if value="{{hasOpen}}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; flex-direction: column; gap: 16px">
+<div style="aspect-ratio: 8 / 3; border-radius: 8px; background: #efece5; border: 1px solid #d9d5cb; display: flex; align-items: center; justify-content: center; color: #5b6663; font-size: 14px">Piktogramm (Bewegungsablauf)</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 class="h2">{{o.title}}</h2>
+<div class="meta" style="font-size: 14px; line-height: 20px"><span class="chip" style="font-size: 13px">{{o.code}} · {{o.appName}}</span><sc-if value="{{o.hasSw}}" hint-placeholder-val="{{ true }}"><span class="chip" style="font-size: 13px">{{o.sw}}</span></sc-if><sc-for list="{{o.levels}}" as="l" hint-placeholder-count="1"><span class="chip" style="font-size: 13px; border-color: #d9d5cb; font-weight: 500">{{l}}</span></sc-for></div>
+<p class="hint">{{o.group}} · STV-Nr. {{o.id}}</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h3 style="margin: 0; font-size: 17px; line-height: 24px">Ausführungskriterien</h3>
+<sc-if value="{{o.hasCrit}}" hint-placeholder-val="{{ true }}"><ul class="crit"><sc-for list="{{o.crit}}" as="c" hint-placeholder-count="3"><li>{{c}}</li></sc-for></ul></sc-if>
+<sc-if value="{{o.noCrit}}" hint-placeholder-val="{{ false }}"><p class="hint">Im STV-Katalog stehen für dieses Element keine Kriterien.</p></sc-if>
+</div>
+<div style="display: flex; flex-wrap: wrap; gap: 8px">
+<button type="button" class="btn pri" onClick="{{addOpen}}">Zu Übung oder Liste …</button>
+<a class="btn" href="Element.dc.html">Ganze Seite öffnen</a>
+<button type="button" class="btn" style="border-color: #5b6663; font-weight: 500" aria-label="Drucken">Drucken</button>
+</div>
+<div class="later" style="border-style: solid; border-color: #d9d5cb">
+<span class="lab">HINWEISE DER LEITER:INNEN</span>
+<span style="font-size: 14px; line-height: 20px">Hinweise in einfachem Markdown stehen auf der ganzen Seite des Elements. Später kommen Vorübungen, Fotos und «Wird gelernt von» dazu.</span>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{noOpen}}" hint-placeholder-val="{{ false }}"><p class="hint">Element in der Liste antippen, um es hier zu sehen.</p></sc-if>
+</aside>
+
+</div>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1280,"height":1500}}'>
+const RAW = [
+[125,"Rolle rückwärts auf schiefer Ebene","Bo",null,["K1-W"],"",["Harmonische Rollbewegung","Füsse nah hinter die Hände","Blick Richtung Knie, runder Rücken"]],
+[123,"Rolle rückwärts","Bo",null,["B","K1-W","K2-P","K3-W","K4-W"],"Rollen",["Harmonische Rollbewegung","Füsse nah hinter die Hände","Blick Richtung Knie, runder Rücken","Ab K3: Arme gestreckt"]],
+[135,"Rolle rückwärts mit gestreckten Beinen","Bo",null,["K1-W","K2-P","K3-W","K4-W"],"",["Harmonische Rollbewegung","Füsse nah hinter die Hände","Blick Richtung Knie, runder Rücken"]],
+[144,"Rolle vorwärts ohne Aufstützen der Hände","Bo",null,["B"],"Rollen",[]],
+[54,"Durchschwimmen","Bo","SW6",[],"Sitzarten",["Ausgangsposition im Grätschsitz, Beinwinkel nicht mehr wie 120° geöffnet","Oberkörper auf den Boden absenken","Hüfte bleibt am Boden"]],
+[160,"Salto vorwärts gehockt","Bo","SW6",[],"Salti vorwärts",["Aktives Einrollen des Oberkörpers über die Schultern, mit gleichzeitigem Anfersen","Öffnung: Aktives Strecken des Körpers über eine Kerze in C+/I, Armhaltung frei","Landungsvorbereitung zum Stand über I"]],
+[32,"Aus Winkelstütz: Heben des gebückten Körpers mit gestreckten Armen und gebückten Beinen zum Handstand --","Bo","SW7",[],"Kraftelemente",[]],
+[115,"Rad mit ¼ Drehung","Bo",null,["K2-W","K3-P"],"",["Ausgangsposition gerade","Beinwinkel beim Rad mind. 90°","Rad durch die Handstandposition (Vertikale)","Endposition in Richtung Ausgangsposition"]],
+[190,"Sprung rückwärts und Bauchrolle rückwärts","Bo","SW6",[],"Überschläge vorwärts / Überschläge rückwärts",[]],
+[503,"Hang, Zugstemme zum Stütz vorlings","Re","SW6",[],"Stützen / Kehren / Flanken / Wenden / Grätschen / Hocken / Bücken",[]],
+[417,"Aufbücken zur Stange aus Riesenfelge rückwärts / aus Handstand","Re","SW7",[],"Stützen / Kehren / Flanken / Wenden / Grätschen / Hocken / Bücken",["Frühester Beginn der Schliessung des Hüftwinkels nach der Horizontalen","C+ Position während der ganzen Bewegung"]],
+[474,"Fallkippe","Re","SW6",[],"Kippen",["Aus Sturzhangposition deutliches Strecken des Körpers im Aufschwung zur Kerzenposition","Die Arme sind während der Kippbewegung gestreckt","An eine Kippe folgt immer ein weiterführendes Element"]],
+[482,"Felge vorwärts","Re","SW6",[],"Felgen",["Aus dem Stütz vl. den Körper nach vorne oben ins C- schieben","Schnelles Einrollen des Oberkörpers (C+)","Ausstossen zum Rückschwung im I / C-"]],
+[591,"Vorschweben gegrätscht mit ½ Drehung zum Vorschweben gebückt","Re","SW6",[],"Schwünge / Unterschwünge",["Am Ende des Vorschwungs / -schweben erfolgt eine ½ Dr","Die Beine sind bis am Ende der Drehung gegrätscht"]],
+[550,"Stand auf der Stange: Salto rückwärts zum Niedersprung (gebückt)","Re","SW7",[],"Salti",[]],
+[735,"Schwebekippe zum Grätschsitz","Ba","SW5",["K4-W"],"Kippen",["Füsse passieren zuerst die Senkrechte","Am Ende des Vorschweben ist der Schulterwinkel offen","Die Arme sind während der Kippbewegung gestreckt"]],
+[657,"Doppelsalto rückwärts gebückt zum Aussenquerstand","Ba","SW7",[],"Salti",[]],
+[752,"Untere Flugrolle zum Vorschwung im Oberarmhang","Ba","SW7",[],"Felgen",["Aus Rückschwung zur Sturzhangposition","Öffnung zur I-Pose mind. auf Holmenhöhe"]],
+[765,"Winkelstütz --","Ba","SW5",["K3-W","K4-W"],"Stützarten / Sitzarten / Waagen",["Beine parallel zu den Holmen.","Aktives Stützen in einem I bis leichtem C+","Schultern vertikal über den Händen"]],
+[729,"Salto vorwärts gestreckt zum Rückschwung im Oberarmhang","Ba","SW7",[],"Salti",[]],
+[694,"Kreiskehre rückwärts zum Niedersprung","Ba","SW6",[],"Kehren / Flanken",[]],
+[887,"Sprung zum Stütz vorlings am hohen Holm","SSB","SW4",[],"Stützen / Hocken / Grätschen / Bücken / Flanken / Kehren / Wenden / Sprünge",["Aus Stand: Sprung zum Stütz vl.","Arme im Stütz gestr.","Kopf aus den Schultern gehoben"]],
+[850,"Standwaage vorlings","SSB","SW4",[],"Waagen",["Heben und Senken über Arabesque","Fuss mind. Schulterhöhe in C- Pose","Haltezeit mind. 2 Sekunden"]],
+[772,"Bögli rückwärts an niederen Holm zum Stütz vorlings","SSB","SW6",[],"Überschläge",["Hochhalte: Bein mind. 90°","C- Pose bis zum Aufsetzen der Hände","Führt über den Spreizhandstand"]],
+[321,"Vorschaukeln und Doppelsalto rückwärts gehockt zum Niedersprung","Ri","SW7",[],"Salti rückwärts",["Am Ende des Vorschaukelns C+ Pose, lösen der Hände","Beim Loslassen bleibt der Schulterwinkel offen"]],
+[327,"Vorschaukeln und Salto rückwärts gebückt zum Niedersprung","Ri","SW6",["K4-W"],"Salti rückwärts",["Am Ende des Vorschaukelns C+ Pose, lösen der Hände","Beim Loslassen bleibt der Schulterwinkel offen","aktives Öffnen des Körpers nach oben"]],
+[317,"Vorschaukeln Rolle rückwärts gebückt zum Rückschaukeln im Sturzhang (Doppelrugeli gebückt)","Ri","SW7",[],"Felgen / Felgaufschwünge",["Aktives Kurbet gegen vorne oben","Kontrolliertes Abbremsen der Rotation und senken zum Sturzhang"]],
+[247,"Rückschaukeln und Salto vorwärts gebückt zum Niedersprung","Ri","SW7",[],"Salti vorwärts",[]],
+[290,"Vorschaukeln ½ Drehung und heben des gebückten Körpers mit gestreckten Armen zum Sturzhang gegrätscht","Ri","SW7",[],"Heben zum Sturzhang / Senken zum Sturzhang",[]],
+[386,"Spreizsalto vorwärts","Sp","SW7",[],"Salti vorwärts",["Kurbet vom C+ in’s C- mit einem aktiven Fersenschlag nach oben","Spreizwinkel mind. 120° in der Vertikalen","Landungsvorbereitung über I"]],
+[379,"Salto vorwärts gestreckt","Sp","SW6",[],"Salti vorwärts",["Kurbet vom C+ in’s C- mit einem aktiven Fersenschlag nach oben","Verlängern des Körpers nach oben zum I","Armhaltung frei"]],
+[400,"Überschlag Salto vorwärts gehockt","Sp","SW7",[],"Überschläge",[]],
+[365,"Salto rückwärts gehockt","Sp","SW6",[],"Salti rückwärts / Salti seitwärts",[]]
+];
+const CODE = {Bo:"BO",Re:"RE",Ba:"BA",SSB:"SSB",Ri:"RI",Sp:"SP"};
+const NAME = {Bo:"Boden",Re:"Reck",Ba:"Barren",SSB:"Schulstufenbarren",Ri:"Schaukelringe",Sp:"Sprung"};
+const GROUPS = {
+Bo:["Rollen","Sprungarten","Überschläge vorwärts / Überschläge rückwärts","Kraftelemente","Standarten / Handstand","Salti vorwärts","Überschläge seitwärts / Salti seitwärts","Sitzarten","Salti rückwärts","Waagen","Kreisen","Kippen"],
+Re:["Stützen / Kehren / Flanken / Wenden / Grätschen / Hocken / Bücken","Felgen","Umschwünge","Schwünge / Unterschwünge","Salti","Durchschübe","Kippen","Stemmen"],
+Ba:["Kippen","Salti","Standarten / Drehungen","Rollen","Felgen","Grätschen","Kehren / Flanken","Stützarten / Sitzarten / Waagen","Wenden","Stemmen","Kraftelemente zum Oberarmstand / Kraftelemente zum Handstand","Überschläge"],
+SSB:["Stützen / Hocken / Grätschen / Bücken / Flanken / Kehren / Wenden / Sprünge","Felgen / Umschwünge / Unterschwünge","Standarten / Hangarten","Rollen","Waagen","Überschläge","Sitzarten","Stützarten","Schwingen","Kippen / Stemmen","Salti"],
+Ri:["Abschwünge aus dem Sturzhang / Abschwünge aus dem Stütz","Heben zum Sturzhang / Senken zum Sturzhang","Felgen / Felgaufschwünge","Überschläge vorwärts / Überschläge rückwärts","Salti rückwärts","Salti vorwärts","Schaukeln im Hang mit Drehungen um die Längsachse","Kippen vorwärts / Kippen rückwärts","Stemmen vorwärts / Stemmen rückwärts"],
+Sp:["Salti vorwärts mit Drehungen um die Längsachse","Überschläge","Salti vorwärts","Grundsprünge","Salti rückwärts / Salti seitwärts","Rollen"]
+};
+const ABBR = {rw:"rückwärts",vw:"vorwärts",sw:"seitwärts",vl:"vorlings",rl:"rücklings",geh:"gehockt",geb:"gebückt",gegr:"gegrätscht",ggr:"gegrätscht",gestr:"gestreckt",gest:"gestreckt",hst:"handstand",hs:"handstand",dr:"drehung",nsp:"niedersprung",ns:"niedersprung",halb:"½",oah:"oberarmhang",uschw:"unterschwung",fa:"felgaufschwung"};
+function fold(s){return (" "+s+" ").toLowerCase().replace(/ä|ae/g,"a").replace(/ö|oe/g,"o").replace(/ü|ue/g,"u").replace(/ß/g,"ss").replace(/½/g," 1/2 ").replace(/¼/g," 1/4 ").replace(/¾/g," 3/4 ").replace(/[,.:;()]/g," ").replace(/\s+/g," ");}
+const DATA = RAW.map(function(r){return {id:r[0],title:r[1],app:r[2],sw:r[3],levels:r[4],group:r[5],crit:r[6],ft:fold(r[1]),fg:fold(r[5])};});
+
+class Component extends DCLogic {
+constructor(p){super(p);this.state={q:"",app:"",sw:{},group:"",level:"",sel:{},open:123,toast:""};}
+parse(q){
+var toks=fold(q).trim().split(" ").filter(Boolean),terms=[],exps=[],ids=[],sws=[];
+toks.forEach(function(t){
+if(/^#?\d{2,4}$/.test(t)){ids.push(t.replace("#",""));return;}
+if(/^sw[4-7]$/.test(t)){sws.push(t.toUpperCase());exps.push({from:t,to:"Schwierigkeit "+t.toUpperCase()});return;}
+if(ABBR[t]){exps.push({from:t,to:ABBR[t]});terms.push(fold(ABBR[t]).trim());return;}
+terms.push(t);
+});
+return {terms:terms,exps:exps,ids:ids,sws:sws};
+}
+score(e,p){
+var s=0;
+for(var i=0;i<p.ids.length;i++){if(String(e.id).indexOf(p.ids[i])!==0)return -1;s+=5;}
+for(var j=0;j<p.sws.length;j++){if(e.sw!==p.sws[j])return -1;}
+for(var k=0;k<p.terms.length;k++){var t=p.terms[k];
+if(e.ft.indexOf(" "+t)>=0)s+=3;else if(t.length>=3&&e.ft.indexOf(t)>=0)s+=1.5;else if(e.fg.indexOf(t)>=0)s+=0.5;else return -1;}
+if(p.terms.length&&e.ft.indexOf(" "+p.terms[0])===0)s+=2;
+return s-e.title.length/400;
+}
+renderVals(){
+var st=this.state,self=this,p=this.parse(st.q);
+var swOn=Object.keys(st.sw).filter(function(k){return st.sw[k];});
+var base=[];
+DATA.forEach(function(e){var sc=self.score(e,p);if(sc<0)return;
+if(swOn.length){var key=e.sw||"none";if(swOn.indexOf(key)<0)return;}
+if(st.level&&e.levels.indexOf(st.level)<0)return;
+base.push({e:e,s:sc});});
+var counts={};base.forEach(function(b){counts[b.e.app]=(counts[b.e.app]||0)+1;});
+var res=base.filter(function(b){return(!st.app||b.e.app===st.app)&&(!st.group||b.e.group===st.group);});
+if(st.q.trim())res.sort(function(a,b){return b.s-a.s;});
+var on=function(v){return v?{bg:"#1c2422",fg:"#ffffff",bd:"#1c2422"}:{bg:"#ffffff",fg:"#1c2422",bd:"#5b6663"};};
+var apps=[{k:"",code:"Alle",name:"Alle Geräte",n:base.length}].concat(["Bo","Re","Ba","SSB","Ri","Sp"].map(function(k){return{k:k,code:CODE[k],name:NAME[k],n:counts[k]||0};})).map(function(a){var c=on(st.app===a.k);return Object.assign(a,c,{pressed:st.app===a.k?"true":"false",pick:function(){self.setState({app:a.k,group:""});}});});
+var sws=["SW4","SW5","SW6","SW7","none"].map(function(k){var c=on(!!st.sw[k]);return Object.assign({label:k==="none"?"Ohne SW (K, B)":k,pressed:st.sw[k]?"true":"false",pick:function(){var n=Object.assign({},st.sw);n[k]=!n[k];self.setState({sw:n});}},c);});
+var selCount=Object.keys(st.sel).filter(function(k){return st.sel[k];}).length;
+var results=res.map(function(b){var e=b.e;var cur=st.open===e.id;return{title:e.title,code:CODE[e.app],sw:e.sw,hasSw:!!e.sw,levels:e.levels,group:e.group,checked:!!st.sel[e.id],ckLabel:"Auswählen: "+e.title,bg:cur?"#d9ecea":(st.sel[e.id]?"#f6f4ef":"#ffffff"),cur:cur?"true":"false",
+toggle:function(){var n=Object.assign({},st.sel);n[e.id]=!n[e.id];self.setState({sel:n,toast:""});},
+open:function(){self.setState({open:e.id});}};});
+var oe=DATA.filter(function(e){return e.id===st.open;})[0];
+var o=oe?{id:oe.id,title:oe.title,code:CODE[oe.app],appName:NAME[oe.app],sw:oe.sw,hasSw:!!oe.sw,levels:oe.levels,group:oe.group||"Ohne Gruppe",crit:oe.crit,hasCrit:oe.crit.length>0,noCrit:oe.crit.length===0}:{};
+return{q:st.q,onQ:function(ev){self.setState({q:ev.target.value});},
+exps:p.exps,hasExp:p.exps.length>0,noExp:p.exps.length===0,
+apps:apps,sws:sws,hasApp:!!st.app,appName:NAME[st.app]||"",group:st.group,
+groups:(GROUPS[st.app]||[]).map(function(g){return{v:g};}),
+onGroup:function(ev){self.setState({group:ev.target.value});},
+level:st.level,onLevel:function(ev){self.setState({level:ev.target.value});},
+reset:function(){self.setState({q:"",app:"",sw:{},group:"",level:""});},
+count:results.length,total:DATA.length,results:results,empty:results.length===0,
+hasSel:selCount>0,selCount:selCount,
+addSel:function(){self.setState({sel:{},toast:selCount+" Elemente hinzugefügt: Übung «Boden K4 – Luca»"});},
+clearSel:function(){self.setState({sel:{}});},
+hasToast:!!st.toast,toast:st.toast,
+o:o,hasOpen:!!oe,noOpen:!oe,
+addOpen:function(){self.setState({toast:"Hinzugefügt: Übung «Boden K4 – Luca»"});}};
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,56 @@
+import { useEffect, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { api, Me, Preferences } from './api'
+import { errText } from './act'
+import { Segmented } from './Segmented'
+import { opts, Select } from './Select'
+
+const HOURS = Array.from({ length: 24 }, (_, h) => [String(h), `${String(h).padStart(2, '0')}:00`] as const)
+const EVERY = [['1', 'Täglich'], ['2', 'Alle 2 Tage'], ['7', 'Wöchentlich']] as const
+
+export function Notifications() {
+  const me = useOutletContext<Me>()
+  const q = useQuery({ queryKey: ['preferences'], queryFn: api.preferences, staleTime: Infinity, gcTime: 0 })
+  return (
+    <div className="att">
+      <h1>Benachrichtigungen</h1>
+      {q.isLoading && <p className="muted" role="status">Lädt …</p>}
+      {q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
+      {q.data && <Form first={q.data} manager={me.roles.includes('head_coach') || me.roles.includes('club_admin')} />}
+    </div>
+  )
+}
+
+function Form({ first, manager }: { first: Preferences; manager: boolean }) {
+  const [p, setP] = useState(first)
+  const [saved, setSaved] = useState(false)
+  const save = useMutation({ mutationFn: api.setPreferences, onSuccess: () => setSaved(true) })
+  useEffect(() => {
+    if (!saved) return
+    const t = setTimeout(() => setSaved(false), 2500)
+    return () => clearTimeout(t)
+  }, [saved])
+  // every change saves at once, like the admin pages
+  const set = (n: Partial<Preferences>) => { const next = { ...p, ...n }; setSaved(false); setP(next); save.mutate(next) }
+  return (
+    <div className="card">
+      <div className="nseg"><Segmented label="Wenn eine Gruppe keine Leitung hat" value={p.notifyOpenSlots ? '1' : '0'} options={opts([['1', 'Ein'], ['0', 'Aus']])} onChange={(v) => set({ notifyOpenSlots: v === '1' })} /></div>
+      {p.notifyOpenSlots && <Select label="Uhrzeit am Tag des Trainings" value={String(p.notifyOpenHour)} options={opts(HOURS)} onChange={(v) => set({ notifyOpenHour: Number(v) })} />}
+      {manager && (
+        <>
+        <div className="nseg"><Segmented label="Erinnerung an offene Anwesenheiten" value={p.notifyAttendance ? '1' : '0'} options={opts([['1', 'Ein'], ['0', 'Aus']])} onChange={(v) => set({ notifyAttendance: v === '1' })} /></div>
+        {p.notifyAttendance && (
+          <>
+            <Select label="Uhrzeit" value={String(p.notifyHour)} options={opts(HOURS)} onChange={(v) => set({ notifyHour: Number(v) })} />
+            <Segmented label="Häufigkeit" value={String(p.notifyEvery)} options={opts(EVERY)} onChange={(v) => set({ notifyEvery: Number(v) as Preferences['notifyEvery'] })} />
+          </>
+        )}
+        </>
+      )}
+      <p className="muted">Die Benachrichtigungen kommen in der Android-App. Hier im Browser stellst du sie nur ein; die Einstellung gilt für beide.</p>
+      {save.isError && <p role="alert" className="error">{errText(save.error)}</p>}
+      {saved && !save.isError && <small role="status" className="saved">Gespeichert {'\u2713'}</small>}
+    </div>
+  )
+}

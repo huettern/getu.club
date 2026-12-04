@@ -1,0 +1,77 @@
+package ch.getu.app
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
+import androidx.compose.material3.Typography
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.foundation.shape.RoundedCornerShape
+
+// Every value mirrors apps/web/src/tokens.css (the GeTu design system). Change tokens.css first, then here. No other colours.
+object Tok {
+    val surface = Color(0xFFF6F4EF)
+    val surfaceRaised = Color(0xFFFFFFFF)
+    val line = Color(0xFFD9D5CB)
+    val ink = Color(0xFF1C2422)
+    val inkMuted = Color(0xFF5B6663)
+    val petrol = Color(0xFF0F6466)
+    val petrolSoft = Color(0xFFD9ECEA)
+    val petrolLine = Color(0xFF1B7A7C) // brand/README.md: decorative rings on petrol, never text
+    val amber = Color(0xFFA8500A)
+    val present = Color(0xFF2B7348)
+    val absent = Color(0xFFB3261E)
+    val slate = Color(0xFF3D4A5C)
+    val slateSoft = Color(0xFFE3E7EC)
+    val plum = Color(0xFF7A3B69)
+    val plumSoft = Color(0xFFF1E1EC)
+    val addSoft = Color(0xFFE3F1E7)
+    val absentSoft = Color(0xFFFBE9E7)
+
+    val space1 = 4.dp
+    val space2 = 8.dp
+    val space4 = 16.dp
+    val space6 = 24.dp
+    val radiusSm = 4.dp
+    val radiusMd = 8.dp
+    val radiusLg = 16.dp
+}
+
+// display 32/36 700 · title 22/28 600 · heading 17/24 600 · body 16/24 400 · label 14/20 500 · caption 12/16 500
+private fun style(size: Int, line: Int, weight: Int) =
+    TextStyle(fontFamily = FontFamily.SansSerif, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight))
+
+private val typography = Typography(
+    displayLarge = style(32, 36, 700),
+    headlineMedium = style(22, 28, 600),
+    titleMedium = style(17, 24, 600),
+    bodyLarge = style(16, 24, 400),
+    bodyMedium = style(16, 24, 400),
+    labelLarge = style(14, 20, 500),
+    labelMedium = style(14, 20, 500),
+    labelSmall = style(12, 16, 500),
+)
+
+private val colors = lightColorScheme(
+    primary = Tok.petrol, onPrimary = Color.White,
+    primaryContainer = Tok.petrolSoft, onPrimaryContainer = Tok.ink,
+    secondaryContainer = Tok.ink, onSecondaryContainer = Color.White,
+    background = Tok.surface, onBackground = Tok.ink,
+    surface = Tok.surface, onSurface = Tok.ink, onSurfaceVariant = Tok.inkMuted,
+    surfaceContainerLow = Tok.surfaceRaised, surfaceContainer = Tok.surfaceRaised, surfaceContainerHigh = Tok.surfaceRaised, surfaceContainerHighest = Tok.surfaceRaised,
+    outline = Tok.inkMuted, outlineVariant = Tok.line,
+    error = Tok.absent, onError = Color.White,
+)
+
+@Composable
+fun GetuTheme(content: @Composable () -> Unit) = MaterialTheme(
+    colorScheme = colors,
+    typography = typography,
+    shapes = Shapes(small = RoundedCornerShape(Tok.radiusSm), medium = RoundedCornerShape(Tok.radiusMd), large = RoundedCornerShape(Tok.radiusLg)),
+    content = content,
+)

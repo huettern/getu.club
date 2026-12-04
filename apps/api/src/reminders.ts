@@ -1,0 +1,147 @@
+import type { FastifyInstance } from "fastify";
+import { gaps } from "./attendance.js";
+import { auth } from "./auth.js";
+import { withClub, type Db, type Q } from "./db.js";
+import type { PushMessage, PushTransport } from "./fcm.js";
+
+let transport: PushTransport | null = null;
+/** Test seam, like `setTransport` in mail.ts. Without a transport the worker sends nothing. */
+export const setPushTransport = (t: PushTransport | null) => { transport = t; };
+
+const DEFAULTS = { notify_attendance: false, notify_hour: 20, notify_every: 1, notify_open_slots: true, notify_open_hour: 7 };
+const row = (r: typeof DEFAULTS) => ({ notifyAttendance: r.notify_attendance, notifyHour: r.notify_hour, notifyEvery: r.notify_every, notifyOpenSlots: r.notify_open_slots, notifyOpenHour: r.notify_open_hour });
+const COLS = "notify_attendance, notify_hour, notify_every, notify_open_slots, notify_open_hour";
+
+export function reminderRoutes(api: FastifyInstance, db: Db) {
+  const head = { preValidation: auth(db, "head_coach") };
+  const coach = { preValidation: auth(db, "coach") };
+
+  api.get("/me/tasks", head, async (req) => {
+    const attendance = await gaps(db, new Date(), req.user!.id);
+    return { count: attendance.length, attendance };
+  });
+
+  api.get("/me/preferences", coach, async (req) => {
+    const r = (await db.query(`SELECT ${COLS} FROM person_pref WHERE person_id = $1`, [req.user!.id])).rows[0];
+    return row(r ?? DEFAULTS);
+  });
+
+  api.put("/me/preferences", {
+    ...coach,
+    schema: { body: { type: "object", additionalProperties: false, required: ["notifyAttendance", "notifyHour", "notifyEvery"], properties: {
+      notifyAttendance: { type: "boolean" }, notifyHour: { type: "integer", minimum: 0, maximum: 23 }, notifyEvery: { type: "integer", enum: [1, 2, 7] },
+      notifyOpenSlots: { type: "boolean" }, notifyOpenHour: { type: "integer", minimum: 0, maximum: 23 },
+    } } },
+  }, async (req) => {
+    const b = req.body as { notifyAttendance: boolean; notifyHour: number; notifyEvery: number; notifyOpenSlots?: boolean; notifyOpenHour?: number };
+    const r = (await db.query(
+      `INSERT INTO person_pref (person_id, notify_attendance, notify_hour, notify_every, notify_open_slots, notify_open_hour) VALUES ($1, $2, $3, $4, coalesce($5, true), coalesce($6, 7))
+       ON CONFLICT (club_id, person_id) DO UPDATE SET notify_attendance = EXCLUDED.notify_attendance, notify_hour = EXCLUDED.notify_hour, notify_every = EXCLUDED.notify_every, notify_open_slots = coalesce($5, person_pref.notify_open_slots), notify_open_hour = coalesce($6, person_pref.notify_open_hour)
+       RETURNING ${COLS}`,
+      [req.user!.id, b.notifyAttendance, b.notifyHour, b.notifyEvery, b.notifyOpenSlots ?? null, b.notifyOpenHour ?? null],
+    )).rows[0];
+    return row(r);
+  });
+
+  api.post("/me/devices", {
+    ...coach,
+    schema: { body: { type: "object", additionalProperties: false, required: ["token", "platform"], properties: { token: { type: "string", minLength: 1, maxLength: 4096 }, platform: { type: "string", enum: ["android", "ios"] } } } },
+  }, async (req, reply) => {
+    const b = req.body as { token: string; platform: string };
+    // one phone, one person: a token another person left behind (logout without network) moves to the caller
+    await db.query("DELETE FROM push_device WHERE token = $1 AND person_id <> $2", [b.token, req.user!.id]);
+    await db.query("INSERT INTO push_device (person_id, token, platform) VALUES ($1, $2, $3) ON CONFLICT (club_id, token) DO UPDATE SET updated_at = now()", [req.user!.id, b.token, b.platform]);
+    reply.code(204).send();
+  });
+
+  api.delete("/me/devices/:token", { ...coach, schema: { params: { type: "object", properties: { token: { type: "string" } } } } }, async (req, reply) => {
+    await db.query("DELETE FROM push_device WHERE token = $1 AND person_id = $2", [(req.params as { token: string }).token, req.user!.id]);
+    reply.code(204).send();
+  });
+}
+
+const plural = (n: number) => (n === 1 ? "1 Anwesenheit offen" : `${n} Anwesenheiten offen`);
+
+/** One notification per due head coach: setting on, local hour reached, cadence elapsed since the last send, at least one open gap, at least one device.
+ * `push_sent` marks the day only after a send succeeded, so a failing FCM is retried next minute and a success never repeats. Tokens FCM calls unregistered are deleted. */
+export async function processReminders(db: Db, now = new Date(), log: (e: unknown) => void = console.error) {
+  if (!transport) return;
+  for (const c of (await db.query("SELECT id FROM club WHERE status = 'active'")).rows) {
+    await withClub(db, c.id, async (q) => {
+      await attendanceReminders(q, c.id, now, log);
+      await openSlotNotices(q, c.id, now, log);
+    });
+  }
+}
+
+/** One notification per due head coach: setting on, local hour reached, cadence elapsed since the last send, at least one open gap, at least one device.
+ * `push_sent` marks the day only after a send succeeded, so a failing FCM is retried next minute and a success never repeats. */
+async function attendanceReminders(q: Q, clubId: string, now: Date, log: (e: unknown) => void) {
+  const due = (await q.query(
+    `WITH z AS (SELECT ($1::timestamptz AT TIME ZONE 'Europe/Zurich') AS t)
+     SELECT f.person_id AS id FROM person_pref f JOIN person p ON p.id = f.person_id, z
+     WHERE f.notify_attendance AND p.roles && ARRAY['head_coach', 'club_admin'] AND extract(hour FROM z.t) >= f.notify_hour
+       AND NOT EXISTS (SELECT 1 FROM push_sent s WHERE s.person_id = f.person_id AND s.sent_on > z.t::date - f.notify_every::int)
+       AND EXISTS (SELECT 1 FROM push_device d WHERE d.person_id = f.person_id)`,
+    [now.toISOString()],
+  )).rows;
+  if (!due.length) return;
+  const open = await gaps(q, now);
+  if (!open.length) return;
+  for (const p of due) {
+    const sent = await pushTo(q, p.id, { title: "Anwesenheit", body: plural(open.length), data: { kind: "attendance_gap", date: open[0].date, clubId } }, log);
+    if (sent) await q.query("INSERT INTO push_sent (person_id, sent_on) VALUES ($1, ($2::timestamptz AT TIME ZONE 'Europe/Zurich')::date) ON CONFLICT DO NOTHING", [p.id, now.toISOString()]);
+  }
+}
+
+/** Sends to one person's devices; true when at least one went out. Tokens FCM calls unregistered are deleted. */
+async function pushTo(q: Q, personId: string, m: Omit<PushMessage, "token">, log: (e: unknown) => void) {
+  let sent = false;
+  for (const d of (await q.query("SELECT id, token, platform FROM push_device WHERE person_id = $1", [personId])).rows) {
+    try {
+      const r = await transport!({ ...m, token: d.token, platform: d.platform });
+      if (r === "unregistered") await q.query("DELETE FROM push_device WHERE id = $1", [d.id]);
+      else if (r === "ok") sent = true;
+    } catch (e) {
+      log(e);
+    }
+  }
+  return sent;
+}
+
+/** Morning notice to every coach with the setting on (default on): once per day from their hour, when today still has a group without a coach they could take.
+ * Counts only planned, not yet ended sessions that neither overlap one of their own slots nor fall on a day they are absent. `open_sent_on` marks the day after a send succeeded. */
+async function openSlotNotices(q: Q, clubId: string, now: Date, log: (e: unknown) => void) {
+  const due = (await q.query(
+    `WITH z AS (SELECT ($1::timestamptz AT TIME ZONE 'Europe/Zurich') AS t)
+     SELECT p.id FROM person p LEFT JOIN person_pref f ON f.person_id = p.id, z
+     WHERE p.roles && ARRAY['coach', 'head_coach', 'club_admin'] AND COALESCE(f.notify_open_slots, true)
+       AND extract(hour FROM z.t) >= COALESCE(f.notify_open_hour, 7) AND f.open_sent_on IS DISTINCT FROM z.t::date
+       AND EXISTS (SELECT 1 FROM push_device d WHERE d.person_id = p.id)`,
+    [now.toISOString()],
+  )).rows;
+  for (const p of due) {
+    const n = (await q.query(
+      `WITH z AS (SELECT ($1::timestamptz AT TIME ZONE 'Europe/Zurich') AS t)
+       SELECT count(*)::int AS n FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id JOIN training_group g ON g.id = gs.group_id, z
+       WHERE s.person_id IS NULL AND x.status = 'planned' AND gs.status = 'planned' AND NOT g.archived AND x.date = z.t::date AND x.end_time > z.t::time
+         AND NOT EXISTS (SELECT 1 FROM absence a WHERE a.person_id = $2 AND a.date = x.date AND a.kind <> 'P')
+         AND NOT EXISTS (SELECT 1 FROM coach_slot h JOIN group_session hg ON hg.id = h.group_session_id JOIN session y ON y.id = hg.session_id WHERE h.person_id = $2 AND y.date = x.date AND y.start_time < x.end_time AND y.end_time > x.start_time)`,
+      [now.toISOString(), p.id],
+    )).rows[0].n as number;
+    if (!n) continue;
+    const body = n === 1 ? "Heute hat 1 Gruppe keine Leitung" : `Heute haben ${n} Gruppen keine Leitung`;
+    if (await pushTo(q, p.id, { title: "Leitung gesucht", body, data: { kind: "open_slots", clubId } }, log))
+      await q.query("INSERT INTO person_pref (person_id, open_sent_on) VALUES ($1, ($2::timestamptz AT TIME ZONE 'Europe/Zurich')::date) ON CONFLICT (club_id, person_id) DO UPDATE SET open_sent_on = EXCLUDED.open_sent_on", [p.id, now.toISOString()]);
+  }
+}
+
+/** A minute timer, like the backup timer. shortcut: one API instance, so one worker; two would both send. */
+export function startReminderWorker(db: Db, log: (e: unknown) => void = console.error) {
+  let busy = false;
+  setInterval(async () => {
+    if (busy) return;
+    busy = true;
+    try { await processReminders(db, new Date(), log); } catch (e) { log(e); } finally { busy = false; }
+  }, 60_000).unref();
+}

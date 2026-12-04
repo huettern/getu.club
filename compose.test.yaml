@@ -1,0 +1,19 @@
+# Throwaway PostgreSQL for automated tests. Data lives in memory and is gone
+# when the container stops. Never point tests at any other database.
+#   docker compose -f compose.test.yaml up -d --wait && pnpm test
+name: getu-test
+services:
+  db-test:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: getu_test
+      POSTGRES_PASSWORD: getu_test
+      POSTGRES_DB: getu_test
+    healthcheck: # `up --wait` returns only once Postgres accepts connections, not when the container starts
+      test: ["CMD-SHELL", "pg_isready -U getu_test -d getu_test"]
+      interval: 1s
+      retries: 30
+    tmpfs:
+      - /var/lib/postgresql/data
+    ports:
+      - "127.0.0.1:54329:5432"

@@ -1,0 +1,28 @@
+{
+  "name": "getu",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "scripts": {
+    "stack:dev": "docker compose --env-file .env.dev -f compose.yaml -f compose.dev.yaml up --build",
+    "stack:dev:reset": "docker compose --env-file .env.dev -f compose.yaml -f compose.dev.yaml down -v",
+    "stack:test-db": "docker compose -f compose.test.yaml up -d --wait",
+    "feedback-key": "pnpm --filter @getu/api exec tsx src/feedback-key-cli.ts",
+    "club:delete": "pnpm --filter @getu/api exec tsx src/club-cli.ts delete",
+    "dev:api": "pnpm --filter @getu/api dev",
+    "dev:web": "pnpm --filter @getu/web dev",
+    "android:build": "cd apps/android && ./gradlew assembleDebug",
+    "android:bundle": "cd apps/android && ./gradlew bundleRelease && echo AAB: $PWD/app/build/outputs/bundle/release/app-release.aab",
+    "android:release": "cd apps/android && ./gradlew publishReleaseBundle",
+    "android:test": "cd apps/android && ./gradlew testDebugUnitTest",
+    "android:screens": "cd apps/android && ./gradlew testDebugUnitTest --tests 'ch.getu.app.screens.*' -Proborazzi.test.record=true",
+    "ios:gen": "bash apps/ios/gen.sh",
+    "ios:build": "pnpm ios:gen && xcodebuild -skipPackagePluginValidation -skipMacroValidation -project apps/ios/GeTu.xcodeproj -scheme GeTu -configuration Debug -destination 'generic/platform=iOS Simulator' build",
+    "ios:test": "pnpm ios:gen && xcodebuild test -skipPackagePluginValidation -skipMacroValidation -project apps/ios/GeTu.xcodeproj -scheme GeTu -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:GeTuTests",
+    "ios:screens": "pnpm ios:gen && TEST_RUNNER_GETU_RECORD=1 xcodebuild test -skipPackagePluginValidation -skipMacroValidation -project apps/ios/GeTu.xcodeproj -scheme GeTu -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:GeTuTests",
+    "ios:smoke": "pnpm ios:gen && TEST_RUNNER_GETU_SMOKE=1 xcodebuild test -skipPackagePluginValidation -skipMacroValidation -project apps/ios/GeTu.xcodeproj -scheme GeTu -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:GeTuUITests",
+    "ios:smoke:write": "pnpm ios:gen && TEST_RUNNER_GETU_WRITE=1 xcodebuild test -skipPackagePluginValidation -skipMacroValidation -project apps/ios/GeTu.xcodeproj -scheme GeTu -destination 'platform=iOS Simulator,name=iPhone 17' -only-testing:GeTuUITests/WriteSmokeTests",
+    "test": "pnpm -r test",
+    "build": "pnpm -r build",
+    "prepare": "git config core.hooksPath .githooks || true"
+  }
+}

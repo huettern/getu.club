@@ -1,0 +1,70 @@
+<!--
+Note for us (English): Draft by Claude, not legal advice. Shown at registration and on every invite acceptance, before the first login; explicit tick required; version and time stored per account (ADR 0008). Under the revised Swiss FADP (nDSG) most processing here does not need consent; this text is mainly the information duty (Art. 19 nDSG) plus the user's acceptance of the platform rules. The lawyer should confirm: (1) whether "Vereinbarung" or "Datenschutzhinweis mit Bestätigung" is the right form, (2) the age from which a person can accept alone (capacity of judgement, no fixed age in Swiss law; plan assumes 16), (3) whether GDPR applies for members living in the EU. Placeholders in [brackets].
+-->
+
+# Datenschutzvereinbarung für dein Konto bei getu.club
+
+Version [1.0] · gültig ab [Datum]
+
+Du erstellst ein persönliches Konto auf getu.club. Diese Vereinbarung erklärt, welche Daten über dich bearbeitet werden, wer sie sehen kann und welche Rechte du hast. Ohne deine Zustimmung können wir kein Konto für dich anlegen.
+
+## 1. Wer ist verantwortlich?
+
+getu.club ist eine Plattform, auf der Sportvereine ihre Trainings, Leitungen, Anwesenheiten und J+S-Kurse verwalten. Zwei Stellen tragen Verantwortung:
+
+- **Für dein Konto** (Login-E-Mail, Anmeldung, Geräte für Mitteilungen) ist der Betreiber der Plattform verantwortlich: [Name, Adresse, E-Mail], nachfolgend «Plattform».
+- **Für die Vereinsdaten** (deine Rolle im Verein, Trainings, Einsätze, Anwesenheiten, J+S-Angaben) ist **dein Verein** verantwortlich. Die Plattform bearbeitet diese Daten nur im Auftrag des Vereins (Auftragsbearbeitungsvertrag). Fragen dazu richtest du zuerst an deinen Verein.
+
+## 2. Welche Daten über dich bearbeitet werden
+
+| Daten | Wozu | Wer sieht sie im Klartext |
+|---|---|---|
+| E-Mail-Adresse, Zeitpunkt der Anmeldungen, IP-Adresse (14 Tage in Protokollen) | Login, Sicherheit, Missbrauchsschutz | Plattform |
+| Vereinszugehörigkeit und Rolle (z. B. Leitung, Hauptleitung, Admin) | Zugriffsrechte | Plattform und dein Verein |
+| Dein Name, Kontaktangaben, Geburtsjahr | Vereinsorganisation | **nur Mitglieder deines Vereins** mit passender Rolle (verschlüsselt, siehe Ziffer 4) |
+| Wann du welche Leitung übernimmst, Abwesenheiten (Art, Datum) | Trainingsplanung | Plattform als Zeitpunkt und Kennnummer, dein Verein vollständig |
+| J+S-Personennummer, J+S-Anerkennung, Entschädigung | J+S-Abrechnung, NDS-Export | nur J+S-Coach und Admins deines Vereins (verschlüsselt) |
+| Gerätekennung für Mitteilungen (Push-Token) | Erinnerungen aufs Handy | Plattform, Apple oder Google (ohne Inhalt) |
+| Rückmeldungen, die du freiwillig sendest, auf Wunsch mit Bildschirmfoto | Fehler beheben | Plattform-Team (verschlüsselt an das Support-Team) |
+
+Wir speichern **keine** AHV-Nummern, Gesundheitsdaten, Fotos von Teilnehmenden, Zahlungsdaten und **keine** Daten zu Werbezwecken. Es gibt kein Tracking und keine Analyse-Dienste Dritter.
+
+## 3. Wo die Daten liegen
+
+Die Plattform läuft auf Servern in der Schweiz. E-Mails versendet der Dienst Brevo (Sendinblue SAS, Frankreich, Server in der EU); die E-Mails enthalten ausser deiner Adresse und deinem Vornamen keine Personendaten. Für Mitteilungen auf das Handy nutzen wir Apple (APNs) und Google (Firebase Cloud Messaging); diese erhalten nur eine Gerätekennung und keinen Inhalt mit Namen. Die Liste aller Unterauftragnehmer findest du unter [URL].
+
+## 4. Verschlüsselung und ihre Grenzen
+
+Namen, Kontaktangaben, Anwesenheiten, J+S-Angaben und alle Texte deines Vereins werden **auf deinem Gerät verschlüsselt**, bevor sie die Plattform erreichen. Die Schlüssel haben nur Mitglieder deines Vereins. Der Betreiber der Plattform kann diese Daten nicht lesen, ausser ein Vereins-Admin erlaubt es für eine begrenzte Zeit (Support-Zugriff); jeder solche Zugriff wird im Verein protokolliert.
+
+Nicht verschlüsselt sind: deine E-Mail-Adresse, deine Vereinszugehörigkeit und Rolle, Zeitpunkte deiner Anmeldungen und der Ablauf der Trainings (Daten, Zeiten, welche Kennnummer welche Leitung übernimmt). Weil deine Kennnummer mit deinem Konto verbunden ist, kann die Plattform sehen, **wann du welche Leitung übernimmst oder abwesend bist**, aber nicht, wie die Gruppe oder die Turnenden heissen. Die vollständige Liste steht unter [URL/transparenz].
+
+Die Web-App wird von der Plattform ausgeliefert. Wir veröffentlichen jede Version mit Prüfsumme, damit unabhängig geprüft werden kann, dass sie dem öffentlichen Quellcode entspricht.
+
+**Wichtig:** Vergisst du dein Passwort, kannst du es zurücksetzen, aber die verschlüsselten Daten siehst du erst wieder mit deinem **Wiederherstellungsblatt** oder wenn dir ein Admin deines Vereins den Zugang neu freigibt. Bewahre das Wiederherstellungsblatt sicher auf.
+
+## 5. Wie lange
+
+- Dein Konto bleibt, bis du es schliesst. Konten, die 24 Monate nicht genutzt werden, erinnern wir per E-Mail und schliessen sie nach weiteren 3 Monaten.
+- Vereinsdaten bewahrt dein Verein so lange auf, wie es für J+S und den Verein nötig ist, und löscht sie danach.
+- Sicherungskopien werden nach spätestens 12 Monaten überschrieben; sie enthalten die Vereinsdaten nur verschlüsselt.
+
+## 6. Deine Rechte
+
+Du kannst jederzeit Auskunft verlangen, falsche Daten berichtigen lassen, eine Kopie deiner Daten in einem gängigen Format erhalten und dein Konto schliessen. Vieles davon geht direkt in deinem Profil. Für Vereinsdaten wende dich an deinen Verein; die Plattform hilft dem Verein dabei. Du kannst dich beim Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten (EDÖB) beschweren.
+
+## 7. Jugendliche
+
+Bist du jünger als [16] Jahre, brauchst du für ein eigenes Konto das Einverständnis deiner Eltern oder einer anderen erziehungsberechtigten Person. [Hinweis: Konten für Teilnehmende sind in der ersten Version nicht vorgesehen.]
+
+## 8. Änderungen
+
+Ändert sich diese Vereinbarung, zeigen wir dir die neue Version beim nächsten Login. Du kannst sie annehmen oder dein Konto schliessen. Die Version, der du zugestimmt hast, kannst du jederzeit in deinem Profil lesen.
+
+## 9. Kontakt
+
+[Name, Adresse, E-Mail für Datenschutzfragen]
+
+---
+
+☐ Ich habe diese Datenschutzvereinbarung (Version [1.0]) gelesen und bin einverstanden.

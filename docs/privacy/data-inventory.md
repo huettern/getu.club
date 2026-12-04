@@ -1,0 +1,80 @@
+# Data inventory: every stored field today, its class and its fate
+
+Date: 2026-12-03 · Source: getu migrations `001`–`030` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
+
+## Platform (global, no club_id)
+
+| Table.column | Content | Class | Fate |
+|---|---|---|---|
+| account.email | login e-mail | meta | keep |
+| account.username | legacy login | meta | drop (ADR 0008) |
+| account.password_hash | scrypt | meta | replace by Argon2id verifier of `auth_key` |
+| account.email_verified_at, last_login_at, login_locked, platform_admin, last_club_id, created_at | login state | meta | keep |
+| login_session.* | hashed token, account, club, expiry | meta | keep |
+| invite.* | hashed token, purpose, e-mail, expiry | meta | keep; add invite MAC fields (crypto spec §6.3) |
+| login_attempt.login | tried login string (may be any text) | meta | keep 1 day, as today |
+| club.slug, name, status, features, created_at | club identity | meta | keep; `name` stays plaintext (needed for login and club list) — say so in the processing agreement |
+| club.logo, logo_type | club logo | meta | keep (public-facing) |
+| platform_setting.* | login rules, backup state, privacy URL | meta | keep |
+| platform_audit.text, actor | platform actions | meta | keep; must not contain member names (ADR 0012) |
+| feedback_api_key.* | script keys | meta | keep |
+| app_environment, schema_migration | technical | — | keep |
+| *(new)* privacy_acceptance | version, time, channel per account | meta | new |
+| *(new)* account_key, account_unlock | public keys, wrapped secrets | keys | new |
+
+## Club tables (row-level security)
+
+| Table.column | Content | Class | Fate |
+|---|---|---|---|
+| person.name | full name **(M)** for participants | personal | seal |
+| person.roles | roles | meta | keep (needed for authorisation) |
+| person.section | Tu/Ti (gender section) **(M)** | personal | drop from core (ADR 0001) |
+| person.account_id | link to login | meta | keep |
+| person.gymnast_group_id, gymnast_archived | group membership | structure | becomes `participation` |
+| person.js_number | J+S person number **(M)** | js | seal + blind index |
+| person.coach_function | Leiter/Hilfsleiter | js | seal (pay-relevant) |
+| training.name, group.name, group.level, hall.name, calendar_entry.label | club words | club_words | seal |
+| training.color, pos, archived | display | structure | keep |
+| training_time, session, group_session (times, dates, weekdays, status, edited, disciplines) | schedule | structure | keep |
+| hall.resources | apparatus counts | structure | keep |
+| group.rotation, per_session, coaches_needed | plan settings | structure | keep (GeTu packet settings) |
+| regular_coach, coach_slot (person_id, origin, until_time) | who coaches when | structure | keep (linkable to coach e-mail, see threat model §7) |
+| absence (person_id, date, kind) | coach availability | structure | keep (same caveat) |
+| attendance_day.kind, duration_min, saved_by/at | day type | structure | kind moves to activity; keep |
+| attendance_group (date, group, recorded_by/at, empty) | recorded or not | structure | keep (server needs it for reminders) |
+| attendance (date, person_id, group_id) | **who was present (M)** | personal | replace by one sealed list of member ids per group activity |
+| attendance_leader (date, group, person, function) | who led | personal / js | seal per group activity (pay and NDS need it client-side) |
+| attendance_driver (date, person) | who drove | personal | seal |
+| attendance_log.text, detail | change log with names | personal | structured ids only (ADR 0012) |
+| audit_log.actor, text, detail | change log with names | personal | structured ids only (ADR 0012) |
+| setting.* (club) | season start, pay rates, texts | js (pay rates) / structure | seal pay rates; keep the rest |
+| js_course.name, nds_number | J+S course | js | seal |
+| js_course.date_from, date_to, archived; js_course_group | period, groups | structure | keep |
+| element* (title, criteria, pictogram png) | STV catalogue copy | club_words (licensed content) | keep per club in plaintext (see note) |
+| element_hint.body | coach hints | club_words | seal |
+| element_list.name, element_list_item.note | lists, notes | club_words | seal |
+| element_list_assignee.person_id/group_id | who practises a list **(M)** | personal | seal |
+| element_import.summary, file_sha256 | import record | structure | keep |
+| element_abbreviation | search abbreviations | club_words | keep plaintext (generic terms) |
+| mail_outbox.to_addr, subject, bodies | outgoing mail | meta / personal | bodies minimised and deleted after 7 days (ADR 0012) |
+| feedback.text, page_title, client, screenshot | user feedback | personal | sealed to support key, opt-in screenshot (ADR 0012) |
+| push_device.token, platform | device push token | meta | keep; add device public key |
+| person_pref.* | notification settings | structure | keep |
+| push_sent.* | send log | structure | keep 90 days |
+
+**Note on the catalogue.** The STV element titles and pictograms are copyrighted by the STV and are not personal data. Keeping them in plaintext lets the server serve pictograms with caching. They stay per club, imported by the club (decision 12).
+
+## New data the product adds (v2)
+
+| Field | Class |
+|---|---|
+| member birth year or date **(M)** (for age band and J+S) | personal |
+| member contact (e-mail, phone, parent contact) **(M)** | personal |
+| js_recognition (sport, level, valid_to) | js |
+| offer (sport, age band) and its name | structure / club_words |
+| roster log, grant log | meta (signed, hash-chained) |
+| wrapped club keys | keys |
+
+## Not stored, by rule
+
+AHV numbers, health data, photos of participants, payment card data, location tracking, analytics identifiers.

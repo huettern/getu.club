@@ -1,0 +1,268 @@
+package ch.getu.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import ch.getu.api.apis.BoardApi
+import ch.getu.api.models.BoardEntry
+import ch.getu.api.models.Day
+import ch.getu.api.models.Feature
+import ch.getu.app.logic.isOn
+import ch.getu.api.models.DisciplineCode
+import ch.getu.api.models.Me
+import ch.getu.api.models.Role as ApiRole
+import ch.getu.api.models.TasksAttendanceInner
+import ch.getu.app.logic.addDays
+import ch.getu.app.logic.Phase
+import ch.getu.app.logic.canUndo
+import ch.getu.app.logic.coachParts
+import ch.getu.app.logic.startGroupLabel
+import ch.getu.app.logic.slotGroups
+import ch.getu.app.logic.untilWarning
+import ch.getu.app.logic.groupByDate
+import ch.getu.app.logic.groupGaps
+import ch.getu.app.logic.nextLabel
+import ch.getu.app.logic.phaseOf
+import ch.getu.app.logic.formatDay
+import ch.getu.app.logic.myUpcoming
+import ch.getu.app.logic.nextTrainingDay
+import ch.getu.app.logic.today
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withStyle
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+/** Plan of the next 14 days, open slots of the next 60 (the web Start's two queries). */
+class StartViewModel : ViewModel() {
+    private val api = GetuApp.api
+
+    data class State(val days: List<Day>? = null, val open: List<BoardEntry>? = null, val gaps: List<TasksAttendanceInner> = emptyList(), val names: Map<DisciplineCode, String> = emptyMap(), val error: Boolean = false, val refreshing: Boolean = false)
+
+    val state = MutableStateFlow(State())
+    /** Head coaches of a club with Anwesenheit also load their open attendances (set by the screen before it loads). */
+    var withTasks = false
+
+    suspend fun reload() {
+        state.update { it.copy(refreshing = true) }
+        val now = LocalDate.parse(today())
+        try {
+            val days = api.call { api.schedule.getPlan(now, now.plusDays(14)) }
+            // The board and the discipline names only decorate; their failure must not hide the plan.
+            val open = try { api.call { api.board.listBoard(BoardApi.StateListBoard.open, now, now.plusDays(60)) } } catch (e: ApiError) { null }
+            val names = try { api.call { api.schedule.listDisciplines() }.associate { it.code to it.name } } catch (e: ApiError) { state.value.names }
+            // Like the board, the tasks only decorate.
+            val gaps = if (withTasks) try { api.call { api.attendance.getMyTasks() }.attendance } catch (e: ApiError) { emptyList() } else emptyList()
+            state.update { State(days, open, gaps, names) }
+        } catch (e: ApiError) {
+            state.update { it.copy(error = true, refreshing = false) }
+        }
+    }
+}
+
+@Composable
+fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (String) -> Unit, vm: StartViewModel = viewModel()) {
+    val st by vm.state.collectAsStateWithLifecycle()
+    val features = me.club?.features.orEmpty()
+    val plan = isOn(features, Feature.trainingsplan)
+    val attendance = isOn(features, Feature.attendance)
+    val manager = me.roles.any { it == ApiRole.head_coach || it == ApiRole.club_admin }
+    vm.withTasks = attendance && manager
+    LaunchedEffect(plan) { if (plan) vm.reload() }
+    var allTasks by rememberSaveable { mutableStateOf(false) }
+    var allGroups by rememberSaveable { mutableStateOf(false) }
+    var view by rememberSaveable { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val now = today()
+    val days = st.days.orEmpty()
+    val upcoming = myUpcoming(days, now, me.id)
+    val next = upcoming.firstOrNull()
+    val nday = nextTrainingDay(days, now)
+    val open = st.open.orEmpty()
+    val nMine = st.gaps.count { it.mine == true }
+    val mine = (view.ifEmpty { if (nMine > 0) "mine" else "all" }) == "mine"
+    val shown = groupGaps(st.gaps, mine).flatMap { it.second }
+    val phase = next?.let { (day, s) -> phaseOf(day.date.toString(), s.startTime, s.endTime, now, LocalTime.now(ZoneId.of("Europe/Zurich")).toString().take(5)) } ?: Phase.Upcoming
+    val longDate = LocalDate.now(ZoneId.of("Europe/Zurich")).format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN))
+
+    PullToRefreshBox(st.refreshing, { if (plan) scope.launch { vm.reload() } }, Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Tok.space4), Arrangement.spacedBy(Tok.space4)) {
+            me.club?.let { ClubMark(it) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Hoi ${me.name.substringBefore(' ')}", style = MaterialTheme.typography.displayLarge)
+                    Muted(longDate)
+                }
+                Box(Modifier.size(48.dp).background(Tok.petrolSoft, CircleShape).clickable(role = Role.Button, onClickLabel = "Mehr öffnen") { onMore() }.semantics { contentDescription = "Mehr, ${me.name}" }, Alignment.Center) {
+                    Text(me.name.take(1), style = MaterialTheme.typography.headlineMedium)
+                }
+            }
+            if (st.error) ErrorText("Der Plan konnte nicht geladen werden.")
+
+            if (st.gaps.isNotEmpty()) Column(Modifier.semantics { contentDescription = "Offene Anwesenheiten" }) {
+                Text("Offene Anwesenheiten", Modifier.padding(bottom = Tok.space2), color = Tok.amber, style = MaterialTheme.typography.titleMedium)
+                if (nMine > 0) GSegmented(listOf("Meine ($nMine)", "Alle (${st.gaps.size})"), if (mine) 0 else 1, { view = if (it == 0) "mine" else "all" }, Modifier.padding(bottom = Tok.space2))
+                groupByDate(if (allTasks) shown else shown.take(5)) { it.date.toString() }.forEach { (d, list) ->
+                    Text(formatDay(d), Modifier.padding(top = Tok.space2, bottom = Tok.space1), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge)
+                    GCard(Modifier.border(2.dp, Tok.amber, MaterialTheme.shapes.large)) {
+                        list.forEachIndexed { i, t ->
+                            if (i > 0) HorizontalDivider(color = Tok.line)
+                            Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { go("anwesend?date=${t.date}&group=${t.group.id}") }.semantics { contentDescription = "Anwesenheit ${formatDay(d)} · ${t.group.name}" }.heightIn(min = 72.dp).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.Center) {
+                                Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(t.group.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                                    if (t.mine == true) Text("Deine", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
+                                }
+                                Text("${t.training.name} · nicht erfasst", color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                            }
+                        }
+                    }
+                }
+                if (shown.size > 5) GTextButton(if (allTasks) "Weniger anzeigen" else "Alle anzeigen (${shown.size})", { allTasks = !allTasks })
+            }
+
+            // Plan, Leiterplanung and Anwesenheit belong to the club's features; with Trainingsplan off Start is only the greeting.
+            if (plan) {
+                GCard(Modifier.clickable(role = Role.Button) { go("plan") }) {
+                    Column(Modifier.padding(Tok.space4), Arrangement.spacedBy(Tok.space2)) {
+                        // The web Start says "Nächstes Training"; «Dein nächstes Training» is the Trainingsplan's phone card.
+                        Text(nextLabel(phase, next?.day?.date.toString() == now, attendance).uppercase(), color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
+                        if (next != null) {
+                            val (day, s, g) = next
+                            WithDisc(g) { Text("${formatDay(day.date.toString())} · ${startGroupLabel(g.group.name, g.group.level)}", style = MaterialTheme.typography.titleMedium) }
+                            Muted("${s.startTime}–${s.endTime} · ${s.hall.name} · ${coachNames(g, me.id)}")
+                            if (attendance && day.date.toString() <= now) GButton("Anwesenheit erfassen", { go("anwesend") }, primary = true)
+                        } else if (st.days != null) Text("Kein Training in den nächsten 14 Tagen", style = MaterialTheme.typography.titleMedium)
+                        if (nday != null && !allGroups) GButton("Alle Gruppen anzeigen", { allGroups = true })
+                    }
+                }
+            }
+
+            if (plan) {
+                if (nday != null && allGroups) Column {
+                    Text("Nächster Trainingstag · ${formatDay(nday.day.date.toString())}" + if (nday.day.date.toString() == now) " (heute)" else "", Modifier.padding(bottom = Tok.space2), style = MaterialTheme.typography.titleMedium)
+                    GCard {
+                        slotGroups(nday.rows) { "${it.session.startTime}–${it.session.endTime}" }.forEachIndexed { si, (time, rows) ->
+                            if (si > 0) HorizontalDivider(color = Tok.line)
+                            Text(time, Modifier.padding(start = Tok.space4, top = Tok.space2), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge)
+                            rows.forEach { (s, g) ->
+                                val own = g.slots.any { it.person?.id == me.id }
+                                Column(Modifier.fillMaxWidth().background(if (own) Tok.petrolSoft else Tok.surfaceRaised).clickable(role = Role.Button) { go("plan") }.heightIn(min = 72.dp).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.Center) {
+                                    val c = coachParts(g, me.id)
+                                    Text(startGroupLabel(g.group.name, g.group.level) + if (own) " (Du)" else "", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                                    if (g.disciplines.isEmpty()) Muted("kein Geräteplan") else Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2)) { g.disciplines.forEach { Apparatus(it.value) } }
+                                    if (c.names.isEmpty() && c.open == 0) Muted("Leitung: –")
+                                    else Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(buildAnnotatedString {
+                                            append("Leitung: " + c.names.joinToString(", ") + if (c.names.isNotEmpty() && c.open > 0) ", " else "")
+                                            if (c.open > 0) withStyle(SpanStyle(color = Tok.amber, fontWeight = FontWeight.SemiBold)) { append((if (c.open > 1) "${c.open}× " else "") + "Leitung offen") }
+                                        }, Modifier.weight(1f, fill = false), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge)
+                                        if (c.open > 0) GTextButton("Übernehmen", { go("leitung") })
+                                    }
+                                    g.slots.mapNotNull { untilWarning(it.until, s.endTime) }.distinct().forEach { Text(it, color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)) }
+                                }
+                            }
+                        }
+                    }
+                    GTextButton("Alle ${nday.rows.size} Gruppen im Plan", { go("plan") })
+                }
+
+                if (open.isNotEmpty()) Column {
+                    Text("Offene Leitungsplätze (${open.size})", Modifier.padding(bottom = Tok.space2), style = MaterialTheme.typography.titleMedium)
+                    GCard {
+                        open.take(3).forEachIndexed { i, e ->
+                            if (i > 0) HorizontalDivider(color = Tok.line)
+                            val date = formatDay(e.session.date.toString())
+                            val g = e.groupSession
+                            Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = Tok.space4, end = Tok.space2), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f).padding(vertical = Tok.space2)) {
+                                    Text("$date · ${startGroupLabel(g.group.name, g.group.level)}", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                                    Muted("${e.session.startTime}–${e.session.endTime} · ${e.session.training.name}")
+                                    if (e.myConflict != null) Text("Du leitest dann schon ${e.myConflict.group.name}", color = Tok.amber, style = MaterialTheme.typography.labelLarge)
+                                }
+                                GButton("Übernehmen", {
+                                    scope.launch {
+                                        act(snack, vm::reload, undo = if (canUndo(e.session.date.toString(), e.session.startTime)) { { GetuApp.api.call { GetuApp.api.board.releaseSlot(e.slot.id) } } } else null) {
+                                            GetuApp.api.call { GetuApp.api.board.claimSlot(e.slot.id) }
+                                            "Übernommen: $date · ${startGroupLabel(g.group.name, g.group.level)}"
+                                        }
+                                    }
+                                }, enabled = e.myConflict == null, modifier = Modifier.semantics { contentDescription = "Übernehmen, ${startGroupLabel(g.group.name, g.group.level)}, $date" }.width(132.dp))
+                            }
+                        }
+                    }
+                    GTextButton("Zur Leiterplanung", { go("leitung") })
+                }
+
+                if (upcoming.size > 1 && open.isNotEmpty()) Column {
+                    Text("Danach", Modifier.padding(bottom = Tok.space2), style = MaterialTheme.typography.titleMedium)
+                    GCard {
+                        upcoming.drop(1).take(3).forEachIndexed { i, (day, s, g) ->
+                            if (i > 0) HorizontalDivider(color = Tok.line)
+                            Column(Modifier.fillMaxWidth().padding(Tok.space4)) {
+                                WithDisc(g) { Text("${formatDay(day.date.toString())} · ${startGroupLabel(g.group.name, g.group.level)}", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) }
+                                Muted("${s.startTime}–${s.endTime} · ${s.hall.name} · ${coachNames(g, me.id)}")
+                            }
+                        }
+                    }
+                }
+
+                // No open slot to take: your own next Einsätze instead.
+                if (open.isEmpty() && upcoming.isNotEmpty()) Column {
+                    Text("Meine nächsten Einsätze", Modifier.padding(bottom = Tok.space2), style = MaterialTheme.typography.titleMedium)
+                    GCard {
+                        upcoming.take(3).forEachIndexed { i, (day, s, g) ->
+                            if (i > 0) HorizontalDivider(color = Tok.line)
+                            Column(Modifier.fillMaxWidth().padding(Tok.space4)) {
+                                WithDisc(g) { Text("${formatDay(day.date.toString())} · ${startGroupLabel(g.group.name, g.group.level)}", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) }
+                                Muted("${s.startTime}–${s.endTime} · ${s.hall.name} · ${coachNames(g, me.id)}")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,7 @@
+{
+  "Simulator Target Bundle": "club.getu.app.dev",
+  "aps": { "alert": { "title": "Anwesenheit", "body": "1 Anwesenheit offen" }, "sound": "default" },
+  "kind": "attendance_gap",
+  "date": "2026-11-20",
+  "clubId": "00000000-0000-0000-0000-000000000000"
+}
