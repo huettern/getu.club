@@ -1,0 +1,13 @@
+{
+  "id": "<id 0>",
+  "name": "Golden Kurs",
+  "ndsNumber": null,
+  "from": "2026-09-14",
+  "to": "2026-10-31",
+  "archived": false,
+  "groupIds": [
+    "<id 1>"
+  ],
+  "people": 8,
+  "missingNumbers": 8
+}

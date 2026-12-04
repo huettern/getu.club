@@ -1,0 +1,122 @@
+[
+  {
+    "id": "<id 0>",
+    "trainingId": "<id 1>",
+    "name": "Tu 1",
+    "level": "Rookies - K1",
+    "coachesNeeded": 1,
+    "rotation": [
+      "Bo",
+      "SR",
+      "Sp",
+      "Ba",
+      "Re"
+    ],
+    "perSession": 3,
+    "pos": 0,
+    "archived": false,
+    "gymnastCount": 9
+  },
+  {
+    "id": "<id 2>",
+    "trainingId": "<id 1>",
+    "name": "Tu 2",
+    "level": "K1 - K2",
+    "coachesNeeded": 1,
+    "rotation": [
+      "Re",
+      "Bo",
+      "SR",
+      "Sp",
+      "Ba"
+    ],
+    "perSession": 3,
+    "pos": 1,
+    "archived": false,
+    "gymnastCount": 6
+  },
+  {
+    "id": "<id 3>",
+    "trainingId": "<id 1>",
+    "name": "Tu 3",
+    "level": "K3 - K4",
+    "coachesNeeded": 1,
+    "rotation": [
+      "Ba",
+      "Re",
+      "Bo",
+      "SR",
+      "Sp"
+    ],
+    "perSession": 3,
+    "pos": 2,
+    "archived": false,
+    "gymnastCount": 6
+  },
+  {
+    "id": "<id 4>",
+    "trainingId": "<id 5>",
+    "name": "Tu/Ti",
+    "level": "K5+",
+    "coachesNeeded": 1,
+    "rotation": [
+      "Sp",
+      "Ba",
+      "Re",
+      "Bo",
+      "SR"
+    ],
+    "perSession": 3,
+    "pos": 0,
+    "archived": false,
+    "gymnastCount": 12
+  },
+  {
+    "id": "<id 6>",
+    "trainingId": "<id 7>",
+    "name": "Ti 1",
+    "level": "K1",
+    "coachesNeeded": 1,
+    "rotation": [],
+    "perSession": 0,
+    "pos": 0,
+    "archived": false,
+    "gymnastCount": 6
+  },
+  {
+    "id": "<id 8>",
+    "trainingId": "<id 9>",
+    "name": "Ti 2",
+    "level": "K2",
+    "coachesNeeded": 1,
+    "rotation": [],
+    "perSession": 0,
+    "pos": 0,
+    "archived": false,
+    "gymnastCount": 4
+  },
+  {
+    "id": "<id 10>",
+    "trainingId": "<id 9>",
+    "name": "Ti 3",
+    "level": "K3",
+    "coachesNeeded": 1,
+    "rotation": [],
+    "perSession": 0,
+    "pos": 1,
+    "archived": false,
+    "gymnastCount": 4
+  },
+  {
+    "id": "<id 11>",
+    "trainingId": "<id 9>",
+    "name": "Ti 4",
+    "level": "K4",
+    "coachesNeeded": 1,
+    "rotation": [],
+    "perSession": 0,
+    "pos": 2,
+    "archived": false,
+    "gymnastCount": 4
+  }
+]

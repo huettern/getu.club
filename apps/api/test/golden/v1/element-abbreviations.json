@@ -1,0 +1,78 @@
+[
+  {
+    "abbr": "dr",
+    "expansion": "drehung"
+  },
+  {
+    "abbr": "geb",
+    "expansion": "gebückt"
+  },
+  {
+    "abbr": "gegr",
+    "expansion": "gegrätscht"
+  },
+  {
+    "abbr": "geh",
+    "expansion": "gehockt"
+  },
+  {
+    "abbr": "gest",
+    "expansion": "gestreckt"
+  },
+  {
+    "abbr": "gestr",
+    "expansion": "gestreckt"
+  },
+  {
+    "abbr": "ggr",
+    "expansion": "gegrätscht"
+  },
+  {
+    "abbr": "halb",
+    "expansion": "½"
+  },
+  {
+    "abbr": "hs",
+    "expansion": "handstand"
+  },
+  {
+    "abbr": "hst",
+    "expansion": "handstand"
+  },
+  {
+    "abbr": "ns",
+    "expansion": "niedersprung"
+  },
+  {
+    "abbr": "nsp",
+    "expansion": "niedersprung"
+  },
+  {
+    "abbr": "oah",
+    "expansion": "oberarmhang"
+  },
+  {
+    "abbr": "rl",
+    "expansion": "rücklings"
+  },
+  {
+    "abbr": "rw",
+    "expansion": "rückwärts"
+  },
+  {
+    "abbr": "sw",
+    "expansion": "seitwärts"
+  },
+  {
+    "abbr": "uschw",
+    "expansion": "unterschwung"
+  },
+  {
+    "abbr": "vl",
+    "expansion": "vorlings"
+  },
+  {
+    "abbr": "vw",
+    "expansion": "vorwärts"
+  }
+]

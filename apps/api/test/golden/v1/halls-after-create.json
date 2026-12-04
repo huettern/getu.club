@@ -1,0 +1,28 @@
+[
+  {
+    "id": "<id 0>",
+    "name": "Golden Halle",
+    "resources": {
+      "Ba": 1,
+      "Bo": 1,
+      "Re": 1,
+      "SR": 1,
+      "Sp": 1,
+      "SSB": 1
+    },
+    "archived": false
+  },
+  {
+    "id": "<id 1>",
+    "name": "Turnhalle",
+    "resources": {
+      "Ba": 1,
+      "Bo": 1,
+      "Re": 1,
+      "SR": 1,
+      "Sp": 1,
+      "SSB": 0
+    },
+    "archived": false
+  }
+]

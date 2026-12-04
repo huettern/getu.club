@@ -1,0 +1,2840 @@
+[
+  {
+    "date": "2026-09-14",
+    "calendar": [],
+    "absences": [
+      {
+        "person": {
+          "id": "<id 0>",
+          "name": "Anna"
+        },
+        "kind": "A"
+      },
+      {
+        "person": {
+          "id": "<id 1>",
+          "name": "Reto"
+        },
+        "kind": "A"
+      }
+    ],
+    "sessions": [
+      {
+        "id": "<id 2>",
+        "date": "2026-09-14",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 4>",
+          "name": "Turner Jugend",
+          "color": "petrol"
+        },
+        "groups": [
+          {
+            "id": "<id 5>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 6>",
+              "name": "Tu 1",
+              "level": "Rookies - K1"
+            },
+            "slots": [
+              {
+                "id": "<id 7>",
+                "groupSessionId": "<id 5>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 8>",
+                  "name": "Marco"
+                }
+              },
+              {
+                "id": "<id 9>",
+                "groupSessionId": "<id 5>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 10>",
+                  "name": "Ueli"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 11>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 12>",
+              "name": "Tu 2",
+              "level": "K1 - K2"
+            },
+            "slots": [
+              {
+                "id": "<id 13>",
+                "groupSessionId": "<id 11>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 10>",
+                  "name": "Ueli"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 14>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 15>",
+              "name": "Tu 3",
+              "level": "K3 - K4"
+            },
+            "slots": [
+              {
+                "id": "<id 16>",
+                "groupSessionId": "<id 14>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 17>",
+                  "name": "Lea"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 18>",
+        "date": "2026-09-14",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 19>",
+          "name": "Aktive",
+          "color": "slate"
+        },
+        "groups": [
+          {
+            "id": "<id 20>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 21>",
+              "name": "Tu/Ti",
+              "level": "K5+"
+            },
+            "slots": [
+              {
+                "id": "<id 22>",
+                "groupSessionId": "<id 20>",
+                "origin": null,
+                "until": null,
+                "person": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 23>",
+        "date": "2026-09-14",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 24>",
+          "name": "Turnerinnen Jugend 2",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 25>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 26>",
+              "name": "Ti 2",
+              "level": "K2"
+            },
+            "slots": [
+              {
+                "id": "<id 27>",
+                "groupSessionId": "<id 25>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 28>",
+                  "name": "Doris"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 29>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 30>",
+              "name": "Ti 3",
+              "level": "K3"
+            },
+            "slots": [
+              {
+                "id": "<id 31>",
+                "groupSessionId": "<id 29>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 32>",
+                  "name": "Eva"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 33>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 34>",
+              "name": "Ti 4",
+              "level": "K4"
+            },
+            "slots": [
+              {
+                "id": "<id 35>",
+                "groupSessionId": "<id 33>",
+                "origin": null,
+                "until": null,
+                "person": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 36>",
+        "date": "2026-09-14",
+        "startTime": "21:00",
+        "endTime": "22:30",
+        "hall": {
+          "id": "<id 37>",
+          "name": "Golden Halle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 4>",
+          "name": "Turner Jugend",
+          "color": "petrol"
+        },
+        "groups": [
+          {
+            "id": "<id 38>",
+            "disciplines": [
+              "SSB",
+              "Ba"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 6>",
+              "name": "Tu 1",
+              "level": "Rookies - K1"
+            },
+            "slots": [
+              {
+                "id": "<id 39>",
+                "groupSessionId": "<id 38>",
+                "origin": null,
+                "until": null,
+                "person": null
+              }
+            ]
+          },
+          {
+            "id": "<id 40>",
+            "disciplines": [
+              "SSB",
+              "Re",
+              "Bo"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 12>",
+              "name": "Tu 2",
+              "level": "K1 - K2"
+            },
+            "slots": [
+              {
+                "id": "<id 41>",
+                "groupSessionId": "<id 40>",
+                "origin": null,
+                "until": null,
+                "person": null
+              }
+            ]
+          },
+          {
+            "id": "<id 42>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 15>",
+              "name": "Tu 3",
+              "level": "K3 - K4"
+            },
+            "slots": [
+              {
+                "id": "<id 43>",
+                "groupSessionId": "<id 42>",
+                "origin": null,
+                "until": null,
+                "person": null
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "clashes": [
+      {
+        "date": "2026-09-14",
+        "hall": {
+          "id": "<id 37>",
+          "name": "Golden Halle"
+        },
+        "discipline": "SSB",
+        "from": "21:00",
+        "to": "21:30",
+        "capacity": 1,
+        "groups": [
+          {
+            "training": "Turner Jugend",
+            "group": "Tu 1"
+          },
+          {
+            "training": "Turner Jugend",
+            "group": "Tu 2"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "date": "2026-09-18",
+    "calendar": [],
+    "absences": [
+      {
+        "person": {
+          "id": "<id 44>",
+          "name": "Urs"
+        },
+        "kind": "A"
+      }
+    ],
+    "sessions": [
+      {
+        "id": "<id 45>",
+        "date": "2026-09-18",
+        "startTime": "17:15",
+        "endTime": "18:45",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 46>",
+          "name": "Turnerinnen Jugend 1",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 47>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 48>",
+              "name": "Ti 1",
+              "level": "K1"
+            },
+            "slots": [
+              {
+                "id": "<id 49>",
+                "groupSessionId": "<id 47>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 50>",
+                  "name": "Petra"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 51>",
+        "date": "2026-09-18",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 4>",
+          "name": "Turner Jugend",
+          "color": "petrol"
+        },
+        "groups": [
+          {
+            "id": "<id 52>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 6>",
+              "name": "Tu 1",
+              "level": "Rookies - K1"
+            },
+            "slots": [
+              {
+                "id": "<id 53>",
+                "groupSessionId": "<id 52>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 54>",
+                  "name": "Timo"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 55>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 12>",
+              "name": "Tu 2",
+              "level": "K1 - K2"
+            },
+            "slots": [
+              {
+                "id": "<id 56>",
+                "groupSessionId": "<id 55>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 57>",
+                  "name": "Luca"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 58>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 15>",
+              "name": "Tu 3",
+              "level": "K3 - K4"
+            },
+            "slots": [
+              {
+                "id": "<id 59>",
+                "groupSessionId": "<id 58>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 8>",
+                  "name": "Marco"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 60>",
+        "date": "2026-09-18",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 19>",
+          "name": "Aktive",
+          "color": "slate"
+        },
+        "groups": [
+          {
+            "id": "<id 61>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 21>",
+              "name": "Tu/Ti",
+              "level": "K5+"
+            },
+            "slots": [
+              {
+                "id": "<id 62>",
+                "groupSessionId": "<id 61>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 10>",
+                  "name": "Ueli"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 63>",
+        "date": "2026-09-18",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 24>",
+          "name": "Turnerinnen Jugend 2",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 64>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 26>",
+              "name": "Ti 2",
+              "level": "K2"
+            },
+            "slots": [
+              {
+                "id": "<id 65>",
+                "groupSessionId": "<id 64>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 66>",
+                  "name": "Sonja"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 67>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 30>",
+              "name": "Ti 3",
+              "level": "K3"
+            },
+            "slots": [
+              {
+                "id": "<id 68>",
+                "groupSessionId": "<id 67>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 69>",
+                  "name": "Julia"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 70>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 34>",
+              "name": "Ti 4",
+              "level": "K4"
+            },
+            "slots": [
+              {
+                "id": "<id 71>",
+                "groupSessionId": "<id 70>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 72>",
+                  "name": "Greta"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "clashes": []
+  },
+  {
+    "date": "2026-09-21",
+    "calendar": [],
+    "absences": [],
+    "sessions": [
+      {
+        "id": "<id 73>",
+        "date": "2026-09-21",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 4>",
+          "name": "Turner Jugend",
+          "color": "petrol"
+        },
+        "groups": [
+          {
+            "id": "<id 74>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 6>",
+              "name": "Tu 1",
+              "level": "Rookies - K1"
+            },
+            "slots": [
+              {
+                "id": "<id 75>",
+                "groupSessionId": "<id 74>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 8>",
+                  "name": "Marco"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 76>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 12>",
+              "name": "Tu 2",
+              "level": "K1 - K2"
+            },
+            "slots": [
+              {
+                "id": "<id 77>",
+                "groupSessionId": "<id 76>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 10>",
+                  "name": "Ueli"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 78>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 15>",
+              "name": "Tu 3",
+              "level": "K3 - K4"
+            },
+            "slots": [
+              {
+                "id": "<id 79>",
+                "groupSessionId": "<id 78>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 1>",
+                  "name": "Reto"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 80>",
+        "date": "2026-09-21",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 19>",
+          "name": "Aktive",
+          "color": "slate"
+        },
+        "groups": [
+          {
+            "id": "<id 81>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 21>",
+              "name": "Tu/Ti",
+              "level": "K5+"
+            },
+            "slots": [
+              {
+                "id": "<id 82>",
+                "groupSessionId": "<id 81>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 17>",
+                  "name": "Lea"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 83>",
+        "date": "2026-09-21",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 24>",
+          "name": "Turnerinnen Jugend 2",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 84>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 26>",
+              "name": "Ti 2",
+              "level": "K2"
+            },
+            "slots": [
+              {
+                "id": "<id 85>",
+                "groupSessionId": "<id 84>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 86>",
+                  "name": "Ines"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 87>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 30>",
+              "name": "Ti 3",
+              "level": "K3"
+            },
+            "slots": [
+              {
+                "id": "<id 88>",
+                "groupSessionId": "<id 87>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 28>",
+                  "name": "Doris"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 89>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 34>",
+              "name": "Ti 4",
+              "level": "K4"
+            },
+            "slots": [
+              {
+                "id": "<id 90>",
+                "groupSessionId": "<id 89>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 32>",
+                  "name": "Eva"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "clashes": []
+  },
+  {
+    "date": "2026-09-25",
+    "calendar": [
+      {
+        "label": "Aufstellen Sommer-Cup",
+        "noTraining": false,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [
+      {
+        "person": {
+          "id": "<id 32>",
+          "name": "Eva"
+        },
+        "kind": "A"
+      },
+      {
+        "person": {
+          "id": "<id 86>",
+          "name": "Ines"
+        },
+        "kind": "A"
+      }
+    ],
+    "sessions": [
+      {
+        "id": "<id 91>",
+        "date": "2026-09-25",
+        "startTime": "17:15",
+        "endTime": "18:45",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 46>",
+          "name": "Turnerinnen Jugend 1",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 92>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 48>",
+              "name": "Ti 1",
+              "level": "K1"
+            },
+            "slots": [
+              {
+                "id": "<id 93>",
+                "groupSessionId": "<id 92>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 69>",
+                  "name": "Julia"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 94>",
+        "date": "2026-09-25",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 4>",
+          "name": "Turner Jugend",
+          "color": "petrol"
+        },
+        "groups": [
+          {
+            "id": "<id 95>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 6>",
+              "name": "Tu 1",
+              "level": "Rookies - K1"
+            },
+            "slots": [
+              {
+                "id": "<id 96>",
+                "groupSessionId": "<id 95>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 44>",
+                  "name": "Urs"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 97>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 12>",
+              "name": "Tu 2",
+              "level": "K1 - K2"
+            },
+            "slots": [
+              {
+                "id": "<id 98>",
+                "groupSessionId": "<id 97>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 54>",
+                  "name": "Timo"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 99>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 15>",
+              "name": "Tu 3",
+              "level": "K3 - K4"
+            },
+            "slots": [
+              {
+                "id": "<id 100>",
+                "groupSessionId": "<id 99>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 57>",
+                  "name": "Luca"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 101>",
+        "date": "2026-09-25",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 19>",
+          "name": "Aktive",
+          "color": "slate"
+        },
+        "groups": [
+          {
+            "id": "<id 102>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 21>",
+              "name": "Tu/Ti",
+              "level": "K5+"
+            },
+            "slots": [
+              {
+                "id": "<id 103>",
+                "groupSessionId": "<id 102>",
+                "origin": null,
+                "until": null,
+                "person": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 104>",
+        "date": "2026-09-25",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 24>",
+          "name": "Turnerinnen Jugend 2",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 105>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 26>",
+              "name": "Ti 2",
+              "level": "K2"
+            },
+            "slots": [
+              {
+                "id": "<id 106>",
+                "groupSessionId": "<id 105>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 72>",
+                  "name": "Greta"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 107>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 30>",
+              "name": "Ti 3",
+              "level": "K3"
+            },
+            "slots": [
+              {
+                "id": "<id 108>",
+                "groupSessionId": "<id 107>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 109>",
+                  "name": "Karin"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 110>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 34>",
+              "name": "Ti 4",
+              "level": "K4"
+            },
+            "slots": [
+              {
+                "id": "<id 111>",
+                "groupSessionId": "<id 110>",
+                "origin": null,
+                "until": null,
+                "person": null
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "clashes": []
+  },
+  {
+    "date": "2026-09-28",
+    "calendar": [
+      {
+        "label": "Herbstferien",
+        "noTraining": true,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [],
+    "sessions": [],
+    "clashes": []
+  },
+  {
+    "date": "2026-09-29",
+    "calendar": [
+      {
+        "label": "Herbstferien",
+        "noTraining": true,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [],
+    "sessions": [],
+    "clashes": []
+  },
+  {
+    "date": "2026-09-30",
+    "calendar": [
+      {
+        "label": "Herbstferien",
+        "noTraining": true,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [],
+    "sessions": [],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-01",
+    "calendar": [
+      {
+        "label": "Herbstferien",
+        "noTraining": true,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [],
+    "sessions": [],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-02",
+    "calendar": [
+      {
+        "label": "Herbstferien",
+        "noTraining": true,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [
+      {
+        "person": {
+          "id": "<id 50>",
+          "name": "Petra"
+        },
+        "kind": "A"
+      }
+    ],
+    "sessions": [],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-03",
+    "calendar": [
+      {
+        "label": "Herbstferien",
+        "noTraining": true,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [],
+    "sessions": [],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-04",
+    "calendar": [
+      {
+        "label": "Herbstferien",
+        "noTraining": true,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [],
+    "sessions": [],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-05",
+    "calendar": [
+      {
+        "label": "Herbstferien",
+        "noTraining": true,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [
+      {
+        "person": {
+          "id": "<id 8>",
+          "name": "Marco"
+        },
+        "kind": "A"
+      }
+    ],
+    "sessions": [],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-06",
+    "calendar": [
+      {
+        "label": "Herbstferien",
+        "noTraining": true,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [],
+    "sessions": [],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-07",
+    "calendar": [
+      {
+        "label": "Herbstferien",
+        "noTraining": true,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [],
+    "sessions": [],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-08",
+    "calendar": [
+      {
+        "label": "Herbstferien",
+        "noTraining": true,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [],
+    "sessions": [],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-09",
+    "calendar": [
+      {
+        "label": "Herbstferien",
+        "noTraining": true,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [],
+    "sessions": [],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-12",
+    "calendar": [
+      {
+        "label": "Leitersitzung",
+        "noTraining": false,
+        "trainingId": null,
+        "hallId": null
+      }
+    ],
+    "absences": [
+      {
+        "person": {
+          "id": "<id 69>",
+          "name": "Julia"
+        },
+        "kind": "A"
+      },
+      {
+        "person": {
+          "id": "<id 8>",
+          "name": "Marco"
+        },
+        "kind": "A"
+      }
+    ],
+    "sessions": [
+      {
+        "id": "<id 112>",
+        "date": "2026-10-12",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 4>",
+          "name": "Turner Jugend",
+          "color": "petrol"
+        },
+        "groups": [
+          {
+            "id": "<id 113>",
+            "disciplines": [
+              "Bo",
+              "SR",
+              "Sp"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 6>",
+              "name": "Tu 1",
+              "level": "Rookies - K1"
+            },
+            "slots": [
+              {
+                "id": "<id 114>",
+                "groupSessionId": "<id 113>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 10>",
+                  "name": "Ueli"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 115>",
+            "disciplines": [
+              "Re",
+              "Bo",
+              "SR"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 12>",
+              "name": "Tu 2",
+              "level": "K1 - K2"
+            },
+            "slots": [
+              {
+                "id": "<id 116>",
+                "groupSessionId": "<id 115>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 1>",
+                  "name": "Reto"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 117>",
+            "disciplines": [
+              "Ba",
+              "Re",
+              "Bo"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 15>",
+              "name": "Tu 3",
+              "level": "K3 - K4"
+            },
+            "slots": [
+              {
+                "id": "<id 118>",
+                "groupSessionId": "<id 117>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 17>",
+                  "name": "Lea"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 119>",
+        "date": "2026-10-12",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 19>",
+          "name": "Aktive",
+          "color": "slate"
+        },
+        "groups": [
+          {
+            "id": "<id 120>",
+            "disciplines": [
+              "Sp",
+              "Ba",
+              "Re"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 21>",
+              "name": "Tu/Ti",
+              "level": "K5+"
+            },
+            "slots": [
+              {
+                "id": "<id 121>",
+                "groupSessionId": "<id 120>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 44>",
+                  "name": "Urs"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 122>",
+        "date": "2026-10-12",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 24>",
+          "name": "Turnerinnen Jugend 2",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 123>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 26>",
+              "name": "Ti 2",
+              "level": "K2"
+            },
+            "slots": [
+              {
+                "id": "<id 124>",
+                "groupSessionId": "<id 123>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 86>",
+                  "name": "Ines"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 125>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 30>",
+              "name": "Ti 3",
+              "level": "K3"
+            },
+            "slots": [
+              {
+                "id": "<id 126>",
+                "groupSessionId": "<id 125>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 28>",
+                  "name": "Doris"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 127>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 34>",
+              "name": "Ti 4",
+              "level": "K4"
+            },
+            "slots": [
+              {
+                "id": "<id 128>",
+                "groupSessionId": "<id 127>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 32>",
+                  "name": "Eva"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-16",
+    "calendar": [],
+    "absences": [],
+    "sessions": [
+      {
+        "id": "<id 129>",
+        "date": "2026-10-16",
+        "startTime": "17:15",
+        "endTime": "18:45",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 46>",
+          "name": "Turnerinnen Jugend 1",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 130>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 48>",
+              "name": "Ti 1",
+              "level": "K1"
+            },
+            "slots": [
+              {
+                "id": "<id 131>",
+                "groupSessionId": "<id 130>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 50>",
+                  "name": "Petra"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 132>",
+        "date": "2026-10-16",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 4>",
+          "name": "Turner Jugend",
+          "color": "petrol"
+        },
+        "groups": [
+          {
+            "id": "<id 133>",
+            "disciplines": [
+              "Ba",
+              "Re",
+              "Bo"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 6>",
+              "name": "Tu 1",
+              "level": "Rookies - K1"
+            },
+            "slots": [
+              {
+                "id": "<id 134>",
+                "groupSessionId": "<id 133>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 44>",
+                  "name": "Urs"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 135>",
+            "disciplines": [
+              "Sp",
+              "Ba",
+              "Re"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 12>",
+              "name": "Tu 2",
+              "level": "K1 - K2"
+            },
+            "slots": [
+              {
+                "id": "<id 136>",
+                "groupSessionId": "<id 135>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 54>",
+                  "name": "Timo"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 137>",
+            "disciplines": [
+              "SR",
+              "Sp",
+              "Ba"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 15>",
+              "name": "Tu 3",
+              "level": "K3 - K4"
+            },
+            "slots": [
+              {
+                "id": "<id 138>",
+                "groupSessionId": "<id 137>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 57>",
+                  "name": "Luca"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 139>",
+        "date": "2026-10-16",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 19>",
+          "name": "Aktive",
+          "color": "slate"
+        },
+        "groups": [
+          {
+            "id": "<id 140>",
+            "disciplines": [
+              "Bo",
+              "SR",
+              "Sp"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 21>",
+              "name": "Tu/Ti",
+              "level": "K5+"
+            },
+            "slots": [
+              {
+                "id": "<id 141>",
+                "groupSessionId": "<id 140>",
+                "origin": null,
+                "until": null,
+                "person": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 142>",
+        "date": "2026-10-16",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 24>",
+          "name": "Turnerinnen Jugend 2",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 143>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 26>",
+              "name": "Ti 2",
+              "level": "K2"
+            },
+            "slots": [
+              {
+                "id": "<id 144>",
+                "groupSessionId": "<id 143>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 66>",
+                  "name": "Sonja"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 145>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 30>",
+              "name": "Ti 3",
+              "level": "K3"
+            },
+            "slots": [
+              {
+                "id": "<id 146>",
+                "groupSessionId": "<id 145>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 69>",
+                  "name": "Julia"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 147>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 34>",
+              "name": "Ti 4",
+              "level": "K4"
+            },
+            "slots": [
+              {
+                "id": "<id 148>",
+                "groupSessionId": "<id 147>",
+                "origin": null,
+                "until": null,
+                "person": null
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-19",
+    "calendar": [],
+    "absences": [],
+    "sessions": [
+      {
+        "id": "<id 149>",
+        "date": "2026-10-19",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 4>",
+          "name": "Turner Jugend",
+          "color": "petrol"
+        },
+        "groups": [
+          {
+            "id": "<id 150>",
+            "disciplines": [
+              "SR",
+              "Sp",
+              "Ba"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 6>",
+              "name": "Tu 1",
+              "level": "Rookies - K1"
+            },
+            "slots": [
+              {
+                "id": "<id 151>",
+                "groupSessionId": "<id 150>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 8>",
+                  "name": "Marco"
+                }
+              },
+              {
+                "id": "<id 152>",
+                "groupSessionId": "<id 150>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 10>",
+                  "name": "Ueli"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 153>",
+            "disciplines": [
+              "Bo",
+              "SR",
+              "Sp"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 12>",
+              "name": "Tu 2",
+              "level": "K1 - K2"
+            },
+            "slots": [
+              {
+                "id": "<id 154>",
+                "groupSessionId": "<id 153>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 10>",
+                  "name": "Ueli"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 155>",
+            "disciplines": [
+              "Re",
+              "Bo",
+              "SR"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 15>",
+              "name": "Tu 3",
+              "level": "K3 - K4"
+            },
+            "slots": [
+              {
+                "id": "<id 156>",
+                "groupSessionId": "<id 155>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 1>",
+                  "name": "Reto"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 157>",
+        "date": "2026-10-19",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 19>",
+          "name": "Aktive",
+          "color": "slate"
+        },
+        "groups": [
+          {
+            "id": "<id 158>",
+            "disciplines": [
+              "Ba",
+              "Re",
+              "Bo"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 21>",
+              "name": "Tu/Ti",
+              "level": "K5+"
+            },
+            "slots": [
+              {
+                "id": "<id 159>",
+                "groupSessionId": "<id 158>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 17>",
+                  "name": "Lea"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 160>",
+        "date": "2026-10-19",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 24>",
+          "name": "Turnerinnen Jugend 2",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 161>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 26>",
+              "name": "Ti 2",
+              "level": "K2"
+            },
+            "slots": [
+              {
+                "id": "<id 162>",
+                "groupSessionId": "<id 161>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 86>",
+                  "name": "Ines"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 163>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 30>",
+              "name": "Ti 3",
+              "level": "K3"
+            },
+            "slots": [
+              {
+                "id": "<id 164>",
+                "groupSessionId": "<id 163>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 28>",
+                  "name": "Doris"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 165>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 34>",
+              "name": "Ti 4",
+              "level": "K4"
+            },
+            "slots": [
+              {
+                "id": "<id 166>",
+                "groupSessionId": "<id 165>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 32>",
+                  "name": "Eva"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-23",
+    "calendar": [],
+    "absences": [
+      {
+        "person": {
+          "id": "<id 109>",
+          "name": "Karin"
+        },
+        "kind": "A"
+      }
+    ],
+    "sessions": [
+      {
+        "id": "<id 167>",
+        "date": "2026-10-23",
+        "startTime": "17:15",
+        "endTime": "18:45",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 46>",
+          "name": "Turnerinnen Jugend 1",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 168>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 48>",
+              "name": "Ti 1",
+              "level": "K1"
+            },
+            "slots": [
+              {
+                "id": "<id 169>",
+                "groupSessionId": "<id 168>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 50>",
+                  "name": "Petra"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 170>",
+        "date": "2026-10-23",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 4>",
+          "name": "Turner Jugend",
+          "color": "petrol"
+        },
+        "groups": [
+          {
+            "id": "<id 171>",
+            "disciplines": [
+              "Re",
+              "Bo",
+              "SR"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 6>",
+              "name": "Tu 1",
+              "level": "Rookies - K1"
+            },
+            "slots": [
+              {
+                "id": "<id 172>",
+                "groupSessionId": "<id 171>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 44>",
+                  "name": "Urs"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 173>",
+            "disciplines": [
+              "Ba",
+              "Re",
+              "Bo"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 12>",
+              "name": "Tu 2",
+              "level": "K1 - K2"
+            },
+            "slots": [
+              {
+                "id": "<id 174>",
+                "groupSessionId": "<id 173>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 54>",
+                  "name": "Timo"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 175>",
+            "disciplines": [
+              "Sp",
+              "Ba",
+              "Re"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 15>",
+              "name": "Tu 3",
+              "level": "K3 - K4"
+            },
+            "slots": [
+              {
+                "id": "<id 176>",
+                "groupSessionId": "<id 175>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 57>",
+                  "name": "Luca"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 177>",
+        "date": "2026-10-23",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 19>",
+          "name": "Aktive",
+          "color": "slate"
+        },
+        "groups": [
+          {
+            "id": "<id 178>",
+            "disciplines": [
+              "SR",
+              "Sp",
+              "Ba"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 21>",
+              "name": "Tu/Ti",
+              "level": "K5+"
+            },
+            "slots": [
+              {
+                "id": "<id 179>",
+                "groupSessionId": "<id 178>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 8>",
+                  "name": "Marco"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 180>",
+        "date": "2026-10-23",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 24>",
+          "name": "Turnerinnen Jugend 2",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 181>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 26>",
+              "name": "Ti 2",
+              "level": "K2"
+            },
+            "slots": [
+              {
+                "id": "<id 182>",
+                "groupSessionId": "<id 181>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 66>",
+                  "name": "Sonja"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 183>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 30>",
+              "name": "Ti 3",
+              "level": "K3"
+            },
+            "slots": [
+              {
+                "id": "<id 184>",
+                "groupSessionId": "<id 183>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 69>",
+                  "name": "Julia"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 185>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 34>",
+              "name": "Ti 4",
+              "level": "K4"
+            },
+            "slots": [
+              {
+                "id": "<id 186>",
+                "groupSessionId": "<id 185>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 72>",
+                  "name": "Greta"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-26",
+    "calendar": [],
+    "absences": [
+      {
+        "person": {
+          "id": "<id 10>",
+          "name": "Ueli"
+        },
+        "kind": "A"
+      },
+      {
+        "person": {
+          "id": "<id 44>",
+          "name": "Urs"
+        },
+        "kind": "A"
+      }
+    ],
+    "sessions": [
+      {
+        "id": "<id 187>",
+        "date": "2026-10-26",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 4>",
+          "name": "Turner Jugend",
+          "color": "petrol"
+        },
+        "groups": [
+          {
+            "id": "<id 188>",
+            "disciplines": [
+              "Sp",
+              "Ba",
+              "Re"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 6>",
+              "name": "Tu 1",
+              "level": "Rookies - K1"
+            },
+            "slots": [
+              {
+                "id": "<id 189>",
+                "groupSessionId": "<id 188>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 8>",
+                  "name": "Marco"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 190>",
+            "disciplines": [
+              "SR",
+              "Sp",
+              "Ba"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 12>",
+              "name": "Tu 2",
+              "level": "K1 - K2"
+            },
+            "slots": [
+              {
+                "id": "<id 191>",
+                "groupSessionId": "<id 190>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 1>",
+                  "name": "Reto"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 192>",
+            "disciplines": [
+              "Bo",
+              "SR",
+              "Sp"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 15>",
+              "name": "Tu 3",
+              "level": "K3 - K4"
+            },
+            "slots": [
+              {
+                "id": "<id 193>",
+                "groupSessionId": "<id 192>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 17>",
+                  "name": "Lea"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 194>",
+        "date": "2026-10-26",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 19>",
+          "name": "Aktive",
+          "color": "slate"
+        },
+        "groups": [
+          {
+            "id": "<id 195>",
+            "disciplines": [
+              "Re",
+              "Bo",
+              "SR"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 21>",
+              "name": "Tu/Ti",
+              "level": "K5+"
+            },
+            "slots": [
+              {
+                "id": "<id 196>",
+                "groupSessionId": "<id 195>",
+                "origin": null,
+                "until": null,
+                "person": null
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 197>",
+        "date": "2026-10-26",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 24>",
+          "name": "Turnerinnen Jugend 2",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 198>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 26>",
+              "name": "Ti 2",
+              "level": "K2"
+            },
+            "slots": [
+              {
+                "id": "<id 199>",
+                "groupSessionId": "<id 198>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 86>",
+                  "name": "Ines"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 200>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 30>",
+              "name": "Ti 3",
+              "level": "K3"
+            },
+            "slots": [
+              {
+                "id": "<id 201>",
+                "groupSessionId": "<id 200>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 28>",
+                  "name": "Doris"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 202>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 34>",
+              "name": "Ti 4",
+              "level": "K4"
+            },
+            "slots": [
+              {
+                "id": "<id 203>",
+                "groupSessionId": "<id 202>",
+                "origin": null,
+                "until": null,
+                "person": null
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "clashes": []
+  },
+  {
+    "date": "2026-10-30",
+    "calendar": [],
+    "absences": [
+      {
+        "person": {
+          "id": "<id 1>",
+          "name": "Reto"
+        },
+        "kind": "A"
+      }
+    ],
+    "sessions": [
+      {
+        "id": "<id 204>",
+        "date": "2026-10-30",
+        "startTime": "17:15",
+        "endTime": "18:45",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 46>",
+          "name": "Turnerinnen Jugend 1",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 205>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 48>",
+              "name": "Ti 1",
+              "level": "K1"
+            },
+            "slots": [
+              {
+                "id": "<id 206>",
+                "groupSessionId": "<id 205>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 50>",
+                  "name": "Petra"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 207>",
+        "date": "2026-10-30",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 4>",
+          "name": "Turner Jugend",
+          "color": "petrol"
+        },
+        "groups": [
+          {
+            "id": "<id 208>",
+            "disciplines": [
+              "Bo",
+              "SR",
+              "Sp"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 6>",
+              "name": "Tu 1",
+              "level": "Rookies - K1"
+            },
+            "slots": [
+              {
+                "id": "<id 209>",
+                "groupSessionId": "<id 208>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 54>",
+                  "name": "Timo"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 210>",
+            "disciplines": [
+              "Re",
+              "Bo",
+              "SR"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 12>",
+              "name": "Tu 2",
+              "level": "K1 - K2"
+            },
+            "slots": [
+              {
+                "id": "<id 211>",
+                "groupSessionId": "<id 210>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 57>",
+                  "name": "Luca"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 212>",
+            "disciplines": [
+              "Ba",
+              "Re",
+              "Bo"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 15>",
+              "name": "Tu 3",
+              "level": "K3 - K4"
+            },
+            "slots": [
+              {
+                "id": "<id 213>",
+                "groupSessionId": "<id 212>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 8>",
+                  "name": "Marco"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 214>",
+        "date": "2026-10-30",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 19>",
+          "name": "Aktive",
+          "color": "slate"
+        },
+        "groups": [
+          {
+            "id": "<id 215>",
+            "disciplines": [
+              "Sp",
+              "Ba",
+              "Re"
+            ],
+            "status": "planned",
+            "group": {
+              "id": "<id 21>",
+              "name": "Tu/Ti",
+              "level": "K5+"
+            },
+            "slots": [
+              {
+                "id": "<id 216>",
+                "groupSessionId": "<id 215>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 10>",
+                  "name": "Ueli"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "<id 217>",
+        "date": "2026-10-30",
+        "startTime": "18:00",
+        "endTime": "20:00",
+        "hall": {
+          "id": "<id 3>",
+          "name": "Turnhalle"
+        },
+        "status": "planned",
+        "training": {
+          "id": "<id 24>",
+          "name": "Turnerinnen Jugend 2",
+          "color": "plum"
+        },
+        "groups": [
+          {
+            "id": "<id 218>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 26>",
+              "name": "Ti 2",
+              "level": "K2"
+            },
+            "slots": [
+              {
+                "id": "<id 219>",
+                "groupSessionId": "<id 218>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 66>",
+                  "name": "Sonja"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 220>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 30>",
+              "name": "Ti 3",
+              "level": "K3"
+            },
+            "slots": [
+              {
+                "id": "<id 221>",
+                "groupSessionId": "<id 220>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 69>",
+                  "name": "Julia"
+                }
+              }
+            ]
+          },
+          {
+            "id": "<id 222>",
+            "disciplines": [],
+            "status": "planned",
+            "group": {
+              "id": "<id 34>",
+              "name": "Ti 4",
+              "level": "K4"
+            },
+            "slots": [
+              {
+                "id": "<id 223>",
+                "groupSessionId": "<id 222>",
+                "origin": "regular",
+                "until": null,
+                "person": {
+                  "id": "<id 72>",
+                  "name": "Greta"
+                }
+              }
+            ]
+          }
+        ]
+      }
+    ],
+    "clashes": []
+  }
+]

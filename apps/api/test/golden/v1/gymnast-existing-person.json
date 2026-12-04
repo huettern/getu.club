@@ -1,0 +1,13 @@
+{
+  "id": "<id 0>",
+  "name": "Golden Hilfsleiter",
+  "roles": [
+    "coach",
+    "head_coach",
+    "gymnast"
+  ],
+  "groupId": "<id 1>",
+  "archived": false,
+  "jsNumber": null,
+  "hasLogin": false
+}

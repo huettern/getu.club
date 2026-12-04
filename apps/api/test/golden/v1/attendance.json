@@ -1,0 +1,420 @@
+{
+  "date": "2026-09-14",
+  "kind": "Training",
+  "durationMin": null,
+  "recorded": false,
+  "drivers": [],
+  "groups": [
+    {
+      "group": {
+        "id": "<id 0>",
+        "name": "Tu 3",
+        "level": "K3 - K4",
+        "training": {
+          "id": "<id 1>",
+          "name": "Turner Jugend"
+        }
+      },
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "mine": true,
+      "recordedBy": null,
+      "recordedAt": "<time>",
+      "empty": false,
+      "leaders": [
+        {
+          "id": "<id 2>",
+          "name": "Lea",
+          "function": "leiter",
+          "until": null
+        }
+      ],
+      "leadersPrefilled": true,
+      "openSlots": 0,
+      "members": [
+        {
+          "id": "<id 3>",
+          "name": "Joel",
+          "present": false
+        },
+        {
+          "id": "<id 4>",
+          "name": "Patrick",
+          "present": false
+        },
+        {
+          "id": "<id 5>",
+          "name": "Rafael",
+          "present": false
+        },
+        {
+          "id": "<id 6>",
+          "name": "Silas",
+          "present": false
+        },
+        {
+          "id": "<id 7>",
+          "name": "Tobias",
+          "present": false
+        }
+      ]
+    },
+    {
+      "group": {
+        "id": "<id 8>",
+        "name": "Tu 1",
+        "level": "Rookies - K1",
+        "training": {
+          "id": "<id 1>",
+          "name": "Turner Jugend"
+        }
+      },
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "mine": false,
+      "recordedBy": null,
+      "recordedAt": "<time>",
+      "empty": false,
+      "leaders": [
+        {
+          "id": "<id 9>",
+          "name": "Marco",
+          "function": "leiter",
+          "until": null
+        },
+        {
+          "id": "<id 10>",
+          "name": "Ueli",
+          "function": "leiter",
+          "until": null
+        }
+      ],
+      "leadersPrefilled": true,
+      "openSlots": 0,
+      "members": [
+        {
+          "id": "<id 11>",
+          "name": "Kevin",
+          "present": false
+        },
+        {
+          "id": "<id 12>",
+          "name": "Livio",
+          "present": false
+        },
+        {
+          "id": "<id 13>",
+          "name": "Max",
+          "present": false
+        },
+        {
+          "id": "<id 14>",
+          "name": "Moritz",
+          "present": false
+        },
+        {
+          "id": "<id 15>",
+          "name": "Noel",
+          "present": false
+        },
+        {
+          "id": "<id 16>",
+          "name": "Pascal",
+          "present": false
+        },
+        {
+          "id": "<id 17>",
+          "name": "Samuel",
+          "present": false
+        },
+        {
+          "id": "<id 18>",
+          "name": "Sven",
+          "present": false
+        }
+      ]
+    },
+    {
+      "group": {
+        "id": "<id 19>",
+        "name": "Tu 2",
+        "level": "K1 - K2",
+        "training": {
+          "id": "<id 1>",
+          "name": "Turner Jugend"
+        }
+      },
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "mine": false,
+      "recordedBy": null,
+      "recordedAt": "<time>",
+      "empty": false,
+      "leaders": [
+        {
+          "id": "<id 10>",
+          "name": "Ueli",
+          "function": "leiter",
+          "until": null
+        }
+      ],
+      "leadersPrefilled": true,
+      "openSlots": 0,
+      "members": [
+        {
+          "id": "<id 20>",
+          "name": "Andreas",
+          "present": false
+        },
+        {
+          "id": "<id 21>",
+          "name": "Beat",
+          "present": false
+        },
+        {
+          "id": "<id 22>",
+          "name": "Gabriel",
+          "present": false
+        },
+        {
+          "id": "<id 23>",
+          "name": "Marcel",
+          "present": false
+        },
+        {
+          "id": "<id 24>",
+          "name": "Nils",
+          "present": false
+        },
+        {
+          "id": "<id 25>",
+          "name": "Simon",
+          "present": false
+        }
+      ]
+    },
+    {
+      "group": {
+        "id": "<id 26>",
+        "name": "Tu/Ti",
+        "level": "K5+",
+        "training": {
+          "id": "<id 27>",
+          "name": "Aktive"
+        }
+      },
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "mine": false,
+      "recordedBy": null,
+      "recordedAt": "<time>",
+      "empty": false,
+      "leaders": [],
+      "leadersPrefilled": false,
+      "openSlots": 1,
+      "members": [
+        {
+          "id": "<id 28>",
+          "name": "David",
+          "present": false
+        },
+        {
+          "id": "<id 29>",
+          "name": "Dennis",
+          "present": false
+        },
+        {
+          "id": "<id 30>",
+          "name": "Florian",
+          "present": false
+        },
+        {
+          "id": "<id 31>",
+          "name": "Jannis",
+          "present": false
+        },
+        {
+          "id": "<id 32>",
+          "name": "Laura",
+          "present": false
+        },
+        {
+          "id": "<id 33>",
+          "name": "Lukas",
+          "present": false
+        },
+        {
+          "id": "<id 34>",
+          "name": "Manuel",
+          "present": false
+        },
+        {
+          "id": "<id 35>",
+          "name": "Sabrina",
+          "present": false
+        },
+        {
+          "id": "<id 36>",
+          "name": "Stefan",
+          "present": false
+        },
+        {
+          "id": "<id 37>",
+          "name": "Timo",
+          "present": false
+        },
+        {
+          "id": "<id 38>",
+          "name": "Urs",
+          "present": false
+        },
+        {
+          "id": "<id 39>",
+          "name": "Yannick",
+          "present": false
+        }
+      ]
+    },
+    {
+      "group": {
+        "id": "<id 40>",
+        "name": "Ti 2",
+        "level": "K2",
+        "training": {
+          "id": "<id 41>",
+          "name": "Turnerinnen Jugend 2"
+        }
+      },
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "mine": false,
+      "recordedBy": null,
+      "recordedAt": "<time>",
+      "empty": false,
+      "leaders": [
+        {
+          "id": "<id 42>",
+          "name": "Doris",
+          "function": "leiter",
+          "until": null
+        }
+      ],
+      "leadersPrefilled": true,
+      "openSlots": 0,
+      "members": [
+        {
+          "id": "<id 43>",
+          "name": "Chloé",
+          "present": false
+        },
+        {
+          "id": "<id 44>",
+          "name": "Jasmin",
+          "present": false
+        },
+        {
+          "id": "<id 45>",
+          "name": "Mara",
+          "present": false
+        },
+        {
+          "id": "<id 46>",
+          "name": "Rahel",
+          "present": false
+        }
+      ]
+    },
+    {
+      "group": {
+        "id": "<id 47>",
+        "name": "Ti 3",
+        "level": "K3",
+        "training": {
+          "id": "<id 41>",
+          "name": "Turnerinnen Jugend 2"
+        }
+      },
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "mine": false,
+      "recordedBy": null,
+      "recordedAt": "<time>",
+      "empty": false,
+      "leaders": [
+        {
+          "id": "<id 48>",
+          "name": "Eva",
+          "function": "leiter",
+          "until": null
+        }
+      ],
+      "leadersPrefilled": true,
+      "openSlots": 0,
+      "members": [
+        {
+          "id": "<id 49>",
+          "name": "Larissa",
+          "present": false
+        },
+        {
+          "id": "<id 50>",
+          "name": "Lisa",
+          "present": false
+        },
+        {
+          "id": "<id 51>",
+          "name": "Melanie",
+          "present": false
+        },
+        {
+          "id": "<id 52>",
+          "name": "Olivia",
+          "present": false
+        }
+      ]
+    },
+    {
+      "group": {
+        "id": "<id 53>",
+        "name": "Ti 4",
+        "level": "K4",
+        "training": {
+          "id": "<id 41>",
+          "name": "Turnerinnen Jugend 2"
+        }
+      },
+      "startTime": "18:00",
+      "endTime": "20:00",
+      "mine": false,
+      "recordedBy": null,
+      "recordedAt": "<time>",
+      "empty": false,
+      "leaders": [],
+      "leadersPrefilled": false,
+      "openSlots": 1,
+      "members": [
+        {
+          "id": "<id 54>",
+          "name": "Bettina",
+          "present": false
+        },
+        {
+          "id": "<id 55>",
+          "name": "Carla",
+          "present": false
+        },
+        {
+          "id": "<id 56>",
+          "name": "Fiona",
+          "present": false
+        },
+        {
+          "id": "<id 57>",
+          "name": "Hanna",
+          "present": false
+        }
+      ]
+    }
+  ],
+  "log": []
+}

@@ -1,0 +1,554 @@
+[
+  {
+    "id": "<id 0>",
+    "name": "Andreas",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 1>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 2>",
+    "name": "Beat",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 1>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 3>",
+    "name": "Bettina",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 4>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 5>",
+    "name": "Carla",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 4>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 6>",
+    "name": "Chloé",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 7>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 8>",
+    "name": "David",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 9>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 10>",
+    "name": "Dennis",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 9>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 11>",
+    "name": "Elena",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 12>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 13>",
+    "name": "Fiona",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 4>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 14>",
+    "name": "Florian",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 9>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 15>",
+    "name": "Gabriel",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 1>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 16>",
+    "name": "Golden Ohne Gruppe",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": null,
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 17>",
+    "name": "Hanna",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 4>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 18>",
+    "name": "Jannis",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 9>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 19>",
+    "name": "Jasmin",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 7>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 20>",
+    "name": "Joel",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 21>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 22>",
+    "name": "Kevin",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 23>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 24>",
+    "name": "Larissa",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 25>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 26>",
+    "name": "Laura",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 9>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 27>",
+    "name": "Lisa",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 25>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 28>",
+    "name": "Livio",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 23>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 29>",
+    "name": "Lukas",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 9>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 30>",
+    "name": "Manuel",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 9>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 31>",
+    "name": "Manuela",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 12>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 32>",
+    "name": "Mara",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 7>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 33>",
+    "name": "Marcel",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 1>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 34>",
+    "name": "Max",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 23>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 35>",
+    "name": "Melanie",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 25>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 36>",
+    "name": "Miriam",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 12>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 37>",
+    "name": "Moritz",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 23>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 38>",
+    "name": "Nadja",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 12>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 39>",
+    "name": "Nils",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 1>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 40>",
+    "name": "Noel",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 23>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 41>",
+    "name": "Olivia",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 25>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 42>",
+    "name": "Pascal",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 23>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 43>",
+    "name": "Patrick",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 21>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 44>",
+    "name": "Rafael",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 21>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 45>",
+    "name": "Rahel",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 7>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 46>",
+    "name": "Sabrina",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 9>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 47>",
+    "name": "Samuel",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 23>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 48>",
+    "name": "Silas",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 21>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 49>",
+    "name": "Simon",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 1>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 50>",
+    "name": "Stefan",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 9>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 51>",
+    "name": "Sven",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 23>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 52>",
+    "name": "Timo",
+    "roles": [
+      "coach",
+      "gymnast"
+    ],
+    "groupId": "<id 9>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": true
+  },
+  {
+    "id": "<id 53>",
+    "name": "Tina",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 12>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 54>",
+    "name": "Tobias",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 21>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 55>",
+    "name": "Urs",
+    "roles": [
+      "coach",
+      "gymnast"
+    ],
+    "groupId": "<id 9>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": true
+  },
+  {
+    "id": "<id 56>",
+    "name": "Vanessa",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 12>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  },
+  {
+    "id": "<id 57>",
+    "name": "Yannick",
+    "roles": [
+      "gymnast"
+    ],
+    "groupId": "<id 9>",
+    "archived": false,
+    "jsNumber": null,
+    "hasLogin": false
+  }
+]

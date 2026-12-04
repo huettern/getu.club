@@ -1,0 +1,15 @@
+[
+  {
+    "id": "<id 0>",
+    "name": "Turnhalle",
+    "resources": {
+      "Ba": 1,
+      "Bo": 1,
+      "Re": 1,
+      "SR": 1,
+      "Sp": 1,
+      "SSB": 0
+    },
+    "archived": false
+  }
+]

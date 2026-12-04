@@ -1,0 +1,23 @@
+{
+  "id": "<id 0>",
+  "disciplines": [
+    "SSB",
+    "Ba"
+  ],
+  "status": "planned",
+  "group": {
+    "id": "<id 1>",
+    "name": "Tu 1",
+    "level": "Rookies - K1"
+  },
+  "slots": [
+    {
+      "id": "<id 2>",
+      "groupSessionId": "<id 0>",
+      "origin": null,
+      "until": null,
+      "person": null
+    }
+  ],
+  "clashes": []
+}

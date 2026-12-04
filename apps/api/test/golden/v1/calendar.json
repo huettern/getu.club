@@ -1,0 +1,32 @@
+[
+  {
+    "id": "<id 0>",
+    "from": "2026-09-25",
+    "to": "2026-09-25",
+    "label": "Aufstellen Sommer-Cup",
+    "noTraining": false,
+    "trainingId": null,
+    "hallId": null,
+    "kind": "event"
+  },
+  {
+    "id": "<id 1>",
+    "from": "2026-09-28",
+    "to": "2026-10-09",
+    "label": "Herbstferien",
+    "noTraining": true,
+    "trainingId": null,
+    "hallId": null,
+    "kind": "school_holidays"
+  },
+  {
+    "id": "<id 2>",
+    "from": "2026-10-12",
+    "to": "2026-10-12",
+    "label": "Leitersitzung",
+    "noTraining": false,
+    "trainingId": null,
+    "hallId": null,
+    "kind": "event"
+  }
+]
