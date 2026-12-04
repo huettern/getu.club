@@ -1,0 +1,21 @@
+{
+  "id": "getu",
+  "resourceTypes": [
+    { "code": "BA", "default": 1 },
+    { "code": "RE", "default": 1 },
+    { "code": "BO", "default": 1 },
+    { "code": "SSB", "default": 0 },
+    { "code": "SR", "default": 1 },
+    { "code": "SP", "default": 1 }
+  ],
+  "terms": {
+    "de": {
+      "resource.BA": "Barren",
+      "resource.RE": "Reck",
+      "resource.BO": "Boden",
+      "resource.SSB": "Schulstufenbarren",
+      "resource.SR": "Schaukelringe",
+      "resource.SP": "Sprung"
+    }
+  }
+}

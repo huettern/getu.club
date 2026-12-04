@@ -1,0 +1,1037 @@
+[
+  {
+    "name": "sheet-pattern-step-0",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Bo",
+            "SR",
+            "Sp"
+          ],
+          "planned": true,
+          "who": "G0"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Re",
+            "Bo",
+            "SR"
+          ],
+          "planned": true,
+          "who": "G1"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "planned": true,
+          "who": "G2"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Sp",
+            "Ba",
+            "Re"
+          ],
+          "planned": true,
+          "who": "G3"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "sheet-pattern-step-1",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "planned": true,
+          "who": "G0"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Sp",
+            "Ba",
+            "Re"
+          ],
+          "planned": true,
+          "who": "G1"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "SR",
+            "Sp",
+            "Ba"
+          ],
+          "planned": true,
+          "who": "G2"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Bo",
+            "SR",
+            "Sp"
+          ],
+          "planned": true,
+          "who": "G3"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "sheet-pattern-step-2",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "SR",
+            "Sp",
+            "Ba"
+          ],
+          "planned": true,
+          "who": "G0"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Bo",
+            "SR",
+            "Sp"
+          ],
+          "planned": true,
+          "who": "G1"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Re",
+            "Bo",
+            "SR"
+          ],
+          "planned": true,
+          "who": "G2"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "planned": true,
+          "who": "G3"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "sheet-pattern-step-3",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Re",
+            "Bo",
+            "SR"
+          ],
+          "planned": true,
+          "who": "G0"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "planned": true,
+          "who": "G1"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Sp",
+            "Ba",
+            "Re"
+          ],
+          "planned": true,
+          "who": "G2"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "SR",
+            "Sp",
+            "Ba"
+          ],
+          "planned": true,
+          "who": "G3"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "sheet-pattern-step-4",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Sp",
+            "Ba",
+            "Re"
+          ],
+          "planned": true,
+          "who": "G0"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "SR",
+            "Sp",
+            "Ba"
+          ],
+          "planned": true,
+          "who": "G1"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Bo",
+            "SR",
+            "Sp"
+          ],
+          "planned": true,
+          "who": "G2"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Re",
+            "Bo",
+            "SR"
+          ],
+          "planned": true,
+          "who": "G3"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "sheet-pattern-shifted",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Bo",
+            "SR",
+            "Sp"
+          ],
+          "planned": true,
+          "who": "G0"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Re",
+            "Bo",
+            "SR"
+          ],
+          "planned": true,
+          "who": "G1"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "planned": true,
+          "who": "G2"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "planned": true,
+          "who": "G3"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": [
+      {
+        "date": "2030-01-07",
+        "facility": "H1",
+        "resource": "Ba",
+        "from": "18:00",
+        "to": "18:40",
+        "capacity": 1,
+        "who": [
+          "G2",
+          "G3"
+        ]
+      },
+      {
+        "date": "2030-01-07",
+        "facility": "H1",
+        "resource": "Re",
+        "from": "18:40",
+        "to": "19:20",
+        "capacity": 1,
+        "who": [
+          "G2",
+          "G3"
+        ]
+      },
+      {
+        "date": "2030-01-07",
+        "facility": "H1",
+        "resource": "Bo",
+        "from": "19:20",
+        "to": "20:00",
+        "capacity": 1,
+        "who": [
+          "G2",
+          "G3"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "overlap-of-different-block-lengths",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "17:15",
+          "end": "18:45",
+          "resources": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "planned": true,
+          "who": "E"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Re",
+            "Ba",
+            "Bo"
+          ],
+          "planned": true,
+          "who": "L"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": [
+      {
+        "date": "2030-01-07",
+        "facility": "H1",
+        "resource": "Re",
+        "from": "18:00",
+        "to": "18:15",
+        "capacity": 1,
+        "who": [
+          "E",
+          "L"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "touching-at-19",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "19:00",
+          "resources": [
+            "Ba"
+          ],
+          "planned": true,
+          "who": "A"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "19:00",
+          "end": "20:00",
+          "resources": [
+            "Ba"
+          ],
+          "planned": true,
+          "who": "B"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "touching-at-1840",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Ba",
+            "Re",
+            "Bo"
+          ],
+          "planned": true,
+          "who": "A"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "18:40",
+          "resources": [
+            "Re"
+          ],
+          "planned": true,
+          "who": "B"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "other-hall",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Ba"
+          ],
+          "planned": true,
+          "who": "A"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H2",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Ba"
+          ],
+          "planned": true,
+          "who": "B"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "cancelled",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Ba"
+          ],
+          "planned": true,
+          "who": "A"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Ba"
+          ],
+          "planned": false,
+          "who": "B"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "no-resources",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [
+            "Ba"
+          ],
+          "planned": true,
+          "who": "A"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "20:00",
+          "resources": [],
+          "planned": true,
+          "who": "B"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "capacity-two-takes-two",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "19:00",
+          "resources": [
+            "Re"
+          ],
+          "planned": true,
+          "who": "A"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "19:00",
+          "resources": [
+            "Re"
+          ],
+          "planned": true,
+          "who": "B"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 2,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": []
+  },
+  {
+    "name": "capacity-two-not-three",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "19:00",
+          "resources": [
+            "Re"
+          ],
+          "planned": true,
+          "who": "A"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "19:00",
+          "resources": [
+            "Re"
+          ],
+          "planned": true,
+          "who": "B"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "19:00",
+          "resources": [
+            "Re"
+          ],
+          "planned": true,
+          "who": "C"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 2,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": [
+      {
+        "date": "2030-01-07",
+        "facility": "H1",
+        "resource": "Re",
+        "from": "18:00",
+        "to": "19:00",
+        "capacity": 2,
+        "who": [
+          "A",
+          "B",
+          "C"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "capacity-zero",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "19:00",
+          "resources": [
+            "Re"
+          ],
+          "planned": true,
+          "who": "A"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 0,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": [
+      {
+        "date": "2030-01-07",
+        "facility": "H1",
+        "resource": "Re",
+        "from": "18:00",
+        "to": "19:00",
+        "capacity": 0,
+        "who": [
+          "A"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "capacity-missing-code",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "19:00",
+          "resources": [
+            "Re"
+          ],
+          "planned": true,
+          "who": "A"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1
+        }
+      }
+    },
+    "output": [
+      {
+        "date": "2030-01-07",
+        "facility": "H1",
+        "resource": "Re",
+        "from": "18:00",
+        "to": "19:00",
+        "capacity": 0,
+        "who": [
+          "A"
+        ]
+      }
+    ]
+  },
+  {
+    "name": "one-span-per-maximal-overlap",
+    "input": {
+      "items": [
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:00",
+          "end": "19:00",
+          "resources": [
+            "Re"
+          ],
+          "planned": true,
+          "who": "A"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H1",
+          "start": "18:30",
+          "end": "19:30",
+          "resources": [
+            "Re"
+          ],
+          "planned": true,
+          "who": "C"
+        },
+        {
+          "date": "2030-01-07",
+          "facility": "H2",
+          "start": "18:00",
+          "end": "19:00",
+          "resources": [
+            "Re"
+          ],
+          "planned": true,
+          "who": "B"
+        }
+      ],
+      "capacity": {
+        "H1": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        },
+        "H2": {
+          "Ba": 1,
+          "Re": 1,
+          "Bo": 1,
+          "SR": 1,
+          "Sp": 1
+        }
+      }
+    },
+    "output": [
+      {
+        "date": "2030-01-07",
+        "facility": "H1",
+        "resource": "Re",
+        "from": "18:30",
+        "to": "19:00",
+        "capacity": 1,
+        "who": [
+          "A",
+          "C"
+        ]
+      }
+    ]
+  }
+]
