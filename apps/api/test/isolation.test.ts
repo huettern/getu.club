@@ -16,7 +16,7 @@ beforeAll(async () => {
   B = (await s.db.query("INSERT INTO club (slug, name) VALUES ('b-club', 'B Club') RETURNING id")).rows[0].id;
   // explicit club_id: the owner connection has club A preset
   bea = (await s.db.query("INSERT INTO person (club_id, name, roles, section) VALUES ($1, 'Bea Bé', '{coach,club_admin}', 'Tu') RETURNING id", [B])).rows[0].id;
-  bHall = (await s.db.query("INSERT INTO hall (club_id, name) VALUES ($1, 'Halle B') RETURNING id", [B])).rows[0].id;
+  bHall = (await s.db.query("INSERT INTO facility (club_id, name) VALUES ($1, 'Halle B') RETURNING id", [B])).rows[0].id;
   await s.db.query("INSERT INTO audit_log (club_id, actor, area, action, text) VALUES ($1, 'x', 'system', 'only.b', 'nur B')", [B]);
 });
 afterAll(() => s.close());
@@ -40,17 +40,17 @@ describe("row-level security as getu_app", () => {
     const one = new pg.Pool({ connectionString: appUrl(), options: search(s.appDb), max: 1 });
     try {
       await withClub(one, s.clubId, (c) => c.query("SELECT 1 FROM person"));
-      for (const t of ["person", "hall", "session", "setting", "audit_log", "element"]) expect((await one.query(`SELECT * FROM ${t}`)).rows, t).toHaveLength(0);
+      for (const t of ["person", "facility", "session", "setting", "audit_log", "element"]) expect((await one.query(`SELECT * FROM ${t}`)).rows, t).toHaveLength(0);
     } finally {
       await one.end();
     }
   });
 
   it("refuses to write another club's rows, and a row without a club", async () => {
-    await expect(withClub(s.appDb, s.clubId, (c) => c.query("INSERT INTO hall (club_id, name) VALUES ($1, 'Fremd')", [B]))).rejects.toThrow(/row-level security/);
-    await expect(s.appDb.query("INSERT INTO hall (name) VALUES ('Ohne')")).rejects.toThrow(/row-level security|club_id/);
-    expect((await withClub(s.appDb, s.clubId, (c) => c.query("UPDATE hall SET name = 'x' WHERE id = $1", [bHall]))).rowCount).toBe(0);
-    expect((await withClub(s.appDb, s.clubId, (c) => c.query("DELETE FROM hall WHERE id = $1", [bHall]))).rowCount).toBe(0);
+    await expect(withClub(s.appDb, s.clubId, (c) => c.query("INSERT INTO facility (club_id, name) VALUES ($1, 'Fremd')", [B]))).rejects.toThrow(/row-level security/);
+    await expect(s.appDb.query("INSERT INTO facility (name) VALUES ('Ohne')")).rejects.toThrow(/row-level security|club_id/);
+    expect((await withClub(s.appDb, s.clubId, (c) => c.query("UPDATE facility SET name = 'x' WHERE id = $1", [bHall]))).rowCount).toBe(0);
+    expect((await withClub(s.appDb, s.clubId, (c) => c.query("DELETE FROM facility WHERE id = $1", [bHall]))).rowCount).toBe(0);
   });
 });
 
@@ -67,7 +67,7 @@ describe("the API as a user of club A", () => {
     // the same name in A and B is two halls: names are unique per club
     expect((await lea("POST", "/halls", { name: "Halle B" })).statusCode).toBe(201);
     expect((await s.db.query("SELECT name FROM person WHERE id = $1", [bea])).rows[0].name).toBe("Bea Bé");
-    expect((await s.db.query("SELECT name FROM hall WHERE id = $1", [bHall])).rows[0].name).toBe("Halle B");
+    expect((await s.db.query("SELECT name FROM facility WHERE id = $1", [bHall])).rows[0].name).toBe("Halle B");
   });
 
   it("a user of B sees only B", async () => {

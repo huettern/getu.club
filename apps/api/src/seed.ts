@@ -81,10 +81,10 @@ export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promi
   await insert("INSERT INTO training (id, name, color, pos) SELECT id, name, color, pos FROM jsonb_to_recordset($1) AS x(id uuid, name text, color text, pos int)", r.trainings.map((t, i) => ({ id: trainingId.get(t.key), name: t.name, color: t.color, pos: i })));
   // one hall per distinct name, one of every discipline (the column default)
   const hallId = new Map([...new Set(times.map((x) => x.hall))].map((name) => [name, randomUUID()]));
-  await insert("INSERT INTO hall (id, name) SELECT id, name FROM jsonb_to_recordset($1) AS x(id uuid, name text)", [...hallId].map(([name, id]) => ({ id, name })));
+  await insert("INSERT INTO facility (id, name) SELECT id, name FROM jsonb_to_recordset($1) AS x(id uuid, name text)", [...hallId].map(([name, id]) => ({ id, name })));
   await insert(
-    "INSERT INTO training_time (id, training_id, weekday, start_time, end_time, hall_id) SELECT id, training_id, weekday, start_time::time, end_time::time, hall_id FROM jsonb_to_recordset($1) AS x(id uuid, training_id uuid, weekday int, start_time text, end_time text, hall_id uuid)",
-    times.map((x) => ({ id: x.id, training_id: trainingId.get(x.training), weekday: x.weekday, start_time: x.startTime, end_time: x.endTime, hall_id: hallId.get(x.hall) })),
+    "INSERT INTO training_time (id, training_id, weekday, start_time, end_time, facility_id) SELECT id, training_id, weekday, start_time::time, end_time::time, facility_id FROM jsonb_to_recordset($1) AS x(id uuid, training_id uuid, weekday int, start_time text, end_time text, facility_id uuid)",
+    times.map((x) => ({ id: x.id, training_id: trainingId.get(x.training), weekday: x.weekday, start_time: x.startTime, end_time: x.endTime, facility_id: hallId.get(x.hall) })),
   );
   await insert(
     "INSERT INTO training_group (id, training_id, name, level, coaches_needed, pos) SELECT id, training_id, name, level, coaches_needed, pos FROM jsonb_to_recordset($1) AS x(id uuid, training_id uuid, name text, level text, coaches_needed int, pos int)",
@@ -104,7 +104,7 @@ export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promi
   await insert("INSERT INTO calendar_entry (from_date, to_date, label, kind, no_training) SELECT from_date, to_date, label, kind, no_training FROM jsonb_to_recordset($1) AS x(from_date date, to_date date, label text, kind text, no_training boolean)", d.calendar.map((e) => ({ from_date: e.from, to_date: e.to, label: e.label, kind: e.kind, no_training: e.noTraining })));
 
   // occurrences: one session per training and date, one group session per sheet row
-  const sessions = new Map<string, { id: string; training_id: string; training_time_id: string; date: string; start_time: string; end_time: string; hall_id: string }>();
+  const sessions = new Map<string, { id: string; training_id: string; training_time_id: string; date: string; start_time: string; end_time: string; facility_id: string }>();
   // the sheet plans coaches during holidays; a noTraining entry means no session there
   const held = d.trainings.filter((o) => !d.calendar.some((e) => e.noTraining && e.from <= o.date && o.date <= e.to));
   const groupSessions = held.map((o) => {
@@ -112,11 +112,11 @@ export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promi
     const t = timeOf(training, isoWeekday(o.date));
     if (!t) throw new Error(`Seed: ${training} has no training time on ${o.date}`);
     const key = `${training}|${o.date}`;
-    if (!sessions.has(key)) sessions.set(key, { id: randomUUID(), training_id: trainingId.get(training)!, training_time_id: t.id, date: o.date, start_time: t.startTime, end_time: t.endTime, hall_id: hallId.get(t.hall)! });
+    if (!sessions.has(key)) sessions.set(key, { id: randomUUID(), training_id: trainingId.get(training)!, training_time_id: t.id, date: o.date, start_time: t.startTime, end_time: t.endTime, facility_id: hallId.get(t.hall)! });
     return { id: randomUUID(), session_id: sessions.get(key)!.id, group_id: groupId.get(o.group), resources: o.disciplines.map(up), o };
   });
   await insert(
-    "INSERT INTO session (id, training_id, training_time_id, date, start_time, end_time, hall_id) SELECT id, training_id, training_time_id, date, start_time::time, end_time::time, hall_id FROM jsonb_to_recordset($1) AS x(id uuid, training_id uuid, training_time_id uuid, date date, start_time text, end_time text, hall_id uuid)",
+    "INSERT INTO session (id, training_id, training_time_id, date, start_time, end_time, facility_id) SELECT id, training_id, training_time_id, date, start_time::time, end_time::time, facility_id FROM jsonb_to_recordset($1) AS x(id uuid, training_id uuid, training_time_id uuid, date date, start_time text, end_time text, facility_id uuid)",
     [...sessions.values()],
   );
   await insert(

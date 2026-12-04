@@ -379,7 +379,7 @@ describe("the migration runner", () => {
   it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names).toEqual([...names].sort());
-    expect(names.slice(-2)).toEqual(["031_getu_group.sql", "032_packets.sql"]);
+    expect(names.slice(-3)).toEqual(["031_getu_group.sql", "032_packets.sql", "033_facility.sql"]);
   });
 
   it("refuses a repeated number and a missing packet folder", () => {
@@ -481,16 +481,16 @@ describe("migrations 031_getu_group and 032_packets", () => {
       expect(await rows("SELECT g.name, k.rotation, k.per_session FROM packet_getu_group k JOIN training_group g ON g.id = k.group_id ORDER BY g.name")).toEqual([
         { name: "G", rotation: ["SP", "SR", "BA"], per_session: 2 }, { name: "G2", rotation: [], per_session: 0 }]);
       expect(await rows("SELECT resources FROM group_session ORDER BY cardinality(resources) DESC")).toEqual([{ resources: ["BO", "SSB", "SP"] }, { resources: [] }]);
-      expect(await rows("SELECT name, resources FROM hall ORDER BY name")).toEqual([
+      expect(await rows("SELECT name, resources FROM facility ORDER BY name")).toEqual([
         { name: "H", resources: { BA: 1, RE: 2, BO: 0, SSB: 0, SR: 1, SP: 1 } }, { name: "Leer", resources: {} }, { name: "Teil", resources: { SR: 3 } }]);
       expect(await rows("SELECT packets FROM club")).toEqual([{ packets: ["getu"] }]);
       expect(await rows("SELECT DISTINCT packet FROM training")).toEqual([{ packet: "getu" }]);
       expect((await rows("SELECT to_regclass('discipline') AS t"))[0].t).toBeNull();
       expect(await rows("SELECT name, gymnast_archived, gymnast_group_id IS NOT NULL AS grouped FROM person ORDER BY name")).toEqual([
         { name: "Alt", gymnast_archived: true, grouped: true }, { name: "Leiter", gymnast_archived: false, grouped: true }, { name: "Ohne", gymnast_archived: false, grouped: false }]);
-      // The new shape holds: the hall default is the manifest's, a group's row goes with the group, and the CHECKs refuse bad rows.
-      await q.query("INSERT INTO hall (name) VALUES ('Neu')");
-      expect((await rows("SELECT resources FROM hall WHERE name = 'Neu'"))[0].resources).toEqual({ BA: 1, RE: 1, BO: 1, SSB: 0, SR: 1, SP: 1 });
+      // The new shape holds: the facility default is the manifest's, a group's row goes with the group, and the CHECKs refuse bad rows.
+      await q.query("INSERT INTO facility (name) VALUES ('Neu')");
+      expect((await rows("SELECT resources FROM facility WHERE name = 'Neu'"))[0].resources).toEqual({ BA: 1, RE: 1, BO: 1, SSB: 0, SR: 1, SP: 1 });
       await expect(q.query("UPDATE packet_getu_group SET per_session = 9")).rejects.toThrow(/packet_getu_group_per_session/);
       await expect(q.query("UPDATE club SET packets = '{getu,other}'")).rejects.toThrow(/club_packets_v1/);
       await q.query("UPDATE club SET features = '{trainingsplan}'");
@@ -548,6 +548,84 @@ describe("migrations 031_getu_group and 032_packets", () => {
   });
 });
 
+describe("migration 033_facility", () => {
+  const to032 = (all: Migration[]) => all.filter((f) => f.name < "033");
+
+  // Builds a schema at 030 with the one club and loads data through `setup` on a pool scoped to the club.
+  async function at030(setup: (q: pg.Pool) => Promise<void>, run: (p: pg.Pool, q: pg.Pool) => Promise<void>) {
+    const sc = `t_${randomUUID().replace(/-/g, "")}`;
+    await admin.query(`CREATE SCHEMA ${sc}`);
+    const p = new pg.Pool({ connectionString: URL_, options: `-c search_path=${sc}` });
+    try {
+      await migrate(p, to030);
+      const q = await inClub(p, sc);
+      try {
+        await setup(q);
+        await run(p, q);
+      } finally {
+        await q.end();
+      }
+    } finally {
+      await p.end();
+      await admin.query(`DROP SCHEMA ${sc} CASCADE`);
+    }
+  }
+  const one = async (q: pg.Pool, sql: string, args: unknown[] = []) => (await q.query(sql, args)).rows[0].id as string;
+  const rows = async (q: pg.Pool, sql: string) => (await q.query(sql)).rows;
+
+  it("moves ugly data in one run: every reference, archived and empty halls keep their ids, and no hall name is left", async () => {
+    const ids: Record<string, string> = {};
+    await at030(async (q) => {
+      await q.query("INSERT INTO discipline (code, name, pos) VALUES ('Ba', 'Barren', 0), ('Re', 'Reck', 1), ('Bo', 'Boden', 2), ('SSB', 'Schulstufenbarren', 3), ('SR', 'Schaukelringe', 4), ('Sp', 'Sprung', 5)");
+      const tr = await one(q, "INSERT INTO training (name, pos) VALUES ('T', 0) RETURNING id");
+      ids.used = await one(q, "INSERT INTO hall (name) VALUES ('Benutzt') RETURNING id");
+      ids.archived = await one(q, "INSERT INTO hall (name, archived) VALUES ('Alt', true) RETURNING id");
+      ids.empty = await one(q, "INSERT INTO hall (name, resources) VALUES ('Leer', '{}') RETURNING id");
+      ids.unused = await one(q, "INSERT INTO hall (name) VALUES ('Frei') RETURNING id");
+      await q.query("INSERT INTO training_time (training_id, weekday, start_time, end_time, hall_id) VALUES ($1, 1, '18:00', '19:00', $2)", [tr, ids.archived]);
+      await q.query("INSERT INTO session (training_id, date, start_time, end_time, hall_id) VALUES ($1, '2026-09-14', '18:00', '19:00', $2)", [tr, ids.used]);
+      await q.query("INSERT INTO calendar_entry (from_date, to_date, label, no_training, hall_id, kind) VALUES ('2026-09-14', '2026-09-20', 'zu', true, $1, 'hall_closed')", [ids.empty]);
+    }, async (p, q) => {
+      await migrate(p);
+      expect(await rows(q, "SELECT id, name, archived, resources FROM facility ORDER BY name")).toEqual([
+        { id: ids.archived, name: "Alt", archived: true, resources: { BA: 1, RE: 1, BO: 1, SSB: 0, SR: 1, SP: 1 } },
+        { id: ids.used, name: "Benutzt", archived: false, resources: { BA: 1, RE: 1, BO: 1, SSB: 0, SR: 1, SP: 1 } },
+        { id: ids.unused, name: "Frei", archived: false, resources: { BA: 1, RE: 1, BO: 1, SSB: 0, SR: 1, SP: 1 } },
+        { id: ids.empty, name: "Leer", archived: false, resources: {} }]);
+      expect(await rows(q, "SELECT facility_id FROM training_time")).toEqual([{ facility_id: ids.archived }]);
+      expect(await rows(q, "SELECT facility_id FROM session")).toEqual([{ facility_id: ids.used }]);
+      expect(await rows(q, "SELECT facility_id, kind FROM calendar_entry")).toEqual([{ facility_id: ids.empty, kind: "hall_closed" }]); // the kind value stays until the v1 contract step
+      // nothing is called hall any more: table, columns, constraints and indexes
+      expect(await rows(q, `SELECT to_regclass('hall') AS t`)).toEqual([{ t: null }]);
+      expect(await rows(q, `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema() AND column_name LIKE '%hall%'`)).toEqual([]);
+      expect(await rows(q, `SELECT conname FROM pg_constraint WHERE connamespace = current_schema()::regnamespace AND conname LIKE '%hall%' AND conname <> 'calendar_entry_kind_check'`)).toEqual([]);
+      expect(await rows(q, `SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND indexname LIKE '%hall%'`)).toEqual([]);
+      // the foreign keys still hold, club-scoped
+      await expect(q.query("DELETE FROM facility WHERE id = $1", [ids.used])).rejects.toThrow(/session_facility_id_club_fkey/);
+      await expect(q.query("DELETE FROM facility WHERE id = $1", [ids.archived])).rejects.toThrow(/training_time_facility_id_club_fkey/);
+      await expect(q.query("DELETE FROM facility WHERE id = $1", [ids.empty])).rejects.toThrow(/calendar_entry_facility_id_club_fkey/);
+      await expect(q.query("INSERT INTO facility (name) VALUES ('Alt')")).rejects.toThrow(/facility_name_key/);
+      await q.query("DELETE FROM facility WHERE id = $1", [ids.unused]);
+    });
+  });
+
+  it("033 refuses a resource key that is not upper case, and refuses to run twice", async () => {
+    await at030(async (q) => {
+      await q.query("INSERT INTO discipline (code, name, pos) VALUES ('Ba', 'Barren', 0), ('Re', 'Reck', 1), ('Bo', 'Boden', 2), ('SSB', 'Schulstufenbarren', 3), ('SR', 'Schaukelringe', 4), ('Sp', 'Sprung', 5)");
+      await q.query("INSERT INTO hall (name) VALUES ('H')");
+    }, async (p, q) => {
+      await migrate(p, to032);
+      const id = await one(q, "SELECT id FROM hall");
+      await q.query("UPDATE hall SET resources = '{\"Ba\":1}'");
+      await expect(migrate(p)).rejects.toThrow(new RegExp(`hall ${id}: resource keys are not upper case`));
+      expect((await q.query("SELECT max(name) AS m FROM schema_migration")).rows[0].m).toBe("032_packets.sql");
+      await q.query("UPDATE hall SET resources = '{\"BA\":1}'");
+      await migrate(p);
+      await expect(p.query(readFileSync(new URL("033_facility.sql", dir), "utf8"))).rejects.toThrow(/033 needs the table hall/);
+    });
+  });
+});
+
 describe("a full migrate", () => {
   it("gives every club table row security, the club_isolation policy and exactly the four data grants of the app role", async () => {
     const sc = `t_${randomUUID().replace(/-/g, "")}`;
@@ -593,7 +671,7 @@ describe("a full migrate", () => {
     try {
       await migrate(p);
       await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
-      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 032_packets.sql is already applied/);
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 033_facility.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);

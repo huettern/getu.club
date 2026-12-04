@@ -58,7 +58,6 @@ audit_log.person_id
 audit_log.text
 calendar_entry.club_id
 calendar_entry.from_date
-calendar_entry.hall_id
 calendar_entry.id
 calendar_entry.kind
 calendar_entry.label
@@ -156,11 +155,6 @@ group_session.group_id
 group_session.id
 group_session.session_id
 group_session.status
-hall.archived
-hall.club_id
-hall.id
-hall.name
-hall.resources
 invite.account_id
 invite.club_id
 invite.email
@@ -248,7 +242,6 @@ session.club_id
 session.date
 session.edited
 session.end_time
-session.hall_id
 session.id
 session.start_time
 session.status
@@ -273,7 +266,6 @@ training_group.pos
 training_group.training_id
 training_time.club_id
 training_time.end_time
-training_time.hall_id
 training_time.id
 training_time.start_time
 training_time.training_id

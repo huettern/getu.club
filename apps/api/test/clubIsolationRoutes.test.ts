@@ -112,15 +112,15 @@ beforeAll(async () => {
   const acc = (await s.db.query("INSERT INTO account (email, email_verified_at) VALUES ('b-iso@b.test', now()) RETURNING id")).rows[0].id;
   ids.person = await ins("person", { name: `${MARK} Bea`, roles: ["coach", "club_admin"], section: "Tu", account_id: acc });
   ids.gymnastPerson = await ins("person", { name: `${MARK} Gym`, roles: ["gymnast"], section: "Tu" });
-  ids.hall = await ins("hall", { name: `${MARK} Halle` });
+  ids.hall = await ins("facility", { name: `${MARK} Halle` });
   ids.training = await ins("training", { name: `${MARK} Training`, pos: 0 });
   ids.group = await ins("training_group", { name: `${MARK} Gruppe`, level: "x", coaches_needed: 1, training_id: ids.training, pos: 0 });
   await ins("packet_getu_group", { group_id: ids.group, rotation: ["BA"], per_session: 1 }, "group_id");
   await s.db.query("UPDATE person SET gymnast_group_id = $2 WHERE id = $1", [ids.gymnastPerson, ids.group]);
   ids.gymnast = ids.gymnastPerson;
-  ids.time = await ins("training_time", { training_id: ids.training, weekday: 3, start_time: "17:00", end_time: "18:00", hall_id: ids.hall });
+  ids.time = await ins("training_time", { training_id: ids.training, weekday: 3, start_time: "17:00", end_time: "18:00", facility_id: ids.hall });
   await ins("regular_coach", { group_id: ids.group, training_time_id: ids.time, person_id: ids.person }, "group_id");
-  ids.session = await ins("session", { training_id: ids.training, training_time_id: ids.time, date: "2026-11-13", start_time: "17:00", end_time: "18:00", hall_id: ids.hall });
+  ids.session = await ins("session", { training_id: ids.training, training_time_id: ids.time, date: "2026-11-13", start_time: "17:00", end_time: "18:00", facility_id: ids.hall });
   ids.groupSession = await ins("group_session", { session_id: ids.session, group_id: ids.group });
   ids.slot = await ins("coach_slot", { group_session_id: ids.groupSession, person_id: ids.person, origin: "regular" });
   await ins("absence", { person_id: ids.person, date: "2026-11-13", kind: "A" }, "date");
@@ -152,7 +152,7 @@ beforeAll(async () => {
   ids.feedback = await ins("feedback", { person_id: ids.person, kind: "bug", text: `${MARK} feedback`, env: "test", screenshot: Buffer.from("shot"), screenshot_type: "image/png" });
   const one = async (sql: string) => (await s.db.query(sql)).rows[0].id;
   aIds.person = await one("SELECT p.id FROM person p JOIN account a ON a.id = p.account_id WHERE a.username = 'marco'");
-  aIds.hall = await one("INSERT INTO hall (name) VALUES ('A Halle') RETURNING id");
+  aIds.hall = await one("INSERT INTO facility (name) VALUES ('A Halle') RETURNING id");
   aIds.training = await one("INSERT INTO training (name, pos) VALUES ('A Training', 0) RETURNING id");
   aIds.group = await one(`INSERT INTO training_group (name, level, coaches_needed, training_id, pos) VALUES ('A Gruppe', 'x', 1, '${aIds.training}', 0) RETURNING id`);
   aIds.gymnast = await one(`INSERT INTO person (name, roles, section, gymnast_group_id) VALUES ('A Gym', '{gymnast}', 'Tu', '${aIds.group}') RETURNING id`);
@@ -219,11 +219,11 @@ describe("club isolation over every route of the contract", () => {
 describe("a row cannot reference another club's row", () => {
   const cross = (sql: string, ...args: unknown[]) => expect(s.db.query(sql, args)).rejects.toThrow(/foreign key|violates/);
   it("is refused by the composite foreign keys, even for the owner", async () => {
-    const aHall = (await s.db.query("SELECT id FROM hall WHERE club_id = $1 LIMIT 1", [s.clubId])).rows[0].id;
+    const aHall = (await s.db.query("SELECT id FROM facility WHERE club_id = $1 LIMIT 1", [s.clubId])).rows[0].id;
     const aTraining = (await s.db.query("SELECT id FROM training WHERE club_id = $1 LIMIT 1", [s.clubId])).rows[0].id;
     const aPerson = (await s.db.query("SELECT id FROM person WHERE club_id = $1 LIMIT 1", [s.clubId])).rows[0].id;
-    await cross("INSERT INTO session (club_id, training_id, date, start_time, end_time, hall_id) VALUES ($1, $2, '2026-12-24', '10:00', '11:00', $3)", B, ids.training, aHall);
-    await cross("INSERT INTO session (club_id, training_id, date, start_time, end_time, hall_id) VALUES ($1, $2, '2026-12-24', '10:00', '11:00', $3)", B, aTraining, ids.hall);
+    await cross("INSERT INTO session (club_id, training_id, date, start_time, end_time, facility_id) VALUES ($1, $2, '2026-12-24', '10:00', '11:00', $3)", B, ids.training, aHall);
+    await cross("INSERT INTO session (club_id, training_id, date, start_time, end_time, facility_id) VALUES ($1, $2, '2026-12-24', '10:00', '11:00', $3)", B, aTraining, ids.hall);
     await cross("INSERT INTO coach_slot (club_id, group_session_id, person_id, origin) VALUES ($1, $2, $3, 'regular')", B, ids.groupSession, aPerson);
     await cross("UPDATE person SET gymnast_group_id = (SELECT id FROM training_group WHERE club_id = $1 LIMIT 1) WHERE id = $2", s.clubId, ids.person);
     await cross("INSERT INTO packet_getu_group (club_id, group_id, rotation, per_session) VALUES ($1, (SELECT id FROM training_group WHERE club_id = $2 LIMIT 1), '{}', 0)", B, s.clubId);
