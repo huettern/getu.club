@@ -6,10 +6,13 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/api/package.json apps/api/
 # the lockfile lists every workspace project, so its manifest must be present
 COPY apps/web/package.json apps/web/
+COPY packets/getu/package.json packets/getu/
 RUN pnpm install --frozen-lockfile --filter @getu/api...
+COPY packets/getu/tsconfig.json packets/getu/plan.ts packets/getu/
 COPY apps/api/tsconfig.json apps/api/
 COPY apps/api/src apps/api/src
-RUN pnpm --filter @getu/api build
+# the packet builds first: the api imports its dist
+RUN pnpm --filter @getu/api... build
 
 FROM node:22-alpine
 # build info shown in Plattform > System (compose passes them from the env file or the shell)
@@ -22,8 +25,11 @@ WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
+COPY packets/getu/package.json packets/getu/
 RUN pnpm install --frozen-lockfile --prod --filter @getu/api...
 COPY --from=build /repo/apps/api/dist apps/api/dist
+COPY --from=build /repo/packets/getu/dist packets/getu/dist
+COPY packets/getu/manifest.json packets/getu/
 COPY apps/api/migrations apps/api/migrations
 COPY seed seed
 WORKDIR /repo/apps/api

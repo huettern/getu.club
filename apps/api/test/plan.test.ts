@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeDiff, findClashes, nextDisciplines, type ClashInput, type Existing, type ExistingSession, type Rules } from "../src/plan.js";
+import { computeDiff, type Existing, type ExistingSession, type Rules } from "../src/plan.js";
 
 // 2030-01-07 is a Monday. All rules below are made up for the tests.
 const TODAY = "2030-01-07";
@@ -28,15 +28,6 @@ const existing = (date: string, over: Partial<ExistingSession> = {}, gs: Partial
   id: "X" + date, trainingId: "T1", timeId: "M1", date, start: "18:00", end: "20:00", hall: H, status: "planned", edited: false,
   groups: [{ id: "S" + date, groupId: "G1", disciplines: ["Ba", "Re", "Bo"], status: "planned", edited: false, slots: [{ id: "L" + date, personId: null, origin: null }], ...gs }],
   ...over,
-});
-
-describe("rotation", () => {
-  it("continues the ring like the club's sheet", () => {
-    expect(nextDisciplines(ROT, 3, ["Bo", "SR", "Sp"])).toEqual(["Ba", "Re", "Bo"]);
-    expect(nextDisciplines(ROT, 3, undefined)).toEqual(["Ba", "Re", "Bo"]);
-    expect(nextDisciplines(ROT, 3, ["Ba", "Re", "Bo"])).toEqual(["SR", "Sp", "Ba"]);
-    expect(nextDisciplines([], 0, ["Ba"])).toEqual([]);
-  });
 });
 
 describe("computeDiff: fill", () => {
@@ -230,60 +221,6 @@ describe("computeDiff: rebuild", () => {
   it("a one-off session survives a rebuild even where the rules produce nothing", () => {
     const e: Existing = { sessions: [existing("2030-01-09", { timeId: null, edited: true })], lastDisciplines: {} }; // a Wednesday
     expect(run(rules(), e, "2030-01-07", "2030-01-13", "rebuild").ops.some((o) => o.op === "removeSession")).toBe(false);
-  });
-});
-
-describe("findClashes", () => {
-  const gs = (group: string, start: string, end: string, disciplines: string[], over: Partial<ClashInput> = {}): ClashInput =>
-    ({ date: "2030-01-07", hall: H, start, end, training: "T", group, disciplines, planned: true, ...over });
-  // the sheet's pattern: four groups at 18:00-20:00, starts Bo / Re / Ba / Sp on the ring, 3 per session
-  const ring = ["Ba", "Re", "Bo", "SR", "Sp"];
-  const pattern = (shift = 0) => ["Bo", "Re", "Ba", "Sp"].map((first, i) => {
-    const k = ring.indexOf(first) + (i === 3 ? shift : 0); // the last group moves one step on the ring
-    return gs("G" + i, "18:00", "20:00", [0, 1, 2].map((n) => ring[(k + n) % 5]));
-  });
-
-  it("the sheet's pattern has no clash, on any of its rotation steps", () => {
-    for (let step = 0; step < 5; step++) {
-      const day = ["Bo", "Re", "Ba", "Sp"].map((first, i) => gs("G" + i, "18:00", "20:00", [0, 1, 2].map((n) => ring[(ring.indexOf(first) + 3 * step + n) % 5])));
-      expect(findClashes(day, RES)).toEqual([]);
-    }
-  });
-
-  it("shifting one group's start by one produces clashes", () => {
-    const c = findClashes(pattern(1), RES);
-    expect(c.length).toBeGreaterThan(0);
-    expect(c[0]).toMatchObject({ date: "2030-01-07", hall: H, discipline: "Ba", from: "18:00", to: "18:40", capacity: 1 }); // Sp -> Ba meets Ba
-  });
-
-  it("blocks that only touch do not clash; real overlap in time does", () => {
-    // 17:15-18:45 (30 min blocks) against 18:00-20:00 (40 min blocks)
-    const early = gs("E", "17:15", "18:45", ["Ba", "Re", "Bo"]);
-    expect(findClashes([early, gs("L", "18:00", "20:00", ["Re", "Ba", "Bo"])], RES)).toEqual([
-      { date: "2030-01-07", hall: H, discipline: "Re", from: "18:00", to: "18:15", capacity: 1, groups: [{ training: "T", group: "E" }, { training: "T", group: "L" }] },
-    ]);
-    expect(findClashes([gs("A", "18:00", "19:00", ["Ba"]), gs("B", "19:00", "20:00", ["Ba"])], RES)).toEqual([]); // 19:00 touches
-    expect(findClashes([gs("A", "18:00", "20:00", ["Ba", "Re", "Bo"]), gs("B", "18:00", "18:40", ["Re"])], RES)).toEqual([]); // 18:40 touches
-  });
-
-  it("different halls and cancelled sessions never clash", () => {
-    const a = gs("A", "18:00", "20:00", ["Ba"]);
-    expect(findClashes([a, gs("B", "18:00", "20:00", ["Ba"], { hall: H2 })], RES)).toEqual([]);
-    expect(findClashes([a, gs("B", "18:00", "20:00", ["Ba"], { planned: false })], RES)).toEqual([]);
-    expect(findClashes([a, gs("B", "18:00", "20:00", [])], RES)).toEqual([]);
-  });
-
-  it("capacity: two apparatus take two groups but not three; zero makes any use a clash; one clash per maximal span", () => {
-    const two = { H1: { ...ONE, Re: 2 } };
-    const re = (g: string, over: Partial<ClashInput> = {}) => gs(g, "18:00", "19:00", ["Re"], over);
-    expect(findClashes([re("A"), re("B")], two)).toEqual([]);
-    expect(findClashes([re("A"), re("B"), re("C")], two)).toEqual([
-      { date: "2030-01-07", hall: H, discipline: "Re", from: "18:00", to: "19:00", capacity: 2, groups: [{ training: "T", group: "A" }, { training: "T", group: "B" }, { training: "T", group: "C" }] },
-    ]);
-    expect(findClashes([re("A")], { H1: { ...ONE, Re: 0 } })).toMatchObject([{ discipline: "Re", capacity: 0, groups: [{ group: "A" }] }]);
-    expect(findClashes([re("A")], { H1: { Ba: 1 } })).toHaveLength(1); // a missing code counts as 0
-    // 18:00-19:00 with A, B and 18:30-19:30 with C: demand 2 from 18:30 to 19:00 only
-    expect(findClashes([re("A"), gs("C", "18:30", "19:30", ["Re"]), re("B", { hall: H2 })], RES)).toMatchObject([{ from: "18:30", to: "19:00" }]);
   });
 });
 
