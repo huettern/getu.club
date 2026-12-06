@@ -34,7 +34,7 @@ B1 device ↔ server (TLS) · B2 server ↔ database and backups · B3 server �
 |---|---|---|---|---|
 | T1 | Platform serves a modified web build that exfiltrates keys | A5, A9 | Reproducible builds, published digests, SRI, strict CSP, verify page (crypto spec §10); native apps through store review | **High residual**: a user who does not check is exposed. Documented on the privacy page. |
 | T2 | Database dump, backup or subpoena reveals club data | A5, A6 | Field encryption; backups age-encrypted; plaintext getu backups deleted after migration | Metadata and structure remain readable (list published) |
-| T3 | Server swaps ciphertexts between rows or clubs | A5 | AD binds club, table, row, column, scope, epoch (§5) | None known |
+| T3 | Server swaps ciphertexts between rows or clubs | A5 | AD binds club, table, row, column (fixed names, §5), scope, epoch (§5) | None known |
 | T4 | Server injects a fake public key for a new member to receive club keys | A5 | Roster log, MAC with invite secret, verified invites for admins (§6.3) | Standard invites trust the server at join (TOFU); later swaps are visible |
 | T5 | Server hides or reorders roster or grant entries | A5 | Hash chains, signed entries, client-held heads, fork warning | A client that never saw the head before cannot detect a consistent fake history from the start |
 | T6 | Platform admin reads data without consent | A5 | No plaintext on server; support only via signed, logged, expiring grants; rotation at grant end | Data shown during a grant stays seen |
