@@ -36,7 +36,7 @@ nav:
       - Current build: demonstrator.md
       - Glossary: glossary.md
       - NDS export notes: nds/reference.md
-      - "J+S courses: scope and place (draft)": nds/course-scope.md
+      - "J+S courses: scope, place and leader function (draft)": nds/course-scope.md
   - Clients:
       - iOS: ios.md
   - Security:
