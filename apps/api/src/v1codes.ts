@@ -7,6 +7,8 @@ const STORED = Object.fromEntries(Object.entries(V1).map(([s, v]) => [v, s]));
 
 export const toV1 = (code: string) => V1[code] ?? code;
 export const fromV1 = (code: string) => STORED[code] ?? code;
+/** A row with an `apparatus` column, the code in its v1 spelling. */
+export const rowToV1 = <T extends { apparatus: string | null }>(r: T): T => ({ ...r, apparatus: r.apparatus && toV1(r.apparatus) });
 /** The role `participant` is `gymnast` on the v1 wire (ADR 0014 decision 4). */
 export const rolesToV1 = (r: string[]) => r.map((x) => (x === "participant" ? "gymnast" : x));
 export const rolesFromV1 = (r: string[]) => r.map((x) => (x === "gymnast" ? "participant" : x));

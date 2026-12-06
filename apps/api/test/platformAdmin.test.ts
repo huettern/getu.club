@@ -23,12 +23,12 @@ describe("clubs", () => {
     expect(r.statusCode).toBe(201);
     expect(r.json()).toMatchObject({ slug: "turnen-m", features: ALL, status: "active", memberCount: 1, admins: [{ name: "Jasmin Muster", pending: true }], openInvites: 1, lastLoginAt: null, statusReason: null, inviteUrl: expect.stringContaining("/einladung/") });
     const id = r.json().id;
-    const abbrOf = async (club: string) => (await s.db.query("SELECT abbr, expansion FROM element_abbreviation WHERE club_id = $1", [club])).rows.map((x) => [x.abbr, x.expansion]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    const abbrOf = async (club: string) => (await s.db.query("SELECT abbr, expansion FROM packet_getu_element_abbreviation WHERE club_id = $1", [club])).rows.map((x) => [x.abbr, x.expansion]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
     const abbr = await abbrOf(id);
     expect(abbr).toEqual([...DEFAULT_ABBREVIATIONS].sort((a, b) => (a[0] < b[0] ? -1 : 1)));
     // the first club got the same set from migration 012
     expect(await abbrOf(s.clubId)).toEqual(abbr);
-    expect((await s.db.query("SELECT count(*)::int AS n FROM element WHERE club_id = $1", [id])).rows[0].n).toBe(0);
+    expect((await s.db.query("SELECT count(*)::int AS n FROM packet_getu_element WHERE club_id = $1", [id])).rows[0].n).toBe(0);
 
     const two = await lea("POST", "/platform/clubs", { slug: "turnen-n", name: "Turnen N", adminEmail: "lea@getu.test", features: ["trainingsplan", "attendance"] });
     expect(two.statusCode).toBe(201); // adminName is not needed for an existing account
@@ -180,6 +180,23 @@ describe("features and status", () => {
     expect(await off(ALL)).toBe(200);
     expect((await lea("GET", "/element-lists")).statusCode).toBe(200);
     expect((await lea("GET", "/me")).json().club.features).toEqual(ALL);
+  });
+
+  it("a club without the getu packet answers 403 feature_off on elements, and PATCH cannot switch elements on for it", async () => {
+    // the CHECKs of 032 forbid such a club while v1 is served, so they are lifted for this case
+    await s.db.query("ALTER TABLE club DROP CONSTRAINT club_packets_v1, DROP CONSTRAINT club_packets_features");
+    try {
+      await s.db.query("UPDATE club SET packets = '{}' WHERE id = $1", [s.clubId]);
+      expect(await code("/elements")).toEqual([403, "feature_off"]);
+      expect(await code("/element-lists")).toEqual([403, "feature_off"]);
+      expect((await lea("GET", "/people")).statusCode).toBe(200);
+      const r = await lea("PATCH", `/platform/clubs/${s.clubId}`, { features: ALL });
+      expect([r.statusCode, r.json().code]).toEqual([400, "feature_dependency"]);
+      expect(await off(["trainingsplan", "attendance"])).toBe(200);
+    } finally {
+      await s.db.query("UPDATE club SET packets = '{getu}', features = $2 WHERE id = $1", [s.clubId, ALL]);
+      await s.db.query("ALTER TABLE club ADD CONSTRAINT club_packets_v1 CHECK (packets <@ ARRAY['getu']::text[]), ADD CONSTRAINT club_packets_features CHECK ('elements' <> ALL (features) OR 'getu' = ANY (packets))");
+    }
   });
 
   it("a suspended club closes for its members, not for the platform", async () => {

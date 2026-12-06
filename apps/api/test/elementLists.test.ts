@@ -38,9 +38,9 @@ describe.skipIf(!haveCatalogue)("element detail and hints", () => {
   it("404 for an unknown element; a withdrawn one still loads", async () => {
     expect((await lea("GET", "/elements/99999")).statusCode).toBe(404);
     expect((await lea("GET", "/elements/abc")).statusCode).toBe(400);
-    await s.db.query("UPDATE element SET withdrawn_at = now() WHERE id = 144");
+    await s.db.query("UPDATE packet_getu_element SET withdrawn_at = now() WHERE id = 144");
     expect((await lea("GET", "/elements/144")).json().element).toMatchObject({ id: 144, withdrawn: true });
-    await s.db.query("UPDATE element SET withdrawn_at = NULL WHERE id = 144");
+    await s.db.query("UPDATE packet_getu_element SET withdrawn_at = NULL WHERE id = 144");
   });
 
   it("a coach writes, only the author edits, the author or an admin deletes (admin on others audited)", async () => {
@@ -78,7 +78,7 @@ describe.skipIf(!haveCatalogue)("abbreviations", () => {
     expect((await marco("PUT", "/element-abbreviations", [])).statusCode).toBe(403);
     for (const bad of [[{ abbr: "sw5", expansion: "x" }], [{ abbr: "123", expansion: "x" }], [{ abbr: "Rw", expansion: "x" }], [{ abbr: "a".repeat(11), expansion: "x" }], [{ abbr: "a", expansion: "" }], [{ abbr: "a", expansion: "x" }, { abbr: "a", expansion: "y" }]])
       expect((await lea("PUT", "/element-abbreviations", bad)).statusCode, JSON.stringify(bad)).toBe(400);
-    expect(await count("element_abbreviation")).toBe(19);
+    expect(await count("packet_getu_element_abbreviation")).toBe(19);
     expect((await lea("PUT", "/element-abbreviations", [{ abbr: "sw", expansion: "seitwärts" }, { abbr: "rw", expansion: "rückwärts" }])).json()).toEqual([{ abbr: "rw", expansion: "rückwärts" }, { abbr: "sw", expansion: "seitwärts" }]);
     expect(await audits("abbreviations.update")).toHaveLength(1);
     expect(await etag()).not.toBe(before);
@@ -109,10 +109,10 @@ describe.skipIf(!haveCatalogue)("lists and routines", () => {
     expect(app.json().items.map((i: any) => i.element.id)).toEqual([16, 5, 5]);
     expect(app.json().updatedAt).not.toBe(put.json().updatedAt);
 
-    const hints = await count("element_hint"), els = await count("element");
+    const hints = await count("packet_getu_element_hint"), els = await count("packet_getu_element");
     expect((await marco("DELETE", `/element-lists/${l.id}`)).statusCode).toBe(204);
     expect((await marco("GET", `/element-lists/${l.id}`)).statusCode).toBe(404);
-    expect([await count("element_hint"), await count("element")]).toEqual([hints, els]);
+    expect([await count("packet_getu_element_hint"), await count("packet_getu_element")]).toEqual([hints, els]);
     expect((await audits("list.delete"))[0].text).toContain("Neu");
   });
 
@@ -149,11 +149,11 @@ describe.skipIf(!haveCatalogue)("lists and routines", () => {
     }
     expect((await marco("POST", "/element-lists", input({ kind: "list", apparatus: null, category: null }))).statusCode).toBe(201); // gemischt
     // a withdrawn element is accepted and loads with its flag
-    await s.db.query("UPDATE element SET withdrawn_at = now() WHERE id = 144");
+    await s.db.query("UPDATE packet_getu_element SET withdrawn_at = now() WHERE id = 144");
     const w = await marco("POST", "/element-lists", input({ kind: "list", category: null, items: [{ elementId: 144, note: null }] }));
     expect(w.statusCode).toBe(201);
     expect((await lea("GET", `/element-lists/${w.json().id}`)).json().items[0].element).toMatchObject({ id: 144, withdrawn: true });
-    await s.db.query("UPDATE element SET withdrawn_at = NULL WHERE id = 144");
+    await s.db.query("UPDATE packet_getu_element SET withdrawn_at = NULL WHERE id = 144");
   });
 
   it("appending validates the elements and the total of 60", async () => {

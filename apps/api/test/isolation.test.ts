@@ -40,7 +40,7 @@ describe("row-level security as getu_app", () => {
     const one = new pg.Pool({ connectionString: appUrl(), options: search(s.appDb), max: 1 });
     try {
       await withClub(one, s.clubId, (c) => c.query("SELECT 1 FROM person"));
-      for (const t of ["person", "facility", "session", "setting", "audit_log", "element"]) expect((await one.query(`SELECT * FROM ${t}`)).rows, t).toHaveLength(0);
+      for (const t of ["person", "facility", "session", "setting", "audit_log", "packet_getu_element"]) expect((await one.query(`SELECT * FROM ${t}`)).rows, t).toHaveLength(0);
     } finally {
       await one.end();
     }
@@ -132,7 +132,7 @@ describe("Elemente per club", () => {
   };
 
   it("a new club starts empty, imports its own file, and club A's catalogue stays unchanged and invisible to B", async () => {
-    await s.db.query("TRUNCATE element_pictogram, element_import CASCADE"); // start without a catalogue or import history (the seed may hold the real catalogue)
+    await s.db.query("TRUNCATE packet_getu_element_pictogram, packet_getu_element_import CASCADE"); // start without a catalogue or import history (the seed may hold the real catalogue)
     const lea = await as(s.app, "lea");
     expect((await importAs(lea, file("Element A"))).statusCode).toBe(200);
 
@@ -151,6 +151,6 @@ describe("Elemente per club", () => {
     expect((await cy("GET", "/element-imports")).json()).toHaveLength(1);
     expect((await lea("GET", "/element-imports")).json()).toHaveLength(1);
     const n = async (t: string, club: string) => Number((await s.db.query(`SELECT count(*) FROM ${t} WHERE club_id = $1`, [club])).rows[0].count);
-    expect([await n("element", s.clubId), await n("element", B), await n("element_pictogram", s.clubId), await n("element_pictogram", B)]).toEqual([1, 1, 1, 1]);
+    expect([await n("packet_getu_element", s.clubId), await n("packet_getu_element", B), await n("packet_getu_element_pictogram", s.clubId), await n("packet_getu_element_pictogram", B)]).toEqual([1, 1, 1, 1]);
   });
 });

@@ -401,7 +401,7 @@ describe("the migration runner", () => {
   it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names).toEqual([...names].sort());
-    expect(names.slice(-4)).toEqual(["031_getu_group.sql", "032_packets.sql", "033_facility.sql", "034_participation.sql"]);
+    expect(names.slice(-5)).toEqual(["031_getu_group.sql", "032_packets.sql", "033_facility.sql", "034_participation.sql", "035_getu_elements.sql"]);
   });
 
   it("refuses a repeated number and a missing packet folder", () => {
@@ -636,6 +636,77 @@ describe("migration 034_participation", () => {
   });
 });
 
+describe("migration 035_getu_elements", () => {
+  const TABLES = ["element", "element_abbreviation", "element_hint", "element_import", "element_list", "element_list_assignee", "element_list_item", "element_pictogram"];
+  const plan = async (q: pg.Pool) => {
+    await q.query("INSERT INTO discipline (code, name, pos) VALUES ('Ba', 'Barren', 0), ('Re', 'Reck', 1), ('Bo', 'Boden', 2), ('SSB', 'Schulstufenbarren', 3), ('SR', 'Schaukelringe', 4), ('Sp', 'Sprung', 5)");
+    const tr = await one(q, "INSERT INTO training (name, pos) VALUES ('T', 0) RETURNING id");
+    const g = await one(q, "INSERT INTO training_group (training_id, name, level, coaches_needed, pos) VALUES ($1, 'G', 'x', 1, 0) RETURNING id", [tr]);
+    const p = await one(q, "INSERT INTO person (name, roles, section) VALUES ('Karin', '{coach}', 'Tu') RETURNING id");
+    return { g, p };
+  };
+
+  it("moves ugly data in one run: tables prefixed, apparatus upper case, every name and class carried along", async () => {
+    const ids: Record<string, string> = {};
+    await at030(async (q) => {
+      const { g, p } = await plan(q);
+      await q.query("INSERT INTO element_pictogram (sha256, png, thumb, bytes) VALUES ('aa', 'x', 'y', 1)");
+      for (const [i, a] of ["Bo", "Re", "Ba", "SSB", "SR", "Sp", null].entries()) await q.query("INSERT INTO element (id, title, apparatus, pictogram) VALUES ($1, $2, $3, $4)", [i + 1, `E${i + 1}`, a, i === 0 ? "aa" : null]);
+      await q.query("INSERT INTO element_abbreviation (abbr, expansion) VALUES ('zz', 'zzz')");
+      await q.query("INSERT INTO element_hint (element_id, author_id, body) VALUES (1, $1, 'Tipp')", [p]);
+      await q.query("INSERT INTO element_import (person_id, file_sha256, summary) VALUES ($1, 'f', '{}')", [p]);
+      ids.routine = await one(q, "INSERT INTO element_list (kind, name, apparatus, category, updated_by) VALUES ('routine', 'Boden', 'Bo', 'K5', $1) RETURNING id", [p]);
+      ids.list = await one(q, "INSERT INTO element_list (kind, name, apparatus, updated_by) VALUES ('list', 'Alles', NULL, $1) RETURNING id", [p]);
+      for (const l of [ids.routine, ids.list]) await q.query("INSERT INTO element_list_item (list_id, position, element_id, note) VALUES ($1, 1, 1, 'n'), ($1, 2, 3, NULL)", [l]);
+      await q.query("INSERT INTO element_list_assignee (list_id, person_id) VALUES ($1, $2)", [ids.routine, p]);
+      await q.query("INSERT INTO element_list_assignee (list_id, group_id) VALUES ($1, $2)", [ids.list, g]);
+      const other = await one(q, "INSERT INTO club (slug, name) VALUES ('b', 'B') RETURNING id");
+      await q.query("INSERT INTO element (club_id, id, title, apparatus) VALUES ($1, 1, 'B1', 'SR')", [other]); // the same catalogue id in another club
+    }, async (p, q) => {
+      await migrate(p);
+      expect(await rows(q, "SELECT id, apparatus FROM packet_getu_element WHERE title NOT LIKE 'B%' ORDER BY id")).toEqual(
+        ["BO", "RE", "BA", "SSB", "SR", "SP", null].map((apparatus, i) => ({ id: i + 1, apparatus })));
+      expect(await rows(q, "SELECT name, apparatus FROM packet_getu_element_list ORDER BY name")).toEqual([{ name: "Alles", apparatus: null }, { name: "Boden", apparatus: "BO" }]);
+      expect(await rows(q, "SELECT count(*)::int AS n FROM packet_getu_element_list_item")).toEqual([{ n: 4 }]);
+      expect(await rows(q, "SELECT count(*)::int AS n FROM packet_getu_element_list_assignee")).toEqual([{ n: 2 }]);
+      // nothing is called element any more: tables, constraints, indexes, sequences
+      expect(await rows(q, `SELECT relname FROM pg_class WHERE relnamespace = current_schema()::regnamespace AND relname ~ '^element'`)).toEqual([]);
+      expect(await rows(q, `SELECT conname FROM pg_constraint WHERE connamespace = current_schema()::regnamespace AND conname ~ '^element'`)).toEqual([]);
+      expect(await rows(q, `SELECT to_regclass('packet_getu_' || t) IS NOT NULL AS ok FROM unnest($1::text[]) t`.replace("$1", `ARRAY[${TABLES.map((t) => `'${t}'`)}]`))).toEqual(TABLES.map(() => ({ ok: true })));
+      // the upper-case CHECKs
+      for (const t of ["element", "element_list"]) {
+        await expect(q.query(`UPDATE packet_getu_${t} SET apparatus = 'Bo' WHERE apparatus = 'BO'`)).rejects.toThrow(new RegExp(`packet_getu_${t}_apparatus_check`));
+        await q.query(`UPDATE packet_getu_${t} SET apparatus = 'SP' WHERE apparatus = 'BO'`);
+      }
+      // a class on every column
+      expect(await rows(q, `SELECT c.relname, a.attname FROM pg_class c JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+        WHERE c.relnamespace = current_schema()::regnamespace AND c.relname ~ '^packet_getu_element' AND c.relkind = 'r' AND coalesce(col_description(c.oid, a.attnum), '') !~ '^class: (meta|structure|club_words|personal|js)$'`)).toEqual([]);
+      // row security, policies and grants survive the rename
+      expect(await rows(q, `SELECT c.relname, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced, (SELECT count(*)::int FROM pg_policy o WHERE o.polrelid = c.oid AND o.polname = 'club_isolation') AS pol,
+          (SELECT string_agg(g.privilege_type, ',' ORDER BY g.privilege_type) FROM information_schema.role_table_grants g WHERE g.table_schema = current_schema() AND g.table_name = c.relname AND g.grantee = 'getu_app') AS grants
+        FROM pg_class c WHERE c.relnamespace = current_schema()::regnamespace AND c.relname ~ '^packet_getu_element' AND c.relkind = 'r' ORDER BY 1`)).toEqual(
+        TABLES.map((t) => ({ relname: `packet_getu_${t}`, rls: true, forced: true, pol: 1, grants: "DELETE,INSERT,SELECT,UPDATE" })).sort((a, b) => (a.relname < b.relname ? -1 : 1)));
+      // the foreign keys still hold
+      await expect(q.query("DELETE FROM packet_getu_element WHERE id = 1")).rejects.toThrow(/packet_getu_element_hint_club_id_element_id_fkey/);
+      await q.query("DELETE FROM packet_getu_element_list WHERE id = $1", [ids.list]);
+      expect(await rows(q, "SELECT count(*)::int AS n FROM packet_getu_element_list_item")).toEqual([{ n: 2 }]); // the items of a list go with it
+    });
+  });
+
+  it("raises on an apparatus that is not a GeTu code, naming the row, and leaves the 030 schema intact", async () => {
+    let row = "";
+    await at030(async (q) => {
+      const { p } = await plan(q);
+      await q.query("ALTER TABLE element_list DROP CONSTRAINT element_list_apparatus_check"); // 030 refuses it, a restored dump from before 013 might not
+      row = (await q.query("INSERT INTO element_list (kind, name, apparatus, updated_by) VALUES ('list', 'Alt', 'Ri', $1) RETURNING club_id || '/' || id AS k", [p])).rows[0].k;
+    }, async (p, q) => {
+      await expect(migrate(p)).rejects.toThrow(`element_list ${row} has the apparatus "Ri"`);
+      expect((await q.query("SELECT max(name) AS m FROM schema_migration")).rows[0].m).toBe("030_push_ios.sql");
+      expect(await rows(q, "SELECT to_regclass('element') IS NOT NULL AS old, to_regclass('packet_getu_element') IS NULL AS no_new")).toEqual([{ old: true, no_new: true }]);
+    });
+  });
+});
+
 describe("a full migrate", () => {
   it("gives every club table row security, the club_isolation policy and exactly the four data grants of the app role", async () => {
     const sc = `t_${randomUUID().replace(/-/g, "")}`;
@@ -681,7 +752,7 @@ describe("a full migrate", () => {
     try {
       await migrate(p);
       await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
-      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 034_participation.sql is already applied/);
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 035_getu_elements.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);

@@ -1,6 +1,6 @@
 # Data inventory: every stored field today, its class and its fate
 
-Date: 2026-12-06 · Source: getu migrations `001`–`034` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
+Date: 2026-12-06 · Source: getu migrations `001`–`035` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
 
 ## Platform (global, no club_id)
 
@@ -50,12 +50,12 @@ Date: 2026-12-06 · Source: getu migrations `001`–`034` · Classes: `meta`, `s
 | setting.* (club) | season start, pay rates, texts | js (pay rates) / structure | seal pay rates; keep the rest |
 | js_course.name, nds_number | J+S course | js | seal |
 | js_course.date_from, date_to, archived; js_course_group | period, groups | structure | keep |
-| element* (title, criteria, pictogram png) | STV catalogue copy | club_words (licensed content) | keep per club in plaintext (see note) |
-| element_hint.body | coach hints | club_words | seal |
-| element_list.name, element_list_item.note | lists, notes | club_words | seal |
-| element_list_assignee.person_id/group_id | who practises a list **(M)** | personal | seal |
-| element_import.summary, file_sha256 | import record | structure | keep |
-| element_abbreviation | search abbreviations | club_words | keep plaintext (generic terms) |
+| packet_getu_element* (title, criteria, pictogram png) | STV catalogue copy | club_words (licensed content) | keep per club in plaintext (see note) |
+| packet_getu_element_hint.body | coach hints | club_words | seal |
+| packet_getu_element_list.name, packet_getu_element_list_item.note | lists, notes | club_words | seal |
+| packet_getu_element_list_assignee.person_id/group_id | who practises a list **(M)** | personal | seal |
+| packet_getu_element_import.summary, file_sha256 | import record | structure | keep |
+| packet_getu_element_abbreviation | search abbreviations | club_words | keep plaintext (generic terms) |
 | mail_outbox.to_addr, subject, bodies | outgoing mail | meta / personal | bodies minimised and deleted after 7 days (ADR 0012) |
 | feedback.text, page_title, client, screenshot | user feedback | personal | sealed to support key, opt-in screenshot (ADR 0012) |
 | push_device.token, platform | device push token | meta | keep; add device public key |

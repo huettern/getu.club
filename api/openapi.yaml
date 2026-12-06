@@ -413,7 +413,7 @@ paths:
       tags: [platform]
       summary: Rename a club, change its features or its status
       description: |
-        Platform admin only (403 otherwise). Any subset of the fields. A feature set without the prerequisite of one of its features (`attendance` needs `trainingsplan`, `lists` needs `elements`) gives 400 `feature_dependency`; clients add or remove the dependent feature themselves. `statusReason` is shown to platform admins only; it is cleared when the club is set active.
+        Platform admin only (403 otherwise). Any subset of the fields. A feature set without the prerequisite of one of its features (`attendance` needs `trainingsplan`, `lists` needs `elements`) gives 400 `feature_dependency`, and so does a feature whose packet the club lacks (`elements` and `lists` need `getu`); clients add or remove the dependent feature themselves. `statusReason` is shown to platform admins only; it is cleared when the club is set active.
         Written to the platform log.
       requestBody:
         required: true
