@@ -1,6 +1,6 @@
 # ADR 0014: Moving to the core and packet model
 
-Status: proposed · Date: 2026-12-04 · Deciders: the maintainers (approve migrations) · Reviewed by: architect, reliability, security, privacy
+Status: accepted 2026-12-06 · Date: 2026-12-04 · Deciders: the maintainers (approve migrations) · Reviewed by: architect, reliability, security, privacy
 
 ## Context
 
