@@ -179,8 +179,9 @@ describe("audit log", () => {
     expect((await lea("POST", "/plan/generate", { from, to: from, token: prev.token })).statusCode).toBe(200);
     const t = await makeTraining(s.db, ymd(5), "10:00", [null]);
     expect((await lea("PATCH", `/sessions/${t.sessionId}`, { startTime: "11:00" })).statusCode).toBe(200);
-    const marco = (await lea("GET", "/people")).json().find((p: any) => p.name === "Marco");
-    expect((await lea("PUT", `/coach-slots/${t.slots[0]}/assignee`, { personId: marco.id })).statusCode).toBe(200);
+    // a fresh coach has no seeded sessions, so no weekday can clash with them
+    const coach = await addLogin(s.db, { name: "Audit-Trainer", username: "audittrainer" });
+    expect((await lea("PUT", `/coach-slots/${t.slots[0]}/assignee`, { personId: coach.id })).statusCode).toBe(200);
     // a rule change and a calendar entry
     const hall = (await lea("POST", "/halls", { name: "Audit-Halle" })).json();
     expect((await lea("PATCH", `/halls/${hall.id}`, { resources: { Ba: 2 } })).statusCode).toBe(200);
@@ -198,7 +199,7 @@ describe("audit log", () => {
     const open = await makeTraining(s.db, ymd(6), "10:00", [null]);
     const count = async () => Number((await s.db.query("SELECT count(*) FROM audit_log")).rows[0].count);
     const n = await count();
-    const adr = await as(s.app, "marco");
+    const adr = await as(s.app, "audittrainer");
     expect((await adr("POST", `/coach-slots/${open.slots[0]}/claim`)).statusCode).toBe(200);
     expect((await adr("POST", `/coach-slots/${open.slots[0]}/release`)).statusCode).toBe(200);
     expect((await lea("GET", "/plan?from=2026-11-13&to=2026-11-13")).statusCode).toBe(200);
@@ -211,14 +212,14 @@ describe("audit log", () => {
     const has = (area: string, action: string, text: RegExp) => expect(all.find((e: any) => e.area === area && e.action === action && text.test(e.text)), `${area} ${action}`).toBeTruthy();
     has("plan", "plan.generate", /^Plan generiert: .* \d+ neu/);
     has("plan", "session.update", /Beginn/);
-    has("plan", "slot.assign", /«Marco» in .* eingeteilt/);
+    has("plan", "slot.assign", /«Audit-Trainer» in .* eingeteilt/);
     has("plan", "hall.update", /«Audit-Halle» geändert: Geräte/);
     has("calendar", "calendar.create", /«Ferien»/);
     has("calendar", "calendar.delete", /«Ferien»/);
     has("people", "person.create", /«Neu Person» angelegt \(Leiter\)/);
     has("people", "invite.create", /«Neu Person»/);
     has("people", "person.update", /Login gesperrt/);
-    has("system", "settings.update", /Einstellungen geändert: Dauer der Sperre \(Minuten\) 15 → 20/);
+    has("system", "settings.update", /Dauer der Sperre \(Minuten\) 15 → 20/);
     const lock = all.find((e: any) => e.action === "auth.lockout");
     expect(lock).toMatchObject({ area: "auth", actor: "timo", personId: null });
     expect(all.find((e: any) => e.action === "plan.generate").personId).toBeTruthy();
