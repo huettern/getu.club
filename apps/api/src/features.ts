@@ -6,6 +6,9 @@ export const FEATURES = ["trainingsplan", "attendance", "elements", "lists"] as 
 export type Feature = (typeof FEATURES)[number];
 export const REQUIRES: Partial<Record<Feature, Feature>> = { attendance: "trainingsplan", lists: "elements" };
 
+/** The packet whose tables a feature reads; the CHECK `club_packets_features` of migration 032 repeats it for `elements`; `lists` reads the same tables. A feature missing here reads no packet table. */
+export const PACKET_OF: Partial<Record<Feature, string>> = { elements: "getu", lists: "getu" };
+
 /** 400 `feature_dependency` for a set that has a feature without its prerequisite. */
 export const checkFeatures = (f: readonly string[]) => {
   for (const x of f) if (REQUIRES[x as Feature] && !f.includes(REQUIRES[x as Feature]!)) throw new HttpError(400, "feature_dependency");
@@ -50,9 +53,9 @@ export const FEATURE_OF: Record<string, Feature | "core"> = Object.fromEntries([
   ].map((k) => [k, "core"] as const),
 ]);
 
-/** preValidation after `auth`: 403 `feature_off` when the club of the request has the feature switched off. */
+/** preValidation after `auth`: 403 `feature_off` when the club of the request has the feature switched off or lacks its packet. */
 export const needsFeature = (f: Feature) => async (req: FastifyRequest) => {
-  if (!req.features?.includes(f)) throw new HttpError(403, "feature_off");
+  if (!req.features?.includes(f) || (PACKET_OF[f] && !req.packets?.includes(PACKET_OF[f]!))) throw new HttpError(403, "feature_off");
 };
 
 /** Appends `needsFeature` to every route that belongs to a feature and refuses to start with a route that is not classified. Call before the routes are registered. */

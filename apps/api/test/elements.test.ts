@@ -112,7 +112,7 @@ describe("API", () => {
   beforeAll(async () => {
     s = await setup();
     lea = await as(s.app, "lea");
-    for (const t of ["element_list", "element_hint", "element_import", "element", "element_pictogram"]) await s.db.query(`DELETE FROM ${t}`); // the seed's catalogue is not these tests' fixture
+    for (const t of ["packet_getu_element_list", "packet_getu_element_hint", "packet_getu_element_import", "packet_getu_element", "packet_getu_element_pictogram"]) await s.db.query(`DELETE FROM ${t}`); // the seed's catalogue is not these tests' fixture
   });
   afterAll(() => s.close());
   const count = async (t: string) => (await s.db.query(`SELECT count(*)::int AS n FROM ${t}`)).rows[0].n;
@@ -146,7 +146,7 @@ describe("API", () => {
       { ...f, thumbnails: undefined },
     ];
     for (const b of cases) expect((await post(b)).statusCode).toBe(400);
-    expect(await count("element")).toBe(0);
+    expect(await count("packet_getu_element")).toBe(0);
   });
 
   it("not JSON and a body over 64 MiB are 400 validation", async () => {
@@ -155,18 +155,18 @@ describe("API", () => {
     expect((await raw("{nope")).statusCode).toBe(400);
     const big = await raw(`{"x":"${"a".repeat(65 * 1024 * 1024)}"}`);
     expect([big.statusCode, big.json().code]).toEqual([400, "validation"]);
-    expect(await count("element")).toBe(0);
+    expect(await count("packet_getu_element")).toBe(0);
   });
 
   it("preview writes nothing; apply writes elements, pictograms, one run row and an audit row", async () => {
     const f = mk(3, 1);
     const p = (await preview(f)).json();
     expect(p).toMatchObject({ fileSha256: sha(JSON.stringify(f)), summary: { created: 3, changed: 0, withdrawn: 0, restored: 0, unchanged: 0 } });
-    expect(await count("element")).toBe(0);
+    expect(await count("packet_getu_element")).toBe(0);
     const r = await apply(f, p.token);
     expect([r.statusCode, r.json()]).toEqual([200, p.summary]);
-    expect([await count("element"), await count("element_pictogram"), await count("element_import")]).toEqual([3, 2, 1]);
-    expect((await s.db.query("SELECT bytes, length(thumb) AS t FROM element_pictogram ORDER BY bytes LIMIT 1")).rows[0].t).toBeGreaterThan(0);
+    expect([await count("packet_getu_element"), await count("packet_getu_element_pictogram"), await count("packet_getu_element_import")]).toEqual([3, 2, 1]);
+    expect((await s.db.query("SELECT bytes, length(thumb) AS t FROM packet_getu_element_pictogram ORDER BY bytes LIMIT 1")).rows[0].t).toBeGreaterThan(0);
     const hist = (await lea("GET", "/element-imports")).json();
     expect(hist).toHaveLength(1);
     expect(hist[0]).toMatchObject({ fileSha256: p.fileSha256, person: { name: expect.any(String) }, summary: p.summary });
@@ -180,7 +180,7 @@ describe("API", () => {
     const r = await apply(f, p.token);
     expect(r.statusCode).toBe(200);
     expect(r.json()).toMatchObject({ created: 0, changed: 0, withdrawn: 0, restored: 0 });
-    expect(await count("element_import")).toBe(1);
+    expect(await count("packet_getu_element_import")).toBe(1);
   });
 
   it("a changed thumbnail alone is no change", async () => {
@@ -196,11 +196,11 @@ describe("API", () => {
     const r = await apply(b, token);
     expect([r.statusCode, r.json().code]).toEqual([409, "preview_stale"]);
     const t2 = (await preview(a)).json().token;
-    await s.db.query("UPDATE element SET title = 'anders' WHERE id = 2");
+    await s.db.query("UPDATE packet_getu_element SET title = 'anders' WHERE id = 2");
     expect((await apply(a, t2)).json().code).toBe("preview_stale");
-    expect((await s.db.query("SELECT title FROM element WHERE id = 2")).rows[0].title).toBe("anders");
-    expect(await count("element")).toBe(3);
-    await s.db.query("UPDATE element SET title = 'Element 2' WHERE id = 2");
+    expect((await s.db.query("SELECT title FROM packet_getu_element WHERE id = 2")).rows[0].title).toBe("anders");
+    expect(await count("packet_getu_element")).toBe(3);
+    await s.db.query("UPDATE packet_getu_element SET title = 'Element 2' WHERE id = 2");
   });
 
   it("two applies at once: the second gets preview_stale", async () => {
@@ -209,29 +209,29 @@ describe("API", () => {
     const rs = await Promise.all([apply(f, token), apply(f, token)]);
     expect(rs.map((r) => r.statusCode).sort()).toEqual([200, 409]);
     expect(rs.find((r) => r.statusCode === 409)!.json().code).toBe("preview_stale");
-    expect(await count("element")).toBe(4);
-    expect(await count("element_import")).toBe(2);
+    expect(await count("packet_getu_element")).toBe(4);
+    expect(await count("packet_getu_element_import")).toBe(2);
   });
 
   it("a withdrawn element keeps its row and pictogram; restore clears it", async () => {
     const f = mk(4, 1);
     const g = { ...f, elements: f.elements.slice(0, 3) }; // drops element 4 (no pictogram) ...
     expect((await run(g)).statusCode).toBe(200);
-    expect((await s.db.query("SELECT withdrawn_at IS NOT NULL AS w FROM element WHERE id = 4")).rows[0].w).toBe(true);
+    expect((await s.db.query("SELECT withdrawn_at IS NOT NULL AS w FROM packet_getu_element WHERE id = 4")).rows[0].w).toBe(true);
     const h = { ...f, elements: f.elements.slice(1), pictograms: { ...f.pictograms }, thumbnails: { ...f.thumbnails } }; // ... then drops 1, which has a pictogram
     const k = f.elements[0].pictogram!;
     delete h.pictograms[k]; delete h.thumbnails[k];
     const p = (await preview(h)).json();
     expect(p.items.map((i: any) => i.action).sort()).toEqual(["restore", "withdraw"]);
     expect((await apply(h, p.token)).statusCode).toBe(200);
-    const row = (await s.db.query("SELECT withdrawn_at, pictogram FROM element WHERE id = 1")).rows[0];
+    const row = (await s.db.query("SELECT withdrawn_at, pictogram FROM packet_getu_element WHERE id = 1")).rows[0];
     expect(row.withdrawn_at).not.toBeNull();
-    expect((await s.db.query("SELECT 1 FROM element_pictogram WHERE sha256 = $1", [row.pictogram])).rowCount).toBe(1);
-    expect((await s.db.query("SELECT withdrawn_at FROM element WHERE id = 4")).rows[0].withdrawn_at).toBeNull();
+    expect((await s.db.query("SELECT 1 FROM packet_getu_element_pictogram WHERE sha256 = $1", [row.pictogram])).rowCount).toBe(1);
+    expect((await s.db.query("SELECT withdrawn_at FROM packet_getu_element WHERE id = 4")).rows[0].withdrawn_at).toBeNull();
   });
 
   it("mass withdrawal is 409 unless allowed", async () => {
-    for (const t of ["element_list", "element_hint", "element_import", "element"]) await s.db.query(`DELETE FROM ${t}`);
+    for (const t of ["packet_getu_element_list", "packet_getu_element_hint", "packet_getu_element_import", "packet_getu_element"]) await s.db.query(`DELETE FROM ${t}`);
     const big = mk(40, 40);
     expect((await run(big)).statusCode).toBe(200);
     const small = mk(2, 2);
@@ -239,9 +239,9 @@ describe("API", () => {
     expect(p.summary.withdrawn).toBe(38);
     const r = await apply(small, p.token);
     expect([r.statusCode, r.json().code]).toEqual([409, "mass_withdrawal"]);
-    expect(await count("element_import")).toBe(1);
+    expect(await count("packet_getu_element_import")).toBe(1);
     expect((await apply(small, p.token, "&allowMassWithdrawal=true")).statusCode).toBe(200);
-    expect((await s.db.query("SELECT count(*)::int AS n FROM element WHERE withdrawn_at IS NOT NULL")).rows[0].n).toBe(38);
+    expect((await s.db.query("SELECT count(*)::int AS n FROM packet_getu_element WHERE withdrawn_at IS NOT NULL")).rows[0].n).toBe(38);
   });
 });
 
@@ -263,6 +263,14 @@ describe.skipIf(!haveCatalogue)("read API", () => {
     expect(all.every((e: any) => !e.withdrawn)).toBe(true);
   });
 
+  it("lists the apparatus in the v1 order (the stored upper-case codes would put Sp before SR)", async () => {
+    const codes = ["SP", "SSB", "SR", "RE", "BO", "BA"];
+    for (const [i, a] of codes.entries()) await s.db.query("INSERT INTO packet_getu_element (id, title, apparatus) VALUES ($1, 'Ord', $2)", [9101 + i, a]);
+    const got = (await marco("GET", "/elements")).json().filter((e: any) => e.title === "Ord").map((e: any) => e.apparatus);
+    await s.db.query("DELETE FROM packet_getu_element WHERE id BETWEEN 9101 AND 9106");
+    expect(got).toEqual(["Ba", "Bo", "Re", "SR", "SSB", "Sp"]);
+  });
+
   it("filters: apparatus, level, q (case-insensitive, % literal), combinations, bad query", async () => {
     const all = (await marco("GET", "/elements")).json();
     const bo = await ids("?apparatus=Bo");
@@ -281,11 +289,11 @@ describe.skipIf(!haveCatalogue)("read API", () => {
   });
 
   it("withdrawn elements are hidden unless asked for", async () => {
-    await s.db.query("UPDATE element SET withdrawn_at = now() WHERE id = 1");
+    await s.db.query("UPDATE packet_getu_element SET withdrawn_at = now() WHERE id = 1");
     expect(await ids("")).not.toContain(1);
     expect(await ids("?withdrawn=true")).toContain(1);
     expect((await marco("GET", "/elements?withdrawn=true")).json().find((e: any) => e.id === 1).withdrawn).toBe(true);
-    await s.db.query("UPDATE element SET withdrawn_at = NULL WHERE id = 1");
+    await s.db.query("UPDATE packet_getu_element SET withdrawn_at = NULL WHERE id = 1");
   });
 
   it("ETag: 304 on repeat, new after an import, per query", async () => {
@@ -299,7 +307,7 @@ describe.skipIf(!haveCatalogue)("read API", () => {
     expect([b.statusCode, b.body, b.headers["cache-control"]]).toEqual([304, "", "private, no-cache"]);
     expect((await get("/elements?apparatus=Bo")).headers.etag).not.toBe(etag);
     expect((await get("/elements?apparatus=Bo", etag)).statusCode).toBe(200);
-    await s.db.query("DELETE FROM element_import");
+    await s.db.query("DELETE FROM packet_getu_element_import");
     const file = JSON.parse(readFileSync(new URL("../../../seed/stv-elements/elements.json", import.meta.url), "utf8")) as ElementsFile;
     file.elements[0].title += " neu";
     const p = (await lea("POST", "/elements/import/preview", file)).json();

@@ -48,8 +48,8 @@ describe("seed", () => {
 
   it.skipIf(!haveCatalogue)("loads the element catalogue once, without a person", async () => {
     const n = async (t: string) => (await s.db.query(`SELECT count(*)::int AS n FROM ${t}`)).rows[0].n;
-    expect([await n("element"), await n("element_pictogram")]).toEqual([888, 721]);
-    expect((await s.db.query("SELECT person_id FROM element_import")).rows).toEqual([{ person_id: null }]);
+    expect([await n("packet_getu_element"), await n("packet_getu_element_pictogram")]).toEqual([888, 721]);
+    expect((await s.db.query("SELECT person_id FROM packet_getu_element_import")).rows).toEqual([{ person_id: null }]);
   });
 
   it("is idempotent", async () => {

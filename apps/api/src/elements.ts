@@ -4,6 +4,7 @@ import { audit } from "./audit.js";
 import { auth } from "./auth.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
+import { fromV1, rowToV1 } from "./v1codes.js";
 
 // STV element catalogue import: pure diff + validation, and the only SQL parts (loadElements, applyElements).
 
@@ -89,7 +90,7 @@ export function checkPictograms(file: ElementsFile): void {
 }
 
 export const loadElements = async (c: Q): Promise<StoredEl[]> =>
-  (await c.query("SELECT id, title, apparatus, difficulty, levels, groups, criteria, pictogram, withdrawn_at IS NOT NULL AS withdrawn FROM element ORDER BY id")).rows;
+  (await c.query("SELECT id, title, apparatus, difficulty, levels, groups, criteria, pictogram, withdrawn_at IS NOT NULL AS withdrawn FROM packet_getu_element ORDER BY id")).rows.map(rowToV1);
 
 const sum = (s: Summary) => s.created + s.changed + s.withdrawn + s.restored;
 
@@ -110,23 +111,23 @@ export async function applyElements(c: Q, file: ElementsFile, personId: string |
     const buf = Buffer.from(png, "base64");
     // thumbnails are derived: refresh a stored one only when it differs
     await c.query(
-      "INSERT INTO element_pictogram (sha256, png, thumb, bytes) VALUES ($1, $2, $3, $4) ON CONFLICT (club_id, sha256) DO UPDATE SET thumb = EXCLUDED.thumb WHERE element_pictogram.thumb IS DISTINCT FROM EXCLUDED.thumb",
+      "INSERT INTO packet_getu_element_pictogram (sha256, png, thumb, bytes) VALUES ($1, $2, $3, $4) ON CONFLICT (club_id, sha256) DO UPDATE SET thumb = EXCLUDED.thumb WHERE packet_getu_element_pictogram.thumb IS DISTINCT FROM EXCLUDED.thumb",
       [h, buf, Buffer.from(file.thumbnails[h], "base64"), buf.length],
     );
   }
   for (const o of d.ops) {
-    if (o.op === "withdraw") await c.query("UPDATE element SET withdrawn_at = now(), updated_at = now() WHERE id = $1", [o.id]);
+    if (o.op === "withdraw") await c.query("UPDATE packet_getu_element SET withdrawn_at = now(), updated_at = now() WHERE id = $1", [o.id]);
     else {
       const e = o.el;
       await c.query(
-        `INSERT INTO element (id, title, apparatus, difficulty, levels, groups, criteria, pictogram) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+        `INSERT INTO packet_getu_element (id, title, apparatus, difficulty, levels, groups, criteria, pictogram) VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
          ON CONFLICT (club_id, id) DO UPDATE SET title = EXCLUDED.title, apparatus = EXCLUDED.apparatus, difficulty = EXCLUDED.difficulty, levels = EXCLUDED.levels,
            groups = EXCLUDED.groups, criteria = EXCLUDED.criteria, pictogram = EXCLUDED.pictogram, withdrawn_at = NULL, updated_at = now()`,
-        [e.id, e.title, e.apparatus, e.difficulty, e.levels, e.groups, e.criteria, e.pictogram],
+        [e.id, e.title, e.apparatus && fromV1(e.apparatus), e.difficulty, e.levels, e.groups, e.criteria, e.pictogram],
       );
     }
   }
-  await c.query("INSERT INTO element_import (person_id, file_sha256, summary) VALUES ($1, $2, $3)", [personId, fileSha256, d.summary]);
+  await c.query("INSERT INTO packet_getu_element_import (person_id, file_sha256, summary) VALUES ($1, $2, $3)", [personId, fileSha256, d.summary]);
   return d.summary;
 }
 
@@ -161,9 +162,9 @@ const fileSchema = {
 
 /** Changes whenever the catalogue or the abbreviation table changes. */
 export async function catalogueVersion(c: Q): Promise<string> {
-  const i = (await c.query("SELECT id FROM element_import ORDER BY created_at DESC, id DESC LIMIT 1")).rows[0]?.id ?? "none";
-  const e = (await c.query("SELECT count(*)::int AS n, max(updated_at) AS m FROM element")).rows[0];
-  const a = (await c.query("SELECT md5(coalesce(string_agg(abbr || '=' || expansion, '|' ORDER BY abbr), '')) AS h FROM element_abbreviation")).rows[0].h;
+  const i = (await c.query("SELECT id FROM packet_getu_element_import ORDER BY created_at DESC, id DESC LIMIT 1")).rows[0]?.id ?? "none";
+  const e = (await c.query("SELECT count(*)::int AS n, max(updated_at) AS m FROM packet_getu_element")).rows[0];
+  const a = (await c.query("SELECT md5(coalesce(string_agg(abbr || '=' || expansion, '|' ORDER BY abbr), '')) AS h FROM packet_getu_element_abbreviation")).rows[0].h;
   return `${i}|${e.n}|${e.m?.toISOString() ?? ""}|${a}`;
 }
 
@@ -212,21 +213,22 @@ export function elementRoutes(api: FastifyInstance, db: Db) {
         const where: string[] = [];
         const args: unknown[] = [];
         const add = (sql: string, v: unknown) => where.push(sql.replace("?", `$${args.push(v)}`));
-        if (f.apparatus) add("apparatus = ?", f.apparatus);
+        if (f.apparatus) add("apparatus = ?", fromV1(f.apparatus));
         if (f.level) add("levels @> ARRAY[?]::text[]", f.level);
         if (f.q) add("title ILIKE ?", `%${f.q.replace(/[\\%_]/g, "\\$&")}%`);
         if (f.withdrawn !== "true") where.push("withdrawn_at IS NULL");
+        // v1 sorted the mixed-case codes, where Sp came last; NULL stays last either way
         return (await db.query(
-          `SELECT id, title, apparatus, difficulty, levels, groups, criteria, pictogram, withdrawn_at IS NOT NULL AS withdrawn FROM element ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY apparatus, difficulty, title, id`,
+          `SELECT id, title, apparatus, difficulty, levels, groups, criteria, pictogram, withdrawn_at IS NOT NULL AS withdrawn FROM packet_getu_element ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY (apparatus = 'SP'), apparatus, difficulty, title, id`,
           args,
-        )).rows;
+        )).rows.map(rowToV1);
       },
     );
 
     r.get("/elements/pictograms/:sha256", { onRequest: auth(db, "coach"), schema: { querystring: { type: "object", additionalProperties: false, properties: { size: { enum: ["thumb"] } } } } }, async (req, reply) => {
       const { sha256: h } = req.params as { sha256: string };
       const thumb = (req.query as { size?: string }).size === "thumb";
-      const row = /^[0-9a-f]{64}$/.test(h) ? (await db.query(`SELECT ${thumb ? "thumb" : "png"} AS img FROM element_pictogram WHERE sha256 = $1`, [h])).rows[0] : null;
+      const row = /^[0-9a-f]{64}$/.test(h) ? (await db.query(`SELECT ${thumb ? "thumb" : "png"} AS img FROM packet_getu_element_pictogram WHERE sha256 = $1`, [h])).rows[0] : null;
       if (!row?.img) throw new HttpError(404, "not_found");
       return reply.header("Content-Type", thumb ? "image/webp" : "image/png").header("Cache-Control", "private, max-age=31536000, immutable").header("X-Content-Type-Options", "nosniff").send(row.img);
     });
@@ -234,7 +236,7 @@ export function elementRoutes(api: FastifyInstance, db: Db) {
     r.get("/element-imports", { onRequest: auth(db, "club_admin") }, async () =>
       (await db.query(
         `SELECT i.id, i.created_at AS "createdAt", CASE WHEN p.id IS NULL THEN NULL ELSE jsonb_build_object('id', p.id, 'name', p.name) END AS person, i.file_sha256 AS "fileSha256", i.summary
-         FROM element_import i LEFT JOIN person p ON p.id = i.person_id ORDER BY i.created_at DESC, i.id LIMIT 20`,
+         FROM packet_getu_element_import i LEFT JOIN person p ON p.id = i.person_id ORDER BY i.created_at DESC, i.id LIMIT 20`,
       )).rows);
   });
 }

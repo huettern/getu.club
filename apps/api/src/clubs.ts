@@ -78,7 +78,7 @@ export async function createClub(db: Db, b: NewClub, publicUrl: string, by: stri
     } catch (e: any) {
       throw e.code === "23505" ? new HttpError(409, "slug_taken") : e;
     }
-    await c.query("INSERT INTO element_abbreviation (abbr, expansion) SELECT * FROM unnest($1::text[], $2::text[])", [DEFAULT_ABBREVIATIONS.map((a) => a[0]), DEFAULT_ABBREVIATIONS.map((a) => a[1])]);
+    await c.query("INSERT INTO packet_getu_element_abbreviation (abbr, expansion) SELECT * FROM unnest($1::text[], $2::text[])", [DEFAULT_ABBREVIATIONS.map((a) => a[0]), DEFAULT_ABBREVIATIONS.map((a) => a[1])]);
     const intro = `Dein Verein «${b.name}» ist auf GeTu.club eingerichtet, du bist sein Admin.\nSetze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.`;
     const m = await addMember(c, { email, name, roles: MEMBER_ROLES.club_admin, known, club: b.name, publicUrl, by: clubActor(by), intro });
     await audit(c, clubActor(by), "system", "club.create", `Verein «${b.name}» angelegt, erster Admin: «${name}»`, { slug: b.slug });

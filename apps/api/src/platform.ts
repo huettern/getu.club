@@ -7,7 +7,7 @@ import { tx, withAccount, withClub, withPlatform, type Q } from "./db.js";
 import type { Db } from "./db.js";
 import { HttpError } from "./errors.js";
 import { SELECT as FEEDBACK_SELECT } from "./feedback.js";
-import { checkFeatures, FEATURES, type Feature } from "./features.js";
+import { checkFeatures, FEATURES, PACKET_OF, type Feature } from "./features.js";
 import { invitePerson, removePerson, updatePerson } from "./people.js";
 import { sha256 } from "./password.js";
 import { csv, imageBodies, LOGO_BODY_LIMIT, readLogo } from "./system.js";
@@ -87,7 +87,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     if (b.features) checkFeatures(b.features);
     const by = actor(req);
     await withPlatform(db, async (c) => {
-      const old = (await c.query("SELECT name, features, status, status_reason AS reason FROM club WHERE id = $1 FOR UPDATE", [id])).rows[0];
+      const old = (await c.query("SELECT name, features, packets, status, status_reason AS reason FROM club WHERE id = $1 FOR UPDATE", [id])).rows[0];
       if (!old) throw new HttpError(404, "not_found");
       const log = (area: PlatformArea, action: string, text: string, detail: object = {}) => platformAudit(c, by, area, action, text, id, detail);
       if (b.name !== undefined && b.name !== old.name) {
@@ -95,6 +95,8 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
         await log("clubs", "club.rename", `Verein «${old.name}» umbenannt zu «${b.name}»`);
       }
       if (b.features) {
+        // Answer 400 here, because the CHECK `club_packets_features` of migration 032 would otherwise fail the UPDATE with a 500.
+        if (b.features.some((f) => PACKET_OF[f] && !old.packets.includes(PACKET_OF[f]))) throw new HttpError(400, "feature_dependency");
         const now = FEATURES.filter((f) => b.features!.includes(f)); // canonical order
         const on = now.filter((f) => !old.features.includes(f)), off = (old.features as Feature[]).filter((f) => !now.includes(f));
         if (on.length || off.length) {

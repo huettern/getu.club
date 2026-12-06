@@ -17,6 +17,8 @@ declare module "fastify" {
     user?: User;
     /** The chosen club's switched-on features; set by `auth` on club routes. */
     features?: string[];
+    /** The chosen club's packets; set by `auth` on club routes. */
+    packets?: string[];
   }
 }
 
@@ -56,9 +58,9 @@ const userOf = (a: Omit<User, "id" | "name" | "roles" | "section" | "clubId">, m
  */
 export const auth = (db: Db, role?: string, club: boolean | "optional" = true) => async (req: FastifyRequest) => {
   const token = req.cookies[COOKIE];
-  const row = token ? (await db.query(`SELECT ${ACCOUNT}, s.club_id AS "clubId", c.status AS "clubStatus", c.features FROM login_session s JOIN account a ON a.id = s.account_id LEFT JOIN club c ON c.id = s.club_id WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha256(token)])).rows[0] : undefined;
+  const row = token ? (await db.query(`SELECT ${ACCOUNT}, s.club_id AS "clubId", c.status AS "clubStatus", c.features, c.packets FROM login_session s JOIN account a ON a.id = s.account_id LEFT JOIN club c ON c.id = s.club_id WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha256(token)])).rows[0] : undefined;
   if (!row) throw new HttpError(401, "unauthenticated");
-  const { clubStatus, features, ...s } = row;
+  const { clubStatus, features, packets, ...s } = row;
   if (club === false || (club === "optional" && !s.clubId)) {
     req.user = { ...s, id: s.accountId, name: "", roles: [], section: "Tu" };
     if (role === "platform" && !s.platformAdmin) throw new HttpError(403, "forbidden");
@@ -68,6 +70,7 @@ export const auth = (db: Db, role?: string, club: boolean | "optional" = true) =
   if (clubStatus !== "active") throw new HttpError(409, "club_suspended"); // the client goes back to the club selection
   requestScope.getStore()!.clubId = s.clubId;
   req.features = features;
+  req.packets = packets;
   const p = (await db.query("SELECT id, name, roles, section FROM person WHERE account_id = $1", [s.accountId])).rows[0];
   if (!p) throw new HttpError(401, "unauthenticated"); // removed from the club since the session began
   req.user = { ...s, ...p };

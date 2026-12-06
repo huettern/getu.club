@@ -157,13 +157,13 @@ async function loadElementLists(c: pg.PoolClient, first: { id: string; name: str
   const who = async (name: string) => (await c.query("SELECT id FROM person WHERE name = $1 AND 'coach' = ANY(roles)", [name])).rows[0].id;
   const by = await who("Karin");
   const add = async (kind: string, name: string, apparatus: string | null, category: string | null, ids: number[], assignee: "person_id" | "group_id", to: string) => {
-    const id = (await c.query("INSERT INTO element_list (kind, name, apparatus, category, updated_by) VALUES ($1, $2, $3, $4, $5) RETURNING id", [kind, name, apparatus, category, by])).rows[0].id;
-    await c.query("INSERT INTO element_list_item (list_id, position, element_id) SELECT $1, ord, e FROM unnest($2::int[]) WITH ORDINALITY AS t(e, ord)", [id, ids]);
-    await c.query(`INSERT INTO element_list_assignee (list_id, ${assignee}) VALUES ($1, $2)`, [id, to]);
+    const id = (await c.query("INSERT INTO packet_getu_element_list (kind, name, apparatus, category, updated_by) VALUES ($1, $2, $3, $4, $5) RETURNING id", [kind, name, apparatus, category, by])).rows[0].id;
+    await c.query("INSERT INTO packet_getu_element_list_item (list_id, position, element_id) SELECT $1, ord, e FROM unnest($2::int[]) WITH ORDINALITY AS t(e, ord)", [id, ids]);
+    await c.query(`INSERT INTO packet_getu_element_list_assignee (list_id, ${assignee}) VALUES ($1, $2)`, [id, to]);
   };
-  await add("routine", `Boden K5 – ${first.name}`, "Bo", "K5", [2, 16, 38, 5, 12, 70], "person_id", first.id);
+  await add("routine", `Boden K5 – ${first.name}`, "BO", "K5", [2, 16, 38, 5, 12, 70], "person_id", first.id);
   await add("list", `${first.group} – aktuell im Training`, null, null, [2, 16, 38, 5, 12, 70, 123, 611], "group_id", first.groupId);
-  const hint = "INSERT INTO element_hint (element_id, author_id, body, created_at) VALUES (123, $1, $2, clock_timestamp())";
+  const hint = "INSERT INTO packet_getu_element_hint (element_id, author_id, body, created_at) VALUES (123, $1, $2, clock_timestamp())";
   await c.query(hint, [by, "**Häufigster Fehler:** Hände zu spät aufsetzen, dann rollt das Kind über den Kopf.\n\n- Hände schon im Stand neben die Ohren, Daumen zum Ohr\n- Erst auf schiefer Ebene, dann flach"]);
   await c.query(hint, [await who("Lea"), "Ab K3 *Arme gestreckt*: mit Rolle rückwärts zum Liegestütz üben, bevor die gestreckte Variante kommt."]);
 }
