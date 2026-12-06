@@ -580,10 +580,10 @@ describe("migration 033_facility", () => {
       expect(await rows(q, `SELECT to_regclass('hall') AS t`)).toEqual([{ t: null }]);
       expect(await rows(q, `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema() AND column_name LIKE '%hall%'`)).toEqual([]);
       expect(await rows(q, `SELECT conname FROM pg_constraint WHERE connamespace = current_schema()::regnamespace AND conname LIKE '%hall%'`)).toEqual([]);
-      expect((await rows(q, `SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE conname = 'calendar_entry_kind_check'`))[0].d).toContain("hall_closed"); // the kind value stays
+      expect((await rows(q, `SELECT pg_get_constraintdef(oid) AS d FROM pg_constraint WHERE connamespace = current_schema()::regnamespace AND conname = 'calendar_entry_kind_check'`))[0].d).toContain("hall_closed"); // the kind value stays
       expect(await rows(q, `SELECT indexname FROM pg_indexes WHERE schemaname = current_schema() AND indexname LIKE '%hall%'`)).toEqual([]);
       // the foreign keys still hold, on the club and the facility
-      expect(await rows(q, `SELECT conname, (SELECT array_agg(a.attname ORDER BY a.attname) FROM pg_attribute a WHERE a.attrelid = conrelid AND a.attnum = ANY (conkey)) AS cols FROM pg_constraint WHERE conname LIKE '%\\_facility\\_id\\_club\\_fkey' ORDER BY 1`)).toEqual(
+      expect(await rows(q, `SELECT conname, (SELECT array_agg(a.attname ORDER BY a.attname) FROM pg_attribute a WHERE a.attrelid = conrelid AND a.attnum = ANY (conkey)) AS cols FROM pg_constraint WHERE connamespace = current_schema()::regnamespace AND conname LIKE '%\\_facility\\_id\\_club\\_fkey' ORDER BY 1`)).toEqual(
         ["calendar_entry", "session", "training_time"].map((t) => ({ conname: `${t}_facility_id_club_fkey`, cols: "{club_id,facility_id}" })));
       await expect(q.query("DELETE FROM facility WHERE id = $1", [ids.used])).rejects.toThrow(/session_facility_id_club_fkey/);
       await expect(q.query("DELETE FROM facility WHERE id = $1", [ids.archived])).rejects.toThrow(/training_time_facility_id_club_fkey/);
