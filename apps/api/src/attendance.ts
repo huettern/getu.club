@@ -24,7 +24,7 @@ async function loadDay(q: Q, d: string, meId: string) {
      mine AS (SELECT DISTINCT gs.group_id FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id WHERE s.person_id = $2 AND x.date = $1 AND x.status = 'planned' AND gs.status = 'planned')
      SELECT g.id, g.name, g.level, t.id AS tid, t.name AS tname,
        to_char(pl.start_time, 'HH24:MI') AS "startTime", to_char(pl.end_time, 'HH24:MI') AS "endTime",
-       CASE WHEN EXISTS (SELECT 1 FROM mine) THEN g.id IN (SELECT group_id FROM mine) ELSE COALESCE((SELECT gymnast_group_id = g.id FROM person WHERE id = $2), false) END AS mine,
+       CASE WHEN EXISTS (SELECT 1 FROM mine) THEN g.id IN (SELECT group_id FROM mine) ELSE EXISTS (SELECT 1 FROM participation x JOIN person p ON p.id = x.person_id WHERE x.person_id = $2 AND x.group_id = g.id AND 'participant' = ANY(p.roles)) END AS mine,
        ag.recorded_at AS "recordedAt", COALESCE(ag.empty, false) AS empty, r.id AS rid, r.name AS rname, pl.gsid
      FROM training_group g JOIN training t ON t.id = g.training_id
      LEFT JOIN planned pl ON pl.group_id = g.id
@@ -38,9 +38,9 @@ async function loadDay(q: Q, d: string, meId: string) {
   const slots = (await q.query(`SELECT s.group_session_id AS gsid, p.id, p.name, p.coach_function AS function, to_char(s.until_time, 'HH24:MI') AS until FROM coach_slot s LEFT JOIN person p ON p.id = s.person_id WHERE s.group_session_id = ANY($1)`, [groups.map((g) => g.gsid).filter(Boolean)])).rows;
   // a person is listed in their active home group, and (greyed) where their row is when that differs from home or home is archived
   const people = (await q.query(
-    `SELECT p.id, p.name, p.gymnast_group_id AS home, (p.gymnast_group_id IS NOT NULL AND NOT p.gymnast_archived AND 'gymnast' = ANY(p.roles)) AS active, a.group_id AS at
-     FROM person p LEFT JOIN attendance a ON a.person_id = p.id AND a.date = $1
-     WHERE (p.gymnast_group_id IS NOT NULL AND NOT p.gymnast_archived AND 'gymnast' = ANY(p.roles)) OR a.person_id IS NOT NULL`,
+    `SELECT p.id, p.name, x.group_id AS home, (x.group_id IS NOT NULL AND NOT p.participant_archived AND 'participant' = ANY(p.roles)) AS active, a.group_id AS at
+     FROM person p LEFT JOIN participation x ON x.person_id = p.id LEFT JOIN attendance a ON a.person_id = p.id AND a.date = $1
+     WHERE (x.group_id IS NOT NULL AND NOT p.participant_archived AND 'participant' = ANY(p.roles)) OR a.person_id IS NOT NULL`,
     [d],
   )).rows;
   const log = (await q.query(
@@ -139,7 +139,7 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
       const count = async (sql: string, p: unknown[]) => (await c.query(sql, p)).rows[0].n as number;
       if (await count("SELECT count(*)::int AS n FROM training_group WHERE id = ANY($1)", [groupIds]) !== groupIds.length) throw new HttpError(400, "validation");
       if (await count("SELECT count(*)::int AS n FROM person WHERE id = ANY($1)", [everyone]) !== everyone.length) throw new HttpError(400, "validation");
-      if (await count("SELECT count(*)::int AS n FROM person WHERE id = ANY($1) AND 'gymnast' = ANY(roles) AND NOT gymnast_archived AND gymnast_group_id IS NOT NULL", [adds]) !== adds.length) throw new HttpError(400, "validation");
+      if (await count("SELECT count(DISTINCT p.id)::int AS n FROM person p JOIN participation x ON x.person_id = p.id WHERE p.id = ANY($1) AND 'participant' = ANY(p.roles) AND NOT p.participant_archived", [adds]) !== adds.length) throw new HttpError(400, "validation");
       if (await count("SELECT count(*)::int AS n FROM person WHERE id = ANY($1) AND roles && $2", [leaderIds, LEADER_ROLES]) !== leaderIds.length) throw new HttpError(400, "validation");
 
       const names = new Map((await c.query("SELECT id, name FROM person WHERE id = ANY($1)", [uniq([...everyone, ...leaderIds, ...drivers])])).rows.map((r) => [r.id, r.name as string]));

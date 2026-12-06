@@ -66,7 +66,7 @@ export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promi
   );
   await insert(
     "INSERT INTO person (id, name, account_id, roles, section) SELECT id, name, account_id, ARRAY(SELECT jsonb_array_elements_text(roles)), section FROM jsonb_to_recordset($1) AS x(id uuid, name text, account_id uuid, roles jsonb, section text)",
-    d.people.map((p) => ({ id: personId.get(p.key), name: p.name, section: p.section, roles: p.roles.map((r) => (r === "admin" ? "club_admin" : r)), account_id: logins.includes(p) ? personId.get(p.key) : null })),
+    d.people.map((p) => ({ id: personId.get(p.key), name: p.name, section: p.section, roles: p.roles.map((r) => (r === "admin" ? "club_admin" : r === "gymnast" ? "participant" : r)), account_id: logins.includes(p) ? personId.get(p.key) : null })),
   );
 
   // rules
@@ -143,8 +143,9 @@ async function loadGymnasts(c: pg.PoolClient) {
     const g = (await c.query("SELECT g.id, CASE WHEN t.name LIKE 'Turnerinnen%' THEN 'Ti' ELSE 'Tu' END AS section FROM training_group g JOIN training t ON t.id = g.training_id WHERE g.name = $1", [group])).rows[0];
     if (!g) throw new Error(`Seed: gymnasts.json names the unknown group ${group}`);
     for (const name of names) {
-      const linked = await c.query("UPDATE person SET roles = CASE WHEN 'gymnast' = ANY(roles) THEN roles ELSE array_append(roles, 'gymnast') END, gymnast_group_id = $2 WHERE name = $1 AND gymnast_group_id IS NULL AND (roles = '{gymnast}' OR name IN ('Urs', 'Timo')) RETURNING id", [name, g.id]);
-      const id = linked.rowCount ? linked.rows[0].id : (await c.query("INSERT INTO person (name, roles, section, gymnast_group_id) VALUES ($1, '{gymnast}', $3, $2) RETURNING id", [name, g.id, g.section])).rows[0].id;
+      const linked = await c.query("UPDATE person SET roles = CASE WHEN 'participant' = ANY(roles) THEN roles ELSE array_append(roles, 'participant') END WHERE name = $1 AND NOT EXISTS (SELECT 1 FROM participation WHERE person_id = person.id) AND (roles = '{participant}' OR name IN ('Urs', 'Timo')) RETURNING id", [name]);
+      const id = linked.rowCount ? linked.rows[0].id : (await c.query("INSERT INTO person (name, roles, section) VALUES ($1, '{participant}', $2) RETURNING id", [name, g.section])).rows[0].id;
+      await c.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [id, g.id]);
       first ??= { id, name, groupId: g.id, group };
     }
   }

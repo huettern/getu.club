@@ -23,7 +23,7 @@ Die Anwesenheiten melden wir für J+S an die Nationale Datenbank Sport (NDS) des
 ## Wer die Daten sieht
 
 - Leiterinnen und Leiter sowie Admins unseres Vereins, soweit sie die Daten für ihre Aufgabe brauchen. J+S-Nummern und Entschädigungen sehen nur J+S-Coach und Admins.
-- Der Betreiber von getu.club bearbeitet die Daten in unserem Auftrag. Namen, Anwesenheiten und J+S-Angaben sind **Ende-zu-Ende verschlüsselt**; der Betreiber kann sie nicht lesen, ausser wir geben einen zeitlich begrenzten Support-Zugriff frei.
+- Der Betreiber von getu.club bearbeitet die Daten in unserem Auftrag. Namen, Anwesenheiten und J+S-Angaben sind **Ende-zu-Ende verschlüsselt**; der Betreiber kann sie nicht lesen, ausser wir geben einen zeitlich begrenzten Support-Zugriff frei. Nicht verschlüsselt ist die Gruppenzugehörigkeit: Der Betreiber sieht, welcher Gruppe eine teilnehmende Person angehört, nur über eine ID, ohne Namen.
 - Das BASPO über den NDS-Export (nur J+S-Nummer, Funktion, Datum, Dauer, Ort).
 
 Die Daten liegen in der Schweiz. Wir geben sie nicht für Werbung weiter.

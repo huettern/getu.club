@@ -4,11 +4,13 @@ import { auth, isJs } from "./auth.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { jsTaken } from "./people.js";
+import { rolesToV1 } from "./v1codes.js";
 
 const uuid = { type: "string", format: "uuid" };
 const name = { type: "string", minLength: 1 };
-const SQL = `SELECT p.id, p.name, p.roles, p.gymnast_group_id AS "groupId", p.gymnast_archived AS archived, p.js_number AS "jsNumber", a.password_hash IS NOT NULL AS "hasLogin" FROM person p LEFT JOIN account a ON a.id = p.account_id`;
-const G = ` WHERE 'gymnast' = ANY(p.roles)`;
+const SQL = `SELECT p.id, p.name, p.roles, x.group_id AS "groupId", p.participant_archived AS archived, p.js_number AS "jsNumber", a.password_hash IS NOT NULL AS "hasLogin" FROM person p LEFT JOIN participation x ON x.person_id = p.id LEFT JOIN account a ON a.id = p.account_id`;
+const G = ` WHERE 'participant' = ANY(p.roles)`;
+const wire = <T extends { roles: string[] }>(r: T) => ({ ...r, roles: rolesToV1(r.roles) });
 const sort = (rows: { name: string }[]) => rows.sort((a, b) => a.name.localeCompare(b.name, "de"));
 
 export function gymnastRoutes(api: FastifyInstance, db: Db) {
@@ -17,7 +19,7 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
   const gymnast = async (q: Q, id: string) => {
     const r = (await q.query(`${SQL}${G} AND p.id = $1`, [id])).rows[0];
     if (!r) throw new HttpError(404, "not_found");
-    return r;
+    return wire(r);
   };
   const activeGroup = async (q: Q, id: string) => {
     const g = (await q.query("SELECT name FROM training_group WHERE id = $1 AND NOT archived", [id])).rows[0];
@@ -27,7 +29,7 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
 
   api.get("/gymnasts", { ...coach, schema: { querystring: { type: "object", properties: { groupId: uuid, archived: { type: "string", enum: ["true", "false"] } } } } }, async (req) => {
     const q = req.query as { groupId?: string; archived?: string };
-    const rows = sort((await db.query(`${SQL}${G} AND ($1::uuid IS NULL OR p.gymnast_group_id = $1) AND ($2 OR NOT p.gymnast_archived)`, [q.groupId ?? null, q.archived === "true"])).rows);
+    const rows = sort((await db.query(`${SQL}${G} AND ($1::uuid IS NULL OR x.group_id = $1) AND ($2 OR NOT p.participant_archived)`, [q.groupId ?? null, q.archived === "true"])).rows.map(wire));
     return isJs(req.user!) ? rows : rows.map((r) => ({ ...r, jsNumber: null })); // the number is for J+S-Coaches
   });
 
@@ -40,12 +42,15 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
       if (id) {
         const p = (await c.query("SELECT name, roles FROM person WHERE id = $1 FOR UPDATE", [id])).rows[0];
         if (!p) throw new HttpError(400, "validation");
-        if (p.roles.includes("gymnast")) throw new HttpError(400, "validation");
+        if (p.roles.includes("participant")) throw new HttpError(400, "validation");
         who = p.name;
-        await c.query("UPDATE person SET roles = array_append(roles, 'gymnast'), gymnast_group_id = $2, gymnast_archived = false WHERE id = $1", [id, b.groupId]);
+        await c.query("UPDATE person SET roles = array_append(roles, 'participant'), participant_archived = false WHERE id = $1", [id]);
+        await c.query("DELETE FROM participation WHERE person_id = $1", [id]); // a left-over row of a person who lost the role
+        await c.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [id, b.groupId]);
       } else {
         // Ti when the group's training is a Turnerinnen training (the section column of the group is gone)
-        id = (await c.query("INSERT INTO person (name, roles, section, gymnast_group_id) SELECT $1, '{gymnast}', CASE WHEN t.name LIKE 'Turnerinnen%' THEN 'Ti' ELSE 'Tu' END, g.id FROM training_group g JOIN training t ON t.id = g.training_id WHERE g.id = $2 RETURNING id", [b.name, b.groupId])).rows[0].id;
+        id = (await c.query("INSERT INTO person (name, roles, section) SELECT $1, '{participant}', CASE WHEN t.name LIKE 'Turnerinnen%' THEN 'Ti' ELSE 'Tu' END FROM training_group g JOIN training t ON t.id = g.training_id WHERE g.id = $2 RETURNING id", [b.name, b.groupId])).rows[0].id;
+        await c.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [id, b.groupId]);
       }
       await audit(c, req.user!, "people", "gymnast.create", `Turner:in «${who}» in «${group}» angelegt`, { personId: id, groupId: b.groupId });
       return gymnast(c, id!);
@@ -59,16 +64,21 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
     const b = req.body as { name?: string; groupId?: string | null; archived?: boolean; jsNumber?: string | null };
     if (b.jsNumber !== undefined && !isJs(req.user!)) throw new HttpError(403, "forbidden");
     return tx(db, async (c) => {
-      const cur = (await c.query("SELECT name, roles, gymnast_group_id AS \"groupId\", gymnast_archived AS archived, js_number AS \"jsNumber\" FROM person WHERE id = $1 AND 'gymnast' = ANY(roles) FOR UPDATE", [id])).rows[0];
+      const cur = (await c.query("SELECT name, roles, (SELECT group_id FROM participation WHERE person_id = person.id) AS \"groupId\", participant_archived AS archived, js_number AS \"jsNumber\" FROM person WHERE id = $1 AND 'participant' = ANY(roles) FOR UPDATE OF person", [id])).rows[0];
       if (!cur) throw new HttpError(404, "not_found");
       const moved = b.groupId !== undefined && b.groupId !== cur.groupId;
       let to = "";
       if (moved && b.groupId) to = await activeGroup(c, b.groupId);
       if (moved && !b.groupId && cur.roles.length < 2) throw new HttpError(400, "validation"); // a pure gymnast keeps a group
       if (moved && !b.groupId) {
-        await c.query("UPDATE person SET roles = array_remove(roles, 'gymnast'), gymnast_group_id = NULL, gymnast_archived = false WHERE id = $1", [id]);
+        await c.query("UPDATE person SET roles = array_remove(roles, 'participant'), participant_archived = false WHERE id = $1", [id]);
+        await c.query("DELETE FROM participation WHERE person_id = $1", [id]);
       } else {
-        await c.query("UPDATE person SET name = COALESCE($2, name), gymnast_group_id = COALESCE($3, gymnast_group_id), gymnast_archived = COALESCE($4, gymnast_archived), js_number = CASE WHEN $5 THEN $6 ELSE js_number END WHERE id = $1", [id, b.name ?? null, b.groupId ?? null, b.archived ?? null, b.jsNumber !== undefined, b.jsNumber ?? null]).catch((e) => { throw jsTaken(e); });
+        await c.query("UPDATE person SET name = COALESCE($2, name), participant_archived = COALESCE($3, participant_archived), js_number = CASE WHEN $4 THEN $5 ELSE js_number END WHERE id = $1", [id, b.name ?? null, b.archived ?? null, b.jsNumber !== undefined, b.jsNumber ?? null]).catch((e) => { throw jsTaken(e); });
+        if (moved) {
+          await c.query("DELETE FROM participation WHERE person_id = $1", [id]);
+          await c.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [id, b.groupId]);
+        }
       }
       if (b.name && b.name !== cur.name && !(moved && !b.groupId)) await audit(c, req.user!, "people", "person.update", `Person «${cur.name}» geändert: Name «${cur.name}» zu «${b.name}»`, { personId: id });
       if (moved) {
@@ -78,7 +88,7 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
       if (b.jsNumber !== undefined && b.jsNumber !== cur.jsNumber) await audit(c, req.user!, "people", "person.update", `Person «${cur.name}» geändert: J+S-Nummer`, { personId: id });
       if (b.archived !== undefined && b.archived !== cur.archived) await audit(c, req.user!, "people", "gymnast.archive", `Turner:in «${cur.name}» ${b.archived ? "archiviert" : "wiederhergestellt"}`, { personId: id });
       const r = (await c.query(`${SQL} WHERE p.id = $1`, [id])).rows[0];
-      return isJs(req.user!) ? r : { ...r, jsNumber: null };
+      return wire(isJs(req.user!) ? r : { ...r, jsNumber: null });
     });
   });
 }

@@ -73,7 +73,7 @@ export async function removePerson(c: Q, id: string, by: By, mode: "delete" | "u
   if ((await c.query("SELECT 1 FROM coach_slot WHERE person_id = $1 UNION ALL SELECT 1 FROM regular_coach WHERE person_id = $1 LIMIT 1", [id])).rowCount) throw new HttpError(409, "person_in_use");
   const keep = (roles: string[]) => c.query("UPDATE person SET account_id = NULL, roles = $2 WHERE id = $1", [id, roles]);
   if (mode === "delete") await c.query("DELETE FROM person WHERE id = $1", [id]);
-  else if (cur.roles.includes("gymnast")) await keep(["gymnast"]);
+  else if (cur.roles.includes("participant")) await keep(["participant"]);
   else {
     await c.query("SAVEPOINT remove_person");
     try {

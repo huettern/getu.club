@@ -11,7 +11,7 @@ afterAll(() => s.close());
 
 const input = (o: object = {}) => ({ kind: "routine", name: "Boden K4", apparatus: "Bo", category: "K4", items: [{ elementId: 2, note: null }, { elementId: 16, note: "sauber" }], people: [], groups: [], ...o });
 const count = async (t: string) => (await s.db.query(`SELECT count(*)::int AS n FROM ${t}`)).rows[0].n;
-const gymnast = async () => (await s.db.query("SELECT id FROM person WHERE 'gymnast' = ANY(roles) AND roles = '{gymnast}' LIMIT 1")).rows[0].id;
+const gymnast = async () => (await s.db.query("SELECT id FROM person WHERE 'participant' = ANY(roles) AND roles = '{participant}' LIMIT 1")).rows[0].id;
 const audits = async (action: string) => (await lea("GET", "/audit?area=elements")).json().items.filter((e: any) => e.action === action);
 
 describe.skipIf(!haveCatalogue)("access", () => {

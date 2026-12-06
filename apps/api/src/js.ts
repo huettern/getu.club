@@ -31,7 +31,7 @@ export async function courseMembers(q: Q, c: Pick<Course, "groupIds">, from: str
   const rows = (await q.query(
     `WITH g AS (SELECT id, name FROM training_group WHERE id = ANY($1))
      SELECT p.id, p.name, p.js_number AS js, p.coach_function AS fn, g.id AS gid, g.name AS gname, false AS lead
-       FROM person p JOIN g ON g.id = p.gymnast_group_id WHERE 'gymnast' = ANY(p.roles) AND NOT p.gymnast_archived
+       FROM person p JOIN participation x ON x.person_id = p.id JOIN g ON g.id = x.group_id WHERE 'participant' = ANY(p.roles) AND NOT p.participant_archived
      UNION SELECT p.id, p.name, p.js_number, p.coach_function, g.id, g.name, false FROM attendance a JOIN person p ON p.id = a.person_id JOIN g ON g.id = a.group_id WHERE a.date BETWEEN $2 AND $3
      UNION SELECT p.id, p.name, p.js_number, p.coach_function, g.id, g.name, true FROM regular_coach r JOIN person p ON p.id = r.person_id JOIN g ON g.id = r.group_id
      UNION SELECT p.id, p.name, p.js_number, p.coach_function, g.id, g.name, true FROM attendance_leader l JOIN person p ON p.id = l.person_id JOIN g ON g.id = l.group_id WHERE l.date BETWEEN $2 AND $3`,

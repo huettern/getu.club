@@ -14,7 +14,8 @@ describe("deleteClub", () => {
       await c.query("INSERT INTO facility (name) VALUES ('Halle B')");
       const t = (await c.query("INSERT INTO training (name, pos) VALUES ('T', 0) RETURNING id")).rows[0].id;
       const g = (await c.query("INSERT INTO training_group (name, level, coaches_needed, training_id, pos) VALUES ('G', 'x', 1, $1, 0) RETURNING id", [t])).rows[0].id;
-      await c.query("INSERT INTO person (name, roles, section, gymnast_group_id) VALUES ('Turner', '{gymnast}', 'Tu', $1)", [g]);
+      const p = (await c.query("INSERT INTO person (name, roles, section) VALUES ('Turner', '{participant}', 'Tu') RETURNING id")).rows[0].id;
+      await c.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [p, g]);
       await c.query("INSERT INTO audit_log (actor, area, action, text) VALUES ('x', 'system', 'only.b', 'nur B')");
     });
     const before = await clubRowCounts(s.db, "a-club-does-not-exist");

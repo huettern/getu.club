@@ -85,7 +85,7 @@ describe("v1 golden: reads on the seeded club", () => {
 
 describe("v1 golden: writes, each followed by the reads it changes", () => {
   it("adds a gymnast without a group and a hall with an SSB resource (fixture additions)", async () => {
-    await s.db.query("INSERT INTO person (name, roles, section) VALUES ('Golden Ohne Gruppe', '{gymnast}', 'Tu')");
+    await s.db.query("INSERT INTO person (name, roles, section) VALUES ('Golden Ohne Gruppe', '{participant}', 'Tu')");
     await golden("hall-create", await lea("POST", "/halls", { name: "Golden Halle", resources: { Ba: 1, Re: 1, Bo: 1, SSB: 1, SR: 1, Sp: 1 } }), 201);
     await golden("halls-after-create", await lea("GET", "/halls"));
     await golden("gymnasts-after-fixture", await lea("GET", "/gymnasts"));
