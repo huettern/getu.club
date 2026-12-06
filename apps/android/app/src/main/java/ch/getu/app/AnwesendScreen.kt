@@ -480,10 +480,10 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
                     GButton(if (all) "Keine" else "Alle", { vm.setAll(g, !all) })
                 }
             }
-            // Columns from the width the grid has: a cell fits a first name or a hyphenated surname whole, so a name wraps at spaces only; the cell grows with the font scale.
+            // Cell = padding + check icon + the longest expected word (a first name or a hyphen-separated surname part), so a name breaks only at a space or hyphen; it grows with the font scale.
             BoxWithConstraints {
                 val gap = Tok.space2
-                val cols = ((maxWidth + gap) / (150.dp * LocalDensity.current.fontScale + gap)).toInt().coerceIn(1, 4)
+                val cols = ((maxWidth + gap) / (160.dp * LocalDensity.current.fontScale + gap)).toInt().coerceIn(1, 4)
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     g.members.chunked(cols).forEach { row ->
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap)) {

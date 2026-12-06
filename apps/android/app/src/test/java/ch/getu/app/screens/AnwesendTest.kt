@@ -1,31 +1,46 @@
 package ch.getu.app.screens
 
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import org.junit.Assert.assertEquals
-import org.junit.Test
-import org.robolectric.annotation.Config
-import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.text.TextLayoutResult
 import java.time.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.robolectric.annotation.Config
 
 class AnwesendTest : ScreenTest() {
+    private companion object { const val LONG = "Jasmin Schwarzenegger" }
+
     override fun stubs() {
         if (testName == "loadErrorShowsGermanText") server.problem("GET", "/attendance", 500, "internal")
-        else if (testName == "longNamesWrapAtSpacesOnly") server.on("GET", "/attendance", dates(javaClass.classLoader!!.getResource("api/GET_attendance.json")!!.readText()).replace("Jasmin Probe", "Alexandra Müller-Brunner"))
+        else if (testName == "longNamesBreakOnlyAfterSpaceOrHyphen") server.on("GET", "/attendance", dates(javaClass.classLoader!!.getResource("api/GET_attendance.json")!!.readText()).replace("Jasmin Probe", LONG))
         else server.onFixture("PUT", "/attendance/${LocalDate.now()}", "GET_attendance")
     }
 
+    private fun assertBreaksOnlyAfterSpaceOrHyphen() {
+        val node = compose.onNode(hasText(LONG)).fetchSemanticsNode()
+        val results = mutableListOf<TextLayoutResult>()
+        node.config[SemanticsActions.GetTextLayoutResult].action!!(results)
+        val l = results.single()
+        assertTrue(l.lineCount > 1)
+        assertTrue(node.boundsInRoot.right < compose.onRoot().fetchSemanticsNode().size.width * 0.6) // first of two columns
+        (0 until l.lineCount - 1).forEach { i -> assertTrue(l.layoutInput.text.text[l.getLineEnd(i) - 1] in " -") }
+    }
+
     @Config(qualifiers = "w411dp-h891dp")
-    @Test fun longNamesWrapAtSpacesOnly() {
+    @Test fun longNamesBreakOnlyAfterSpaceOrHyphen() {
         tab("Anwesenheit")
-        waitFor("Alexandra Müller-Brunner")
-        val l = compose.onNode(hasText("Alexandra Müller-Brunner")).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.let { f -> mutableListOf<TextLayoutResult>().also { f(it) }.single() }
-        (0 until l.lineCount - 1).forEach { i -> assertEquals(true, l.layoutInput.text.text[l.getLineEnd(i) - 1] in " -") }
+        waitFor(LONG)
+        assertBreaksOnlyAfterSpaceOrHyphen()
+        compose.onNode(hasText(LONG)).performScrollTo().performClick()
+        assertBreaksOnlyAfterSpaceOrHyphen()
     }
 
     @Test fun saveSendsOnlyTheDelta() {
