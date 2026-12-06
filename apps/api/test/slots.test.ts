@@ -207,7 +207,10 @@ describe("leader leaves early", () => {
     expect(plan[0].sessions.flatMap((x: any) => x.groups).flatMap((g: any) => g.slots).find((x: any) => x.id === t.slots[0]).until).toBe("19:30");
     expect((await marco("GET", `/coach-slots?state=open&from=${d}&to=${d}`)).json().every((e: any) => e.slot.until === null)).toBe(true);
     expect((await doris("POST", `/coach-slots/${t.slots[0]}/release`)).json()).toMatchObject({ person: null, until: null });
-    expect((await marco("POST", `/coach-slots/${t.slots[0]}/claim`)).json().until).toBeNull();
+    // a fresh coach has no seeded sessions, so the claim cannot clash with a regular Monday or Friday
+    await addLogin(s.db, { name: "Vertretung", username: "vertretung" });
+    const vertretung = await as(s.app, "vertretung");
+    expect((await vertretung("POST", `/coach-slots/${t.slots[0]}/claim`)).json().until).toBeNull();
   });
 });
 
