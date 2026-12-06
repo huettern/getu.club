@@ -28,6 +28,9 @@ nav:
       - Seeds, tools and content: adr/0010-seeds-tools-content.md
       - Repositories and git flow: adr/0011-agent-setup-and-repos.md
       - Server-written text: adr/0012-server-written-text.md
+      - Sport packets: adr/0013-sport-packets.md
+      - Moving to the core and packet model: adr/0014-core-packet-move.md
+      - Writing a sport packet: packets.md
   - Data model:
       - Data inventory: privacy/data-inventory.md
       - Current build: demonstrator.md
@@ -39,7 +42,6 @@ nav:
       - Threat model: security/threat-model.md
       - Crypto specification: security/crypto-spec.md
       - Reviews: security/reviews/index.md
-  - Writing a sport packet: packets.md
   - API reference: api.md
   - Contributing: contributing.md
   - Running your own instance: self-hosting.md

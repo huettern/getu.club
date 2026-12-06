@@ -40,7 +40,7 @@ The schedule is never generated automatically. A head coach edits the rules, pre
 
 ## Discipline clashes
 
-A group session's disciplines are ordered blocks: the session's duration is split evenly into one block per discipline. Two group sessions clash when they are on the same date in the same hall (`hall` compared trimmed and case-insensitive), both planned (session and group session), and blocks of the same discipline overlap in time; touching block ends do not overlap. Groups of one session and of different trainings are checked alike. One pure function `findClashes` (`apps/api/src/plan.ts`) is used everywhere:
+A group session's disciplines are ordered blocks: the session's duration is split evenly into one block per discipline. Two group sessions clash when they are on the same date in the same hall (`hall` id), both planned (session and group session), and blocks of the same discipline overlap in time; touching block ends do not overlap. Groups of one session and of different trainings are checked alike. The check is the GeTu packet's `clashes` (`packets/getu/plan.ts`), called through the wrapper `findClashes` (`apps/api/src/plan.ts`), which every caller uses:
 
 - Preview: `clashes: [{ date, hall, discipline, from, to, groups: [{ training, group }] }]` for the plan as it would be after applying (existing rows of the range included), counted in `summary.clashes`. `POST /plan/generate` with clashes returns 409 `discipline_clash` and writes nothing, unless the body has `allowClashes: true`.
 - `PATCH /group-sessions/{id}`, `PATCH /sessions/{id}` and `POST /sessions` succeed and return `clashes` for that date next to the object.
