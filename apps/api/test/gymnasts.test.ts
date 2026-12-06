@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, setup } from "./helpers.js";
+import { as, joinGroup, setup } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let lea: Awaited<ReturnType<typeof as>>, marco: Awaited<ReturnType<typeof as>>;
@@ -45,6 +45,15 @@ describe("gymnasts", () => {
     expect((await lea("GET", "/people")).json().find((p: any) => p.id === luca.id).gymnastGroupId).toBe(await group("Tu 3"));
   });
 
+  it("a person who lost the role and is added again has exactly one group", async () => {
+    const luca = (await lea("GET", "/people")).json().find((p: any) => p.name === "Luca");
+    await joinGroup(s.db, luca.id, await group("Tu 3")); // its own state: Luca may or may not be a gymnast already
+    expect((await lea("PATCH", `/people/${luca.id}`, { roles: ["coach"] })).json().roles).toEqual(["coach"]);
+    expect(await rowsOf(luca.id)).toBe(1); // the row stays until the role comes back
+    expect((await lea("POST", "/gymnasts", { personId: luca.id, groupId: await group("Tu 3") })).json()).toMatchObject({ roles: ["coach", "gymnast"], groupId: await group("Tu 3") });
+    expect(await rowsOf(luca.id)).toBe(1);
+  });
+
   it("rejects bad creates: both or neither of name/personId, unknown or archived group, unknown person", async () => {
     const gid = await group("Tu 1");
     const me = (await lea("GET", "/people")).json().find((p: any) => p.name === "Lea").id;
@@ -85,13 +94,5 @@ describe("gymnasts", () => {
     expect(r).toMatchObject({ roles: ["coach"], groupId: null });
     expect((await lea("PATCH", `/gymnasts/${urs.id}`, { groupId: null, archived: true })).statusCode).toBe(404); // no longer a gymnast
     expect((await lea("PATCH", "/gymnasts/00000000-0000-4000-8000-000000000000", { groupId: null, archived: true })).statusCode).toBe(404);
-  });
-
-  it("a person who lost the role and is added again has exactly one group", async () => {
-    const luca = (await lea("GET", "/people")).json().find((p: any) => p.name === "Luca");
-    expect((await lea("PATCH", `/people/${luca.id}`, { roles: ["coach"] })).json().roles).toEqual(["coach"]);
-    expect(await rowsOf(luca.id)).toBe(1); // the row stays until the role comes back
-    expect((await lea("POST", "/gymnasts", { personId: luca.id, groupId: await group("Tu 2") })).json()).toMatchObject({ roles: ["coach", "gymnast"], groupId: await group("Tu 2") });
-    expect(await rowsOf(luca.id)).toBe(1);
   });
 });
