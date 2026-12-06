@@ -99,6 +99,7 @@ ad = "getu/v1/field|" || club_id (16) || table || "|" || row_id (16) || "|" || c
 
 - The key is the club's scope key for `epoch` (§6).
 - `ad` binds a ciphertext to its place, so the server cannot move it to another row, column or club without the client noticing on decrypt.
+- `table` and `column` in `ad` are fixed names per sealed field (ASCII, lowercase, no `|`), set when the field is first sealed and equal to its names in the v2 baseline (ADR 0001 decision 1), not the live names. A later rename (ADR 0014) keeps them, so existing ciphertexts stay valid; a name is never reused for another field. The list of fixed names is a table in this section, added with the first sealed column (none is sealed yet) and checked by the §12 vectors.
 - Base64url without padding in JSON (`Sealed` schema, ADR 0002); `bytea` in Postgres.
 - Structured values (lists, JSON) are serialised as canonical JSON (sorted keys, no spaces) before padding.
 
