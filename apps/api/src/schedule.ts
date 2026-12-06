@@ -21,7 +21,7 @@ export async function loadSessionBases(q: Q, where: string, params: unknown[]) {
   return (await q.query(
     `SELECT x.id, x.date::text AS date, to_char(x.start_time, 'HH24:MI') AS "startTime", to_char(x.end_time, 'HH24:MI') AS "endTime",
        json_build_object('id', h.id, 'name', h.name) AS hall, x.status, json_build_object('id', t.id, 'name', t.name, 'color', t.color) AS training
-     FROM session x JOIN training t ON t.id = x.training_id JOIN hall h ON h.id = x.hall_id
+     FROM session x JOIN training t ON t.id = x.training_id JOIN facility h ON h.id = x.facility_id
      WHERE ${where} ORDER BY x.date, x.start_time, t.pos, t.name`,
     params,
   )).rows;
@@ -49,7 +49,7 @@ export async function loadSessions(q: Q, where: string, params: unknown[]) {
 }
 
 /** Apparatus per hall and discipline, for the clash check. */
-export const hallResources = async (q: Q): Promise<Resources> => Object.fromEntries((await q.query("SELECT id, resources FROM hall")).rows.map((h) => [h.id, h.resources]));
+export const hallResources = async (q: Q): Promise<Resources> => Object.fromEntries((await q.query("SELECT id, resources FROM facility")).rows.map((h) => [h.id, h.resources]));
 
 const trainingPackets = async (q: Q) => new Map<string, PacketId>((await q.query("SELECT id, packet FROM training")).rows.map((r) => [r.id, r.packet]));
 
@@ -104,7 +104,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
     if (span < 0 || span > 62) throw new HttpError(400, "validation");
     const sessions = await loadSessions(db, "x.date BETWEEN $1 AND $2", [from, to]);
     const calendar = (await db.query(
-      `SELECT d::date::text AS date, c.label, c.no_training AS "noTraining", c.training_id AS "trainingId", c.hall_id AS "hallId" FROM calendar_entry c, generate_series(greatest(c.from_date, $1::date), least(c.to_date, $2::date), interval '1 day') d
+      `SELECT d::date::text AS date, c.label, c.no_training AS "noTraining", c.training_id AS "trainingId", c.facility_id AS "hallId" FROM calendar_entry c, generate_series(greatest(c.from_date, $1::date), least(c.to_date, $2::date), interval '1 day') d
        WHERE c.from_date <= $2 AND c.to_date >= $1 ORDER BY d, c.from_date, c.label`,
       [from, to],
     )).rows;
@@ -128,7 +128,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
     const b = req.body as { trainingId: string; date: string; startTime: string; endTime: string; hallId: string };
     const id = await tx(db, async (c) => {
       if (!(await c.query("SELECT 1 FROM training WHERE id = $1", [b.trainingId])).rowCount) throw new HttpError(404, "not_found");
-      const sid = (await c.query("INSERT INTO session (training_id, date, start_time, end_time, hall_id, edited) VALUES ($1, $2, $3, $4, $5, true) RETURNING id", [b.trainingId, b.date, b.startTime, b.endTime, b.hallId])).rows[0].id;
+      const sid = (await c.query("INSERT INTO session (training_id, date, start_time, end_time, facility_id, edited) VALUES ($1, $2, $3, $4, $5, true) RETURNING id", [b.trainingId, b.date, b.startTime, b.endTime, b.hallId])).rows[0].id;
       await c.query("INSERT INTO group_session (session_id, group_id) SELECT $1, id FROM training_group WHERE training_id = $2 AND NOT archived", [sid, b.trainingId]);
       await c.query("INSERT INTO coach_slot (group_session_id) SELECT gs.id FROM group_session gs JOIN training_group g ON g.id = gs.group_id, generate_series(1, g.coaches_needed) WHERE gs.session_id = $1", [sid]);
       await audit(c, req.user!, "plan", "session.create", `Termin ${await sessionLabel(c, sid)} angelegt`);
@@ -146,7 +146,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
     const { id } = req.params as { id: string };
     const body = req.body as object;
     await tx(db, async (c) => {
-      await patchRow(c, "session", id, body, { startTime: "start_time", endTime: "end_time", hallId: "hall_id", status: "status" }, Object.keys(body).length ? ", edited = true" : "");
+      await patchRow(c, "session", id, body, { startTime: "start_time", endTime: "end_time", hallId: "facility_id", status: "status" }, Object.keys(body).length ? ", edited = true" : "");
       if (Object.keys(body).length) await audit(c, req.user!, "plan", "session.update", `Termin ${await sessionLabel(c, id)} geändert: ${fields(body)}`, { sessionId: id });
     });
     const session = await sessionById(db, id);

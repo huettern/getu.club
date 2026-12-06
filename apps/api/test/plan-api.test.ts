@@ -81,7 +81,7 @@ describe("preview and generate", () => {
     const p = (await lea("POST", "/plan/preview", { ...r, mode: "rebuild" })).json();
     expect(p.summary).toMatchObject({ update: 3, kept: 1 });
     expect((await lea("POST", "/plan/generate", { ...r, mode: "rebuild", token: p.token })).statusCode).toBe(200);
-    const halls = (await s.db.query("SELECT h.name AS hall FROM session x JOIN hall h ON h.id = x.hall_id WHERE x.training_id = $1 AND x.date BETWEEN $2 AND $3 ORDER BY x.date", [training.id, r.from, r.to])).rows.map((x) => x.hall);
+    const halls = (await s.db.query("SELECT h.name AS hall FROM session x JOIN facility h ON h.id = x.facility_id WHERE x.training_id = $1 AND x.date BETWEEN $2 AND $3 ORDER BY x.date", [training.id, r.from, r.to])).rows.map((x) => x.hall);
     expect(halls).toEqual(["Von Hand", "Neue Halle", "Neue Halle", "Neue Halle"]);
   });
 
@@ -236,7 +236,7 @@ describe("calendar kind, hall and affected sessions", () => {
   it("validates kind and the one-scope rule, and lists affected sessions", async () => {
     const day = ymd(10); // same weekday as the Plan Test time, a session earlier tests left alone
     expect((await lea("POST", "/plan/generate", { ...range(), token: (await lea("POST", "/plan/preview", range())).json().token })).statusCode).toBe(200);
-    const hall = { id: (await s.db.query("SELECT hall_id AS id FROM session WHERE training_id = $1 AND date = $2", [training.id, day])).rows[0].id };
+    const hall = { id: (await s.db.query("SELECT facility_id AS id FROM session WHERE training_id = $1 AND date = $2", [training.id, day])).rows[0].id };
     const base = { from: day, to: day, label: "Halle zu", noTraining: true };
     expect((await lea("POST", "/calendar", { ...base, trainingId: training.id, hallId: hall.id })).json().code).toBe("validation");
     expect((await lea("POST", "/calendar", { ...base, kind: "nope" })).json().code).toBe("validation");

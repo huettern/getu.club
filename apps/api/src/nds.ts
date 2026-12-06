@@ -34,7 +34,7 @@ export async function buildAwk(q: Q, from: string, to: string, group?: string, o
   const acts = (await q.query(
     `SELECT DISTINCT ON (ag.date, ag.group_id) to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, to_char(x.start_time, 'HH24:MI') AS start,
        (extract(epoch FROM x.end_time - x.start_time) / 60)::int AS minutes, h.name AS hall
-     FROM attendance_group ag JOIN group_session gs ON gs.group_id = ag.group_id JOIN session x ON x.id = gs.session_id AND x.date = ag.date JOIN hall h ON h.id = x.hall_id
+     FROM attendance_group ag JOIN group_session gs ON gs.group_id = ag.group_id JOIN session x ON x.id = gs.session_id AND x.date = ag.date JOIN facility h ON h.id = x.facility_id
      WHERE ag.date BETWEEN $1 AND $2 AND NOT ag.empty AND x.status = 'planned' AND gs.status = 'planned'
        AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = ag.date), 'Training') = 'Training' AND ($3::uuid[] IS NULL OR ag.group_id = ANY($3))
      ORDER BY ag.date, ag.group_id, x.start_time`,
@@ -87,7 +87,7 @@ export async function buildSheet(q: Q, from: string, to: string, group?: string,
     `SELECT DISTINCT ON (ag.date, ag.group_id) to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, ag.empty, g.name AS gname, t.name AS tname,
        to_char(x.start_time, 'HH24:MI') AS start, to_char(x.end_time, 'HH24:MI') AS "end", h.name AS hall, gs.id AS gsid, (gs.id IS NOT NULL AND NOT (x.status = 'planned' AND gs.status = 'planned')) AS cancelled
      FROM attendance_group ag JOIN training_group g ON g.id = ag.group_id JOIN training t ON t.id = g.training_id
-     LEFT JOIN (group_session gs JOIN session x ON x.id = gs.session_id JOIN hall h ON h.id = x.hall_id) ON gs.group_id = ag.group_id AND x.date = ag.date
+     LEFT JOIN (group_session gs JOIN session x ON x.id = gs.session_id JOIN facility h ON h.id = x.facility_id) ON gs.group_id = ag.group_id AND x.date = ag.date
      WHERE ag.date BETWEEN $1 AND $2 AND ($3::uuid[] IS NULL OR ag.group_id = ANY($3))
      ORDER BY ag.date, ag.group_id, (x.status = 'planned' AND gs.status = 'planned') DESC NULLS LAST, x.start_time`,
     [from, to, only ?? null],
