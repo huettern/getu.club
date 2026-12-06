@@ -271,13 +271,13 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   const isAdmin = (u: User) => u.roles.includes("club_admin");
   // admin view of a person; `where` is SQL over p
-  const ADMIN_SQL = (where: string) => `SELECT p.id, p.name, array_replace(p.roles, 'participant', 'gymnast') AS roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId", p.js_number AS "jsNumber", p.coach_function AS "coachFunction", a.email,
+  const ADMIN_SQL = (where: string) => `SELECT p.id, p.name, p.roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId", p.js_number AS "jsNumber", p.coach_function AS "coachFunction", a.email,
     CASE WHEN a.email IS NULL THEN 'missing' WHEN a.email_verified_at IS NOT NULL THEN 'verified' ELSE 'suggested' END AS "emailState",
     CASE WHEN a.login_locked THEN 'locked' WHEN a.password_hash IS NOT NULL THEN 'active' WHEN i.exp IS NOT NULL THEN 'invited' ELSE 'none' END AS "loginState",
     i.exp AS "inviteExpiresAt", a.last_login_at AS "lastLoginAt"
     FROM person p LEFT JOIN account a ON a.id = p.account_id LEFT JOIN (SELECT person_id, max(expires_at) AS exp FROM invite WHERE used_at IS NULL AND expires_at > now() AND purpose <> 'verify_email' GROUP BY person_id) i ON i.person_id = p.id WHERE ${where}`;
-  // the J+S number is for J+S-Coaches only: null for everybody else
-  const jsOnly = (u: User) => <T extends { jsNumber: string | null }>(r: T) => (isJs(u) ? r : { ...r, jsNumber: null });
+  // the J+S number is for J+S-Coaches only: null for everybody else; roles in their v1 spelling
+  const jsOnly = (u: User) => <T extends { jsNumber: string | null; roles: string[] }>(r: T) => ({ ...r, roles: rolesToV1(r.roles), ...(isJs(u) ? {} : { jsNumber: null }) });
   const adminPerson = async (q: Q, id: string, u: User) => {
     const r = (await q.query(ADMIN_SQL("p.id = $1"), [id])).rows[0];
     if (!r) throw new HttpError(404, "not_found");
@@ -290,7 +290,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   api.get("/people", { preValidation: auth(db, "coach") }, async (req) =>
     // sorted in JS: the database collation may be bytewise, which misplaces umlauts
-    (await db.query(isAdmin(req.user!) ? ADMIN_SQL("true") : `SELECT p.id, p.name, array_replace(p.roles, 'participant', 'gymnast') AS roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", p.js_number AS "jsNumber", p.coach_function AS "coachFunction", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId" FROM person p LEFT JOIN account a ON a.id = p.account_id`)).rows.map(jsOnly(req.user!)).sort((a, b) => a.name.localeCompare(b.name, "de")),
+    (await db.query(isAdmin(req.user!) ? ADMIN_SQL("true") : `SELECT p.id, p.name, p.roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", p.js_number AS "jsNumber", p.coach_function AS "coachFunction", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId" FROM person p LEFT JOIN account a ON a.id = p.account_id`)).rows.map(jsOnly(req.user!)).sort((a, b) => a.name.localeCompare(b.name, "de")),
   );
 
   api.post("/people", { ...admin, schema: { body: { type: "object", additionalProperties: false, required: ["name", "roles"], properties: { name, roles, email } } } }, async (req, reply) => {

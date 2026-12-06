@@ -626,7 +626,9 @@ describe("migration 034_participation", () => {
       expect(await rows(q, "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'person' AND (column_name LIKE 'gymnast%')")).toEqual([]);
       expect(await rows(q, "SELECT col_description('participation'::regclass, a.attnum) AS c FROM pg_attribute a WHERE a.attrelid = 'participation'::regclass AND a.attnum > 0 ORDER BY a.attnum")).toEqual([{ c: "class: structure" }, { c: "class: structure" }, { c: "class: structure" }]);
       // a group or a person takes its rows along, and a row cannot cross clubs
-      await expect(q.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [ids.plain, ids.gB])).rejects.toThrow(/participation_club_id_group_id_fkey/);
+      await expect(q.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [ids.none, ids.gB])).rejects.toThrow(/participation_club_id_group_id_fkey/);
+      await expect(q.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [ids.pB, ids.g1])).rejects.toThrow(/participation_club_id_person_id_fkey/);
+      await expect(q.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [ids.plain, ids.g2])).rejects.toThrow(/participation_one_group/);
       await q.query("DELETE FROM person WHERE id = $1", [ids.plain]);
       await q.query("DELETE FROM training_group WHERE id = $1", [ids.g2]);
       expect(await rows(q, "SELECT p.name FROM participation x JOIN person p ON p.id = x.person_id WHERE p.club_id = x.club_id AND x.club_id = (SELECT id FROM club WHERE slug <> 'b') ORDER BY 1")).toEqual([{ name: "Archiviert" }, { name: "Leiter" }]);

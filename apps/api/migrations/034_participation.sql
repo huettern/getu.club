@@ -12,6 +12,8 @@ CREATE TABLE participation (
   FOREIGN KEY (club_id, person_id) REFERENCES person (club_id, id) ON DELETE CASCADE,
   FOREIGN KEY (club_id, group_id) REFERENCES training_group (club_id, id) ON DELETE CASCADE
 );
+-- One group per participant while v1 is served (a second row would break v1's single groupId); dropped in the v1 contract step.
+CREATE UNIQUE INDEX participation_one_group ON participation (club_id, person_id);
 CREATE INDEX participation_group ON participation (club_id, group_id);
 
 -- Every group id is copied, whatever the person's roles and archive flag.

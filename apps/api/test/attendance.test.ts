@@ -47,6 +47,15 @@ describe("attendance", () => {
     expect(d.groups[0].group.name).toBe(own);
   });
 
+  it("mine ignores the old group of a person who lost the role", async () => {
+    await s.db.query("UPDATE person SET roles = array_remove(roles, 'participant') WHERE name = 'Urs'");
+    try {
+      expect((await urs("GET", `/attendance?date=${NONE}`)).json().groups.filter((g: any) => g.mine)).toEqual([]);
+    } finally {
+      await s.db.query("UPDATE person SET roles = array_append(roles, 'participant') WHERE name = 'Urs'");
+    }
+  });
+
   it("a plain coach records; log text, recordedBy, kind and leaders", async () => {
     const [tu2, marcel, simon, andreas] = [await gid("Tu 2"), await pid("Marcel"), await pid("Simon"), await pid("Andreas")];
     const r = await put(marco, NONE, [{ groupId: tu2, added: [marcel, simon, andreas], removed: [], leaders: [await pid("Marco")] }], { kind: "Wettkampf" });

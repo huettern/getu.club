@@ -24,7 +24,7 @@ async function loadDay(q: Q, d: string, meId: string) {
      mine AS (SELECT DISTINCT gs.group_id FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id WHERE s.person_id = $2 AND x.date = $1 AND x.status = 'planned' AND gs.status = 'planned')
      SELECT g.id, g.name, g.level, t.id AS tid, t.name AS tname,
        to_char(pl.start_time, 'HH24:MI') AS "startTime", to_char(pl.end_time, 'HH24:MI') AS "endTime",
-       CASE WHEN EXISTS (SELECT 1 FROM mine) THEN g.id IN (SELECT group_id FROM mine) ELSE EXISTS (SELECT 1 FROM participation WHERE person_id = $2 AND group_id = g.id) END AS mine,
+       CASE WHEN EXISTS (SELECT 1 FROM mine) THEN g.id IN (SELECT group_id FROM mine) ELSE EXISTS (SELECT 1 FROM participation x JOIN person p ON p.id = x.person_id WHERE x.person_id = $2 AND x.group_id = g.id AND 'participant' = ANY(p.roles)) END AS mine,
        ag.recorded_at AS "recordedAt", COALESCE(ag.empty, false) AS empty, r.id AS rid, r.name AS rname, pl.gsid
      FROM training_group g JOIN training t ON t.id = g.training_id
      LEFT JOIN planned pl ON pl.group_id = g.id
