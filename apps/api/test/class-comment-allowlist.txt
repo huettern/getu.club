@@ -82,9 +82,6 @@ coach_slot.origin
 coach_slot.person_id
 coach_slot.seq
 coach_slot.until_time
-discipline.code
-discipline.name
-discipline.pos
 element.apparatus
 element.club_id
 element.criteria
@@ -154,7 +151,6 @@ feedback_api_key.name
 feedback_api_key.revoked_at
 feedback_api_key.token_hash
 group_session.club_id
-group_session.disciplines
 group_session.edited
 group_session.group_id
 group_session.id
@@ -273,9 +269,7 @@ training_group.coaches_needed
 training_group.id
 training_group.level
 training_group.name
-training_group.per_session
 training_group.pos
-training_group.rotation
 training_group.training_id
 training_time.club_id
 training_time.end_time

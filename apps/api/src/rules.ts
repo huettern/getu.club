@@ -4,6 +4,7 @@ import { audit, dmy, fields, nameOf } from "./audit.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { patchRow } from "./schedule.js";
+import { fromV1, mapKeys, toV1 } from "./v1codes.js";
 
 const date = { type: "string", format: "date" };
 const time = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" };
@@ -17,8 +18,8 @@ const body = (properties: object, required: string[] = []) => ({ body: { type: "
 /** Groups matching `where` (SQL over g), by position, each with its regular coaches. */
 async function loadGroups(q: Q, where: string, params: unknown[]) {
   const groups = (await q.query(
-    `SELECT g.id, g.training_id AS "trainingId", g.name, g.level, g.coaches_needed AS "coachesNeeded", g.rotation, g.per_session AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM person x WHERE x.gymnast_group_id = g.id AND NOT x.gymnast_archived AND 'gymnast' = ANY(x.roles)) AS "gymnastCount"
-     FROM training_group g WHERE ${where} ORDER BY g.pos, g.name`,
+    `SELECT g.id, g.training_id AS "trainingId", g.name, g.level, g.coaches_needed AS "coachesNeeded", COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM person x WHERE x.gymnast_group_id = g.id AND NOT x.gymnast_archived AND 'gymnast' = ANY(x.roles)) AS "gymnastCount"
+     FROM training_group g LEFT JOIN packet_getu_group p ON p.club_id = g.club_id AND p.group_id = g.id WHERE ${where} ORDER BY g.pos, g.name`,
     params,
   )).rows;
   const regular = (await q.query(
@@ -26,7 +27,7 @@ async function loadGroups(q: Q, where: string, params: unknown[]) {
      FROM regular_coach r JOIN person p ON p.id = r.person_id WHERE r.group_id = ANY($1) ORDER BY p.name`,
     [groups.map((g) => g.id)],
   )).rows;
-  return groups.map((g) => ({ ...g, regularCoaches: regular.filter((r) => r.group_id === g.id).map(({ timeId, person }) => ({ timeId, person })) }));
+  return groups.map((g) => ({ ...g, rotation: g.rotation.map(toV1), regularCoaches: regular.filter((r) => r.group_id === g.id).map(({ timeId, person }) => ({ timeId, person })) }));
 }
 
 const groupById = async (q: Q, id: string) => {
@@ -60,10 +61,12 @@ const timeById = async (q: Q, id: string) => {
 
 const full = (r: object) => ({ Ba: 0, Re: 0, Bo: 0, SSB: 0, SR: 0, Sp: 0, ...r }); // a missing discipline counts as 0
 const HALL_SQL = "SELECT id, name, resources, archived FROM hall";
+const storedKeys = (o: object) => Object.fromEntries(Object.entries(o).map(([k, v]) => [fromV1(k), v]));
+const hallV1 = (h: { resources: Record<string, number> }) => ({ ...h, resources: mapKeys(h.resources, toV1) });
 const hallById = async (q: Q, id: string) => {
   const h = (await q.query(`${HALL_SQL} WHERE id = $1`, [id])).rows[0];
   if (!h) throw new HttpError(404, "not_found");
-  return h;
+  return hallV1(h);
 };
 
 const CAL_SQL = `SELECT id, from_date::text AS "from", to_date::text AS "to", label, no_training AS "noTraining", training_id AS "trainingId", hall_id AS "hallId", kind FROM calendar_entry`;
@@ -79,13 +82,13 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
   const head = { preValidation: auth(db, "head_coach") };
   const nextPos = "(SELECT COALESCE(max(pos), 0) + 1 FROM %)";
 
-  api.get("/halls", { preValidation: auth(db) }, async () => (await db.query(`${HALL_SQL} ORDER BY name`)).rows);
+  api.get("/halls", { preValidation: auth(db) }, async () => (await db.query(`${HALL_SQL} ORDER BY name`)).rows.map(hallV1));
 
   api.post("/halls", { ...head, schema: body({ name: str, resources }, ["name"]) }, async (req, reply) => {
     const b = req.body as { name: string; resources?: object };
     // a duplicate name is a unique violation, which surfaces as 400 validation
     const id = await tx(db, async (c) => {
-      const id = (await c.query("INSERT INTO hall (name, resources) VALUES ($1, $2) RETURNING id", [b.name, full(b.resources ?? { Ba: 1, Re: 1, Bo: 1, SSB: 0, SR: 1, Sp: 1 })])).rows[0].id;
+      const id = (await c.query("INSERT INTO hall (name, resources) VALUES ($1, $2) RETURNING id", [b.name, storedKeys(full(b.resources ?? { Ba: 1, Re: 1, Bo: 1, SSB: 0, SR: 1, Sp: 1 }))])).rows[0].id;
       await audit(c, req.user!, "plan", "hall.create", `Halle «${b.name}» angelegt`);
       return id;
     });
@@ -99,7 +102,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     await tx(db, async (c) => {
       // the older Android app does not send SSB: keep the stored count instead of zeroing it
       const old = b.resources ? (await c.query("SELECT resources FROM hall WHERE id = $1", [id])).rows[0]?.resources : null;
-      await patchRow(c, "hall", id, b.resources ? { ...b, resources: { ...full({}), SSB: old?.SSB ?? 0, ...b.resources } } : b, { name: "name", resources: "resources", archived: "archived" });
+      await patchRow(c, "hall", id, b.resources ? { ...b, resources: storedKeys({ ...full({}), SSB: old?.SSB ?? 0, ...b.resources }) } : b, { name: "name", resources: "resources", archived: "archived" });
       await audit(c, req.user!, "plan", "hall.update", `Halle «${await nameOf(c, "hall", id)}» geändert: ${fields(b)}`, { hallId: id });
     });
     return hallById(db, id);
@@ -164,7 +167,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
   });
 
   const groupProps = { name: str, level: { type: "string" }, coachesNeeded: { type: "integer", minimum: 0 }, rotation, perSession: { type: "integer", minimum: 0 }, pos: { type: "integer" } };
-  const groupCols = { name: "name", level: "level", coachesNeeded: "coaches_needed", rotation: "rotation", perSession: "per_session", pos: "pos", archived: "archived", trainingId: "training_id" };
+  const groupCols = { name: "name", level: "level", coachesNeeded: "coaches_needed", pos: "pos", archived: "archived", trainingId: "training_id" };
 
   api.post("/trainings/:id/groups", { ...head, schema: body(groupProps, ["name", "level", "coachesNeeded"]) }, async (req, reply) => {
     const { id } = req.params as { id: string };
@@ -173,10 +176,11 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     const gid = await tx(db, async (c) => {
       await exists(c, "training", id);
       const gid = (await c.query(
-      `INSERT INTO training_group (training_id, name, level, coaches_needed, rotation, per_session, pos)
-       VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, ${nextPos.replace("%", "training_group")})) RETURNING id`,
-      [id, b.name, b.level, b.coachesNeeded, b.rotation ?? [], b.perSession ?? 0, b.pos ?? null],
+      `INSERT INTO training_group (training_id, name, level, coaches_needed, pos)
+       VALUES ($1, $2, $3, $4, COALESCE($5, ${nextPos.replace("%", "training_group")})) RETURNING id`,
+      [id, b.name, b.level, b.coachesNeeded, b.pos ?? null],
       )).rows[0].id;
+      await c.query("INSERT INTO packet_getu_group (group_id, rotation, per_session) VALUES ($1, $2, $3)", [gid, (b.rotation ?? []).map(fromV1), b.perSession ?? 0]);
       await audit(c, req.user!, "plan", "group.create", `Gruppe «${b.name}» zu «${await nameOf(c, "training", id)}» hinzugefügt`, { groupId: gid });
       return gid;
     });
@@ -186,11 +190,22 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
 
   api.patch("/groups/:id", { ...head, schema: body({ ...groupProps, archived: { type: "boolean" }, trainingId: uuid }) }, async (req) => {
     const { id } = req.params as { id: string };
-    const b = req.body as { trainingId?: string };
+    const { rotation, perSession, ...b } = req.body as { trainingId?: string; rotation?: string[]; perSession?: number };
     await tx(db, async (c) => {
       // regular coaches point at times of the old training
       if (b.trainingId) await c.query("DELETE FROM regular_coach r USING training_group g WHERE g.id = $1 AND r.group_id = g.id AND g.training_id <> $2", [id, b.trainingId]);
       await patchRow(c, "training_group", id, b, groupCols);
+      // Rotation and perSession live in the GeTu packet's table; a CHECK violation (perSession above the rotation) surfaces as 400 validation.
+      if (rotation || perSession !== undefined) {
+        await c.query(
+          // The proposed row carries the stored values for the fields not sent, because its CHECK runs before the conflict is resolved.
+          `INSERT INTO packet_getu_group (club_id, group_id, rotation, per_session)
+           SELECT g.club_id, g.id, COALESCE($2::text[], e.rotation, '{}'), COALESCE($3::int, e.per_session, 0)
+           FROM training_group g LEFT JOIN packet_getu_group e ON e.club_id = g.club_id AND e.group_id = g.id WHERE g.id = $1
+           ON CONFLICT (club_id, group_id) DO UPDATE SET rotation = EXCLUDED.rotation, per_session = EXCLUDED.per_session`,
+          [id, rotation?.map(fromV1) ?? null, perSession ?? null],
+        );
+      }
       await audit(c, req.user!, "plan", "group.update", `Gruppe «${await nameOf(c, "training_group", id)}» geändert: ${fields(req.body as object)}`, { groupId: id });
     });
     return groupById(db, id);

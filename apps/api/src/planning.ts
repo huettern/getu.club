@@ -6,6 +6,7 @@ import { runBackup } from "./backup.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { hallResources } from "./schedule.js";
+import { toV1 } from "./v1codes.js";
 import { computeDiff, type Existing, type Mode, type Op, type Rules } from "./plan.js";
 
 const T = (c: string) => `to_char(${c}, 'HH24:MI')`;
@@ -15,9 +16,9 @@ async function loadState(q: Q, from: string, to: string): Promise<{ rules: Rules
   const today = (await rows("SELECT (now() AT TIME ZONE 'Europe/Zurich')::date::text AS d"))[0].d;
   const people = Object.fromEntries((await rows("SELECT id, name FROM person")).map((p) => [p.id, p.name]));
   const rules: Rules = {
-    trainings: await rows("SELECT id, name, color, pos, archived FROM training"),
+    trainings: await rows("SELECT id, name, color, pos, archived, packet FROM training"),
     times: await rows(`SELECT t.id, t.training_id AS "trainingId", t.weekday, ${T("t.start_time")} AS start, ${T("t.end_time")} AS "end", json_build_object('id', h.id, 'name', h.name) AS hall FROM training_time t JOIN hall h ON h.id = t.hall_id`),
-    groups: await rows(`SELECT id, training_id AS "trainingId", name, coaches_needed AS "coachesNeeded", rotation, per_session AS "perSession", pos, archived FROM training_group`),
+    groups: await rows(`SELECT g.id, g.training_id AS "trainingId", g.name, g.coaches_needed AS "coachesNeeded", COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived FROM training_group g LEFT JOIN packet_getu_group p ON p.club_id = g.club_id AND p.group_id = g.id`),
     regular: await rows(`SELECT group_id AS "groupId", training_time_id AS "timeId", person_id AS "personId" FROM regular_coach`),
     calendar: await rows(`SELECT from_date::text AS "from", to_date::text AS "to", label, no_training AS "noTraining", training_id AS "trainingId", hall_id AS "hallId" FROM calendar_entry WHERE from_date <= $2 AND to_date >= $1`, [from, to]),
     absencesA: await rows(`SELECT person_id AS "personId", date::text AS date FROM absence WHERE kind = 'A' AND date BETWEEN $1 AND $2`, [from, to]),
@@ -25,10 +26,10 @@ async function loadState(q: Q, from: string, to: string): Promise<{ rules: Rules
     people,
   };
   const sessions = await rows(`SELECT x.id, x.training_id AS "trainingId", x.training_time_id AS "timeId", x.date::text AS date, ${T("x.start_time")} AS start, ${T("x.end_time")} AS "end", json_build_object('id', h.id, 'name', h.name) AS hall, x.status, x.edited FROM session x JOIN hall h ON h.id = x.hall_id WHERE x.date BETWEEN $1 AND $2`, [from, to]);
-  const groups = await rows(`SELECT gs.id, gs.session_id, gs.group_id AS "groupId", gs.disciplines, gs.status, gs.edited FROM group_session gs JOIN session x ON x.id = gs.session_id WHERE x.date BETWEEN $1 AND $2`, [from, to]);
+  const groups = await rows(`SELECT gs.id, gs.session_id, gs.group_id AS "groupId", gs.resources AS disciplines, gs.status, gs.edited FROM group_session gs JOIN session x ON x.id = gs.session_id WHERE x.date BETWEEN $1 AND $2`, [from, to]);
   const slots = await rows(`SELECT s.id, s.group_session_id, s.person_id AS "personId", s.origin FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id WHERE x.date BETWEEN $1 AND $2 ORDER BY s.seq`, [from, to]);
-  const last = await rows(`SELECT DISTINCT ON (gs.group_id) gs.group_id, gs.disciplines FROM group_session gs JOIN session x ON x.id = gs.session_id
-    WHERE x.date < $1 AND cardinality(gs.disciplines) > 0 AND gs.status = 'planned' AND x.status = 'planned' ORDER BY gs.group_id, x.date DESC, x.start_time DESC`, [from]);
+  const last = await rows(`SELECT DISTINCT ON (gs.group_id) gs.group_id, gs.resources AS disciplines FROM group_session gs JOIN session x ON x.id = gs.session_id
+    WHERE x.date < $1 AND cardinality(gs.resources) > 0 AND gs.status = 'planned' AND x.status = 'planned' ORDER BY gs.group_id, x.date DESC, x.start_time DESC`, [from]);
   const existing: Existing = {
     sessions: sessions.map((s) => ({
       ...s,
@@ -50,7 +51,7 @@ async function apply(c: Q, ops: Op[]) {
     for (const p of slots) await c.query("INSERT INTO coach_slot (group_session_id, person_id, origin) VALUES ($1, $2, $3)", [gsId, p, p && "regular"]);
   };
   const addGroup = async (sessionId: string, g: { groupId: string; disciplines: string[]; slots: (string | null)[] }) => {
-    const id = (await c.query("INSERT INTO group_session (session_id, group_id, disciplines) VALUES ($1, $2, $3) RETURNING id", [sessionId, g.groupId, g.disciplines])).rows[0].id;
+    const id = (await c.query("INSERT INTO group_session (session_id, group_id, resources) VALUES ($1, $2, $3) RETURNING id", [sessionId, g.groupId, g.disciplines])).rows[0].id;
     await addSlots(id, g.slots);
   };
   for (const o of ops) {
@@ -60,7 +61,7 @@ async function apply(c: Q, ops: Op[]) {
     } else if (o.op === "createGroupSession") await addGroup(o.sessionId, o);
     else if (o.op === "updateSession") await c.query("UPDATE session SET start_time = $2, end_time = $3, hall_id = $4 WHERE id = $1", [o.id, o.start, o.end, o.hallId]);
     else if (o.op === "updateGroupSession") {
-      await c.query("UPDATE group_session SET disciplines = $2 WHERE id = $1", [o.id, o.disciplines]);
+      await c.query("UPDATE group_session SET resources = $2 WHERE id = $1", [o.id, o.disciplines]);
       if (o.slots) {
         await c.query("DELETE FROM coach_slot WHERE id = ANY($1)", [o.slots.deleteIds]);
         await addSlots(o.id, o.slots.add);
@@ -76,7 +77,13 @@ export function planRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   api.post("/plan/preview", { ...head, schema: schema() }, async (req) => {
     const { token, summary, items, skipped, clashes } = await diffFor(db, req.body as any);
-    return { token, summary, items, skipped, clashes };
+    const v1 = (d: string[]) => d.map(toV1);
+    return {
+      token, summary,
+      items: items.map((i) => ({ ...i, groups: i.groups.map((g) => ({ ...g, before: g.before && { ...g.before, disciplines: v1(g.before.disciplines) }, disciplines: v1(g.disciplines) })) })),
+      skipped,
+      clashes: clashes.map((c) => ({ ...c, discipline: toV1(c.discipline) })),
+    };
   });
 
   api.post("/plan/generate", { ...head, schema: schema({ token: { type: "string" }, allowClashes: { type: "boolean" } }, ["token"]) }, async (req) =>

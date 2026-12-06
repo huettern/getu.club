@@ -30,6 +30,7 @@ RUN pnpm install --frozen-lockfile --prod --filter @getu/api...
 COPY --from=build /repo/apps/api/dist apps/api/dist
 COPY --from=build /repo/packets/getu/dist packets/getu/dist
 COPY packets/getu/manifest.json packets/getu/
+COPY packets/getu/migrations packets/getu/migrations
 COPY apps/api/migrations apps/api/migrations
 COPY seed seed
 WORKDIR /repo/apps/api

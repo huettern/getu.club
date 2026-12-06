@@ -213,7 +213,7 @@ describe("halls and colours", () => {
     const x = (await lea("POST", "/sessions", { trainingId: t.id, date: "2031-08-04", startTime: "10:00", endTime: "11:00", hallId: h.id })).json();
     expect(x.training).toMatchObject({ name: "Farbe", color: "slate" });
     await lea("POST", `/trainings/${t.id}/groups`, { name: "F 1", level: "x", coachesNeeded: 1 }); // after the session: no group session in it yet
-    const gs = (await s.db.query("INSERT INTO group_session (session_id, group_id, disciplines) SELECT $1, id, '{Re}' FROM training_group WHERE training_id = $2 RETURNING id", [x.id, t.id])).rows[0].id;
+    const gs = (await s.db.query("INSERT INTO group_session (session_id, group_id, resources) SELECT $1, id, '{RE}' FROM training_group WHERE training_id = $2 RETURNING id", [x.id, t.id])).rows[0].id;
     const clashes = (await lea("PATCH", `/group-sessions/${gs}`, { disciplines: ["Re"] })).json().clashes;
     expect(clashes).toMatchObject([{ hall: h, discipline: "Re", capacity: 0, from: "10:00", to: "11:00" }]);
     expect((await lea("PATCH", `/group-sessions/${gs}`, { disciplines: ["SSB"] })).json().clashes).toMatchObject([{ discipline: "SSB", capacity: 0 }]); // a new hall has no Schulstufenbarren
@@ -275,5 +275,19 @@ describe("roles", () => {
     const anon = await s.app.inject({ method: "GET", url: "/api/v1/trainings" });
     expect(anon.statusCode).toBe(401);
     expect((await marco("GET", "/groups")).statusCode).toBe(200); // the plain list stays open to coaches
+  });
+});
+
+describe("group settings in the packet table", () => {
+  it("keeps the stored rotation when only perSession is sent, and the default perSession when only rotation is sent", async () => {
+    const read = async (id: string) => (await lea("GET", "/groups")).json().find((g: any) => g.id === id);
+    await lea("PATCH", `/groups/${group.id}`, { rotation: ["Ba", "Re", "Bo"], perSession: 1 });
+    expect((await lea("PATCH", `/groups/${group.id}`, { perSession: 2 })).statusCode).toBe(200);
+    expect(await read(group.id)).toMatchObject({ rotation: ["Ba", "Re", "Bo"], perSession: 2 });
+    // A group inserted directly in SQL has no packet row yet.
+    const bare = (await s.db.query("INSERT INTO training_group (training_id, name, level, coaches_needed, pos) VALUES ($1, 'Bare', 'x', 1, 9) RETURNING id", [training.id])).rows[0].id;
+    expect(await read(bare)).toMatchObject({ rotation: [], perSession: 0 });
+    expect((await lea("PATCH", `/groups/${bare}`, { rotation: ["Sp", "Ba"] })).statusCode).toBe(200);
+    expect(await read(bare)).toMatchObject({ rotation: ["Sp", "Ba"], perSession: 0 });
   });
 });

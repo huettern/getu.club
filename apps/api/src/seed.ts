@@ -10,7 +10,6 @@ import { isoWeekday } from "./plan.js";
 const seedFile = (name: string) => new URL(`../../../seed/${name}`, import.meta.url);
 
 type SeedFile = {
-  disciplines: { code: string; name: string }[];
   groups: { key: string; name: string; level: string; coachesNeeded: number }[];
   people: { key: string; name: string; roles: string[]; section: string }[];
   trainings: { date: string; group: string; disciplines: string[]; coaches: string[] }[];
@@ -56,9 +55,9 @@ export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promi
   const r: RulesFile = JSON.parse(readFileSync(seedFile("trainings.json"), "utf8"));
   const personId = new Map(d.people.map((p) => [p.key, randomUUID()]));
   const j = (v: unknown) => JSON.stringify(v);
+  const up = (code: string) => code.toUpperCase(); // the sheet and the rules spell codes as v1 does; the database stores them upper case
   const insert = (sql: string, rows: unknown[]) => c.query(sql, [j(rows)]);
 
-  await insert("INSERT INTO discipline (code, name, pos) SELECT code, name, pos FROM jsonb_to_recordset($1) AS x(code text, name text, pos int)", d.disciplines.map((x, i) => ({ ...x, pos: i })));
   const logins = d.people.filter((p) => devHash && !p.roles.includes("gymnast"));
   // the account reuses the person's id
   await c.query(
@@ -88,8 +87,12 @@ export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promi
     times.map((x) => ({ id: x.id, training_id: trainingId.get(x.training), weekday: x.weekday, start_time: x.startTime, end_time: x.endTime, hall_id: hallId.get(x.hall) })),
   );
   await insert(
-    "INSERT INTO training_group (id, training_id, name, level, coaches_needed, rotation, per_session, pos) SELECT id, training_id, name, level, coaches_needed, ARRAY(SELECT jsonb_array_elements_text(rotation)), per_session, pos FROM jsonb_to_recordset($1) AS x(id uuid, training_id uuid, name text, level text, coaches_needed int, rotation jsonb, per_session int, pos int)",
-    r.trainings.flatMap((t) => t.groups.map((g, i) => ({ id: groupId.get(g.key), training_id: trainingId.get(t.key), name: g.name, level: g.level, coaches_needed: g.coachesNeeded, rotation: g.rotation, per_session: g.perSession, pos: i }))),
+    "INSERT INTO training_group (id, training_id, name, level, coaches_needed, pos) SELECT id, training_id, name, level, coaches_needed, pos FROM jsonb_to_recordset($1) AS x(id uuid, training_id uuid, name text, level text, coaches_needed int, pos int)",
+    r.trainings.flatMap((t) => t.groups.map((g, i) => ({ id: groupId.get(g.key), training_id: trainingId.get(t.key), name: g.name, level: g.level, coaches_needed: g.coachesNeeded, pos: i }))),
+  );
+  await insert(
+    "INSERT INTO packet_getu_group (group_id, rotation, per_session) SELECT group_id, ARRAY(SELECT jsonb_array_elements_text(rotation)), per_session FROM jsonb_to_recordset($1) AS x(group_id uuid, rotation jsonb, per_session int)",
+    r.trainings.flatMap((t) => t.groups.map((g) => ({ group_id: groupId.get(g.key), rotation: g.rotation.map(up), per_session: g.perSession }))),
   );
   await insert(
     "INSERT INTO regular_coach (group_id, training_time_id, person_id) SELECT group_id, training_time_id, person_id FROM jsonb_to_recordset($1) AS x(group_id uuid, training_time_id uuid, person_id uuid)",
@@ -110,14 +113,14 @@ export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promi
     if (!t) throw new Error(`Seed: ${training} has no training time on ${o.date}`);
     const key = `${training}|${o.date}`;
     if (!sessions.has(key)) sessions.set(key, { id: randomUUID(), training_id: trainingId.get(training)!, training_time_id: t.id, date: o.date, start_time: t.startTime, end_time: t.endTime, hall_id: hallId.get(t.hall)! });
-    return { id: randomUUID(), session_id: sessions.get(key)!.id, group_id: groupId.get(o.group), disciplines: o.disciplines, o };
+    return { id: randomUUID(), session_id: sessions.get(key)!.id, group_id: groupId.get(o.group), resources: o.disciplines.map(up), o };
   });
   await insert(
     "INSERT INTO session (id, training_id, training_time_id, date, start_time, end_time, hall_id) SELECT id, training_id, training_time_id, date, start_time::time, end_time::time, hall_id FROM jsonb_to_recordset($1) AS x(id uuid, training_id uuid, training_time_id uuid, date date, start_time text, end_time text, hall_id uuid)",
     [...sessions.values()],
   );
   await insert(
-    "INSERT INTO group_session (id, session_id, group_id, disciplines) SELECT id, session_id, group_id, ARRAY(SELECT jsonb_array_elements_text(disciplines)) FROM jsonb_to_recordset($1) AS x(id uuid, session_id uuid, group_id uuid, disciplines jsonb)",
+    "INSERT INTO group_session (id, session_id, group_id, resources) SELECT id, session_id, group_id, ARRAY(SELECT jsonb_array_elements_text(resources)) FROM jsonb_to_recordset($1) AS x(id uuid, session_id uuid, group_id uuid, resources jsonb)",
     groupSessions.map(({ o, ...g }) => g),
   );
   const slots = groupSessions.flatMap((g) => {

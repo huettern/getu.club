@@ -82,7 +82,6 @@ def leiterplanung():
     day_notes = [{"date": d, "text": label} for a, b, label in EVENTS for d in all_dates if a <= d <= b]
     regular, calendar = derive(trainings, day_notes)
     return {
-        "disciplines": [{"code": "Ba", "name": "Barren"}, {"code": "Re", "name": "Reck"}, {"code": "Bo", "name": "Boden"}, {"code": "SSB", "name": "Schulstufenbarren"}, {"code": "SR", "name": "Schaukelringe"}, {"code": "Sp", "name": "Sprung"}],
         "groups": [{"key": k, "name": n, "level": lv, "section": "Tu" if k.startswith("tu") else "Ti", "coachesNeeded": 1, "startTime": "18:00", "endTime": "20:00", "hall": "Turnhalle"} for k, n, lv in LEVELS],
         "people": people, "trainings": trainings,
         "absences": [{"person": p, "date": d, "kind": "A"} for p, d in sorted(absences, key=lambda x: (x[1], x[0]))],
