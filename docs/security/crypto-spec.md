@@ -45,7 +45,7 @@ Every column and every API property has exactly one class (ADR 0001, `privacy/da
 | `personal` | envelope §5 | `people` |
 | `js` | envelope §5 | `js` (J+S numbers, recognitions, pay rates and amounts, NDS course numbers) |
 
-Entitlements: `coach` and `head_coach` get `club` and `people`; `club_admin` gets all three; a member with the `js_coach` capability gets `js`. Participant logins are refused from v2 (ADR 0001 decisions 5 and 8).
+Entitlements: `coach` and `head_coach` get `club` and `people`; `club_admin` gets all three; a member with the `js_coach` capability gets `js`. Participant logins are refused from v2 (ADR 0001 decision 8).
 
 ## 4. Account keys
 
