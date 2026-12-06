@@ -28,9 +28,9 @@ Date: 2026-12-03 · Source: getu migrations `001`–`033` · Classes: `meta`, `s
 |---|---|---|---|
 | person.name | full name **(M)** for participants | personal | seal |
 | person.roles | roles | meta | keep (needed for authorisation) |
-| person.section | Tu/Ti (gender section) **(M)** | personal | drop from core (ADR 0001) |
+| person.section | Tu/Ti (gender section) **(M)** | personal | keep only while v1 is served, then drop before phase 4 seals `person.name` (ADR 0001 decision 7) |
 | person.account_id | link to login | meta | keep |
-| person.gymnast_group_id, gymnast_archived | group membership | structure | becomes `participation` |
+| participation (person_id, group_id), person.participant_archived | group membership by member id; archive flag | structure | keep; plaintext after phase 4 (ADR 0001 decision 4), listed in the threat model §7. The role `gymnast` is stored as `participant` |
 | person.js_number | J+S person number **(M)** | js | seal + blind index |
 | person.coach_function | Leiter/Hilfsleiter | js | seal (pay-relevant) |
 | training.name, group.name, group.level, facility.name, calendar_entry.label | club words | club_words | seal |

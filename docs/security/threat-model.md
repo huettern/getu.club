@@ -59,7 +59,7 @@ Crypto and auth are reviewed by the security agent only. Residual risk: design o
 
 ## 7. Metadata the platform sees (to be published)
 
-Account e-mail; club slug and name; membership and roles per account; enabled packets; login times and IPs (logs, 14 days); push tokens and device platform; number and timing of trainings, groups and slots; which member id holds which slot; absence kinds by member id; attendance counts per group activity (not who); support grants and their scopes; sizes of ciphertexts (padded).
+Account e-mail; club slug and name; membership and roles per account; enabled packets; login times and IPs (logs, 14 days); push tokens and device platform; number and timing of trainings, groups and slots; which member id holds which slot; group membership by member id (`participation`); absence kinds by member id; attendance counts per group activity (not who); support grants and their scopes; sizes of ciphertexts (padded).
 
 **Linkability caveat.** "Pseudonymous" holds for participants, who have no account. For coaches and admins, the member id is linked to an account and therefore to a login e-mail, so the platform can see which e-mail holds which slot and which absence kind on which date. This is inherent in decision 1 (server enforces slot rules) and must be stated on the privacy page and in the privacy agreement.
 
