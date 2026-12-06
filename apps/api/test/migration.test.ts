@@ -401,7 +401,7 @@ describe("the migration runner", () => {
   it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names).toEqual([...names].sort());
-    expect(names.slice(-3)).toEqual(["031_getu_group.sql", "032_packets.sql", "033_facility.sql"]);
+    expect(names.slice(-4)).toEqual(["031_getu_group.sql", "032_packets.sql", "033_facility.sql", "034_participation.sql"]);
   });
 
   it("refuses a repeated number and a missing packet folder", () => {
@@ -488,8 +488,8 @@ describe("migrations 031_getu_group and 032_packets", () => {
       expect(await rows("SELECT packets FROM club")).toEqual([{ packets: ["getu"] }]);
       expect(await rows("SELECT DISTINCT packet FROM training")).toEqual([{ packet: "getu" }]);
       expect((await rows("SELECT to_regclass('discipline') AS t"))[0].t).toBeNull();
-      expect(await rows("SELECT name, gymnast_archived, gymnast_group_id IS NOT NULL AS grouped FROM person ORDER BY name")).toEqual([
-        { name: "Alt", gymnast_archived: true, grouped: true }, { name: "Leiter", gymnast_archived: false, grouped: true }, { name: "Ohne", gymnast_archived: false, grouped: false }]);
+      expect(await rows("SELECT name, participant_archived, EXISTS (SELECT 1 FROM participation x WHERE x.person_id = person.id) AS grouped FROM person ORDER BY name")).toEqual([
+        { name: "Alt", participant_archived: true, grouped: true }, { name: "Leiter", participant_archived: false, grouped: true }, { name: "Ohne", participant_archived: false, grouped: false }]);
       // The new shape holds: the facility default is the manifest's, a group's row goes with the group, and the CHECKs refuse bad rows.
       await q.query("INSERT INTO facility (name) VALUES ('Neu')");
       expect((await rows("SELECT resources FROM facility WHERE name = 'Neu'"))[0].resources).toEqual({ BA: 1, RE: 1, BO: 1, SSB: 0, SR: 1, SP: 1 });
@@ -594,6 +594,46 @@ describe("migration 033_facility", () => {
   });
 });
 
+describe("migration 034_participation", () => {
+  it("moves ugly data in one run: every group id is copied, the role becomes participant, and the old columns are gone", async () => {
+    const ids: Record<string, string> = {};
+    await at030(async (q) => {
+      await q.query("INSERT INTO discipline (code, name, pos) VALUES ('Ba', 'Barren', 0), ('Re', 'Reck', 1), ('Bo', 'Boden', 2), ('SSB', 'Schulstufenbarren', 3), ('SR', 'Schaukelringe', 4), ('Sp', 'Sprung', 5)");
+      const tr = await one(q, "INSERT INTO training (name, pos) VALUES ('T', 0) RETURNING id");
+      ids.g1 = await one(q, "INSERT INTO training_group (training_id, name, level, coaches_needed, pos) VALUES ($1, 'G1', 'x', 1, 0) RETURNING id", [tr]);
+      ids.g2 = await one(q, "INSERT INTO training_group (training_id, name, level, coaches_needed, pos, archived) VALUES ($1, 'G2', 'x', 1, 1, true) RETURNING id", [tr]);
+      const add = (name: string, roles: string, group: string | null, archived = false) =>
+        one(q, "INSERT INTO person (name, roles, section, gymnast_group_id, gymnast_archived) VALUES ($1, $2::text[], 'Tu', $3, $4) RETURNING id", [name, roles, group, archived]);
+      ids.plain = await add("Plain", "{gymnast}", ids.g1);
+      ids.archived = await add("Archiviert", "{gymnast}", ids.g1, true);
+      ids.inArchivedGroup = await add("Altgruppe", "{gymnast}", ids.g2);
+      ids.coachWithGroup = await add("Leiter", "{coach}", ids.g1); // a group id on a person without the gymnast role
+      ids.both = await add("Beides", "{coach,gymnast}", ids.g2);
+      ids.none = await add("Ohne", "{gymnast}", null);
+      const other = await one(q, "INSERT INTO club (slug, name) VALUES ('b', 'B') RETURNING id");
+      const trB = await one(q, "INSERT INTO training (club_id, name, pos) VALUES ($1, 'TB', 0) RETURNING id", [other]);
+      ids.gB = await one(q, "INSERT INTO training_group (club_id, training_id, name, level, coaches_needed, pos) VALUES ($1, $2, 'GB', 'x', 1, 0) RETURNING id", [other, trB]);
+      ids.pB = await one(q, "INSERT INTO person (club_id, name, roles, section, gymnast_group_id) VALUES ($1, 'Bea', '{gymnast}', 'Tu', $2) RETURNING id", [other, ids.gB]);
+    }, async (p, q) => {
+      await migrate(p);
+      expect(await rows(q, "SELECT p.name, x.group_id, p.club_id = x.club_id AS same FROM participation x JOIN person p ON p.id = x.person_id ORDER BY p.name")).toEqual([
+        { name: "Altgruppe", group_id: ids.g2, same: true }, { name: "Archiviert", group_id: ids.g1, same: true }, { name: "Beides", group_id: ids.g2, same: true },
+        { name: "Bea", group_id: ids.gB, same: true }, { name: "Leiter", group_id: ids.g1, same: true }, { name: "Plain", group_id: ids.g1, same: true }].sort((a, b) => a.name.localeCompare(b.name)));
+      expect(await rows(q, "SELECT name, roles, participant_archived FROM person ORDER BY name")).toEqual([
+        { name: "Altgruppe", roles: ["participant"], participant_archived: false }, { name: "Archiviert", roles: ["participant"], participant_archived: true },
+        { name: "Bea", roles: ["participant"], participant_archived: false }, { name: "Beides", roles: ["coach", "participant"], participant_archived: false },
+        { name: "Leiter", roles: ["coach"], participant_archived: false }, { name: "Ohne", roles: ["participant"], participant_archived: false }, { name: "Plain", roles: ["participant"], participant_archived: false }]);
+      expect(await rows(q, "SELECT column_name FROM information_schema.columns WHERE table_schema = current_schema() AND table_name = 'person' AND (column_name LIKE 'gymnast%')")).toEqual([]);
+      expect(await rows(q, "SELECT col_description('participation'::regclass, a.attnum) AS c FROM pg_attribute a WHERE a.attrelid = 'participation'::regclass AND a.attnum > 0 ORDER BY a.attnum")).toEqual([{ c: "class: structure" }, { c: "class: structure" }, { c: "class: structure" }]);
+      // a group or a person takes its rows along, and a row cannot cross clubs
+      await expect(q.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [ids.plain, ids.gB])).rejects.toThrow(/participation_club_id_group_id_fkey/);
+      await q.query("DELETE FROM person WHERE id = $1", [ids.plain]);
+      await q.query("DELETE FROM training_group WHERE id = $1", [ids.g2]);
+      expect(await rows(q, "SELECT p.name FROM participation x JOIN person p ON p.id = x.person_id WHERE p.club_id = x.club_id AND x.club_id = (SELECT id FROM club WHERE slug <> 'b') ORDER BY 1")).toEqual([{ name: "Archiviert" }, { name: "Leiter" }]);
+    });
+  });
+});
+
 describe("a full migrate", () => {
   it("gives every club table row security, the club_isolation policy and exactly the four data grants of the app role", async () => {
     const sc = `t_${randomUUID().replace(/-/g, "")}`;
@@ -639,7 +679,7 @@ describe("a full migrate", () => {
     try {
       await migrate(p);
       await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
-      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 033_facility.sql is already applied/);
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 034_participation.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);

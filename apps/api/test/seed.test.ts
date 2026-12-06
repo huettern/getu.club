@@ -20,12 +20,12 @@ describe("seed", () => {
   });
 
   it("loads the gymnasts per group and links Urs, Timo and the sheet's gymnasts", async () => {
-    const { rows } = await s.db.query("SELECT g.name, count(*)::int AS n FROM person p JOIN training_group g ON g.id = p.gymnast_group_id WHERE 'gymnast' = ANY(p.roles) GROUP BY g.name");
+    const { rows } = await s.db.query("SELECT g.name, count(*)::int AS n FROM person p JOIN participation x ON x.person_id = p.id JOIN training_group g ON g.id = x.group_id WHERE 'participant' = ANY(p.roles) GROUP BY g.name");
     expect(Object.fromEntries(rows.map((r) => [r.name, r.n]))).toEqual({ "Tu 1": 8, "Tu 2": 6, "Tu 3": 5, "Tu/Ti": 12, "Ti 1": 6, "Ti 2": 4, "Ti 3": 4, "Ti 4": 4 });
-    expect((await s.db.query("SELECT count(*)::int AS n FROM person WHERE 'gymnast' = ANY(roles) AND gymnast_group_id IS NULL")).rows[0].n).toBe(0);
+    expect((await s.db.query("SELECT count(*)::int AS n FROM person WHERE 'participant' = ANY(roles) AND NOT EXISTS (SELECT 1 FROM participation WHERE person_id = person.id)")).rows[0].n).toBe(0);
     expect((await s.db.query("SELECT count(*)::int AS n FROM person WHERE cardinality(roles) <> (SELECT count(DISTINCT r) FROM unnest(roles) r)")).rows[0].n).toBe(0); // no role twice
     expect((await s.db.query("SELECT count(*)::int AS n FROM person WHERE name IN ('Urs', 'Timo')")).rows[0].n).toBe(2);
-    expect((await s.db.query("SELECT p.roles, a.username IS NOT NULL AS login FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE p.name = 'Urs'")).rows[0]).toEqual({ roles: ["coach", "gymnast"], login: true });
+    expect((await s.db.query("SELECT p.roles, a.username IS NOT NULL AS login FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE p.name = 'Urs'")).rows[0]).toEqual({ roles: ["coach", "participant"], login: true });
     expect((await s.db.query("SELECT count(*)::int AS n FROM person WHERE name = 'Laura'")).rows[0].n).toBe(2); // the coach and the gymnast
   });
 

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, makeTraining, setup, ymd } from "./helpers.js";
+import { as, joinGroup, makeTraining, setup, ymd } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let marco: Awaited<ReturnType<typeof as>>, lea: Awaited<ReturnType<typeof as>>, urs: Awaited<ReturnType<typeof as>>;
@@ -42,7 +42,7 @@ describe("attendance", () => {
 
   it("mine falls back to the caller's own group as gymnast when they hold no slot", async () => {
     const d = (await urs("GET", `/attendance?date=${NONE}`)).json();
-    const own = (await s.db.query("SELECT g.name FROM person p JOIN training_group g ON g.id = p.gymnast_group_id WHERE p.name = 'Urs'")).rows[0].name;
+    const own = (await s.db.query("SELECT g.name FROM person p JOIN participation x ON x.person_id = p.id JOIN training_group g ON g.id = x.group_id WHERE p.name = 'Urs'")).rows[0].name;
     expect(d.groups.filter((g: any) => g.mine).map((g: any) => g.group.name)).toEqual([own]);
     expect(d.groups[0].group.name).toBe(own);
   });
@@ -221,7 +221,7 @@ describe("a group left with nobody", () => {
     const t = await makeTraining(s.db, date, "17:00", ["marco"]);
     const ga = (await s.db.query("SELECT group_id FROM group_session WHERE id = $1", [t.groupSessionId])).rows[0].group_id as string;
     const [marcoId, marcel] = [await pid("Marco"), await pid("Marcel")];
-    await s.db.query("UPDATE person SET gymnast_group_id = $1 WHERE id = $2", [ga, marcel]);
+    await joinGroup(s.db, marcel, ga);
     const cal = async () => (await marco("GET", `/attendance/calendar?from=${date}&to=${date}`)).json().days[0];
     const g = (d: any) => d.groups.find((x: any) => x.group.id === ga);
     const on = (await put(marco, date, [{ groupId: ga, added: [marcel], removed: [], leaders: [marcoId] }])).json();

@@ -7,6 +7,9 @@ const STORED = Object.fromEntries(Object.entries(V1).map(([s, v]) => [v, s]));
 
 export const toV1 = (code: string) => V1[code] ?? code;
 export const fromV1 = (code: string) => STORED[code] ?? code;
+/** The role `participant` is `gymnast` on the v1 wire (ADR 0014 decision 4). */
+export const rolesToV1 = (r: string[]) => r.map((x) => (x === "participant" ? "gymnast" : x));
+export const rolesFromV1 = (r: string[]) => r.map((x) => (x === "gymnast" ? "participant" : x));
 /** A resource count map (`{ BA: 1 }`) with its keys in the other spelling, in jsonb's key order (shorter first, then bytewise), which v1 answers had. */
 export const mapKeys = (o: Record<string, number>, f: (c: string) => string) =>
   Object.fromEntries(Object.entries(o).map(([k, v]) => [f(k), v] as const).sort(([a], [b]) => a.length - b.length || (a < b ? -1 : 1)));

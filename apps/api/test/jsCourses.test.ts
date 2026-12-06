@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addLogin, as, makeTraining, setup, ymd } from "./helpers.js";
+import { addLogin, as, joinGroup, makeTraining, setup, ymd } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let lea: Awaited<ReturnType<typeof as>>, marco: Awaited<ReturnType<typeof as>>, jsOnly: Awaited<ReturnType<typeof as>>;
@@ -26,8 +26,8 @@ beforeAll(async () => {
   [ga, gb, gc] = [await gidOf(a), await gidOf(b), await gidOf(c)];
   await s.db.query("UPDATE group_session SET group_id = $1 WHERE id = $2", [ga, a2.groupSessionId]); // same group, a second day
   await s.db.query("UPDATE group_session SET group_id = $1 WHERE id = $2", [ga, missed.groupSessionId]);
-  await s.db.query("UPDATE person SET gymnast_group_id = $2 WHERE id = $1", [noel, ga]);
-  await s.db.query("UPDATE person SET gymnast_group_id = $2 WHERE id = $1", [moritz, gb]);
+  await joinGroup(s.db, noel, ga);
+  await joinGroup(s.db, moritz, gb);
   const save = (date: string, kind: string, durationMin: number | null, groups: object[]) => lea("PUT", `/attendance/${date}`, { kind, durationMin, drivers: [], groups });
   expect((await save(D1, "Training", null, [
     { groupId: ga, added: [noel], removed: [], leaders: [marcoId] }, { groupId: gb, added: [moritz], removed: [], leaders: [] }, { groupId: gc, added: [], removed: [], empty: true },

@@ -40,7 +40,7 @@ async function checkInput(c: Q, b: Input) {
   const ids = [...new Set(b.items.map((i) => i.elementId))];
   if (ids.length && (await c.query("SELECT count(*)::int AS n FROM element WHERE id = ANY($1)", [ids])).rows[0].n !== ids.length) throw bad();
   const people = [...new Set(b.people)], groups = [...new Set(b.groups)];
-  if (people.length && (await c.query("SELECT count(*)::int AS n FROM person WHERE id = ANY($1) AND 'gymnast' = ANY(roles)", [people])).rows[0].n !== people.length) throw bad();
+  if (people.length && (await c.query("SELECT count(*)::int AS n FROM person WHERE id = ANY($1) AND 'participant' = ANY(roles)", [people])).rows[0].n !== people.length) throw bad();
   if (groups.length && (await c.query("SELECT count(*)::int AS n FROM training_group WHERE id = ANY($1)", [groups])).rows[0].n !== groups.length) throw bad();
   return { people, groups };
 }

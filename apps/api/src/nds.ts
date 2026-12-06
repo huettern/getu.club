@@ -94,7 +94,7 @@ export async function buildSheet(q: Q, from: string, to: string, group?: string,
   )).rows as SheetGroup[];
   const present = (await q.query("SELECT to_char(a.date, 'YYYY-MM-DD') AS date, a.group_id AS gid, p.id, p.name FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2", [from, to])).rows as { date: string; gid: string; id: string; name: string }[];
   // shortcut: absent = an active gymnast of the group as it is now (no history of moves or archiving), upgrade when the roster needs a history
-  const members = (await q.query("SELECT id, name, gymnast_group_id AS gid FROM person WHERE 'gymnast' = ANY(roles) AND NOT gymnast_archived AND gymnast_group_id IS NOT NULL")).rows as { id: string; name: string; gid: string }[];
+  const members = (await q.query("SELECT p.id, p.name, x.group_id AS gid FROM person p JOIN participation x ON x.person_id = p.id WHERE 'participant' = ANY(p.roles) AND NOT p.participant_archived")).rows as { id: string; name: string; gid: string }[];
   const leaders = (await q.query("SELECT to_char(l.date, 'YYYY-MM-DD') AS date, l.group_id AS gid, p.id, p.name FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date BETWEEN $1 AND $2", [from, to])).rows as { date: string; gid: string; id: string; name: string }[];
 
   type R = { gid: string; date: string; start: string; gname: string; role: number; last: string; first: string; id: string; cells: string[] };

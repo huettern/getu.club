@@ -198,8 +198,6 @@ mail_outbox.to_addr
 person.account_id
 person.club_id
 person.coach_function
-person.gymnast_archived
-person.gymnast_group_id
 person.id
 person.js_number
 person.name

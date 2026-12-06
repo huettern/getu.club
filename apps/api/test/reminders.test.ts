@@ -58,7 +58,7 @@ describe("gap query", () => {
     const open = () => withClub(s.appDb, s.clubId, async (q) => (await gaps(q, at("2020-03-03T20:00:00+01:00"))).some((x) => x.group.id === groupId));
     expect(await open()).toBe(true);
     // empty with a person present is refused
-    const gym = (await s.db.query("SELECT id FROM person WHERE 'gymnast' = ANY(roles) AND NOT gymnast_archived AND gymnast_group_id IS NOT NULL LIMIT 1")).rows[0].id;
+    const gym = (await s.db.query("SELECT p.id FROM person p JOIN participation x ON x.person_id = p.id WHERE 'participant' = ANY(p.roles) AND NOT p.participant_archived LIMIT 1")).rows[0].id;
     expect((await save(marco, D, [{ groupId, added: [gym], removed: [], empty: true }])).statusCode).toBe(400);
     expect(await open()).toBe(true);
 

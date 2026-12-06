@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { baspoMinutes, formatSheet, parseTeilnehmende } from "../src/nds.js";
-import { addLogin, as, makeTraining, setup } from "./helpers.js";
+import { addLogin, as, joinGroup, makeTraining, setup } from "./helpers.js";
 
 const SAMPLE = readFileSync(new URL("../../../docs/nds/sample-teilnehmende.csv", import.meta.url));
 const DAY = "2026-03-02";
@@ -95,7 +95,7 @@ describe("Spreadsheet export", () => {
     // a double name with `;` and `"` is quoted; Nils is an active member of group A who did not come
     await s.db.query("UPDATE person SET name = 'Noel Muster; \"Jr\"' WHERE id = $1", [noel]);
     await s.db.query("DELETE FROM attendance WHERE person_id = $1", [nils]);
-    await s.db.query("UPDATE person SET gymnast_group_id = $2 WHERE id = $1", [nils, ga]);
+    await joinGroup(s.db, nils, ga);
     const r = await sheet(`from=${DAY}&to=${DAY}`);
     await s.db.query("UPDATE person SET name = 'Noel' WHERE id = $1", [noel]);
     expect(r.statusCode).toBe(200);
@@ -121,7 +121,7 @@ describe("Spreadsheet export", () => {
 describe("J+S number", () => {
   it("is unique per club: 409 on both PATCH routes, a person keeps their own number", async () => {
     const [nils, noel] = [await pid("Nils"), await pid("Noel")];
-    const home = async (id: string) => (await s.db.query("SELECT gymnast_group_id AS g FROM person WHERE id = $1", [id])).rows[0].g;
+    const home = async (id: string) => (await s.db.query("SELECT (SELECT group_id FROM participation WHERE person_id = $1) AS g", [id])).rows[0].g;
     for (const [url, body] of [[`/gymnasts/${nils}`, { groupId: await home(nils), jsNumber: "1000001" }], [`/people/${nils}`, { jsNumber: "1000001" }]] as const) {
       const r = await lea("PATCH", url, body);
       expect([r.statusCode, r.json().code]).toEqual([409, "js_number_taken"]);
@@ -132,7 +132,7 @@ describe("J+S number", () => {
 
   it("is validated and can be cleared on people and gymnasts", async () => {
     const id = await pid("Nils");
-    const group = (await s.db.query("SELECT gymnast_group_id AS g FROM person WHERE id = $1", [id])).rows[0].g;
+    const group = (await s.db.query("SELECT (SELECT group_id FROM participation WHERE person_id = $1) AS g", [id])).rows[0].g;
     for (const bad of ["12", "12345678901", "12a456"]) expect((await lea("PATCH", `/gymnasts/${id}`, { groupId: group, jsNumber: bad })).statusCode).toBe(400);
     expect((await lea("PATCH", `/gymnasts/${id}`, { groupId: group, jsNumber: "1234567" })).json().jsNumber).toBe("1234567");
     expect((await lea("GET", "/gymnasts")).json().find((g: any) => g.id === id).jsNumber).toBe("1234567");
@@ -163,7 +163,7 @@ describe("NDS Teilnehmende file", () => {
   it("refuses a file without the three columns", () => expect(() => parseTeilnehmende(Buffer.from("A;B\n1;2\n"))).toThrow());
 
   it("matches people, previews, never overwrites a different number, then applies", async () => {
-    const add = (name: string) => s.db.query("INSERT INTO person (name, roles, section) VALUES ($1, '{gymnast}', 'Tu')", [name]);
+    const add = (name: string) => s.db.query("INSERT INTO person (name, roles, section) VALUES ($1, '{participant}', 'Tu')", [name]);
     for (const n of ["Muster Noel", "Moritz Beispiel", "Tina Muster Huber", "Chloe Exempel", "Probe Samuel", "Samuel Probe"]) await add(n);
     await js("Moritz Beispiel", "1999999");
     const file = SAMPLE.toString("base64");
@@ -200,7 +200,7 @@ describe("J+S-Coach role and coach function", () => {
   it("only a J+S-Coach sees or writes numbers; an admin without the role gets null and 403", async () => {
     const id = await pid("Nils");
     await js("Nils", "1234567");
-    const group = (await s.db.query("SELECT gymnast_group_id AS g FROM person WHERE id = $1", [id])).rows[0].g;
+    const group = (await s.db.query("SELECT (SELECT group_id FROM participation WHERE person_id = $1) AS g", [id])).rows[0].g;
     await addLogin(s.db, { username: "adminohne2", roles: "{coach,head_coach,club_admin}" });
     const noJs = await as(s.app, "adminohne2");
     for (const url of ["/people", "/gymnasts"]) expect((await noJs("GET", url)).json().find((p: any) => p.id === id).jsNumber, url).toBeNull();

@@ -187,7 +187,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     await withClub(db, id, async (c) => {
       const cur = await member(c, personId);
       const self = (await c.query("SELECT id FROM person WHERE account_id = $1", [by.accountId])).rows[0]?.id; // the caller's own person here, if they are a member
-      const roles = b.role && [...MEMBER_ROLES[b.role], ...cur.roles.filter((r: string) => r === "gymnast" || r === "js_coach")]; // the club's own flags stay
+      const roles = b.role && [...MEMBER_ROLES[b.role], ...cur.roles.filter((r: string) => r === "participant" || r === "js_coach")]; // the club's own flags stay
       const text = await updatePerson(c, personId, { roles, loginLocked: b.loginLocked }, clubActor(by.name), self);
       if (text) await platformAudit(c, by, "members", "member.update", text, id, { personId });
     });

@@ -243,7 +243,7 @@ describe("head coaches", () => {
     expect(r.find((x: any) => x.name === "Lea").email).toBe("lea@getu.test");
     expect(r.find((x: any) => x.name === "Marco")).toBeUndefined();
     expect(Object.keys(r[0]).sort()).toEqual(["email", "id", "name"]);
-    const g = await addLogin(s.db, { name: "Turnerin", username: "turnerin", roles: "{gymnast}" });
+    const g = await addLogin(s.db, { name: "Turnerin", username: "turnerin", roles: "{participant}" });
     expect(g.id).toBeTruthy();
     expect((await as(s.app, "turnerin").then((c) => c("GET", "/head-coaches"))).statusCode).toBe(401);
     expect((await s.app.inject({ method: "GET", url: "/api/v1/head-coaches" })).statusCode).toBe(401);

@@ -85,6 +85,12 @@ export async function giveEmail(db: pg.Pool, personId: string, email: string) {
 export const addInvite = (db: pg.Pool, hash: string, personId: string, purpose: string, email: string | null, expires = "1 day") =>
   db.query("INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at) SELECT $1, p.id, p.account_id, p.club_id, $3, $4, now() + $5::interval FROM person p WHERE p.id = $2", [hash, personId, purpose, email, expires]);
 
+/** Puts a person in a group (their only one), as the owner without a club scope. */
+export const joinGroup = async (db: pg.Pool, personId: string, groupId: string) => {
+  await db.query("DELETE FROM participation WHERE person_id = $1", [personId]);
+  await db.query("INSERT INTO participation (club_id, person_id, group_id) SELECT club_id, id, $2 FROM person WHERE id = $1", [personId, groupId]);
+};
+
 /** A person in the one club with an account (password: that of the seeded coach marco, unless `pw` is false). */
 export async function addLogin(db: pg.Pool, o: { name?: string; username?: string | null; email?: string | null; verified?: boolean; roles?: string; pw?: boolean; locked?: boolean } = {}) {
   const acc = (await db.query(
