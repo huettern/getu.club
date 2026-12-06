@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -55,7 +56,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -455,7 +455,6 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
     val ms = g.members.filter { it.moved != true }
     val here = ms.count { it.id in st.present }
     val all = here == ms.size
-    val cols = if (LocalConfiguration.current.screenWidthDp < 400) 2 else 3
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(wanted) { if (wanted) bring.bringIntoView() }
     val ids = st.leadersOf(g)
@@ -481,10 +480,17 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
                     GButton(if (all) "Keine" else "Alle", { vm.setAll(g, !all) })
                 }
             }
-            g.members.chunked(cols).forEach { row ->
-                Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Tok.space2)) {
-                    row.forEach { m -> Box(Modifier.weight(1f)) { NameToggle(m.name, m.id in st.present, m.moved == true) { vm.toggle(m.id) } } }
-                    repeat(cols - row.size) { Box(Modifier.weight(1f)) }
+            // Columns from the width the grid has: a cell fits a first name or a hyphenated surname whole, so a name wraps at spaces only; the cell grows with the font scale.
+            BoxWithConstraints {
+                val gap = Tok.space2
+                val cols = ((maxWidth + gap) / (150.dp * LocalDensity.current.fontScale + gap)).toInt().coerceIn(1, 4)
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    g.members.chunked(cols).forEach { row ->
+                        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap)) {
+                            row.forEach { m -> Box(Modifier.weight(1f)) { NameToggle(m.name, m.id in st.present, m.moved == true) { vm.toggle(m.id) } } }
+                            repeat(cols - row.size) { Box(Modifier.weight(1f)) }
+                        }
+                    }
                 }
             }
             if (gs.action) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), Alignment.CenterStart) {

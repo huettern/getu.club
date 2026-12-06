@@ -8,12 +8,24 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.robolectric.annotation.Config
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.text.TextLayoutResult
 import java.time.LocalDate
 
 class AnwesendTest : ScreenTest() {
     override fun stubs() {
         if (testName == "loadErrorShowsGermanText") server.problem("GET", "/attendance", 500, "internal")
+        else if (testName == "longNamesWrapAtSpacesOnly") server.on("GET", "/attendance", dates(javaClass.classLoader!!.getResource("api/GET_attendance.json")!!.readText()).replace("Jasmin Probe", "Alexandra Müller-Brunner"))
         else server.onFixture("PUT", "/attendance/${LocalDate.now()}", "GET_attendance")
+    }
+
+    @Config(qualifiers = "w411dp-h891dp")
+    @Test fun longNamesWrapAtSpacesOnly() {
+        tab("Anwesenheit")
+        waitFor("Alexandra Müller-Brunner")
+        val l = compose.onNode(hasText("Alexandra Müller-Brunner")).fetchSemanticsNode().config[SemanticsActions.GetTextLayoutResult].action!!.let { f -> mutableListOf<TextLayoutResult>().also { f(it) }.single() }
+        (0 until l.lineCount - 1).forEach { i -> assertEquals(true, l.layoutInput.text.text[l.getLineEnd(i) - 1] in " -") }
     }
 
     @Test fun saveSendsOnlyTheDelta() {
