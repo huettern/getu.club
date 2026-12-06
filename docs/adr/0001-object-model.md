@@ -11,13 +11,13 @@ getu's schema (29 migrations, `001` to `030`, no `011`) grew around one GeTu clu
 - Every club table has `club_id`, a default from `current_setting('app.club_id')`, `ENABLE` and `FORCE ROW LEVEL SECURITY`, and one `club_isolation` policy (`014`, `020`, `023`, `025`). The request path connects as `getu_app` (`NOBYPASSRLS`, no ownership), and `server.ts` refuses to start in prod when that role bypasses RLS.
 - Composite foreign keys `(club_id, x)` everywhere (`017`): a row cannot point at another club's row, even through a bug that forgets the scope.
 - Global `account` (login) separate from per-club `person` (membership, roles): the right split for multi-club and for the key design.
-- Archive flags instead of deletes on things with history (`training`, `training_group`, `hall`, `js_course`, gymnasts); attendance tables have no cascade deletes.
+- Archive flags instead of deletes on things with history (`training`, `training_group`, `facility`, `js_course`, gymnasts); attendance tables have no cascade deletes.
 - `club.features` with dependencies enforced in a CHECK and mirrored in `features.ts`.
 - The environment marker table (`app_environment`).
 
 **GeTu in the core**
 
-- `discipline` is global (no `club_id`, no RLS) and holds the six apparatus codes; `hall.resources` is a JSON map of those codes; `training_group.rotation` and `per_session` are GeTu plan settings; `group_session.disciplines` is GeTu.
+- `discipline` is global (no `club_id`, no RLS) and holds the six apparatus codes; `facility.resources` is a JSON map of those codes; `training_group.rotation` and `per_session` are GeTu plan settings; `group_session.disciplines` is GeTu.
 - `person.roles` contains `gymnast`, `person.gymnast_group_id`, `person.gymnast_archived`; `person.section` is `Tu`/`Ti` (male/female gymnastics section).
 - `element*` (STV catalogue ids as primary keys, `apparatus` CHECKs, `category` K1 to K7 and DH).
 - `training.color` limited to `petrol`, `slate`, `plum` (brand colours in the schema).
