@@ -1390,6 +1390,7 @@ paths:
       summary: Attendance of one day
       description: |
         Role coach. Groups: every non-archived group with a planned group session that date, else all non-archived groups.
+        Attendance is stored per session (ADR 0015). Version 1 shows, and `PUT` writes, per group the rows of its version 1 session that date (`startTime`, `endTime`): the earliest planned session of the group that has any attendance, recorded or Leitung row; else its earliest planned session. Rows of a cancelled session are not shown while the group has a planned session that date. When it has none, all of the group's rows of that date are shown (the rows of the day and those of cancelled sessions), and `PUT` adds to the rows of the day. A later session of the same group is not shown here. `/attendance/calendar`, `/me/tasks` and the attendance reminders count a group by the same session.
         Order: `mine`, start time, training position, group position. `mine`: the caller holds a coach slot in the group's session that date; with no slot that day, the group they belong to as a gymnast.
         Members: active gymnasts of the group plus anyone with an attendance row there who was archived or moved since (`moved: true`). Each group carries its `leaders`: the saved Leitung, or (`leadersPrefilled`) the filled coach slots of the group's planned session while the group has none saved; `openSlots` counts its open slots then.
       parameters:
@@ -1409,7 +1410,7 @@ paths:
       tags: [attendance]
       summary: Days with a training or recorded attendance
       description: |
-        Role coach. One entry per date in `from`..`to` (inclusive, at most 62 days, else 400 `validation`) that has a planned, not cancelled group session of an unarchived group or a recorded group. `planned` counts those groups, `open` the planned groups with no attendance row yet (neither names nor «Kein Training / niemand da»), `recorded` all unarchived groups saved that date. Dates without either are left out. Ascending by date.
+        Role coach. One entry per date in `from`..`to` (inclusive, at most 62 days, else 400 `validation`) that has a planned, not cancelled group session of an unarchived group or a recorded group. `planned` counts those groups, `open` the planned groups with no attendance row yet (neither names nor «Kein Training / niemand da»), `recorded` all unarchived groups saved that date; a group's attendance row is that of its version 1 session (see `GET /attendance`, ADR 0015). Dates without either are left out. Ascending by date.
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date } }
@@ -1434,8 +1435,8 @@ paths:
       summary: Record attendance (delta)
       description: |
         Role coach. Per group only `added` and `removed` person ids relative to what the client loaded; no-ops are ignored, so concurrent saves merge.
-        A person is present once per date: adding someone present in another group moves them. A group with an effective change gets recordedBy/At and one log row. A group left with nobody present and not marked `empty` is not recorded afterwards (recordedBy/At null, counted in the calendar's `open`, listed as a gap); its log row stays, and its saved Leitung is unaffected.
-        `kind`, `durationMin` and `drivers` are last write wins. A group's `leaders`, when present, replace that group's saved list (sending the prefilled list saves it; the person's current function is copied onto the row); omitted = unchanged. Leaders need role coach, head_coach or club_admin; a person may lead several groups. One transaction; returns the fresh day.
+        Adding someone moves them out of every other row of that date whose session overlaps the group's session in time (touching sessions do not overlap) and out of the rows of the day; a person present in sessions that do not overlap is present in each of those groups. Rows of cancelled sessions take no part in this rule. A group's rows here are those of its version 1 session, as in `GET /attendance`. A group with an effective change gets recordedBy/At and one log row. A group left with nobody present and not marked `empty` is not recorded afterwards (recordedBy/At null, counted in the calendar's `open`, listed as a gap); its log row stays, and its saved Leitung is unaffected.
+        `kind`, `durationMin` and `drivers` are last write wins. A group's `leaders`, when present, replace that group's saved list (sending the prefilled list saves it; the person's function in the active J+S course covering the session, else their own current function, is copied onto the row); omitted = unchanged. Leaders need role coach, head_coach or club_admin; a person may lead several groups. One transaction; returns the fresh day.
         `durationMin`: Training and Lagertag `null`; Trainingstag 240 or 300 (required); Wettkampf `null` or 60, 75, 90, 120, 150, 180, 210, 240, 270, 300. `drivers` (Fahrt, once per person and day): only on a Wettkampf day (an empty list otherwise, which also clears earlier drivers) and only people who lead a group that day after this save.
         The log gets a line for a changed leader list («Marco · Tu 1: Leitung Marco, Lea») and for changed drivers («Marco · Fahrt: Marco»).
         400 `validation`: date after today (Europe/Zurich), unknown group, unknown person or not an active gymnast, leader without a coaching role, `durationMin` not allowed for the kind, driver on a non-Wettkampf day or not a leader.
@@ -1502,7 +1503,7 @@ paths:
       description: |
         Role js_coach. CSV for the J+S «Anwesenheitskontrolle» import, as in `docs/nds/reference.md`: UTF-8 with BOM, `;`, CRLF after every line including the last, header `PERSONENNUMMER;FUNKTION;DATUM;AKTIVITÄTSTYP;ZEIT;DAUER;ORT`.
         Only `Training` activities: a planned, not cancelled group session with recorded attendance (not explicitly empty), on a day saved as kind Training. One activity per date, start time and hall; ZEIT is its start, DAUER its length rounded to the nearest BASPO value (45, 60, 75, 90, 120, 150, 180, 210, 240, 270, 300; a tie goes down; clamped), ORT the hall name without `;`, `"` and line breaks.
-        Leiter/in: the leaders recorded for the activity's groups on that date (Leitung is stored per group); Teilnehmer/in: the gymnasts present in the activity's groups. A person is one line per activity (Leiter/in wins). Order: date, start time, hall; Leiter/in before Teilnehmer/in; then by name. People without a valid J+S number are left out (see the check).
+        Every recorded session is an activity, not only a group's earliest session of the date. Leiter/in: the leaders recorded for the activity's group sessions (Leitung is stored per group session, ADR 0015); Teilnehmer/in: the gymnasts present in them. A person is one line per activity (Leiter/in wins). Order: date, start time, hall; Leiter/in before Teilnehmer/in; then by name. People without a valid J+S number are left out (see the check).
         `from` to `to` spans at most 366 days (400 `validation` otherwise or when `from` is after `to`). Sent as an attachment named `awk-<from>-<to>.csv`.
 
         `format=sheet`: a CSV for Excel and Google Sheets, same range, group filter and role. UTF-8 with BOM, `;`, CRLF after every line including the last, a field is quoted (`"`, doubled inside) only when it contains `;`, `"` or a line break. Header `Datum;Wochentag;Beginn;Ende;Training;Gruppe;Halle;Rolle;Nachname;Vorname;Status`; one row per person per group session. Datum `YYYY-MM-DD`, Wochentag `Mo` to `So`, Beginn and Ende `HH:MM`, Training the training's name, Gruppe the group's name.
@@ -1657,7 +1658,7 @@ paths:
       tags: [js]
       summary: Create a J+S course
       description: |
-        Role js_coach. A course bundles groups for a period, as the course is set up in the NDS. 400 `validation`: `to` before `from`, an unknown group, or a group that another active (not archived) course already covers in an overlapping period. Audit area `people`, action `js.course.create`.
+        Role js_coach. A course covers weekly training times for a period, as the course is set up in the NDS (ADR 0015); version 1 sets them from `groupIds`: every training time of the trainings of those groups. 400 `validation`: `to` before `from`, an unknown group, or a training time that another active (not archived) course already covers in an overlapping period. Audit area `people`, action `js.course.create`.
       requestBody:
         required: true
         content:
@@ -1678,7 +1679,7 @@ paths:
       tags: [js]
       summary: Change or archive a J+S course
       description: |
-        Role js_coach. Any of the fields of the create body, plus `archived`. Courses are archived, never deleted; an archived course stays readable and exportable and its groups are free for a new course. The same 400 `validation` rules as on create apply to the resulting course (not the overlap rule for an archived one). Audit area `people`, action `js.course.update` or `js.course.archive`.
+        Role js_coach. Any of the fields of the create body, plus `archived`. Courses are archived, never deleted; an archived course stays readable and exportable and its training times are free for a new course. A `groupIds` equal to the course's current list leaves its training times as they are; a different one sets them as on create. The same 400 `validation` rules as on create apply to the resulting course (not the overlap rule for an archived one). Audit area `people`, action `js.course.update` or `js.course.archive`.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -1702,7 +1703,7 @@ paths:
       tags: [js]
       summary: People in a course
       description: |
-        Role js_coach. Everybody who turns in or leads the course's groups in the period: the groups' active gymnasts and everyone with attendance there in the period; the groups' regular coaches and everyone recorded as Leitung there in the period. A person who is both is listed once, as a leader, with the groups they lead; `inCourseAs` of a leader is their coach function. `from` and `to` default to the course period and must lie inside it (400 `validation`). Sorted by name.
+        Role js_coach. Everybody who turns in or leads in the course's sessions in the period (ADR 0015: a session is in the course when its date is in the period and its training, weekday and start time are one of the course's training times): the active gymnasts of the groups of the covered trainings and everyone with attendance in a covered session; the regular coaches of those groups at a covered time and everyone recorded as Leitung in a covered session. A person who is both is listed once, as a leader, with the groups they lead; `inCourseAs` of a leader is their function in the course, else their coach function. `from` and `to` default to the course period and must lie inside it (400 `validation`). Sorted by name.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: from, in: query, required: false, schema: { type: string, format: date } }
@@ -1723,7 +1724,7 @@ paths:
       tags: [js]
       summary: Preview of the export of a course
       description: |
-        Role js_coach. What `GET /js/courses/{id}/export.csv` would contain for the course's groups, with the counts of the recorded days and the warnings: `no_number` (people on an activity without a valid J+S number, left out of the NDS file), `no_leader` (recorded group without any Leitung, one entry per group with its dates), `not_recorded` (planned group session before today without attendance, one entry per group with its dates). The download is allowed with warnings. `from` defaults to the course start, `to` to the course end or today, whichever is earlier; the period lies inside the course, `to` is not after today and the range spans at most 366 days (400 `validation`).
+        Role js_coach. What `GET /js/courses/{id}/export.csv` would contain for the course's sessions, with the counts of the recorded days and the warnings: `no_number` (people on an activity without a valid J+S number, left out of the NDS file), `no_leader` (recorded group without any Leitung, one entry per group with its dates), `not_recorded` (planned group session before today without attendance, one entry per group with its dates). The download is allowed with warnings. `from` defaults to the course start, `to` to the course end or today, whichever is earlier; the period lies inside the course, `to` is not after today and the range spans at most 366 days (400 `validation`).
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: from, in: query, required: false, schema: { type: string, format: date } }
@@ -1744,7 +1745,7 @@ paths:
       tags: [js]
       summary: The NDS file or the spreadsheet of a course
       description: |
-        Role js_coach. The same file as `GET /attendance/export` (same format rules), restricted to the course's groups, with the period rules of the preview. `format` is `nds` (default) or `sheet`. Sent as an attachment named `nds-awk-<course>-<from>-<to>.csv` or `anwesenheit-<course>-<from>-<to>.csv`. Audit area `people`, action `js.export` (course, period, lines).
+        Role js_coach. The same file as `GET /attendance/export` (same format rules), restricted to the course's sessions (every covered session, not a group's earliest of the date), with the period rules of the preview. ORT is the course's place when it has one (set in version 2), else the facility name as in `GET /attendance/export`. `format` is `nds` (default) or `sheet`. Sent as an attachment named `nds-awk-<course>-<from>-<to>.csv` or `anwesenheit-<course>-<from>-<to>.csv`. Audit area `people`, action `js.export` (course, period, lines).
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: format, in: query, required: false, schema: { type: string, enum: [nds, sheet], default: nds } }
@@ -2663,7 +2664,7 @@ paths:
       tags: [attendance]
       summary: Open tasks of the caller
       description: |
-        Role head_coach. Today the only kind is an attendance gap: a planned, not cancelled group session of an unarchived group in the last 14 days (Europe/Zurich; today counts once the session has ended) for which no attendance row exists for that date and group, neither names nor «Kein Training / niemand da». Newest date first, then training and group position. `count` is the length of `attendance`.
+        Role head_coach. Today the only kind is an attendance gap: a planned, not cancelled group session of an unarchived group in the last 14 days (Europe/Zurich; today counts once the session has ended) for which no attendance row exists for that date and group, neither names nor «Kein Training / niemand da»; one entry per date and group, judged by the group's version 1 session (see `GET /attendance`, ADR 0015). Newest date first, then training and group position. `count` is the length of `attendance`.
       responses:
         '200':
           description: The open tasks.
@@ -3498,7 +3499,7 @@ components:
         ndsNumber: { $ref: '#/components/schemas/NullableString' }
         from: { type: string, format: date }
         to: { type: string, format: date }
-        groupIds: { type: array, items: { type: string, format: uuid } }
+        groupIds: { type: array, items: { type: string, format: uuid }, description: 'Derived (ADR 0015): the non-archived groups of the trainings of the training times the course covers.' }
         archived: { type: boolean }
         people: { type: integer, minimum: 0 }
         missingNumbers: { type: integer, minimum: 0 }

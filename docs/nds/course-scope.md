@@ -1,6 +1,6 @@
 # J+S courses: scope, place and leader function
 
-Status: draft requirement, for review with the club's J+S coach (a co-maintainer). Source: their test of the app, December 2026. Nothing here is built yet. Once the questions at the end are answered, an ADR and a contract change follow.
+Status: reviewed with the club's J+S coach (a co-maintainer) on 2026-12-07; the proposals are accepted as the starting point, and the decisions are in [ADR 0015](../adr/0015-js-course-scope.md). Questions 1 to 7 stay open there, apart from the first half of question 6, which R4 settles. Source: their test of the app, December 2026. Nothing here is built yet.
 
 J+S and the NDS export are the core of GeTu: a club uses it to get its J+S subsidies right. The terms are in [NDS export notes](reference.md).
 
