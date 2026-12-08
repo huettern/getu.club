@@ -5,7 +5,7 @@ Status: accepted 2026-12-06 · Date: 2026-12-04 · Deciders: the maintainers (ap
 ## Context
 
 - Decision 11: the existing club moves in place to the new model; app ids, domain and staging stay. The coordinator deploys staging by hand with `tools/staging.sh` (internal repository) after a merge; staging must work after each one.
-- The API and its migrations ship as one image; migrations run at start; there is one instance (ADR 0003, R3). No older server ever reads a newer schema. Today the runner (`apps/api/src/db.ts`) runs each pending file in its own transaction.
+- The API and its migrations ship as one image; migrations run at start; there is one instance (ADR 0003, R3). No older server ever reads a newer schema. Before this move the runner (`apps/api/src/db.ts`) ran each pending file in its own transaction; decision 5 changed it to one transaction for the chain.
 - Released Android builds crash on an enum value they do not know (the SSB case). No client sends a version header yet, so the server cannot tell builds apart, only `/api/v1` from anything newer. iOS has no released build until TestFlight exists.
 - ADR 0001 decision 1 planned a fresh baseline plus one move script; ADR 0002 planned `/api/v2`, split per module, with a lint rule for the generator subset. Neither said when.
 - Phase 4 (encryption) turns names and free text into ciphertext. After that the server holds no plaintext to answer a v1 client with.
