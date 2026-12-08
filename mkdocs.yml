@@ -30,13 +30,14 @@ nav:
       - Server-written text: adr/0012-server-written-text.md
       - Sport packets: adr/0013-sport-packets.md
       - Moving to the core and packet model: adr/0014-core-packet-move.md
+      - J+S course scope, place and leader function: adr/0015-js-course-scope.md
       - Writing a sport packet: packets.md
   - Data model:
       - Data inventory: privacy/data-inventory.md
       - Current build: demonstrator.md
       - Glossary: glossary.md
       - NDS export notes: nds/reference.md
-      - "J+S courses: scope, place and leader function (draft)": nds/course-scope.md
+      - "J+S courses: scope, place and leader function": nds/course-scope.md
   - Clients:
       - iOS: ios.md
   - Security:
