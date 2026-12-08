@@ -46,6 +46,21 @@ describe("row-level security as getu_app", () => {
     }
   });
 
+  it("cannot change or delete the logs, only append and read them", async () => {
+    for (const t of ["audit_log", "attendance_log"]) {
+      await expect(s.appDb.query(`UPDATE ${t} SET text = 'x'`), t).rejects.toMatchObject({ code: "42501" });
+      await expect(s.appDb.query(`DELETE FROM ${t}`), t).rejects.toMatchObject({ code: "42501" });
+    }
+    await withClub(s.appDb, s.clubId, async (c) => {
+      await c.query("INSERT INTO audit_log (actor, area, action, text) VALUES ('x', 'system', 'append.only', 'ok')");
+      expect((await c.query("SELECT 1 FROM audit_log WHERE action = 'append.only'")).rowCount).toBe(1);
+    });
+  });
+
+  it("refuses a training of another packet", async () => {
+    await expect(s.db.query("INSERT INTO training (club_id, name, pos, packet) VALUES ($1, 'T', 0, 'other')", [s.clubId])).rejects.toMatchObject({ constraint: "training_packet_v1" });
+  });
+
   it("refuses to write another club's rows, and a row without a club", async () => {
     await expect(withClub(s.appDb, s.clubId, (c) => c.query("INSERT INTO facility (club_id, name) VALUES ($1, 'Fremd')", [B]))).rejects.toThrow(/row-level security/);
     await expect(s.appDb.query("INSERT INTO facility (name) VALUES ('Ohne')")).rejects.toThrow(/row-level security|club_id/);

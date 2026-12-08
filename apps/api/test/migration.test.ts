@@ -401,7 +401,7 @@ describe("the migration runner", () => {
   it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names).toEqual([...names].sort());
-    expect(names.slice(-5)).toEqual(["031_getu_group.sql", "032_packets.sql", "033_facility.sql", "034_participation.sql", "035_getu_elements.sql"]);
+    expect(names.slice(-5)).toEqual(["033_facility.sql", "034_participation.sql", "035_getu_elements.sql", "036_audit_log_append_only.sql", "037_training_packet_getu.sql"]);
   });
 
   it("refuses a repeated number and a missing packet folder", () => {
@@ -723,7 +723,7 @@ describe("a full migrate", () => {
            AND c.relname NOT IN ('login_session', 'invite') ORDER BY 1`, [sc],
       )).rows;
       expect(rows.length).toBeGreaterThan(30);
-      for (const r of rows) expect({ ...r, policy: r.policy?.includes("app.club_id") }, r.t).toEqual({ t: r.t, rls: true, forced: true, policy: true, grants: "DELETE,INSERT,SELECT,UPDATE" });
+      for (const r of rows) expect({ ...r, policy: r.policy?.includes("app.club_id") }, r.t).toEqual({ t: r.t, rls: true, forced: true, policy: true, grants: r.t === "audit_log" || r.t === "attendance_log" ? "INSERT,SELECT" : "DELETE,INSERT,SELECT,UPDATE" });
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);
@@ -752,7 +752,7 @@ describe("a full migrate", () => {
     try {
       await migrate(p);
       await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
-      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 035_getu_elements.sql is already applied/);
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 037_training_packet_getu.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);
