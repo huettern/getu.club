@@ -55,7 +55,11 @@ jobs:
         run: "! git grep -nwE 'TODO|FIXME|XXX|HACK' -- ':!*.md' ':!*.png' ':!*.html' ':!pnpm-lock.yaml' ':!.github/'"
       - run: node tools/licence-check.mjs
       - name: contract lint
-        run: npx --yes @redocly/cli@1 lint api/openapi.yaml
+        run: npx --yes @redocly/cli@1.34.25 lint api/openapi.yaml api/v2/openapi.yaml
+      - name: v2 contract bundle is current (edit the sources, then pnpm api:bundle)
+        run: pnpm api:bundle && git diff --exit-code -- api/v2/openapi.yaml
+      - name: v2 contract stays in the generator subset (ADR 0002 decision 2)
+        run: node tools/contract-subset.mjs --self-test && node tools/contract-subset.mjs
 
   api-web:
     needs: changes
