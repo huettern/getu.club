@@ -46,7 +46,7 @@ object Icons {
     private val apparatusIcons = mapOf(
         "BA" to icon("barren", "M2 20h20", "M3 10h14M7 7h14", "M5 10v10M15 10v10M9 7v3M19 7v13"),
         "RE" to icon("reck", "M4 5h16", "M6 5v15M18 5v15M3.5 20h5M15.5 20h5"),
-        "BO" to icon("boden", "M3 19l4-5h14l-4 5z", "M8 11a4.5 4.5 0 0 1 8 0", "M16.3 7a1.2 1.2 0 1 0 2.4 0a1.2 1.2 0 1 0 -2.4 0"),
+        "BO" to icon("boden", "M3 17.5l4-5h14l-4 5z"),
         "SSB" to icon("stufenbarren", "M2 20h20", "M3 13h11M9 5h12", "M5 13v7M12 13v7M11 5v8M19 5v15"),
         "SR" to icon("ringe", "M7.5 3v8M16.5 3v8", "M4 15a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0", "M13 15a3.5 3.5 0 1 0 7 0a3.5 3.5 0 1 0 -7 0"),
         "SP" to icon("sprung", "M3 16l18-7", "M6 14.9V20M17 10.6V20M4.5 20h3M15.5 20h3", "M6 17.5l11-4.3"),
