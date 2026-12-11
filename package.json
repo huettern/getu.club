@@ -11,8 +11,6 @@
     "dev:api": "pnpm --filter @getu/api dev",
     "dev:web": "pnpm --filter @getu/web dev",
     "android:build": "cd apps/android && ./gradlew assembleDebug",
-    "android:bundle": "cd apps/android && ./gradlew bundleRelease && echo AAB: $PWD/app/build/outputs/bundle/release/app-release.aab",
-    "android:release": "cd apps/android && ./gradlew publishReleaseBundle",
     "android:test": "cd apps/android && ./gradlew testDebugUnitTest",
     "android:screens": "cd apps/android && ./gradlew testDebugUnitTest --tests 'ch.getu.app.screens.*' -Proborazzi.test.record=true",
     "ios:gen": "bash apps/ios/gen.sh",

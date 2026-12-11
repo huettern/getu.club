@@ -10,19 +10,19 @@ plugins {
     alias(libs.plugins.roborazzi)
 }
 
-// Release builds need an https getu.apiUrl (set in gradle.properties; -P overrides it).
+// Release builds need an https getu.apiUrl, staging an https getu.stagingApiUrl (empty in gradle.properties; pass with -P).
 val releaseApiUrl = providers.gradleProperty("getu.apiUrl").orNull
 val isRelease = gradle.startParameter.taskNames.any { it.contains("release", ignoreCase = true) }
 val isStaging = gradle.startParameter.taskNames.any { it.contains("staging", ignoreCase = true) }
 val stagingApiUrl = providers.gradleProperty("getu.stagingApiUrl").orNull
 if (isStaging) {
-    require(stagingApiUrl != null && stagingApiUrl.startsWith("https://")) {
+    require(!stagingApiUrl.isNullOrEmpty() && stagingApiUrl.startsWith("https://")) {
         "Staging build needs getu.stagingApiUrl=https://<host> (https only)"
     }
 }
 val shortSha = providers.exec { commandLine("git", "rev-parse", "--short", "HEAD") }.standardOutput.asText.get().trim()
 if (isRelease) {
-    require(releaseApiUrl != null && releaseApiUrl.startsWith("https://")) {
+    require(!releaseApiUrl.isNullOrEmpty() && releaseApiUrl.startsWith("https://")) {
         "Release build needs getu.apiUrl=https://<host> (https only)"
     }
 }

@@ -40,3 +40,4 @@ DerivedData/
 site/
 .cache/
 apps/ios/GeTuTests/Screens/__Snapshots__/
+apps/android/app/src/main/play
