@@ -1,7 +1,7 @@
 import { ApiError, Feature, Me, Role } from './api'
 
-const LABEL: Record<Role, string> = { coach: 'Leitung', head_coach: 'Hauptleitung', club_admin: 'Vereinsadmin', js_coach: 'J+S-Coach', gymnast: 'Turner:in' }
-const ORDER: Role[] = ['coach', 'head_coach', 'club_admin', 'js_coach', 'gymnast']
+const LABEL: Record<Role, string> = { coach: 'Leitung', head_coach: 'Hauptleitung', club_admin: 'Vereinsadmin', js_coach: 'J+S-Coach', participant: 'Turner:in' }
+const ORDER: Role[] = ['coach', 'head_coach', 'club_admin', 'js_coach', 'participant']
 export const roleLabels = (roles: Role[]) => ORDER.filter((r) => roles.includes(r)).map((r) => LABEL[r]).join(', ')
 
 /** Up to two capitals for the logo-less card tile: «TV Musterdorf» gives TM. */
@@ -25,4 +25,4 @@ export const logoProblem = (f: { type: string; size: number }) =>
 // The logo URL is stable, so a new upload needs a new query string to get past the browser cache.
 let rev = 0
 export const bumpLogo = () => void (rev = Date.now())
-export const logoUrl = () => '/api/v1/club/logo' + (rev ? `?v=${rev}` : '')
+export const logoUrl = () => '/api/v2/club/logo' + (rev ? `?v=${rev}` : '')

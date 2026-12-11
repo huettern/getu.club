@@ -156,7 +156,7 @@ function PlatformLog() {
       </div>
       <div className="seg" style={{ justifyContent: 'space-between' }}>
         {log.hasNextPage ? <button className="link" onClick={() => log.fetchNextPage()} disabled={log.isFetchingNextPage}>Ältere Einträge laden</button> : <span />}
-        <a className="link" href={`/api/v1/platform/audit.csv?${auditQuery(f)}`}>Als CSV herunterladen</a>
+        <a className="link" href={`/api/v2/platform/audit.csv?${auditQuery(f)}`}>Als CSV herunterladen</a>
       </div>
     </section>
   )

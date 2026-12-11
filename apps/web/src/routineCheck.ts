@@ -1,4 +1,4 @@
-import type { DisciplineCode, Element } from './api'
+import type { ResourceCode, Element } from './api'
 
 /* =========================================================================
    RULES: STV «Weisungen Einzelgeräteturnen 2026» (weisungen.pdf, repo root,
@@ -12,7 +12,7 @@ import type { DisciplineCode, Element } from './api'
 export const CATS = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'DH'] as const
 export type Cat = (typeof CATS)[number]
 const CAT_LABEL: Record<Cat, string> = { K1: 'K1', K2: 'K2', K3: 'K3', K4: 'K4', K5: 'K5', K6: 'K6', K7: 'K7', DH: 'K D/H' }
-const NAME: Record<DisciplineCode, string> = { Bo: 'Boden', Re: 'Reck', Ba: 'Barren', SSB: 'Schulstufenbarren', SR: 'Schaukelringe', Sp: 'Sprung' }
+const NAME: Record<ResourceCode, string> = { BO: 'Boden', RE: 'Reck', BA: 'Barren', SSB: 'Schulstufenbarren', SR: 'Schaukelringe', SP: 'Sprung' }
 
 type Format = { p: number; w: number } | 'pflicht' | 'kuer' | 'sprung'
 
@@ -26,15 +26,15 @@ type Format = { p: number; w: number } | 'pflicht' | 'kuer' | 'sprung'
 //   Missing key: the apparatus is not part of the Weisungen for that category.
 //   Barren is turned by Turner only (Turnerinnen: 4-Kampf) [2.1, 2.3].
 //   Schulstufenbarren (SSB) does not appear in the EGT Weisungen at all.
-export const FORMAT: Record<Cat, Partial<Record<DisciplineCode, Format>>> = {
-  K1: { Re: { p: 2, w: 2 }, Bo: { p: 2, w: 4 }, SR: 'pflicht', Sp: 'pflicht', Ba: 'pflicht' },
-  K2: { Re: { p: 2, w: 3 }, Bo: { p: 2, w: 4 }, SR: 'pflicht', Sp: 'pflicht', Ba: 'pflicht' },
-  K3: { Re: { p: 2, w: 3 }, Bo: { p: 2, w: 4 }, SR: 'pflicht', Sp: 'pflicht', Ba: { p: 2, w: 3 } },
-  K4: { Re: { p: 2, w: 3 }, Bo: { p: 2, w: 4 }, SR: { p: 2, w: 3 }, Sp: 'pflicht', Ba: { p: 2, w: 3 } },
-  K5: { Re: 'kuer', Bo: 'kuer', SR: 'kuer', Sp: 'sprung', Ba: 'kuer' },
-  K6: { Re: 'kuer', Bo: 'kuer', SR: 'kuer', Sp: 'sprung', Ba: 'kuer' },
-  K7: { Re: 'kuer', Bo: 'kuer', SR: 'kuer', Sp: 'sprung', Ba: 'kuer' },
-  DH: { Re: 'kuer', Bo: 'kuer', SR: 'kuer', Sp: 'sprung', Ba: 'kuer' },
+export const FORMAT: Record<Cat, Partial<Record<ResourceCode, Format>>> = {
+  K1: { RE: { p: 2, w: 2 }, BO: { p: 2, w: 4 }, SR: 'pflicht', SP: 'pflicht', BA: 'pflicht' },
+  K2: { RE: { p: 2, w: 3 }, BO: { p: 2, w: 4 }, SR: 'pflicht', SP: 'pflicht', BA: 'pflicht' },
+  K3: { RE: { p: 2, w: 3 }, BO: { p: 2, w: 4 }, SR: 'pflicht', SP: 'pflicht', BA: { p: 2, w: 3 } },
+  K4: { RE: { p: 2, w: 3 }, BO: { p: 2, w: 4 }, SR: { p: 2, w: 3 }, SP: 'pflicht', BA: { p: 2, w: 3 } },
+  K5: { RE: 'kuer', BO: 'kuer', SR: 'kuer', SP: 'sprung', BA: 'kuer' },
+  K6: { RE: 'kuer', BO: 'kuer', SR: 'kuer', SP: 'sprung', BA: 'kuer' },
+  K7: { RE: 'kuer', BO: 'kuer', SR: 'kuer', SP: 'sprung', BA: 'kuer' },
+  DH: { RE: 'kuer', BO: 'kuer', SR: 'kuer', SP: 'sprung', BA: 'kuer' },
 }
 
 // [3.1.1] Zusammenstellung Kür: at least 6 different elements.
@@ -49,7 +49,7 @@ export const KUER: Partial<Record<Cat, { fixed: { n: number; sw: number } | null
 }
 export const KUER_MIN_ELEMENTS = 6
 // [3.1.1 *] «Ausnahme Boden: letztes Element und Schlusspose frei» -> no dismount check.
-export const DISMOUNT_FREE: Partial<Record<DisciplineCode, boolean>> = { Bo: true }
+export const DISMOUNT_FREE: Partial<Record<ResourceCode, boolean>> = { BO: true }
 // ASSUMPTION (not explicit in the Weisungen): the Abgang is the last element in the
 // list and is one of the 6 counted elements. If the Abgang must come on top of the 6,
 // set this to false: the check then asks for 6 elements before the last one.
@@ -71,14 +71,14 @@ export const SPRUNG: Partial<Record<Cat, { min: number; max: number }[]>> = {
 //   rotations the requirement needs n elements with different rotation (see ROTATION)
 //   manual    cannot be decided from catalogue data -> shown as "?"
 type Req = { label: string; test?: (e: Element) => boolean; rotations?: number; manual?: boolean }
-export const APPARATUS_REQ: Partial<Record<DisciplineCode, Req[]>> = {
-  Bo: [
+export const APPARATUS_REQ: Partial<Record<ResourceCode, Req[]>> = {
+  BO: [
     { label: '1 Element zum oder durch den Handstand (I-Pose)', test: (e) => /handstand/i.test(e.title) },
     { label: '2 Elemente mit unterschiedlicher Rotation (mind. 2 von 3)', rotations: 2 },
   ],
-  Ba: [{ label: '1 Halteelement (2 Sekunden, im Titel «--»)', test: (e) => e.title.includes('--') }],
-  Re: [{ label: 'Nur Hochreck: mind. 1 Schwungelement durch den Hang', manual: true }],
-  SR: [], Sp: [],
+  BA: [{ label: '1 Halteelement (2 Sekunden, im Titel «--»)', test: (e) => e.title.includes('--') }],
+  RE: [{ label: 'Nur Hochreck: mind. 1 Schwungelement durch den Hang', manual: true }],
+  SR: [], SP: [],
 }
 // Rotation of an element, guessed from the title (used by the Boden requirement above).
 // vw / rw / sw = the 3 rotations of [3.1.1]. Order matters: first match wins.
@@ -90,11 +90,11 @@ export const ROTATION = [
 
 // [2.11.1.5, 2.11.1.6] Leer- und Zwischenschwünge, only Reck, Barren, Schaukelringe.
 // Not visible in an element list, so only shown as a reminder.
-export function swingRule(cat: Cat, app: DisciplineCode): string | null {
-  if (!['Re', 'Ba', 'SR'].includes(app)) return null
+export function swingRule(cat: Cat, app: ResourceCode): string | null {
+  if (!['RE', 'BA', 'SR'].includes(app)) return null
   if (['K1', 'K2', 'K3'].includes(cat)) return 'Leer- und Zwischenschwünge erlaubt.'
   if (cat === 'K4') return app === 'SR' ? 'Höchstens 1 Leerschwung (auch im Sturzhang), keine Zwischenschwünge.' : 'Leer- und Zwischenschwünge frei.'
-  const leer = { Re: 'Höchstens 1 Leerschwung', SR: 'Höchstens 1 Leerschwung (auch im Sturzhang)', Ba: 'Höchstens 2 Leerschwünge, nicht nacheinander' }[app as 'Re' | 'SR' | 'Ba']
+  const leer = { RE: 'Höchstens 1 Leerschwung', SR: 'Höchstens 1 Leerschwung (auch im Sturzhang)', BA: 'Höchstens 2 Leerschwünge, nicht nacheinander' }[app as 'RE' | 'SR' | 'BA']
   return leer + ', keine Zwischenschwünge.'
 }
 
@@ -119,7 +119,7 @@ export type RoutineCheck = { format: string; checks: Check[]; totalDeduction: nu
 const sw = (e: Element) => (e.difficulty ? Number(e.difficulty.slice(2)) : 0)
 
 export function checkRoutine(
-  app: DisciplineCode,
+  app: ResourceCode,
   cat: Cat,
   items: { elementId: number }[],
   elements: ReadonlyMap<number, Element>,
@@ -148,7 +148,7 @@ export function checkRoutine(
       text: app === 'SSB' ? 'Schulstufenbarren kommt im Einzelgeräteturnen nicht vor.' : '' })
     return done('Nicht geregelt')
   }
-  if (app === 'Ba') ask('Barren turnen nur Turner (Turnerinnen: 4-Kampf ohne Barren)', '2.1')
+  if (app === 'BA') ask('Barren turnen nur Turner (Turnerinnen: 4-Kampf ohne Barren)', '2.1')
 
   if (fmt === 'pflicht') {
     checks.push({ section: '2.3', label: 'Pflichtübung: Ablauf ist im Wettkampfprogramm ' + CAT_LABEL[cat] + ' vorgegeben', status: 'info',
@@ -177,7 +177,7 @@ export function checkRoutine(
 
   if (fmt === 'sprung') { // K5+: two different jumps
     const slots = SPRUNG[cat]!
-    const jumps = list.filter((e) => e.apparatus === 'Sp')
+    const jumps = list.filter((e) => e.apparatus === 'SP')
     const fits = (e: Element, s: { min: number; max: number }) => sw(e) >= s.min && sw(e) <= s.max
     const desc = slots.map((s) => (s.min === s.max ? 'SW' + s.min : 'SW' + s.min + '–' + s.max)).join(' + ')
     if (jumps.length !== 2) bad('Genau 2 Sprünge nötig, in der Liste: ' + jumps.length, '3.1.2')

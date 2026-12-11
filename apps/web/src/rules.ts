@@ -14,7 +14,7 @@ export function trainingTimes(t: Training) {
 /** "Mo, Fr 18:00–20:00 · Turnhalle · 3 Gruppen" for the collapsed training row. */
 export function trainingSummary(t: Training) {
   const times = trainingTimes(t)
-  const halls = [...new Set(t.times.map((x) => x.hall.name))].join(', ')
+  const halls = [...new Set(t.times.map((x) => x.facility.name))].join(', ')
   const n = t.groups.filter((g) => !g.archived).length
   return [times, halls, n === 1 ? '1 Gruppe' : `${n} Gruppen`].filter(Boolean).join(' · ')
 }

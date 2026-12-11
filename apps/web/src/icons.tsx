@@ -1,4 +1,4 @@
-import { apparatusName, LEGEND_NOTE } from './planTable'
+import { apparatusName, LEGEND_NOTE, RESOURCE_CODES } from './planTable'
 // GeTu.club icon set, copied from brand/icons (24 grid, 1.8 stroke). Inner markup is trusted static SVG.
 const PATHS = {
   abmelden: "<path d=\"M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4\"/><path d=\"M10 8l-4 4 4 4M6 12h9\"/>",
@@ -30,8 +30,8 @@ export const Icon = ({ name, size = 22 }: { name: IconName; size?: number }) => 
   <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: PATHS[name] }} />
 )
 
-/** Apparatus code (DisciplineCode) to icon. */
-export const APPARATUS_ICON: Record<string, IconName> = { Bo: 'boden', Re: 'reck', Ba: 'barren', SSB: 'stufenbarren', SR: 'ringe', Sp: 'sprung' }
+/** Apparatus code (ResourceCode) to icon. */
+export const APPARATUS_ICON: Record<string, IconName> = { BO: 'boden', RE: 'reck', BA: 'barren', SSB: 'stufenbarren', SR: 'ringe', SP: 'sprung' }
 /** The two-capital code with its icon and, as tooltip, the full name. */
 export const Apparatus = ({ code, size = 14 }: { code: string; size?: number }) => {
   const k = Object.keys(APPARATUS_ICON).find((x) => x.toUpperCase() === code.toUpperCase())
@@ -40,7 +40,7 @@ export const Apparatus = ({ code, size = 14 }: { code: string; size?: number }) 
 /** Always-visible legend near the first use of the codes. */
 export const ApparatusLegend = () => (
   <p className="legend-d muted" aria-label="Geräte-Kürzel">
-    {['BA', 'RE', 'BO', 'SSB', 'SR', 'SP'].map((c) => <span key={c}><Apparatus code={c} /> {apparatusName(c)}</span>)}
+    {RESOURCE_CODES.map((c) => <span key={c}><Apparatus code={c} /> {apparatusName(c)}</span>)}
     <span>{LEGEND_NOTE}</span>
   </p>
 )

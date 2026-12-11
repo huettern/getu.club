@@ -1,12 +1,12 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query'
 import { APPARATUS_ICON, ApparatusLegend, Icon } from './icons'
-import { Affected, api, Feature, ApiError, CalendarBody, CalendarEntry, CalendarKind, DisciplineCode, Group, Hall, Me, PlanMode, PlanPreview, PlanSummary, Training, TrainingColor } from './api'
+import { Affected, api, Feature, ApiError, CalendarBody, CalendarEntry, CalendarKind, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Training, TrainingColor } from './api'
 import { defaultNoTraining, filterEntries, KINDS, Period, scopeBody, scopeValue } from './calendar'
 import { errText, Live, Run, useAct } from './act'
 import { addDays, formatDate, formatDay, mondayOf, seasonEnd, today, weekdayShort } from './dates'
-import { abbr } from './planTable'
+import { abbr, DNAME, RESOURCE_CODES } from './planTable'
 import { buildPreview, STATUS, subCells } from './previewTable'
 import { trainingSummary } from './rules'
 import { tint } from './TrainingCard'
@@ -15,7 +15,7 @@ import { Segmented } from './Segmented'
 import { hasFeature } from './club'
 import { generateLabel } from './gymnasts'
 
-const CODES: DisciplineCode[] = ['Ba', 'Re', 'Bo', 'SSB', 'SR', 'Sp']
+const CODES = RESOURCE_CODES
 const COLORS: [TrainingColor, string][] = [['petrol', 'Petrol'], ['slate', 'Schiefer'], ['plum', 'Pflaume']]
 const dayOptions: [string, string][] = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'].map((n, i) => [String(i + 1), n])
 
@@ -166,19 +166,22 @@ function Colors({ t }: { t: Training }) {
   )
 }
 
-function RotationCell({ g }: { g: Group }) {
+function RotationCell({ g, plans }: { g: Group; plans: UseQueryResult<GroupPlan[]> }) {
   const { err, go } = useGuard()
   const [open, setOpen] = useState(false)
-  const [rot, setRot] = useState(g.rotation)
-  const [n, setN] = useState(String(g.perSession))
+  const p = plans.data?.find((x) => x.groupId === g.id) ?? { rotation: [] as string[], perSession: 0 }
+  const [rot, setRot] = useState(p.rotation)
+  const [n, setN] = useState(String(p.perSession))
   const move = (i: number, d: number) => setRot((r) => { const c = [...r]; [c[i], c[i + d]] = [c[i + d], c[i]]; return c })
   const save = async () => {
-    if (await go(() => api.patchGroup(g.id, { rotation: rot, perSession: Math.min(Number(n) || 0, rot.length) }))) setOpen(false)
+    if (await go(() => api.setGroupPlan(g.id, { rotation: rot, perSession: Math.min(Number(n) || 0, rot.length) }))) setOpen(false)
   }
+  if (plans.isError) return <span role="alert" className="error">Rotation konnte nicht geladen werden.</span>
+  if (!plans.data) return <span className="muted">…</span>
   return (
     <div>
-      <span className="disc">{g.rotation.map(abbr).join(' ') || '–'}</span>
-      <small className="muted block">{g.perSession} pro Training · <button className="link" aria-expanded={open} onClick={() => (setRot(g.rotation), setN(String(g.perSession)), setOpen(!open))}>Ändern</button></small>
+      <span className="disc">{p.rotation.map(abbr).join(' ') || '–'}</span>
+      <small className="muted block">{p.perSession} pro Training · <button className="link" aria-expanded={open} onClick={() => (setRot(p.rotation), setN(String(p.perSession)), setOpen(!open))}>Ändern</button></small>
       {open && (
         <div className="editor">
           <ol className="rot">
@@ -228,11 +231,11 @@ function CoachCell({ g, timeId, people }: { g: Group; timeId: string; people: { 
   )
 }
 
-function TrainingEditor({ t, halls, people, run }: { t: Training; halls: Hall[]; people: { id: string; name: string }[]; run: Run }) {
+function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: Facility[]; plans: UseQueryResult<GroupPlan[]>; people: { id: string; name: string }[]; run: Run }) {
   const times = [...t.times].sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime))
   const groups = t.groups.filter((g) => !g.archived)
   const hallOptions = (cur: string): [string, string][] => halls.filter((h) => !h.archived || h.id === cur).map((h) => [h.id, h.name])
-  const addTime = () => run(() => api.createTime(t.id, { weekday: 1, startTime: '18:00', endTime: '20:00', hallId: halls.find((h) => !h.archived)?.id ?? '' }))
+  const addTime = () => run(() => api.createTime(t.id, { weekday: 1, startTime: '18:00', endTime: '20:00', facilityId: halls.find((h) => !h.archived)?.id ?? '' }))
   return (
     <div className="card training" style={tint(t.color)}>
       <header className="thead edit-head">
@@ -250,7 +253,7 @@ function TrainingEditor({ t, halls, people, run }: { t: Training; halls: Hall[];
                 <td><Auto bare label="Tag" value={String(x.weekday)} options={dayOptions} save={(v) => api.patchTime(x.id, { weekday: Number(v) })} /></td>
                 <td><Auto bare label="Von" type="time" value={x.startTime} save={(v) => api.patchTime(x.id, { startTime: v })} /></td>
                 <td><Auto bare label="Bis" type="time" value={x.endTime} save={(v) => api.patchTime(x.id, { endTime: v })} /></td>
-                <td>{hallOptions(x.hall.id).length > 1 ? <Auto bare label="Halle" value={x.hall.id} options={hallOptions(x.hall.id)} save={(v) => api.patchTime(x.id, { hallId: v })} /> : x.hall.name}</td>
+                <td>{hallOptions(x.facility.id).length > 1 ? <Auto bare label="Halle" value={x.facility.id} options={hallOptions(x.facility.id)} save={(v) => api.patchTime(x.id, { facilityId: v })} /> : x.facility.name}</td>
                 <td><button className="link" onClick={() => run(() => api.deleteTime(x.id), 'Entfernt.')}>Entfernen</button></td>
               </tr>
             ))}
@@ -270,7 +273,7 @@ function TrainingEditor({ t, halls, people, run }: { t: Training; halls: Hall[];
                 <td><Auto bare label="Gruppe" value={g.name} save={(name) => api.patchGroup(g.id, { name })} /></td>
                 <td><Auto bare label="Stufe" value={g.level} save={(level) => api.patchGroup(g.id, { level })} /></td>
                 <td><Auto bare label="Leitung benötigt" type="number" value={String(g.coachesNeeded)} save={(v) => api.patchGroup(g.id, { coachesNeeded: Number(v) })} /></td>
-                <td><RotationCell key={g.rotation.join() + g.perSession} g={g} /></td>
+                <td><RotationCell key={g.id} g={g} plans={plans} /></td>
                 {times.map((x) => <td key={x.id}><CoachCell g={g} timeId={x.id} people={people} /></td>)}
               </tr>
             ))}
@@ -282,8 +285,9 @@ function TrainingEditor({ t, halls, people, run }: { t: Training; halls: Hall[];
   )
 }
 
-function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Hall[]; run: Run }) {
+function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Facility[]; run: Run }) {
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
+  const plans = useQuery({ queryKey: ['group-plans'], queryFn: api.groupPlans })
   const coaches = (people.data ?? []).filter((p) => p.roles.includes('coach'))
   const [params] = useSearchParams()
   const [open, setOpen] = useState<string | null>(params.get('training')) // the Gruppen tab links here
@@ -292,7 +296,7 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Ha
       <div className="row"><h2>Trainings</h2><button className="btn" onClick={() => run(async () => setOpen((await api.createTraining({ name: 'Neues Training' })).id))}>+ Training</button></div>
       {trainings.filter((t) => !t.archived).map((t) =>
         open === t.id ? (
-          <TrainingEditor key={t.id} t={t} halls={halls} people={coaches} run={run} />
+          <TrainingEditor key={t.id} t={t} halls={halls} people={coaches} plans={plans} run={run} />
         ) : (
           <button key={t.id} className="card trow" style={tint(t.color)} aria-expanded="false" onClick={() => setOpen(t.id)}>
             <span className="sq" aria-hidden="true" /><strong>{t.name}</strong><span className="muted">{trainingSummary(t)}</span>
@@ -305,19 +309,19 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Ha
 
 // ---- halls ----
 
-function Halls({ halls, run }: { halls: Hall[]; run: Run }) {
+function Halls({ halls, run }: { halls: Facility[]; run: Run }) {
   return (
     <section>
-      <div className="row"><h2>Hallen</h2><button className="btn" onClick={() => run(() => api.createHall({ name: 'Neue Halle' }))}>+ Halle</button></div>
+      <div className="row"><h2>Hallen</h2><button className="btn" onClick={() => run(() => api.createFacility({ name: 'Neue Halle' }))}>+ Halle</button></div>
       <p className="muted">Eine Halle stellt Geräte bereit. Der Plan prüft, dass nie mehr Gruppen gleichzeitig an einem Gerät sind, als die Halle davon hat. Änderungen werden beim Verlassen eines Feldes gespeichert.</p>
       <div className="halls"><Table>
         <thead><tr><th>Halle</th>{CODES.map((c) => <th key={c}><Icon name={APPARATUS_ICON[c]} size={18} /> {abbr(c)}</th>)}</tr></thead>
         <tbody>
           {halls.filter((h) => !h.archived).map((h) => (
             <tr key={h.id}>
-              <td><Auto bare label="Halle" value={h.name} save={(name) => api.patchHall(h.id, { name })} /></td>
+              <td><Auto bare label="Halle" value={h.name} save={(name) => api.patchFacility(h.id, { name })} /></td>
               {CODES.map((c) => (
-                <td key={c}><Auto bare label={`${h.name}, ${abbr(c)}`} type="number" value={String(h.resources[c])} save={(v) => api.patchHall(h.id, { resources: { ...h.resources, [c]: Number(v) } })} /></td>
+                <td key={c}><Auto bare label={`${h.name}, ${abbr(c)}`} type="number" value={String(h.resources[c])} save={(v) => api.patchFacility(h.id, { resources: { ...h.resources, [c]: Number(v) } })} /></td>
               ))}
             </tr>
           ))}
@@ -466,7 +470,7 @@ function Generate({ sig, dname }: { sig: string; dname: Map<string, string> }) {
                 <strong>{clashes.length} {clashes.length === 1 ? 'Gerätekonflikt' : 'Gerätekonflikte'}</strong>
                 <ul>
                   {clashes.map((c, i) => (
-                    <li key={i}>{formatDate(c.date).slice(0, 6)} · {c.hall.name} · {c.from}–{c.to} · {dname.get(c.discipline) ?? abbr(c.discipline)}: {c.groups.map((g) => g.group).join(' und ')}, die Halle hat nur {c.capacity}</li>
+                    <li key={i}>{formatDate(c.date).slice(0, 6)} · {c.facility.name} · {c.from}–{c.to} · {dname.get(c.resource) ?? abbr(c.resource)}: {c.groups.map((g) => g.group).join(' und ')}, die Halle hat nur {c.capacity}</li>
                   ))}
                 </ul>
                 <p>Rotation oder Hallen-Geräte anpassen, oder trotzdem generieren.</p>
@@ -483,9 +487,8 @@ function Generate({ sig, dname }: { sig: string; dname: Map<string, string> }) {
 export function AdminPlan() {
   const { msg, run } = useAct()
   const trainings = useQuery({ queryKey: ['trainings'], queryFn: api.trainings })
-  const halls = useQuery({ queryKey: ['halls'], queryFn: api.halls })
-  const disciplines = useQuery({ queryKey: ['disciplines'], queryFn: api.disciplines })
-  const dname = new Map(disciplines.data?.map((d) => [d.code, d.name]))
+  const halls = useQuery({ queryKey: ['halls'], queryFn: api.facilities })
+  const dname = DNAME
   if (trainings.isError || halls.isError) return <p role="alert" className="error">Die Regeln konnten nicht geladen werden.</p>
   if (!trainings.data || !halls.data) return null
   return (
@@ -510,7 +513,7 @@ export function AdminCalendar() {
   const entries = useQuery({ queryKey: ['calendar'], queryFn: api.calendar })
   const affected = useQuery({ queryKey: ['calendar-affected'], queryFn: api.affected })
   const trainings = useQuery({ queryKey: ['trainings'], queryFn: api.trainings })
-  const halls = useQuery({ queryKey: ['halls'], queryFn: api.halls })
+  const halls = useQuery({ queryKey: ['halls'], queryFn: api.facilities })
   if (entries.isError || trainings.isError || halls.isError) return <p role="alert" className="error">Der Kalender konnte nicht geladen werden.</p>
   if (!entries.data || !trainings.data || !halls.data) return null
   const scopes: [string, string][] = [
@@ -523,7 +526,7 @@ export function AdminCalendar() {
   const list: Affected[] = affected.data ?? []
   const refresh = () => affected.refetch()
   // every PATCH states the scope, so an unchanged field resends the current one
-  const patch = (e: CalendarEntry, body: CalendarBody) => api.patchCalendar(e.id, { trainingId: e.trainingId, hallId: e.hallId, ...body }).finally(refresh)
+  const patch = (e: CalendarEntry, body: CalendarBody) => api.patchCalendar(e.id, { trainingId: e.trainingId, facilityId: e.facilityId, ...body }).finally(refresh)
   return (
     <section>
       <div className="row"><h2>Kalendereinträge</h2><button className="btn" onClick={() => run(() => api.createCalendar({ from: today(), to: today(), label: 'Neuer Eintrag', kind: 'event', noTraining: false }).finally(refresh))}>+ Eintrag</button></div>

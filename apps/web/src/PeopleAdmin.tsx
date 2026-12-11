@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, CoachFunction, Invite, Me, Person } from './api'
-import { groupLabel, groupRefs } from './gymnasts'
+import { groupLabel, groupOf, groupRefs } from './gymnasts'
 import { trainingTimes } from './rules'
 import { Select } from './Select'
 import { errText } from './act'
@@ -39,7 +39,7 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
   const [name, setName] = useState(person?.name ?? '')
   const [email, setEmail] = useState(person?.email ?? '')
   const [role, setRole] = useState<UiRole>(person ? uiRole(person.roles) : 'coach')
-  const [group, setGroup] = useState(person?.gymnastGroupId ?? '')
+  const [group, setGroup] = useState((person && groupOf(person)) ?? '')
   const [js, setJs] = useState(person?.jsNumber ?? '')
   const canJs = useOutletContext<Me>().roles.includes('js_coach') // only J+S-Coaches see and write the number
   const [fn, setFn] = useState<CoachFunction>(person?.coachFunction ?? 'leiter')
@@ -67,15 +67,15 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
     e.preventDefault()
     const u = email.trim()
     go(async () => {
-      const had = person?.gymnastGroupId ?? ''
+      const had = (person && groupOf(person)) ?? ''
       // PATCH /people replaces the roles, so a gymnast keeps hers
-      const roles = rolesFor(role, { gymnast: !!person?.roles.includes('gymnast'), js: jsCoach })
+      const roles = rolesFor(role, { gymnast: !!person?.roles.includes('participant'), js: jsCoach })
       const p = person
         ? await api.patchPerson(person.id, { name: name.trim(), roles, ...(u && u !== person.email ? { email: u } : {}), ...(canJs && js.trim() !== (person.jsNumber ?? '') ? { jsNumber: js.trim() || null } : {}), ...(fn !== person.coachFunction ? { coachFunction: fn } : {}) })
         : await api.createPerson({ name: name.trim(), roles, ...(u ? { email: u } : {}) })
       if (group === had) return
-      if (group) await (had ? api.patchGymnast(p.id, { groupId: group }) : api.createGymnast({ personId: p.id, groupId: group }))
-      else await api.patchGymnast(p.id, { groupId: null })
+      if (group) await (had ? api.patchParticipant(p.id, { groupIds: [group] }) : api.createParticipant({ personId: p.id, groupIds: [group] }))
+      else await api.patchParticipant(p.id, { groupIds: [] })
     }, true)
   }
   /** send: true mails the link, false only creates it, undefined lets the server decide (reset). */
@@ -190,7 +190,7 @@ export function AdminPeople() {
           <tbody>
             {open === 'new' && <tr><td colSpan={7}><Editor person={null} canSend={canSend} setLink={() => {}} close={() => setOpen(null)} /></td></tr>}
             {list.map((p) => {
-              const g = grp.find((x) => x.id === p.gymnastGroupId)
+              const g = grp.find((x) => x.id === groupOf(p))
               return (
               <Fragment key={p.id}>
                 <tr>

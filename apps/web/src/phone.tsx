@@ -5,7 +5,7 @@ import { addDays, canRelease, formatDay, formatWeek, isoWeek, mondayOf, releaseD
 import { Live, Run, useAct } from './act'
 import { EditForm, LeaderUntil, tint } from './TrainingCard'
 import { Sheet } from './Sheet'
-import { abbr, buildRotated, buildTable, canTake, filterDays, nextTraining, tableRange } from './planTable'
+import { abbr, DNAME, buildRotated, buildTable, canTake, filterDays, nextTraining, tableRange } from './planTable'
 import { Select } from './Select'
 import { Apparatus, ApparatusLegend } from './icons'
 import { hasEnded } from './leiterplanung'
@@ -42,7 +42,7 @@ function Row({ d, s, g, me, run, pick }: { d: Day; s: Session; g: GroupSession; 
     <div className={'grow' + (g.slots.some((x) => x.person?.id === me.id) ? ' own' : '')}>
       <button type="button" className="gmain" aria-label={`${g.group.name}, ${formatDay(s.date)}, Details`} onClick={pick}>
         <span className="t">
-          <span><b className={cancelled ? 'struck' : ''}>{g.group.name}</b> <span className="disc">{g.disciplines.map((c) => <Apparatus key={c} code={c} />)}</span>{cancelled && <span className="tag">Fällt aus</span>}</span>
+          <span><b className={cancelled ? 'struck' : ''}>{g.group.name}</b> <span className="disc">{g.resources.map((c) => <Apparatus key={c} code={c} />)}</span>{cancelled && <span className="tag">Fällt aus</span>}</span>
           <Coaches g={g} me={me} />
         </span>
         {!take && <span className="chev" aria-hidden="true">›</span>}
@@ -68,15 +68,15 @@ function GroupSheet({ d, s, g, me, run, dname, onClose, onEdit }: { d: Day; s: S
         <>
           <span className="trn" style={tint(s.training.color)}><span className="sq" aria-hidden="true" />{s.training.name}</span>
           <h2>{g.group.name} · {g.group.level}</h2>
-          <span className="muted">{formatDay(s.date)} · {s.startTime}–{s.endTime} · {s.hall.name}</span>
+          <span className="muted">{formatDay(s.date)} · {s.startTime}–{s.endTime} · {s.facility.name}</span>
           {cancelled && <span className="tag">Fällt aus</span>}
         </>
       }
     >
-      {g.disciplines.length > 0 && (
+      {g.resources.length > 0 && (
         <div className="stack">
           <p className="lab">Geräte</p>
-          <div className="sub">{g.disciplines.map((c) => <span key={c}><Apparatus code={c} /><small>{dname.get(c)}</small></span>)}</div>
+          <div className="sub">{g.resources.map((c) => <span key={c}><Apparatus code={c} /><small>{dname.get(c)}</small></span>)}</div>
         </div>
       )}
       <div>
@@ -135,8 +135,7 @@ export function PhonePlan({ me }: { me: Me }) {
   const inside = from >= tFrom && to <= tTo
   const table = useQuery({ queryKey: ['plan', tFrom, tTo], queryFn: () => api.plan(tFrom, tTo) })
   const other = useQuery({ queryKey: ['plan', from, to], queryFn: () => api.plan(from, to), enabled: !inside })
-  const disciplines = useQuery({ queryKey: ['disciplines'], queryFn: api.disciplines })
-  const dname = new Map<string, string>(disciplines.data?.map((d) => [d.code, d.name]))
+  const dname = DNAME
   const all = table.data ?? []
   const week = inside ? all.filter((d) => d.date >= from && d.date <= to) : other.data
   const flt = (days: Day[]) => {
@@ -203,7 +202,7 @@ export function PhonePlan({ me }: { me: Me }) {
               <span className="lab">Dein nächstes Training</span>
               <b>{formatDay(next.day.date)} · {next.group.group.name} · {next.session.startTime}</b>
               <span className="muted">
-                {[next.group.disciplines.map(abbr).join(' · '), (c => c.length ? 'mit ' + c.join(', ') : '')(next.group.slots.flatMap((x) => (x.person && x.person.id !== me.id ? [x.person.name] : [])))].filter(Boolean).join(' · ')}
+                {[next.group.resources.map(abbr).join(' · '), (c => c.length ? 'mit ' + c.join(', ') : '')(next.group.slots.flatMap((x) => (x.person && x.person.id !== me.id ? [x.person.name] : [])))].filter(Boolean).join(' · ')}
               </span>
             </button>
           )}
@@ -221,7 +220,7 @@ export function PhonePlan({ me }: { me: Me }) {
               {d.calendar.map((c) => <p key={c.label} className="note">{c.label}</p>)}
               {d.clashes.map((c, i) => (
                 <p key={i} role="alert" className="clash">
-                  Gerätekonflikt: {c.from}–{c.to} · {c.hall.name} · {dname.get(c.discipline) ?? abbr(c.discipline)}: {c.groups.map((g) => g.group).join(' und ')}, die Halle hat nur {c.capacity}
+                  Gerätekonflikt: {c.from}–{c.to} · {c.facility.name} · {dname.get(c.resource) ?? abbr(c.resource)}: {c.groups.map((g) => g.group).join(' und ')}, die Halle hat nur {c.capacity}
                 </p>
               ))}
               {d.sessions.map((s) => (
@@ -229,7 +228,7 @@ export function PhonePlan({ me }: { me: Me }) {
                   <header className="thead">
                     <span className="sq" aria-hidden="true" />
                     <b className={s.status === 'cancelled' ? 'struck' : ''}>{s.training.name}</b>
-                    <span className="muted">{s.startTime}–{s.endTime} · {s.hall.name}</span>
+                    <span className="muted">{s.startTime}–{s.endTime} · {s.facility.name}</span>
                   </header>
                   {s.groups.map((g) => <Row key={g.id} d={d} s={s} g={g} me={me} run={run} pick={pick(d.date, g.id)} />)}
                 </div>
@@ -275,7 +274,7 @@ export function PhonePlan({ me }: { me: Me }) {
                           return (
                             <td key={date.date} className={'c' + (c.mine ? ' own' : '')}>
                               <button type="button" className="cellbtn" aria-label={label} onClick={pick(date.date, c.gsId!)}>
-                                {c.cell.kind === 'cancelled' ? <span className="none">Fällt aus</span> : c.cell.disciplines.length === 0 ? <span className="none">frei</span> : <span className="subs">{c.cell.disciplines.map((x) => <Apparatus key={x} code={x} size={12} />)}</span>}
+                                {c.cell.kind === 'cancelled' ? <span className="none">Fällt aus</span> : c.cell.resources.length === 0 ? <span className="none">frei</span> : <span className="subs">{c.cell.resources.map((x) => <Apparatus key={x} code={x} size={12} />)}</span>}
                               </button>
                             </td>
                           )

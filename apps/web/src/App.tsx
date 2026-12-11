@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, Feature, Me } from './api'
+import { api, CLIENT_OUTDATED, Feature, Me } from './api'
 import { Invite, Login } from './auth'
 import { ClubSelect } from './ClubSelect'
 import { hasFeature, logoUrl, needsClub } from './club'
@@ -194,8 +194,15 @@ const ENV_NAME = { dev: 'Entwicklung', test: 'Testumgebung' } as const
 
 export function App() {
   const env = useQuery({ queryKey: ['env'], queryFn: api.health, staleTime: Infinity }).data?.env
+  const [outdated, setOutdated] = useState(false)
+  useEffect(() => {
+    const on = () => setOutdated(true)
+    window.addEventListener(CLIENT_OUTDATED, on)
+    return () => window.removeEventListener(CLIENT_OUTDATED, on)
+  }, [])
   return (
     <>
+      {outdated && <div role="alert" className="email-banner"><p>Diese Version von GeTu.club ist veraltet. Lade die Seite neu.</p><button className="btn" onClick={() => location.reload()}>Neu laden</button></div>}
       {env && env !== 'prod' && <div className="env">{ENV_NAME[env]}</div>}
       <Routes>
         <Route path="/login" element={<Login />} />

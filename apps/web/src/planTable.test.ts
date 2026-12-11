@@ -2,17 +2,17 @@ import { expect, test } from 'vitest'
 import type { Day, Session } from './api'
 import { apparatusName, buildRotated, buildTable, canTake, filterDays, myUpcoming, nextTraining, nextTrainingDay, tableRange } from './planTable'
 
-const g = (id: string, disciplines: ('Bo' | 'SR')[], slotPerson?: string, status: 'planned' | 'cancelled' = 'planned') =>
-  ({ id: 'gs' + id, group: { id, name: 'Tu ' + id, level: 'L' }, disciplines, status, slots: [{ id: 's' + id, groupSessionId: 'gs' + id, person: slotPerson ? { id: slotPerson, name: slotPerson } : null, origin: null }] })
+const g = (id: string, resources: ('BO' | 'SR')[], slotPerson?: string, status: 'planned' | 'cancelled' = 'planned') =>
+  ({ id: 'gs' + id, group: { id, name: 'Tu ' + id, level: 'L' }, resources, status, slots: [{ id: 's' + id, groupSessionId: 'gs' + id, person: slotPerson ? { id: slotPerson, name: slotPerson } : null, origin: null }] })
 const sess = (t: string, groups: Session['groups'], status: 'planned' | 'cancelled' = 'planned'): Session => ({
-  id: 'x' + t, training: { id: t, name: 'T' + t, color: 'petrol' }, date: '', startTime: '18:00', endTime: '20:00', hall: { id: 'h', name: 'H' }, status, groups,
+  id: 'x' + t, training: { id: t, name: 'T' + t, color: 'petrol' }, date: '', startTime: '18:00', endTime: '20:00', facility: { id: 'h', name: 'H' }, status, groups,
 })
 const day = (date: string, sessions: Session[], calendar: Day['calendar'] = []): Day => ({ date, calendar, absences: [], sessions, clashes: [] })
 
 const days = [
-  day('2026-11-09', [sess('1', [g('1', ['Bo', 'SR'], 'me'), g('2', [])]), sess('2', [g('3', ['SR'], undefined, 'cancelled')])]),
-  day('2026-11-10', [], [{ label: 'Ferien', noTraining: true, trainingId: null, hallId: null }]),
-  day('2026-11-11', [], [{ label: 'Hinweis', noTraining: false, trainingId: null, hallId: null }]),
+  day('2026-11-09', [sess('1', [g('1', ['BO', 'SR'], 'me'), g('2', [])]), sess('2', [g('3', ['SR'], undefined, 'cancelled')])]),
+  day('2026-11-10', [], [{ label: 'Ferien', noTraining: true, trainingId: null, facilityId: null }]),
+  day('2026-11-11', [], [{ label: 'Hinweis', noTraining: false, trainingId: null, facilityId: null }]),
   day('2026-11-16', [sess('1', [g('1', ['SR'])], 'cancelled')]),
 ]
 
@@ -22,7 +22,7 @@ test('buildTable: columns, cells, closed days, weeks', () => {
   expect(t.weeks.map((w) => w.label)).toEqual(['KW 46 · 9.–15. Nov. 2026', 'KW 47 · 16.–22. Nov. 2026'])
   const [mon, tue] = t.weeks[0].rows
   expect(t.weeks[0].rows).toHaveLength(2) // the note-only day has no row
-  expect(mon.cells.get('1')).toEqual({ kind: 'ok', disciplines: ['Bo', 'SR'] })
+  expect(mon.cells.get('1')).toEqual({ kind: 'ok', resources: ['BO', 'SR'] })
   expect(mon.cells.get('3')).toEqual({ kind: 'cancelled' })
   expect(tue.closed).toBe('Ferien')
   expect(t.weeks[1].rows[0].cells.get('1')).toEqual({ kind: 'cancelled' })
@@ -37,7 +37,7 @@ test('filterDays by training and by own slot', () => {
 
 test('buildTable orders trainings by start time, then name', () => {
   const late = sess('2', [g('3', ['SR'])])
-  const early = { ...sess('1', [g('1', ['Bo'])]), startTime: '17:15' }
+  const early = { ...sess('1', [g('1', ['BO'])]), startTime: '17:15' }
   expect(buildTable([day('2026-11-09', [late, early])], '2026-11-12').trainings.map((x) => x.name)).toEqual(['T1', 'T2'])
 })
 
@@ -54,8 +54,8 @@ test('buildRotated: groups with a cell per date, own groups, time label', () => 
 })
 
 test('buildRotated: differing weekdays show the weekday', () => {
-  const fri = { ...sess('1', [g('1', ['Bo'])]), startTime: '17:15', endTime: '18:45' }
-  const r = buildRotated([day('2026-11-09', [sess('1', [g('1', ['Bo'])])]), day('2026-11-13', [fri])], '2026-11-12', 'me')
+  const fri = { ...sess('1', [g('1', ['BO'])]), startTime: '17:15', endTime: '18:45' }
+  const r = buildRotated([day('2026-11-09', [sess('1', [g('1', ['BO'])])]), day('2026-11-13', [fri])], '2026-11-12', 'me')
   expect(r.trainings[0].time).toBe('Mo 18:00–20:00 · Fr 17:15–18:45')
 })
 
@@ -105,6 +105,6 @@ test('tableRange spans this and next week', () => {
 })
 
 test('apparatusName knows the six codes in any case and nothing else', () => {
-  expect(['Ba', 'RE', 'bo', 'SR', 'Sp', 'SSB'].map(apparatusName)).toEqual(['Barren', 'Reck', 'Boden', 'Schaukelringe', 'Sprung', 'Schulstufenbarren'])
+  expect(['BA', 'RE', 'bo', 'SR', 'SP', 'SSB'].map(apparatusName)).toEqual(['Barren', 'Reck', 'Boden', 'Schaukelringe', 'Sprung', 'Schulstufenbarren'])
   expect(apparatusName('K1-P')).toBeUndefined()
 })

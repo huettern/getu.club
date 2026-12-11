@@ -17,9 +17,9 @@ const Coaches = ({ g, me }: { g: GroupSession; me: Me }) => {
   if (!names.length) return <>Leitung offen</>
   return <>Leitung: {names.join(', ')}{open > 0 && ', offen'}</>
 }
-const disc = (g: GroupSession) => g.disciplines.flatMap((c, i) => [i > 0 && ' · ', <Apparatus key={c} code={c} />])
+const disc = (g: GroupSession) => g.resources.flatMap((c, i) => [i > 0 && ' · ', <Apparatus key={c} code={c} />])
 const detail = (s: Session, g: GroupSession, me: Me) => (
-  <>{s.startTime}–{s.endTime} · {s.hall.name}{g.disciplines.length > 0 && <> · {disc(g)}</>} · <Coaches g={g} me={me} /></>
+  <>{s.startTime}–{s.endTime} · {s.facility.name}{g.resources.length > 0 && <> · {disc(g)}</>} · <Coaches g={g} me={me} /></>
 )
 const Leitung = ({ g, me, end }: { g: GroupSession; me: Me; end: string }) => {
   const { names, open, untils } = coachParts(g, me.id, end)
@@ -118,7 +118,7 @@ export function Start() {
                       <tr key={group.id} className={group.slots.some((x) => x.person?.id === me.id) ? 'own' : ''}>
                         <td>{i === 0 && time}</td>
                         <th scope="row">{groupLabel(group.group)}</th>
-                        <td>{group.disciplines.length ? disc(group) : <span className="muted">kein Geräteplan</span>}</td>
+                        <td>{group.resources.length ? disc(group) : <span className="muted">kein Geräteplan</span>}</td>
                         <td><Leitung g={group} me={me} end={session.endTime} /></td>
                       </tr>
                     )))}

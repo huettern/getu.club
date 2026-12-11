@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import type { Training } from './api'
 import { trainingSummary } from './rules'
 
-const time = (weekday: number, hall: string) => ({ id: '', trainingId: '', weekday, startTime: '18:00', endTime: '20:00', hall: { id: hall, name: hall } })
+const time = (weekday: number, facility: string) => ({ id: '', trainingId: '', weekday, startTime: '18:00', endTime: '20:00', facility: { id: facility, name: facility } })
 const t = (times: Training['times'], groups = 3): Training => ({
   id: 't', name: 'T', color: 'petrol', pos: 0, archived: false, times,
   groups: Array.from({ length: groups }, () => ({ archived: false }) as Training['groups'][number]),

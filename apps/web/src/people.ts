@@ -6,7 +6,7 @@ const ROLES: Record<UiRole, Role[]> = { coach: ['coach'], head_coach: ['coach', 
 
 export const rolesOf = (r: UiRole): Role[] => ROLES[r]
 /** The roles to save for a UiRole: PATCH replaces them all, so the flags next to it (Turner:in, J+S-Coach) are kept or set explicitly. */
-export const rolesFor = (r: UiRole, flags: { gymnast: boolean; js: boolean }): Role[] => [...ROLES[r], ...(flags.gymnast ? (['gymnast'] as const) : []), ...(flags.js ? (['js_coach'] as const) : [])]
+export const rolesFor = (r: UiRole, flags: { gymnast: boolean; js: boolean }): Role[] => [...ROLES[r], ...(flags.gymnast ? (['participant'] as const) : []), ...(flags.js ? (['js_coach'] as const) : [])]
 export const FUNCTION_LABEL: Record<CoachFunction, string> = { leiter: 'Leitung', hilfsleiter: 'Hilfsleitung' }
 /** The highest role wins; anything without head_coach/admin is a plain Leiter. */
 export const uiRole = (roles: Role[]): UiRole => (roles.includes('club_admin') ? 'club_admin' : roles.includes('head_coach') ? 'head_coach' : 'coach')

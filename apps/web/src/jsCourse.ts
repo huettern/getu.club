@@ -3,11 +3,11 @@ import { addDays, formatDay } from './dates'
 
 export type Season = { startMonth: number; startDay: number }
 export type JsCourse = { id: string; name: string; ndsNumber: string | null; from: string; to: string; groupIds: string[]; archived: boolean; people: number; missingNumbers: number }
-export type CoursePerson = { personId: string; name: string; inCourseAs: 'gymnast' | 'leiter' | 'hilfsleiter'; groups: { id: string; name: string }[]; jsNumber: string | null }
+export type CoursePerson = { personId: string; name: string; inCourseAs: 'participant' | 'leiter' | 'hilfsleiter'; groups: { id: string; name: string }[]; jsNumber: string | null }
 export type ExportWarning = { kind: 'no_number' | 'no_leader' | 'not_recorded'; dates: string[]; groupId: string | null; groupName: string | null; people: { id: string; name: string }[] }
 export type ExportPreview = {
   from: string; to: string; rows: number; warnings: ExportWarning[]
-  counts: { days: number; groups: number; gymnasts: number; leaders: number; trainings: number; competitions: number; trainingDays: number; camps: number }
+  counts: { days: number; groups: number; participants: number; leaders: number; trainings: number; competitions: number; trainingDays: number; camps: number }
 }
 
 const MONTHS = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.']
@@ -38,7 +38,7 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 
 /** «34 Tage · 6 Gruppen · 36 Turner:innen · 5 Leitungen» */
 export const countsLine = (c: ExportPreview['counts']) =>
-  [plural(c.days, 'Tag', 'Tage'), plural(c.groups, 'Gruppe', 'Gruppen'), plural(c.gymnasts, 'Turner:in', 'Turner:innen'), plural(c.leaders, 'Leitung', 'Leitungen')].join(' · ')
+  [plural(c.days, 'Tag', 'Tage'), plural(c.groups, 'Gruppe', 'Gruppen'), plural(c.participants, 'Turner:in', 'Turner:innen'), plural(c.leaders, 'Leitung', 'Leitungen')].join(' · ')
 
 /** The tiles of the preview: only the kinds that occurred. */
 export const kindTiles = (c: ExportPreview['counts']) =>
@@ -68,7 +68,7 @@ export const courseStatus = (c: Pick<JsCourse, 'missingNumbers'>) => (c.missingN
 export const peopleHead = (people: number, missing: number) =>
   `${plural(people, 'Person', 'Personen')} · ${missing === 0 ? 'alle Nummern vorhanden' : missing === 1 ? '1 Nummer fehlt' : `${missing} Nummern fehlen`}`
 
-export const ROLE_IN_COURSE: Record<CoursePerson['inCourseAs'], string> = { gymnast: 'Turner:in', leiter: 'Leitung', hilfsleiter: 'Hilfsleitung' }
+export const ROLE_IN_COURSE: Record<CoursePerson['inCourseAs'], string> = { participant: 'Turner:in', leiter: 'Leitung', hilfsleiter: 'Hilfsleitung' }
 
 /** '' when the text can be saved as a J+S number (empty clears it). */
 export const numberError = (v: string) => (v.trim() === '' || /^\d{4,10}$/.test(v.trim()) ? '' : '4 bis 10 Ziffern.')
@@ -87,7 +87,7 @@ export const exportRangeError = (c: Pick<JsCourse, 'from' | 'to'>, from: string,
   : to > today ? 'Das Enddatum liegt in der Zukunft.'
   : addDays(from, 365) < to ? 'Der Zeitraum ist länger als ein Jahr.' : ''
 
-export const exportUrl = (id: string, format: 'nds' | 'sheet', from: string, to: string) => `/api/v1/js/courses/${id}/export.csv?format=${format}&from=${from}&to=${to}`
+export const exportUrl = (id: string, format: 'nds' | 'sheet', from: string, to: string) => `/api/v2/js/courses/${id}/export.csv?format=${format}&from=${from}&to=${to}`
 
 /** The course's people, optionally only those without a number (rows that were just filled stay while `keep` holds their id). */
 export const shownPeople = (people: CoursePerson[], onlyGaps: boolean, keep: ReadonlySet<string>) => (onlyGaps ? people.filter((p) => !p.jsNumber || keep.has(p.personId)) : people)

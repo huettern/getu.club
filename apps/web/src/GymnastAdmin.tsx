@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, Gymnast, Me, Training } from './api'
+import { api, Participant, Me, Training } from './api'
 import { errText } from './act'
-import { also, groupLabel, groupRefs, initialFilter, movedText, visible } from './gymnasts'
+import { also, groupIdsOf, groupLabel, groupOf, groupRefs, initialFilter, movedText, visible } from './gymnasts'
 import { ROLE_LABEL, uiRole } from './people'
 import { trainingTimes } from './rules'
 import { Select } from './Select'
@@ -18,7 +18,7 @@ const useGroups = () => {
   return { trainings: trainings.data, groups: groupRefs(trainings.data ?? [], trainingTimes) }
 }
 
-function Row({ g, groups, run, js: canJs }: { g: Gymnast; groups: ReturnType<typeof groupRefs>; run: (fn: () => Promise<unknown>, ok?: string) => void; js: boolean }) {
+function Row({ g, groups, run, js: canJs }: { g: Participant; groups: ReturnType<typeof groupRefs>; run: (fn: () => Promise<unknown>, ok?: string) => void; js: boolean }) {
   const [edit, setEdit] = useState<string | null>(null)
   const [js, setJs] = useState('')
   const [gid, setGid] = useState('')
@@ -27,7 +27,7 @@ function Row({ g, groups, run, js: canJs }: { g: Gymnast; groups: ReturnType<typ
     <tr>
       <th scope="row">
         {edit === null ? g.name : (
-          <form className="seg" onSubmit={(e) => (e.preventDefault(), edit.trim() && run(() => api.patchGymnast(g.id, { groupId: gid || g.groupId, name: edit.trim(), ...(canJs ? { jsNumber: js.trim() || null } : {}) }).then(() => (setEdit(null), gid && gid !== g.groupId ? movedText(edit.trim(), groups.find((x) => x.id === gid)?.name ?? '') : ''))))}>
+          <form className="seg" onSubmit={(e) => (e.preventDefault(), edit.trim() && run(() => api.patchParticipant(g.id, { groupIds: groupIdsOf(gid || groupOf(g)), name: edit.trim(), ...(canJs ? { jsNumber: js.trim() || null } : {}) }).then(() => (setEdit(null), gid && gid !== groupOf(g) ? movedText(edit.trim(), groups.find((x) => x.id === gid)?.name ?? '') : ''))))}>
             <input aria-label={`Name von ${g.name}`} value={edit} onChange={(e) => setEdit(e.target.value)} required />
             {canJs && <input aria-label={`J+S-Nummer von ${g.name}`} placeholder="J+S-Nummer" value={js} onChange={(e) => setJs(e.target.value)} inputMode="numeric" pattern="\d{4,10}" title="4 bis 10 Ziffern" />}
             <Select label={`Gruppe von ${g.name}`} value={gid} options={options} placeholder="– keine –" onChange={setGid} />
@@ -36,18 +36,18 @@ function Row({ g, groups, run, js: canJs }: { g: Gymnast; groups: ReturnType<typ
           </form>
         )}
       </th>
-      <td>{g.groupId ? groupLabel(groups.find((x) => x.id === g.groupId) ?? { name: '–', level: '' }) : <span className="muted">–</span>}</td>
+      <td>{groupOf(g) ? groupLabel(groups.find((x) => x.id === groupOf(g)) ?? { name: '–', level: '' }) : <span className="muted">–</span>}</td>
       {canJs && <td>{g.jsNumber ?? <span className="muted">–</span>}</td>}
       <td><span className={'chip' + (g.archived ? ' none' : '')}>{g.archived ? 'Archiviert' : 'Aktiv'}</span></td>
       <td>{also(g) ? <span className="chip">{also(g)}</span> : <span className="muted">–</span>}</td>
       <td>
-        {edit === null && <button className="link" onClick={() => (setEdit(g.name), setJs(g.jsNumber ?? ''), setGid(g.groupId ?? ''))}>Bearbeiten</button>}
+        {edit === null && <button className="link" onClick={() => (setEdit(g.name), setJs(g.jsNumber ?? ''), setGid(groupOf(g) ?? ''))}>Bearbeiten</button>}
         {g.archived ? (
-          <button className="link" onClick={() => run(() => api.patchGymnast(g.id, { groupId: g.groupId, archived: false }))}>Wiederherstellen</button>
+          <button className="link" onClick={() => run(() => api.patchParticipant(g.id, { groupIds: g.groupIds, archived: false }))}>Wiederherstellen</button>
         ) : (
           <details className="more">
             <summary aria-label={`Mehr zu ${g.name}`}>⋯</summary>
-            <button type="button" className="link" onClick={() => confirm(`${g.name} archivieren? Die Person verschwindet aus der Anwesenheitsliste; bisherige Anwesenheiten bleiben erhalten.`) && run(() => api.patchGymnast(g.id, { groupId: g.groupId, archived: true }), `${g.name} archiviert.`)}>Archivieren</button>
+            <button type="button" className="link" onClick={() => confirm(`${g.name} archivieren? Die Person verschwindet aus der Anwesenheitsliste; bisherige Anwesenheiten bleiben erhalten.`) && run(() => api.patchParticipant(g.id, { groupIds: g.groupIds, archived: true }), `${g.name} archiviert.`)}>Archivieren</button>
           </details>
         )}
       </td>
@@ -58,7 +58,7 @@ function Row({ g, groups, run, js: canJs }: { g: Gymnast; groups: ReturnType<typ
 export function AdminGymnasts() {
   const qc = useQueryClient()
   const { trainings, groups } = useGroups()
-  const gymnasts = useQuery({ queryKey: ['gymnasts'], queryFn: api.gymnasts })
+  const gymnasts = useQuery({ queryKey: ['gymnasts'], queryFn: api.participants })
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
   const canJs = useOutletContext<Me>().roles.includes('js_coach')
   const [name, setName] = useState('')
@@ -90,14 +90,14 @@ export function AdminGymnasts() {
   const add = (e: React.FormEvent) => {
     e.preventDefault()
     run(async () => {
-      const g = await api.createGymnast(existing ? { personId, groupId: gid } : { name: name.trim(), groupId: gid })
+      const g = await api.createParticipant(existing ? { personId, groupIds: [gid] } : { name: name.trim(), groupIds: [gid] })
       setName('')
       setPersonId('')
       pick(gid)
       return `${g.name} zu ${groups.find((x) => x.id === gid)?.name} hinzugefügt`
     })
   }
-  const pickable = (people.data ?? []).filter((p) => !p.gymnastGroupId)
+  const pickable = (people.data ?? []).filter((p) => !groupOf(p))
   const personOptions = pickable.map((p) => ({ value: p.id, label: p.name, sub: p.roles.includes('coach') ? ROLE_LABEL[uiRole(p.roles)] : undefined }))
   const chips = [{ id: 'all', label: 'Alle', n: visible(all, null, archived).length }, ...groups.map((g) => ({ id: g.id, label: g.name, n: visible(all, g.id, archived).length }))]
   return (
@@ -155,7 +155,7 @@ export function AdminGroups() {
           <tbody>
             {rows.map(({ t, g }) => (
               <tr key={g.id}>
-                <th scope="row">{g.name}</th><td>{g.level || '–'}</td><td>{t.name}</td><td>{trainingTimes(t)}</td><td>{g.gymnastCount}</td>
+                <th scope="row">{g.name}</th><td>{g.level || '–'}</td><td>{t.name}</td><td>{trainingTimes(t)}</td><td>{g.participantCount}</td>
                 <td><Link className="link" to={`/admin/trainingsplan?training=${t.id}`}>Bearbeiten</Link></td>
               </tr>
             ))}

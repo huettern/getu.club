@@ -12,7 +12,7 @@ import { Fade } from './Fade'
 import { Live, useAct } from './act'
 import { LeaderUntil, SessionCard, tint } from './TrainingCard'
 import { PhonePlan, usePhone } from './phone'
-import { abbr, buildTable, filterDays, tableRange } from './planTable'
+import { abbr, DNAME, buildTable, filterDays, tableRange } from './planTable'
 import { Apparatus, ApparatusLegend } from './icons'
 
 const useMe = () => useOutletContext<Me>()
@@ -33,8 +33,7 @@ function DesktopPlan({ me }: { me: Me }) {
   const [past, setPast] = useState(false)
   // One range for table, day list and navigator: two weeks from `from`.
   const table = useQuery({ queryKey: ['plan', from, addDays(from, 13)], queryFn: () => api.plan(from, addDays(from, 13)) })
-  const disciplines = useQuery({ queryKey: ['disciplines'], queryFn: api.disciplines })
-  const dname = new Map(disciplines.data?.map((d) => [d.code, d.name]))
+  const dname = DNAME
   const trainings = buildTable(table.data ?? [], from).trainings
   const flt = (days: Day[]) => {
     const x = tid === 'all' ? days : filterDays(days, tid, me.id)
@@ -102,8 +101,8 @@ function DesktopPlan({ me }: { me: Me }) {
                         const c = r.cells.get(g.id) ?? { kind: 'none' as const }
                         if (c.kind === 'none') return <td key={g.id} className="none" title="kein Training">–</td>
                         if (c.kind === 'cancelled') return <td key={g.id} className="none">Fällt aus</td>
-                        if (c.disciplines.length === 0) return <td key={g.id} className="none free" title="Training ohne Geräteplan">frei</td>
-                        return <td key={g.id}><div className="subs">{c.disciplines.map((d) => <Apparatus key={d} code={d} />)}</div></td>
+                        if (c.resources.length === 0) return <td key={g.id} className="none free" title="Training ohne Geräteplan">frei</td>
+                        return <td key={g.id}><div className="subs">{c.resources.map((d) => <Apparatus key={d} code={d} />)}</div></td>
                       }))
                     )}
                   </tr>
@@ -128,7 +127,7 @@ function DesktopPlan({ me }: { me: Me }) {
           {d.calendar.map((c) => <p key={c.label} className="note">{c.label}</p>)}
           {d.clashes.map((c, i) => (
             <p key={i} role="alert" className="clash">
-              Gerätekonflikt: {c.from}–{c.to} · {c.hall.name} · {dname.get(c.discipline) ?? abbr(c.discipline)}: {c.groups.map((g) => g.group).join(' und ')}, die Halle hat nur {c.capacity}
+              Gerätekonflikt: {c.from}–{c.to} · {c.facility.name} · {dname.get(c.resource) ?? abbr(c.resource)}: {c.groups.map((g) => g.group).join(' und ')}, die Halle hat nur {c.capacity}
             </p>
           ))}
           <div className="grid">{d.sessions.map((x) => <SessionCard key={x.id} s={x} me={me} run={run} />)}</div>
@@ -193,7 +192,7 @@ export function Mine() {
                   key={s.id}
                   color={t.training.color}
                   title={g.group.name}
-                  lines={[`${t.training.name} · ${t.startTime}–${t.endTime}${g.disciplines.length ? ' · ' + g.disciplines.map(abbr).join(' ') : ''}`, <>{ok ? <>Abgeben möglich bis {releaseDeadline(t.date, t.startTime)}{deadlineToday(t.date, t.startTime, from) && <b className="until"> · {deadlineToday(t.date, t.startTime, from)}</b>}</> : <>Abgeben nicht mehr möglich. Melde dich bei der Hauptleitung{heads.map((h, i) => <span key={h.id}>{i ? ', ' : ': '}{h.email ? <a href={`mailto:${h.email}`}>{h.name}</a> : h.name}</span>)}.</>} <LeaderUntil x={s} s={t} me={me} run={run} ended={false} /></>]}
+                  lines={[`${t.training.name} · ${t.startTime}–${t.endTime}${g.resources.length ? ' · ' + g.resources.map(abbr).join(' ') : ''}`, <>{ok ? <>Abgeben möglich bis {releaseDeadline(t.date, t.startTime)}{deadlineToday(t.date, t.startTime, from) && <b className="until"> · {deadlineToday(t.date, t.startTime, from)}</b>}</> : <>Abgeben nicht mehr möglich. Melde dich bei der Hauptleitung{heads.map((h, i) => <span key={h.id}>{i ? ', ' : ': '}{h.email ? <a href={`mailto:${h.email}`}>{h.name}</a> : h.name}</span>)}.</>} <LeaderUntil x={s} s={t} me={me} run={run} ended={false} /></>]}
                   action={ok && <button className="btn take" aria-label={`Abgeben, ${g.group.name}, ${formatDay(t.date)}`} onClick={() => run(() => api.release(s.id), 'Abgegeben.')}>Abgeben</button>}
                 />
               )

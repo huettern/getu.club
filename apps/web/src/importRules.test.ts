@@ -21,7 +21,7 @@ describe('preview text', () => {
   it('formats changes', () => {
     expect(changeText({ field: 'levels', from: ['K3-W'], to: ['K2-W', 'K3-W'] })).toBe('Stufen: K3-W → K2-W, K3-W')
     expect(changeText({ field: 'criteria', from: ['a'], to: ['a', 'b'] })).toBe('Kriterien: 1 → 2 Zeilen')
-    expect(changeText({ field: 'apparatus', from: null, to: 'Ba' })).toBe('Gerät: – → Ba')
+    expect(changeText({ field: 'apparatus', from: null, to: 'BA' })).toBe('Gerät: – → BA')
   })
   it('finds the first problem', () => {
     expect(firstProblem('{')).toMatch(/JSON/)

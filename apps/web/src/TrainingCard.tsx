@@ -1,12 +1,12 @@
 import type { CSSProperties } from 'react'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { api, CoachSlot, DisciplineCode, GroupSession, Me, Session, SessionBase } from './api'
+import { api, CoachSlot, ResourceCode, GroupSession, Me, Session, SessionBase } from './api'
 import { untilError, untilWarning } from './availability'
 import { formatDay } from './dates'
 import { hasEnded } from './leiterplanung'
 import { Run } from './act'
-import { abbr } from './planTable'
+import { abbr, DNAME, RESOURCE_CODES } from './planTable'
 import { Select } from './Select'
 
 /**
@@ -53,7 +53,7 @@ export function SessionCard({ s, me, run }: { s: Session; me: Me; run: Run }) {
           <span className={cancelled ? 'struck' : ''}>{s.training.name}</span>
           {cancelled && <span className="tag">Fällt aus</span>}
         </h3>
-        <p className={cancelled ? 'struck' : ''}>{s.startTime}–{s.endTime} · {s.hall.name}</p>
+        <p className={cancelled ? 'struck' : ''}>{s.startTime}–{s.endTime} · {s.facility.name}</p>
       </header>
       {s.groups.map((g) => <GroupCard key={g.id} s={s} g={g} me={me} run={run} />)}
     </article>
@@ -71,7 +71,7 @@ function GroupCard({ s, g, me, run }: { s: Session; g: GroupSession; me: Me; run
           <span className={cancelled ? 'struck' : ''}>{g.group.name} · {g.group.level}</span>
           {g.status === 'cancelled' && <span className="tag">Fällt aus</span>}
         </h4>
-        {g.disciplines.length > 0 && <span className="disc">{g.disciplines.map(abbr).join(' · ')}</span>}
+        {g.resources.length > 0 && <span className="disc">{g.resources.map(abbr).join(' · ')}</span>}
       </div>
       <ul className="slots">
         {g.slots.map((x) => (
@@ -95,10 +95,9 @@ function GroupCard({ s, g, me, run }: { s: Session; g: GroupSession; me: Me; run
 /** The edit form of one group session, shared by the desktop card and the phone sheet. */
 export function EditForm({ g, run }: { g: GroupSession; run: Run }) {
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
-  const disciplines = useQuery({ queryKey: ['disciplines'], queryFn: api.disciplines })
   const coaches = people.data?.filter((p) => p.roles.includes('coach')) ?? []
-  const toggle = (code: DisciplineCode) =>
-    run(() => api.patchGroupSession(g.id, { disciplines: g.disciplines.includes(code) ? g.disciplines.filter((c) => c !== code) : [...g.disciplines, code] }))
+  const toggle = (code: ResourceCode) =>
+    run(() => api.patchGroupSession(g.id, { resources: g.resources.includes(code) ? g.resources.filter((c) => c !== code) : [...g.resources, code] }))
   return (
     <div className="stack">
       {g.slots.map((x, i) => (
@@ -113,10 +112,10 @@ export function EditForm({ g, run }: { g: GroupSession; run: Run }) {
       </button>
       <fieldset>
         <legend>Disziplinen (höchstens 3)</legend>
-        {disciplines.data?.map((d) => (
-          <label key={d.code} className="check">
-            <input type="checkbox" checked={g.disciplines.includes(d.code)} disabled={!g.disciplines.includes(d.code) && g.disciplines.length >= 3} onChange={() => toggle(d.code)} />
-            {d.name}
+        {RESOURCE_CODES.map((c) => (
+          <label key={c} className="check">
+            <input type="checkbox" checked={g.resources.includes(c)} disabled={!g.resources.includes(c) && g.resources.length >= 3} onChange={() => toggle(c)} />
+            {DNAME.get(c)}
           </label>
         ))}
       </fieldset>

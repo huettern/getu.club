@@ -1,7 +1,7 @@
 import { FormEvent, ReactNode, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, DisciplineCode, ElementListSummary } from './api'
+import { api, ResourceCode, ElementListSummary } from './api'
 import { APPARATUS } from './elementSearch'
 import { norm } from './search'
 import { Select } from './Select'
@@ -45,7 +45,7 @@ function Picker({ ids, onClose, onDone }: { ids: number[]; onClose: () => void; 
     setBusy(true)
     setErr('')
     try {
-      const l = await api.createElementList(neu.name.trim(), neu.kind, (neu.app || null) as DisciplineCode | null)
+      const l = await api.createElementList(neu.name.trim(), neu.kind, (neu.app || null) as ResourceCode | null)
       await append(l.id, 0)
     } catch (e) {
       setErr(errText(e))

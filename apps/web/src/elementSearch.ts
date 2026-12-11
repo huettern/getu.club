@@ -1,10 +1,9 @@
 import type { Element, ElementAbbreviation } from './api'
+import { apparatusName } from './planTable'
 import { norm } from './search'
 
 /** UI order, codes and names of the apparatus filter. */
-export const APPARATUS = [
-  ['Bo', 'Boden'], ['Re', 'Reck'], ['Ba', 'Barren'], ['SSB', 'Schulstufenbarren'], ['SR', 'Ringe/Schaukelringe'], ['Sp', 'Sprung'],
-] as const
+export const APPARATUS = ['BO', 'RE', 'BA', 'SSB', 'SR', 'SP'].map((c) => [c, apparatusName(c) ?? c] as const)
 /** The catalogue marks held elements with a trailing `--`; it reads like an import error, so it is not shown. */
 export const cleanTitle = (t: string) => t.replace(/\s*--(?=[\s),]|$)/g, '')
 export const isHeld = (t: string) => cleanTitle(t) !== t

@@ -1,8 +1,8 @@
 import { expect, test } from 'vitest'
-import type { Gymnast, Training } from './api'
+import type { Participant, Training } from './api'
 import { also, generateLabel, groupLabel, groupRefs, initialFilter, movedText, visible } from './gymnasts'
 
-const g = (id: string, groupId: string | null, archived = false, roles: Gymnast['roles'] = ['gymnast']): Gymnast => ({ id, name: id, roles, groupId, archived, hasLogin: false, jsNumber: null })
+const g = (id: string, groupId: string | null, archived = false, roles: Participant['roles'] = ['participant']): Participant => ({ id, name: id, roles, groupIds: groupId ? [groupId] : [], archived, hasLogin: false, jsNumber: null })
 
 test('visible filters by group and archived', () => {
   const l = [g('a', 'x'), g('b', 'y'), g('c', 'x', true)]
@@ -15,7 +15,7 @@ test('labels', () => {
   expect(groupLabel({ name: 'Tu 1', level: 'Rookies – K1' })).toBe('Tu 1 · Rookies – K1')
   expect(groupLabel({ name: 'Tu 1', level: '' })).toBe('Tu 1')
   expect(also(g('a', 'x'))).toBe('')
-  expect(also(g('a', 'x', false, ['coach', 'gymnast']))).toBe('Leitung · Login')
+  expect(also(g('a', 'x', false, ['coach', 'participant']))).toBe('Leitung · Login')
   expect(movedText('Pascal', 'Tu 2')).toBe('Pascal nach Tu 2 verschoben')
 })
 

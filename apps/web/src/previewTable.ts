@@ -1,8 +1,8 @@
-import type { DisciplineCode, GroupAction, PlanPreview, TrainingColor } from './api'
+import type { ResourceCode, GroupAction, PlanPreview, TrainingColor } from './api'
 import { addDays } from './dates'
 import { byStart } from './planTable'
 
-export type PCell = { action: GroupAction; now: DisciplineCode[]; before: DisciplineCode[] | null }
+export type PCell = { action: GroupAction; now: ResourceCode[]; before: ResourceCode[] | null }
 export type PRow = { date: string; cells: Map<string, PCell>; labels: string[]; closed: boolean }
 export type PCol = { name: string; color: TrainingColor; time: string; start: string; groups: { key: string; name: string }[] }
 
@@ -27,7 +27,7 @@ export function buildPreview(p: PlanPreview, from: string, to: string) {
       const key = `${it.training}|${g.group}`
       if (!c.groups.some((x) => x.key === key)) c.groups.push({ key, name: g.group })
       // shortcut: two sessions of one training on one date show only the last, upgrade if the club trains twice a day
-      day.set(key, { action: g.action, now: g.disciplines, before: g.before?.disciplines ?? null })
+      day.set(key, { action: g.action, now: g.resources, before: g.before?.resources ?? null })
     }
     cells.set(it.date, day)
   }
@@ -42,7 +42,7 @@ export function buildPreview(p: PlanPreview, from: string, to: string) {
 }
 
 /** Discipline sub-cells of one group cell; on `update` a changed one carries the old discipline, `remove` shows only old ones. */
-export function subCells(c: PCell): { text: DisciplineCode | ''; old?: DisciplineCode }[] {
+export function subCells(c: PCell): { text: ResourceCode | ''; old?: ResourceCode }[] {
   if (c.action === 'remove') return (c.before ?? c.now).map((d) => ({ text: '', old: d }))
   if (c.action !== 'update' || !c.before) return c.now.map((text) => ({ text }))
   const before = c.before

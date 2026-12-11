@@ -1,13 +1,15 @@
-import { Day, DisciplineCode, GroupSession, Session } from './api'
+import manifest from '../../../packets/getu/manifest.json'
+import { Day, ResourceCode, GroupSession, Session } from './api'
 import { addDays, formatDay, formatWeek, isoWeek, mondayOf } from './dates'
 
 export type Filter = 'all' | 'mine' | (string & {}) // or a training id
 
-/** Two capitals for display; the API codes stay `Ba`, `Re`, ... */
-export const abbr = (c: DisciplineCode) => c.toUpperCase()
+/** Resource codes in manifest order (`BA`, `RE`, ...), the same as the API sends. */
+export const RESOURCE_CODES = manifest.resourceTypes.map((r) => r.code)
+export const abbr = (c: ResourceCode) => c.toUpperCase()
 /** Full name of an apparatus code (any letter case); undefined for an unknown one. */
-export const apparatusName = (c: string): string | undefined =>
-  ({ BO: 'Boden', RE: 'Reck', BA: 'Barren', SSB: 'Schulstufenbarren', SR: 'Schaukelringe', SP: 'Sprung' } as Record<string, string>)[c.toUpperCase()]
+export const apparatusName = (c: string): string | undefined => (manifest.terms.de as Record<string, string>)['resource.' + c.toUpperCase()]
+export const DNAME = new Map(RESOURCE_CODES.map((c) => [c, apparatusName(c) ?? c]))
 export const LEGEND_NOTE = '– = kein Training, frei = Training ohne Geräteplan.'
 
 /** Range of the two-week table and its navigator: "KW 48–49 · 23. Nov.–6. Dez.". */
@@ -33,7 +35,7 @@ export const filterDays = (days: Day[], f: Filter, meId: string): Day[] =>
 export const byStart = (a: { start: string; name: string }, b: { start: string; name: string }) =>
   a.start.localeCompare(b.start) || a.name.localeCompare(b.name, 'de', { numeric: true })
 
-export type Cell = { kind: 'none' } | { kind: 'cancelled' } | { kind: 'ok'; disciplines: DisciplineCode[] }
+export type Cell = { kind: 'none' } | { kind: 'cancelled' } | { kind: 'ok'; resources: ResourceCode[] }
 export type Row = { date: string; notes: string[]; closed: string | null; cells: Map<string, Cell> }
 export type TableTrainings = { id: string; start: string; name: string; color: string; time: string; groups: { id: string; name: string; level: string }[] }[]
 
@@ -56,7 +58,7 @@ export function buildTable(days: Day[], now: string) {
     const cells = new Map<string, Cell>()
     for (const s of d.sessions)
       for (const g of s.groups)
-        cells.set(g.group.id, s.status === 'cancelled' || g.status === 'cancelled' ? { kind: 'cancelled' } : { kind: 'ok', disciplines: g.disciplines })
+        cells.set(g.group.id, s.status === 'cancelled' || g.status === 'cancelled' ? { kind: 'cancelled' } : { kind: 'ok', resources: g.resources })
     return { date: d.date, notes: d.calendar.filter((c) => !c.noTraining).map((c) => c.label), closed, cells }
   }
   const monday = mondayOf(now)

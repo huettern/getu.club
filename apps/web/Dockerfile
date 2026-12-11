@@ -3,6 +3,8 @@ FROM node:22-alpine AS build
 ARG APP_ENV
 ENV VITE_APP_ENV=$APP_ENV
 ARG PUBLIC_URL
+ARG APP_VERSION=0.0.0
+ENV VITE_APP_VERSION=$APP_VERSION
 ENV PUBLIC_URL=$PUBLIC_URL
 RUN corepack enable
 WORKDIR /repo
@@ -14,6 +16,8 @@ RUN pnpm install --frozen-lockfile --filter @getu/web...
 COPY apps/web/index.html apps/web/tsconfig.json apps/web/vite.config.ts apps/web/
 COPY apps/web/public apps/web/public
 COPY apps/web/src apps/web/src
+# resource codes and names, shared with the API
+COPY packets/getu/manifest.json packets/getu/
 RUN pnpm --filter @getu/web build
 
 FROM caddy:2-alpine

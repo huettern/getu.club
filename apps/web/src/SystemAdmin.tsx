@@ -131,7 +131,7 @@ export function BackupTable() {
           {(list.data ?? []).map((b) => (
             <tr key={b.name}>
               <td>{stamp(b.at)}</td><td>{trigger(b)}</td><td>{size(b.size)}</td>
-              <td><a className="btn" href={`/api/v1/backups/${encodeURIComponent(b.name)}`} download={b.name}>Herunterladen</a></td>
+              <td><a className="btn" href={`/api/v2/backups/${encodeURIComponent(b.name)}`} download={b.name}>Herunterladen</a></td>
             </tr>
           ))}
           {list.data?.length === 0 && <tr><td colSpan={4} className="muted">Noch keine Sicherung.</td></tr>}
@@ -168,7 +168,7 @@ function AuditLog() {
       </div>
       <div className="seg" style={{ justifyContent: 'space-between' }}>
         {log.hasNextPage ? <button className="link" onClick={() => log.fetchNextPage()} disabled={log.isFetchingNextPage}>Ältere Einträge laden</button> : <span />}
-        <a className="link" href={`/api/v1/audit.csv?${auditQuery(f)}`}>Als CSV herunterladen</a>
+        <a className="link" href={`/api/v2/audit.csv?${auditQuery(f)}`}>Als CSV herunterladen</a>
       </div>
     </section>
   )

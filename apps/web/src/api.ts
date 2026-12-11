@@ -1,22 +1,23 @@
 import type { CoursePerson, ExportPreview, JsCourse } from './jsCourse'
 import type { JsImport } from './ndsExport'
-export type DisciplineCode = 'Ba' | 'Re' | 'Bo' | 'SSB' | 'SR' | 'Sp'
-export type Role = 'coach' | 'head_coach' | 'club_admin' | 'js_coach' | 'gymnast'
+/** Resource code of the club's packets (`BA`, `RE`, …); the list is `packets/getu/manifest.json`. */
+export type ResourceCode = string
+export type Role = 'coach' | 'head_coach' | 'club_admin' | 'js_coach' | 'participant'
 export type CoachFunction = 'leiter' | 'hilfsleiter'
 export type Feature = 'trainingsplan' | 'attendance' | 'elements' | 'lists'
 export type ClubStatus = 'active' | 'suspended'
 export type Club = { id: string; slug: string; name: string; hasLogo: boolean; features: Feature[]; status: ClubStatus }
-export type Me = { id: string; name: string; username: string | null; email: string | null; emailVerified: boolean; usernameLoginUntil: string | null; roles: Role[]; section: 'Tu' | 'Ti'; platformAdmin: boolean; club: Club | null }
+export type Me = { id: string; name: string; username: string | null; email: string | null; emailVerified: boolean; usernameLoginUntil: string | null; roles: Role[]; platformAdmin: boolean; club: Club | null }
 export type Membership = { club: Club; roles: Role[]; lastOpened: boolean }
 export type LoginState = 'active' | 'invited' | 'none' | 'locked'
 export type Person = {
-  id: string; name: string; roles: Role[]; section: 'Tu' | 'Ti'; hasLogin: boolean; gymnastGroupId: string | null
+  id: string; name: string; roles: Role[]; hasLogin: boolean; groupIds: string[]
   jsNumber: string | null // null for everybody without the role js_coach
   coachFunction: CoachFunction
   // admin callers only
   email?: string | null; emailState?: 'verified' | 'suggested' | 'missing'; loginState?: LoginState; inviteExpiresAt?: string | null; lastLoginAt?: string | null
 }
-export type Gymnast = { id: string; name: string; roles: Role[]; groupId: string | null; archived: boolean; hasLogin: boolean; jsNumber: string | null }
+export type Participant = { id: string; name: string; roles: Role[]; groupIds: string[]; archived: boolean; hasLogin: boolean; jsNumber: string | null }
 export type Settings = {
   sessionDays: number; maxFailedLogins: number; lockMinutes: number; passwordMinLength: number; inviteDays: number
   backupEnabled: boolean; backupTime: string; backupKeepDays: number
@@ -63,7 +64,7 @@ export type CoachSlot = {
 export type GroupSession = {
   id: string
   group: { id: string; name: string; level: string }
-  disciplines: DisciplineCode[]
+  resources: ResourceCode[]
   status: 'planned' | 'cancelled'
   slots: CoachSlot[]
 }
@@ -73,14 +74,14 @@ export type SessionBase = {
   date: string
   startTime: string
   endTime: string
-  hall: { id: string; name: string }
+  facility: { id: string; name: string }
   status: 'planned' | 'cancelled'
 }
 export type Session = SessionBase & { groups: GroupSession[] }
 export type Clash = {
   date: string
-  hall: { id: string; name: string }
-  discipline: DisciplineCode
+  facility: { id: string; name: string }
+  resource: ResourceCode
   from: string
   to: string
   capacity: number
@@ -88,7 +89,7 @@ export type Clash = {
 }
 export type Day = {
   date: string
-  calendar: { label: string; noTraining: boolean; trainingId: string | null; hallId: string | null }[]
+  calendar: { label: string; noTraining: boolean; trainingId: string | null; facilityId: string | null }[]
   absences: { person: { id: string; name: string }; kind: 'A' | 'E' }[]
   sessions: Session[]
   clashes: Clash[]
@@ -96,30 +97,29 @@ export type Day = {
 export type BoardEntry = { slot: CoachSlot; session: SessionBase; groupSession: GroupSession; myConflict: { groupSession: { id: string }; group: { id: string; name: string } } | null }
 export type Absence = { date: string; kind: 'A' | 'E' | 'P' }
 export type HeadCoach = { id: string; name: string; email: string | null }
-export type CalendarKind = 'school_holidays' | 'public_holiday' | 'hall_closed' | 'competition' | 'event'
-export type CalendarEntry = { id: string; from: string; to: string; label: string; noTraining: boolean; trainingId: string | null; hallId: string | null; kind: CalendarKind }
+export type CalendarKind = 'school_holidays' | 'public_holiday' | 'facility_closed' | 'competition' | 'event'
+export type CalendarEntry = { id: string; from: string; to: string; label: string; noTraining: boolean; trainingId: string | null; facilityId: string | null; kind: CalendarKind }
 export type CalendarBody = Partial<Omit<CalendarEntry, 'id'>>
 export type Affected = { date: string; training: { id: string; name: string }; entry: { id: string; label: string } }
-export type Discipline = { code: DisciplineCode; name: string }
 
 export type TrainingColor = 'petrol' | 'slate' | 'plum'
-export type HallRef = { id: string; name: string }
-export type TrainingTime = { id: string; trainingId: string; weekday: number; startTime: string; endTime: string; hall: HallRef }
+export type FacilityRef = { id: string; name: string }
+export type TrainingTime = { id: string; trainingId: string; weekday: number; startTime: string; endTime: string; facility: FacilityRef }
 export type Group = {
   id: string
   trainingId: string
   name: string
   level: string
   coachesNeeded: number
-  rotation: DisciplineCode[]
-  perSession: number
   pos: number
   archived: boolean
-  gymnastCount: number
+  participantCount: number
   regularCoaches: { timeId: string; person: { id: string; name: string } }[]
 }
 export type Training = { id: string; name: string; color: TrainingColor; pos: number; archived: boolean; times: TrainingTime[]; groups: Group[] }
-export type Hall = { id: string; name: string; resources: Record<DisciplineCode, number>; archived: boolean }
+export type Facility = { id: string; name: string; resources: Record<ResourceCode, number>; archived: boolean }
+/** GeTu plan settings of a group (`GET /packets/getu/groups`). */
+export type GroupPlan = { groupId: string; rotation: ResourceCode[]; perSession: number }
 export type PlanMode = 'fill' | 'rebuild'
 export type PlanRange = { from: string; to: string; mode: PlanMode }
 export type PlanSummary = { create: number; update: number; unchanged: number; remove: number; kept: number; conflicts: number; clashes: number }
@@ -131,8 +131,8 @@ export type PlanItem = {
   color: TrainingColor
   startTime: string
   endTime: string
-  hall: HallRef
-  groups: { group: string; action: GroupAction; before: { disciplines: DisciplineCode[]; coaches: { name: string | null }[] } | null; disciplines: DisciplineCode[]; coaches: { name: string | null }[] }[]
+  facility: FacilityRef
+  groups: { group: string; action: GroupAction; before: { resources: ResourceCode[]; coaches: { name: string | null }[] } | null; resources: ResourceCode[]; coaches: { name: string | null }[] }[]
 }
 export type PlanPreview = {
   token: string
@@ -171,26 +171,33 @@ export type PayPerson = { person: PersonRef; from: string; to: string; rates: Pa
 export type MyEinsaetze = { from: string; to: string; rows: Einsatz[]; counts: PayCounts }
 export type JsCourseInput = { name: string; ndsNumber: string | null; from: string; to: string; groupIds: string[] }
 export type Tasks = { count: number; attendance: { date: string; group: PersonRef; training: PersonRef; mine?: boolean }[] }
-export type Preferences = { notifyAttendance: boolean; notifyHour: number; notifyEvery: 1 | 2 | 7; notifyOpenSlots: boolean; notifyOpenHour: number }
+export type Preferences = { notifyAttendance: boolean; notifyHour: number; notifyEvery: 1 | 2 | 7; notifyOpenSlots?: boolean; notifyOpenHour?: number }
 
 export type Element = {
-  id: number; title: string; apparatus: DisciplineCode | null; difficulty: string | null
+  id: number; title: string; apparatus: ResourceCode | null; difficulty: string | null
   levels: string[]; groups: string[]; criteria: string[]; pictogram: string | null; withdrawn: boolean
 }
 export type ElementAbbreviation = { abbr: string; expansion: string }
 export type ElementHint = { id: string; elementId: number; body: string; author: PersonRef; createdAt: string; updatedAt: string; mine: boolean }
 export type ListCategory = 'K1' | 'K2' | 'K3' | 'K4' | 'K5' | 'K6' | 'K7' | 'DH'
-export type ElementListSummary = { id: string; kind: 'routine' | 'list'; name: string; apparatus: DisciplineCode | null; category: ListCategory | null; itemCount: number; people: PersonRef[]; groups: PersonRef[]; updatedAt: string; updatedBy: PersonRef }
-export type ElementListInput = { kind: 'routine' | 'list'; name: string; apparatus: DisciplineCode | null; category: ListCategory | null; items: { elementId: number; note: string | null }[]; people: string[]; groups: string[] }
+export type ElementListSummary = { id: string; kind: 'routine' | 'list'; name: string; apparatus: ResourceCode | null; category: ListCategory | null; itemCount: number; people: PersonRef[]; groups: PersonRef[]; updatedAt: string; updatedBy: PersonRef }
+export type ElementListInput = { kind: 'routine' | 'list'; name: string; apparatus: ResourceCode | null; category: ListCategory | null; items: { elementId: number; note: string | null }[]; people: string[]; groups: string[] }
 export type ElementList = Omit<ElementListInput, 'items' | 'people' | 'groups'> & { id: string; items: { element: Element; note: string | null }[]; people: PersonRef[]; groups: PersonRef[]; updatedAt: string; updatedBy: PersonRef }
 export type ElementDetail = { element: Element; hints: ElementHint[]; lists: { id: string; kind: 'routine' | 'list'; name: string; position: number }[] }
 
 export type ElementsImportSummary = { created: number; changed: number; withdrawn: number; restored: number; unchanged: number }
 export type ElementsPreview = {
   token: string; fileSha256: string; summary: ElementsImportSummary
-  items: { action: 'create' | 'update' | 'withdraw' | 'restore'; id: number; title: string; apparatus: DisciplineCode | null; changes?: { field: string; from: unknown; to: unknown }[] }[]
+  items: { action: 'create' | 'update' | 'withdraw' | 'restore'; id: number; title: string; apparatus: ResourceCode | null; changes?: { field: string; from: unknown; to: unknown }[] }[]
 }
 export type ElementImport = { id: string; createdAt: string; person: PersonRef | null; fileSha256: string; summary: ElementsImportSummary }
+
+/** The build's dotted version, sent as `X-Client` (set at build time as `VITE_APP_VERSION`). */
+// shortcut: <a href>, <img> and location downloads cannot send headers, so they count as client `unknown`; upgrade only if the server must tell them apart.
+const CLIENT = `web/${/^\d+(\.\d+)*/.exec(import.meta.env.VITE_APP_VERSION ?? '')?.[0] ?? '0.0.0'}`
+
+/** Fired on 426 `client_outdated`; the App shows a reload hint. */
+export const CLIENT_OUTDATED = 'client-outdated'
 
 export class ApiError extends Error {
   constructor(public status: number, public code: string, public retryAfter?: number) {
@@ -200,13 +207,14 @@ export class ApiError extends Error {
 
 /** `raw`: send the body as is; a string value is its content type. */
 async function req<T>(method: string, path: string, body?: unknown, raw?: boolean | string): Promise<T> {
-  const res = await fetch('/api/v1' + path, {
+  const res = await fetch('/api/v2' + path, {
     method,
     credentials: 'same-origin',
-    headers: body === undefined ? undefined : { 'Content-Type': typeof raw === 'string' ? raw : 'application/json' },
+    headers: { 'X-Client': CLIENT, ...(body === undefined ? {} : { 'Content-Type': typeof raw === 'string' ? raw : 'application/json' }) },
     body: body === undefined ? undefined : raw ? (body as BodyInit) : JSON.stringify(body),
   })
   if (!res.ok) {
+    if (res.status === 426) globalThis.dispatchEvent(new Event(CLIENT_OUTDATED))
     const p = await res.json().catch(() => null)
     throw new ApiError(res.status, p?.code ?? 'unknown', typeof p?.retryAfter === 'number' ? p.retryAfter : undefined)
   }
@@ -237,9 +245,9 @@ export const api = {
   createBackup: () => req<Backup>('POST', '/backups'),
   audit: (f: AuditFilter, cursor?: string) => req<{ items: AuditEntry[]; nextCursor: string | null }>('GET', `/audit?${auditQuery(f, cursor)}`),
   people: () => req<Person[]>('GET', '/people'),
-  gymnasts: () => req<Gymnast[]>('GET', '/gymnasts?archived=true'),
-  createGymnast: (body: { name: string; groupId: string } | { personId: string; groupId: string }) => req<Gymnast>('POST', '/gymnasts', body),
-  patchGymnast: (id: string, body: Partial<{ name: string; archived: boolean; jsNumber: string | null }> & { groupId: string | null }) => req<Gymnast>('PATCH', `/gymnasts/${id}`, body),
+  participants: () => req<Participant[]>('GET', '/participants?archived=true'),
+  createParticipant: (body: { name: string; groupIds: string[] } | { personId: string; groupIds: string[] }) => req<Participant>('POST', '/participants', body),
+  patchParticipant: (id: string, body: Partial<{ name: string; archived: boolean; jsNumber: string | null; groupIds: string[] }>) => req<Participant>('PATCH', `/participants/${id}`, body),
   platformClubs: () => req<PlatformClub[]>('GET', '/platform/clubs'),
   createPlatformClub: (body: NewClub) => req<CreatedClub>('POST', '/platform/clubs', body),
   patchPlatformClub: (id: string, body: Partial<{ name: string; features: Feature[]; status: ClubStatus; statusReason: string | null }>) => req<PlatformClub>('PATCH', `/platform/clubs/${id}`, body),
@@ -270,29 +278,28 @@ export const api = {
   feedback: () => req<Feedback[]>('GET', '/feedback'),
   patchFeedback: (id: string, status: 'new' | 'done') => req<Feedback>('PATCH', `/feedback/${id}`, { status }),
   revokeInvite: (id: string) => req<void>('DELETE', `/people/${id}/invite`),
-  elements: () => req<Element[]>('GET', '/elements'),
-  elementsAll: () => req<Element[]>('GET', '/elements?withdrawn=true'),
-  elementImports: () => req<ElementImport[]>('GET', '/element-imports'),
+  elements: () => req<Element[]>('GET', '/packets/getu/elements'),
+  elementsAll: () => req<Element[]>('GET', '/packets/getu/elements?withdrawn=true'),
+  elementImports: () => req<ElementImport[]>('GET', '/packets/getu/element-imports'),
   /** `file` is the raw text of the chosen file, sent as is. */
-  previewImport: (file: string) => req<ElementsPreview>('POST', '/elements/import/preview', file, true),
-  applyImport: (file: string, token: string, allowMassWithdrawal: boolean) => req<ElementsImportSummary>('POST', `/elements/import?token=${encodeURIComponent(token)}${allowMassWithdrawal ? '&allowMassWithdrawal=true' : ''}`, file, true),
-  saveElementAbbreviations: (rows: ElementAbbreviation[]) => req<ElementAbbreviation[]>('PUT', '/element-abbreviations', rows),
-  elementAbbreviations: () => req<ElementAbbreviation[]>('GET', '/element-abbreviations'),
-  element: (id: number) => req<ElementDetail>('GET', `/elements/${id}`),
-  createHint: (elementId: number, body: string) => req<ElementHint>('POST', `/elements/${elementId}/hints`, { body }),
-  updateHint: (id: string, body: string) => req<ElementHint>('PATCH', `/element-hints/${id}`, { body }),
-  deleteHint: (id: string) => req<void>('DELETE', `/element-hints/${id}`),
-  elementLists: () => req<ElementListSummary[]>('GET', '/element-lists'),
-  createElementList: (name: string, kind: 'routine' | 'list' = 'list', apparatus: DisciplineCode | null = null) => req<{ id: string }>('POST', '/element-lists', { kind, name, apparatus, category: null, items: [], people: [], groups: [] }),
-  elementList: (id: string) => req<ElementList>('GET', `/element-lists/${id}`),
-  saveElementList: (id: string, body: ElementListInput & { updatedAt: string }) => req<ElementList>('PUT', `/element-lists/${id}`, body),
-  deleteElementList: (id: string) => req<void>('DELETE', `/element-lists/${id}`),
-  appendToList: (id: string, elementIds: number[]) => req<{ id: string; name: string }>('POST', `/element-lists/${id}/items`, { elementIds }),
-  disciplines: () => req<Discipline[]>('GET', '/disciplines'),
+  previewImport: (file: string) => req<ElementsPreview>('POST', '/packets/getu/elements/import/preview', file, true),
+  applyImport: (file: string, token: string, allowMassWithdrawal: boolean) => req<ElementsImportSummary>('POST', `/packets/getu/elements/import?token=${encodeURIComponent(token)}${allowMassWithdrawal ? '&allowMassWithdrawal=true' : ''}`, file, true),
+  saveElementAbbreviations: (rows: ElementAbbreviation[]) => req<ElementAbbreviation[]>('PUT', '/packets/getu/element-abbreviations', rows),
+  elementAbbreviations: () => req<ElementAbbreviation[]>('GET', '/packets/getu/element-abbreviations'),
+  element: (id: number) => req<ElementDetail>('GET', `/packets/getu/elements/${id}`),
+  createHint: (elementId: number, body: string) => req<ElementHint>('POST', `/packets/getu/elements/${elementId}/hints`, { body }),
+  updateHint: (id: string, body: string) => req<ElementHint>('PATCH', `/packets/getu/element-hints/${id}`, { body }),
+  deleteHint: (id: string) => req<void>('DELETE', `/packets/getu/element-hints/${id}`),
+  elementLists: () => req<ElementListSummary[]>('GET', '/packets/getu/element-lists'),
+  createElementList: (name: string, kind: 'routine' | 'list' = 'list', apparatus: ResourceCode | null = null) => req<{ id: string }>('POST', '/packets/getu/element-lists', { kind, name, apparatus, category: null, items: [], people: [], groups: [] }),
+  elementList: (id: string) => req<ElementList>('GET', `/packets/getu/element-lists/${id}`),
+  saveElementList: (id: string, body: ElementListInput & { updatedAt: string }) => req<ElementList>('PUT', `/packets/getu/element-lists/${id}`, body),
+  deleteElementList: (id: string) => req<void>('DELETE', `/packets/getu/element-lists/${id}`),
+  appendToList: (id: string, elementIds: number[]) => req<{ id: string; name: string }>('POST', `/packets/getu/element-lists/${id}/items`, { elementIds }),
   plan: (from: string, to: string) => req<Day[]>('GET', `/plan?from=${from}&to=${to}`),
-  patchSession: (id: string, body: Partial<Pick<Session, 'status' | 'startTime' | 'endTime'> & { hallId: string }>) =>
+  patchSession: (id: string, body: Partial<Pick<Session, 'status' | 'startTime' | 'endTime'> & { facilityId: string }>) =>
     req<Session>('PATCH', `/sessions/${id}`, body),
-  patchGroupSession: (id: string, body: Partial<Pick<GroupSession, 'disciplines' | 'status'>>) =>
+  patchGroupSession: (id: string, body: Partial<Pick<GroupSession, 'resources' | 'status'>>) =>
     req<GroupSession>('PATCH', `/group-sessions/${id}`, body),
   addSlot: (groupSessionId: string) => req<GroupSession>('POST', `/group-sessions/${groupSessionId}/slots`),
   deleteSlot: (id: string) => req<void>('DELETE', `/coach-slots/${id}`),
@@ -333,18 +340,20 @@ export const api = {
   trainings: () => req<Training[]>('GET', '/trainings'),
   createTraining: (body: { name: string }) => req<Training>('POST', '/trainings', body),
   patchTraining: (id: string, body: Partial<Pick<Training, 'name' | 'color' | 'archived'>>) => req<Training>('PATCH', `/trainings/${id}`, body),
-  createTime: (id: string, body: { weekday: number; startTime: string; endTime: string; hallId: string }) => req<TrainingTime>('POST', `/trainings/${id}/times`, body),
-  patchTime: (id: string, body: Partial<{ weekday: number; startTime: string; endTime: string; hallId: string }>) => req<TrainingTime>('PATCH', `/training-times/${id}`, body),
+  createTime: (id: string, body: { weekday: number; startTime: string; endTime: string; facilityId: string }) => req<TrainingTime>('POST', `/trainings/${id}/times`, body),
+  patchTime: (id: string, body: Partial<{ weekday: number; startTime: string; endTime: string; facilityId: string }>) => req<TrainingTime>('PATCH', `/training-times/${id}`, body),
   deleteTime: (id: string) => req<void>('DELETE', `/training-times/${id}`),
   createGroup: (id: string, body: { name: string; level: string; coachesNeeded: number }) => req<Group>('POST', `/trainings/${id}/groups`, body),
-  patchGroup: (id: string, body: Partial<Pick<Group, 'name' | 'level' | 'coachesNeeded' | 'rotation' | 'perSession'>>) => req<Group>('PATCH', `/groups/${id}`, body),
+  patchGroup: (id: string, body: Partial<Pick<Group, 'name' | 'level' | 'coachesNeeded'>>) => req<Group>('PATCH', `/groups/${id}`, body),
+  groupPlans: () => req<GroupPlan[]>('GET', '/packets/getu/groups'),
+  setGroupPlan: (id: string, body: Pick<GroupPlan, 'rotation' | 'perSession'>) => req<GroupPlan>('PUT', `/packets/getu/groups/${id}`, body),
   setRegularCoaches: (id: string, list: { timeId: string; personId: string }[]) => req<Group>('PUT', `/groups/${id}/regular-coaches`, list),
-  halls: () => req<Hall[]>('GET', '/halls'),
-  createHall: (body: { name: string }) => req<Hall>('POST', '/halls', body),
-  patchHall: (id: string, body: Partial<Pick<Hall, 'name' | 'resources'>>) => req<Hall>('PATCH', `/halls/${id}`, body),
+  facilities: () => req<Facility[]>('GET', '/facilities'),
+  createFacility: (body: { name: string }) => req<Facility>('POST', '/facilities', body),
+  patchFacility: (id: string, body: Partial<Pick<Facility, 'name' | 'resources'>>) => req<Facility>('PATCH', `/facilities/${id}`, body),
   calendar: () => req<CalendarEntry[]>('GET', '/calendar?from=2000-01-01&to=2100-12-31'),
   createCalendar: (body: CalendarBody & Pick<CalendarEntry, 'from' | 'to' | 'label'>) => req<CalendarEntry>('POST', '/calendar', body),
-  patchCalendar: (id: string, body: CalendarBody & Pick<CalendarEntry, 'trainingId' | 'hallId'>) => req<CalendarEntry>('PATCH', `/calendar/${id}`, body),
+  patchCalendar: (id: string, body: CalendarBody & Pick<CalendarEntry, 'trainingId' | 'facilityId'>) => req<CalendarEntry>('PATCH', `/calendar/${id}`, body),
   deleteCalendar: (id: string) => req<void>('DELETE', `/calendar/${id}`),
   affected: () => req<Affected[]>('GET', '/calendar/affected'),
   preview: (r: PlanRange) => req<PlanPreview>('POST', '/plan/preview', r),

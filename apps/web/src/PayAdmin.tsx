@@ -58,7 +58,7 @@ function Abrechnung({ season }: { season: Season }) {
   const d = q.data
   return (
     <section className="card">
-      <div className="row"><h2>Abrechnung</h2>{r && <a className="btn" href={`/api/v1/pay.csv?from=${r.from}&to=${r.to}`} download>CSV herunterladen</a>}</div>
+      <div className="row"><h2>Abrechnung</h2>{r && <a className="btn" href={`/api/v2/pay.csv?from=${r.from}&to=${r.to}`} download>CSV herunterladen</a>}</div>
       <PeriodControl state={state} />
       <p className="muted">Stand: Anwesenheit bis {einsatzDay(today())}. Gezählt werden nur gespeicherte Tage.</p>
       {d && (

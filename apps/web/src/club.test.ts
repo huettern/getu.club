@@ -5,7 +5,7 @@ import { initials, isClubRequired, logoProblem, needsClub, roleLabels } from './
 describe('club', () => {
   it('labels roles in a fixed order', () => {
     expect(roleLabels(['club_admin', 'coach', 'head_coach'])).toBe('Leitung, Hauptleitung, Vereinsadmin')
-    expect(roleLabels(['gymnast'])).toBe('Turner:in')
+    expect(roleLabels(['participant'])).toBe('Turner:in')
     expect(roleLabels(['js_coach', 'coach', 'club_admin'])).toBe('Leitung, Vereinsadmin, J+S-Coach')
   })
   it('makes initials', () => {

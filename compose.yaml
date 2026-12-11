@@ -52,7 +52,7 @@ services:
       - ./secrets:/run/secrets:ro
 
   proxy:
-    build: { context: ., dockerfile: apps/web/Dockerfile, args: { APP_ENV: "${APP_ENV}", PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}" } }
+    build: { context: ., dockerfile: apps/web/Dockerfile, args: { APP_ENV: "${APP_ENV}", PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}", APP_VERSION: "${APP_VERSION:-0.0.0}" } }
     restart: unless-stopped
     depends_on: [api]
     # no ports: Caddy trusts client-IP headers from private ranges, so only cloudflared (same

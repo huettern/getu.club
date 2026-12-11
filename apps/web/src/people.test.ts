@@ -6,11 +6,11 @@ describe('people helpers', () => {
     for (const r of ['coach', 'head_coach', 'club_admin'] as const) expect(uiRole(rolesOf(r))).toBe(r)
     expect(rolesOf('head_coach')).toEqual(['coach', 'head_coach'])
     expect(uiRole(['head_coach'])).toBe('head_coach')
-    expect(uiRole(['gymnast'])).toBe('coach')
+    expect(uiRole(['participant'])).toBe('coach')
   })
   it('keeps the flags next to the role and ignores J+S-Coach for the role', () => {
     expect(rolesFor('coach', { gymnast: false, js: true })).toEqual(['coach', 'js_coach'])
-    expect(rolesFor('club_admin', { gymnast: true, js: true })).toEqual(['coach', 'head_coach', 'club_admin', 'gymnast', 'js_coach'])
+    expect(rolesFor('club_admin', { gymnast: true, js: true })).toEqual(['coach', 'head_coach', 'club_admin', 'participant', 'js_coach'])
     expect(rolesFor('head_coach', { gymnast: false, js: false })).toEqual(['coach', 'head_coach'])
     expect(uiRole(['coach', 'js_coach'])).toBe('coach')
     expect(FUNCTION_LABEL).toEqual({ leiter: 'Leitung', hilfsleiter: 'Hilfsleitung' })

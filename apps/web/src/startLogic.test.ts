@@ -3,7 +3,7 @@ import type { GroupSession } from './api'
 import { canUndo, coachParts, groupGaps, groupLabel, nextLabel, phaseOf, slotGroups } from './startLogic'
 
 const slot = (person?: string, until?: string) => ({ id: 's', groupSessionId: 'gs', person: person ? { id: person, name: person } : null, origin: null, until })
-const g = (id: string, ...slots: ReturnType<typeof slot>[]) => ({ id: 'gs' + id, group: { id, name: 'Tu ' + id, level: 'L' }, disciplines: [], status: 'planned', slots }) as GroupSession
+const g = (id: string, ...slots: ReturnType<typeof slot>[]) => ({ id: 'gs' + id, group: { id, name: 'Tu ' + id, level: 'L' }, resources: [], status: 'planned', slots }) as GroupSession
 
 test('phaseOf: start runs, end is over, other days', () => {
   const p = (d: string, t: string) => phaseOf('2026-11-12', '18:00', '20:00', d, t)

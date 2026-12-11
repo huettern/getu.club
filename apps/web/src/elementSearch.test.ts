@@ -13,17 +13,17 @@ const ABBR: ElementAbbreviation[] = Object.entries({
 }).map(([abbr, expansion]) => ({ abbr, expansion }))
 
 const FIX = [
-  el(125, 'Rolle rückwärts im Stand', 'Bo', null, ['K1-W']),
-  el(123, 'Rolle rückwärts im Kreis', 'Bo', null, ['B', 'K1-W'], ['Walzen']),
-  el(135, 'Rolle rückwärts mit gestreckter Haltung', 'Bo', null, ['K1-W']),
-  el(144, 'Rolle vorwärts ohne Hilfe der Arme', 'Bo', null, ['B'], ['Walzen']),
-  el(54, 'Wellenritt', 'Bo', 'SW6', [], ['Sitzformen']),
-  el(1, '2 ½ Salto vorwärts', 'Bo', 'SW7', [], ['Flugfiguren']),
-  el(115, 'Kreisrad mit ¼ Drehung', 'Bo', null, ['K2-W']),
-  el(474, 'Hangkippe', 'Re', 'SW6', [], ['Schwungformen']),
-  el(735, 'Schwebekippe zum Reitsitz', 'Ba', 'SW5', ['K4-W'], ['Schwungformen']),
-  el(765, 'Spreizstütz --', 'Ba', 'SW5', ['K3-W'], ['Stützformen']),
-  el(379, 'Hechtsalto vorwärts', 'Sp', 'SW6', [], ['Flugfiguren']),
+  el(125, 'Rolle rückwärts im Stand', 'BO', null, ['K1-W']),
+  el(123, 'Rolle rückwärts im Kreis', 'BO', null, ['B', 'K1-W'], ['Walzen']),
+  el(135, 'Rolle rückwärts mit gestreckter Haltung', 'BO', null, ['K1-W']),
+  el(144, 'Rolle vorwärts ohne Hilfe der Arme', 'BO', null, ['B'], ['Walzen']),
+  el(54, 'Wellenritt', 'BO', 'SW6', [], ['Sitzformen']),
+  el(1, '2 ½ Salto vorwärts', 'BO', 'SW7', [], ['Flugfiguren']),
+  el(115, 'Kreisrad mit ¼ Drehung', 'BO', null, ['K2-W']),
+  el(474, 'Hangkippe', 'RE', 'SW6', [], ['Schwungformen']),
+  el(735, 'Schwebekippe zum Reitsitz', 'BA', 'SW5', ['K4-W'], ['Schwungformen']),
+  el(765, 'Spreizstütz --', 'BA', 'SW5', ['K3-W'], ['Stützformen']),
+  el(379, 'Hechtsalto vorwärts', 'SP', 'SW6', [], ['Flugfiguren']),
 ]
 const idx = buildIndex(FIX)
 const ids = (q: string, f = NO_FILTERS) => searchElements(idx, q, ABBR, f).results.map((e) => e.id)
@@ -60,14 +60,14 @@ describe('elementSearch', () => {
   })
   it('matches the Elementgruppe', () => expect(ids('sitzformen')).toEqual([54]))
   it('Gerät counts ignore the Gerät filter, the group list needs the Gerät', () => {
-    const r = searchElements(idx, 'salto', ABBR, { ...NO_FILTERS, app: 'Sp' })
+    const r = searchElements(idx, 'salto', ABBR, { ...NO_FILTERS, app: 'SP' })
     expect(r.results.map((e) => e.id)).toEqual([379])
-    expect(r.counts).toEqual({ Bo: 1, Sp: 1 })
-    expect(searchElements(idx, '', ABBR, { ...NO_FILTERS, app: 'Bo', group: 'Walzen' }).results.map((e) => e.id)).toEqual([123, 144])
+    expect(r.counts).toEqual({ BO: 1, SP: 1 })
+    expect(searchElements(idx, '', ABBR, { ...NO_FILTERS, app: 'BO', group: 'Walzen' }).results.map((e) => e.id)).toEqual([123, 144])
   })
   it('difficulty chips are multi and «Ohne SW» works', () => {
     expect(ids('', { ...NO_FILTERS, sw: ['SW5', 'SW7'] }).sort((a, b) => a - b)).toEqual([1, 735, 765])
-    expect(ids('', { ...NO_FILTERS, sw: [NO_SW], app: 'Bo' })).toEqual([115, 123, 125, 135, 144])
+    expect(ids('', { ...NO_FILTERS, sw: [NO_SW], app: 'BO' })).toEqual([115, 123, 125, 135, 144])
   })
   it('level filter', () => expect(ids('', { ...NO_FILTERS, level: 'K4-W' })).toEqual([735]))
   it('without a query sorts by Gerät, SW, title', () => expect(ids('')[0]).toBe(115))

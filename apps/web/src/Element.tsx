@@ -12,7 +12,7 @@ import { Segmented } from './Segmented'
 import { useAddTo } from './AddToList'
 
 const MAX = 4000
-export const pict = (sha: string, thumb?: boolean) => `/api/v1/elements/pictograms/${sha}${thumb ? '?size=thumb' : ''}`
+export const pict = (sha: string, thumb?: boolean) => `/api/v2/packets/getu/elements/pictograms/${sha}${thumb ? '?size=thumb' : ''}`
 
 /** `all`: detail view, every level instead of «+N» (the hidden ones are in the title of «+N» in lists). */
 export function Chips({ e, all }: { e: Element; all?: boolean }) {

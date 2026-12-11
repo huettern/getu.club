@@ -4,7 +4,7 @@ import { ApiError } from './api'
 import { countsLine, courseStatus, CoursePerson, dateList, exportBounds, exportRangeError, kindTiles, newCourseDefaults, numberError, peopleHead, seasonRange, seasonText, shownPeople, warningLink, warningText } from './jsCourse'
 
 const AUG = { startMonth: 8, startDay: 1 }
-const person = (id: string, jsNumber: string | null): CoursePerson => ({ personId: id, name: id, inCourseAs: 'gymnast', groups: [], jsNumber })
+const person = (id: string, jsNumber: string | null): CoursePerson => ({ personId: id, name: id, inCourseAs: 'participant', groups: [], jsNumber })
 
 describe('J+S course logic', () => {
   it('finds the season around a day, labelled 2026/27, or the year for a calendar-year season', () => {
@@ -19,9 +19,9 @@ describe('J+S course logic', () => {
     expect(newCourseDefaults(AUG, '2026-11-27')).toEqual({ from: '2026-08-01', to: '2027-07-31' })
   })
   it('words the counts and the tiles', () => {
-    const c = { days: 34, groups: 6, gymnasts: 36, leaders: 5, trainings: 28, competitions: 3, trainingDays: 2, camps: 1 }
+    const c = { days: 34, groups: 6, participants: 36, leaders: 5, trainings: 28, competitions: 3, trainingDays: 2, camps: 1 }
     expect(countsLine(c)).toBe('34 Tage · 6 Gruppen · 36 Turner:innen · 5 Leitungen')
-    expect(countsLine({ ...c, days: 1, groups: 1, gymnasts: 1, leaders: 1 })).toBe('1 Tag · 1 Gruppe · 1 Turner:in · 1 Leitung')
+    expect(countsLine({ ...c, days: 1, groups: 1, participants: 1, leaders: 1 })).toBe('1 Tag · 1 Gruppe · 1 Turner:in · 1 Leitung')
     expect(kindTiles(c)).toEqual([{ n: 28, label: 'Trainings' }, { n: 3, label: 'Wettkämpfe' }, { n: 2, label: 'Trainingstage' }, { n: 1, label: 'Lagertag' }])
     expect(kindTiles({ ...c, trainings: 0, competitions: 0, trainingDays: 0, camps: 2 })).toEqual([{ n: 2, label: 'Lagertage' }])
   })

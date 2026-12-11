@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError, DisciplineCode, ElementList, ElementListSummary, ListCategory, PersonRef } from './api'
+import { api, ApiError, ResourceCode, ElementList, ElementListSummary, ListCategory, PersonRef } from './api'
 import { errText } from './act'
 import { APPARATUS, buildIndex, cleanTitle, code, searchElements } from './elementSearch'
 import { CAT_LABEL, duplicates, Item, MAX_ITEMS, move, validate, when } from './listEdit'
@@ -73,7 +73,7 @@ function NewButton() {
   const [app, setApp] = useState('')
   const go = async (kind: 'routine' | 'list') => {
     try {
-      const l = await api.createElementList(kind === 'routine' ? 'Neue Übung' : 'Neue Liste', kind, kind === 'routine' ? (app as DisciplineCode) : null)
+      const l = await api.createElementList(kind === 'routine' ? 'Neue Übung' : 'Neue Liste', kind, kind === 'routine' ? (app as ResourceCode) : null)
       qc.invalidateQueries({ queryKey: ['element-lists'] })
       nav(`/elemente/uebungen/${l.id}`)
     } catch (e) {
@@ -122,11 +122,11 @@ export function ElementeLists() {
 
 // ---- editor ----
 
-type Draft = { kind: 'routine' | 'list'; name: string; apparatus: DisciplineCode | null; category: ListCategory | null; items: Item[]; people: PersonRef[]; groups: PersonRef[] }
+type Draft = { kind: 'routine' | 'list'; name: string; apparatus: ResourceCode | null; category: ListCategory | null; items: Item[]; people: PersonRef[]; groups: PersonRef[] }
 const toDraft = (l: ElementList): Draft => ({ ...l, items: l.items.map((i) => ({ element: i.element, note: i.note ?? '' })) })
 
 /** Catalogue search for adding elements, same engine as the catalogue, pre-filtered to the list's Gerät. */
-function AddPanel({ apparatus, onAdd, full }: { apparatus: DisciplineCode | null; onAdd: (e: Item['element']) => void; full?: boolean }) {
+function AddPanel({ apparatus, onAdd, full }: { apparatus: ResourceCode | null; onAdd: (e: Item['element']) => void; full?: boolean }) {
   const els = useQuery({ queryKey: ['elements'], queryFn: api.elements, staleTime: Infinity })
   const abbr = useQuery({ queryKey: ['element-abbreviations'], queryFn: api.elementAbbreviations, staleTime: Infinity })
   const [q, setQ] = useState('')
@@ -196,7 +196,7 @@ function Editor({ list, all }: { list: ElementList; all: ElementListSummary[] })
   const [saved, setSaved] = useState('')
   const [confirm, setConfirm] = useState(false)
   const [adding, setAdding] = useState(false)
-  const gym = useQuery({ queryKey: ['gymnasts'], queryFn: api.gymnasts })
+  const gym = useQuery({ queryKey: ['gymnasts'], queryFn: api.participants })
   const groups = (useQuery({ queryKey: ['groups'], queryFn: api.groups }).data ?? []).filter((g) => !g.archived)
   const set = (p: Partial<Draft>) => (setD((x) => ({ ...x, ...p })), setSaved(''))
   const dup = useMemo(() => duplicates(d.items), [d.items])
@@ -249,7 +249,7 @@ function Editor({ list, all }: { list: ElementList; all: ElementListSummary[] })
       <div className="ue-fields">
         <label className="ue-name"><span className="sel-l">Name</span><input type="text" maxLength={120} value={d.name} onChange={(e) => set({ name: e.target.value })} /></label>
         <Segmented label="Art" value={d.kind} options={[{ value: 'routine', label: 'Übung' }, { value: 'list', label: 'Liste' }]} onChange={(v) => set({ kind: v as Draft['kind'] })} />
-        <Select label="Gerät" value={d.apparatus ?? ''} placeholder="Gerät wählen …" options={[...(isU ? [] : [{ value: '', label: 'Gemischt' }]), ...APPARATUS.map(([c, n]) => ({ value: c, label: `${c.toUpperCase()} · ${n}` }))]} onChange={(v) => set({ apparatus: (v || null) as DisciplineCode | null })} />
+        <Select label="Gerät" value={d.apparatus ?? ''} placeholder="Gerät wählen …" options={[...(isU ? [] : [{ value: '', label: 'Gemischt' }]), ...APPARATUS.map(([c, n]) => ({ value: c, label: `${c.toUpperCase()} · ${n}` }))]} onChange={(v) => set({ apparatus: (v || null) as ResourceCode | null })} />
         {isU && <Select label="Geturnt in Kategorie" value={d.category ?? ''} placeholder="Kategorie wählen …" options={CATS.map((c) => ({ value: c, label: CAT_LABEL[c] }))} onChange={(v) => set({ category: v as ListCategory })} />}
       </div>
       <div className="ue-assign">
