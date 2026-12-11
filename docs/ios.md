@@ -6,16 +6,17 @@ Native iPhone and iPad app with the same scope as `apps/android`. Owner decision
 
 | Topic | Decision |
 |---|---|
-| Scope | Everything the Android app has (screens, flows, texts, admin sections). No `/plattform`, like Android. |
+| Scope | The daily tasks the Android app has (plan with head-coach edit sheets, board, attendance, absences, element catalogue and lists, Meine Einsätze, feedback, notifications). Talks to `/api/v2`. No admin screens, NDS export, pay admin or calendar management: admin is in the web app. No `/plattform`. |
 | Design | Native SwiftUI controls (TabView, NavigationStack/SplitView, List, Form, sheets, swipe actions, SF Symbols, `.searchable`, `ShareLink`, `UIPrintInteractionController`) styled with the colours, type, spacing and radii of `apps/web/src/tokens.css`. Screens, flows and German texts match Android; layout and controls follow the iOS conventions. |
-| Devices | iPhone and iPad, iOS 17 minimum (owner decision 2026-11-29: support iPads stuck on iPadOS 17), portrait and landscape. iPad: `NavigationSplitView` where Android has list → detail (Elemente, Übungen und Listen, Admin sections); Trainingsplan Tabelle uses the full width. |
+| Devices | iPhone and iPad, iOS 17 minimum (owner decision 2026-11-29: support iPads stuck on iPadOS 17), portrait and landscape. iPad: `NavigationSplitView` where Android has list → detail (Elemente, Übungen und Listen); Trainingsplan Tabelle uses the full width. |
 | Stack | Swift 6, SwiftUI, `@Observable` view models, `async/await`. Project from `apps/ios/project.yml` via XcodeGen (`.xcodeproj` is generated, gitignored). |
-| API client | Generated at build time from `api/openapi.yaml` by Apple's `swift-openapi-generator` (SPM build plugin) + `swift-openapi-runtime` + `swift-openapi-urlsession`. No hand-written models except where Android has a `shortcut:` workaround (same gaps, same comment). |
+| API client | Generated at build time from `api/v2/openapi.yaml` (via the symlink `GeTu/Api/openapi.yaml`) by Apple's `swift-openapi-generator` (SPM build plugin) + `swift-openapi-runtime` + `swift-openapi-urlsession`. No hand-written models except where Android has a `shortcut:` workaround (same gaps, same comment). |
 | Session | `URLSession` with `HTTPCookieStorage.shared` (persists the session cookie natively; no cookie jar class). Images via the same session (`AsyncImage` with a shared-session loader). SVG (club logo) through a small `WKWebView` view, PNG through `UIImage`. |
 | Push | APNs directly, no Firebase. API: `apps/api/src/apns.ts` next to `fcm.ts` (ES256 JWT from a `.p8`, HTTP/2 to `api.push.apple.com` / sandbox), selected per device by `platform`. Contract: `platform: [android, ios]`. Tapping a notification opens Anwesend at the newest open day, like Android. |
+| Version | Every request sends `X-Client: ios/<version>` (`ApiClient.swift`). Resource codes and names come from the bundled `packets/getu/manifest.json`, not from the API. A 426 `client_outdated` shows an update banner above the current screen; unsaved input stays. |
 | Distribution | Test app «GeTu Test» (`<bundle id>.staging`) against the test server through TestFlight (internal group), uploaded by the release tooling outside this repository. No App Store listing, no production build in this work. |
-| Tests | XCTest: every Android logic module (`apps/android/.../logic/*.kt`) ported to `apps/ios/GeTu/Logic/*.swift` with **the same test cases** (`GeTuTests/Logic/*Tests.swift`). Screen renders with `swift-snapshot-testing` (render-only; PNGs written only by `ios:screens`) for the screens Android's Roborazzi tests cover (`apps/android/app/src/test/java/ch/getu/app/screens/`). One XCUITest smoke against the dev stack: login `lea@getu.test` → Start → Trainingsplan → logout. |
-| Parity rule | After this build, every user-facing change lands in web, Android **and** iOS; logic tests are mirrored in all clients. |
+| Tests | XCTest: every daily-task Android logic module (`apps/android/.../logic/*.kt`) ported to `apps/ios/GeTu/Logic/*.swift` with **the same test cases** (`GeTuTests/Logic/*Tests.swift`). Screen renders with `swift-snapshot-testing` (render-only; PNGs written only by `ios:screens`) for the screens Android's Roborazzi tests cover (`apps/android/app/src/test/java/ch/getu/app/screens/`). One XCUITest smoke against the dev stack: login `lea@getu.test` → Start → Trainingsplan → logout. |
+| Parity rule | After this build, every user-facing change of a daily task lands in web, Android **and** iOS; admin changes land in web only. Logic tests are mirrored in all clients. |
 | Commits | New scope `ios` (`.githooks/commit-msg`). One commit per scope as before. |
 
 ## Environments
@@ -34,11 +35,11 @@ apps/ios/
   project.yml                 XcodeGen: targets GeTu, GeTuTests, GeTuUITests; configs Debug, Staging
   GeTu/
     App/                      GeTuApp, AppModel (session, me, club, features), AppDelegate (APNs)
-    Api/                      openapi-generator-config.yaml, symlink openapi.yaml → ../../../api/openapi.yaml, Client.swift
+    Api/                      openapi-generator-config.yaml, symlink openapi.yaml → ../../../../api/v2/openapi.yaml, ApiClient.swift, Values.swift
     Design/Tokens.swift       values ported from tokens.css
     Logic/                    ports of apps/android/.../logic/*.kt
-    Screens/                  one file per Android screen (Login, ClubSelect, Start, Plan, Leitung, Meine, Anwesend, Elemente, Element, Uebungen, Uebung, Print, Feedback, Notifications, Admin*, Pay, NdsImport, Invite, EmailStep)
-    Resources/                Assets (AppIcon from brand/, brand symbol), Localizable not needed (German only, strings inline like Android)
+    Screens/                  one file per daily-task screen (Login, ClubSelect, Start, Plan, Leitung, Meine, Anwesend, Elemente, Element, Uebungen, Uebung, Print, Feedback, Notifications, EmailStep, Forgot)
+    Resources/                Assets (AppIcon from brand/, brand symbol), packets/getu/manifest.json (bundled, see project.yml), strings inline in German like Android
   GeTuTests/                  Logic/*Tests.swift, Screens/*SnapshotTests.swift, TokensTests.swift
   GeTuUITests/SmokeTests.swift
 ```
