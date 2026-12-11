@@ -120,11 +120,17 @@ describe("rate limit", () => {
   it("allows 10 per person per hour, the 11th is 429 with retryAfter", async () => {
     await addLogin(s.db, { name: "Viel", username: "viel" });
     const r = await as(s.app, "viel");
-    for (let i = 0; i < 10; i++) expect((await r("POST", "/feedback", ok)).statusCode).toBe(201);
-    const x = await r("POST", "/feedback", ok);
-    expect(x.statusCode).toBe(429);
-    expect(x.json()).toMatchObject({ code: "rate_limited" });
-    expect(Number(x.headers["retry-after"])).toBeGreaterThan(3500);
+    const was = s.cfg.appEnv;
+    s.cfg.appEnv = "prod"; // the limit is 100 outside prod
+    try {
+      for (let i = 0; i < 10; i++) expect((await r("POST", "/feedback", ok)).statusCode).toBe(201);
+      const x = await r("POST", "/feedback", ok);
+      expect(x.statusCode).toBe(429);
+      expect(x.json()).toMatchObject({ code: "rate_limited" });
+      expect(Number(x.headers["retry-after"])).toBeGreaterThan(3500);
+    } finally {
+      s.cfg.appEnv = was;
+    }
   });
 });
 

@@ -49,7 +49,7 @@ export function feedbackRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     }
     const now = Date.now();
     const h = (hits.get(u.id) ?? []).filter((t) => t > now - 3_600_000);
-    if (h.length >= 10) throw new HttpError(429, "rate_limited", undefined, { retryAfter: Math.ceil((h[0] + 3_600_000 - now) / 1000) });
+    if (h.length >= (cfg.appEnv === "prod" ? 10 : 100)) throw new HttpError(429, "rate_limited", undefined, { retryAfter: Math.ceil((h[0] + 3_600_000 - now) / 1000) });
     hits.set(u.id, [...h, now]);
 
     const id = (await db.query(

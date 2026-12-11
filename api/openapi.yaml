@@ -920,7 +920,7 @@ paths:
       description: |
         Any logged-in user. Stored first, then queued by mail to setting `webmasterEmail` (store only when it is empty), with `Reply-To` the sender's verified e-mail if any.
         `page.path` must be a relative app path: it starts with `/`, not `//`, has no scheme and at most 500 characters, otherwise 400 `validation`.
-        At most 10 per person per hour (429 `rate_limited`).
+        At most 10 per person per hour in production (`APP_ENV=prod`), 100 elsewhere (429 `rate_limited`).
         Optional `screenshot`: JPEG or PNG as base64, at most 1 MiB decoded, the bytes must match `type` (400 `validation` otherwise). Stored with the feedback; the mail only says «mit Bildschirmfoto».
       requestBody:
         required: true

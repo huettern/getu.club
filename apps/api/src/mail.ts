@@ -28,7 +28,7 @@ export const mailReady = () => !!transport;
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 export const ACCOUNT_FOOTER = "Gesendet von GeTu.club";
 /** Brand header image above the content, footer line below it. */
-export const wrapHtml = (publicUrl: string, body: string, footer = ACCOUNT_FOOTER) => `<img src="${publicUrl}/email-header.png" width="600" height="120" alt="GeTu.club">${body}<p>${esc(footer)}</p>`;
+export const wrapHtml = (publicUrl: string, body: string, footer = ACCOUNT_FOOTER) => `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"><img src="${publicUrl}/email-header.png" width="600" height="120" alt="GeTu.club">${body}<p>${esc(footer)}</p></div>`;
 /** The one mail shape of the app: greeting, intro, one button-link, outro (plain text and minimal HTML with the same words). */
 export const linkMail = (m: { kind: string; to: string; subject: string; name: string; publicUrl: string; intro: string; button: string; link: string; outro: string }): Mail => {
   const first = m.name.split(" ")[0];
