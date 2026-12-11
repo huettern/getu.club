@@ -15,10 +15,11 @@ Date: 2026-12-06 · Source: getu migrations `001`–`037` · Classes: `meta`, `s
 | login_attempt.login | tried login string (may be any text) | meta | keep 1 day, as today |
 | club.slug, name, status, features, packets, created_at | club identity | meta | keep; `name` stays plaintext (needed for login and club list) — say so in the processing agreement |
 | club.logo, logo_type | club logo | meta | keep (public-facing) |
-| platform_setting.* | login rules, backup state, privacy URL | meta | keep |
+| platform_setting.* | login rules, backup state, privacy URL; `minAndroidVersion`, `minIosVersion` (lowest app version the server answers, ADR 0002 decision 5) | meta | keep; the two version keys are new |
 | platform_audit.text, actor | platform actions | meta | keep; must not contain member names (ADR 0012) |
 | feedback_api_key.* | script keys | meta | keep |
 | app_environment, schema_migration | technical | — | keep |
+| *(new)* request_count_day (`038`) | `day`, `prefix` (`/api/v1`, `/api/v2`), `route` (matched pattern such as `GET /plan`, never a concrete path), `client` (`<platform>/<version>` from `X-Client`, or `unknown`), `count`; no person, club, session or address, so no row-level security (ADR 0014 decision 3) | meta | new; operation and capacity planning and the v1 retirement decision |
 | *(new)* privacy_acceptance | version, time, channel per account | meta | new |
 | *(new)* account_key, account_unlock | public keys, wrapped secrets | keys | new |
 
@@ -28,12 +29,12 @@ Date: 2026-12-06 · Source: getu migrations `001`–`037` · Classes: `meta`, `s
 |---|---|---|---|
 | person.name | full name **(M)** for participants | personal | seal |
 | person.roles | roles | meta | keep (needed for authorisation) |
-| person.section | Tu/Ti (gender section) **(M)** | personal | keep only while v1 is served, then drop before phase 4 seals `person.name` (ADR 0001 decision 7) |
+| person.section | Tu/Ti (gender section) **(M)** | personal | keep only while v1 is served (v2 responses omit it), then drop before phase 4 seals `person.name` (ADR 0001 decision 7) |
 | person.account_id | link to login | meta | keep |
 | participation (person_id, group_id), person.participant_archived | group membership by member id; archive flag | structure | keep; plaintext after phase 4 (ADR 0001 decision 4), listed in the threat model §7. The role `gymnast` is stored as `participant` |
 | person.js_number | J+S person number **(M)** | js | seal + blind index |
 | person.coach_function | Leiter/Hilfsleiter | js | seal (pay-relevant) |
-| training.name, group.name, group.level, facility.name, calendar_entry.label | club words | club_words | seal |
+| training.name, group.name, group.level, facility.name (v2 `Facility.name`; `groupIds` is structure), calendar_entry.label | club words | club_words | seal |
 | training.color, pos, archived, packet | display, packet of the training | structure | keep |
 | training_time, session, group_session (times, dates, weekdays, status, edited, resources) | schedule | structure | keep |
 | facility.resources | apparatus counts | structure | keep |

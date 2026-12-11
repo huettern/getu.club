@@ -18,6 +18,7 @@ Stand [Datum]
 | Zustimmung zur Datenschutzvereinbarung (Version, Zeitpunkt) | Nachweis | rechtliche Pflicht, Vertrag | bis 3 Jahre nach Kontoschliessung |
 | Sitzungen, Anmeldezeitpunkte, Fehlversuche | Sicherheit | berechtigtes Interesse | Sitzungen bis Ablauf, Fehlversuche 1 Tag |
 | Server-Protokolle mit IP-Adresse | Sicherheit, Fehlersuche | berechtigtes Interesse | 14 Tage |
+| Anzahl Anfragen pro Tag, Route und App-Version (ohne Person, Verein oder IP-Adresse) | Betrieb, Kapazitätsplanung, Ablösung alter App-Versionen | berechtigtes Interesse | unbefristet, da nicht personenbezogen |
 | Push-Token und Geräteart | Mitteilungen aufs Handy | Vertrag | bis Abmeldung des Geräts |
 | E-Mails (Einladung, Passwort, Bestätigung) | Kontoverwaltung | Vertrag | Inhalt 7 Tage, Versandstatus 90 Tage |
 | Rückmeldungen und freiwillige Bildschirmfotos | Fehlerbehebung | Einwilligung | bis erledigt, höchstens 12 Monate |
