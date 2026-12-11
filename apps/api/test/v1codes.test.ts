@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fromV1, mapKeys, toV1, v1Disciplines } from "../src/v1codes.js";
+import { fromV1, mapKeys, toV1, v1Disciplines } from "../src/codes.js";
 
 describe("v1 code lookup", () => {
   it("goes both ways between the stored codes and v1's frozen spelling", () => {

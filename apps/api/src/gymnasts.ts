@@ -4,16 +4,30 @@ import { auth, isJs } from "./auth.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { jsTaken } from "./people.js";
-import { rolesToV1 } from "./v1codes.js";
+import { isV2Api } from "./edge.js";
+import { isV2, rolesToV1 } from "./codes.js";
 
 const uuid = { type: "string", format: "uuid" };
 const name = { type: "string", minLength: 1 };
 const SQL = `SELECT p.id, p.name, p.roles, x.group_id AS "groupId", p.participant_archived AS archived, p.js_number AS "jsNumber", a.password_hash IS NOT NULL AS "hasLogin" FROM person p LEFT JOIN participation x ON x.person_id = p.id LEFT JOIN account a ON a.id = p.account_id`;
 const G = ` WHERE 'participant' = ANY(p.roles)`;
-const wire = <T extends { roles: string[] }>(r: T) => ({ ...r, roles: rolesToV1(r.roles) });
+const wire = <T extends { roles: string[]; groupId: string | null }>(r: T) => {
+  const w = { ...r, roles: rolesToV1(r.roles) };
+  if (!isV2()) return w;
+  const { groupId, ...rest } = w; // v2 lists the groups; a participant has at most one while v1 is served
+  return { ...rest, groupIds: groupId ? [groupId] : [] };
+};
 const sort = (rows: { name: string }[]) => rows.sort((a, b) => a.name.localeCompare(b.name, "de"));
 
 export function gymnastRoutes(api: FastifyInstance, db: Db) {
+  const v2 = isV2Api(api);
+  const base = v2 ? "/participants" : "/gymnasts";
+  const one = { type: "array", maxItems: 1, items: uuid }; // API rule: one group per participant while v1 is served (ADR 0014 decision 3)
+  /** The body with `groupId`, whichever version sent it; an absent `groupIds` stays absent. */
+  const single = <T extends object>(b: T) => {
+    const { groupIds, ...rest } = b as T & { groupIds?: string[] };
+    return (v2 && groupIds !== undefined ? { ...rest, groupId: groupIds[0] ?? null } : b) as T & { groupId?: string | null };
+  };
   const coach = { preValidation: auth(db, "coach") };
   const head = { preValidation: auth(db, "head_coach") };
   const gymnast = async (q: Q, id: string) => {
@@ -27,14 +41,14 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
     return g.name as string;
   };
 
-  api.get("/gymnasts", { ...coach, schema: { querystring: { type: "object", properties: { groupId: uuid, archived: { type: "string", enum: ["true", "false"] } } } } }, async (req) => {
+  api.get(base, { ...coach, schema: { querystring: { type: "object", properties: { groupId: uuid, archived: { type: "string", enum: ["true", "false"] } } } } }, async (req) => {
     const q = req.query as { groupId?: string; archived?: string };
     const rows = sort((await db.query(`${SQL}${G} AND ($1::uuid IS NULL OR x.group_id = $1) AND ($2 OR NOT p.participant_archived)`, [q.groupId ?? null, q.archived === "true"])).rows.map(wire));
     return isJs(req.user!) ? rows : rows.map((r) => ({ ...r, jsNumber: null })); // the number is for J+S-Coaches
   });
 
-  api.post("/gymnasts", { ...head, schema: { body: { type: "object", additionalProperties: false, required: ["groupId"], properties: { name, personId: uuid, groupId: uuid } } } }, async (req, reply) => {
-    const b = req.body as { name?: string; personId?: string; groupId: string };
+  api.post(base, { ...head, schema: { body: { type: "object", additionalProperties: false, ...(v2 ? { required: ["groupIds"], properties: { name, personId: uuid, groupIds: { ...one, minItems: 1 } } } : { required: ["groupId"], properties: { name, personId: uuid, groupId: uuid } }) } } }, async (req, reply) => {
+    const b = single(req.body as { name?: string; personId?: string }) as { name?: string; personId?: string; groupId: string };
     if ((b.name === undefined) === (b.personId === undefined)) throw new HttpError(400, "validation");
     const g = await tx(db, async (c) => {
       const group = await activeGroup(c, b.groupId);
@@ -59,9 +73,9 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
     return g;
   });
 
-  api.patch("/gymnasts/:id", { ...head, schema: { body: { type: "object", additionalProperties: false, required: ["groupId"], properties: { name, groupId: { type: ["string", "null"], format: "uuid" }, archived: { type: "boolean" }, jsNumber: { type: ["string", "null"], pattern: "^\\d{4,10}$" } } } } }, async (req) => {
+  api.patch(`${base}/:id`, { ...head, schema: { body: { type: "object", additionalProperties: false, ...(v2 ? {} : { required: ["groupId"] }), properties: { name, ...(v2 ? { groupIds: one } : { groupId: { type: ["string", "null"], format: "uuid" } }), archived: { type: "boolean" }, jsNumber: { type: ["string", "null"], pattern: "^\\d{4,10}$" } } } } }, async (req) => {
     const id = (req.params as any).id;
-    const b = req.body as { name?: string; groupId?: string | null; archived?: boolean; jsNumber?: string | null };
+    const b = single(req.body as { name?: string; archived?: boolean; jsNumber?: string | null }) as { name?: string; groupId?: string | null; archived?: boolean; jsNumber?: string | null };
     if (b.jsNumber !== undefined && !isJs(req.user!)) throw new HttpError(403, "forbidden");
     return tx(db, async (c) => {
       const cur = (await c.query("SELECT name, roles, (SELECT group_id FROM participation WHERE person_id = person.id) AS \"groupId\", participant_archived AS archived, js_number AS \"jsNumber\" FROM person WHERE id = $1 AND 'participant' = ANY(roles) FOR UPDATE OF person", [id])).rows[0];

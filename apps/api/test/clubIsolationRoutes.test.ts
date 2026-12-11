@@ -88,10 +88,10 @@ const BODY: Record<string, (i: Record<string, string | number>) => unknown> = {
   "PUT /attendance/{date}": (i) => ({ kind: "Training", durationMin: null, drivers: [], groups: [{ groupId: i.group, added: [i.gymnast], removed: [], leaders: [i.person] }] }),
 };
 
-const calls = (() => {
+const callsOf = (file: string) => {
   const out: { method: string; path: string }[] = [];
   let path = "";
-  for (const line of readFileSync(new URL("../../../api/openapi.yaml", import.meta.url), "utf8").split("\n")) {
+  for (const line of readFileSync(new URL(file, import.meta.url), "utf8").split("\n")) {
     if (/^components:/.test(line)) break;
     const p = line.match(/^ {2}(\/\S*):$/);
     if (p) path = p[1];
@@ -99,7 +99,30 @@ const calls = (() => {
     if (m && path) out.push({ method: m[1].toUpperCase(), path });
   }
   return out;
-})();
+};
+const VERSIONS = [["v1", "../../../api/openapi.yaml"], ["v2", "../../../api/v2/openapi.yaml"]] as const;
+
+/** v2 spelling of the routes and bodies above; the v1 tables stay as they are. */
+const V2_RESOURCE: Record<string, string> = { participants: "gymnast", facilities: "hall" };
+const V2_PACKET: Record<string, string> = { groups: "group", elements: "element", "element-hints": "hint", "element-lists": "list" };
+const V2_BODY: Record<string, (i: Record<string, string | number>) => unknown> = {
+  "PATCH /participants/{id}": () => ({ name: `${MARK} hacked`, groupIds: [] }),
+  "POST /participants": (i) => ({ personId: i.spare ?? i.person, groupIds: [i.group] }), // the v1 control already made A's coach a participant, so A has a spare person
+  "PATCH /facilities/{id}": () => ({ name: `${MARK} hacked` }),
+  "POST /trainings/{id}/times": (i) => ({ weekday: 3, startTime: "18:00", endTime: "19:00", facilityId: i.hall }),
+  "PATCH /groups/{id}": () => ({ name: `${MARK} hacked` }),
+  "PATCH /calendar/{id}": () => ({ label: `${MARK} hacked` }),
+  "POST /sessions": (i) => ({ trainingId: i.training, date: "2026-12-02", startTime: "18:00", endTime: "19:00", facilityId: i.hall }),
+  "POST /packets/getu/element-lists": (i) => ({ kind: "list", name: "x", apparatus: "BO", category: null, items: [{ elementId: i.element, note: null }], people: [i.person], groups: [i.group] }),
+  "PUT /packets/getu/element-lists/{id}": () => ({ kind: "list", name: `${MARK} hacked`, apparatus: "BO", category: null, items: [], people: [], groups: [], updatedAt: "2026-11-13T10:00:00Z" }),
+  "POST /packets/getu/element-lists/{id}/items": (i) => ({ elementIds: [i.element] }),
+  "POST /packets/getu/elements/{id}/hints": () => ({ body: `${MARK} hacked` }),
+  "PATCH /packets/getu/element-hints/{id}": () => ({ body: `${MARK} hacked` }),
+  "POST /js/courses": (i) => ({ name: "x2", from: "2027-08-01", to: "2028-07-31", groupIds: [i.group] }),
+  "PUT /packets/getu/groups/{id}": () => ({ rotation: ["SP"], perSession: 1 }),
+};
+/** A v1 route key as v2 names it, for the tables above that are keyed in v1 spelling. */
+const v2Key = (k: string) => k.replace(" /gymnasts", " /participants").replace(" /halls", " /facilities").replace(" /element", " /packets/getu/element");
 
 beforeAll(async () => {
   s = await setup();
@@ -157,6 +180,7 @@ beforeAll(async () => {
   aIds.group = await one(`INSERT INTO training_group (name, level, coaches_needed, training_id, pos) VALUES ('A Gruppe', 'x', 1, '${aIds.training}', 0) RETURNING id`);
   aIds.gymnast = await one(`INSERT INTO person (name, roles, section) VALUES ('A Gym', '{participant}', 'Tu') RETURNING id`);
   await s.db.query("INSERT INTO participation (club_id, person_id, group_id) SELECT club_id, id, $2 FROM person WHERE id = $1", [aIds.gymnast, aIds.group]);
+  aIds.spare = await one(`INSERT INTO person (name, roles, section) VALUES ('A Spare', '{coach}', 'Tu') RETURNING id`);
   aIds.element = 9002;
   await s.db.query("INSERT INTO packet_getu_element (id, title, apparatus) VALUES (9002, 'A Element', 'BO')");
   await s.db.query("INSERT INTO login_session (token_hash, expires_at, account_id, club_id) VALUES ('bmark', now() + interval '1 day', $1, $2)", [acc, B]);
@@ -172,13 +196,16 @@ async function snapshot() {
   return out;
 }
 
-describe("club isolation over every route of the contract", () => {
+describe.each(VERSIONS)("club isolation over every route of the %s contract", (v, file) => {
+  const calls = callsOf(file);
+  const exempt = (k: string) => EXEMPT[k];
+  const bodyOf = (k: string) => (v === "v2" ? V2_BODY[k] ?? BODY[Object.keys(BODY).find((x) => v2Key(x) === k) ?? ""] : BODY[k]);
   it("club B has at least one row in every club table (a new table must be added to the fixture)", async () => {
     for (const [t, rows] of Object.entries(await snapshot())) expect(rows.length, t).toBeGreaterThan(0);
   });
 
   it("every route is exempt (with a reason) or aimed at B", async () => {
-    const lea = await as(s.app, "lea");
+    const lea = await as(s.app, "lea", v);
     const before = await snapshot();
     const everyB = [...Object.values(ids).map(String).filter((v) => v.length > 10), MARK, B];
     expect(calls.length).toBeGreaterThan(80);
@@ -187,18 +214,19 @@ describe("club isolation over every route of the contract", () => {
 
     for (const { method, path } of calls) {
       const key = `${method} ${path}`;
-      if (EXEMPT[key]) continue;
+      if (exempt(key)) continue;
       let withB = false;
       const url = path.replace(/\{(\w+)\}/g, (_m, name: string) => {
         if (PARAM[name] && !(name === "sha256")) return PARAM[name]();
         if (name === "sha256") { withB = true; return String(ids.sha); }
-        const r = RESOURCE[path.split("/")[1]];
+        const seg = path.split("/");
+        const r = v === "v2" ? (seg[1] === "packets" ? V2_PACKET[seg[3]] : V2_RESOURCE[seg[1]]) ?? RESOURCE[seg[1]] : RESOURCE[seg[1]];
         if (!r) throw new Error(`no B id for ${key}: add its resource to RESOURCE`);
         withB = true;
         return String(ids[r]);
       });
       const query = /^GET \/(pay|me\/einsaetze)/.test(key) && key !== "GET /pay/rates" ? "?from=2026-11-01&to=2026-11-13" : ["GET /plan", "GET /attendance/calendar"].includes(key) ? "?from=2026-11-13&to=2026-11-13" : key.includes("/calendar/affected") ? "" : /^GET \/attendance\/export/.test(key) ? "?format=nds&from=2026-11-13&to=2026-11-13" : key.startsWith("GET /attendance/export") ? "?format=nds&from=2026-11-13&to=2026-11-13" : /^(GET \/attendance|GET \/coach-slots)$/.test(key) ? (path === "/attendance" ? "?date=2026-11-13" : "?state=open") : "";
-      const body = BODY[key]?.(ids);
+      const body = bodyOf(key)?.(ids);
       const res = await lea(method as any, url + query, method === "GET" || method === "DELETE" ? undefined : (body ?? {}));
       const text = res.body;
       // nothing of B in any answer
@@ -206,9 +234,9 @@ describe("club isolation over every route of the contract", () => {
       if (withB) {
         aimed++;
         expect(res.statusCode, `${key} (${url}) -> ${text.slice(0, 200)}`).toBe(404);
-      } else if (BODY[key]) {
+      } else if (bodyOf(key)) {
         expect(res.statusCode, `${key} with B ids in the body -> ${text.slice(0, 200)}`).toBeGreaterThanOrEqual(400);
-        const control = await lea(method as any, url + query, BODY[key](aIds));
+        const control = await lea(method as any, url + query, bodyOf(key)!(aIds));
         expect(control.statusCode, `${key} control with A ids -> ${control.body.slice(0, 200)}`).toBeLessThan(300);
       }
     }

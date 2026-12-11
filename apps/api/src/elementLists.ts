@@ -3,7 +3,7 @@ import { audit } from "./audit.js";
 import { auth } from "./auth.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
-import { fromV1, rowToV1, toV1 } from "./v1codes.js";
+import { fromV1, rowToV1, toV1 } from "./codes.js";
 
 // Hints on elements, search abbreviations, Uebungen and Listen. Positions of list items start at 1.
 

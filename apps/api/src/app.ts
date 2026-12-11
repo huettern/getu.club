@@ -1,9 +1,12 @@
 import cookie from "@fastify/cookie";
-import Fastify from "fastify";
+import Fastify, { type FastifyInstance } from "fastify";
 import { attendanceRoutes } from "./attendance.js";
 import { reminderRoutes } from "./reminders.js";
 import { authRoutes } from "./auth.js";
 import { boardRoutes } from "./board.js";
+import { clientHook } from "./clients.js";
+import { isV2Api, v2Edge } from "./edge.js";
+import { getuGroupRoutes } from "./getuGroups.js";
 import { requestScope, scoped, type Db } from "./db.js";
 import { feedbackRoutes } from "./feedback.js";
 import { elementListRoutes } from "./elementLists.js";
@@ -27,7 +30,7 @@ export type Config = {
   mailEnabled: boolean; smtpHost: string; smtpPort: number; smtpUser: string; smtpPassword: string; mailFrom: string;
 };
 
-const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen" };
+const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated" };
 
 export function buildApp(db: Db, cfg: Config) {
   const app = Fastify({
@@ -38,7 +41,8 @@ export function buildApp(db: Db, cfg: Config) {
   });
   app.register(cookie);
   // one scope per request; the auth hook sets the club in it, and the routes' db runs every query in that club
-  app.addHook("onRequest", (_req, _reply, done) => requestScope.run({}, done));
+  app.addHook("onRequest", (req, _reply, done) => requestScope.run({ v2: req.url.startsWith("/api/v2/") }, done));
+  clientHook(app, db); // the plain pool: the request counts have no club
   db = scoped(db);
 
   app.setErrorHandler((err: any, req, reply) => {
@@ -58,29 +62,34 @@ export function buildApp(db: Db, cfg: Config) {
     reply.status(404).type("application/problem+json").send({ type: "about:blank", title: "Not found", status: 404, code: "not_found" });
   });
 
-  app.register(
-    async (api) => {
-      guardFeatures(api); // first: it sees every route registered below
-      api.get("/healthz", async () => ({ status: "ok", env: cfg.appEnv, version: cfg.version }));
-      authRoutes(api, db, cfg);
-      systemRoutes(api, db, cfg);
-      platformRoutes(api, db, cfg);
-      scheduleRoutes(api, db);
-      rulesRoutes(api, db);
-      planRoutes(api, db, cfg);
-      boardRoutes(api, db);
-      gymnastRoutes(api, db);
-      attendanceRoutes(api, db);
-      ndsRoutes(api, db);
-      jsRoutes(api, db);
-      seasonRoutes(api, db);
-      payRoutes(api, db);
-      reminderRoutes(api, db);
-      feedbackRoutes(api, db, cfg);
-      elementRoutes(api, db);
-      elementListRoutes(api, db);
-    },
-    { prefix: "/api/v1" },
-  );
+  for (const prefix of ["/api/v1", "/api/v2"]) {
+    app.register(
+      async (api) => {
+        guardFeatures(api, prefix); // first: it sees every route registered below
+        if (isV2Api(api)) v2Edge(api);
+        api.get("/healthz", async () => ({ status: "ok", env: cfg.appEnv, version: cfg.version }));
+        authRoutes(api, db, cfg);
+        systemRoutes(api, db, cfg);
+        platformRoutes(api, db, cfg);
+        scheduleRoutes(api, db);
+        rulesRoutes(api, db);
+        planRoutes(api, db, cfg);
+        boardRoutes(api, db);
+        gymnastRoutes(api, db);
+        attendanceRoutes(api, db);
+        ndsRoutes(api, db);
+        jsRoutes(api, db);
+        seasonRoutes(api, db);
+        payRoutes(api, db);
+        reminderRoutes(api, db);
+        feedbackRoutes(api, db, cfg);
+        const packet = (p: FastifyInstance) => { elementRoutes(p, db); elementListRoutes(p, db); };
+        if (isV2Api(api)) {
+          api.register(async (p) => { packet(p); getuGroupRoutes(p, db); }, { prefix: "/packets/getu" });
+        } else packet(api);
+      },
+      { prefix },
+    );
+  }
   return app;
 }

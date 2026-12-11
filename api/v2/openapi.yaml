@@ -42,8 +42,10 @@ info:
     day, prefix (`/api/v1`, `/api/v2`), matched route with method (`GET /plan`,
     never a path with ids) and client (`<platform>/<version>` or `unknown`) in
     `request_count_day`; nothing else about the request or the person is kept.
-    When the version is below the platform minimum (`minAndroidVersion`,
-    `minIosVersion` in `/platform/settings`), every operation answers 426
+    Requests without a session are counted as `unknown`; the client is stored as
+    platform and numeric version only. When an android or ios build is below the
+    platform minimum (`minAndroidVersion`, `minIosVersion` in
+    `/platform/settings`), every operation except `/healthz` answers 426
     `client_outdated` and the app shows its update notice.
 
 
@@ -1898,8 +1900,9 @@ paths:
         - rules
       summary: Create a facility
       description: >-
-        Role head_coach or club_admin. `resources` defaults to one of every
-        resource. A duplicate name gives `validation`.
+        Role head_coach or club_admin. `resources` defaults to the packet's
+        default count per resource (one each, none for SSB). A duplicate name
+        gives `validation`.
       requestBody:
         required: true
         content:
@@ -6086,9 +6089,9 @@ components:
             $ref: '#/components/schemas/Problem'
     ClientOutdated:
       description: >-
-        The build in `X-Client` is below the platform minimum
-        (`client_outdated`); the app shows its update notice and opens its store
-        page.
+        Every operation except `/healthz`: the android or ios build in
+        `X-Client` is below the platform minimum (`client_outdated`); the app
+        shows its update notice and opens its store page.
       content:
         application/problem+json:
           schema:
@@ -6923,8 +6926,6 @@ components:
         - notifyAttendance
         - notifyHour
         - notifyEvery
-        - notifyOpenSlots
-        - notifyOpenHour
       properties:
         notifyOpenSlots:
           type: boolean

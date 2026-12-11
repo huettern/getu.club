@@ -4,7 +4,7 @@ import { audit } from "./audit.js";
 import { auth } from "./auth.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
-import { fromV1, rowToV1 } from "./v1codes.js";
+import { fromV1, rowToV1 } from "./codes.js";
 
 // STV element catalogue import: pure diff + validation, and the only SQL parts (loadElements, applyElements).
 

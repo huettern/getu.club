@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { checkPictograms, diffElements, type ElementsFile, type El, type StoredEl } from "../src/elements.js";
-import { addLogin, as, haveCatalogue, login as loginAs, setup } from "./helpers.js";
+import { addLogin, as, catalogueV1, haveCatalogue, login as loginAs, setup } from "./helpers.js";
 
 const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
 const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(`pic${n}`)]);
@@ -44,7 +44,7 @@ describe.skipIf(!haveCatalogue)("diffElements with the real catalogue", () => {
 
   it.each([
     ["title", (e: StoredEl) => (e.title += "x")],
-    ["apparatus", (e: StoredEl) => (e.apparatus = e.apparatus === "Re" ? "Ba" : "Re")],
+    ["apparatus", (e: StoredEl) => (e.apparatus = e.apparatus === "RE" ? "BA" : "RE")],
     ["difficulty", (e: StoredEl) => (e.difficulty = "SW9")],
     ["levels", (e: StoredEl) => (e.levels = [...e.levels, "B"])],
     ["groups", (e: StoredEl) => (e.groups = [...e.groups, "Neu"])],
@@ -308,7 +308,7 @@ describe.skipIf(!haveCatalogue)("read API", () => {
     expect((await get("/elements?apparatus=Bo")).headers.etag).not.toBe(etag);
     expect((await get("/elements?apparatus=Bo", etag)).statusCode).toBe(200);
     await s.db.query("DELETE FROM packet_getu_element_import");
-    const file = JSON.parse(readFileSync(new URL("../../../seed/stv-elements/elements.json", import.meta.url), "utf8")) as ElementsFile;
+    const file = catalogueV1();
     file.elements[0].title += " neu";
     const p = (await lea("POST", "/elements/import/preview", file)).json();
     expect((await lea("POST", `/elements/import?token=${p.token}`, file)).statusCode).toBe(200);

@@ -5,6 +5,7 @@ import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { buildAwk, buildSheet, formatAwk, formatSheet } from "./nds.js";
 import { jsTaken } from "./people.js";
+import { rolesToV1 } from "./codes.js";
 
 // J+S courses: a course bundles groups for a period; its people, numbers and NDS export are the club's attendance restricted to those groups.
 
@@ -23,7 +24,7 @@ const loadCourse = async (q: Q, id: string): Promise<Course> => {
   return c;
 };
 
-type Member = { personId: string; name: string; inCourseAs: "gymnast" | "leiter" | "hilfsleiter"; groups: { id: string; name: string }[]; jsNumber: string | null };
+type Member = { personId: string; name: string; inCourseAs: string; groups: { id: string; name: string }[]; jsNumber: string | null };
 
 /** Who turns in or leads the course's groups in the period: the groups' active gymnasts and everyone recorded there, the groups' regular coaches and everyone recorded as Leitung there. A person who is both is a leader. */
 export async function courseMembers(q: Q, c: Pick<Course, "groupIds">, from: string, to: string): Promise<Member[]> {
@@ -39,7 +40,7 @@ export async function courseMembers(q: Q, c: Pick<Course, "groupIds">, from: str
   )).rows as { id: string; name: string; js: string | null; fn: "leiter" | "hilfsleiter"; gid: string; gname: string; lead: boolean }[];
   const by = new Map<string, Member & { lead: boolean }>();
   for (const r of rows) {
-    const m = by.get(r.id) ?? { personId: r.id, name: r.name, inCourseAs: "gymnast" as const, groups: [], jsNumber: r.js, lead: false };
+    const m = by.get(r.id) ?? { personId: r.id, name: r.name, inCourseAs: rolesToV1(["participant"])[0], groups: [], jsNumber: r.js, lead: false };
     by.set(r.id, m);
     if (r.lead && !m.lead) { m.lead = true; m.inCourseAs = r.fn; m.groups = []; } // a leader is listed with the groups they lead
     if (r.lead === m.lead && !m.groups.some((x) => x.id === r.gid)) m.groups.push({ id: r.gid, name: r.gname });

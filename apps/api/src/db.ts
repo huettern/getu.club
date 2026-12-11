@@ -9,8 +9,8 @@ export type Q = pg.Pool | pg.PoolClient;
 
 const repoRoot = new URL("../../../", import.meta.url); // Both src/ and dist/ sit in apps/api.
 
-/** What a request may see: its club (club tables) and, for the club list, its account's own person rows. Empty = nothing. */
-export type Scope = { clubId?: string; accountId?: string };
+/** What a request may see: its club (club tables) and, for the club list, its account's own person rows. Empty = nothing. `v2` marks a request to `/api/v2`, whose answers use the stored codes and role names. */
+export type Scope = { clubId?: string; accountId?: string; v2?: boolean };
 /** One mutable scope per request (created in app.ts); the auth hook fills in the club. */
 export const requestScope = new AsyncLocalStorage<Scope>();
 

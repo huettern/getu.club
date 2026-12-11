@@ -6,7 +6,7 @@ import { runBackup } from "./backup.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { hallResources } from "./schedule.js";
-import { toV1 } from "./v1codes.js";
+import { toV1 } from "./codes.js";
 import { computeDiff, type Existing, type Mode, type Op, type Rules } from "./plan.js";
 
 const T = (c: string) => `to_char(${c}, 'HH24:MI')`;

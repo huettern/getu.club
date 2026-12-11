@@ -1,15 +1,23 @@
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import pg from "pg";
 import { buildApp } from "../src/app.js";
 import { prepareDatabase } from "../src/db.js";
 import { seed } from "../src/seed.js";
+import { toV1 } from "../src/codes.js";
 
 /** The STV catalogue is not in the repository; tests that need its elements skip without it. */
 export const haveCatalogue = existsSync(new URL("../../../seed/stv-elements/elements.json", import.meta.url));
+
+/** The catalogue file with its codes in the frozen v1 spelling, as a v1 import takes it. */
+export const catalogueV1 = () => {
+  const f = JSON.parse(readFileSync(new URL("../../../seed/stv-elements/elements.json", import.meta.url), "utf8"));
+  for (const e of f.elements) e.apparatus = toV1(e.apparatus);
+  return f;
+};
 
 const URL_ = process.env.TEST_DATABASE_URL ?? "postgres://getu_test:getu_test@127.0.0.1:54329/getu_test";
 
@@ -115,10 +123,10 @@ export async function login(app: App, who: string, password = "getu-dev") {
 }
 
 /** Returns a request helper bound to one user's cookie. */
-export async function as(app: App, username: string) {
+export async function as(app: App, username: string, version: "v1" | "v2" = "v1", headers: Record<string, string> = {}) {
   const { cookie } = await login(app, username);
   return (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: unknown) =>
-    app.inject({ method, url: `/api/v1${url}`, cookies: cookie, payload: payload as any });
+    app.inject({ method, url: `/api/${version}${url}`, cookies: cookie, payload: payload as any, headers });
 }
 
 export const ymd = (offsetDays: number) => {

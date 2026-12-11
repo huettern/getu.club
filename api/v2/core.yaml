@@ -11,7 +11,7 @@ info:
 
     Version 2 (ADR 0014 decision 11). Its sources are split per module (`api/v2/core.yaml`, `auth.yaml`, `js.yaml`, `platform.yaml`, `packets/getu/openapi.yaml`) and joined into `api/v2/openapi.yaml` by `pnpm api:bundle`; edit the sources, never the bundle. The rules below hold for every operation and keep the contract inside what openapi-generator (Kotlin), swift-openapi-generator and openapi-typescript all generate.
 
-    **Client header.** Every request carries `X-Client: <platform>/<version>`: platform `web`, `android` or `ios`, version the build's dotted version (`0.1.212`). Clients set it once in their HTTP layer; it is not an operation parameter, so generated calls do not take it. A request without the header is served and counted as client `unknown`. The server counts requests per day, prefix (`/api/v1`, `/api/v2`), matched route with method (`GET /plan`, never a path with ids) and client (`<platform>/<version>` or `unknown`) in `request_count_day`; nothing else about the request or the person is kept. When the version is below the platform minimum (`minAndroidVersion`, `minIosVersion` in `/platform/settings`), every operation answers 426 `client_outdated` and the app shows its update notice.
+    **Client header.** Every request carries `X-Client: <platform>/<version>`: platform `web`, `android` or `ios`, version the build's dotted version (`0.1.212`). Clients set it once in their HTTP layer; it is not an operation parameter, so generated calls do not take it. A request without the header is served and counted as client `unknown`. The server counts requests per day, prefix (`/api/v1`, `/api/v2`), matched route with method (`GET /plan`, never a path with ids) and client (`<platform>/<version>` or `unknown`) in `request_count_day`; nothing else about the request or the person is kept. Requests without a session are counted as `unknown`; the client is stored as platform and numeric version only. When an android or ios build is below the platform minimum (`minAndroidVersion`, `minIosVersion` in `/platform/settings`), every operation except `/healthz` answers 426 `client_outdated` and the app shows its update notice.
 
     **Null.** A property that can be null is never listed in `required`. Responses always write it, as `null` when empty. In POST and PUT bodies an absent property means null. In PATCH bodies an absent property means unchanged and an explicit `null` clears it, unless the operation says it always replaces the property. Generated Kotlin and Swift clients leave a nil property out of the body; this rule makes that correct.
 
@@ -1055,7 +1055,7 @@ paths:
       operationId: createFacility
       tags: [rules]
       summary: Create a facility
-      description: Role head_coach or club_admin. `resources` defaults to one of every resource. A duplicate name gives `validation`.
+      description: Role head_coach or club_admin. `resources` defaults to the packet's default count per resource (one each, none for SSB). A duplicate name gives `validation`.
       requestBody:
         required: true
         content:
@@ -1891,7 +1891,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     ClientOutdated:
-      description: The build in `X-Client` is below the platform minimum (`client_outdated`); the app shows its update notice and opens its store page.
+      description: 'Every operation except `/healthz`: the android or ios build in `X-Client` is below the platform minimum (`client_outdated`); the app shows its update notice and opens its store page.'
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2179,7 +2179,7 @@ components:
     Preferences:
       type: object
       additionalProperties: false
-      required: [notifyAttendance, notifyHour, notifyEvery, notifyOpenSlots, notifyOpenHour]
+      required: [notifyAttendance, notifyHour, notifyEvery]
       properties:
         notifyOpenSlots: { type: boolean, description: 'On the day of a training with a group without a coach (an open slot the caller could take), once that day from `notifyOpenHour`.' }
         notifyOpenHour: { type: integer, minimum: 0, maximum: 23, description: 'Hour of the day, Europe/Zurich.' }

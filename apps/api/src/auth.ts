@@ -7,7 +7,7 @@ import { HttpError } from "./errors.js";
 import { hashPassword, newToken, sha256, verifyPassword } from "./password.js";
 import { accountName } from "./clubs.js";
 import { CLUB, invitePerson, LEADER_ROLES, removePerson, roleText, taken, updatePerson, when } from "./people.js";
-import { rolesFromV1, rolesToV1 } from "./v1codes.js";
+import { isV2, rolesFromV1, rolesToV1 } from "./codes.js";
 import { getSettings, type Settings } from "./settings.js";
 
 /** `id` is the person in the chosen club; while no club is chosen (`clubId` null) it is the account id and `roles` is empty. */
@@ -28,7 +28,7 @@ export const COOKIE = "getu_session";
 const CLUB_SQL = 'SELECT id, slug, name, logo IS NOT NULL AS "hasLogo", features, status FROM club WHERE id = $1';
 const me = async (q: Q, u: User) => ({
   id: u.id, name: u.name, username: u.username, email: u.email, emailVerified: u.emailVerified, usernameLoginUntil: (await getSettings(q)).usernameLoginUntil,
-  roles: rolesToV1(u.roles), section: u.section, platformAdmin: u.platformAdmin, club: u.clubId ? (await q.query(CLUB_SQL, [u.clubId])).rows[0] : null,
+  roles: rolesToV1(u.roles), ...(isV2() ? {} : { section: u.section }), platformAdmin: u.platformAdmin, club: u.clubId ? (await q.query(CLUB_SQL, [u.clubId])).rows[0] : null,
 });
 const ACCOUNT = 'a.id AS "accountId", a.username, a.email, a.email_verified_at IS NOT NULL AS "emailVerified", a.platform_admin AS "platformAdmin"';
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -280,7 +280,12 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     i.exp AS "inviteExpiresAt", a.last_login_at AS "lastLoginAt"
     FROM person p LEFT JOIN account a ON a.id = p.account_id LEFT JOIN (SELECT person_id, max(expires_at) AS exp FROM invite WHERE used_at IS NULL AND expires_at > now() AND purpose <> 'verify_email' GROUP BY person_id) i ON i.person_id = p.id WHERE ${where}`;
   // the J+S number is for J+S-Coaches only: null for everybody else; roles in their v1 spelling
-  const wire = (u: User) => <T extends { jsNumber: string | null; roles: string[] }>(r: T) => ({ ...r, roles: rolesToV1(r.roles), ...(isJs(u) ? {} : { jsNumber: null }) });
+  const wire = (u: User) => <T extends { jsNumber: string | null; roles: string[]; section: string; gymnastGroupId: string | null }>(r: T) => {
+    const w = { ...r, roles: rolesToV1(r.roles), ...(isJs(u) ? {} : { jsNumber: null }) };
+    if (!isV2()) return w;
+    const { section, gymnastGroupId, ...rest } = w; // v2 has no section and lists a participant's groups
+    return { ...rest, groupIds: gymnastGroupId ? [gymnastGroupId] : [] };
+  };
   const adminPerson = async (q: Q, id: string, u: User) => {
     const r = (await q.query(ADMIN_SQL("p.id = $1"), [id])).rows[0];
     if (!r) throw new HttpError(404, "not_found");

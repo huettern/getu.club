@@ -5,13 +5,14 @@ import { cleanEmail, COOKIE, platformAuth } from "./auth.js";
 import { accountClubs, accountInfo, accountName, addMember, COACH, createClub, MEMBER_ROLES } from "./clubs.js";
 import { tx, withAccount, withClub, withPlatform, type Q } from "./db.js";
 import type { Db } from "./db.js";
+import { isV2Api } from "./edge.js";
 import { HttpError } from "./errors.js";
 import { SELECT as FEEDBACK_SELECT } from "./feedback.js";
 import { checkFeatures, FEATURES, PACKET_OF, type Feature } from "./features.js";
 import { invitePerson, removePerson, updatePerson } from "./people.js";
 import { sha256 } from "./password.js";
 import { csv, imageBodies, LOGO_BODY_LIMIT, readLogo } from "./system.js";
-import { getSettings, LABELS, PLATFORM_KEYS, SETTING_PROPS, storePlatform, type Settings } from "./settings.js";
+import { CLIENT_MINIMUM_LABELS, CLIENT_MINIMUM_PROPS, getClientMinimums, getSettings, LABELS, PLATFORM_KEYS, SETTING_PROPS, storePlatform } from "./settings.js";
 
 const FEATURE_NAME: Record<Feature, string> = { trainingsplan: "Trainingsplan", attendance: "Anwesenheit", elements: "Elemente", lists: "Übungen und Listen" };
 const ROLES = ["coach", "head_coach", "club_admin"] as const;
@@ -256,21 +257,25 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     return reply.code(204).send();
   });
 
-  // platform settings
-  const pick = (s: Settings) => Object.fromEntries(PLATFORM_KEYS.map((k) => [k, s[k]]));
-  api.get("/platform/settings", pre, async () => pick(await getSettings(db)));
-  api.patch("/platform/settings", { ...pre, schema: { body: { type: "object", additionalProperties: false, properties: Object.fromEntries(PLATFORM_KEYS.map((k) => [k, SETTING_PROPS[k as keyof typeof SETTING_PROPS]])) } } }, async (req) => {
-    const b = req.body as Partial<Settings>;
+  // platform settings; version 2 adds the minimum client builds
+  const v2 = isV2Api(api);
+  const keys: string[] = v2 ? [...PLATFORM_KEYS, ...Object.keys(CLIENT_MINIMUM_PROPS)] : PLATFORM_KEYS;
+  const read = async (q: Q) => ({ ...(await getSettings(q)), ...(v2 ? await getClientMinimums(q) : {}) }) as Record<string, string | number | boolean | null>;
+  const pick = (s: Record<string, unknown>) => Object.fromEntries(keys.map((k) => [k, s[k]]));
+  api.get("/platform/settings", pre, async () => pick(await read(db)));
+  api.patch("/platform/settings", { ...pre, schema: { body: { type: "object", additionalProperties: false, properties: Object.fromEntries(keys.map((k) => [k, { ...SETTING_PROPS, ...CLIENT_MINIMUM_PROPS }[k as keyof typeof SETTING_PROPS]])) } } }, async (req) => {
+    const b = req.body as Record<string, string | number | boolean | null>;
     return tx(db, async (c) => {
-      const old = await getSettings(c);
-      const changed = Object.entries(b).filter(([k, v]) => v !== old[k as keyof Settings]) as [keyof Settings, string | number | boolean | null][];
+      const old = await read(c);
+      const changed = Object.entries(b).filter(([k, v]) => v !== old[k]);
       if (changed.length) {
         await storePlatform(c, changed);
         // texts can be long: name the field only
-        const part = ([k, v]: (typeof changed)[number]) => (typeof v === "string" ? LABELS[k] : `${LABELS[k]} ${old[k]} → ${v}`);
+        const label = (k: string) => ({ ...LABELS, ...CLIENT_MINIMUM_LABELS })[k as keyof typeof LABELS];
+        const part = ([k, v]: (typeof changed)[number]) => (typeof v === "string" ? label(k) : `${label(k)} ${old[k]} → ${v}`);
         await platformAudit(c, actor(req), "system", "settings.update", `Plattform-Einstellungen geändert: ${changed.map(part).join(", ")}`, null, { keys: changed.map(([k]) => k) });
       }
-      return pick(await getSettings(c));
+      return pick(await read(c));
     }, {});
   });
 

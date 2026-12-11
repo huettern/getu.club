@@ -73,3 +73,13 @@ export const getSettings = async (q: Q): Promise<Settings> => {
   )).rows;
   return { ...DEFAULTS, ...Object.fromEntries(rows.filter((r) => r.key in DEFAULTS).map((r) => [r.key, r.value])) };
 };
+
+/** Platform settings that only version 2 shows: the lowest client build per platform, as a dotted version; "0" lets every build in. Stored in `platform_setting`. */
+export const CLIENT_MINIMUMS = { minAndroidVersion: "0", minIosVersion: "0" };
+export const CLIENT_MINIMUM_PROPS = Object.fromEntries(Object.keys(CLIENT_MINIMUMS).map((k) => [k, { type: "string", pattern: "^\\d+(\\.\\d+){0,3}$" }]));
+export const CLIENT_MINIMUM_LABELS = { minAndroidVersion: "Mindestversion Android", minIosVersion: "Mindestversion iOS" };
+
+export const getClientMinimums = async (q: Q) => ({
+  ...CLIENT_MINIMUMS,
+  ...Object.fromEntries((await q.query("SELECT key, value FROM platform_setting WHERE key = ANY($1)", [Object.keys(CLIENT_MINIMUMS)])).rows.map((r) => [r.key, r.value])),
+});

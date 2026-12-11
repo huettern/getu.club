@@ -4,8 +4,9 @@ import { audit, fields, groupSessionLabel, sessionLabel } from "./audit.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { findClashes, type Resources } from "./plan.js";
+import { isV2Api } from "./edge.js";
 import type { PacketId } from "./packets.js";
-import { fromV1, toV1, v1Disciplines } from "./v1codes.js";
+import { fromV1, groupToWire, toV1, v1Disciplines } from "./codes.js";
 
 export const SLOT_SQL = `SELECT s.id, s.group_session_id AS "groupSessionId", s.origin, to_char(s.until_time, 'HH24:MI') AS until,
   CASE WHEN p.id IS NULL THEN NULL ELSE json_build_object('id', p.id, 'name', p.name) END AS person
@@ -95,8 +96,8 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
 
   api.get("/groups", coach, async () =>
     (await db.query(`SELECT g.id, g.training_id AS "trainingId", g.name, g.level, g.coaches_needed AS "coachesNeeded", COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM participation x JOIN person y ON y.id = x.person_id WHERE x.group_id = g.id AND NOT y.participant_archived AND 'participant' = ANY(y.roles)) AS "gymnastCount"
-      FROM training_group g JOIN training t ON t.id = g.training_id LEFT JOIN packet_getu_group p ON p.club_id = g.club_id AND p.group_id = g.id ORDER BY t.pos, t.name, g.pos, g.name`)).rows.map((g) => ({ ...g, rotation: g.rotation.map(toV1) })));
-  api.get("/disciplines", coach, async () => v1Disciplines());
+      FROM training_group g JOIN training t ON t.id = g.training_id LEFT JOIN packet_getu_group p ON p.club_id = g.club_id AND p.group_id = g.id ORDER BY t.pos, t.name, g.pos, g.name`)).rows.map(groupToWire));
+  if (!isV2Api(api)) api.get("/disciplines", coach, async () => v1Disciplines());
 
   api.get("/plan", { preValidation: auth(db), schema: { querystring: { type: "object", required: ["from", "to"], properties: { from: date, to: date } } } }, async (req) => {
     const { from, to } = req.query as { from: string; to: string };

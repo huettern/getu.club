@@ -401,7 +401,7 @@ describe("the migration runner", () => {
   it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names).toEqual([...names].sort());
-    expect(names.slice(-5)).toEqual(["033_facility.sql", "034_participation.sql", "035_getu_elements.sql", "036_audit_log_append_only.sql", "037_training_packet_getu.sql"]);
+    expect(names.slice(-5)).toEqual(["034_participation.sql", "035_getu_elements.sql", "036_audit_log_append_only.sql", "037_training_packet_getu.sql", "038_request_count_day.sql"]);
   });
 
   it("refuses a repeated number and a missing packet folder", () => {
@@ -752,7 +752,7 @@ describe("a full migrate", () => {
     try {
       await migrate(p);
       await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
-      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 037_training_packet_getu.sql is already applied/);
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 038_request_count_day.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);

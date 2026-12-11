@@ -126,12 +126,12 @@ describe("cookie and health", () => {
 });
 
 describe("without a session", () => {
-  it("every path of the contract answers 401, except the public ones", async () => {
+  it.each([["v1", "../../../api/openapi.yaml"], ["v2", "../../../api/v2/openapi.yaml"]])("every path of the %s contract answers 401, except the public ones", async (v, file) => {
     const PUBLIC = new Set(["GET /healthz", "POST /auth/session", "GET /auth/invites/{token}", "POST /auth/invites/{token}", "POST /auth/password-reset", "GET /public/login-page"]);
     const NOT_YET_SERVED = new Set<string>();
     const calls: [string, string][] = [];
     let path = "";
-    for (const line of readFileSync(new URL("../../../api/openapi.yaml", import.meta.url), "utf8").split("\n")) {
+    for (const line of readFileSync(new URL(file, import.meta.url), "utf8").split("\n")) {
       if (/^components:/.test(line)) break;
       const p = line.match(/^ {2}(\/\S*):$/);
       if (p) path = p[1];
@@ -142,7 +142,7 @@ describe("without a session", () => {
     const id = "00000000-0000-0000-0000-000000000000";
     for (const [method, p] of calls) {
       if (PUBLIC.has(`${method} ${p}`) || NOT_YET_SERVED.has(`${method} ${p}`)) continue;
-      const r = await s.app.inject({ method: method as any, url: `/api/v1${p.replace(/\{date\}/, "2026-11-13").replace(/\{\w+\}/g, id)}` });
+      const r = await s.app.inject({ method: method as any, url: `/api/${v}${p.replace(/\{date\}/, "2026-11-13").replace(/\{\w+\}/g, id)}` });
       expect(r.statusCode, `${method} ${p}`).toBe(401);
     }
   });

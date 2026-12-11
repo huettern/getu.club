@@ -53,17 +53,33 @@ export const FEATURE_OF: Record<string, Feature | "core"> = Object.fromEntries([
   ].map((k) => [k, "core"] as const),
 ]);
 
+/** The routes of api/v2/openapi.yaml: the v1 table with the v2 renames (ADR 0014 decision 12) and the two plan-settings routes of the GeTu packet, which belong to the club's structure. */
+export const FEATURE_OF_V2: Record<string, Feature | "core"> = {
+  ...Object.fromEntries(
+    Object.entries(FEATURE_OF).filter(([k]) => k !== "GET /disciplines")
+      .map(([k, f]) => [k.replace(" /gymnasts", " /participants").replace(" /halls", " /facilities").replace(" /element", " /packets/getu/element"), f]),
+  ),
+  "GET /packets/getu/groups": "core", "PUT /packets/getu/groups/{id}": "core",
+};
+
+/** preValidation after `auth`: 403 `feature_off` when the club of the request lacks the packet. */
+export const needsPacket = (id: string) => async (req: FastifyRequest) => {
+  if (!req.packets?.includes(id)) throw new HttpError(403, "feature_off");
+};
+
 /** preValidation after `auth`: 403 `feature_off` when the club of the request has the feature switched off or lacks its packet. */
 export const needsFeature = (f: Feature) => async (req: FastifyRequest) => {
-  if (!req.features?.includes(f) || (PACKET_OF[f] && !req.packets?.includes(PACKET_OF[f]!))) throw new HttpError(403, "feature_off");
+  if (!req.features?.includes(f)) throw new HttpError(403, "feature_off");
+  if (PACKET_OF[f]) await needsPacket(PACKET_OF[f]!)(req);
 };
 
 /** Appends `needsFeature` to every route that belongs to a feature and refuses to start with a route that is not classified. Call before the routes are registered. */
 export function guardFeatures(api: FastifyInstance, prefix = "/api/v1") {
+  const table = prefix === "/api/v2" ? FEATURE_OF_V2 : FEATURE_OF;
   api.addHook("onRoute", (r) => {
     const url = r.url.slice(prefix.length).replace(/:(\w+)/g, "{$1}");
     for (const m of [r.method].flat().filter((m) => m !== "HEAD")) {
-      const f = FEATURE_OF[`${m} ${url}`];
+      const f = table[`${m} ${url}`];
       if (!f) throw new Error(`Route ${m} ${url} is not classified in features.ts`);
       if (f !== "core") r.preValidation = [...(r.preValidation ? [r.preValidation].flat() : []), needsFeature(f)] as typeof r.preValidation;
     }
