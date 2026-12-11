@@ -28,7 +28,6 @@ final class WriteSmokeTests: XCTestCase {
         try meineEinsaetze()
         try elemente()
         try listen()
-        try kalender()
     }
 
     // MARK: flows
@@ -177,47 +176,6 @@ final class WriteSmokeTests: XCTestCase {
         let gone = NSPredicate(format: "exists == false")
         wait(for: [expectation(for: gone, evaluatedWith: smoke)], timeout: 15)
         back()
-    }
-
-    private func kalender() throws {
-        tab(app, "Mehr").tap()
-        app.buttons["more.admin"].tap()
-        app.buttons["admin.kalender"].tap()
-        XCTAssertTrue(app.buttons["Eintrag hinzufügen"].waitForExistence(timeout: 15))
-        let entry = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Smoke iOS'")).firstMatch
-        func scope() -> XCUIElement { app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Gilt für'")).firstMatch }
-
-        app.buttons["Eintrag hinzufügen"].tap()
-        let label = app.textFields["Bezeichnung"]
-        XCTAssertTrue(label.waitForExistence(timeout: 10))
-        label.tap(); label.typeText("Smoke iOS")
-        scope().tap()
-        let training = app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Training: ' OR label BEGINSWITH 'Halle: '")).firstMatch
-        XCTAssertTrue(training.waitForExistence(timeout: 10))
-        let scoped = training.label
-        training.tap()
-        app.buttons["Speichern"].tap()
-        XCTAssertTrue(toast("Gespeichert").waitForExistence(timeout: 10))
-        XCTAssertTrue(entry.waitForExistence(timeout: 10))
-        XCTAssertTrue(entry.label.contains(scoped), entry.label)
-
-        entry.tap()
-        XCTAssertTrue(scope().waitForExistence(timeout: 10))
-        scope().tap()
-        app.buttons["Alle Trainings"].tap()
-        app.buttons["Speichern"].tap()
-        XCTAssertTrue(toast("Gespeichert").waitForExistence(timeout: 10))
-        XCTAssertTrue(entry.waitForExistence(timeout: 10))
-        XCTAssertTrue(entry.label.contains("Alle Trainings") && !entry.label.contains(scoped), "scope was not cleared: \(entry.label)")
-
-        entry.tap()
-        let remove = app.buttons["Eintrag entfernen"]
-        XCTAssertTrue(remove.waitForExistence(timeout: 10))
-        remove.tap()
-        app.alerts.firstMatch.buttons["Entfernen"].tap()
-        XCTAssertTrue(toast("Entfernt").waitForExistence(timeout: 10))
-        let gone = NSPredicate(format: "exists == false")
-        wait(for: [expectation(for: gone, evaluatedWith: entry)], timeout: 10)
     }
 
     // MARK: helpers

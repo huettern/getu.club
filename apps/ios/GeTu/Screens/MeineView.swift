@@ -61,8 +61,8 @@ struct MeineView: View {
             let days = m.days ?? []
             let dates = trainingDates(days, m.count)
             let mine = days.flatMap { d in
-                d.sessions.filter { $0.status == .planned }.flatMap { t in
-                    t.groups.filter { $0.status == .planned }.flatMap { g in g.slots.filter { $0.person?.id == me.id && !hasEnded(t.date, t.endTime) }.map { (slot: $0, t: t, g: g) } }
+                d.sessions.filter { $0.status == V.planned }.flatMap { t in
+                    t.groups.filter { $0.status == V.planned }.flatMap { g in g.slots.filter { $0.person?.id == me.id && !hasEnded(t.date, t.endTime) }.map { (slot: $0, t: t, g: g) } }
                 }
             }
             ScrollView {
@@ -87,7 +87,6 @@ struct MeineView: View {
                     ForEach(dates, id: \.self) { availability($0, me.id) }
                     if m.days != nil && dates.count < trainingDates(days, .max).count { GTextButton("Weitere Tage laden") { Task { await m.more() } } }
                     rangeCard
-                    if app.on(.attendance) { MeineEinsaetzeSection() }
                 }
                 .padding(Tok.space4).frame(maxWidth: 720).frame(maxWidth: .infinity)
             }
@@ -126,7 +125,7 @@ struct MeineView: View {
                 Text(formatDay(date)).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
                 ForEach(day?.calendar ?? [], id: \.label) { Muted($0.label) }
                 HStack(spacing: 0) {
-                    ForEach([(AbsenceKind.A, "Abwesend"), (.E, "Eventuell"), (.P, "Anwesend")], id: \.1) { k, label in
+                    ForEach([(V.A, "Abwesend"), (V.E, "Eventuell"), (V.P, "Anwesend")], id: \.1) { k, label in
                         // A tap gesture on every segment: tapping the selected one clears it, which the system segmented picker cannot do.
                         Text(label).tok("label").foregroundStyle(Tok.ink).frame(maxWidth: .infinity, minHeight: 44)
                             .background(kind == k ? Tok.petrolSoft : Tok.surfaceRaised).contentShape(Rectangle())
@@ -168,7 +167,7 @@ struct MeineView: View {
         let (from, to) = (model.rangeFrom, model.rangeTo)
         run {
             if let e = rangeError(from, to) { return e }
-            let r = try await Api.call { try await Api.client.setMyAbsences(body: .json(.init(from: from, to: to, kind: .A))).ok.body.json }
+            let r = try await Api.call { try await Api.client.setMyAbsences(body: .json(.init(from: from, to: to, kind: V.A))).ok.body.json }
             return rangeMessage(r.days, r.releasedSlots)
         }
     }
@@ -177,7 +176,7 @@ struct MeineView: View {
         run {
             guard let k else { _ = try await Api.call { try await Api.client.clearMyAbsence(path: .init(date: date)).noContent }; return "Gespeichert." }
             let n = try await Api.call { try await Api.client.setMyAbsence(path: .init(date: date), body: .json(.init(kind: k))).ok.body.json.value2.releasedSlots }
-            return k == .A ? "Abwesend gesetzt. \(n) Trainings freigegeben." : "Gespeichert."
+            return k == V.A ? "Abwesend gesetzt. \(n) Trainings freigegeben." : "Gespeichert."
         }
     }
 }

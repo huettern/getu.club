@@ -10,10 +10,10 @@ final class LeitungMeineSnapshotTests: XCTestCase {
 
     private let lea = u(99)
     private func me() -> Schemas.Me {
-        .init(id: lea, name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [.coach], section: .Tu, platformAdmin: false)
+        .init(id: lea, name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [V.coach], platformAdmin: false)
     }
     private func app() -> AppModel {
-        let club = Schemas.Club(id: "c1", slug: "c1", name: "TV Musterdorf", hasLogo: false, features: Schemas.Feature.allCases, status: .active)
+        let club = Schemas.Club(id: "c1", slug: "c1", name: "TV Musterdorf", hasLogo: false, features: ["trainingsplan", "attendance", "elements", "lists"], status: "active")
         return AppModel(ready: true, me: me(), club: club)
     }
 
@@ -21,9 +21,9 @@ final class LeitungMeineSnapshotTests: XCTestCase {
         mkSession(1, groups, date: date, start: "18:00", end: "20:00", name: "Montag Gruppentraining", hall: "Turnhalle Dorf")
     }
     private func donnerstag(_ date: String, _ groups: [GroupSession]) -> Session {
-        mkSession(2, groups, date: date, start: "18:30", end: "20:30", name: "Donnerstag Geräteturnen", color: .slate, hall: "Turnhalle Dorf")
+        mkSession(2, groups, date: date, start: "18:30", end: "20:30", name: "Donnerstag Geräteturnen", color: "slate", hall: "Turnhalle Dorf")
     }
-    private func g(_ id: Int, _ name: String, _ level: String, _ ds: [DisciplineCode], _ slots: [CoachSlot]) -> GroupSession {
+    private func g(_ id: Int, _ name: String, _ level: String, _ ds: [String], _ slots: [CoachSlot]) -> GroupSession {
         mkGroup(id, ds, slots: slots, name: name, level: level)
     }
     private func entry(_ s: Session, _ gs: GroupSession, conflict: String? = nil) -> BoardEntry {
@@ -35,11 +35,11 @@ final class LeitungMeineSnapshotTests: XCTestCase {
 
     /// Open slots today (already over), on 27.11. and 30.11. (open), in the second week (folded) and in December (later).
     private var board: [BoardEntry] {
-        let a = g(2, "Gruppe B", "K4", [.Ba], [mkSlot(12, 102, person: marco), mkSlot(13, 102)])
+        let a = g(2, "Gruppe B", "K4", ["BA"], [mkSlot(12, 102, person: marco), mkSlot(13, 102)])
         let b = g(3, "Gruppe C", "K5", [], [mkSlot(14, 103)])
-        let c = g(4, "Gruppe D", "K6", [.Sp, .SR], [mkSlot(15, 104, person: nina), mkSlot(16, 104)])
-        let d = g(5, "Gruppe E", "K1", [.Bo, .SSB], [mkSlot(17, 105)])
-        let e = g(1, "Gruppe A", "K3", [.Bo, .Re], [mkSlot(18, 101)])
+        let c = g(4, "Gruppe D", "K6", ["SP", "SR"], [mkSlot(15, 104, person: nina), mkSlot(16, 104)])
+        let d = g(5, "Gruppe E", "K1", ["BO", "SSB"], [mkSlot(17, 105)])
+        let e = g(1, "Gruppe A", "K3", ["BO", "RE"], [mkSlot(18, 101)])
         return [
             entry(montag("2026-11-27", [a]), a), entry(montag("2026-11-27", [b]), b),
             entry(donnerstag("2026-11-30", [c]), c, conflict: "Gruppe A"),
@@ -68,15 +68,15 @@ final class LeitungMeineSnapshotTests: XCTestCase {
 
     private var days: [Day] {
         let leaP = mkPerson(lea, "Lea Muster")
-        let soon = donnerstag("2026-11-26", [g(4, "Gruppe D", "K6", [.Sp, .SR], [mkSlot(5, 104, person: leaP, until: "19:45")])])
-        let fri = montag("2026-11-30", [g(1, "Gruppe A", "K3", [.Bo, .Re], [mkSlot(1, 101, person: leaP)])])
+        let soon = donnerstag("2026-11-26", [g(4, "Gruppe D", "K6", ["SP", "SR"], [mkSlot(5, 104, person: leaP, until: "19:45")])])
+        let fri = montag("2026-11-30", [g(1, "Gruppe A", "K3", ["BO", "RE"], [mkSlot(1, 101, person: leaP)])])
         let later = montag("2026-12-07", [g(1, "Gruppe A", "K3", [], [mkSlot(2, 101, person: leaP)])])
         return [
             mkDay("2026-11-26", [soon]), mkDay("2026-11-28", [], calendar: [mkNote("Schulferien", true)]), mkDay("2026-11-30", [fri]),
-            mkDay("2026-12-03", [donnerstag("2026-12-03", [g(5, "Gruppe E", "K1", [.Bo], [mkSlot(6, 105)])])]), mkDay("2026-12-07", [later]),
+            mkDay("2026-12-03", [donnerstag("2026-12-03", [g(5, "Gruppe E", "K1", ["BO"], [mkSlot(6, 105)])])]), mkDay("2026-12-07", [later]),
         ]
     }
-    private var absences: [Schemas.Absence] { [.init(date: "2026-12-03", kind: .A), .init(date: "2026-11-26", kind: .P)] }
+    private var absences: [Schemas.Absence] { [.init(date: "2026-12-03", kind: V.A), .init(date: "2026-11-26", kind: V.P)] }
     private let heads: [HeadCoach] = [.init(id: u(50), name: "Marco Haupt", email: "marco@example.org"), .init(id: u(51), name: "Nina Haupt", email: nil)]
 
     private func meine(_ model: MeineModel) -> some View { NavigationStack { MeineView(app: app(), model: model) } }

@@ -12,19 +12,9 @@ final class DatesTests: XCTestCase {
         XCTAssertEqual("27.12.2026", formatDate("2026-12-27"))
     }
 
-    func testSeasonEndIsTheNext31JulyWithinTheApiLimit() {
-        XCTAssertEqual("2027-07-31", seasonEnd("2026-11-28", "2026-11-30"))
-        XCTAssertEqual("2027-08-02", seasonEnd("2027-07-31", "2027-08-02")) // never before from
-        XCTAssertEqual("2027-07-31", seasonEnd("2027-07-31", "2027-07-26")) // on the day itself
-        XCTAssertEqual("2028-07-31", seasonEnd("2027-08-01", "2027-08-02"))
-        XCTAssertEqual("2026-07-31", seasonEnd("2026-01-10", "2026-01-12"))
-        XCTAssertEqual("2027-07-31", seasonEnd("2026-08-01", "2026-08-03"))
-        XCTAssertEqual("2027-01-01", seasonEnd("2026-12-28", "2026-01-01")) // capped to 365 days after from
-    }
-
     func testTrainingDatesKeepsPlannedDaysOnlyCapped() {
         func d(_ date: String, _ st: TrainingStatus...) -> Day { mkDay(date, st.map { mkSession(2, [], status: $0, date: "2026-11-09") }) }
-        let days = [d("2026-11-09", .planned), d("2026-11-10"), d("2026-11-11", .cancelled), d("2026-11-13", .cancelled, .planned), d("2026-11-16", .planned)]
+        let days = [d("2026-11-09", V.planned), d("2026-11-10"), d("2026-11-11", V.cancelled), d("2026-11-13", V.cancelled, V.planned), d("2026-11-16", V.planned)]
         XCTAssertEqual(["2026-11-09", "2026-11-13", "2026-11-16"], trainingDates(days, 8))
         XCTAssertEqual(["2026-11-09", "2026-11-13"], trainingDates(days, 2))
         XCTAssertEqual([], trainingDates([], 8))

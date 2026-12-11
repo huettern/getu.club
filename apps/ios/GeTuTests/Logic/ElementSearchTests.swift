@@ -4,7 +4,7 @@ import XCTest
 // The cases of apps/android/.../logic/ElementSearchTest.kt.
 final class ElementSearchTests: XCTestCase {
     private func el(_ id: Int, _ title: String, _ apparatus: String, _ difficulty: String? = nil, _ levels: [String] = [], _ groups: [String] = []) -> CatElement {
-        CatElement(id: id, title: title, apparatus: .init(rawValue: apparatus), difficulty: difficulty, levels: levels, groups: groups, criteria: [], pictogram: nil, withdrawn: false)
+        CatElement(id: id, title: title, apparatus: apparatus, difficulty: difficulty, levels: levels, groups: groups, criteria: [], pictogram: nil, withdrawn: false)
     }
 
     private let abbr: [Abbreviation] = [
@@ -13,17 +13,17 @@ final class ElementSearchTests: XCTestCase {
     ].map { Abbreviation(abbr: $0.key, expansion: $0.value) }
 
     private lazy var fix: [CatElement] = [
-        el(125, "Rolle rückwärts im Stand", "Bo", nil, ["K1-W"]),
-        el(123, "Rolle rückwärts im Kreis", "Bo", nil, ["B", "K1-W"], ["Walzen"]),
-        el(135, "Rolle rückwärts mit gestreckter Haltung", "Bo", nil, ["K1-W"]),
-        el(144, "Rolle vorwärts ohne Hilfe der Arme", "Bo", nil, ["B"], ["Walzen"]),
-        el(54, "Wellenritt", "Bo", "SW6", [], ["Sitzformen"]),
-        el(1, "2 ½ Salto vorwärts", "Bo", "SW7", [], ["Flugfiguren"]),
-        el(115, "Kreisrad mit ¼ Drehung", "Bo", nil, ["K2-W"]),
-        el(474, "Hangkippe", "Re", "SW6", [], ["Schwungformen"]),
-        el(735, "Schwebekippe zum Reitsitz", "Ba", "SW5", ["K4-W"], ["Schwungformen"]),
-        el(765, "Spreizstütz --", "Ba", "SW5", ["K3-W"], ["Stützformen"]),
-        el(379, "Hechtsalto vorwärts", "Sp", "SW6", [], ["Flugfiguren"]),
+        el(125, "Rolle rückwärts im Stand", "BO", nil, ["K1-W"]),
+        el(123, "Rolle rückwärts im Kreis", "BO", nil, ["B", "K1-W"], ["Walzen"]),
+        el(135, "Rolle rückwärts mit gestreckter Haltung", "BO", nil, ["K1-W"]),
+        el(144, "Rolle vorwärts ohne Hilfe der Arme", "BO", nil, ["B"], ["Walzen"]),
+        el(54, "Wellenritt", "BO", "SW6", [], ["Sitzformen"]),
+        el(1, "2 ½ Salto vorwärts", "BO", "SW7", [], ["Flugfiguren"]),
+        el(115, "Kreisrad mit ¼ Drehung", "BO", nil, ["K2-W"]),
+        el(474, "Hangkippe", "RE", "SW6", [], ["Schwungformen"]),
+        el(735, "Schwebekippe zum Reitsitz", "BA", "SW5", ["K4-W"], ["Schwungformen"]),
+        el(765, "Spreizstütz --", "BA", "SW5", ["K3-W"], ["Stützformen"]),
+        el(379, "Hechtsalto vorwärts", "SP", "SW6", [], ["Flugfiguren"]),
     ]
     private lazy var idx = buildIndex(fix)
     private func ids(_ q: String, _ f: Filters = NO_FILTERS) -> [Int] { searchElements(idx, q, abbr, f).results.map(\.id) }
@@ -66,18 +66,18 @@ final class ElementSearchTests: XCTestCase {
     func testMatchesTheElementgruppe() { XCTAssertEqual([54], ids("sitzformen")) }
 
     func testGeraetCountsIgnoreTheGeraetFilterTheGroupListNeedsTheGeraet() {
-        var f = NO_FILTERS; f.app = "Sp"
+        var f = NO_FILTERS; f.app = "SP"
         let r = searchElements(idx, "salto", abbr, f)
         XCTAssertEqual([379], r.results.map(\.id))
-        XCTAssertEqual(["Bo": 1, "Sp": 1], r.counts)
-        f = NO_FILTERS; f.app = "Bo"; f.group = "Walzen"
+        XCTAssertEqual(["BO": 1, "SP": 1], r.counts)
+        f = NO_FILTERS; f.app = "BO"; f.group = "Walzen"
         XCTAssertEqual([123, 144], searchElements(idx, "", abbr, f).results.map(\.id))
     }
 
     func testDifficultyChipsAreMultiAndOhneSwWorks() {
         var f = NO_FILTERS; f.sw = ["SW5", "SW7"]
         XCTAssertEqual([1, 735, 765], ids("", f).sorted())
-        f = NO_FILTERS; f.sw = [NO_SW]; f.app = "Bo"
+        f = NO_FILTERS; f.sw = [NO_SW]; f.app = "BO"
         XCTAssertEqual([115, 123, 125, 135, 144], ids("", f))
     }
 

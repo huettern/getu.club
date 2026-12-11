@@ -22,5 +22,5 @@ func deadlineToday(_ date: String, _ start: String, _ now: String) -> String? { 
 
 /// True when `meId` holds a slot in a planned group session of the day (shown as «eingeteilt» in the availability list; no write).
 func leadsOn(_ day: Day?, _ meId: String) -> Bool {
-    day?.sessions.contains { $0.status == .planned && $0.groups.contains { $0.status == .planned && $0.holds(meId) } } == true
+    day?.sessions.contains { $0.status == V.planned && $0.groups.contains { $0.status == V.planned && $0.holds(meId) } } == true
 }

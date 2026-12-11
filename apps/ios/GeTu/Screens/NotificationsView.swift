@@ -26,7 +26,7 @@ final class NotificationsModel {
         p = next; error = ""
         do {
             _ = try await Api.call { try await Api.client.setMyPreferences(body: .json(next)).ok }
-            if next.notifyAttendance || next.notifyOpenSlots { denied = await app.askPush() ? false : true }
+            if next.notifyAttendance || (next.notifyOpenSlots == true) { denied = await app.askPush() ? false : true }
             app.show("Gespeichert.")
         } catch { self.error = errText(error) }
     }
@@ -46,8 +46,8 @@ struct NotificationsView: View {
             VStack(alignment: .leading, spacing: Tok.space4) {
                 if m.failed { ErrorBox("Die Einstellungen konnten nicht geladen werden.") }
                 else if let cur = m.p {
-                    row("Wenn eine Gruppe keine Leitung hat", cur.notifyOpenSlots) { v in var n = cur; n.notifyOpenSlots = v; save(n) }
-                    if cur.notifyOpenSlots { PickerField(label: "Uhrzeit am Tag des Trainings", value: hour(cur.notifyOpenHour)) { m.pickOpenHour = true } }
+                    row("Wenn eine Gruppe keine Leitung hat", (cur.notifyOpenSlots == true)) { v in var n = cur; n.notifyOpenSlots = v; save(n) }
+                    if (cur.notifyOpenSlots == true) { PickerField(label: "Uhrzeit am Tag des Trainings", value: hour((cur.notifyOpenHour ?? 0))) { m.pickOpenHour = true } }
                     if manager {
                         row("Erinnerung an offene Anwesenheiten", cur.notifyAttendance) { v in var n = cur; n.notifyAttendance = v; save(n) }
                         if cur.notifyAttendance {
@@ -61,7 +61,7 @@ struct NotificationsView: View {
                             }
                         }
                     }
-                    if m.denied && (cur.notifyOpenSlots || (manager && cur.notifyAttendance)) {
+                    if m.denied && ((cur.notifyOpenSlots == true) || (manager && cur.notifyAttendance)) {
                         Muted("Ohne Erlaubnis zeigt dein iPhone keine Benachrichtigungen an. Erlaube sie in den iOS-Einstellungen unter «Mitteilungen».")
                         Button("Einstellungen öffnen") { if let u = URL(string: UIApplication.openNotificationSettingsURLString) { UIApplication.shared.open(u) } }.tok("label").foregroundStyle(Tok.petrol)
                     }
@@ -75,7 +75,7 @@ struct NotificationsView: View {
         .navigationTitle("Benachrichtigungen").lightBar()
         .task { if m.p == nil && !m.failed { await m.load() } }
         .sheet(isPresented: $m.pickOpenHour) {
-            if let cur = m.p { PickerSheet(title: "Uhrzeit", options: HOURS, selected: String(cur.notifyOpenHour), onPick: { var n = cur; n.notifyOpenHour = Int($0)!; save(n); m.pickOpenHour = false }, onClose: { m.pickOpenHour = false }) }
+            if let cur = m.p { PickerSheet(title: "Uhrzeit", options: HOURS, selected: String((cur.notifyOpenHour ?? 0)), onPick: { var n = cur; n.notifyOpenHour = Int($0)!; save(n); m.pickOpenHour = false }, onClose: { m.pickOpenHour = false }) }
         }
         .sheet(isPresented: $m.pickHour) {
             if let cur = m.p { PickerSheet(title: "Uhrzeit", options: HOURS, selected: String(cur.notifyHour), onPick: { var n = cur; n.notifyHour = Int($0)!; save(n); m.pickHour = false }, onClose: { m.pickHour = false }) }

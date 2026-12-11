@@ -73,7 +73,7 @@ struct ClubSelectView: View {
     }
 
     private func card(_ ms: Components.Schemas.Membership) -> some View {
-        let c = ms.club, roles = roleLabels(ms.roles), suspended = c.status == .suspended
+        let c = ms.club, roles = roleLabels(ms.roles), suspended = c.status == "suspended"
         let label = "\(c.name), \(roles)" + (suspended ? ", gesperrt" : "") + (ms.lastOpened ? ", zuletzt geöffnet" : "")
         return Button { model.choose(c, app) } label: {
             HStack(spacing: Tok.space4) {

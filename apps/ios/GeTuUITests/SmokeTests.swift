@@ -1,6 +1,6 @@
 import XCTest
 
-/// Login → Start → Trainingsplan (Tage, Tabelle) → Leitung → Anwesenheit → Mehr › Meine Einsätze → Mehr › Elemente › Übungen und Listen → Mehr › Admin (every section), Mehr › Benachrichtigungen, Feedback (one write: «Smoke-Test iOS») → Abmelden → login against `pnpm stack:dev`. Runs only with GETU_SMOKE=1.
+/// Login → Start → Trainingsplan (Tage, Tabelle) → Leitung → Anwesenheit → Mehr › Meine Einsätze → Mehr › Elemente › Übungen und Listen → Mehr › Benachrichtigungen, Feedback (one write: «Smoke-Test iOS») → Abmelden → login against `pnpm stack:dev`. Runs only with GETU_SMOKE=1.
 final class SmokeTests: XCTestCase {
     func testSmoke() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["GETU_SMOKE"] == "1", "set GETU_SMOKE=1")
@@ -69,21 +69,6 @@ final class SmokeTests: XCTestCase {
         let noLists = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Noch keine Übungen oder Listen'")).firstMatch
         XCTAssertTrue(lists.firstMatch.waitForExistence(timeout: 15) || noLists.waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Das hat nicht geklappt'")).firstMatch.exists)
-        app.navigationBars.buttons.element(boundBy: 0).tap()
-
-        // Admin from Mehr: the overview and its sections show their content; nothing is written.
-        tab(app, "Mehr").tap()
-        app.buttons["more.admin"].tap()
-        XCTAssertTrue(app.staticTexts["Jeder Bereich öffnet sich als eigene Seite."].waitForExistence(timeout: 15))
-        for (id, marker) in [("kalender", "Art: Alle"), ("gruppen", "Die einzige Gruppenliste"),
-                             ("turnerinnen", "Archivierte anzeigen"), ("personen", "Nur Leiterinnen und Leiter erhalten ein Login"),
-                             ("trainingsplan", "Trainings, Zeiten, Hallen und Gruppen."), ("js", "Ein Kurs bündelt Gruppen"), ("entschaedigung", "Nur für Admins. Leiterinnen"),
-                             ("verein", "Zugriff und Sitzungen"), ("elemente", "Katalog aktualisieren")] {
-            app.buttons["admin.\(id)"].tap()
-            XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH %@ OR identifier == %@", marker, marker)).firstMatch.waitForExistence(timeout: 15), id)
-            XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'konnte nicht geladen werden.'")).firstMatch.exists, id)
-            if UIDevice.current.userInterfaceIdiom != .pad { app.navigationBars.buttons.element(boundBy: 0).tap() } // the overview stays beside the section on an iPad
-        }
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         // Benachrichtigungen and Feedback from Mehr; the one write of this test is the feedback below.

@@ -7,9 +7,9 @@ typealias Day = Components.Schemas.Day
 typealias Session = Components.Schemas.Session
 typealias GroupSession = Components.Schemas.GroupSession
 typealias CoachSlot = Components.Schemas.CoachSlot
-typealias DisciplineCode = Components.Schemas.DisciplineCode
 typealias TrainingColor = Components.Schemas.TrainingColor
 typealias TrainingStatus = Components.Schemas.TrainingStatus
+typealias Training = Components.Schemas.Training
 
 /// The generated `Session` is an allOf (`value1` base, `value2` groups); these read like the flat model of the contract.
 extension Session {
@@ -18,27 +18,25 @@ extension Session {
     var date: String { value1.date }
     var startTime: String { value1.startTime }
     var endTime: String { value1.endTime }
-    var hall: Components.Schemas.HallRef { value1.hall }
+    var facility: Components.Schemas.FacilityRef { value1.facility }
     var status: TrainingStatus { value1.status }
     var groups: [GroupSession] {
         get { value2.groups }
         set { value2.groups = newValue }
     }
-    var planned: Bool { status == .planned }
+    var planned: Bool { status == V.planned }
 }
 
 extension GroupSession {
     func holds(_ meId: String) -> Bool { slots.contains { $0.person?.id == meId } }
 }
 
-/// Two capitals for display; the API codes stay `Ba`, `Re`, ...
-func abbr(_ c: DisciplineCode) -> String { c.rawValue.uppercased() }
+/// "Tu 1 · Rookies – K1"
+func groupLabel(_ name: String, _ level: String) -> String { level.isEmpty ? name : "\(name) · \(level)" }
 
-/// Full names of the apparatus codes, keyed by the two-capital code (web icons.tsx apparatusName).
-func apparatusName(_ c: String) -> String? {
-    ["BO": "Boden", "RE": "Reck", "BA": "Barren", "SSB": "Schulstufenbarren", "SR": "Schaukelringe", "SP": "Sprung"][c.uppercased()]
-}
-let LEGEND = "Geräte: BA Barren · RE Reck · BO Boden · SSB Schulstufenbarren · SR Schaukelringe · SP Sprung. – = kein Training, frei = Training ohne Geräteplan."
+/// Full name of a resource code (web icons.tsx apparatusName).
+func apparatusName(_ c: String) -> String? { resourceName(c) }
+let LEGEND = "Geräte: " + RESOURCE_TYPES.map { "\($0.code) \($0.name)" }.joined(separator: " · ") + ". – = kein Training, frei = Training ohne Geräteplan."
 
 /// Range of the two-week table and its navigator: "KW 48–49 · 23. Nov.–6. Dez.".
 func tableRange(_ now: String) -> String {
@@ -89,7 +87,7 @@ func naturalCompare(_ a: String, _ b: String) -> Int {
 enum PlanCell: Equatable {
     case none
     case cancelled
-    case ok([DisciplineCode])
+    case ok([String])
 }
 
 struct TableGroup: Equatable { var id: String; var name: String; var level: String }
@@ -120,7 +118,7 @@ func buildTable(_ days: [Day], _ now: String) -> PlanTable {
         if d.sessions.isEmpty && closed == nil { return nil }
         var cells: [String: PlanCell] = [:]
         for s in d.sessions { for g in s.groups {
-            cells[g.group.id] = s.status == .cancelled || g.status == .cancelled ? .cancelled : .ok(g.disciplines)
+            cells[g.group.id] = s.status == V.cancelled || g.status == V.cancelled ? .cancelled : .ok(g.resources)
         } }
         return PlanRow(date: d.date, notes: d.calendar.filter { !$0.noTraining }.map(\.label), closed: closed, cells: cells)
     }
@@ -185,7 +183,7 @@ struct Upcoming { var day: Day; var session: Session; var group: GroupSession }
 func myUpcoming(_ days: [Day], _ now: String, _ meId: String) -> [Upcoming] {
     days.filter { $0.date >= now }.sorted { $0.date < $1.date }.flatMap { day in
         day.sessions.sorted { $0.startTime < $1.startTime }.flatMap { s in
-            s.groups.filter { s.planned && $0.status == .planned && $0.holds(meId) }.map { Upcoming(day: day, session: s, group: $0) }
+            s.groups.filter { s.planned && $0.status == V.planned && $0.holds(meId) }.map { Upcoming(day: day, session: s, group: $0) }
         }
     }
 }
@@ -200,7 +198,7 @@ struct NextDay { var day: Day; var rows: [SessionGroup] }
 func nextTrainingDay(_ days: [Day], _ now: String) -> NextDay? {
     for day in days.filter({ $0.date >= now }).sorted(by: { $0.date < $1.date }) {
         let rows = day.sessions.sorted { $0.startTime < $1.startTime }.flatMap { s in
-            s.planned ? s.groups.filter { $0.status == .planned }.map { SessionGroup(session: s, group: $0) } : []
+            s.planned ? s.groups.filter { $0.status == V.planned }.map { SessionGroup(session: s, group: $0) } : []
         }
         if !rows.isEmpty { return NextDay(day: day, rows: rows) }
     }
@@ -209,6 +207,6 @@ func nextTrainingDay(_ days: [Day], _ now: String) -> NextDay? {
 
 /// Mirrors the API's `already_coaching`: an open slot, and you hold no slot in any session of that day that overlaps in time (the same session included).
 func canTake(_ day: Day, _ s: Session, _ g: GroupSession, _ meId: String) -> Bool {
-    s.planned && g.status == .planned && g.slots.contains { $0.person == nil }
+    s.planned && g.status == V.planned && g.slots.contains { $0.person == nil }
         && !day.sessions.contains { x in x.startTime < s.endTime && x.endTime > s.startTime && x.groups.contains { $0.holds(meId) } }
 }

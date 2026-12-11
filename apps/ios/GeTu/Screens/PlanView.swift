@@ -5,7 +5,6 @@ import SwiftUI
 final class PlanModel {
     var from = mondayOf(today())
     var all: [Day]?
-    var disciplines: [Components.Schemas.Discipline] = []
     var people: [Components.Schemas.Person]?
     var error = false
     var table = false
@@ -18,18 +17,17 @@ final class PlanModel {
     var pickTraining = false
     var past = false
 
-    init(from: String? = nil, all: [Day]? = nil, disciplines: [Components.Schemas.Discipline] = [], people: [Components.Schemas.Person]? = nil, error: Bool = false) {
+    init(from: String? = nil, all: [Day]? = nil, people: [Components.Schemas.Person]? = nil, error: Bool = false) {
         if let from { self.from = from }
-        self.all = all; self.disciplines = disciplines; self.people = people; self.error = error
+        self.all = all; self.people = people; self.error = error
     }
 
     func reload() async {
         let from = self.from
         do {
             let all = try await Api.call { try await Api.client.getPlan(query: .init(from: from, to: addDays(from, 13))).ok.body.json }
-            let disc = disciplines.isEmpty ? try await Api.call { try await Api.client.listDisciplines().ok.body.json } : disciplines
             guard from == self.from else { return } // the navigator moved on while this was loading
-            self.all = all; disciplines = disc; error = false
+            self.all = all; error = false
         } catch {
             self.error = true
         }
@@ -52,7 +50,6 @@ final class PlanModel {
         let a = tid == "all" ? days : filterDays(days, tid, me)
         return mine ? filterDays(a, "mine", me) : a
     }
-    var names: [String: String] { Dictionary(disciplines.map { ($0.code.rawValue, $0.name) }, uniquingKeysWith: { a, _ in a }) }
 }
 
 /// Trainingsplan: two-week navigator, Tage and Tabelle, group sheet, filter sheet, head-coach edit sheet.
@@ -127,7 +124,6 @@ struct PlanView: View {
         let earlier = cards.filter { $0.date < now }
         let shownCards = m.past ? cards : cards.filter { $0.date >= now }
         let next = nextTraining(all, now, me.id)
-        let names = m.names
         return List {
             if next != nil || (m.all != nil && cards.isEmpty) {
                 Section {
@@ -137,7 +133,7 @@ struct PlanView: View {
                                 Text("DEIN NÄCHSTES TRAINING").tok("caption").foregroundStyle(Tok.inkMuted)
                                 Text("\(formatDay(next.day.date)) · \(next.group.group.name) · \(next.session.startTime)").tok("heading").foregroundStyle(Tok.ink).multilineTextAlignment(.leading)
                                 let others = next.group.slots.compactMap { $0.person.flatMap { $0.id == me.id ? nil : $0.name } }
-                                let line = [next.group.disciplines.map(abbr).joined(separator: " · "), others.isEmpty ? "" : "mit \(others.joined(separator: ", "))"].filter { !$0.isEmpty }.joined(separator: " · ")
+                                let line = [next.group.resources.joined(separator: " · "), others.isEmpty ? "" : "mit \(others.joined(separator: ", "))"].filter { !$0.isEmpty }.joined(separator: " · ")
                                 if !line.isEmpty { Muted(line) }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
@@ -149,7 +145,7 @@ struct PlanView: View {
             if !earlier.isEmpty {
                 Section { GButton(m.past ? "Frühere Tage ausblenden" : "Frühere Tage anzeigen (\(earlier.count))") { m.past.toggle() }.listRowBackground(Color.clear) } // default insets: at zero the section's rounded clip cuts the button's border
             }
-            ForEach(shownCards, id: \.date) { d in daySection(d, me, names) }
+            ForEach(shownCards, id: \.date) { d in daySection(d, me) }
         }
         .listStyle(.insetGrouped).scrollContentBackground(.hidden)
         .refreshable { await m.reload() }
@@ -160,15 +156,15 @@ struct PlanView: View {
         })
     }
 
-    private func daySection(_ d: Day, _ me: Components.Schemas.Me, _ names: [String: String]) -> some View {
+    private func daySection(_ d: Day, _ me: Components.Schemas.Me) -> some View {
         Section {
             ForEach(d.sessions, id: \.id) { s in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: Tok.space2) {
                         ColorSquare(color: s.training.color)
-                        Text(s.training.name).tok("label").fontWeight(.semibold).foregroundStyle(Tok.ink).strikethrough(s.status == .cancelled)
+                        Text(s.training.name).tok("label").fontWeight(.semibold).foregroundStyle(Tok.ink).strikethrough(s.status == V.cancelled)
                     }
-                    Muted("\(s.startTime)–\(s.endTime) · \(s.hall.name)")
+                    Muted("\(s.startTime)–\(s.endTime) · \(s.facility.name)")
                 }
                 .padding(.bottom, 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -183,7 +179,7 @@ struct PlanView: View {
                     Text(formatDay(d.date)).tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                     Spacer()
                     VStack(alignment: .trailing) {
-                        ForEach([(Components.Schemas.AbsenceKind.A, "Abwesend"), (.E, "Eventuell")], id: \.1) { k, label in
+                        ForEach([(V.A, "Abwesend"), (V.E, "Eventuell")], id: \.1) { k, label in
                             let who = d.absences.filter { $0.kind == k }.map(\.person.name)
                             if !who.isEmpty { Muted("\(label): \(who.joined(separator: ", "))") }
                         }
@@ -191,7 +187,7 @@ struct PlanView: View {
                 }
                 ForEach(d.calendar, id: \.label) { Muted($0.label) }
                 ForEach(Array(d.clashes.enumerated()), id: \.offset) { _, c in
-                    Text("Gerätekonflikt: \(c.from)–\(c.to) · \(c.hall.name) · \(names[c.discipline.rawValue] ?? abbr(c.discipline)): \(c.groups.map(\.group).joined(separator: " und ")), die Halle hat nur \(c.capacity)")
+                    Text("Gerätekonflikt: \(c.from)–\(c.to) · \(c.facility.name) · \(resourceName(c.resource) ?? c.resource): \(c.groups.map(\.group).joined(separator: " und ")), die Halle hat nur \(c.capacity)")
                         .tok("label").foregroundStyle(Tok.absent)
                 }
             }
@@ -200,14 +196,14 @@ struct PlanView: View {
     }
 
     private func groupRow(_ d: Day, _ s: Session, _ g: GroupSession, _ me: Components.Schemas.Me) -> some View {
-        let cancelled = s.status == .cancelled || g.status == .cancelled
+        let cancelled = s.status == V.cancelled || g.status == V.cancelled
         let take = canTake(d, s, g, me.id) && !hasEnded(s.date, s.endTime)
         let open = g.slots.first { $0.person == nil }
         return HStack(spacing: Tok.space2) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Tok.space2) {
                     Text(g.group.name).tok("body").fontWeight(.bold).foregroundStyle(Tok.ink).strikethrough(cancelled)
-                    ForEach(g.disciplines, id: \.self) { Apparatus(code: $0.rawValue) }
+                    ForEach(g.resources, id: \.self) { Apparatus(code: $0) }
                     if cancelled { Text("Fällt aus").tok("caption").foregroundStyle(Tok.absent) }
                 }
                 coachesLine(g, me.id).tok("label").fontWeight(.regular).foregroundStyle(Tok.ink).lineLimit(1)

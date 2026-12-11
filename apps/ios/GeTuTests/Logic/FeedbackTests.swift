@@ -35,7 +35,7 @@ final class FeedbackTests: XCTestCase {
         let page = Schemas.FeedbackPage(path: "/", title: "Start")
         let d = FeedbackDraft(text: " Es geht nicht ")
         let b = buildBody(d, page, client)
-        XCTAssertEqual(b.kind, .bug)
+        XCTAssertEqual(b.kind, V.bug)
         XCTAssertEqual(b.text, "Es geht nicht")
         XCTAssertEqual(b.page, page)
         XCTAssertEqual(b.client, client)

@@ -3,7 +3,7 @@ import SwiftUI
 typealias ElementListDoc = Components.Schemas.ElementList
 typealias PersonRef = Components.Schemas.PersonRef
 
-/// The editable copy of a list; apparatus and category are the contract's codes ("Bo", "K5").
+/// The editable copy of a list; apparatus and category are the contract's codes ("BO", "K5").
 struct Draft: Equatable {
     var routine: Bool
     var name: String
@@ -17,51 +17,42 @@ struct Draft: Equatable {
 }
 
 private func toDraft(_ l: ElementListDoc) -> Draft {
-    Draft(routine: l.kind == .routine, name: l.name, apparatus: l.apparatus?.rawValue, category: l.category?.rawValue,
+    Draft(routine: l.kind == V.routine, name: l.name, apparatus: l.apparatus, category: l.category,
           items: l.items.enumerated().map { ListItem(element: $0.element.element, note: $0.element.note ?? "", key: $0.offset) }, people: l.people, groups: l.groups)
 }
 
-/// shortcut: the list is decoded by hand and its raw `updatedAt` kept, because the PUT sends it back as the concurrency token and the generated Date would lose its fraction; upgrade when the generator keeps the string.
-func parseList(_ data: Data) throws -> (list: ElementListDoc, stamp: String) {
-    let stamp = ((try JSONSerialization.jsonObject(with: data)) as? [String: Any])?["updatedAt"] as? String ?? ""
-    return (try JSONDecoder.api.decode(ElementListDoc.self, from: data), stamp)
-}
+typealias ListInput = Components.Schemas.ElementListInput
 
-/// The JSON body of a create or replace; nulls are explicit (see `UebungenModel.create`).
-private func body(_ kind: String, _ name: String, _ apparatus: String?, _ category: String?, _ items: [(Int, String?)], _ people: [String], _ groups: [String], stamp: String? = nil) throws -> Data {
-    var b: [String: Any] = ["kind": kind, "name": name, "apparatus": apparatus ?? NSNull(), "category": category ?? NSNull(),
-                            "items": items.map { ["elementId": $0.0, "note": $0.1 ?? NSNull()] as [String: Any] }, "people": people, "groups": groups]
-    if let stamp { b["updatedAt"] = stamp }
-    return try JSONSerialization.data(withJSONObject: b)
+func listInput(_ kind: String, _ name: String, _ apparatus: String?, _ category: String?, _ items: [(Int, String?)], _ people: [String], _ groups: [String]) -> ListInput {
+    ListInput(kind: kind, name: name, apparatus: apparatus, category: category, items: items.map { .init(elementId: $0.0, note: $0.1) }, people: people, groups: groups)
 }
 
 @Observable @MainActor
 final class UebungModel {
     var base: ElementListDoc?
-    var stamp = ""
     var draft: Draft?
     var loadError = ""
     var err = ""
     var stale = false
     var busy = false
     var saved = false
-    var people: [Gymnast] = []
+    var people: [Components.Schemas.Participant] = []
     var groups: [Components.Schemas.GroupBase] = []
     /// The catalogue of the «Element» sheet, loaded on first use.
     let catalogue = ElementeModel()
     private var nextKey = 0
 
-    init(base: ElementListDoc? = nil, stamp: String = "") { if let base { adopt(base, stamp) } }
+    init(base: ElementListDoc? = nil) { if let base { adopt(base) } }
 
     var dirty: Bool { if let draft, let base { return draft.plain() != toDraft(base).plain() } else { return false } }
 
-    private func adopt(_ l: ElementListDoc, _ stamp: String, saved: Bool = false) {
+    private func adopt(_ l: ElementListDoc, saved: Bool = false) {
         nextKey = l.items.count
-        base = l; self.stamp = stamp; draft = toDraft(l); stale = false; err = ""; self.saved = saved; loadError = ""
+        base = l; draft = toDraft(l); stale = false; err = ""; self.saved = saved; loadError = ""
     }
 
     func load(_ id: String) async {
-        do { let r = try parseList(try await Api.getJSON("element-lists/\(id)")); adopt(r.list, r.stamp) }
+        do { adopt(try await Api.call { try await Api.client.getElementList(path: .init(id: id)).ok.body.json }) }
         catch let e as ApiError { loadError = e.status == 404 ? "Diese Übung gibt es nicht (mehr)." : errText(e) }
         catch { loadError = errText(error) }
     }
@@ -70,7 +61,7 @@ final class UebungModel {
     func loadPeople() async {
         if !people.isEmpty { return }
         do {
-            people = try await Api.call { try await Api.client.listGymnasts().ok.body.json }.filter { !$0.archived }
+            people = try await Api.call { try await Api.client.listParticipants().ok.body.json }.filter { !$0.archived }
             groups = try await Api.call { try await Api.client.listGroups().ok.body.json }.filter { !$0.archived }
         } catch { err = errText(error) }
     }
@@ -94,9 +85,9 @@ final class UebungModel {
         busy = true; err = ""
         do {
             let items = d.items.map { ($0.element.id, $0.note.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0.note.trimmingCharacters(in: .whitespaces)) }
-            let data = try await Api.putJSON("element-lists/\(base.id)", body(d.routine ? "routine" : "list", d.name.trimmingCharacters(in: .whitespaces), d.apparatus, d.routine ? d.category : nil, items, d.people.map(\.id), d.groups.map(\.id), stamp: stamp))
-            let r = try parseList(data)
-            adopt(r.list, r.stamp, saved: true)
+            let input = listInput(d.routine ? "routine" : "list", d.name.trimmingCharacters(in: .whitespaces), d.apparatus, d.routine ? d.category : nil, items, d.people.map(\.id), d.groups.map(\.id))
+            let r = try await Api.call { try await Api.client.replaceElementList(path: .init(id: base.id), body: .json(.init(value1: input, value2: .init(updatedAt: base.updatedAt)))).ok.body.json }
+            adopt(r, saved: true)
         } catch let e as ApiError { if e.code == "list_stale" { stale = true } else { err = errText(e) } }
         catch { err = errText(error) }
         busy = false
@@ -113,11 +104,10 @@ final class UebungModel {
     /// Duplizieren (`asList` false) or «Als Liste speichern» from the saved list: a new list, assignees not copied; its id.
     func copy(asList: Bool) async -> String? {
         guard let l = base else { return nil }
-        let routine = l.kind == .routine && !asList
+        let routine = l.kind == V.routine && !asList
         do {
-            let b = try body(routine ? "routine" : "list", String((l.name + (asList ? " (Liste)" : " (Kopie)")).prefix(120)), routine ? l.apparatus?.rawValue : nil, routine ? l.category?.rawValue : nil, l.items.map { ($0.element.id, $0.note) }, [], [])
-            let data = try await Api.postJSON("element-lists", b)
-            return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["id"] as? String
+            let b = listInput(routine ? "routine" : "list", String((l.name + (asList ? " (Liste)" : " (Kopie)")).prefix(120)), routine ? l.apparatus : nil, routine ? l.category : nil, l.items.map { ($0.element.id, $0.note) }, [], [])
+            return try await Api.call { try await Api.client.createElementList(body: .json(b)).created.body.json.id }
         } catch { err = errText(error); return nil }
     }
 }
@@ -173,7 +163,7 @@ struct UebungView: View {
         ToolbarItem(placement: .topBarTrailing) {
             Menu {
                 Button("Duplizieren") { Task { if let n = await m.copy(asList: false) { onChange(); other = n } } }.disabled(m.dirty)
-                if base.kind == .routine { Button("Als Liste speichern") { Task { if let n = await m.copy(asList: true) { onChange(); other = n } } }.disabled(m.dirty) }
+                if base.kind == V.routine { Button("Als Liste speichern") { Task { if let n = await m.copy(asList: true) { onChange(); other = n } } }.disabled(m.dirty) }
                 Button("Löschen", role: .destructive) { sure = true }
             } label: { Image(systemName: "ellipsis.circle") }.foregroundStyle(Tok.petrol).accessibilityLabel("Mehr")
         }
@@ -278,7 +268,7 @@ private struct UebungEditor: View {
 
     private func row(_ i: Int, _ item: ListItem, _ dup: Bool) -> some View {
         let e = item.element
-        let others = d.routine && d.apparatus != nil && e.apparatus?.rawValue != d.apparatus
+        let others = d.routine && d.apparatus != nil && e.apparatus != d.apparatus
         return HStack(alignment: .top, spacing: Tok.space2) {
             Text(d.routine ? "\(i + 1)" : "•").tok("label").foregroundStyle(Tok.ink).frame(minWidth: 20, minHeight: 44, alignment: .center).accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {

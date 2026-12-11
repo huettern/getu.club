@@ -13,6 +13,7 @@ struct RootView: View {
                 Text(name).tok("caption").kerning(0.5).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 20).background(Tok.ink.ignoresSafeArea(edges: .top)).zIndex(1)
             }
+            if app.outdated { OutdatedBanner() }
             if !app.ready { ProgressView().tint(Tok.petrol).frame(maxWidth: .infinity, maxHeight: .infinity) }
             else if app.me == nil { LoginFlow(app: app) }
             else if app.needsClub { ClubSelectView(app: app) }
@@ -33,6 +34,20 @@ struct RootView: View {
         }
         .animation(.default, value: app.toast)
         .task { await app.start() }
+    }
+}
+
+/// Shown above the current screen once the server answers 426, so an unsaved draft stays visible.
+/// shortcut: text only, no store link, because the app has no App Store id yet; add a button to the listing once it exists.
+struct OutdatedBanner: View {
+    var body: some View {
+        VStack(alignment: .leading, spacing: Tok.space2) {
+            Text("Bitte aktualisiere die App.").tok("label").fontWeight(.semibold).foregroundStyle(Tok.ink)
+            Text("Diese Version von GeTu.club ist zu alt und wird nicht mehr unterstützt. Im App Store findest du die neue Version.").tok("caption").foregroundStyle(Tok.ink)
+        }
+        .padding(Tok.space4).frame(maxWidth: .infinity, alignment: .leading).background(Tok.surfaceRaised)
+        .overlay(alignment: .bottom) { Rectangle().fill(Tok.amber).frame(height: 2) }
+        .accessibilityElement(children: .combine).accessibilityAddTraits(.isHeader)
     }
 }
 
@@ -60,8 +75,8 @@ struct ShellView: View {
             if let me = app.me, !me.emailVerified { EmailBanner(app: app, me: me) }
             TabView(selection: $app.tab) {
                 StartView(app: app).tabItem { Label("Start", systemImage: "house") }.tag(AppTab.start)
-                if app.on(.attendance) { AnwesendView(app: app).tabItem { Label("Anwesenheit", systemImage: "checklist") }.tag(AppTab.anwesend) }
-                if app.on(.trainingsplan) {
+                if app.on(V.attendance) { AnwesendView(app: app).tabItem { Label("Anwesenheit", systemImage: "checklist") }.tag(AppTab.anwesend) }
+                if app.on(V.trainingsplan) {
                     PlanView(app: app).tabItem { Label("Plan", systemImage: "calendar") }.tag(AppTab.plan)
                     LeitungView(app: app).tabItem { Label("Leitung", systemImage: "person.2") }.tag(AppTab.leitung)
                 }
@@ -83,8 +98,7 @@ struct MoreView: View {
 
     var body: some View {
         let me = app.me
-        let manager = me?.roles.contains { $0 == .head_coach || $0 == .club_admin } == true
-        let jsCoach = me?.roles.contains(.js_coach) == true
+        let manager = me?.roles.contains { $0 == V.head_coach || $0 == V.club_admin } == true
         NavigationStack {
             List {
                 if let me {
@@ -94,19 +108,18 @@ struct MoreView: View {
                             Text(String(me.name.prefix(1))).tok("title").frame(width: 48, height: 48).background(Tok.petrolSoft, in: Circle())
                             VStack(alignment: .leading) {
                                 Text(me.name).tok("heading").foregroundStyle(Tok.ink)
-                                Text(([me.email.flatMap { $0.isEmpty ? nil : $0 }].compactMap { $0 } + [me.roles.contains(.club_admin) ? "Admin" : me.roles.contains(.head_coach) ? "Hauptleitung" : "Leitung"]).joined(separator: " · "))
+                                Text(([me.email.flatMap { $0.isEmpty ? nil : $0 }].compactMap { $0 } + [me.roles.contains(V.club_admin) ? "Admin" : me.roles.contains(V.head_coach) ? "Hauptleitung" : "Leitung"]).joined(separator: " · "))
                                     .tok("label").fontWeight(.regular).foregroundStyle(Tok.inkMuted)
                             }
                         }
                     }
                 }
                 Section("Navigation") {
-                    if app.on(.elements) { NavigationLink { ElementeView(app: app) } label: { rowLabel("Elemente", "figure.gymnastics") } }
-                    if app.on(.trainingsplan) {
+                    if app.on(V.elements) { NavigationLink { ElementeView(app: app) } label: { rowLabel("Elemente", "figure.gymnastics") } }
+                    if app.on(V.trainingsplan) {
                         NavigationLink { MeineView(app: app) } label: { rowLabel("Meine Einsätze", "person", sub: "Deine Tage als Leitung und deine Fahrten") }
                         NavigationLink { NotificationsView(app: app, manager: manager) } label: { rowLabel("Benachrichtigungen", "bell", sub: "Leitung gesucht und Anwesenheit") }
                     }
-                    if manager || jsCoach { NavigationLink { AdminView(app: app) } label: { rowLabel("Admin", "gearshape", sub: "Für die Hauptleitung, Admin und J+S-Coaches") }.accessibilityIdentifier("more.admin") }
                 }
                 Section("Konto") {
                     if clubs > 1 { Button { app.leaveClub() } label: { rowLabel("Verein wechseln", "building.2", sub: app.club?.name) }.buttonStyle(.plain) }

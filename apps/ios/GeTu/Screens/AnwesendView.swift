@@ -1,6 +1,6 @@
 import SwiftUI
 
-private let COACH_ROLES: Set<Components.Schemas.Role> = [.coach, .head_coach, .club_admin]
+private let COACH_ROLES: Set<Components.Schemas.Role> = [V.coach, V.head_coach, V.club_admin]
 private func logKey(_ e: AttLog) -> String { "\(e.at.timeIntervalSince1970)|\(e.by.id)|\(e.text)" }
 func slotLabel(_ g: AttGroup) -> String { g.startTime.map { "\($0)–\(g.endTime ?? "")" } ?? "Ohne Zeit" }
 
@@ -12,7 +12,7 @@ final class AnwesendModel {
     var date = "" { didSet { if date.count >= 7 { month = String(date.prefix(7)) } } }
     var loaded: AttendanceDay?
     var present: Set<String> = []
-    var kind: AttendanceKind = .Training
+    var kind: AttendanceKind = V.Training
     var duration: Int?
     /// Only the groups whose Leitung was edited here.
     var leaders: [String: [String]] = [:]
@@ -133,19 +133,10 @@ final class AnwesendModel {
     func flipDriver(_ id: String) { edit { if drivers.contains(id) { drivers.remove(id) } else { drivers.insert(id) } } }
     func setDuration(_ m: Int?) { edit { duration = m } }
     /// A Fahrt belongs to a Wettkampf: another Tätigkeit clears it.
-    func setKind(_ k: AttendanceKind) { edit { kind = k; duration = durationFor(k, duration); if k != .Wettkampf { drivers = [] } } }
+    func setKind(_ k: AttendanceKind) { edit { kind = k; duration = durationFor(k, duration); if k != V.Wettkampf { drivers = [] } } }
 
-    /// The request body; `durationMin` is always there, null when none.
-    func body(_ diff: [GroupDiff], _ sent: [String]) -> [String: Any] {
-        [
-            "kind": kind.rawValue, "durationMin": duration.map { $0 as Any } ?? NSNull(), "drivers": sent,
-            "groups": diff.map { d -> [String: Any] in
-                var g: [String: Any] = ["groupId": d.groupId, "added": d.added, "removed": d.removed]
-                if let l = d.leaders { g["leaders"] = l }
-                if d.empty { g["empty"] = true }
-                return g
-            },
-        ]
+    func body(_ diff: [GroupDiff], _ sent: [String]) -> Operations.saveAttendance.Input.Body.jsonPayload {
+        .init(kind: kind, durationMin: duration, drivers: sent, groups: diff.map { .init(groupId: $0.groupId, added: $0.added, removed: $0.removed, leaders: $0.leaders, empty: $0.empty ? true : nil) })
     }
 
     /// The toast text, or nil when the save failed (the reason is in `error`). `scope`: a group id saves only that group, "day" only Tätigkeit and Fahrten, nil everything (the unsaved-changes dialog).
@@ -156,10 +147,10 @@ final class AnwesendModel {
             let own = scope != nil && scope != "day"
             // a Fahrt is valid only for someone the server already knows as Leitung (plus this group's edit)
             let known = Set(fahrtRows(l.groups, own ? leaders.filter { $0.key == scope } : [:], names).map(\.id))
-            let sent = kind == .Wettkampf ? driving.filter { scope == nil || known.contains($0) } : []
+            let sent = kind == V.Wettkampf ? driving.filter { scope == nil || known.contains($0) } : []
             let diff = scope == "day" ? [] : own ? self.diff.filter { $0.groupId == scope } : self.diff
-            let data = try await Api.putJSON("attendance/\(l.date)", JSONSerialization.data(withJSONObject: body(diff, sent)))
-            let a = try JSONDecoder.api.decode(AttendanceDay.self, from: data)
+            let b = body(diff, sent)
+            let a = try await Api.call { try await Api.client.saveAttendance(path: .init(date: l.date), body: .json(b)).ok.body.json }
             let seen = Set(l.log.map(logKey))
             let others = a.log.filter { !seen.contains(logKey($0)) && $0.by.id != meId }
             let note = others.isEmpty ? "" : "Seit dem Laden geändert: " + others.map { "\(logSentence($0)) (\(nowTime($0.at)))" }.joined(separator: "; ")
@@ -170,7 +161,7 @@ final class AnwesendModel {
                 let gid = done.first?.group.id
                 let doneIds = Set(done.flatMap { $0.members.map(\.id) })
                 present = present.filter { !doneIds.contains($0) }.union(presentIds(done))
-                let keep = kind == .Wettkampf ? drivers.filter { !sent.contains($0) } : []
+                let keep = kind == V.Wettkampf ? drivers.filter { !sent.contains($0) } : []
                 loaded = a; self.kind = a.kind; duration = a.durationMin
                 if let gid { empties.remove(gid); leaders[gid] = nil }
                 drivers = Set(a.drivers.map(\.id)).union(keep)
@@ -178,8 +169,8 @@ final class AnwesendModel {
             }
             let names = scope == nil
                 ? diff.compactMap { d in l.groups.first { $0.group.id == d.groupId }?.group.name }
-                : [l.groups.first { $0.group.id == scope }?.group.name ?? a.kind.rawValue]
-            return "Gespeichert · " + (names.isEmpty ? [a.kind.rawValue] : names).joined(separator: ", ")
+                : [l.groups.first { $0.group.id == scope }?.group.name ?? a.kind]
+            return "Gespeichert · " + (names.isEmpty ? [a.kind] : names).joined(separator: ", ")
         } catch {
             busy = false; self.error = errText(error)
             return nil
@@ -222,7 +213,7 @@ struct AnwesendView: View {
             Button("Abbrechen", role: .cancel) { m.pending = nil }
         } message: { Text(m.loaded.map { saveSummary($0.groups, m.diff, m.dayChanged, m.driversChanged) } ?? "") }
         .sheet(isPresented: $m.pickKind) {
-            PickerSheet(title: "Tätigkeit", options: ATTENDANCE_KINDS.map { Opt(id: $0.0.rawValue, label: $0.0.rawValue, sub: $0.1) }, selected: m.kind.rawValue, onPick: { v in m.setKind(AttendanceKind(rawValue: v)!); m.pickKind = false }, onClose: { m.pickKind = false })
+            PickerSheet(title: "Tätigkeit", options: ATTENDANCE_KINDS.map { Opt(id: $0.0, label: $0.0, sub: $0.1) }, selected: m.kind, onPick: { v in m.setKind(v); m.pickKind = false }, onClose: { m.pickKind = false })
         }
         .sheet(isPresented: $m.pickDuration) {
             PickerSheet(title: "Dauer", options: [Opt(id: "", label: "Keine Dauer")] + WETTKAMPF_MIN.map { Opt(id: String($0), label: durationLabel($0)) }, selected: m.duration.map(String.init) ?? "", onPick: { v in m.setDuration(Int(v)); m.pickDuration = false }, onClose: { m.pickDuration = false })
@@ -268,7 +259,7 @@ struct AnwesendView: View {
     @ViewBuilder private func day(_ l: AttendanceDay, _ model: AnwesendModel) -> some View {
         @Bindable var m = model
         let max = today()
-        let manager = app.me?.roles.contains { $0 == .head_coach || $0 == .club_admin } == true
+        let manager = app.me?.roles.contains { $0 == V.head_coach || $0 == V.club_admin } == true
         let slots = l.groups.map(slotLabel).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
         let defaultMine = l.groups.contains { $0.mine } && !l.groups.contains { $0.group.id == m.wantedGroup && !$0.mine }
         let onlyMine = m.onlyMine ?? defaultMine
@@ -280,7 +271,7 @@ struct AnwesendView: View {
                 .buttonStyle(GButtonStyle()).frame(width: 56).accessibilityLabel("Vorheriger Tag")
             Button { m.showCal.toggle() } label: {
                 HStack(spacing: Tok.space1) {
-                    Text(formatDay(m.date) + (m.kind != .Training ? " · \(m.kind.rawValue)" : ""))
+                    Text(formatDay(m.date) + (m.kind != V.Training ? " · \(m.kind)" : ""))
                     Image(systemName: m.showCal ? "chevron.up" : "chevron.down").font(.caption.weight(.semibold))
                 }
             }
@@ -322,15 +313,15 @@ struct AnwesendView: View {
         }
         ForEach(others, id: \.group.id) { groupCard($0, model, overline: nil, names: names) }
 
-        PickerField(label: "Tätigkeit", value: m.kind.rawValue) { m.pickKind = true }
+        PickerField(label: "Tätigkeit", value: m.kind) { m.pickKind = true }
         Muted(ATTENDANCE_KINDS.first { $0.0 == m.kind }!.1 + ". Die Tätigkeit gilt für den ganzen Tag und alle Gruppen.")
-        if m.kind == .Trainingstag {
+        if m.kind == V.Trainingstag {
             VStack(alignment: .leading, spacing: Tok.space1) {
                 Text("Dauer").tok("caption").foregroundStyle(Tok.inkMuted)
                 Picker("Dauer", selection: Binding(get: { m.duration ?? 240 }, set: { m.setDuration($0) })) { ForEach(TRAININGSTAG_MIN, id: \.self) { Text("\($0) Min.").tag($0) } }.pickerStyle(.segmented)
             }
         }
-        if m.kind == .Wettkampf {
+        if m.kind == V.Wettkampf {
             PickerField(label: "Dauer", value: m.duration.map(durationLabel) ?? "Keine Dauer") { m.pickDuration = true }
             Muted("Optional. BASPO-Liste: 60, 75, 90, 120 … 300 Min.")
             Text("Fahrten").tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
@@ -373,7 +364,7 @@ struct AnwesendView: View {
             .padding(Tok.space4)
         }
         if !m.notice.isEmpty { GCard { Text(m.notice).tok("label").fontWeight(.regular).foregroundStyle(Tok.ink).padding(Tok.space4) } }
-        Muted("Fehlt jemand? " + (manager ? "Turner:innen unter Admin anlegen und einer Gruppe zuteilen." : "Frag die Hauptleitung, ob sie die Turner:in anlegt."))
+        Muted("Fehlt jemand? " + (manager ? "Turner:innen in der Web-App unter Admin anlegen und einer Gruppe zuteilen." : "Frag die Hauptleitung, ob sie die Turner:in anlegt."))
     }
 
     private func groupCard(_ g: AttGroup, _ model: AnwesendModel, overline: String?, names: [String: String]) -> some View {

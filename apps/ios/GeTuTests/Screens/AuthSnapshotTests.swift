@@ -6,12 +6,12 @@ import XCTest
 /// Screen snapshots of the auth flow with injected state; the views themselves, not inside the TabView (it renders blank offscreen).
 @MainActor
 final class AuthSnapshotTests: XCTestCase {
-    private let page = LoginPage(passwordResetEnabled: true, usernameLoginUntil: nil, privacyUrl: "https://example.org/datenschutz", env: .test)
-    private func club(_ id: String, _ name: String, _ status: Schemas.ClubStatus = .active) -> Schemas.Club {
-        .init(id: id, slug: id, name: name, hasLogo: false, features: Schemas.Feature.allCases, status: status)
+    private let page = LoginPage(passwordResetEnabled: true, usernameLoginUntil: nil, privacyUrl: "https://example.org/datenschutz", env: "test")
+    private func club(_ id: String, _ name: String, _ status: Schemas.ClubStatus = "active") -> Schemas.Club {
+        .init(id: id, slug: id, name: name, hasLogo: false, features: ["trainingsplan", "attendance", "elements", "lists"], status: status)
     }
     private func me(email: String? = "lea@example.org", until: String? = "2099-12-31", verified: Bool = false) -> Schemas.Me {
-        .init(id: "1", name: "Lea Muster", email: email, emailVerified: verified, usernameLoginUntil: until, roles: [.coach], section: .Tu, platformAdmin: false)
+        .init(id: "1", name: "Lea Muster", email: email, emailVerified: verified, usernameLoginUntil: until, roles: [V.coach], platformAdmin: false)
     }
 
     func testLogin() { shoot(LoginView(app: AppModel(ready: true, page: page)) {}, "login") }
@@ -34,9 +34,9 @@ final class AuthSnapshotTests: XCTestCase {
 
     func testClubSelect() {
         let ms: [Schemas.Membership] = [
-            .init(club: club("c1", "TV Musterdorf"), roles: [.coach, .head_coach], lastOpened: true),
-            .init(club: club("c2", "TV Nachbardorf"), roles: [.gymnast], lastOpened: false),
-            .init(club: club("c3", "Turnverein Beispielberg", .suspended), roles: [.club_admin], lastOpened: false),
+            .init(club: club("c1", "TV Musterdorf"), roles: [V.coach, V.head_coach], lastOpened: true),
+            .init(club: club("c2", "TV Nachbardorf"), roles: [V.participant], lastOpened: false),
+            .init(club: club("c3", "Turnverein Beispielberg", "suspended"), roles: [V.club_admin], lastOpened: false),
         ]
         shoot(ClubSelectView(app: AppModel(ready: true, me: me(verified: true)), model: ClubSelectModel(memberships: ms)), "club-select")
     }

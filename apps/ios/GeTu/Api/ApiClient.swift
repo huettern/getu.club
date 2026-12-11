@@ -17,11 +17,18 @@ extension Notification.Name {
     static let apiClubRequired = Notification.Name("getu.clubRequired")
     /// 403 `feature_off`: a stale screen of a feature the club switched off.
     static let apiFeatureOff = Notification.Name("getu.featureOff")
+    /// 426 `client_outdated`: this build is below the server's minimum version.
+    static let apiOutdated = Notification.Name("getu.outdated")
 }
 
 /// The API's timestamps come from JS `toISOString()` (with milliseconds), but some date-times arrive without a fraction; reads both, writes milliseconds.
 struct ApiDateTranscoder: DateTranscoder {
-    func encode(_ date: Date) throws -> String { date.formatted(Date.ISO8601FormatStyle(includingFractionalSeconds: true)) }
+    // Whole milliseconds by hand: the server compares `updatedAt` as a millisecond string and the date formatter truncates (…123 would come back as …122).
+    func encode(_ date: Date) throws -> String {
+        let ms = Int((date.timeIntervalSince1970 * 1000).rounded())
+        let whole = Date(timeIntervalSince1970: Double(ms.floorDiv(1000))).formatted(.iso8601)
+        return String(whole.dropLast()) + String(format: ".%03dZ", ((ms % 1000) + 1000) % 1000)
+    }
     func decode(_ s: String) throws -> Date {
         if let d = try? Date(s, strategy: Date.ISO8601FormatStyle(includingFractionalSeconds: true)) { return d }
         return try Date(s, strategy: .iso8601)
@@ -29,7 +36,7 @@ struct ApiDateTranscoder: DateTranscoder {
 }
 
 extension JSONDecoder {
-    /// For the hand-written reads of `getJSON`/`putJSON`/`postJSON`: the same date rule as the generated client.
+    /// For hand-written decodes (the logo and screenshot paths): the same date rule as the generated client.
     static var api: JSONDecoder {
         let d = JSONDecoder()
         d.dateDecodingStrategy = .custom { try ApiDateTranscoder().decode($0.singleValueContainer().decode(String.self)) }
@@ -38,6 +45,20 @@ extension JSONDecoder {
 }
 
 typealias LoginPage = Operations.getLoginPage.Output.Ok.Body.jsonPayload
+
+/// Every request names the app and its version (`X-Client`); the server refuses a build below its minimum with 426.
+struct ClientHeaderMiddleware: ClientMiddleware {
+    func intercept(
+        _ request: HTTPRequest, body: HTTPBody?, baseURL: URL, operationID: String,
+        next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
+    ) async throws -> (HTTPResponse, HTTPBody?) {
+        var request = request
+        request.headerFields[.xClient] = Api.clientHeader
+        return try await next(request, body, baseURL)
+    }
+}
+
+extension HTTPField.Name { static let xClient = Self("X-Client")! }
 
 /// Turns every non-2xx answer of the generated client into an `ApiError` (and the 401/409/403 notifications), the one place for it.
 struct ProblemMiddleware: ClientMiddleware {
@@ -61,6 +82,7 @@ enum Api {
     static var canSwitchServer: Bool { !info("PROD_API_URL").isEmpty }
     static func pick(api: String, prod: String, useProd: Bool) -> URL { URL(string: !prod.isEmpty && useProd ? prod : api)! }
     static var baseURL: URL { pick(api: info("API_URL"), prod: info("PROD_API_URL"), useProd: UserDefaults.standard.bool(forKey: prodKey)) }
+    static let clientHeader = "ios/" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")
     static let session: URLSession = {
         let c = URLSessionConfiguration.default
         c.httpCookieStorage = .shared
@@ -68,10 +90,10 @@ enum Api {
         return URLSession(configuration: c)
     }()
     static var client: Client { Client(
-        serverURL: baseURL.appendingPathComponent("api/v1"),
+        serverURL: baseURL.appendingPathComponent("api/v2"),
         configuration: .init(dateTranscoder: ApiDateTranscoder()),
         transport: URLSessionTransport(configuration: .init(session: session)),
-        middlewares: [ProblemMiddleware()]
+        middlewares: [ClientHeaderMiddleware(), ProblemMiddleware()]
     ) }
 
     /// Runs a generated-client call; whatever fails comes out as an `ApiError`.
@@ -91,6 +113,7 @@ enum Api {
         if status == 401 && code == "unauthenticated" { NotificationCenter.default.post(name: .apiUnauthorized, object: nil) }
         // A suspended club is handled like a lost club: back to the selection, which shows it as «Gesperrt».
         if status == 409 && (code == "club_required" || code == "club_suspended") { NotificationCenter.default.post(name: .apiClubRequired, object: nil) }
+        if status == 426 && code == "client_outdated" { NotificationCenter.default.post(name: .apiOutdated, object: nil) }
         if status == 403 && code == "feature_off" { NotificationCenter.default.post(name: .apiFeatureOff, object: nil) }
         return ApiError(status: status, code: code, retryAfter: p?["retryAfter"] as? Int)
     }
@@ -103,34 +126,13 @@ enum Api {
         try await call { try await client.chooseClub(body: .json(.init(clubId: id))).ok.body.json }
     }
 
-    /// PUT `{key: value}` with an explicit JSON null for a nil `value`.
-    /// shortcut: the generated client leaves a nil optional out of the body, but `until` and `personId` are required and null clears them (same gap as Android's raw call); upgrade when the generator keeps explicit nulls.
-    static func putNullable(_ path: String, _ key: String, _ value: String?) async throws {
-        _ = try await putJSON(path, JSONSerialization.data(withJSONObject: [key: value.map { $0 as Any } ?? NSNull()]))
-    }
-
-    /// PUT a JSON body built by hand; the answer's bytes. Same gap as `putNullable`: the attendance save needs `durationMin: null`, which the generated client would leave out.
-    static func putJSON(_ path: String, _ body: Data) async throws -> Data { try await sendJSON("PUT", path, body) }
-
-    /// POST a JSON body built by hand; the answer's bytes. Same gap: a new element list needs `apparatus`, `category` and `note` as explicit nulls.
-    static func postJSON(_ path: String, _ body: Data) async throws -> Data { try await sendJSON("POST", path, body) }
-
-    /// PATCH a JSON body built by hand; the answer's bytes. Same gap: a calendar entry needs `trainingId`/`hallId` and a gymnast `groupId` as explicit nulls (Android deletes and recreates the entry; here the PATCH just states the null).
-    static func patchJSON(_ path: String, _ body: Data) async throws -> Data { try await sendJSON("PATCH", path, body) }
-
-    /// GET answered as bytes, for what the generated models cannot decode.
-    static func getJSON(_ path: String) async throws -> Data { try await sendJSON("GET", path, nil) }
-
-    private static func sendJSON(_ method: String, _ path: String, _ body: Data?) async throws -> Data {
-        try await sendRaw(method, path, body: body, type: body == nil ? nil : "application/json").0
-    }
-
-    /// A request with any body type (and query), for what the generated client cannot carry: the club logo, the catalogue file, CSV downloads. The answer's bytes and content type.
+    /// A request with any body type (and query), for what the generated client cannot carry: the club logo (`ClubMark`). The answer's bytes and content type.
     static func sendRaw(_ method: String, _ path: String, query: [String: String] = [:], body: Data? = nil, type: String? = nil) async throws -> (Data, String) {
-        var c = URLComponents(url: baseURL.appendingPathComponent("api/v1/" + path), resolvingAgainstBaseURL: false)!
+        var c = URLComponents(url: baseURL.appendingPathComponent("api/v2/" + path), resolvingAgainstBaseURL: false)!
         if !query.isEmpty { c.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) } }
         var r = URLRequest(url: c.url!)
         r.httpMethod = method
+        r.setValue(clientHeader, forHTTPHeaderField: "X-Client")
         if let body { r.setValue(type, forHTTPHeaderField: "Content-Type"); r.httpBody = body }
         let (data, response): (Data, URLResponse)
         do { (data, response) = try await session.data(for: r) } catch { throw ApiError(status: 0, code: "network") }
@@ -144,3 +146,6 @@ enum Api {
         for c in HTTPCookieStorage.shared.cookies(for: baseURL) ?? [] { HTTPCookieStorage.shared.deleteCookie(c) }
     }
 }
+
+
+private extension Int { func floorDiv(_ d: Int) -> Int { (self - (((self % d) + d) % d)) / d } }

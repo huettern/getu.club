@@ -2,9 +2,10 @@ import SwiftUI
 
 // Bits the Start and the Trainingsplan screens share (Android's PlanUi.kt and the training colours of Ui.kt).
 
+/// `TrainingColor` is an open string: a colour this build does not know shows as petrol.
 extension TrainingColor {
-    var accent: Color { switch self { case .petrol: Tok.petrol; case .slate: Tok.color("slate"); case .plum: Tok.color("plum") } }
-    var soft: Color { switch self { case .petrol: Tok.petrolSoft; case .slate: Tok.color("slate-soft"); case .plum: Tok.color("plum-soft") } }
+    var accent: Color { switch self { case "slate": Tok.color("slate"); case "plum": Tok.color("plum"); default: Tok.petrol } }
+    var soft: Color { switch self { case "slate": Tok.color("slate-soft"); case "plum": Tok.color("plum-soft"); default: Tok.petrolSoft } }
 }
 
 struct ColorSquare: View {
@@ -82,7 +83,7 @@ struct WithDisc<Title: View>: View {
     let g: GroupSession
     @ViewBuilder var title: Title
     var body: some View {
-        HStack(spacing: Tok.space2) { title; ForEach(g.disciplines, id: \.self) { Apparatus(code: $0.rawValue) } }
+        HStack(spacing: Tok.space2) { title; ForEach(g.resources, id: \.self) { Apparatus(code: $0) } }
     }
 }
 

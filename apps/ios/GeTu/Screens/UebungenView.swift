@@ -24,16 +24,12 @@ final class UebungenModel {
 
     /// The web's «Neue Übung oder Liste»: an empty one called «Neue Übung» (with its Gerät) or «Neue Liste»; the new id, or nil with the error set.
     func create(app: String?) async -> String? {
-        // shortcut: built by hand, the generated client leaves `apparatus` and `category` out when nil, but the contract requires them as null; upgrade when the generator keeps explicit nulls.
-        let body: [String: Any] = ["kind": app != nil ? "routine" : "list", "name": app != nil ? "Neue Übung" : "Neue Liste", "apparatus": app ?? NSNull(), "category": NSNull(),
-                                   "items": [Any](), "people": [String](), "groups": [String]()]
-        do {
-            let data = try await Api.postJSON("element-lists", JSONSerialization.data(withJSONObject: body))
-            return ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["id"] as? String
+        let b = listInput(app != nil ? "routine" : "list", app != nil ? "Neue Übung" : "Neue Liste", app, nil, [], [], [])
+        do { return try await Api.call { try await Api.client.createElementList(body: .json(b)).created.body.json.id }
         } catch { self.error = errText(error); return nil }
     }
 
-    func shown(_ kind: ListSummary.kindPayload) -> [ListSummary] { (lists ?? []).filter { $0.kind == kind && (filter.isEmpty || norm($0.name).contains(norm(filter))) } }
+    func shown(_ kind: String) -> [ListSummary] { (lists ?? []).filter { $0.kind == kind && (filter.isEmpty || norm($0.name).contains(norm(filter))) } }
 }
 
 private func assignees(_ l: ListSummary) -> String {
@@ -42,7 +38,7 @@ private func assignees(_ l: ListSummary) -> String {
 }
 
 private func meta(_ l: ListSummary) -> String {
-    [code(l.apparatus?.rawValue).isEmpty ? "gemischt" : code(l.apparatus?.rawValue), l.category.flatMap { CAT_LABEL[$0.rawValue] }, "\(l.itemCount) Elemente", assignees(l).isEmpty ? nil : assignees(l)]
+    [code(l.apparatus).isEmpty ? "gemischt" : code(l.apparatus), l.category.flatMap { CAT_LABEL[$0] }, "\(l.itemCount) Elemente", assignees(l).isEmpty ? nil : assignees(l)]
         .compactMap { $0 }.joined(separator: " · ")
 }
 
@@ -96,7 +92,7 @@ struct UebungenList: View {
         List {
             ErrorBox(m.error).listRowBackground(Tok.surface).listRowSeparator(.hidden)
             GField(label: "Übungen und Listen filtern", text: $m.filter).listRowBackground(Tok.surface).listRowSeparator(.hidden)
-            ForEach([(ListSummary.kindPayload.routine, "Übungen", DESC_ROUTINE), (.list, "Listen", DESC_LIST)], id: \.1) { kind, title, desc in
+            ForEach([(V.routine, "Übungen", DESC_ROUTINE), (V.list, "Listen", DESC_LIST)], id: \.1) { kind, title, desc in
                 let g = m.shown(kind)
                 if !g.isEmpty {
                     Section {

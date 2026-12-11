@@ -4,9 +4,9 @@ import XCTest
 // The cases of apps/android/.../logic/AvailabilityTest.kt (same as apps/web/src/availability.test.ts).
 final class AvailabilityTests: XCTestCase {
     func testNextAnswerTappingTheSelectedOneClears() {
-        XCTAssertNil(nextAnswer(.A, .A))
-        XCTAssertEqual(.E, nextAnswer(.A, .E))
-        XCTAssertEqual(.P, nextAnswer(nil, .P))
+        XCTAssertNil(nextAnswer(V.A, V.A))
+        XCTAssertEqual(V.E, nextAnswer(V.A, V.E))
+        XCTAssertEqual(V.P, nextAnswer(nil, V.P))
     }
 
     func testRangeErrorAndMessage() {
@@ -30,10 +30,10 @@ final class AvailabilityTests: XCTestCase {
         func day(_ st: TrainingStatus, _ gst: TrainingStatus, _ id: String) -> Day {
             mkDay("2026-11-09", [mkSession(7, [mkGroup(3, [], slots: [mkSlot(4, 2, person: mkPerson(id, "p")), mkSlot(5, 2)], status: gst)], status: st)])
         }
-        XCTAssertTrue(leadsOn(day(.planned, .planned, me), me))
-        XCTAssertFalse(leadsOn(day(.planned, .planned, u(9)), me))
-        XCTAssertFalse(leadsOn(day(.cancelled, .planned, me), me))
-        XCTAssertFalse(leadsOn(day(.planned, .cancelled, me), me))
+        XCTAssertTrue(leadsOn(day(V.planned, V.planned, me), me))
+        XCTAssertFalse(leadsOn(day(V.planned, V.planned, u(9)), me))
+        XCTAssertFalse(leadsOn(day(V.cancelled, V.planned, me), me))
+        XCTAssertFalse(leadsOn(day(V.planned, V.cancelled, me), me))
         XCTAssertFalse(leadsOn(nil, me))
     }
 }

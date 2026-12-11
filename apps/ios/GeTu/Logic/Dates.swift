@@ -39,15 +39,6 @@ func formatDate(_ s: String) -> String { s.split(separator: "-").reversed().join
 
 func lockMinutes(_ retryAfterSeconds: Int) -> Int { max(1, Int((Double(retryAfterSeconds) / 60).rounded(.up))) }
 
-/// Default end of the plan generation: the next 31 July on or after `now`, capped to 365 days after `from` and never before `from`.
-func seasonEnd(_ now: String, _ from: String) -> String {
-    let n = parse(now), y = utc.component(.year, from: n)
-    var end = parse("\(y)-07-31")
-    if n > end { end = parse("\(y + 1)-07-31") }
-    let f = parse(from)
-    return iso(max(f, min(end, utc.date(byAdding: .day, value: 365, to: f)!)))
-}
-
 func mondayOf(_ s: String) -> String {
     let d = parse(s)
     return iso(utc.date(byAdding: .day, value: -((utc.component(.weekday, from: d) + 5) % 7), to: d)!) // weekday 1 = Sunday
@@ -61,7 +52,7 @@ func formatDay(_ s: String) -> String {
 
 /// The first `count` dates of the plan with at least one planned session.
 func trainingDates(_ days: [Components.Schemas.Day], _ count: Int) -> [String] {
-    Array(days.filter { d in d.sessions.contains { $0.value1.status == .planned } }.map(\.date).prefix(count))
+    Array(days.filter { d in d.sessions.contains { $0.value1.status == V.planned } }.map(\.date).prefix(count))
 }
 
 /// Groups in order of first appearance, like Kotlin's `groupBy`.

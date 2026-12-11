@@ -5,18 +5,18 @@ import XCTest
 final class PlanTableTests: XCTestCase {
     private let me = u(99)
 
-    private func g(_ id: Int, _ disciplines: [DisciplineCode], _ slotPerson: String? = nil, status: TrainingStatus = .planned) -> GroupSession {
+    private func g(_ id: Int, _ disciplines: [String], _ slotPerson: String? = nil, status: TrainingStatus = V.planned) -> GroupSession {
         mkGroup(id, disciplines, slots: [mkSlot(200 + id, 100 + id, person: slotPerson.map { mkPerson($0, "p") })], status: status)
     }
-    private func sess(_ t: Int, _ groups: [GroupSession], status: TrainingStatus = .planned, start: String = "18:00", end: String = "20:00") -> Session {
+    private func sess(_ t: Int, _ groups: [GroupSession], status: TrainingStatus = V.planned, start: String = "18:00", end: String = "20:00") -> Session {
         mkSession(t, groups, status: status, start: start, end: end)
     }
 
     private lazy var days = [
-        mkDay("2026-11-09", [sess(1, [g(1, [.Bo, .SR], me), g(2, [])]), sess(2, [g(3, [.SR], nil, status: .cancelled)])]),
+        mkDay("2026-11-09", [sess(1, [g(1, ["BO", "SR"], me), g(2, [])]), sess(2, [g(3, ["SR"], nil, status: V.cancelled)])]),
         mkDay("2026-11-10", [], calendar: [mkNote("Ferien", true)]),
         mkDay("2026-11-11", [], calendar: [mkNote("Hinweis", false)]),
-        mkDay("2026-11-16", [sess(1, [g(1, [.SR])], status: .cancelled)]),
+        mkDay("2026-11-16", [sess(1, [g(1, ["SR"])], status: V.cancelled)]),
     ]
 
     func testBuildTableColumnsCellsClosedDaysWeeks() {
@@ -26,7 +26,7 @@ final class PlanTableTests: XCTestCase {
         XCTAssertEqual(["KW 46 · 9.–15. Nov. 2026", "KW 47 · 16.–22. Nov. 2026"], t.weeks.map(\.label))
         XCTAssertEqual(2, t.weeks[0].rows.count) // the note-only day has no row
         let (mon, tue) = (t.weeks[0].rows[0], t.weeks[0].rows[1])
-        XCTAssertEqual(PlanCell.ok([.Bo, .SR]), mon.cells[u(1)])
+        XCTAssertEqual(PlanCell.ok(["BO", "SR"]), mon.cells[u(1)])
         XCTAssertEqual(PlanCell.cancelled, mon.cells[u(3)])
         XCTAssertEqual("Ferien", tue.closed)
         XCTAssertEqual(PlanCell.cancelled, t.weeks[1].rows[0].cells[u(1)])
@@ -40,8 +40,8 @@ final class PlanTableTests: XCTestCase {
     }
 
     func testBuildTableOrdersTrainingsByStartTimeThenName() {
-        let late = sess(2, [g(3, [.SR])])
-        let early = sess(1, [g(1, [.Bo])], start: "17:15")
+        let late = sess(2, [g(3, ["SR"])])
+        let early = sess(1, [g(1, ["BO"])], start: "17:15")
         XCTAssertEqual(["T1", "T2"], buildTable([mkDay("2026-11-09", [late, early])], "2026-11-12").trainings.map(\.name))
     }
 
@@ -63,22 +63,22 @@ final class PlanTableTests: XCTestCase {
         XCTAssertEqual(["Mo 18:00–20:00", "Mo 18:00–20:00"], r.trainings.map(\.time))
         XCTAssertEqual([["Tu 1", "Tu 2"], ["Tu 3"]], r.trainings.map { $0.groups.map(\.name) })
         let tu1 = r.trainings[0].groups[0].cells
-        XCTAssertEqual([PlanCell.ok([.Bo, .SR]), .none, .cancelled], tu1.map(\.cell))
+        XCTAssertEqual([PlanCell.ok(["BO", "SR"]), .none, .cancelled], tu1.map(\.cell))
         XCTAssertEqual(u(101), tu1[0].gsId)
         XCTAssertTrue(tu1[0].mine)
         XCTAssertEqual([[u(1)]], buildRotated(days, "2026-11-12", me, onlyMine: true).trainings.map { $0.groups.map(\.id) })
     }
 
     func testBuildRotatedDifferingWeekdaysShowTheWeekday() {
-        let fri = sess(1, [g(1, [.Bo])], start: "17:15", end: "18:45")
-        let r = buildRotated([mkDay("2026-11-09", [sess(1, [g(1, [.Bo])])]), mkDay("2026-11-13", [fri])], "2026-11-12", me)
+        let fri = sess(1, [g(1, ["BO"])], start: "17:15", end: "18:45")
+        let r = buildRotated([mkDay("2026-11-09", [sess(1, [g(1, ["BO"])])]), mkDay("2026-11-13", [fri])], "2026-11-12", me)
         XCTAssertEqual("Mo 18:00–20:00 · Fr 17:15–18:45", r.trainings[0].time)
     }
 
     func testNextTrainingFirstOwnPlannedSessionFromToday() {
         let d = [
             mkDay("2026-11-09", [sess(1, [g(1, [], me)])]),
-            mkDay("2026-11-16", [sess(1, [g(1, [], me, status: .cancelled)])]),
+            mkDay("2026-11-16", [sess(1, [g(1, [], me, status: V.cancelled)])]),
             mkDay("2026-11-20", [sess(1, [g(1, [], me)])]),
         ]
         XCTAssertEqual("2026-11-20", nextTraining(d, "2026-11-12", me)?.day.date)
@@ -115,7 +115,7 @@ final class PlanTableTests: XCTestCase {
     }
 
     func testApparatusNameKnowsTheSixCodesInAnyCaseAndNothingElse() {
-        XCTAssertEqual(["Barren", "Reck", "Boden", "Schaukelringe", "Sprung", "Schulstufenbarren"], ["Ba", "RE", "bo", "SR", "Sp", "SSB"].map { apparatusName($0) })
+        XCTAssertEqual(["Barren", "Reck", "Boden", "Schaukelringe", "Sprung", "Schulstufenbarren"], ["BA", "RE", "BO", "SR", "SP", "SSB"].map { apparatusName($0) })
         XCTAssertNil(apparatusName("K1-P"))
     }
 }

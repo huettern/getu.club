@@ -40,7 +40,7 @@ final class ElementeModel {
         error = false
         do {
             let els = try await Api.call { try await Api.client.listElements().ok.body.json }
-            abbr = try JSONDecoder.api.decode([Abbreviation].self, from: await Api.getJSON("element-abbreviations"))
+            abbr = try await Api.call { try await Api.client.listElementAbbreviations().ok.body.json }
             index = buildIndex(els); levels = Self.levels(of: els)
         } catch { self.error = true }
     }
@@ -87,8 +87,8 @@ struct ElChips: View {
     var more = false
     var body: some View {
         FlowLayout(hSpacing: 4, vSpacing: 4) {
-            if let a = e.apparatus, !a.rawValue.isEmpty {
-                Apparatus(code: a.rawValue, style: "caption", color: Tok.ink).fontWeight(.bold)
+            if let a = e.apparatus, !a.isEmpty {
+                Apparatus(code: a, style: "caption", color: Tok.ink).fontWeight(.bold)
                     .padding(.horizontal, 6).padding(.vertical, 1).background(Tok.petrolSoft, in: RoundedRectangle(cornerRadius: Tok.radiusSm))
             } else { ElChip(text: "–", strong: true) }
             if isHeld(e.title) { ElChip(text: "Halteelement") }
@@ -115,11 +115,11 @@ struct ElementeView: View {
         if sizeClass == .regular {
             NavigationSplitView {
                 Group {
-                    if m.tab == 1 && app.on(.lists) { UebungenList(app: app, m: l, tab: $m.tab) } else { ElementeCatalogue(app: app, m: m) }
+                    if m.tab == 1 && app.on(V.lists) { UebungenList(app: app, m: l, tab: $m.tab) } else { ElementeCatalogue(app: app, m: m) }
                 }
                 .toolbar { ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Label("Mehr", systemImage: "chevron.backward") }.foregroundStyle(Tok.petrol) } }
             } detail: {
-                if m.tab == 1 && app.on(.lists) {
+                if m.tab == 1 && app.on(V.lists) {
                     if let id = l.openId { UebungView(app: app, id: id, onChange: { reload() }, onDeleted: { l.openId = nil }).id(id) }
                     else { Muted("Wähle eine Übung oder Liste.").frame(maxWidth: .infinity, maxHeight: .infinity).background(Tok.surface) }
                 } else if let id = m.openId { ElementView(app: app, id: id).id(id) }
@@ -128,7 +128,7 @@ struct ElementeView: View {
             .toolbar(.hidden, for: .navigationBar) // the pushed «Mehr» bar would double the split view's own
         } else {
             Group {
-                if m.tab == 1 && app.on(.lists) { UebungenList(app: app, m: l, tab: $m.tab) } else { ElementeCatalogue(app: app, m: m) }
+                if m.tab == 1 && app.on(V.lists) { UebungenList(app: app, m: l, tab: $m.tab) } else { ElementeCatalogue(app: app, m: m) }
             }
             .navigationDestination(item: $m.openId) { id in ElementView(app: app, id: id) }
             .navigationDestination(item: $l.openId) { id in UebungView(app: app, id: id, onChange: { reload() }, onDeleted: { l.openId = nil }) }
@@ -146,7 +146,7 @@ struct ElementeCatalogue: View {
     private var flow: AnyLayout { type.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout(spacing: Tok.space2)) }
 
     var body: some View {
-        let lists = app.on(.lists)
+        let lists = app.on(V.lists)
         let r = m.result()
         VStack(spacing: 0) {
             if lists { ElementeTabs(tab: $m.tab) }

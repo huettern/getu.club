@@ -82,7 +82,7 @@ struct PlanTableView: View {
                 cellBox(col, rowH, bg) {
                     switch c.cell {
                     case .ok(let ds) where ds.isEmpty: Text("frei").tok("caption").foregroundStyle(Tok.inkMuted)
-                    case .ok(let ds): HStack(spacing: 0) { ForEach(ds, id: \.self) { Apparatus(code: $0.rawValue).frame(maxWidth: .infinity) } }
+                    case .ok(let ds): HStack(spacing: 0) { ForEach(ds, id: \.self) { Apparatus(code: $0).frame(maxWidth: .infinity) } }
                     default: Text("Fällt aus").tok("caption").foregroundStyle(Tok.inkMuted).multilineTextAlignment(.center)
                     }
                 }

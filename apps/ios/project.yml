@@ -23,7 +23,9 @@ targets:
   GeTu:
     type: application
     platform: iOS
-    sources: [GeTu]
+    sources:
+      - GeTu
+      - { path: ../../packets/getu/manifest.json, buildPhase: resources }
     entitlements:
       path: GeTu/GeTu.entitlements
       properties:

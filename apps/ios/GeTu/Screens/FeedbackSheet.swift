@@ -47,7 +47,7 @@ final class FeedbackModel {
         if !bad.isEmpty { error = bad; return false }
         busy = true; error = ""
         defer { busy = false }
-        let s = withShot ? shot.map { Components.Schemas.FeedbackScreenshot(_type: .image_sol_jpeg, data: $0.jpeg.base64EncodedString()) } : nil
+        let s = withShot ? shot.map { Components.Schemas.FeedbackScreenshot(_type: V.image_sol_jpeg, data: $0.jpeg.base64EncodedString()) } : nil
         do { _ = try await Api.call { try await Api.client.createFeedback(body: .json(buildBody(draft, page, feedbackClient(width: width), s))).created }; return true }
         catch { self.error = sendError(error); return false }
     }

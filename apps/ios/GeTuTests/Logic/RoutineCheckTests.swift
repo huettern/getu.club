@@ -9,13 +9,13 @@ final class RoutineCheckTests: XCTestCase {
     override func setUpWithError() throws { try XCTSkipIf(all == nil, "catalogue missing") }
 
     func testBodenK5IsAllMet() throws {
-        let r = try run("Bo", "K5", [2, 16, 38, 5, 12, 70])
+        let r = try run("BO", "K5", [2, 16, 38, 5, 12, 70])
         XCTAssertEqual([], r.checks.filter { $0.status != .ok && $0.status != .check })
         XCTAssertEqual(0.0, r.totalDeduction, accuracy: 0)
     }
 
     func testBodenK6WithABasiselement() throws {
-        let r = try run("Bo", "K6", [2, 16, 38, 5, 12, 70, 123])
+        let r = try run("BO", "K6", [2, 16, 38, 5, 12, 70, 123])
         let b = find(r, "Basiselement")
         XCTAssertEqual(.miss, b.status); XCTAssertEqual(1.2, b.deduction!, accuracy: 1e-9); XCTAssertEqual("3.1.1", b.section)
         let k = find(r, "4× SW5–7")
@@ -23,20 +23,20 @@ final class RoutineCheckTests: XCTestCase {
     }
 
     func testBodenK4CountsPflichtAndWahl() throws {
-        let r = try run("Bo", "K4", [85, 16, 38, 15, 67, 70])
+        let r = try run("BO", "K4", [85, 16, 38, 15, 67, 70])
         let p = find(r, "Pflichtelemente")
         XCTAssertEqual(.miss, p.status); XCTAssertEqual("Pflichtelemente: 0 von 2", p.label); XCTAssertEqual(2.4, p.deduction!, accuracy: 1e-9)
         XCTAssertEqual(.ok, find(r, "Wahlelemente").status)
     }
 
     func testBarrenK5HasHalteelementAndAbgang() throws {
-        let r = try run("Ba", "K5", [611, 612, 614, 735, 765, 657])
+        let r = try run("BA", "K5", [611, 612, 614, 735, 765, 657])
         XCTAssertEqual(.ok, find(r, "Halteelement").status)
         XCTAssertEqual(.ok, find(r, "Abgang").status)
     }
 
     func testSprungK6WithTheSameJumpTwice() throws {
-        let r = try run("Sp", "K6", [379, 379])
+        let r = try run("SP", "K6", [379, 379])
         XCTAssertEqual(.miss, find(r, "doppelt").status) // repeated element [2.11.1.3]
         let g = find(r, "Beide Sprünge gleich")
         XCTAssertEqual(.miss, g.status); XCTAssertEqual(3.0, g.deduction!, accuracy: 1e-9)

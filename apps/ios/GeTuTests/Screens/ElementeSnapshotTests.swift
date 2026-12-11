@@ -21,26 +21,26 @@ final class ElementeSnapshotTests: XCTestCase {
     }
 
     private func app(admin: Bool = false) -> AppModel {
-        let me = Schemas.Me(id: lea.id, name: lea.name, email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: admin ? [.coach, .club_admin] : [.coach], section: .Tu, platformAdmin: false)
-        let club = Schemas.Club(id: "c1", slug: "c1", name: "TV Musterdorf", hasLogo: false, features: Schemas.Feature.allCases, status: .active)
+        let me = Schemas.Me(id: lea.id, name: lea.name, email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: admin ? [V.coach, V.club_admin] : [V.coach], platformAdmin: false)
+        let club = Schemas.Club(id: "c1", slug: "c1", name: "TV Musterdorf", hasLogo: false, features: ["trainingsplan", "attendance", "elements", "lists"], status: "active")
         return AppModel(ready: true, me: me, club: club)
     }
 
     private func el(_ id: Int, _ title: String, _ apparatus: String, _ difficulty: String? = nil, _ levels: [String] = [], _ groups: [String] = [], criteria: [String] = [], pic: Bool = true) -> CatElement {
-        CatElement(id: id, title: title, apparatus: .init(rawValue: apparatus), difficulty: difficulty, levels: levels, groups: groups, criteria: criteria, pictogram: pic ? "pic" : nil, withdrawn: false)
+        CatElement(id: id, title: title, apparatus: apparatus, difficulty: difficulty, levels: levels, groups: groups, criteria: criteria, pictogram: pic ? "pic" : nil, withdrawn: false)
     }
 
-    private lazy var rolle = el(123, "Rolle rückwärts im Kreis", "Bo", nil, ["B", "K1-W", "K2-P"], ["Walzen"], criteria: ["Hände neben den Schultern aufsetzen.", "Beine bleiben bis zum Ende gestreckt.", "Aufstehen ohne Hilfe der Hände."])
+    private lazy var rolle = el(123, "Rolle rückwärts im Kreis", "BO", nil, ["B", "K1-W", "K2-P"], ["Walzen"], criteria: ["Hände neben den Schultern aufsetzen.", "Beine bleiben bis zum Ende gestreckt.", "Aufstehen ohne Hilfe der Hände."])
     private lazy var all: [CatElement] = [
-        el(125, "Rolle rückwärts im Stand", "Bo", nil, ["K1-W"]), rolle,
-        el(135, "Rolle rückwärts mit gestreckter Haltung", "Bo", nil, ["K1-W"]),
-        el(144, "Rolle vorwärts ohne Hilfe der Arme", "Bo", nil, ["B"], ["Walzen"]),
-        el(54, "Wellenritt", "Bo", "SW6", [], ["Sitzformen"], pic: false),
-        el(1, "2 ½ Salto vorwärts", "Bo", "SW7", [], ["Flugfiguren"]),
-        el(474, "Hangkippe", "Re", "SW6", [], ["Schwungformen"]),
-        el(735, "Schwebekippe zum Reitsitz", "Ba", "SW5", ["K4-W"], ["Schwungformen"]),
-        el(765, "Spreizstütz --", "Ba", "SW5", ["K3-W", "K4-W", "K5-P"], ["Stützformen"]),
-        el(379, "Hechtsalto vorwärts", "Sp", "SW6", [], ["Flugfiguren"]),
+        el(125, "Rolle rückwärts im Stand", "BO", nil, ["K1-W"]), rolle,
+        el(135, "Rolle rückwärts mit gestreckter Haltung", "BO", nil, ["K1-W"]),
+        el(144, "Rolle vorwärts ohne Hilfe der Arme", "BO", nil, ["B"], ["Walzen"]),
+        el(54, "Wellenritt", "BO", "SW6", [], ["Sitzformen"], pic: false),
+        el(1, "2 ½ Salto vorwärts", "BO", "SW7", [], ["Flugfiguren"]),
+        el(474, "Hangkippe", "RE", "SW6", [], ["Schwungformen"]),
+        el(735, "Schwebekippe zum Reitsitz", "BA", "SW5", ["K4-W"], ["Schwungformen"]),
+        el(765, "Spreizstütz --", "BA", "SW5", ["K3-W", "K4-W", "K5-P"], ["Stützformen"]),
+        el(379, "Hechtsalto vorwärts", "SP", "SW6", [], ["Flugfiguren"]),
     ]
     private let abbr = [Abbreviation(abbr: "rw", expansion: "rückwärts"), Abbreviation(abbr: "vw", expansion: "vorwärts"), Abbreviation(abbr: "geh", expansion: "gehockt")]
 
@@ -81,7 +81,7 @@ final class ElementeSnapshotTests: XCTestCase {
         .init(element: rolle, hints: hints ? [
             hint(1, marco, "**Hände zuerst** neben die Ohren.\n\n- Kinn auf die Brust\n- Beine eng halten\n\nDazu *langsam* anrollen."),
             hint(2, lea, "Zuerst an der schiefen Ebene üben.", edited: true),
-        ] : [], lists: lists ? [.init(id: u(300), kind: .routine, name: "Aufwärmen K3", position: 2), .init(id: u(301), kind: .list, name: "Bodenelemente Wettkampf", position: 5)] : [])
+        ] : [], lists: lists ? [.init(id: u(300), kind: V.routine, name: "Aufwärmen K3", position: 2), .init(id: u(301), kind: V.list, name: "Bodenelemente Wettkampf", position: 5)] : [])
     }
 
     private func page(_ m: ElementModel, admin: Bool = true) -> some View { NavigationStack { ElementView(app: app(admin: admin), id: 123, model: m) } }
@@ -96,9 +96,9 @@ final class ElementeSnapshotTests: XCTestCase {
     private func lists() -> [ListSummary] {
         func at(_ d: Int) -> Date { ISO8601DateFormatter().date(from: "2026-11-\(d)T12:00:00Z")! }
         return [
-            .init(id: u(300), kind: .routine, name: "Aufwärmen K3", apparatus: .Bo, itemCount: 8, people: [], groups: [], updatedAt: at(24), updatedBy: marco),
-            .init(id: u(301), kind: .list, name: "Bodenelemente Wettkampf", apparatus: nil, itemCount: 14, people: [], groups: [], updatedAt: at(22), updatedBy: lea),
-            .init(id: u(302), kind: .routine, name: "Reck Kür", apparatus: .Re, itemCount: 1, people: [], groups: [], updatedAt: at(10), updatedBy: lea),
+            .init(id: u(300), kind: V.routine, name: "Aufwärmen K3", apparatus: "BO", itemCount: 8, people: [], groups: [], updatedAt: at(24), updatedBy: marco),
+            .init(id: u(301), kind: V.list, name: "Bodenelemente Wettkampf", apparatus: nil, itemCount: 14, people: [], groups: [], updatedAt: at(22), updatedBy: lea),
+            .init(id: u(302), kind: V.routine, name: "Reck Kür", apparatus: "RE", itemCount: 1, people: [], groups: [], updatedAt: at(10), updatedBy: lea),
         ]
     }
 
@@ -108,7 +108,7 @@ final class ElementeSnapshotTests: XCTestCase {
     }
 
     func testAddToNewRoutine() {
-        let m = AddToModel(lists: lists()); m.newName = "Wettkampfübung Boden"; m.newRoutine = true; m.newApp = "Bo"
+        let m = AddToModel(lists: lists()); m.newName = "Wettkampfübung Boden"; m.newRoutine = true; m.newApp = "BO"
         shoot(AddToSheet(ids: [123], model: m, onClose: {}), "element-hinzufuegen-neu")
     }
 

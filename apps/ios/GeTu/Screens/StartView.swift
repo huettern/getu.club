@@ -25,7 +25,7 @@ final class StartModel {
         do {
             let d = try await Api.call { try await Api.client.getPlan(query: .init(from: now, to: addDays(now, 14))).ok.body.json }
             // The board only decorates; its failure must not hide the plan. Neither do the tasks.
-            let o = try? await Api.call { try await Api.client.listBoard(query: .init(state: .open, from: now, to: addDays(now, 60))).ok.body.json }
+            let o = try? await Api.call { try await Api.client.listBoard(query: .init(state: "open", from: now, to: addDays(now, 60))).ok.body.json }
             let g = withTasks ? ((try? await Api.call { try await Api.client.getMyTasks().ok.body.json })?.attendance ?? []) : []
             days = d; open = o; gaps = g; error = false
         } catch {
@@ -43,8 +43,8 @@ struct StartView: View {
 
     var body: some View {
         if let me = app.me {
-            let plan = app.on(.trainingsplan), attendance = app.on(.attendance)
-            let manager = me.roles.contains { $0 == .head_coach || $0 == .club_admin }
+            let plan = app.on(V.trainingsplan), attendance = app.on(V.attendance)
+            let manager = me.roles.contains { $0 == V.head_coach || $0 == V.club_admin }
             NavigationStack {
                 ScrollView {
                     content(me, plan: plan, attendance: attendance)
@@ -152,7 +152,7 @@ struct StartView: View {
                             WithDisc(g: next.group) {
                                 Text("\(formatDay(next.day.date)) · \(startGroupLabel(next.group.group.name, next.group.group.level))").tok("heading").foregroundStyle(Tok.ink).multilineTextAlignment(.leading)
                             }
-                            Muted("\(next.session.startTime)–\(next.session.endTime) · \(next.session.hall.name) · \(coachNames(next.group, me.id))")
+                            Muted("\(next.session.startTime)–\(next.session.endTime) · \(next.session.facility.name) · \(coachNames(next.group, me.id))")
                         } else if m.days != nil {
                             Text("Kein Training in den nächsten 14 Tagen").tok("heading").foregroundStyle(Tok.ink)
                         }
@@ -185,7 +185,7 @@ struct StartView: View {
         let g = r.group, own = g.holds(me.id), c = coachParts(g, me.id)
         return VStack(alignment: .leading, spacing: 2) {
             Text(startGroupLabel(g.group.name, g.group.level) + (own ? " (Du)" : "")).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
-            if g.disciplines.isEmpty { Muted("kein Geräteplan") } else { HStack(spacing: Tok.space2) { ForEach(g.disciplines, id: \.self) { Apparatus(code: $0.rawValue) } } }
+            if g.resources.isEmpty { Muted("kein Geräteplan") } else { HStack(spacing: Tok.space2) { ForEach(g.resources, id: \.self) { Apparatus(code: $0) } } }
             if c.names.isEmpty && c.open == 0 { Muted("Leitung: –") }
             else {
                 HStack {
@@ -237,7 +237,7 @@ struct StartView: View {
                     if i > 0 { Divider().overlay(Tok.line) }
                     VStack(alignment: .leading, spacing: 2) {
                         WithDisc(g: u.group) { Text("\(formatDay(u.day.date)) · \(startGroupLabel(u.group.group.name, u.group.group.level))").tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink) }
-                        Muted("\(u.session.startTime)–\(u.session.endTime) · \(u.session.hall.name) · \(coachNames(u.group, me.id))")
+                        Muted("\(u.session.startTime)–\(u.session.endTime) · \(u.session.facility.name) · \(coachNames(u.group, me.id))")
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).padding(Tok.space4)
                 }

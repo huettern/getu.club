@@ -3,20 +3,18 @@ import Foundation
 // Port of apps/android/.../logic/RoutineCheck.kt (itself apps/web/src/routineCheck.ts): STV «Weisungen Einzelgeräteturnen 2026», section numbers in brackets. Re-issued every year: edit the tables only.
 
 let CATS = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "DH"]
-private let NAME = ["Bo": "Boden", "Re": "Reck", "Ba": "Barren", "SSB": "Schulstufenbarren", "SR": "Schaukelringe", "Sp": "Sprung"]
-let APPARATUS_NAME = NAME
 
 private enum Format { case pw(Int, Int), pflicht, kuer, sprung }
 
 private let FORMAT: [String: [String: Format]] = [
-    "K1": ["Re": .pw(2, 2), "Bo": .pw(2, 4), "SR": .pflicht, "Sp": .pflicht, "Ba": .pflicht],
-    "K2": ["Re": .pw(2, 3), "Bo": .pw(2, 4), "SR": .pflicht, "Sp": .pflicht, "Ba": .pflicht],
-    "K3": ["Re": .pw(2, 3), "Bo": .pw(2, 4), "SR": .pflicht, "Sp": .pflicht, "Ba": .pw(2, 3)],
-    "K4": ["Re": .pw(2, 3), "Bo": .pw(2, 4), "SR": .pw(2, 3), "Sp": .pflicht, "Ba": .pw(2, 3)],
-    "K5": ["Re": .kuer, "Bo": .kuer, "SR": .kuer, "Sp": .sprung, "Ba": .kuer],
-    "K6": ["Re": .kuer, "Bo": .kuer, "SR": .kuer, "Sp": .sprung, "Ba": .kuer],
-    "K7": ["Re": .kuer, "Bo": .kuer, "SR": .kuer, "Sp": .sprung, "Ba": .kuer],
-    "DH": ["Re": .kuer, "Bo": .kuer, "SR": .kuer, "Sp": .sprung, "Ba": .kuer],
+    "K1": ["RE": .pw(2, 2), "BO": .pw(2, 4), "SR": .pflicht, "SP": .pflicht, "BA": .pflicht],
+    "K2": ["RE": .pw(2, 3), "BO": .pw(2, 4), "SR": .pflicht, "SP": .pflicht, "BA": .pflicht],
+    "K3": ["RE": .pw(2, 3), "BO": .pw(2, 4), "SR": .pflicht, "SP": .pflicht, "BA": .pw(2, 3)],
+    "K4": ["RE": .pw(2, 3), "BO": .pw(2, 4), "SR": .pw(2, 3), "SP": .pflicht, "BA": .pw(2, 3)],
+    "K5": ["RE": .kuer, "BO": .kuer, "SR": .kuer, "SP": .sprung, "BA": .kuer],
+    "K6": ["RE": .kuer, "BO": .kuer, "SR": .kuer, "SP": .sprung, "BA": .kuer],
+    "K7": ["RE": .kuer, "BO": .kuer, "SR": .kuer, "SP": .sprung, "BA": .kuer],
+    "DH": ["RE": .kuer, "BO": .kuer, "SR": .kuer, "SP": .sprung, "BA": .kuer],
 ]
 
 private struct Fixed { let n: Int; let sw: Int }
@@ -31,7 +29,7 @@ private let KUER: [String: KuerRule] = [
     "DH": KuerRule(fixed: nil, range: Range_(n: 6, min: 5, max: 7), dismountMin: 5),
 ]
 private let KUER_MIN_ELEMENTS = 6
-private let DISMOUNT_FREE: Set<String> = ["Bo"]
+private let DISMOUNT_FREE: Set<String> = ["BO"]
 // ASSUMPTION as on the web: the Abgang is the last element and one of the 6 counted ones.
 private let DISMOUNT_IS_ONE_OF_THE_SIX = true
 
@@ -41,21 +39,21 @@ private let SPRUNG: [String: [ClosedRange<Int>]] = ["K5": [5...5, 5...7], "K6": 
 // [3.1.1] Gerätespezifische Anforderungen: heuristics on the title, as on the web.
 private struct Req: Sendable { let label: String; var test: (@Sendable (CatElement) -> Bool)? = nil; var rotations: Int? = nil; var manual = false }
 private let APPARATUS_REQ: [String: [Req]] = [
-    "Bo": [
+    "BO": [
         Req(label: "1 Element zum oder durch den Handstand (I-Pose)", test: { $0.title.range(of: "handstand", options: .caseInsensitive) != nil }),
         Req(label: "2 Elemente mit unterschiedlicher Rotation (mind. 2 von 3)", rotations: 2),
     ],
-    "Ba": [Req(label: "1 Halteelement (2 Sekunden, im Titel «--»)", test: { $0.title.contains("--") })],
-    "Re": [Req(label: "Nur Hochreck: mind. 1 Schwungelement durch den Hang", manual: true)],
+    "BA": [Req(label: "1 Halteelement (2 Sekunden, im Titel «--»)", test: { $0.title.contains("--") })],
+    "RE": [Req(label: "Nur Hochreck: mind. 1 Schwungelement durch den Hang", manual: true)],
 ]
 private let ROTATION: [(String, String)] = [("sw", "seitwärts|\\bRad\\b"), ("rw", "rückwärts|Flick"), ("vw", "vorwärts")]
 
 // [2.11.1.5, 2.11.1.6] Leer- und Zwischenschwünge, only Reck, Barren, Schaukelringe: a reminder.
 func swingRule(_ cat: String, _ app: String) -> String? {
-    if !["Re", "Ba", "SR"].contains(app) { return nil }
+    if !["RE", "BA", "SR"].contains(app) { return nil }
     if ["K1", "K2", "K3"].contains(cat) { return "Leer- und Zwischenschwünge erlaubt." }
     if cat == "K4" { return app == "SR" ? "Höchstens 1 Leerschwung (auch im Sturzhang), keine Zwischenschwünge." : "Leer- und Zwischenschwünge frei." }
-    let leer = ["Re": "Höchstens 1 Leerschwung", "SR": "Höchstens 1 Leerschwung (auch im Sturzhang)", "Ba": "Höchstens 2 Leerschwünge, nicht nacheinander"][app]!
+    let leer = ["RE": "Höchstens 1 Leerschwung", "SR": "Höchstens 1 Leerschwung (auch im Sturzhang)", "BA": "Höchstens 2 Leerschwünge, nicht nacheinander"][app]!
     return "\(leer), keine Zwischenschwünge."
 }
 
@@ -102,10 +100,10 @@ func checkRoutine(_ app: String, _ cat: String, _ ids: [Int], _ elements: [Int: 
     if dup > 0 { bad("\(dup) Element(e) doppelt: Wiederholungen zählen nicht für die Anforderung", "2.11.1.3") }
 
     guard let fmt else {
-        checks.append(Check(section: "2.3", label: "\(NAME[app] ?? app) ist in den EGT-Weisungen für \(CAT_LABEL[cat] ?? cat) nicht geregelt", status: .info, deduction: nil, text: app == "SSB" ? "Schulstufenbarren kommt im Einzelgeräteturnen nicht vor." : ""))
+        checks.append(Check(section: "2.3", label: "\(resourceName(app) ?? app) ist in den EGT-Weisungen für \(CAT_LABEL[cat] ?? cat) nicht geregelt", status: .info, deduction: nil, text: app == "SSB" ? "Schulstufenbarren kommt im Einzelgeräteturnen nicht vor." : ""))
         return done("Nicht geregelt")
     }
-    if app == "Ba" { ask("Barren turnen nur Turner (Turnerinnen: 4-Kampf ohne Barren)", "2.1") }
+    if app == "BA" { ask("Barren turnen nur Turner (Turnerinnen: 4-Kampf ohne Barren)", "2.1") }
 
     if case .pflicht = fmt {
         checks.append(Check(section: "2.3", label: "Pflichtübung: Ablauf ist im Wettkampfprogramm \(CAT_LABEL[cat] ?? cat) vorgegeben", status: .info, deduction: nil, text: "Keine Elementwahl. Liste dient nur als Gedankenstütze."))
@@ -126,7 +124,7 @@ func checkRoutine(_ app: String, _ cat: String, _ ids: [Int], _ elements: [Int: 
 
     if case .sprung = fmt { // K5+: two different jumps
         let slots = SPRUNG[cat]!
-        let jumps = list.filter { appCode($0) == "Sp" }
+        let jumps = list.filter { appCode($0) == "SP" }
         let desc = slots.map { $0.lowerBound == $0.upperBound ? "SW\($0.lowerBound)" : "SW\($0.lowerBound)–\($0.upperBound)" }.joined(separator: " + ")
         if jumps.count != 2 { bad("Genau 2 Sprünge nötig, in der Liste: \(jumps.count)", "3.1.2") }
         else {

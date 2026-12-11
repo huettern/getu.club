@@ -57,7 +57,7 @@ struct EmailStepView: View {
                         if open { GTextButton("Später, weiter zu GeTu") { done(.later) }.accessibilityIdentifier("email.later") }
                         if open { Muted("«Später» gibt es nur bis \(formatDate(until!)). Danach erscheint diese Seite nach jeder Anmeldung, bis die Adresse bestätigt ist.") }
                     }
-                    Muted("Kein Zugriff auf die Adresse? Der Admin deines Vereins kann sie unter «Personen und Logins» korrigieren.")
+                    Muted("Kein Zugriff auf die Adresse? Der Admin deines Vereins kann sie in der Web-App unter «Personen und Logins» korrigieren.")
                 }
                 .navigationTitle("E-Mail hinterlegen").lightBar()
             }

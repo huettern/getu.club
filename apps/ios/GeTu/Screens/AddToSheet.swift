@@ -33,11 +33,8 @@ final class AddToModel {
             let name: String
             if let create {
                 // A new list is created with its items in one request: two calls once left an empty list behind when the second one failed.
-                // shortcut: built by hand, the generated client leaves `apparatus`, `category` and `note` out when nil, but the contract requires them as null; upgrade when the generator keeps explicit nulls.
-                let body: [String: Any] = ["kind": newRoutine ? "routine" : "list", "name": create, "apparatus": newRoutine ? newApp : NSNull(), "category": NSNull(),
-                                           "items": ids.map { ["elementId": $0, "note": NSNull()] as [String: Any] }, "people": [String](), "groups": [String]()]
-                let data = try await Api.postJSON("element-lists", JSONSerialization.data(withJSONObject: body))
-                name = ((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["name"] as? String ?? create
+                let b = listInput(newRoutine ? "routine" : "list", create, newRoutine ? newApp : nil, nil, ids.map { ($0, nil) }, [], [])
+                name = try await Api.call { try await Api.client.createElementList(body: .json(b)).created.body.json.name }
             } else {
                 let t = l!
                 _ = try await Api.call { try await Api.client.appendElementListItems(path: .init(id: t.id), body: .json(.init(elementIds: ids))).ok }
@@ -100,7 +97,7 @@ struct AddToSheet: View {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(l.name).tok("body").fontWeight(on ? .semibold : .regular).foregroundStyle(Tok.ink)
                     HStack(spacing: Tok.space2) {
-                        ElChip(text: l.kind == .routine ? "Übung" : "Liste", strong: l.kind == .routine)
+                        ElChip(text: l.kind == V.routine ? "Übung" : "Liste", strong: l.kind == V.routine)
                         Muted("\(l.itemCount) \(l.itemCount == 1 ? "Element" : "Elemente")")
                     }
                 }

@@ -7,12 +7,12 @@ typealias FeedbackBody = Operations.createFeedback.Input.Body.jsonPayload
 let TEXT_MIN = 5
 let TEXT_MAX = 5000
 struct FeedbackDraft: Equatable {
-    var kind: Components.Schemas.FeedbackKind = .bug
+    var kind: Components.Schemas.FeedbackKind = V.bug
     var text = ""
     var withPage = true
 }
 
-let KINDS: [(Components.Schemas.FeedbackKind, String)] = [(.bug, "Fehler"), (.idea, "Verbesserung"), (.question, "Frage")]
+let KINDS: [(Components.Schemas.FeedbackKind, String)] = [(V.bug, "Fehler"), (V.idea, "Verbesserung"), (V.question, "Frage")]
 
 /// Same rule as the contract: relative app path, no scheme, colon, backslash or control character.
 func validPath(_ p: String) -> Bool {

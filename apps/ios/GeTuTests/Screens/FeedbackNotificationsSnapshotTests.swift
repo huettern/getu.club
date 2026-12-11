@@ -6,10 +6,10 @@ import XCTest
 @MainActor
 final class FeedbackNotificationsSnapshotTests: XCTestCase {
     private func me() -> Schemas.Me {
-        .init(id: u(99), name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [.coach, .head_coach], section: .Tu, platformAdmin: false)
+        .init(id: u(99), name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [V.coach, V.head_coach], platformAdmin: false)
     }
     private func app() -> AppModel {
-        let club = Schemas.Club(id: "c1", slug: "c1", name: "TV Musterdorf", hasLogo: false, features: Schemas.Feature.allCases, status: .active)
+        let club = Schemas.Club(id: "c1", slug: "c1", name: "TV Musterdorf", hasLogo: false, features: ["trainingsplan", "attendance", "elements", "lists"], status: "active")
         return AppModel(ready: true, me: me(), club: club)
     }
     private let page = Schemas.FeedbackPage(path: "/mehr", title: "Mehr")
@@ -30,7 +30,7 @@ final class FeedbackNotificationsSnapshotTests: XCTestCase {
     func testFeedbackEmpty() { shoot(sheet(FeedbackDraft()), "feedback-empty") }
 
     func testFeedbackFilled() {
-        shoot(sheet(FeedbackDraft(kind: .idea, text: "Die Tabelle im Trainingsplan dürfte mehr Platz für die Gruppennamen haben."), model: FeedbackModel(shot: shot())), "feedback-filled")
+        shoot(sheet(FeedbackDraft(kind: V.idea, text: "Die Tabelle im Trainingsplan dürfte mehr Platz für die Gruppennamen haben."), model: FeedbackModel(shot: shot())), "feedback-filled")
     }
 
     func testFeedbackError() {

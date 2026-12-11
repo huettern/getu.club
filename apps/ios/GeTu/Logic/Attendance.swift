@@ -17,10 +17,10 @@ struct GroupDiff: Equatable {
 
 /// Tätigkeit with the line each option carries in the list.
 let ATTENDANCE_KINDS: [(AttendanceKind, String)] = [
-    (.Training, "Dauer je Gruppe aus dem Trainingsplan"),
-    (.Wettkampf, "Dauer wählen (optional), Fahrten erfassen"),
-    (.Trainingstag, "240 oder 300 Minuten"),
-    (.Lagertag, "Ganzer Tag, ohne Dauer"),
+    (V.Training, "Dauer je Gruppe aus dem Trainingsplan"),
+    (V.Wettkampf, "Dauer wählen (optional), Fahrten erfassen"),
+    (V.Trainingstag, "240 oder 300 Minuten"),
+    (V.Lagertag, "Ganzer Tag, ohne Dauer"),
 ]
 let TRAININGSTAG_MIN = [240, 300]
 let WETTKAMPF_MIN = [60, 75, 90, 120, 150, 180, 210, 240, 270, 300] // BASPO list
@@ -28,8 +28,8 @@ let WETTKAMPF_MIN = [60, 75, 90, 120, 150, 180, 210, 240, 270, 300] // BASPO lis
 /// The duration a kind may carry: kept when allowed; Trainingstag needs one (240 by default), Training and Lagertag have none.
 func durationFor(_ kind: AttendanceKind, _ current: Int?) -> Int? {
     switch kind {
-    case .Trainingstag: current.flatMap { TRAININGSTAG_MIN.contains($0) ? $0 : nil } ?? 240
-    case .Wettkampf: current.flatMap { WETTKAMPF_MIN.contains($0) ? $0 : nil }
+    case V.Trainingstag: current.flatMap { TRAININGSTAG_MIN.contains($0) ? $0 : nil } ?? 240
+    case V.Wettkampf: current.flatMap { WETTKAMPF_MIN.contains($0) ? $0 : nil }
     default: nil
     }
 }
@@ -179,7 +179,7 @@ func relTime(_ ms: Int) -> String {
 /// A log entry in plain language, built from the structured fields; `text` is shown only when they are missing.
 func logSentence(_ e: AttLog) -> String {
     guard let kind = e.entryKind else { return e.text }
-    if kind == .drivers {
+    if kind == V.drivers {
         guard let d = e.drivers else { return e.text }
         return d.isEmpty ? "Fahrt: keine Fahrt erfasst" : "Fahrt: \(d.joined(separator: ", "))"
     }

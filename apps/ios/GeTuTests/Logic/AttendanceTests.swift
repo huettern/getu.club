@@ -7,7 +7,7 @@ final class AttendanceTests: XCTestCase {
 
     private func grp(_ id: String, _ ms: [Member] = [], empty: Bool = false, leaders: [String] = [], prefilled: Bool = false, openSlots: Int = 0, startTime: String? = "18:00") -> AttGroup {
         AttGroup(
-            leaders: leaders.map { .init(id: $0, name: $0, function: .leiter) }, leadersPrefilled: prefilled, openSlots: openSlots,
+            leaders: leaders.map { .init(id: $0, name: $0, function: "leiter") }, leadersPrefilled: prefilled, openSlots: openSlots,
             group: .init(id: id, name: id, level: "", training: .init(id: "t", name: "T")), startTime: startTime, endTime: nil, mine: false, recordedBy: nil, recordedAt: nil, empty: empty, members: ms
         )
     }
@@ -57,10 +57,10 @@ final class AttendanceTests: XCTestCase {
     }
 
     func testDauerFollowsTheTaetigkeit() {
-        XCTAssertNil(durationFor(.Training, 90))
-        XCTAssertNil(durationFor(.Lagertag, 240))
-        XCTAssertEqual([240, 240, 300], [nil, 180, 300].map { durationFor(.Trainingstag, $0) })
-        XCTAssertEqual([nil, nil, 180], [nil, 45, 180].map { durationFor(.Wettkampf, $0) })
+        XCTAssertNil(durationFor(V.Training, 90))
+        XCTAssertNil(durationFor(V.Lagertag, 240))
+        XCTAssertEqual([240, 240, 300], [nil, 180, 300].map { durationFor(V.Trainingstag, $0) })
+        XCTAssertEqual([nil, nil, 180], [nil, 45, 180].map { durationFor(V.Wettkampf, $0) })
         XCTAssertEqual(["240 Min. · 4 Std.", "180 Min. · 3 Std.", "90 Min. · 1,5 Std."], [240, 180, 90].map(durationLabel))
     }
 
@@ -132,14 +132,14 @@ final class AttendanceTests: XCTestCase {
 
     func testChangeLogInPlainLanguage() {
         let lea = Schemas.PersonRef(id: "lea", name: "Lea Muster"), tu1 = Schemas.PersonRef(id: "tu1", name: "Tu 1")
-        func e(_ group: Schemas.PersonRef? = tu1, kind: AttLog.entryKindPayload? = .group, added: [String]? = nil, removed: [String]? = nil, empty: Bool? = nil, leaders: [String]? = nil, drivers: [String]? = nil) -> AttLog {
+        func e(_ group: Schemas.PersonRef? = tu1, kind: String? = V.group, added: [String]? = nil, removed: [String]? = nil, empty: Bool? = nil, leaders: [String]? = nil, drivers: [String]? = nil) -> AttLog {
             AttLog(at: Date(timeIntervalSince1970: 1_780_000_000), by: lea, group: group, text: "anderer Text", entryKind: kind, added: added, removed: removed, empty: empty, leaders: leaders, drivers: drivers)
         }
         XCTAssertEqual("Lea hat Kevin (Tu 1) als anwesend markiert; Lea hat Anna, Urs (Tu 1) als abwesend markiert", logSentence(e(added: ["Kevin"], removed: ["Anna", "Urs"])))
         XCTAssertEqual("Lea hat Tu 1 als «Kein Training» erfasst; Lea hat die Leitung von Tu 1 auf Marco, Timo gesetzt", logSentence(e(empty: true, leaders: ["Marco", "Timo"])))
         XCTAssertEqual("Lea hat die Leitung von Tu 1 entfernt", logSentence(e(leaders: [])))
-        XCTAssertEqual("Fahrt: keine Fahrt erfasst", logSentence(e(nil, kind: .drivers, drivers: [])))
-        XCTAssertEqual("Fahrt: Greta, Urs", logSentence(e(nil, kind: .drivers, drivers: ["Greta", "Urs"])))
+        XCTAssertEqual("Fahrt: keine Fahrt erfasst", logSentence(e(nil, kind: V.drivers, drivers: [])))
+        XCTAssertEqual("Fahrt: Greta, Urs", logSentence(e(nil, kind: V.drivers, drivers: ["Greta", "Urs"])))
         XCTAssertEqual("anderer Text", logSentence(e(kind: nil))) // an older server: the text as it is
         XCTAssertEqual("anderer Text", logSentence(e())) // a group entry without any change
     }

@@ -30,7 +30,7 @@ func hasEnded(_ date: String, _ end: String, now: String = nowLocal()) -> Bool {
 func untilWarning(_ until: String?, _ end: String) -> String? { until.flatMap { $0 < end ? "Leitung nur bis \($0)" : nil } }
 
 /// The holder, head coaches and club admins set or clear `until`; the API refuses everybody else.
-func canSetUntil(_ holder: Bool, _ roles: [Components.Schemas.Role]) -> Bool { holder || roles.contains(.head_coach) || roles.contains(.club_admin) }
+func canSetUntil(_ holder: Bool, _ roles: [Components.Schemas.Role]) -> Bool { holder || roles.contains(V.head_coach) || roles.contains(V.club_admin) }
 
 /// `until` must lie strictly between the start and the end of the session (the API answers 400 otherwise).
 func untilError(_ until: String, _ start: String, _ end: String) -> String? { until > start && until < end ? nil : "Zwischen \(start) und \(end) Uhr." }

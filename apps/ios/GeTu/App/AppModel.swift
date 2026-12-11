@@ -32,6 +32,8 @@ final class AppModel {
     var attendance = AnwesendModel()
     /// Set by `openAttendance`; the Anwesenheit screen takes it once.
     var attendanceWish: AttendanceWish?
+    /// The server refused this build as too old (426): only the update notice shows.
+    var outdated = false
     /// Cache-busting counter of the club logo (its URL is the same after an upload).
     var logoRev = 0
     private var started = false
@@ -58,12 +60,13 @@ final class AppModel {
         Task { for await _ in NotificationCenter.default.notifications(named: .apiUnauthorized) { me = nil; club = nil; attendance = AnwesendModel(); switching = false; emailRequested = false } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiClubRequired) { club = nil; switching = false } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiFeatureOff) { refreshMe() } }
+        Task { for await _ in NotificationCenter.default.notifications(named: .apiOutdated) { outdated = true } }
         await load()
         ready = true
     }
 
     private func load() async {
-        env = try? await Api.call { try await Api.client.getHealth().ok.body.json.env.rawValue }
+        env = try? await Api.call { try await Api.client.getHealth().ok.body.json.env }
         page = try? await Api.call { try await Api.client.getLoginPage().ok.body.json }
         // A network failure here shows the login screen; the stored cookie is kept for the next start.
         if let s = try? await Api.me() { me = s; club = s.club }
@@ -82,7 +85,7 @@ final class AppModel {
         me = s; club = s?.club; switching = false
         // The start-up health call may fail (stack not up yet); retry once someone is logged in.
         if s != nil { syncPush() }
-        if s != nil && env == nil { Task { env = try? await Api.call { try await Api.client.getHealth().ok.body.json.env.rawValue } } }
+        if s != nil && env == nil { Task { env = try? await Api.call { try await Api.client.getHealth().ok.body.json.env } } }
     }
 
     /// Opens Anwesenheit: at `date` (not later than today) and with `group` in view; no date keeps the day shown or the default. A tapped push notification will call this.
@@ -111,7 +114,7 @@ final class AppModel {
         guard me != nil, registeredToken != t else { return }
         Task {
             // Not a coach: the API answers 403, which is fine; the next login retries.
-            if (try? await Api.call { try await Api.client.registerMyDevice(body: .json(.init(token: t, platform: .ios))).noContent }) != nil { registeredToken = t }
+            if (try? await Api.call { try await Api.client.registerMyDevice(body: .json(.init(token: t, platform: "ios"))).noContent }) != nil { registeredToken = t }
         }
     }
 

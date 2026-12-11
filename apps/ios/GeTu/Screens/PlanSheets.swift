@@ -56,7 +56,7 @@ struct GroupSheetView: View {
         }
     }
 
-    private func manager(_ me: Components.Schemas.Me) -> Bool { me.roles.contains { $0 == .head_coach || $0 == .club_admin } }
+    private func manager(_ me: Components.Schemas.Me) -> Bool { me.roles.contains { $0 == V.head_coach || $0 == V.club_admin } }
 
     private func run(undo: (() async throws -> Void)? = nil, _ block: @escaping () async throws -> String) {
         let m = model
@@ -64,27 +64,26 @@ struct GroupSheetView: View {
     }
 
     private func content(_ me: Components.Schemas.Me, _ d: Day, _ s: Session, _ g: GroupSession) -> some View {
-        let date = s.date, cancelled = s.status == .cancelled || g.status == .cancelled
+        let date = s.date, cancelled = s.status == V.cancelled || g.status == V.cancelled
         let ended = hasEnded(date, s.endTime) // no actions once it has taken place
         let take = canTake(d, s, g, me.id) && !ended
         let holdsToday = d.sessions.contains { $0.groups.contains { $0.holds(me.id) } }
-        let names = model.names
         return ScrollView {
             VStack(alignment: .leading, spacing: Tok.space4) {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: Tok.space2) { ColorSquare(color: s.training.color); Text(s.training.name).tok("label").foregroundStyle(Tok.ink) }
                     Text("\(g.group.name) · \(g.group.level)").tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
-                    Muted("\(formatDay(date)) · \(s.startTime)–\(s.endTime) · \(s.hall.name)")
+                    Muted("\(formatDay(date)) · \(s.startTime)–\(s.endTime) · \(s.facility.name)")
                     if cancelled { Text("Fällt aus").tok("label").fontWeight(.semibold).foregroundStyle(Tok.absent) }
                 }
-                if !g.disciplines.isEmpty {
+                if !g.resources.isEmpty {
                     VStack(alignment: .leading, spacing: Tok.space2) {
                         sectionLabel("GERÄTE")
                         HStack(spacing: Tok.space2) {
-                            ForEach(g.disciplines, id: \.self) { c in
+                            ForEach(g.resources, id: \.self) { c in
                                 VStack(spacing: 0) {
-                                    Apparatus(code: c.rawValue, style: "body", color: Tok.ink, textColor: Tok.ink).fontWeight(.bold)
-                                    Muted(names[c.rawValue] ?? "")
+                                    Apparatus(code: c, style: "body", color: Tok.ink, textColor: Tok.ink).fontWeight(.bold)
+                                    Muted(resourceName(c) ?? "")
                                 }
                                 .padding(.horizontal, Tok.space4).padding(.vertical, Tok.space2)
                                 .overlay(RoundedRectangle(cornerRadius: Tok.radiusMd).stroke(Tok.line, lineWidth: 1))
@@ -116,7 +115,7 @@ struct GroupSheetView: View {
             VStack(alignment: .leading, spacing: 2) {
                 if let p = x.person { Text(p.name + (own ? " (Du)" : "")).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink) }
                 else { Text("Offen").tok("body").fontWeight(.semibold).foregroundStyle(Tok.amber) }
-                if x.person != nil && x.origin == .regular { Muted("Stammleitung") }
+                if x.person != nil && x.origin == V.regular { Muted("Stammleitung") }
                 if let w = untilWarning(x.until, s.endTime) { Text(w).tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber) }
                 if x.person != nil && !cancelled && !ended && canSetUntil(own, me.roles) { untilButtons(x, g, s, own: own) }
                 if own && !cancelled && !ended { Muted(ok ? "Abgeben möglich bis \(releaseDeadline(s.date, s.startTime))" : "Abgeben nicht mehr möglich. Melde dich bei der Hauptleitung.") }
@@ -152,7 +151,7 @@ struct GroupSheetView: View {
         let (start, end, id) = (s.startTime, s.endTime, x.id)
         run {
             if let v, let err = untilError(v, start, end) { return err }
-            try await Api.call { try await Api.putNullable("coach-slots/\(id)/until", "until", v) }
+            _ = try await Api.call { try await Api.client.setSlotUntil(path: .init(id: id), body: .json(.init(until: v))).ok }
             return "Gespeichert."
         }
     }
@@ -169,7 +168,7 @@ struct GroupSheetView: View {
         model.close()
         let date = s.date
         run {
-            let n = try await Api.call { try await Api.client.setMyAbsence(path: .init(date: date), body: .json(.init(kind: .A))).ok.body.json.value2.releasedSlots }
+            let n = try await Api.call { try await Api.client.setMyAbsence(path: .init(date: date), body: .json(.init(kind: V.A))).ok.body.json.value2.releasedSlots }
             return "Abwesend gesetzt. \(n) Trainings freigegeben."
         }
     }
@@ -188,8 +187,8 @@ struct EditSheetView: View {
 
     var body: some View {
         if let d = model.all?.first(where: { $0.date == model.selDate }), let s = d.sessions.first(where: { $0.id == sessionId }), let g = s.groups.first(where: { $0.id == groupId }) {
-            let coaches = (model.people ?? []).filter { $0.roles.contains(.coach) }
-            let cancelled = g.status == .cancelled
+            let coaches = (model.people ?? []).filter { $0.roles.contains("coach") }
+            let cancelled = g.status == V.cancelled
             NavigationStack {
                 Form {
                     // The toast of the screen would sit behind this sheet, so the API's error (e.g. already_coaching) is shown here.
@@ -219,16 +218,16 @@ struct EditSheetView: View {
                     Section {
                         Button("Offene Stelle hinzufügen") { save { _ = try await Api.client.addSlot(path: .init(id: g.id)).created } }
                         Button(cancelled ? "Findet statt" : "Fällt aus") {
-                            save { _ = try await Api.client.patchGroupSession(path: .init(id: g.id), body: .json(.init(status: cancelled ? .planned : .cancelled))).ok }
+                            save { _ = try await Api.client.patchGroupSession(path: .init(id: g.id), body: .json(.init(status: cancelled ? "planned" : "cancelled"))).ok }
                         }
                     }
                     .foregroundStyle(Tok.petrol)
                     Section {
-                        ForEach(model.disciplines, id: \.code) { dc in
-                            let on = g.disciplines.contains(dc.code), enabled = on || g.disciplines.count < 3
+                        ForEach(RESOURCE_TYPES, id: \.code) { dc in
+                            let on = g.resources.contains(dc.code), enabled = on || g.resources.count < 3
                             Toggle(dc.name, isOn: Binding(get: { on }, set: { _ in
-                                let next = on ? g.disciplines.filter { $0 != dc.code } : g.disciplines + [dc.code]
-                                save { _ = try await Api.client.patchGroupSession(path: .init(id: g.id), body: .json(.init(disciplines: next))).ok }
+                                let next = on ? g.resources.filter { $0 != dc.code } : g.resources + [dc.code]
+                                save { _ = try await Api.client.patchGroupSession(path: .init(id: g.id), body: .json(.init(resources: next))).ok }
                             }))
                             .tint(Tok.petrol).disabled(!enabled).tok("body").foregroundStyle(enabled ? Tok.ink : Tok.inkMuted)
                         }
@@ -242,7 +241,7 @@ struct EditSheetView: View {
                     let n = g.slots.firstIndex { $0.id == x.id }.map { $0 + 1 } ?? 1
                     PickerSheet(title: "Leitung \(n)", options: [Opt(id: "", label: "Offen")] + coaches.map { Opt(id: $0.id, label: $0.name) }, selected: x.person?.id ?? "", search: true, onPick: { v in
                         pickSlot = nil
-                        if v != (x.person?.id ?? "") { save { try await Api.call { try await Api.putNullable("coach-slots/\(x.id)/assignee", "personId", v.isEmpty ? nil : v) } } }
+                        if v != (x.person?.id ?? "") { save { _ = try await Api.call { try await Api.client.assignSlot(path: .init(id: x.id), body: .json(.init(personId: v.isEmpty ? nil : v))).ok } } }
                     }, onClose: { pickSlot = nil })
                 }
             }

@@ -2,12 +2,11 @@ import Foundation
 
 // Port of apps/android/.../logic/ElementSearch.kt (itself a port of apps/web/src/elementSearch.ts).
 typealias CatElement = Components.Schemas.Element
-/// shortcut: declared by hand and fetched with `Api.getJSON`; the generated `ElementAbbreviation` loses `abbr` (its schema carries a `not`) and rejects the key. Upgrade when the generator keeps it.
-struct Abbreviation: Decodable, Equatable { let abbr: String; let expansion: String }
+typealias Abbreviation = Components.Schemas.ElementAbbreviation
 
-/// UI order, codes and names of the apparatus filter.
-let APPARATUS: [(String, String)] = [("Bo", "Boden"), ("Re", "Reck"), ("Ba", "Barren"), ("SSB", "Schulstufenbarren"), ("SR", "Ringe/Schaukelringe"), ("Sp", "Sprung")]
-func appCode(_ e: CatElement) -> String { e.apparatus?.rawValue ?? "" }
+/// UI order of the apparatus filter (shared with web and Android, so a code list here); the names come from the manifest.
+let APPARATUS: [(String, String)] = ["BO", "RE", "BA", "SSB", "SR", "SP"].map { ($0, resourceName($0) ?? $0) }
+func appCode(_ e: CatElement) -> String { e.apparatus ?? "" }
 /// The catalogue marks held elements with a trailing `--`; it reads like an import error, so it is not shown.
 func cleanTitle(_ t: String) -> String { t.replacingOccurrences(of: "\\s*--(?=[\\s),]|$)", with: "", options: .regularExpression) }
 func isHeld(_ t: String) -> Bool { cleanTitle(t) != t }
@@ -68,7 +67,7 @@ private func score(_ x: Indexed, _ p: Parsed) -> Double? {
 
 private let ORDER = APPARATUS.map(\.0)
 private func byDefault(_ a: CatElement, _ b: CatElement) -> Int {
-    let ia = a.apparatus.flatMap { ORDER.firstIndex(of: $0.rawValue) } ?? 99, ib = b.apparatus.flatMap { ORDER.firstIndex(of: $0.rawValue) } ?? 99
+    let ia = a.apparatus.flatMap { ORDER.firstIndex(of: $0) } ?? 99, ib = b.apparatus.flatMap { ORDER.firstIndex(of: $0) } ?? 99
     if ia != ib { return ia < ib ? -1 : 1 }
     let da = a.difficulty ?? "", db = b.difficulty ?? ""
     if da != db { return da < db ? -1 : 1 }

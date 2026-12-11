@@ -17,7 +17,7 @@ final class LeitungModel {
 
     func reload() async {
         let now = today()
-        do { all = try await Api.call { try await Api.client.listBoard(query: .init(state: .open, from: now, to: addDays(now, 60))).ok.body.json }; error = false }
+        do { all = try await Api.call { try await Api.client.listBoard(query: .init(state: "open", from: now, to: addDays(now, 60))).ok.body.json }; error = false }
         catch { self.error = true }
     }
 }
@@ -44,7 +44,7 @@ struct SlotItem<Below: View, Action: View>: View {
                     ColorSquare(color: t.color)
                     WithDisc(g: g) { Text(startGroupLabel(g.group.name, g.group.level)).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink) }
                 }
-                Muted("\(t.name) · \(start)–\(end)" + (co != nil && g.disciplines.isEmpty ? " · ohne Geräteplan" : ""))
+                Muted("\(t.name) · \(start)–\(end)" + (co != nil && g.resources.isEmpty ? " · ohne Geräteplan" : ""))
                 if let co { Muted(co) }
                 if let extra { Text(extra).tok("label").fontWeight(.regular).foregroundStyle(warn ? Tok.amber : Tok.inkMuted) }
                 below

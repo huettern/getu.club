@@ -49,7 +49,7 @@ struct ElementView: View {
 
     var body: some View {
         let d = model.detail.flatMap { $0.element.id == id ? $0 : nil }
-        let lists = app.on(.lists)
+        let lists = app.on(V.lists)
         Group {
             if let d, let me = app.me { page(d, me, lists) }
             else { VStack { if !model.error.isEmpty { ErrorBox(model.error) } else { Muted("Lädt …") } }.padding(Tok.space4).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }
@@ -91,7 +91,7 @@ struct ElementView: View {
                 VStack(alignment: .leading, spacing: Tok.space4) {
                     Text("Hinweise der Leitung").tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                     if d.hints.isEmpty { Muted("Noch keine Hinweise. Was hilft beim Lernen dieses Elements?") }
-                    ForEach(d.hints, id: \.id) { HintCard(h: $0, admin: me.roles.contains(.club_admin), elementId: id, model: model) }
+                    ForEach(d.hints, id: \.id) { HintCard(h: $0, admin: me.roles.contains(V.club_admin), elementId: id, model: model) }
                     // Keyed by the count so the form empties after a new Hinweis, as the web does.
                     HintEditor(elementId: id, hint: nil, model: model) {}.id(d.hints.count)
                 }
@@ -103,7 +103,7 @@ struct ElementView: View {
                         ForEach(d.lists, id: \.id) { l in
                             NavigationLink { UebungView(app: app, id: l.id) } label: {
                                 HStack(spacing: 0) {
-                                    Text(l.name).foregroundStyle(Tok.petrol) + Text(" (\(l.kind == .routine ? "Übung" : "Liste"))").foregroundStyle(Tok.inkMuted)
+                                    Text(l.name).foregroundStyle(Tok.petrol) + Text(" (\(l.kind == V.routine ? "Übung" : "Liste"))").foregroundStyle(Tok.inkMuted)
                                     Spacer(minLength: 0)
                                 }
                                 .tok("body").frame(minHeight: 48).contentShape(Rectangle())
