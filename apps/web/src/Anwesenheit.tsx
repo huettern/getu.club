@@ -211,7 +211,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
                     )
                   })}
                   {Array.from({ length: g.openSlots }, (_, i) => <span key={i} className="tg open"><Warn />Offen</span>)}
-                  {g.leadersPrefilled && ids.length > 0 && !(g.group.id in leaders) && <button type="button" className="btn" onClick={() => setLead(g, ids)}>Leitung bestätigen</button>}
+                  {g.leadersPrefilled && ids.length > 0 && !(g.group.id in leaders) && <button type="button" className="btn primary" onClick={() => setLead(g, ids)}>Leitung bestätigen</button>}
                   <Select label={`Leitung hinzufügen, ${g.group.name}`} hideLabel value="" placeholder="+ Leitung" recent="leitung" search
                     options={coaches.filter((p) => !ids.includes(p.id)).map((p) => ({ value: p.id, label: p.name }))} onChange={(v) => v && setLead(g, [...ids, v])} />
                 </div>
@@ -236,11 +236,13 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
       {showCal && <Month date={loaded.date} max={max} onlyMine={onlyMine} onPick={changeDate} />}
 
       {!loaded.groups.length && (
-        <div className="card" role="status">
-          <p>Kein Training an diesem Tag.</p>
+        <>
+          <p role="status">Kein Training an diesem Tag.</p>
           {jump && <button type="button" className="btn" onClick={() => changeDate(jump)}>Zum nächsten Training: {formatDay(jump)}</button>}
-        </div>
+        </>
       )}
+
+      {loaded.groups.length > 0 && <>
 
       <div className="filters">
       {loaded.groups.some((g) => g.mine) && loaded.groups.some((g) => !g.mine) && (
@@ -317,6 +319,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
 
       {notice && <p role="status" className="card">{notice}</p>}
       {error && <p role="alert" className="error">{error}</p>}
+      </>}
       {blocker.state === 'blocked' && (
         <Sheet label="Ungespeicherte Änderungen" modal onClose={() => blocker.reset()} head={<h2>Ungespeicherte Änderungen</h2>}>
           <p>{saveSummary(loaded.groups, diff, dayChanged, driversChanged)}</p>

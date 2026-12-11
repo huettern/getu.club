@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react'
-import { useOutletContext, useSearchParams } from 'react-router-dom'
+import { Navigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api, ApiError, auditQuery, Me, PlatformArea, PlatformAuditFilter } from './api'
 import { errText, Live, useAct } from './act'
@@ -7,26 +7,31 @@ import { opts, Select } from './Select'
 import { KIND_LABEL, newCount, safePath, shorten } from './mail'
 import { Segmented } from './Segmented'
 import { BackupTable, MAIL_HINT, MailBlock, Num, num, SettingsCard, StatusCard, TestMail, txt } from './SystemAdmin'
-import { day, dayTime } from './platformUi'
+import { day, dayTime, SubNav } from './platformUi'
 
 const AREAS: [PlatformArea, string][] = [['clubs', 'Vereine'], ['members', 'Mitglieder'], ['features', 'Funktionen'], ['admins', 'Plattform-Admins'], ['system', 'System'], ['backup', 'Sicherung']]
 
-/** `/plattform/system`: what holds for all clubs. */
+const TABS: [string, string][] = [['status', 'Status'], ['sicherung', 'Sicherung'], ['sicherheit', 'Anmelden'], ['email', 'E-Mail'], ['admins', 'Plattform-Admins'], ['feedback', 'Feedback'], ['protokoll', 'Protokoll']]
+
+/** `/plattform/system/:tab`: what holds for all clubs, one section per tab. */
 export function PlatformSystem() {
   const settings = useQuery({ queryKey: ['platform', 'settings'], queryFn: api.platformSettings })
   const { msg, run } = useAct()
   const [busy, setBusy] = useState(false)
   const s = settings.data
+  const tab = useParams().tab
+  if (!TABS.some(([t]) => t === tab)) return <Navigate to="/plattform/system/status" replace />
   return (
     <>
       <h1>System</h1>
       <p className="muted">Was für alle Vereine gilt: Server, Sicherungen, Anmelderegeln, E-Mail-Versand, Plattform-Admins.</p>
       {settings.isError && <p role="alert" className="error">Die Einstellungen konnten nicht geladen werden.</p>}
+      <SubNav label="System" tabs={TABS.map(([t, l]) => [`/plattform/system/${t}`, l])}>
       <div className="cards one">
-        <StatusCard />
+        {tab === 'status' && <StatusCard />}
         {s && (
           <>
-            <SettingsCard s={s} patch={api.patchPlatformSettings} title="Datensicherung" hint="Eine Sicherung enthält die ganze Datenbank, alle Vereine. Wiederherstellen geschieht bewusst nicht hier, sondern durch den Betreiber auf dem Server."
+            {tab === 'sicherung' && <SettingsCard s={s} patch={api.patchPlatformSettings} title="Datensicherung" hint="Eine Sicherung enthält die ganze Datenbank, alle Vereine. Wiederherstellen geschieht bewusst nicht hier, sondern durch den Betreiber auf dem Server."
               parse={(f) => ({ backupEnabled: f.get('backupEnabled') === 'on', backupTime: txt(f, 'backupTime'), backupKeepDays: num(f, 'backupKeepDays') })}
               extra={<button type="button" className="btn" disabled={busy} onClick={async () => { setBusy(true); await run(api.createBackup, 'Sicherung erstellt.'); setBusy(false) }}>{busy ? 'Sichern …' : 'Jetzt sichern'}</button>}>
               {(s) => (
@@ -39,8 +44,8 @@ export function PlatformSystem() {
                   <BackupTable />
                 </>
               )}
-            </SettingsCard>
-            <SettingsCard s={s} patch={api.patchPlatformSettings} title="Anmelden und Sicherheit" hint="Gilt für alle Konten, in allen Vereinen."
+            </SettingsCard>}
+            {tab === 'sicherheit' && <SettingsCard s={s} patch={api.patchPlatformSettings} title="Anmelden und Sicherheit" hint="Gilt für alle Konten, in allen Vereinen."
               parse={(f) => ({ sessionDays: num(f, 'sessionDays'), maxFailedLogins: num(f, 'maxFailedLogins'), lockMinutes: num(f, 'lockMinutes'), passwordMinLength: num(f, 'passwordMinLength'), inviteDays: num(f, 'inviteDays') })}
               extra={<button type="button" className="btn danger" onClick={() => confirm('Alle anderen Personen in allen Vereinen abmelden? Deine eigene Sitzung bleibt bestehen.') && run(api.revokeAllSessions, (r) => `${r.removed} Sitzungen abgemeldet.`)}>Alle abmelden, alle Vereine</button>}>
               {(s) => (
@@ -52,8 +57,8 @@ export function PlatformSystem() {
                   <Num name="inviteDays" label="Einmal-Link gültig (Tage)" value={s.inviteDays} min={1} max={90} />
                 </div>
               )}
-            </SettingsCard>
-            <SettingsCard s={s} patch={api.patchPlatformSettings} title="E-Mail-Versand" hint={MAIL_HINT}
+            </SettingsCard>}
+            {tab === 'email' && <SettingsCard s={s} patch={api.patchPlatformSettings} title="E-Mail-Versand" hint={MAIL_HINT}
               parse={(f) => ({ webmasterEmail: txt(f, 'webmasterEmail'), resetMinutes: num(f, 'resetMinutes'), passwordResetEnabled: f.get('passwordResetEnabled') === 'on', privacyUrl: txt(f, 'privacyUrl') })}
               extra={<TestMail />}>
               {(s) => (
@@ -67,13 +72,14 @@ export function PlatformSystem() {
                   </div>
                 </>
               )}
-            </SettingsCard>
+            </SettingsCard>}
           </>
         )}
       </div>
-      <Admins />
-      <PlatformFeedback />
-      <PlatformLog />
+      {tab === 'admins' && <Admins />}
+      {tab === 'feedback' && <PlatformFeedback />}
+      {tab === 'protokoll' && <PlatformLog />}
+      </SubNav>
       {msg && <Live msg={msg} />}
     </>
   )
@@ -100,7 +106,7 @@ function Admins() {
     <section className="card">
       <h2>Plattform-Admins</h2>
       <p className="muted">Plattform-Admins sehen diesen Bereich. In einen Verein kommen sie nur, wenn sie dort Mitglied sind. Hinzufügen geht nur für ein bestehendes GeTu.club-Konto (per E-Mail).</p>
-      <form className="fields" onSubmit={add}>
+      <form className="fields gap-b" onSubmit={add}>
         <label>E-Mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="none" maxLength={200} required /></label>
         <button className="btn">Plattform-Admin hinzufügen</button>
       </form>

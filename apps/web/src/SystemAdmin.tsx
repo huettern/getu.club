@@ -181,7 +181,7 @@ export function AdminSystem() {
   const s = settings.data
   return (
     <>
-      {platform && <p className="muted">Sicherungen und Anmelderegeln: <Link to="/plattform/system">GeTu.club Plattform › System</Link></p>}
+      {platform && <p className="muted">Sicherungen und Anmelderegeln: <Link to="/plattform/system/sicherung">GeTu.club Plattform › System</Link></p>}
       <div className="cards">
         <section className="card">
           <h2>Sitzungen</h2>

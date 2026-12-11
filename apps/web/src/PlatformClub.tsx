@@ -1,5 +1,5 @@
 import { ChangeEvent, FormEvent, Fragment, ReactNode, useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useOutletContext, useParams } from 'react-router-dom'
+import { Link, Outlet, useOutletContext, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, Feature, Invite, MemberRole, PlatformClub, PlatformMember } from './api'
 import { errText, Live, useAct } from './act'
@@ -9,7 +9,7 @@ import { usePhone } from './phone'
 import { Segmented } from './Segmented'
 import { opts, Select } from './Select'
 import { Sheet } from './Sheet'
-import { CopyLink, day, dayTime, FEATURE_TEXT, needsText } from './platformUi'
+import { CopyLink, day, SubNav, dayTime, FEATURE_TEXT, needsText } from './platformUi'
 
 const useClub = () => useOutletContext<PlatformClub>()
 
@@ -30,12 +30,7 @@ export function PlatformClubPage() {
           <p className="muted">Kürzel {c.slug} · {c.memberCount} Mitglieder · Erstellt am {day(c.createdAt)}</p>
         </div>
       </header>
-      <nav className="tabs" aria-label="Verein">
-        <NavLink className="tab" to="mitglieder">Mitglieder</NavLink>
-        <NavLink className="tab" to="funktionen">Funktionen</NavLink>
-        <NavLink className="tab" to="einstellungen">Einstellungen</NavLink>
-      </nav>
-      <Outlet context={c} />
+      <SubNav label="Verein" tabs={[['mitglieder', 'Mitglieder'], ['funktionen', 'Funktionen'], ['einstellungen', 'Einstellungen']]}><Outlet context={c} /></SubNav>
     </>
   )
 }
@@ -377,7 +372,7 @@ export function PlatformSettingsTab() {
           <dt>Daten</dt><dd>{club.memberCount} Mitglieder mit Login</dd>
           <dt>Letzte Anmeldung</dt><dd>{club.lastLoginAt ? dayTime(club.lastLoginAt) : '–'}</dd>
         </dl>
-        <Link className="link" to={`/plattform/system?verein=${club.id}`}>Plattform-Protokoll zu diesem Verein</Link>
+        <Link className="link" to={`/plattform/system/protokoll?verein=${club.id}`}>Plattform-Protokoll zu diesem Verein</Link>
       </section>
       {msg && <Live msg={msg} />}
     </div>

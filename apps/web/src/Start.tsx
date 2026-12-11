@@ -110,16 +110,16 @@ export function Start() {
             {nday && phone && !allGroups && <button type="button" className="btn" onClick={() => setAllGroups(true)}>Alle Gruppen anzeigen</button>}
             {nday && (!phone || allGroups) && (
               <div className="sscroll">
-                <table className="stbl">
+                <table className="stbl" role="table">
                   <caption>Nächster Trainingstag · alle Gruppen · {formatDay(nday.day.date)}{nday.day.date === now && ' (heute)'}</caption>
-                  <thead><tr><th scope="col">Zeit</th><th scope="col">Gruppe</th><th scope="col">Geräte</th><th scope="col">Leitung</th></tr></thead>
+                  <thead><tr role="row"><th scope="col" role="columnheader">Zeit</th><th scope="col" role="columnheader">Gruppe</th><th scope="col" role="columnheader">Geräte</th><th scope="col" role="columnheader">Leitung</th></tr></thead>
                   <tbody>
                     {slotGroups(nday.rows).flatMap(({ time, rows }) => rows.map(({ session, group }, i) => (
-                      <tr key={group.id} className={group.slots.some((x) => x.person?.id === me.id) ? 'own' : ''}>
-                        <td>{i === 0 && time}</td>
-                        <th scope="row">{groupLabel(group.group)}</th>
-                        <td>{group.resources.length ? disc(group) : <span className="muted">kein Geräteplan</span>}</td>
-                        <td><Leitung g={group} me={me} end={session.endTime} /></td>
+                      <tr role="row" key={group.id} className={group.slots.some((x) => x.person?.id === me.id) ? 'own' : ''}>
+                        <td role="cell">{i === 0 && time}</td>
+                        <th scope="row" role="rowheader">{groupLabel(group.group)}</th>
+                        <td role="cell">{group.resources.length ? disc(group) : <span className="muted">kein Geräteplan</span>}</td>
+                        <td role="cell"><Leitung g={group} me={me} end={session.endTime} /></td>
                       </tr>
                     )))}
                   </tbody>

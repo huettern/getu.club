@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { ReactNode, useState } from 'react'
+import { NavLink } from 'react-router-dom'
 import { Feature } from './api'
 import { FEATURE_LABEL, NEEDS } from './features'
 
@@ -23,3 +24,13 @@ export function CopyLink({ url }: { url: string }) {
     </div>
   )
 }
+
+/** The Admin page's scaffolding (side list, a scrolling row below 1024 px) around one group of tabs; `to` as in NavLink. */
+export const SubNav = ({ label, tabs, children }: { label: string; tabs: [string, string][]; children: ReactNode }) => (
+  <div className="admin-shell">
+    <nav className="tabs" aria-label={label}>
+      <div className="tgroup">{tabs.map(([to, l]) => <NavLink key={to} to={to} className="tab">{l}</NavLink>)}</div>
+    </nav>
+    <div className="admin-main">{children}</div>
+  </div>
+)

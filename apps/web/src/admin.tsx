@@ -12,6 +12,7 @@ import { trainingSummary } from './rules'
 import { tint } from './TrainingCard'
 import { opts, Select } from './Select'
 import { Segmented } from './Segmented'
+import { Sheet } from './Sheet'
 import { hasFeature } from './club'
 import { generateLabel } from './gymnasts'
 
@@ -183,7 +184,7 @@ function RotationCell({ g, plans }: { g: Group; plans: UseQueryResult<GroupPlan[
       <span className="disc">{p.rotation.map(abbr).join(' ') || '–'}</span>
       <small className="muted block">{p.perSession} pro Training · <button className="link" aria-expanded={open} onClick={() => (setRot(p.rotation), setN(String(p.perSession)), setOpen(!open))}>Ändern</button></small>
       {open && (
-        <div className="editor">
+        <Sheet modal label={`Geräte-Rotation, ${g.name}`} head={<h2>Geräte-Rotation, {g.name}</h2>} onClose={() => setOpen(false)}>
           <ol className="rot">
             {rot.map((c, i) => (
               <li key={c}>
@@ -200,7 +201,7 @@ function RotationCell({ g, plans }: { g: Group; plans: UseQueryResult<GroupPlan[
           <label>Pro Training<input type="number" min={0} max={rot.length} value={n} onChange={(e) => setN(e.target.value)} /></label>
           <button className="btn primary" onClick={save}>Übernehmen</button>
           <Err err={err} />
-        </div>
+        </Sheet>
       )}
     </div>
   )
@@ -220,13 +221,13 @@ function CoachCell({ g, timeId, people }: { g: Group; timeId: string; people: { 
       <span>{own.map((r) => r.person.name).join(', ') || '–'}</span>
       <small className="muted block"><button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>Ändern</button></small>
       {open && (
-        <div className="editor">
+        <Sheet modal label={`Stammleitung, ${g.name}`} head={<h2>Stammleitung, {g.name}</h2>} onClose={() => setOpen(false)}>
           {people.map((p) => (
             <label key={p.id} className="check"><input type="checkbox" checked={own.some((r) => r.person.id === p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />{p.name}</label>
           ))}
-        </div>
+          <Err err={err} />
+        </Sheet>
       )}
-      <Err err={err} />
     </div>
   )
 }
@@ -244,7 +245,7 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
         <button className="link" onClick={() => run(() => api.patchTraining(t.id, { archived: true }), 'Archiviert.')}>Archivieren</button>
       </header>
       <div className="pad">
-        <div className="row"><h4>Trainingszeiten</h4><button className="btn icon" aria-label="Trainingszeit hinzufügen" onClick={addTime}>+</button></div>
+        <div className="row"><h4>Trainingszeiten</h4><button className="btn" onClick={addTime}>+ Zeit</button></div>
         <Table>
           <thead><tr><th>Tag</th><th>Von</th><th>Bis</th><th>Halle</th><th><span className="sr">Aktion</span></th></tr></thead>
           <tbody>
@@ -253,13 +254,13 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
                 <td><Auto bare label="Tag" value={String(x.weekday)} options={dayOptions} save={(v) => api.patchTime(x.id, { weekday: Number(v) })} /></td>
                 <td><Auto bare label="Von" type="time" value={x.startTime} save={(v) => api.patchTime(x.id, { startTime: v })} /></td>
                 <td><Auto bare label="Bis" type="time" value={x.endTime} save={(v) => api.patchTime(x.id, { endTime: v })} /></td>
-                <td>{hallOptions(x.facility.id).length > 1 ? <Auto bare label="Halle" value={x.facility.id} options={hallOptions(x.facility.id)} save={(v) => api.patchTime(x.id, { facilityId: v })} /> : x.facility.name}</td>
+                <td>{hallOptions(x.facility.id).length > 1 ? <Auto bare label="Halle" value={x.facility.id} options={hallOptions(x.facility.id)} save={(v) => api.patchTime(x.id, { facilityId: v })} /> : <span className="static">{x.facility.name}</span>}</td>
                 <td><button className="link" onClick={() => run(() => api.deleteTime(x.id), 'Entfernt.')}>Entfernen</button></td>
               </tr>
             ))}
           </tbody>
         </Table>
-        <div className="row"><h4>Gruppen</h4><button className="btn icon" aria-label="Gruppe hinzufügen" onClick={() => run(() => api.createGroup(t.id, { name: `Gruppe ${groups.length + 1}`, level: '', coachesNeeded: 1 }))}>+</button></div>
+        <div className="row"><h4>Gruppen</h4><button className="btn" onClick={() => run(() => api.createGroup(t.id, { name: `Gruppe ${groups.length + 1}`, level: '', coachesNeeded: 1 }))}>+ Gruppe</button></div>
         <Table wide>
           <thead>
             <tr>

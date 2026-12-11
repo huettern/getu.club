@@ -1,5 +1,5 @@
-import { ReactNode, useEffect, useRef, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+import { ReactNode, useEffect, useState } from 'react'
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, CLIENT_OUTDATED, Feature, Me } from './api'
 import { Invite, Login } from './auth'
@@ -25,31 +25,12 @@ import { Elemente } from './Elemente'
 import { ElementeLists, ElementListEditor } from './ElementLists'
 import { ElementPrint } from './ElementPrint'
 import { ElementPage } from './Element'
+import { Account, FeedbackLink, ICONS, RailLink, useFeedback } from './shell'
 import { Sheet } from './Sheet'
-import { FeedbackForm } from './FeedbackForm'
-import { capturePage, Draft, emptyDraft, Page, THANKS } from './feedback'
-import { usePhone } from './phone'
-import { Live } from './act'
 import { PlatformShell } from './PlatformShell'
 import { PlatformClubs, PlatformNewClub } from './PlatformClubs'
 import { PlatformClubPage, PlatformFeatures, PlatformMembers, PlatformSettingsTab } from './PlatformClub'
 import { PlatformSystem } from './PlatformSystem'
-
-const ICONS = {
-  home: <Icon name="start" />,
-  att: <Icon name="anwesenheit" />,
-  plan: <Icon name="trainingsplan" />,
-  board: <Icon name="leiterplanung" />,
-  el: <Icon name="elemente" />,
-  mine: <Icon name="meine" />,
-  fb: <Icon name="feedback" />,
-  admin: <Icon name="admin" />,
-}
-
-// Label under the icon on desktop and phone; `ph` hides the link on the phone bar, `short` is the label in the phone bar only
-const RailLink = ({ to, label, icon, end, gap, ph, short }: { to: string; label: string; icon: ReactNode; end?: boolean; gap?: boolean; ph?: boolean; short?: string }) => (
-  <NavLink to={to} end={end} aria-label={label} data-tip={label} className={'rail-link' + (gap ? ' gap' : '') + (ph ? ' ph-hide' : '')}>{icon}<span className="lbl">{short ? <><span className="dsk">{label}</span><span className="phn">{short}</span></> : label}</span></NavLink>
-)
 
 const MoreItem = ({ to, icon, label, close }: { to: string; icon: ReactNode; label: string; close: () => void }) => (
   <Link className="more-row" to={to} onClick={close}>{icon}<span>{label}</span><Icon name="chevron" size={18} /></Link>
@@ -88,52 +69,12 @@ function More({ me, manager, switchClub, logout, feedback }: { me: Me; manager: 
   )
 }
 
-function Account({ me, manager, switchClub, logout }: { me: Me; manager: boolean; switchClub: boolean; logout: () => void }) {
-  const [open, setOpen] = useState(false)
-  const box = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const off = (e: MouseEvent | KeyboardEvent) => {
-      if (e instanceof KeyboardEvent ? e.key === 'Escape' : !box.current?.contains(e.target as Node)) setOpen(false)
-    }
-    document.addEventListener('mousedown', off)
-    document.addEventListener('keydown', off)
-    return () => (document.removeEventListener('mousedown', off), document.removeEventListener('keydown', off))
-  }, [open])
-  return (
-    <div className="account" ref={box}>
-      <button className="avatar" aria-label={`Konto: ${me.name}`} aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>{me.name.charAt(0)}</button>
-      {open && (
-        <div className="menu">
-          <strong>{me.name}</strong>
-          {hasFeature(me, 'trainingsplan') && <Link className="btn" to="/benachrichtigungen" onClick={() => setOpen(false)}>Benachrichtigungen</Link>}
-          {switchClub && <Link className="btn" to="/verein" onClick={() => setOpen(false)}>Verein wechseln</Link>}
-          {me.platformAdmin && <Link className="btn" to="/plattform" onClick={() => setOpen(false)}>Plattform (alle Vereine)</Link>}
-          <button className="btn" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-/** Page as it is when the dialog opens: route plus the page's own <h1>. */
-const capture = (): Page | null => capturePage(location, document.querySelector('main h1')?.textContent)
-
 function Layout() {
   const nav = useNavigate()
-  const phone = usePhone()
-  // The draft lives here, above the routes, so it survives closing the dialog; logout unmounts it.
-  const [draft, setDraft] = useState<Draft>(emptyDraft)
-  const [fb, setFb] = useState<{ page: Page | null } | null>(null)
-  const [thanks, setThanks] = useState('')
-  useEffect(() => {
-    if (!thanks) return
-    const t = setTimeout(() => setThanks(''), 8000)
-    return () => clearTimeout(t)
-  }, [thanks])
   const qc = useQueryClient()
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
   const clubs = useQuery({ queryKey: ['clubs'], queryFn: api.clubs, enabled: !!me.data?.club })
+  const feedback = useFeedback(me.data)
   if (me.isLoading) return null
   if (!me.data) return <Navigate to="/login" replace />
   if (needsClub(me.data) || me.data.club?.status === 'suspended') return <Navigate to="/verein" replace />
@@ -157,17 +98,12 @@ function Layout() {
         {has('trainingsplan') && <RailLink to="/leiterplanung" label="Leiterplanung" short="Leitung" icon={ICONS.board} />}
         {has('trainingsplan') && <RailLink to="/meine" label="Meine Einsätze" icon={ICONS.mine} ph />}
         {has('elements') && <RailLink to="/elemente" label="Elemente" icon={ICONS.el} ph />}
-        {(manager || me.data.roles.includes('js_coach')) && <RailLink to="/admin" label="Admin" icon={ICONS.admin} gap />}
-        <button type="button" className="rail-link ph-hide fb-open" aria-label="Feedback senden" aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), setFb({ page: capture() }))}>{ICONS.fb}<span className="lbl">Feedback</span></button>
-        <Account me={me.data} manager={manager} logout={logout} switchClub={several} />
-        <More me={me.data} manager={manager} switchClub={several} logout={logout} feedback={() => setFb({ page: capture() })} />
+        <FeedbackLink open={feedback.open} ph />
+        {(manager || me.data.roles.includes('js_coach')) && <RailLink to="/admin" label="Admin" icon={ICONS.admin} ph />}
+        <Account me={me.data} logout={logout} switchClub={several} />
+        <More me={me.data} manager={manager} switchClub={several} logout={logout} feedback={feedback.open} />
       </nav>
-      {fb && (
-        <Sheet label="Feedback senden" modal={!phone} onClose={() => setFb(null)} head={<h2>Feedback senden</h2>}>
-          <FeedbackForm me={me.data} page={fb.page} draft={draft} setDraft={setDraft} onCancel={() => setFb(null)} onSent={() => (setDraft(emptyDraft()), setFb(null), setThanks(THANKS))} />
-        </Sheet>
-      )}
-      {thanks && <Live msg={thanks} />}
+      {feedback.dialog}
       <main>
         {me.data.club && <p className="clubbar">{me.data.club.hasLogo && <img src={logoUrl()} alt="" />}{me.data.club.name}</p>}
         {!me.data.emailVerified && <EmailBanner me={me.data} />}
@@ -253,7 +189,7 @@ export function App() {
             <Route path="funktionen" element={<PlatformFeatures />} />
             <Route path="einstellungen" element={<PlatformSettingsTab />} />
           </Route>
-          <Route path="system" element={<PlatformSystem />} />
+          <Route path="system/:tab?" element={<PlatformSystem />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

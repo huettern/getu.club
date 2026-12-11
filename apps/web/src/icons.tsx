@@ -8,7 +8,7 @@ const PATHS = {
   chevron: "<path d=\"M9 5l7 7-7 7\"/>",
   barren: "<path d=\"M2 20h20\"/><path d=\"M3 10h14M7 7h14\"/><path d=\"M5 10v10M15 10v10M9 7v3M19 7v13\"/>",
   bild: "<rect x=\"4\" y=\"5\" width=\"16\" height=\"14\" rx=\"2\"/><circle cx=\"9\" cy=\"10\" r=\"1.5\"/><path d=\"M4 17l5-4 4 3 3-2 4 3\"/>",
-  boden: "<path d=\"M3 19l4-5h14l-4 5z\"/><path d=\"M8 11a4.5 4.5 0 0 1 8 0\"/><circle cx=\"17.5\" cy=\"7\" r=\"1.2\"/>",
+  boden: "<path d=\"M3 17.5l4-5h14l-4 5z\"/>",
   elemente: "<rect x=\"4\" y=\"4\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"13\" y=\"4\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"4\" y=\"13\" width=\"7\" height=\"7\" rx=\"1.5\"/><rect x=\"13\" y=\"13\" width=\"7\" height=\"7\" rx=\"1.5\"/>",
   eye: "<path d=\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/>",
   eyeOff: "<path d=\"M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z\"/><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M4 4l16 16\"/>",

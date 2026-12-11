@@ -63,7 +63,7 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-md); }
 .rail-link { position: relative; width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; border-radius: var(--radius-md); color: var(--ink-muted); text-decoration: none; }
 .rail-link:hover { color: var(--ink); }
 .rail-link.active { background: var(--ink); color: #fff; }
-.avatar { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--ink-muted); background: var(--surface-raised); color: var(--ink); font: 600 14px/20px var(--font-sans); cursor: pointer; }
+:where(button).rail-link { border: 0; background: none; cursor: pointer; font: inherit; }
 .menu { position: fixed; right: var(--space-2); bottom: 72px; z-index: 30; display: flex; flex-direction: column; gap: var(--space-2); min-width: 180px; padding: var(--space-4); background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); }
 
 .weeks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
@@ -109,18 +109,14 @@ table.plan { border-collapse: collapse; width: 100%; min-width: 640px; font-size
   .shell { display: flex; align-items: flex-start; }
   .shell main { flex: 1; min-width: 0; }
   .rail { position: sticky; top: 0; bottom: auto; flex: none; width: 64px; height: 100vh; flex-direction: column; justify-content: flex-start; gap: var(--space-1); padding: var(--space-2) 0; border-top: 0; border-right: 1px solid var(--line); }
-  .env + .shell .rail { height: calc(100vh - 24px); } /* 24px = the env bar above the shell, else the avatar is pushed below the fold */
+  .env + .shell .rail { height: calc(100vh - 24px); } /* 24px = the env bar above the shell, else the Konto entry is pushed below the fold */
   .mark { display: block; width: 32px; height: 32px; margin: var(--space-2) 0; }
-  .rail-link.gap { margin-top: var(--space-6); }
-  .rail.plat .rail-link.gap { margin-top: auto; } /* pushes club selection and logout to the bottom */
   .rail-link::after { content: attr(data-tip); display: none; position: absolute; left: 56px; top: 10px; z-index: 20; padding: 4px 10px; background: var(--ink); color: #fff; border-radius: var(--radius-sm); font: 400 14px/20px var(--font-sans); white-space: nowrap; }
   .rail-link:hover::after, .rail-link:focus-visible::after { display: block; }
-  .account { margin-top: auto; }
   .menu { right: auto; left: 72px; bottom: var(--space-2); }
   .toast { bottom: var(--space-4); }
 }
 @media (max-width: 767px) {
-  .rail-link.gap { margin-left: 0; }
   main { padding-left: var(--space-2); padding-right: var(--space-2); }
 }
 
@@ -234,7 +230,7 @@ th.thead .sq { margin-right: var(--space-1); }
   body { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
   .toast { bottom: calc(72px + env(safe-area-inset-bottom)); }
   .rail { height: calc(64px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: stretch; }
-  .account, .rail-link.gap { display: none; }
+  .account { display: none; }
   .rail-link, .rail-link.more { width: auto; height: 64px; flex-direction: column; gap: var(--space-1); border-radius: 0; border-top: 3px solid transparent; font: 500 12px/16px var(--font-sans); }
   .rail-link.more { display: flex; align-items: center; justify-content: center; color: var(--ink-muted); }
   .rail-link .lbl { display: inline; }
@@ -323,6 +319,8 @@ th.thead .sq { margin-right: var(--space-1); }
   .tgroup + .tgroup { padding-left: var(--space-4); border-left: 1px solid var(--line); }
   .tabs:not(.htabs) .tab { flex: none; border-left: 0; border-bottom: 3px solid transparent; white-space: nowrap; }
   .tabs:not(.htabs) .tab.active { border-bottom-color: var(--ink); }
+  /* shadow at an edge with more to scroll to: «local» fades cover it again at the end */
+  .tabs:not(.htabs) { background: linear-gradient(to right, var(--surface) 30%, transparent) 0 0 / 40px 100% no-repeat local, linear-gradient(to left, var(--surface) 30%, transparent) 100% 0 / 40px 100% no-repeat local, linear-gradient(to right, color-mix(in srgb, var(--ink) 22%, transparent), transparent) 0 0 / 14px 100% no-repeat scroll, linear-gradient(to left, color-mix(in srgb, var(--ink) 22%, transparent), transparent) 100% 0 / 14px 100% no-repeat scroll; }
 }
 
 @media (max-width: 767px) {
@@ -489,8 +487,7 @@ th.thead .sq { margin-right: var(--space-1); }
 @media (min-width: 768px) {
   .sheet.modal { left: 50%; right: auto; top: 50%; bottom: auto; transform: translate(-50%, -50%); width: min(520px, calc(100vw - 32px)); padding: var(--space-6); border: 1.5px solid var(--ink); border-radius: var(--radius-lg); }
   .sheet.modal .sheet-x { right: -8px; top: -8px; }
-  .rail-link.fb-open { margin-top: auto; border: 1.5px solid var(--ink); background: none; color: var(--ink); cursor: pointer; font: inherit; }
-  .rail-link.fb-open + .account { margin-top: var(--space-1); }
+  .rail-link.fb-open { margin-top: auto; } /* pushes Feedback, Admin and Konto to the bottom */
 }
 
 /* Elemente. Colours from tokens only. */
@@ -732,10 +729,8 @@ label.btn:focus-within { outline: 3px solid var(--petrol); outline-offset: 2px; 
 /* Platform area. Petrol rail and bar; tokens only. */
 .rail.plat { background: var(--petrol); border-color: var(--petrol-line); }
 .rail.plat .rail-link { color: #fff; }
-.rail.plat button.rail-link { background: none; border-width: 0 0 0 0; border-top-width: 3px; cursor: pointer; }
 .rail.plat .rail-link:hover { background: var(--petrol-line); }
 .rail.plat .rail-link.active { background: #fff; color: var(--petrol); }
-.rail.plat .avatar { background: var(--petrol); color: #fff; border-color: #fff; width: 32px; height: 32px; font-size: 14px; }
 .platbar { margin: 0 calc(var(--space-4) * -1); padding: var(--space-2) var(--space-4); background: var(--petrol-soft); color: var(--ink); font: 400 14px/20px var(--font-sans); }
 p.sm, .sm { font-size: 14px; line-height: 20px; }
 .tiles { display: flex; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-4); }
@@ -766,7 +761,8 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
 @media (max-width: 767px) {
   .platbar { margin: 0 calc(var(--space-2) * -1); }
   .rail.plat .rail-link.active { background: none; color: #fff; border-top-color: #fff; }
-  .rail.plat .rail-link.gap { display: flex; }
+  .rail.plat .account { display: contents; }
+  .rail.plat { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } /* one column per item, 4 not 5 */
   .rail.plat .rail-link:not(.active) { border-top-color: transparent; }
   .chead { align-items: flex-start; }
 }
@@ -810,6 +806,7 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
 .more-row { display: flex; align-items: center; gap: var(--space-4); min-height: 52px; padding: var(--space-1) 0; border: 0; border-top: 1px solid var(--line); background: none; color: var(--ink); font: 500 16px/24px var(--font-sans); text-align: left; text-decoration: none; cursor: pointer; }
 .more-row span { flex: 1; }
 .more-row svg:last-child { color: var(--ink-muted); }
+.more-out, .menu .btn:has(> svg) { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); } /* icon and text on one centre line */
 .more-out { align-self: stretch; border-color: var(--absent); color: var(--absent); }
 .auth-err { min-height: 20px; font-size: 14px; line-height: 20px; margin: 0; }
 .auth-form .field { display: flex; flex-direction: column; gap: var(--space-1); font-weight: 500; }
@@ -823,9 +820,7 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
   .rail-club img { width: 72px; height: 48px; object-fit: contain; } /* fixed box: the nav does not jump when the logo loads */
   .rail:not(.plat) .rail-link { width: 88px; height: auto; min-height: 52px; flex-direction: column; gap: 2px; padding: 6px 2px; }
   .rail:not(.plat) .rail-link .lbl { display: block; font: 500 12px/14px var(--font-sans); text-align: center; overflow-wrap: normal; hyphens: auto; }
-  .rail:not(.plat) .rail-link:not(.fb-open)::after { display: none !important; }
-  .rail:not(.plat) .fb-open::after { display: none !important; }
-  .rail:not(.plat) .account { margin-top: var(--space-1); }
+  .rail:not(.plat) .rail-link::after { display: none !important; }
   .menu { left: 104px; }
 }
 
@@ -858,3 +853,13 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
 @media (max-width: 767px) {
   .card.abs { display: flex; }
 }
+
+/* Start: narrow screens show Zeit, Gruppe and Leitung in one line and the Geräte under them */
+@media (max-width: 767px) {
+  .stbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .stbl tbody tr { display: grid; grid-template-columns: auto 1fr auto; border-bottom: 1px solid var(--line); }
+  .stbl tbody th, .stbl tbody td { border-bottom: 0; }
+  .stbl tbody td:nth-child(3) { grid-row: 2; grid-column: 1 / -1; padding-top: 0; }
+}
+/* Admin Trainingsplan: plain-text cell lines up with the inputs of its neighbours */
+.edit-table td > .static { display: block; padding: var(--space-1) 0; }
