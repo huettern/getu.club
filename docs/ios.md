@@ -13,7 +13,7 @@ Native iPhone and iPad app with the same scope as `apps/android`. Owner decision
 | API client | Generated at build time from `api/openapi.yaml` by Apple's `swift-openapi-generator` (SPM build plugin) + `swift-openapi-runtime` + `swift-openapi-urlsession`. No hand-written models except where Android has a `shortcut:` workaround (same gaps, same comment). |
 | Session | `URLSession` with `HTTPCookieStorage.shared` (persists the session cookie natively; no cookie jar class). Images via the same session (`AsyncImage` with a shared-session loader). SVG (club logo) through a small `WKWebView` view, PNG through `UIImage`. |
 | Push | APNs directly, no Firebase. API: `apps/api/src/apns.ts` next to `fcm.ts` (ES256 JWT from a `.p8`, HTTP/2 to `api.push.apple.com` / sandbox), selected per device by `platform`. Contract: `platform: [android, ios]`. Tapping a notification opens Anwesend at the newest open day, like Android. |
-| Distribution | Test app «GeTu Test» (`<bundle id>.staging`) against `https://test.getu.club` through TestFlight (internal group), uploaded by the release tooling outside this repository. No App Store listing, no production build in this work. |
+| Distribution | Test app «GeTu Test» (`<bundle id>.staging`) against the test server through TestFlight (internal group), uploaded by the release tooling outside this repository. No App Store listing, no production build in this work. |
 | Tests | XCTest: every Android logic module (`apps/android/.../logic/*.kt`) ported to `apps/ios/GeTu/Logic/*.swift` with **the same test cases** (`GeTuTests/Logic/*Tests.swift`). Screen renders with `swift-snapshot-testing` (render-only; PNGs written only by `ios:screens`) for the screens Android's Roborazzi tests cover (`apps/android/app/src/test/java/ch/getu/app/screens/`). One XCUITest smoke against the dev stack: login `lea@getu.test` → Start → Trainingsplan → logout. |
 | Parity rule | After this build, every user-facing change lands in web, Android **and** iOS; logic tests are mirrored in all clients. |
 | Commits | New scope `ios` (`.githooks/commit-msg`). One commit per scope as before. |
@@ -23,7 +23,7 @@ Native iPhone and iPad app with the same scope as `apps/android`. Owner decision
 | Config | Bundle id | API | Signing |
 |---|---|---|---|
 | Debug | `<bundle id>.dev` | `http://localhost:8080` (simulator shares the Mac's network; no `adb reverse`) | none (simulator) |
-| Staging | `<bundle id>.staging` | `https://test.getu.club` (`getu.stagingApiUrl` in `apps/android/gradle.properties`, one source) | automatic, App Store Connect API key |
+| Staging | `<bundle id>.staging` | the test server; the internal repo supplies the `GETU_API_URL` / `GETU_STAGING_API_URL` build settings (Android: `getu.apiUrl` / `getu.stagingApiUrl` Gradle properties), empty in this repository | automatic, App Store Connect API key |
 
 ATS: Debug allows `localhost` only (`NSAllowsLocalNetworking`); Staging is https only. Version: `CFBundleShortVersionString` = `0.1.<commit count>`, `CFBundleVersion` = build minute since 2026-01-01 (same rule as Android).
 

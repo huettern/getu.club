@@ -33,6 +33,11 @@ targets:
         product: OpenAPIRuntime
       - package: swift-openapi-urlsession
         product: OpenAPIURLSession
+    preBuildScripts:
+      - name: Require server URLs
+        basedOnDependencyAnalysis: false
+        script: |
+          [ "$CONFIGURATION" != Staging ] || [ -n "$GETU_STAGING_API_URL" -a -n "$GETU_API_URL" ] || { echo "error: Staging needs GETU_STAGING_API_URL and GETU_API_URL as build settings, https://<host>" >&2; exit 1; }
     buildToolPlugins:
       - plugin: OpenAPIGenerator
         package: swift-openapi-generator
@@ -52,8 +57,8 @@ targets:
         Staging:
           PRODUCT_BUNDLE_IDENTIFIER: $(GETU_BUNDLE_ID).staging
           APP_DISPLAY_NAME: GeTu Test
-          API_URL: https://test.getu.club
-          PROD_API_URL: https://getu.club
+          API_URL: $(GETU_STAGING_API_URL)
+          PROD_API_URL: $(GETU_API_URL)
           APS_ENVIRONMENT: production
   GeTuTests:
     type: bundle.unit-test
