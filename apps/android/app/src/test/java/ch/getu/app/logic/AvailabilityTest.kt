@@ -1,8 +1,8 @@
 package ch.getu.app.logic
 
-import ch.getu.api.models.AbsenceKind.A
-import ch.getu.api.models.AbsenceKind.E
-import ch.getu.api.models.AbsenceKind.P
+import ch.getu.app.logic.AbsenceKind.A
+import ch.getu.app.logic.AbsenceKind.E
+import ch.getu.app.logic.AbsenceKind.P
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -32,19 +32,19 @@ class AvailabilityTest {
 
     @Test fun leadsOnAssignedInAPlannedGroupSessionOfTheDay() {
         val me = java.util.UUID(0, 1)
-        fun day(st: ch.getu.api.models.TrainingStatus, gst: ch.getu.api.models.TrainingStatus, id: java.util.UUID): ch.getu.api.models.Day {
+        fun day(st: String, gst: String, id: java.util.UUID): ch.getu.api.models.Day {
             val gs = ch.getu.api.models.GroupSession(
                 java.util.UUID(0, 2), ch.getu.api.models.GroupSessionGroup(java.util.UUID(0, 3), "G", "L"), emptyList(), gst,
-                listOf(ch.getu.api.models.CoachSlot(java.util.UUID(0, 4), java.util.UUID(0, 2), null, ch.getu.api.models.PersonRef(id, "p")), ch.getu.api.models.CoachSlot(java.util.UUID(0, 5), java.util.UUID(0, 2), null, null)),
+                listOf(ch.getu.api.models.CoachSlot(java.util.UUID(0, 4), java.util.UUID(0, 2), ch.getu.api.models.PersonRef(id, "p")), ch.getu.api.models.CoachSlot(java.util.UUID(0, 5), java.util.UUID(0, 2))),
             )
             val s = ch.getu.api.models.Session(
-                java.util.UUID(0, 6), ch.getu.api.models.SessionBaseTraining(java.util.UUID(0, 7), "T", ch.getu.api.models.TrainingColor.petrol), java.time.LocalDate.of(2026, 11, 9), "18:00", "20:00",
-                ch.getu.api.models.HallRef(java.util.UUID(0, 8), "H"), st, listOf(gs),
+                java.util.UUID(0, 6), ch.getu.api.models.SessionBaseTraining(java.util.UUID(0, 7), "T", ch.getu.app.logic.TrainingColor.petrol), java.time.LocalDate.of(2026, 11, 9), "18:00", "20:00",
+                ch.getu.api.models.FacilityRef(java.util.UUID(0, 8), "H"), st, listOf(gs),
             )
             return ch.getu.api.models.Day(java.time.LocalDate.of(2026, 11, 9), emptyList(), emptyList(), listOf(s), emptyList())
         }
-        val p = ch.getu.api.models.TrainingStatus.planned
-        val c = ch.getu.api.models.TrainingStatus.cancelled
+        val p = ch.getu.app.logic.TrainingStatus.planned
+        val c = ch.getu.app.logic.TrainingStatus.cancelled
         assertEquals(true, leadsOn(day(p, p, me), me))
         assertEquals(false, leadsOn(day(p, p, java.util.UUID(0, 9)), me))
         assertEquals(false, leadsOn(day(c, p, me), me))

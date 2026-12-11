@@ -1,5 +1,7 @@
 package ch.getu.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.graphics.Bitmap
 import android.os.Build
 import android.util.Base64
@@ -41,11 +43,9 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -57,16 +57,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
-import ch.getu.api.models.CreateFeedbackRequest
 import ch.getu.api.models.FeedbackClient
-import ch.getu.api.models.FeedbackKind
 import ch.getu.api.models.FeedbackPage
 import ch.getu.api.models.Me
-
 import ch.getu.app.logic.FeedbackDraft
 import ch.getu.app.logic.KINDS
 import ch.getu.app.logic.TEXT_MAX
-import ch.getu.app.logic.THANKS
 import ch.getu.app.logic.buildBody
 import ch.getu.app.logic.sendError
 import ch.getu.app.logic.textError
@@ -75,7 +71,7 @@ import kotlinx.coroutines.launch
 /** The draft survives closing the sheet and rotation; it is cleared after a send. */
 @Composable
 fun rememberFeedbackDraft() = rememberSaveable(
-    saver = listSaver(save = { listOf(it.value.kind.value, it.value.text, it.value.withPage) }, restore = { mutableStateOf(FeedbackDraft(FeedbackKind.entries.first { k -> k.value == it[0] }, it[1] as String, it[2] as Boolean)) }),
+    saver = listSaver(save = { listOf(it.value.kind, it.value.text, it.value.withPage) }, restore = { mutableStateOf(FeedbackDraft(it[0] as String, it[1] as String, it[2] as Boolean)) }),
 ) { mutableStateOf(FeedbackDraft()) }
 
 /** Modal sheet over the current screen. `page` was captured when «Feedback senden» was tapped. */
@@ -99,7 +95,7 @@ fun FeedbackSheet(me: Me, page: FeedbackPage?, screen: Bitmap?, draft: FeedbackD
             scope.launch {
                 val api = GetuApp.api
                 try {
-                    api.call { api.feedback.createFeedback(buildBody(draft, page, clientInfo(width), shot?.takeIf { withShot }?.let { FeedbackScreenshot(FeedbackScreenshot.Type.imageSlashJpeg, Base64.encodeToString(it.jpeg, Base64.NO_WRAP)) })) }
+                    api.call { api.feedback.createFeedback(buildBody(draft, page, clientInfo(width), shot?.takeIf { withShot }?.let { FeedbackScreenshot("image/jpeg", Base64.encodeToString(it.jpeg, Base64.NO_WRAP)) })) }
                     onSent()
                 } catch (e: ApiError) { error = sendError(e); busy = false }
             }

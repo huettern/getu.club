@@ -1,7 +1,6 @@
 package ch.getu.app.logic
 
 import ch.getu.api.models.Element
-import ch.getu.api.models.NullableApparatus
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -18,7 +17,6 @@ fun testCatalogue(): List<Element>? {
     return Json.parseToJsonElement(f.readText()).jsonObject.getValue("elements").jsonArray.map { x ->
         val o: JsonObject = x.jsonObject
         fun opt(k: String) = o[k]?.takeIf { it !is JsonNull }?.jsonPrimitive?.content
-        Element(o.getValue("id").jsonPrimitive.content.toInt(), opt("title")!!, opt("apparatus")?.let { a -> NullableApparatus.entries.first { it.value == a } }, opt("difficulty"),
-            strs(o.getValue("levels")), strs(o.getValue("groups")), strs(o.getValue("criteria")), opt("pictogram"), false)
+        Element(o.getValue("id").jsonPrimitive.content.toInt(), opt("title")!!, strs(o.getValue("levels")), strs(o.getValue("groups")), strs(o.getValue("criteria")), false, opt("apparatus")?.uppercase(), opt("difficulty"), opt("pictogram"))
     }
 }

@@ -1,5 +1,7 @@
 package ch.getu.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +16,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -23,14 +24,13 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.getu.api.models.Absence
-import ch.getu.api.models.AbsenceKind
+import ch.getu.app.logic.AbsenceKind
 import ch.getu.api.models.Day
 import ch.getu.api.models.ListHeadCoaches200ResponseInner
 import ch.getu.api.models.SetMyAbsencesRequest
 import ch.getu.api.models.Me
-import ch.getu.api.models.Role
 import ch.getu.api.models.SetMyAbsenceRequest
-import ch.getu.api.models.TrainingStatus
+import ch.getu.app.logic.TrainingStatus
 import ch.getu.app.logic.addDays
 import ch.getu.app.logic.canRelease
 import ch.getu.app.logic.formatDay
@@ -45,7 +45,6 @@ import ch.getu.app.logic.deadlineToday
 import ch.getu.app.logic.leadsOn
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.font.FontWeight
 import ch.getu.app.logic.today
 import ch.getu.app.logic.trainingDates
@@ -103,7 +102,7 @@ fun MeineScreen(me: Me, snack: SnackbarHostState, onBack: () -> Unit, vm: MeineV
             rangeError(rangeFrom, rangeTo) ?: api.call { api.absences.setMyAbsences(SetMyAbsencesRequest(LocalDate.parse(rangeFrom), LocalDate.parse(rangeTo), AbsenceKind.A)) }.let { rangeMessage(it.days, it.releasedSlots) }
         }
     }
-    fun set(date: String, k: AbsenceKind?) = scope.launch {
+    fun set(date: String, k: String?) = scope.launch {
         act(snack, vm::reload) {
             if (k == null) { api.call { api.absences.clearMyAbsence(LocalDate.parse(date)) }; "Gespeichert." }
             else api.call { api.absences.setMyAbsence(LocalDate.parse(date), SetMyAbsenceRequest(k)) }.releasedSlots
@@ -171,7 +170,7 @@ fun MeineScreen(me: Me, snack: SnackbarHostState, onBack: () -> Unit, vm: MeineV
                         Muted("Deine Trainings in diesem Zeitraum werden freigegeben.")
                     }
                 }
-                if (ch.getu.app.logic.isOn(me.club?.features.orEmpty(), ch.getu.api.models.Feature.attendance)) MeineEinsaetzeSection()
+                if (ch.getu.app.logic.isOn(me.club?.features.orEmpty(), ch.getu.app.logic.Feature.attendance)) MeineEinsaetzeSection()
                 if (picking.isNotEmpty()) GDatePicker(if (picking == "from") rangeFrom else rangeTo, { d -> if (picking == "from") { rangeFrom = d; if (rangeTo < d) rangeTo = d } else rangeTo = d }, { picking = "" })
             }
         }

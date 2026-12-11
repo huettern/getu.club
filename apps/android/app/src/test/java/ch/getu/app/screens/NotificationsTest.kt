@@ -21,7 +21,8 @@ class NotificationsTest : ScreenTest() {
         click("Erinnerung an offene Anwesenheiten")
         waitFor("Alle 2 Tage")
         tap("Alle 2 Tage")
-        awaitSent("PUT", "/me/preferences") // each change saves at once: the switch, then the frequency
+        // each change saves at once: the switch, then the frequency
+        compose.waitUntil(10_000) { server.sent("PUT", "/me/preferences").lastOrNull()?.let { bodyOf(it)["notifyEvery"].toString() == "2" } == true }
         waitFor("Gespeichert.")
         val b = bodyOf(server.sent("PUT", "/me/preferences").last())
         assertEquals("true", b["notifyAttendance"].toString())

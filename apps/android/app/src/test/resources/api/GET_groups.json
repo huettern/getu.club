@@ -6,13 +6,13 @@
   "level": "K3",
   "coachesNeeded": 2,
   "rotation": [
-   "Ba",
-   "Re"
+   "BA",
+   "RE"
   ],
   "perSession": 2,
   "pos": 1,
   "archived": false,
-  "gymnastCount": 2,
+  "participantCount": 2,
   "regularCoaches": []
  }
 ]

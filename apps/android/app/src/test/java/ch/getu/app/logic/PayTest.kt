@@ -1,6 +1,5 @@
 package ch.getu.app.logic
 
-import ch.getu.api.models.AttendanceKind
 import ch.getu.api.models.Einsatz
 import ch.getu.api.models.PersonRef
 import ch.getu.api.models.Season
@@ -14,8 +13,8 @@ import java.util.UUID
 
 // Same cases as apps/web/src/pay.test.ts.
 class PayTest {
-    private fun e(date: String, kind: AttendanceKind = AttendanceKind.Training, time: String? = "18:00", dur: Int? = 120) =
-        Einsatz(LocalDate.parse(date), kind, time, dur, listOf(PersonRef(UUID.randomUUID(), "Tu 1")), Einsatz.Function.leiter, false)
+    private fun e(date: String, kind: String = AttendanceKind.Training, time: String? = "18:00", dur: Int? = 120) =
+        Einsatz(LocalDate.parse(date), kind, listOf(PersonRef(UUID.randomUUID(), "Tu 1")), CoachFunction.leiter, false, time, dur)
 
     @Test fun seasonContainingADate() {
         assertEquals(SeasonSpan(2026, "2026-08-01", "2027-07-31", "2026/27"), seasonOf(DEFAULT_SEASON, "2026-11-27"))

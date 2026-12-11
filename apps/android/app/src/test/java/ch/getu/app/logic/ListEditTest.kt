@@ -11,7 +11,7 @@ import java.time.ZonedDateTime
 
 // Same cases as apps/web/src/listEdit.test.ts.
 class ListEditTest {
-    private fun it_(id: Int) = ListItem(Element(id, "", null, null, emptyList(), emptyList(), emptyList(), null, false))
+    private fun it_(id: Int) = ListItem(Element(id, "", emptyList(), emptyList(), emptyList(), false))
     private val zone = ZoneId.of("Europe/Zurich")
     private fun at(d: Int, h: Int, m: Int) = ZonedDateTime.of(2026, 11, d, h, m, 0, 0, zone).toOffsetDateTime()
 

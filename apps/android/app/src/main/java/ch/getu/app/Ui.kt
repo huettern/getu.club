@@ -1,5 +1,7 @@
 package ch.getu.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.animation.fadeOut
@@ -56,7 +58,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -71,7 +72,6 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.lazy.LazyColumn
@@ -83,13 +83,11 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import ch.getu.api.models.GetLoginPage200Response
-import ch.getu.api.models.TrainingColor
+import ch.getu.app.logic.TrainingColor
 
 private val semibold = FontWeight.SemiBold
 
@@ -222,15 +220,12 @@ fun AuthShell(page: GetLoginPage200Response?, bar: String? = null, onBack: (() -
     }
 }
 
-@Composable
-fun Placeholder(title: String) = Column(Modifier.fillMaxSize().background(Tok.surface).padding(Tok.space4)) { Title(title) }
-
 /** Training colour → accent and soft background (tokens only). */
-fun TrainingColor.accent() = when (this) { TrainingColor.petrol -> Tok.petrol; TrainingColor.slate -> Tok.slate; TrainingColor.plum -> Tok.plum }
-fun TrainingColor.soft() = when (this) { TrainingColor.petrol -> Tok.petrolSoft; TrainingColor.slate -> Tok.slateSoft; TrainingColor.plum -> Tok.plumSoft }
+fun String.accent() = when (this) { TrainingColor.slate -> Tok.slate; TrainingColor.plum -> Tok.plum; else -> Tok.petrol }
+fun String.soft() = when (this) { TrainingColor.slate -> Tok.slateSoft; TrainingColor.plum -> Tok.plumSoft; else -> Tok.petrolSoft }
 
 @Composable
-fun ColorSquare(color: TrainingColor) = Box(Modifier.size(10.dp).background(color.accent(), RoundedCornerShape(2.dp)))
+fun ColorSquare(color: String) = Box(Modifier.size(10.dp).background(color.accent(), RoundedCornerShape(2.dp)))
 
 /** 2 to 3 options as one segmented control (the boards' `.seg`), 48 dp high. */
 @Composable
@@ -248,7 +243,7 @@ fun GSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
         }
     }
 
-class Opt(val value: String, val label: String, val color: TrainingColor? = null, val sub: String? = null, val enabled: Boolean = true)
+class Opt(val value: String, val label: String, val color: String? = null, val sub: String? = null, val enabled: Boolean = true)
 
 /** More than 3 options: a bottom-sheet list, with a search field above 10 options or for people. */
 @OptIn(ExperimentalMaterial3Api::class)

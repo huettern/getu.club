@@ -29,7 +29,7 @@ class LeiterplanungTest {
     }
 
     @Test fun coLeadersLineNamesTheOtherLeaders() {
-        fun slot(n: String?) = ch.getu.api.models.CoachSlot(java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), null, n?.let { ch.getu.api.models.PersonRef(java.util.UUID.randomUUID(), it) })
+        fun slot(n: String?) = ch.getu.api.models.CoachSlot(java.util.UUID.randomUUID(), java.util.UUID.randomUUID(), n?.let { ch.getu.api.models.PersonRef(java.util.UUID.randomUUID(), it) })
         assertEquals("Mit Lea", coLeadersLine(listOf(slot("Lea"), slot(null))))
         assertEquals("Mit Lea, Ben", coLeadersLine(listOf(slot("Lea"), slot("Ben"), slot(null))))
         assertEquals("Sonst niemand eingeteilt", coLeadersLine(listOf(slot(null))))

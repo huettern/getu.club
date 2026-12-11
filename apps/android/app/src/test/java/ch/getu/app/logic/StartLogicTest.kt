@@ -1,16 +1,11 @@
 package ch.getu.app.logic
 
 import ch.getu.api.models.CoachSlot
-import ch.getu.api.models.Day
 import ch.getu.api.models.GroupSession
 import ch.getu.api.models.GroupSessionGroup
-import ch.getu.api.models.HallRef
 import ch.getu.api.models.PersonRef
-import ch.getu.api.models.Session
-import ch.getu.api.models.SessionBaseTraining
 import ch.getu.api.models.TasksAttendanceInner
-import ch.getu.api.models.TrainingColor
-import ch.getu.api.models.TrainingStatus.planned
+import ch.getu.app.logic.TrainingStatus.planned
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.LocalDate
@@ -20,7 +15,7 @@ import java.util.UUID
 class StartLogicTest {
     private fun u(n: Int) = UUID(0, n.toLong())
     private val me = u(99)
-    private fun slot(p: UUID? = null) = CoachSlot(u(1), u(2), null, p?.let { PersonRef(it, if (it == me) "me" else "Marco") })
+    private fun slot(p: UUID? = null) = CoachSlot(u(1), u(2), p?.let { PersonRef(it, if (it == me) "me" else "Marco") })
     private fun g(id: Int, vararg slots: CoachSlot) = GroupSession(u(100 + id), GroupSessionGroup(u(id), "Tu $id", "L"), emptyList(), planned, slots.toList())
 
     @Test fun phaseOfStartRunsEndIsOverOtherDays() {

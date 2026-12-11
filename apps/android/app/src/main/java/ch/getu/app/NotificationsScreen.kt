@@ -1,24 +1,23 @@
 package ch.getu.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import ch.getu.api.models.Preferences
@@ -52,7 +51,7 @@ fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -
         scope.launch {
             try {
                 api.call { api.attendance.setMyPreferences(next) }
-                if (next.notifyAttendance || next.notifyOpenSlots) Push.register(ctx)
+                if (next.notifyAttendance || next.notifyOpenSlots == true) Push.register(ctx)
                 snack.showSnackbar("Gespeichert.")
             } catch (e: ApiError) { error = errText(e) }
         }
@@ -65,11 +64,11 @@ fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -
             if (failed) ErrorText("Die Einstellungen konnten nicht geladen werden.")
             else if (cur == null) Muted("Lädt …")
             else {
-                SwitchRow("Wenn eine Gruppe keine Leitung hat", cur.notifyOpenSlots, {
+                SwitchRow("Wenn eine Gruppe keine Leitung hat", cur.notifyOpenSlots == true, {
                     commit(cur.copy(notifyOpenSlots = it))
                     if (it && Build.VERSION.SDK_INT >= 33 && !Push.granted(ctx)) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 })
-                if (cur.notifyOpenSlots) PickerField("Uhrzeit am Tag des Trainings", "%02d:00".format(cur.notifyOpenHour)) { pickOpenHour = true }
+                if (cur.notifyOpenSlots == true) PickerField("Uhrzeit am Tag des Trainings", "%02d:00".format(cur.notifyOpenHour ?: 0)) { pickOpenHour = true }
                 if (manager) {
                     SwitchRow("Erinnerung an offene Anwesenheiten", cur.notifyAttendance, {
                         commit(cur.copy(notifyAttendance = it))
@@ -85,7 +84,7 @@ fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -
                 }
                 Muted("Die Benachrichtigungen kommen in dieser App. Die Einstellung gilt auch für die Webseite.")
                 ErrorText(error)
-                if (pickOpenHour) PickerSheet("Uhrzeit", (0..23).map { Opt(it.toString(), "%02d:00".format(it)) }, cur.notifyOpenHour.toString(), { commit(cur.copy(notifyOpenHour = it.toInt())); pickOpenHour = false }, { pickOpenHour = false }, search = false)
+                if (pickOpenHour) PickerSheet("Uhrzeit", (0..23).map { Opt(it.toString(), "%02d:00".format(it)) }, (cur.notifyOpenHour ?: 0).toString(), { commit(cur.copy(notifyOpenHour = it.toInt())); pickOpenHour = false }, { pickOpenHour = false }, search = false)
                 if (pickHour) PickerSheet("Uhrzeit", (0..23).map { Opt(it.toString(), "%02d:00".format(it)) }, cur.notifyHour.toString(), { commit(cur.copy(notifyHour = it.toInt())); pickHour = false }, { pickHour = false }, search = false)
             }
         }

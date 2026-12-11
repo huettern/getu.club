@@ -2,7 +2,6 @@ package ch.getu.app.logic
 
 import ch.getu.api.models.CreateFeedbackRequest
 import ch.getu.api.models.FeedbackClient
-import ch.getu.api.models.FeedbackKind
 import ch.getu.api.models.FeedbackPage
 import ch.getu.api.models.FeedbackScreenshot
 import ch.getu.app.ApiError
@@ -11,7 +10,7 @@ import ch.getu.app.ApiError
 
 const val TEXT_MIN = 5
 const val TEXT_MAX = 5000
-data class FeedbackDraft(val kind: FeedbackKind = FeedbackKind.bug, val text: String = "", val withPage: Boolean = true)
+data class FeedbackDraft(val kind: String = FeedbackKind.bug, val text: String = "", val withPage: Boolean = true)
 
 val KINDS = listOf(FeedbackKind.bug to "Fehler", FeedbackKind.idea to "Verbesserung", FeedbackKind.question to "Frage")
 

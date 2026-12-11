@@ -5,8 +5,6 @@ import ch.getu.api.models.Element
 // Port of apps/web/src/routineCheck.ts: STV «Weisungen Einzelgeräteturnen 2026», section numbers in brackets. Re-issued every year: edit the tables only.
 
 val CATS = listOf("K1", "K2", "K3", "K4", "K5", "K6", "K7", "DH")
-private val NAME = mapOf("Bo" to "Boden", "Re" to "Reck", "Ba" to "Barren", "SSB" to "Schulstufenbarren", "SR" to "Schaukelringe", "Sp" to "Sprung")
-val APPARATUS_NAME: Map<String, String> get() = NAME
 
 private sealed interface Format
 private data class PW(val p: Int, val w: Int) : Format
@@ -15,14 +13,14 @@ private data object Kuer : Format
 private data object Sprung : Format
 
 private val FORMAT: Map<String, Map<String, Format>> = mapOf(
-    "K1" to mapOf("Re" to PW(2, 2), "Bo" to PW(2, 4), "SR" to Pflicht, "Sp" to Pflicht, "Ba" to Pflicht),
-    "K2" to mapOf("Re" to PW(2, 3), "Bo" to PW(2, 4), "SR" to Pflicht, "Sp" to Pflicht, "Ba" to Pflicht),
-    "K3" to mapOf("Re" to PW(2, 3), "Bo" to PW(2, 4), "SR" to Pflicht, "Sp" to Pflicht, "Ba" to PW(2, 3)),
-    "K4" to mapOf("Re" to PW(2, 3), "Bo" to PW(2, 4), "SR" to PW(2, 3), "Sp" to Pflicht, "Ba" to PW(2, 3)),
-    "K5" to mapOf("Re" to Kuer, "Bo" to Kuer, "SR" to Kuer, "Sp" to Sprung, "Ba" to Kuer),
-    "K6" to mapOf("Re" to Kuer, "Bo" to Kuer, "SR" to Kuer, "Sp" to Sprung, "Ba" to Kuer),
-    "K7" to mapOf("Re" to Kuer, "Bo" to Kuer, "SR" to Kuer, "Sp" to Sprung, "Ba" to Kuer),
-    "DH" to mapOf("Re" to Kuer, "Bo" to Kuer, "SR" to Kuer, "Sp" to Sprung, "Ba" to Kuer),
+    "K1" to mapOf("RE" to PW(2, 2), "BO" to PW(2, 4), "SR" to Pflicht, "SP" to Pflicht, "BA" to Pflicht),
+    "K2" to mapOf("RE" to PW(2, 3), "BO" to PW(2, 4), "SR" to Pflicht, "SP" to Pflicht, "BA" to Pflicht),
+    "K3" to mapOf("RE" to PW(2, 3), "BO" to PW(2, 4), "SR" to Pflicht, "SP" to Pflicht, "BA" to PW(2, 3)),
+    "K4" to mapOf("RE" to PW(2, 3), "BO" to PW(2, 4), "SR" to PW(2, 3), "SP" to Pflicht, "BA" to PW(2, 3)),
+    "K5" to mapOf("RE" to Kuer, "BO" to Kuer, "SR" to Kuer, "SP" to Sprung, "BA" to Kuer),
+    "K6" to mapOf("RE" to Kuer, "BO" to Kuer, "SR" to Kuer, "SP" to Sprung, "BA" to Kuer),
+    "K7" to mapOf("RE" to Kuer, "BO" to Kuer, "SR" to Kuer, "SP" to Sprung, "BA" to Kuer),
+    "DH" to mapOf("RE" to Kuer, "BO" to Kuer, "SR" to Kuer, "SP" to Sprung, "BA" to Kuer),
 )
 
 private class Fixed(val n: Int, val sw: Int)
@@ -37,7 +35,7 @@ private val KUER = mapOf(
     "DH" to KuerRule(null, Range(6, 5, 7), 5),
 )
 private const val KUER_MIN_ELEMENTS = 6
-private val DISMOUNT_FREE = setOf("Bo")
+private val DISMOUNT_FREE = setOf("BO")
 // ASSUMPTION as on the web: the Abgang is the last element and one of the 6 counted ones.
 private const val DISMOUNT_IS_ONE_OF_THE_SIX = true
 
@@ -49,12 +47,12 @@ private val SPRUNG = mapOf(
 // [3.1.1] Gerätespezifische Anforderungen: heuristics on the title, as on the web.
 private class Req(val label: String, val test: ((Element) -> Boolean)? = null, val rotations: Int? = null, val manual: Boolean = false)
 private val APPARATUS_REQ = mapOf(
-    "Bo" to listOf(
+    "BO" to listOf(
         Req("1 Element zum oder durch den Handstand (I-Pose)", { Regex("handstand", RegexOption.IGNORE_CASE).containsMatchIn(it.title) }),
         Req("2 Elemente mit unterschiedlicher Rotation (mind. 2 von 3)", rotations = 2),
     ),
-    "Ba" to listOf(Req("1 Halteelement (2 Sekunden, im Titel «--»)", { it.title.contains("--") })),
-    "Re" to listOf(Req("Nur Hochreck: mind. 1 Schwungelement durch den Hang", manual = true)),
+    "BA" to listOf(Req("1 Halteelement (2 Sekunden, im Titel «--»)", { it.title.contains("--") })),
+    "RE" to listOf(Req("Nur Hochreck: mind. 1 Schwungelement durch den Hang", manual = true)),
 )
 private val ROTATION = listOf(
     "sw" to Regex("seitwärts|\\bRad\\b", RegexOption.IGNORE_CASE),
@@ -64,10 +62,10 @@ private val ROTATION = listOf(
 
 // [2.11.1.5, 2.11.1.6] Leer- und Zwischenschwünge, only Reck, Barren, Schaukelringe: a reminder.
 fun swingRule(cat: String, app: String): String? {
-    if (app !in listOf("Re", "Ba", "SR")) return null
+    if (app !in listOf("RE", "BA", "SR")) return null
     if (cat in listOf("K1", "K2", "K3")) return "Leer- und Zwischenschwünge erlaubt."
     if (cat == "K4") return if (app == "SR") "Höchstens 1 Leerschwung (auch im Sturzhang), keine Zwischenschwünge." else "Leer- und Zwischenschwünge frei."
-    val leer = mapOf("Re" to "Höchstens 1 Leerschwung", "SR" to "Höchstens 1 Leerschwung (auch im Sturzhang)", "Ba" to "Höchstens 2 Leerschwünge, nicht nacheinander").getValue(app)
+    val leer = mapOf("RE" to "Höchstens 1 Leerschwung", "SR" to "Höchstens 1 Leerschwung (auch im Sturzhang)", "BA" to "Höchstens 2 Leerschwünge, nicht nacheinander").getValue(app)
     return "$leer, keine Zwischenschwünge."
 }
 
@@ -86,7 +84,7 @@ data class Check(val section: String, val label: String, val status: Status, val
 data class RoutineCheck(val format: String, val checks: List<Check>, val totalDeduction: Double)
 
 private fun sw(e: Element) = e.difficulty?.drop(2)?.toInt() ?: 0
-private fun app(e: Element) = e.apparatus?.value
+private fun app(e: Element) = e.apparatus
 
 /** `ids` are the list's element ids in order; ids missing from `elements` are skipped (shortcut as on the web). */
 fun checkRoutine(app: String, cat: String, ids: List<Int>, elements: Map<Int, Element>): RoutineCheck {
@@ -107,10 +105,10 @@ fun checkRoutine(app: String, cat: String, ids: List<Int>, elements: Map<Int, El
     if (dup > 0) bad("$dup Element(e) doppelt: Wiederholungen zählen nicht für die Anforderung", "2.11.1.3")
 
     if (fmt == null) {
-        checks.add(Check("2.3", "${NAME[app]} ist in den EGT-Weisungen für ${CAT_LABEL[cat]} nicht geregelt", Status.info, null, if (app == "SSB") "Schulstufenbarren kommt im Einzelgeräteturnen nicht vor." else ""))
+        checks.add(Check("2.3", "${Packet.name(app)} ist in den EGT-Weisungen für ${CAT_LABEL[cat]} nicht geregelt", Status.info, null, if (app == "SSB") "Schulstufenbarren kommt im Einzelgeräteturnen nicht vor." else ""))
         return done("Nicht geregelt")
     }
-    if (app == "Ba") ask("Barren turnen nur Turner (Turnerinnen: 4-Kampf ohne Barren)", "2.1")
+    if (app == "BA") ask("Barren turnen nur Turner (Turnerinnen: 4-Kampf ohne Barren)", "2.1")
 
     if (fmt is Pflicht) {
         checks.add(Check("2.3", "Pflichtübung: Ablauf ist im Wettkampfprogramm ${CAT_LABEL[cat]} vorgegeben", Status.info, null, "Keine Elementwahl. Liste dient nur als Gedankenstütze."))
@@ -134,7 +132,7 @@ fun checkRoutine(app: String, cat: String, ids: List<Int>, elements: Map<Int, El
 
     if (fmt is Sprung) { // K5+: two different jumps
         val slots = SPRUNG.getValue(cat)
-        val jumps = list.filter { app(it) == "Sp" }
+        val jumps = list.filter { app(it) == "SP" }
         fun fits(e: Element, s: IntRange) = sw(e) in s
         val desc = slots.joinToString(" + ") { if (it.first == it.last) "SW${it.first}" else "SW${it.first}–${it.last}" }
         if (jumps.size != 2) bad("Genau 2 Sprünge nötig, in der Liste: ${jumps.size}", "3.1.2")

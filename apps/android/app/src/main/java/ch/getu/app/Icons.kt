@@ -6,7 +6,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
-import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.unit.dp
 
 // The bottom-bar icons of the web (App.tsx ICONS), same 24px stroke paths; circles and rects written as paths.
@@ -27,7 +26,6 @@ object Icons {
     val chevron = icon("chevron", "M9 6l6 6-6 6")
     val gymnast = icon("gymnast", circle(12, 5, 2), "M12 7v7M7 9l5 2 5-2M12 14l-4 6M12 14l4 6")
     val person = icon("person", circle(12, 8, 4), "M5 20c0-3.9 3.1-6.5 7-6.5s7 2.6 7 6.5")
-    val gear = icon("gear", circle(12, 12, 3), "M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1")
     val chat = icon("chat", "M4 5h16v11H10l-5 4v-4H4zM9 10h6")
     val logout = icon("logout", "M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10")
     val today = icon("today", "M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM4 10h16M8 3v4M16 3v4", circle(12, 15, 1))
@@ -41,7 +39,6 @@ object Icons {
     val print = icon("print", "M7 8V4h10v4M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z")
     val moreVert = icon("moreVert", "M12 6v.01M12 12v.01M12 18v.01")
     val drag = icon("drag", "M5 9h14M5 15h14")
-    val lock = icon("lock", "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3")
     val eye = icon("eye", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", circle(12, 12, 3))
     val eyeOff = icon("eyeOff", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", circle(12, 12, 3), "M4 4l16 16")
     val more = icon("more", "M4 7h16M4 12h16M4 17h16")

@@ -1,5 +1,7 @@
 package ch.getu.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -24,11 +26,9 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -45,11 +45,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.getu.api.models.ElementDetail
-import ch.getu.api.models.ElementDetailListsInner
 import ch.getu.api.models.ElementHint
 import ch.getu.api.models.ElementHintInput
 import ch.getu.api.models.Me
-import ch.getu.api.models.Role
+import ch.getu.app.logic.ListKind
+import ch.getu.app.logic.Role
 import ch.getu.app.logic.Block
 import ch.getu.app.logic.cleanTitle
 import ch.getu.app.logic.levelName
@@ -100,7 +100,7 @@ fun ElementScreen(id: Int, me: Me, snack: SnackbarHostState, onBack: () -> Unit,
     val st by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(id) { vm.load(id) }
     val d = st.detail?.takeIf { it.element.id == id }
-    val lists = ch.getu.app.logic.isOn(me.club?.features.orEmpty(), ch.getu.api.models.Feature.lists)
+    val lists = ch.getu.app.logic.isOn(me.club?.features.orEmpty(), ch.getu.app.logic.Feature.lists)
     var adding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
@@ -137,7 +137,7 @@ fun ElementScreen(id: Int, me: Me, snack: SnackbarHostState, onBack: () -> Unit,
             if (lists) Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
                 Text("In Übungen und Listen", style = MaterialTheme.typography.titleMedium)
                 if (d.lists.isEmpty()) Muted("Dieses Element steckt noch in keiner Übung oder Liste.")
-                d.lists.forEach { l -> Text(buildAnnotatedString { append(l.name); withStyle(SpanStyle(color = Tok.inkMuted)) { append(" (${if (l.kind == ElementDetailListsInner.Kind.routine) "Übung" else "Liste"})") } }, Modifier.fillMaxWidth().clickable { onOpenList(l.id) }.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically), color = Tok.petrol) }
+                d.lists.forEach { l -> Text(buildAnnotatedString { append(l.name); withStyle(SpanStyle(color = Tok.inkMuted)) { append(" (${if (l.kind == ListKind.routine) "Übung" else "Liste"})") } }, Modifier.fillMaxWidth().clickable { onOpenList(l.id) }.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically), color = Tok.petrol) }
             }
         }
         HorizontalDivider(color = Tok.line)

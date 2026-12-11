@@ -7,9 +7,8 @@
    "head_coach",
    "coach"
   ],
-  "section": "Tu",
   "hasLogin": true,
-  "gymnastGroupId": null,
+  "groupIds": [],
   "email": "lea@example.org",
   "emailState": "verified",
   "loginState": "active",
@@ -22,9 +21,8 @@
   "roles": [
    "coach"
   ],
-  "section": "Tu",
   "hasLogin": true,
-  "gymnastGroupId": null,
+  "groupIds": [],
   "email": "marcel@example.org",
   "emailState": "verified",
   "loginState": "invited",
@@ -35,11 +33,12 @@
   "id": "00000000-0000-4000-8000-000000000003",
   "name": "Jasmin Probe",
   "roles": [
-   "gymnast"
+   "participant"
   ],
-  "section": "Tu",
   "hasLogin": false,
-  "gymnastGroupId": "00000000-0000-4000-8000-000000000070",
+  "groupIds": [
+   "00000000-0000-4000-8000-000000000070"
+  ],
   "jsNumber": null,
   "coachFunction": "leiter"
  }

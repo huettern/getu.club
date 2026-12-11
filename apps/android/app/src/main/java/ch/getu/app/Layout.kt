@@ -1,5 +1,7 @@
 package ch.getu.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.foundation.background
@@ -34,10 +36,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
@@ -50,8 +50,8 @@ import androidx.navigation.navArgument
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
-import ch.getu.api.models.Feature
-import ch.getu.api.models.Role
+import ch.getu.app.logic.Feature
+import ch.getu.app.logic.Role
 import ch.getu.app.logic.isOn
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.navigation.NavBackStackEntry
@@ -62,7 +62,7 @@ import ch.getu.app.logic.capturePage
 import kotlinx.coroutines.launch
 import java.util.UUID
 
-private class Tab(val route: String, val label: String, val icon: ImageVector, val feature: Feature? = null)
+private class Tab(val route: String, val label: String, val icon: ImageVector, val feature: String? = null)
 
 private val TABS = listOf(
     Tab("start", "Start", Icons.home),
@@ -70,15 +70,11 @@ private val TABS = listOf(
     Tab("plan", "Plan", Icons.plan, Feature.trainingsplan),
     Tab("leitung", "Leitung", Icons.board, Feature.trainingsplan),
 )
-private val MORE_ROUTES = listOf("benachrichtigungen", "elemente", "elemente/{id}", "uebungen", "uebungen/{id}", "uebungen/{id}/drucken", "meine", "admin")
-private val ADMIN = listOf("trainingsplan" to "Trainingsplan", "kalender" to "Kalender", "turnerinnen" to "Turner:innen", "gruppen" to "Gruppen", "personen" to "Personen und Logins", "js" to "J+S", "entschaedigung" to "Entschädigung", "elemente" to "Elemente", "verein" to "Verein")
+private val MORE_ROUTES = listOf("benachrichtigungen", "elemente", "elemente/{id}", "uebungen", "uebungen/{id}", "uebungen/{id}/drucken", "meine")
 
 private val TITLES = mapOf(
     "start" to "Start", "plan" to "Trainingsplan", "anwesend" to "Anwesenheit", "leitung" to "Leiterplanung", "elemente" to "Elemente", "elemente/{id}" to "Element",
-    "uebungen" to "Übungen und Listen", "uebungen/{id}" to "Übung", "uebungen/{id}/drucken" to "Drucken", "meine" to "Meine Einsätze", "admin" to "Admin", "benachrichtigungen" to "Benachrichtigungen",
-) + ADMIN.associate { "admin/${it.first}" to it.second } + mapOf(
-    "admin/turnerinnen/{group}" to "Turner:innen", "admin/js/{id}" to "J+S-Kurs", "admin/js/{id}/export" to "NDS-Export", "admin/vorschau/{mode}" to "Vorschau", "admin/elemente/import" to "Katalog aktualisieren", "admin/elemente/kuerzel" to "Abkürzungen", "admin/elemente/importe" to "Frühere Importe",
-    "admin/verein/zugriff" to "Zugriff und Sitzungen", "admin/verein/verein" to "Verein", "admin/verein/protokoll" to "Protokoll",
+    "uebungen" to "Übungen und Listen", "uebungen/{id}" to "Übung", "uebungen/{id}/drucken" to "Drucken", "meine" to "Meine Einsätze", "benachrichtigungen" to "Benachrichtigungen",
 )
 
 /** The screen under the sheet as an app path, e.g. `/uebungen/<uuid>`; the title comes from the route, not from the screen. */
@@ -99,13 +95,12 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     var more by rememberSaveable { mutableStateOf(false) }
-    val on = { f: Feature -> isOn(me.club?.features.orEmpty(), f) }
+    val on = { f: String -> isOn(me.club?.features.orEmpty(), f) }
     // 403 feature_off from a stale screen: say so instead of the screen's own error, until the next navigation.
     var off by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { GetuApp.api.featureOff.collect { off = true; app.refreshMe() } }
     LaunchedEffect(route) { off = false }
     val manager = me.roles.any { it == Role.head_coach || it == Role.club_admin }
-    val jsCoach = Role.js_coach in me.roles
     // a link with arguments (task, notification) must not restore the tab's old state, or it would ignore them
     val goNow = { to: String -> more = false; nav.navigate(to) { launchSingleTop = true; popUpTo(nav.graph.findStartDestination().id) { saveState = true }; restoreState = '?' !in to } }
     // unsaved attendance edits: the attendance screen asks first and then runs the navigation
@@ -137,7 +132,7 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
                 TABS.filter { it.feature == null || on(it.feature) }.forEach { t ->
                     NavigationBarItem(route?.substringBefore('?') == t.route, { go(t.route) }, { Icon(t.icon, null) }, label = { Text(t.label, fontSize = 11.sp, maxLines = 1, softWrap = false) }, alwaysShowLabel = true, colors = colors)
                 }
-                NavigationBarItem(more || route in MORE_ROUTES || route?.startsWith("admin/") == true, { more = true }, { Icon(Icons.more, null) }, label = { Text("Mehr") }, alwaysShowLabel = true, colors = colors)
+                NavigationBarItem(more || route in MORE_ROUTES, { more = true }, { Icon(Icons.more, null) }, label = { Text("Mehr") }, alwaysShowLabel = true, colors = colors)
             }
             }
         },
@@ -147,7 +142,6 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
         // no animations: tab switches and back are instant, the leaving screen vanishes at once (the default is a 700 ms crossfade, predictive back zooms out)
         if (off) FeatureOff { off = false; go("start") }
         else NavHost(nav, "start", Modifier.weight(1f), enterTransition = { EnterTransition.None }, exitTransition = { exitNow }, popEnterTransition = { EnterTransition.None }, popExitTransition = { exitNow }, predictivePopEnterTransition = { EnterTransition.None }, predictivePopExitTransition = { ExitTransition.None }) {
-            // Placeholders until their slice lands.
             composable("start") { StartScreen(me, snack, { more = true }, go) }
             composable("plan") { PlanScreen(me, snack) }
             composable("anwesend?date={date}&group={group}", listOf(navArgument("date") { type = NavType.StringType; nullable = true; defaultValue = null }, navArgument("group") { type = NavType.StringType; nullable = true; defaultValue = null })) {
@@ -164,33 +158,6 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
             }
             composable("uebungen/{id}/drucken") { PrintScreen(it.arguments!!.getString("id")!!, "Übung", onBack = { nav.popBackStack() }) }
             composable("meine") { MeineScreen(me, snack, onBack = { nav.popBackStack() }) }
-            if (manager || jsCoach) composable("admin") { AdminScreen(me, { nav.navigate("admin/$it") }, { nav.popBackStack() }) }
-            if (jsCoach && on(Feature.attendance)) {
-                composable("admin/js") { AdminJsScreen(snack, { nav.popBackStack() }, { nav.navigate("admin/js/$it") }) }
-                composable("admin/js/{id}") { val id = UUID.fromString(it.arguments!!.getString("id")); AdminJsCourseScreen(id, snack, { nav.popBackStack() }, { nav.navigate("admin/js/$id/export") }) }
-                composable("admin/js/{id}/export") { AdminJsExportScreen(UUID.fromString(it.arguments!!.getString("id")), { nav.popBackStack() }, { d -> nav.navigate("anwesend?date=$d") }) }
-            }
-            if (manager) {
-                val admin = Role.club_admin in me.roles
-                composable("admin/kalender") { AdminKalenderScreen(snack, { nav.popBackStack() }, { nav.navigate("admin/vorschau/rebuild") }) }
-                composable("admin/trainingsplan") { AdminPlanScreen(null, snack, { nav.popBackStack() }, { nav.navigate("admin/vorschau/fill") }) }
-                composable("admin/vorschau/{mode}") { AdminVorschauScreen(it.arguments!!.getString("mode")!!, snack, { nav.popBackStack() }) }
-                composable("admin/gruppen") { AdminGruppenScreen(snack, { nav.popBackStack() }, { nav.navigate("admin/turnerinnen/$it") }) }
-                composable("admin/turnerinnen") { AdminTurnerScreen(me, null, snack, { nav.popBackStack() }, { nav.navigate("admin/personen") }) }
-                composable("admin/turnerinnen/{group}") { AdminTurnerScreen(me, it.arguments!!.getString("group"), snack, { nav.popBackStack() }, { nav.navigate("admin/personen") }) }
-                if (admin) {
-                    composable("admin/personen") { AdminPersonenScreen(me, snack, { nav.popBackStack() }) }
-                    if (isOn(me.club?.features.orEmpty(), Feature.attendance)) composable("admin/entschaedigung") { AdminPayScreen(snack, { nav.popBackStack() }) }
-                    composable("admin/elemente") { AdminElementeScreen({ nav.popBackStack() }, { nav.navigate("admin/elemente/$it") }) }
-                    composable("admin/elemente/import") { AdminImportScreen(snack, { nav.popBackStack() }) }
-                    composable("admin/elemente/kuerzel") { AdminKuerzelScreen(snack, { nav.popBackStack() }) }
-                    composable("admin/elemente/importe") { AdminImporteScreen({ nav.popBackStack() }) }
-                    composable("admin/verein") { AdminSystemScreen(me.platformAdmin, { nav.popBackStack() }, { nav.navigate("admin/verein/$it") }) }
-                    composable("admin/verein/zugriff") { AdminZugriffScreen(snack, { nav.popBackStack() }) }
-                    composable("admin/verein/verein") { AdminVereinScreen(app, snack, { nav.popBackStack() }) }
-                    composable("admin/verein/protokoll") { AdminProtokollScreen(snack, { nav.popBackStack() }) }
-                }
-            }
         }
         }
     }
@@ -213,7 +180,6 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
             if (on(Feature.elements)) MoreRow(Icons.gymnast, "Elemente") { go("elemente") }
             if (on(Feature.trainingsplan)) MoreRow(Icons.person, "Meine Einsätze", "Deine Tage als Leitung und deine Fahrten") { go("meine") }
             if (on(Feature.trainingsplan)) MoreRow(Icons.chat, "Benachrichtigungen", "Leitung gesucht und Anwesenheit") { go("benachrichtigungen") }
-            if (manager || jsCoach) MoreRow(Icons.gear, "Admin", "Für die Hauptleitung, Admin und J+S-Coaches") { go("admin") }
             MoreGroup("Konto")
             if (clubs > 1) MoreRow(Icons.board, "Verein wechseln", me.club?.name) { more = false; app.leaveClub() }
             MoreRow(Icons.chat, "Feedback senden") { fbShot = captureScreen(view); more = false; fbPage = capturePage(nav.currentBackStackEntry); feedback = true }

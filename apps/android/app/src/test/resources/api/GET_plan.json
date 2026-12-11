@@ -14,7 +14,7 @@
     "date": "__TODAY__",
     "startTime": "18:00",
     "endTime": "23:59",
-    "hall": {
+    "facility": {
      "id": "00000000-0000-4000-8000-000000000050",
      "name": "Turnhalle Dorf"
     },
@@ -27,9 +27,9 @@
        "name": "Gruppe A",
        "level": "K3"
       },
-      "disciplines": [
-       "Ba",
-       "Re"
+      "resources": [
+       "BA",
+       "RE"
       ],
       "status": "planned",
       "slots": [
@@ -57,8 +57,8 @@
        "name": "Gruppe B",
        "level": "K5"
       },
-      "disciplines": [
-       "Bo"
+      "resources": [
+       "BO"
       ],
       "status": "planned",
       "slots": [
@@ -93,7 +93,7 @@
     "date": "__TODAY+3__",
     "startTime": "18:00",
     "endTime": "19:30",
-    "hall": {
+    "facility": {
      "id": "00000000-0000-4000-8000-000000000050",
      "name": "Turnhalle Dorf"
     },
@@ -106,8 +106,8 @@
        "name": "Gruppe A",
        "level": "K3"
       },
-      "disciplines": [
-       "Sp"
+      "resources": [
+       "SP"
       ],
       "status": "planned",
       "slots": [

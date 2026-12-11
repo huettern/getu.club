@@ -1,5 +1,6 @@
 package ch.getu.app
 
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -23,7 +24,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -37,7 +37,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ch.getu.api.apis.BoardApi
 import ch.getu.api.models.BoardEntry
 import ch.getu.api.models.GroupSession
 import ch.getu.api.models.SessionBaseTraining
@@ -69,7 +68,7 @@ class LeitungViewModel : ViewModel() {
         val from = LocalDate.parse(today())
         val api = GetuApp.api
         state.update {
-            try { State(api.call { api.board.listBoard(BoardApi.StateListBoard.open, from, from.plusDays(60)) }) }
+            try { State(api.call { api.board.listBoard("open", from, from.plusDays(60)) }) }
             catch (e: ApiError) { it.copy(error = true, refreshing = false) }
         }
     }
@@ -84,7 +83,7 @@ fun SlotItem(t: SessionBaseTraining, start: String, end: String, g: GroupSession
                 ColorSquare(t.color)
                 WithDisc(g) { Text(startGroupLabel(g.group.name, g.group.level), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) }
             }
-            Muted("${t.name} · $start–$end" + if (co != null && g.disciplines.isEmpty()) " · ohne Geräteplan" else "")
+            Muted("${t.name} · $start–$end" + if (co != null && g.resources.isEmpty()) " · ohne Geräteplan" else "")
             if (co != null) Muted(co)
             if (extra != null) Text(extra, color = if (warn) Tok.amber else Tok.inkMuted, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal))
             below()

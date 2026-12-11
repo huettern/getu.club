@@ -2,7 +2,7 @@
  {
   "id": 1001,
   "title": "Rolle vorwärts",
-  "apparatus": "Bo",
+  "apparatus": "BO",
   "difficulty": "A",
   "levels": [
    "K1",
@@ -19,7 +19,7 @@
  {
   "id": 1002,
   "title": "Kippe",
-  "apparatus": "Re",
+  "apparatus": "RE",
   "difficulty": "B",
   "levels": [
    "K3"
@@ -34,7 +34,7 @@
  {
   "id": 1003,
   "title": "Handstand abrollen",
-  "apparatus": "Bo",
+  "apparatus": "BO",
   "difficulty": "B",
   "levels": [
    "K3",
@@ -50,7 +50,7 @@
  {
   "id": 1004,
   "title": "Felge rückwärts",
-  "apparatus": "Ba",
+  "apparatus": "BA",
   "difficulty": "C",
   "levels": [
    "K5"

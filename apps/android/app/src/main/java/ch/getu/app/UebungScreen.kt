@@ -1,5 +1,6 @@
 package ch.getu.app
 
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,14 +39,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -65,11 +64,10 @@ import ch.getu.api.models.ElementList
 import ch.getu.api.models.ElementListInput
 import ch.getu.api.models.ElementListInputItemsInner
 import ch.getu.api.models.GroupBase
-import ch.getu.api.models.Gymnast
-import ch.getu.api.models.NullableApparatus
-import ch.getu.api.models.NullableCategory
+import ch.getu.api.models.Participant
 import ch.getu.api.models.PersonRef
 import ch.getu.api.models.ReplaceElementListRequest
+import ch.getu.app.logic.ListKind
 import ch.getu.app.logic.APPARATUS
 import ch.getu.app.logic.CATS
 import ch.getu.app.logic.CAT_LABEL
@@ -97,14 +95,14 @@ data class Draft(val routine: Boolean, val name: String, val apparatus: String?,
 }
 
 private fun toDraft(l: ElementList) =
-    Draft(l.kind == ElementList.Kind.routine, l.name, l.apparatus?.value, l.category?.value, l.items.mapIndexed { i, it -> ListItem(it.element, it.note.orEmpty(), i) }, l.people, l.groups)
+    Draft(l.kind == ListKind.routine, l.name, l.apparatus, l.category, l.items.mapIndexed { i, it -> ListItem(it.element, it.note.orEmpty(), i) }, l.people, l.groups)
 
 private fun itemsOf(d: Draft) = d.items.map { ElementListInputItemsInner(it.element.id, it.note.trim().ifEmpty { null }) }
 
 class UebungViewModel : ViewModel() {
     data class State(
         val base: ElementList? = null, val draft: Draft? = null, val loadError: String = "", val err: String = "", val stale: Boolean = false,
-        val busy: Boolean = false, val saved: Boolean = false, val people: List<Gymnast> = emptyList(), val groups: List<GroupBase> = emptyList(),
+        val busy: Boolean = false, val saved: Boolean = false, val people: List<Participant> = emptyList(), val groups: List<GroupBase> = emptyList(),
     ) { val dirty get() = draft != null && base != null && draft.plain() != toDraft(base).plain() }
 
     val state = MutableStateFlow(State())
@@ -126,7 +124,7 @@ class UebungViewModel : ViewModel() {
         val api = GetuApp.api
         if (state.value.people.isNotEmpty()) return
         try {
-            val p = api.call { api.gymnasts.listGymnasts() }.filter { !it.archived }
+            val p = api.call { api.participants.listParticipants() }.filter { !it.archived }
             val g = api.call { api.schedule.listGroups() }.filter { !it.archived }
             state.update { it.copy(people = p, groups = g) }
         } catch (e: ApiError) { state.update { it.copy(err = errText(e)) } }
@@ -157,9 +155,8 @@ class UebungViewModel : ViewModel() {
         state.update { it.copy(busy = true, err = "") }
         try {
             val req = ReplaceElementListRequest(
-                if (d.routine) ReplaceElementListRequest.Kind.routine else ReplaceElementListRequest.Kind.list, d.name.trim(),
-                d.apparatus?.let { a -> NullableApparatus.entries.first { it.value == a } }, if (d.routine) d.category?.let { c -> NullableCategory.entries.first { it.value == c } } else null,
-                itemsOf(d), d.people.map { it.id }, d.groups.map { it.id }, base.updatedAt,
+                if (d.routine) ListKind.routine else ListKind.list, d.name.trim(),
+                itemsOf(d), d.people.map { it.id }, d.groups.map { it.id }, base.updatedAt, d.apparatus, if (d.routine) d.category else null,
             )
             adopt(api.call { api.elements.replaceElementList(base.id, req) }, saved = true)
         } catch (e: ApiError) {
@@ -181,12 +178,12 @@ class UebungViewModel : ViewModel() {
     suspend fun copy(asList: Boolean): UUID? {
         val api = GetuApp.api
         val l = state.value.base ?: return null
-        val routine = l.kind == ElementList.Kind.routine && !asList
+        val routine = l.kind == ListKind.routine && !asList
         return try {
             val items = l.items.map { ElementListInputItemsInner(it.element.id, it.note) }
             val body = ElementListInput(
-                if (routine) ElementListInput.Kind.routine else ElementListInput.Kind.list, (l.name + if (asList) " (Liste)" else " (Kopie)").take(120),
-                if (routine) l.apparatus else null, if (routine) l.category else null, items, emptyList(), emptyList(),
+                if (routine) ListKind.routine else ListKind.list, (l.name + if (asList) " (Liste)" else " (Kopie)").take(120),
+                items, emptyList(), emptyList(), if (routine) l.apparatus else null, if (routine) l.category else null,
             )
             api.call { api.elements.createElementList(body) }.id
         } catch (e: ApiError) { state.update { it.copy(err = errText(e)) }; null }
@@ -216,7 +213,7 @@ fun UebungScreen(
                         IconButton({ menu = true }) { Icon(Icons.moreVert, "Mehr") }
                         DropdownMenu(menu, { menu = false }, containerColor = Tok.surfaceRaised) {
                             DropdownMenuItem({ Text("Duplizieren") }, { menu = false; scope.launch { vm.copy(false)?.let(onOpenList) } }, enabled = !st.dirty)
-                            if (base.kind == ElementList.Kind.routine) DropdownMenuItem({ Text("Als Liste speichern") }, { menu = false; scope.launch { vm.copy(true)?.let(onOpenList) } }, enabled = !st.dirty)
+                            if (base.kind == ListKind.routine) DropdownMenuItem({ Text("Als Liste speichern") }, { menu = false; scope.launch { vm.copy(true)?.let(onOpenList) } }, enabled = !st.dirty)
                             DropdownMenuItem({ Text("Löschen", color = Tok.absent) }, { menu = false; sure = true })
                         }
                     }
@@ -370,7 +367,7 @@ private fun LazyItemScope.ItemRow(
                     ElChips(e)
                     if (dup) Text("doppelt", color = Tok.absent, style = MaterialTheme.typography.labelSmall)
                     if (e.withdrawn) Text("nicht mehr im Katalog", color = Tok.absent, style = MaterialTheme.typography.labelSmall)
-                    if (d.routine && d.apparatus != null && e.apparatus?.value != d.apparatus) Text("anderes Gerät", color = Tok.absent, style = MaterialTheme.typography.labelSmall)
+                    if (d.routine && d.apparatus != null && e.apparatus != d.apparatus) Text("anderes Gerät", color = Tok.absent, style = MaterialTheme.typography.labelSmall)
                 }
                 OutlinedTextField(
                     it.note, { n -> vm.edit { x -> x.copy(items = x.items.map { y -> if (y.key == it.key) y.copy(note = n.take(200)) else y }) } },

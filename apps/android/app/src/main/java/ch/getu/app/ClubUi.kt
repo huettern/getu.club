@@ -1,5 +1,6 @@
 package ch.getu.app
 
+import androidx.compose.runtime.getValue
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -26,9 +27,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.compositionLocalOf
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
@@ -46,7 +44,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.getu.api.models.ChooseClubRequest
 import ch.getu.api.models.Club
-import ch.getu.api.models.ClubStatus
+import ch.getu.app.logic.ClubStatus
 import ch.getu.api.models.Membership
 import ch.getu.app.logic.clubInitials
 import ch.getu.app.logic.roleLabels

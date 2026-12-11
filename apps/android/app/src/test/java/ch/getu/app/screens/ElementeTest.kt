@@ -8,8 +8,8 @@ import org.junit.Test
 class ElementeTest : ScreenTest() {
     override fun stubs() {
         when (testName) {
-            "catalogueErrorShowsGermanText" -> server.problem("GET", "/elements", 500, "internal")
-            "missingElementShowsGermanText" -> server.problem("GET", "/elements/1002", 404, "not_found")
+            "catalogueErrorShowsGermanText" -> server.problem("GET", "/packets/getu/elements", 500, "internal")
+            "missingElementShowsGermanText" -> server.problem("GET", "/packets/getu/elements/1002", 404, "not_found")
         }
     }
 
@@ -35,13 +35,13 @@ class ElementeTest : ScreenTest() {
         waitFor("Zuerst an der tiefen Stange üben.")
         waitFor("Hüfte offen")
         shot("element")
-        server.on("POST", "/element-lists/00000000-0000-4000-8000-000000000300/items", "{}")
+        server.on("POST", "/packets/getu/element-lists/00000000-0000-4000-8000-000000000300/items", "{}")
         tap("Zu Übung oder Liste")
         waitFor("Aufwärmen K3")
         text("Aufwärmen K3").performClick()
         tap("Hinzufügen")
-        awaitSent("POST", "/element-lists/00000000-0000-4000-8000-000000000300/items")
-        assertEquals("[1002]", bodyOf(server.sent("POST", "/element-lists/00000000-0000-4000-8000-000000000300/items").single())["elementIds"].toString())
+        awaitSent("POST", "/packets/getu/element-lists/00000000-0000-4000-8000-000000000300/items")
+        assertEquals("[1002]", bodyOf(server.sent("POST", "/packets/getu/element-lists/00000000-0000-4000-8000-000000000300/items").single())["elementIds"].toString())
     }
 
     @Test fun missingElementShowsGermanText() {

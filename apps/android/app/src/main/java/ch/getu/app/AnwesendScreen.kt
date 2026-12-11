@@ -1,5 +1,7 @@
 package ch.getu.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.BorderStroke
@@ -26,28 +28,20 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDefaults
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -62,7 +56,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -72,7 +65,7 @@ import ch.getu.api.models.AttendanceDay
 import ch.getu.api.models.AttendanceCalendarDaysInner
 import ch.getu.api.models.AttendanceDayGroupsInner
 import ch.getu.api.models.AttendanceDayLogInner
-import ch.getu.api.models.AttendanceKind
+import ch.getu.app.logic.AttendanceKind
 import ch.getu.api.models.Me
 import ch.getu.api.models.Person
 import ch.getu.api.models.SaveAttendanceRequest
@@ -110,27 +103,24 @@ import ch.getu.app.logic.formatDay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import java.time.ZoneId
-import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
-private val COACH_ROLES = setOf(ch.getu.api.models.Role.coach, ch.getu.api.models.Role.head_coach, ch.getu.api.models.Role.club_admin)
+private val COACH_ROLES = setOf(ch.getu.app.logic.Role.coach, ch.getu.app.logic.Role.head_coach, ch.getu.app.logic.Role.club_admin)
 private val ZURICH = ZoneId.of("Europe/Zurich")
 private fun time(at: OffsetDateTime) = at.atZoneSameInstant(ZURICH).format(DateTimeFormatter.ofPattern("HH:mm"))
 private fun slot(g: AttendanceDayGroupsInner) = if (g.startTime != null) "${g.startTime}–${g.endTime}" else "Ohne Zeit"
 private fun logKey(e: AttendanceDayLogInner) = "${e.at}|${e.by.id}|${e.text}"
-private fun longDay(iso: String) = "${formatDay(iso)} ${iso.take(4)}"
 
 /** The web Attendance page. Local edits live here and survive rotation; a load replaces them (the web query never refetches by itself). */
 class AnwesendViewModel : ViewModel() {
     private val api = GetuApp.api
 
     data class State(
-        val loaded: AttendanceDay? = null, val present: Set<UUID> = emptySet(), val kind: AttendanceKind = AttendanceKind.Training, val duration: Int? = null,
+        val loaded: AttendanceDay? = null, val present: Set<UUID> = emptySet(), val kind: String = AttendanceKind.Training, val duration: Int? = null,
         val leaders: Map<UUID, List<UUID>> = emptyMap(), // only the groups whose Leitung was edited here
         val drivers: Set<UUID> = emptySet(),
         val coaches: List<Person> = emptyList(), val empties: Set<UUID> = emptySet(), val loading: Boolean = true, val loadError: Boolean = false, val busy: Boolean = false, val error: String = "", val notice: String = "",
@@ -178,7 +168,7 @@ class AnwesendViewModel : ViewModel() {
     fun flipDriver(id: UUID) = edit { it.copy(drivers = if (id in it.drivers) it.drivers - id else it.drivers + id) }
     fun setDuration(m: Int?) = edit { it.copy(duration = m) }
     /** A Fahrt belongs to a Wettkampf: another Tätigkeit clears it. */
-    fun setKind(k: AttendanceKind) = edit { it.copy(kind = k, duration = durationFor(k, it.duration), drivers = if (k == AttendanceKind.Wettkampf) it.drivers else emptySet()) }
+    fun setKind(k: String) = edit { it.copy(kind = k, duration = durationFor(k, it.duration), drivers = if (k == AttendanceKind.Wettkampf) it.drivers else emptySet()) }
 
     /** The snackbar text, or null when the save failed (the reason is in `state.error`). `scope`: a group id saves only that group, "day" only Tätigkeit and Fahrten, null everything (the unsaved-changes dialog). */
     suspend fun save(meId: UUID, scope: String? = null): String? {
@@ -191,7 +181,7 @@ class AnwesendViewModel : ViewModel() {
             val known = fahrtRows(l.groups, if (own) s.leaders.filterKeys { it.toString() == scope } else emptyMap(), s.names).map { it.id }.toSet()
             val sent = if (s.kind == AttendanceKind.Wettkampf) s.driving.filter { scope == null || it in known } else emptyList()
             val diff = when { scope == "day" -> emptyList(); own -> s.diff.filter { it.groupId.toString() == scope }; else -> s.diff }
-            val body = SaveAttendanceRequest(s.kind, s.duration, sent, diff.map { SaveAttendanceRequestGroupsInner(it.groupId, it.added, it.removed, it.leaders, if (it.empty) true else null) })
+            val body = SaveAttendanceRequest(s.kind, sent, diff.map { SaveAttendanceRequestGroupsInner(it.groupId, it.added, it.removed, it.leaders, if (it.empty) true else null) }, s.duration)
             val a = api.call { api.attendance.saveAttendance(l.date, body) }
             val seen = l.log.map(::logKey).toSet()
             val others = a.log.filter { logKey(it) !in seen && it.by.id != meId }
@@ -211,8 +201,8 @@ class AnwesendViewModel : ViewModel() {
                     )
                 }
             }
-            "Gespeichert · " + (if (scope == null) diff.mapNotNull { d -> l.groups.find { it.group.id == d.groupId }?.group?.name }.ifEmpty { listOf(a.kind.value) }.joinToString(", ")
-                else l.groups.find { it.group.id.toString() == scope }?.group?.name ?: a.kind.value)
+            "Gespeichert · " + (if (scope == null) diff.mapNotNull { d -> l.groups.find { it.group.id == d.groupId }?.group?.name }.ifEmpty { listOf(a.kind) }.joinToString(", ")
+                else l.groups.find { it.group.id.toString() == scope }?.group?.name ?: a.kind)
         } catch (e: ApiError) {
             state.update { it.copy(busy = false, error = errText(e)) }
             null
@@ -294,7 +284,7 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: AnwesendViewModel, date: String, wantedGroup: UUID?, jump: String?, onPickDay: (String) -> Unit, onSave: (String) -> Unit, modifier: Modifier) {
-    val manager = me.roles.any { it == ch.getu.api.models.Role.head_coach || it == ch.getu.api.models.Role.club_admin }
+    val manager = me.roles.any { it == ch.getu.app.logic.Role.head_coach || it == ch.getu.app.logic.Role.club_admin }
     var slotFilter by rememberSaveable { mutableStateOf("") }
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showCal by rememberSaveable { mutableStateOf(false) }
@@ -311,7 +301,7 @@ private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: Anwes
         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
             Box(Modifier.width(56.dp).semantics(mergeDescendants = true) { contentDescription = "Vorheriger Tag" }) { GButton("‹", { onPickDay(addDays(date, -1)) }) }
             Box(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "${formatDay(date)}, Kalender ${if (showCal) "schliessen" else "öffnen"}" }) {
-                GButton(formatDay(date) + (if (st.kind != AttendanceKind.Training) " · ${st.kind.value}" else "") + (if (showCal) " ▴" else " ▾"), { showCal = !showCal })
+                GButton(formatDay(date) + (if (st.kind != AttendanceKind.Training) " · ${st.kind}" else "") + (if (showCal) " ▴" else " ▾"), { showCal = !showCal })
             }
             Box(Modifier.width(56.dp).semantics(mergeDescendants = true) { contentDescription = "Nächster Tag" }) { GButton("›", { onPickDay(addDays(date, 1)) }, enabled = date < max) }
         }
@@ -341,8 +331,8 @@ private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: Anwes
         }
         others.forEach { GroupCard(it, st, vm, null, it.group.id == wantedGroup, onSave) }
 
-        PickerField("Tätigkeit", st.kind.value) { pickKind = true }
-        Muted(ATTENDANCE_KINDS.first { it.first == st.kind }.second + ". Die Tätigkeit gilt für den ganzen Tag und alle Gruppen.")
+        PickerField("Tätigkeit", st.kind) { pickKind = true }
+        Muted((ATTENDANCE_KINDS.find { it.first == st.kind }?.second?.plus(". ") ?: "") + "Die Tätigkeit gilt für den ganzen Tag und alle Gruppen.")
         if (st.kind == AttendanceKind.Trainingstag) Column(verticalArrangement = Arrangement.spacedBy(Tok.space1)) {
             Text("Dauer", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
             GSegmented(TRAININGSTAG_MIN.map { "$it Min." }, TRAININGSTAG_MIN.indexOf(st.duration), { vm.setDuration(TRAININGSTAG_MIN[it]) })
@@ -388,9 +378,9 @@ private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: Anwes
             }
         }
         if (st.notice.isNotEmpty()) GCard { Text(st.notice, Modifier.padding(Tok.space4), style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal)) }
-        Muted("Fehlt jemand? " + if (manager) "Turner:innen unter Admin anlegen und einer Gruppe zuteilen." else "Frag die Hauptleitung, ob sie die Turner:in anlegt.")
+        Muted("Fehlt jemand? " + if (manager) "Turner:innen legst du im Browser an und teilst sie einer Gruppe zu." else "Frag die Hauptleitung, ob sie die Turner:in anlegt.")
     }
-    if (pickKind) PickerSheet("Tätigkeit", ATTENDANCE_KINDS.map { (k, hint) -> Opt(k.value, k.value, sub = hint) }, st.kind.value, { v -> vm.setKind(AttendanceKind.entries.first { it.value == v }); pickKind = false }, { pickKind = false }, search = false)
+    if (pickKind) PickerSheet("Tätigkeit", ATTENDANCE_KINDS.map { (k, hint) -> Opt(k, k, sub = hint) }, st.kind, { v -> vm.setKind(v); pickKind = false }, { pickKind = false }, search = false)
     if (pickDuration) PickerSheet("Dauer", listOf(Opt("", "Keine Dauer")) + WETTKAMPF_MIN.map { Opt(it.toString(), durationLabel(it)) }, st.duration?.toString().orEmpty(), { v -> vm.setDuration(v.toIntOrNull()); pickDuration = false }, { pickDuration = false }, search = false)
 }
 

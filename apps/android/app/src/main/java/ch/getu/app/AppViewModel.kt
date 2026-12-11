@@ -2,7 +2,6 @@ package ch.getu.app
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import ch.getu.api.models.GetHealth200Response
 import ch.getu.api.models.GetLoginPage200Response
 import ch.getu.api.models.Me
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -11,7 +10,7 @@ import kotlinx.coroutines.launch
 
 data class AppState(
     val ready: Boolean = false,
-    val env: GetHealth200Response.Env? = null,
+    val env: String? = null,
     val page: GetLoginPage200Response? = null,
     val me: Me? = null,
     /** «Verein wechseln»: the selection shows although the session still has a club. */
@@ -32,7 +31,7 @@ class AppViewModel : ViewModel() {
         // 409 club_required or club_suspended anywhere (session lost its club): back to the club selection.
         viewModelScope.launch { api.clubRequired.collect { state.update { it.copy(me = it.me?.copy(club = null), switching = false) } } }
         viewModelScope.launch {
-            val env = runCatching { api.call { api.default.getHealth() }.env }.getOrNull()
+            val env = runCatching { api.call { api.system.getHealth() }.env }.getOrNull()
             val page = runCatching { api.call { api.system.getLoginPage() } }.getOrNull()
             // A network failure here shows the login screen; the stored cookie is kept for the next start.
             val me = runCatching { api.call { api.auth.getMe() } }.getOrNull()
@@ -45,7 +44,7 @@ class AppViewModel : ViewModel() {
         // The start-up health call may fail (stack not up yet); retry once someone is logged in.
         if (me != null && state.value.env == null) {
             viewModelScope.launch {
-                runCatching { api.call { api.default.getHealth() }.env }.onSuccess { env -> state.update { it.copy(env = env) } }
+                runCatching { api.call { api.system.getHealth() }.env }.onSuccess { env -> state.update { it.copy(env = env) } }
             }
         }
     }
@@ -56,8 +55,6 @@ class AppViewModel : ViewModel() {
 
     /** «Verein wechseln»: show the selection again; the server only changes on the next choice. */
     fun leaveClub() = state.update { it.copy(switching = true) }
-
-    fun logoChanged() { state.update { it.copy(logoRev = it.logoRev + 1) }; refreshMe() }
 
     fun logout() {
         viewModelScope.launch {

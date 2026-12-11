@@ -6,8 +6,8 @@ import ch.getu.api.models.ElementAbbreviation
 // Port of apps/web/src/elementSearch.ts.
 
 /** UI order, codes and names of the apparatus filter. */
-val APPARATUS = listOf("Bo" to "Boden", "Re" to "Reck", "Ba" to "Barren", "SSB" to "Schulstufenbarren", "SR" to "Ringe/Schaukelringe", "Sp" to "Sprung")
-fun appCode(e: Element) = e.apparatus?.value ?: ""
+val APPARATUS = listOf("BO", "RE", "BA", "SSB", "SR", "SP").map { it to Packet.name(it) }
+fun appCode(e: Element) = e.apparatus ?: ""
 /** The catalogue marks held elements with a trailing `--`; it reads like an import error, so it is not shown. */
 fun cleanTitle(t: String) = t.replace(Regex("\\s*--(?=[\\s),]|$)"), "")
 fun isHeld(t: String) = cleanTitle(t) != t
@@ -65,8 +65,8 @@ private fun score(x: Indexed, p: Parsed): Double? {
 
 private val ORDER = APPARATUS.map { it.first }
 private val byDefault = Comparator<Element> { a, b ->
-    val ia = a.apparatus?.let { ORDER.indexOf(it.value) } ?: 99
-    val ib = b.apparatus?.let { ORDER.indexOf(it.value) } ?: 99
+    val ia = a.apparatus?.let { ORDER.indexOf(it) } ?: 99
+    val ib = b.apparatus?.let { ORDER.indexOf(it) } ?: 99
     ia.compareTo(ib).takeIf { it != 0 } ?: (a.difficulty ?: "").compareTo(b.difficulty ?: "").takeIf { it != 0 } ?: deCompare(a.title, b.title)
 }
 

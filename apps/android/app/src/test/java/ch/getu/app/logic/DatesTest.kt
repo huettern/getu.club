@@ -5,13 +5,11 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import ch.getu.api.models.Day
-import ch.getu.api.models.HallRef
+import ch.getu.api.models.FacilityRef
 import ch.getu.api.models.Session
 import ch.getu.api.models.SessionBaseTraining
-import ch.getu.api.models.TrainingColor
-import ch.getu.api.models.TrainingStatus
-import ch.getu.api.models.TrainingStatus.cancelled
-import ch.getu.api.models.TrainingStatus.planned
+import ch.getu.app.logic.TrainingStatus.cancelled
+import ch.getu.app.logic.TrainingStatus.planned
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.util.UUID
@@ -26,19 +24,9 @@ class DatesTest {
         assertEquals("Fr, 13. Nov.", formatDay("2026-11-13"))
     }
 
-    @Test fun seasonEndIsTheNext31JulyWithinTheApiLimit() {
-        assertEquals("2027-07-31", seasonEnd("2026-11-28", "2026-11-30"))
-        assertEquals("2027-08-02", seasonEnd("2027-07-31", "2027-08-02")) // never before from
-        assertEquals("2027-07-31", seasonEnd("2027-07-31", "2027-07-26")) // on the day itself
-        assertEquals("2028-07-31", seasonEnd("2027-08-01", "2027-08-02"))
-        assertEquals("2026-07-31", seasonEnd("2026-01-10", "2026-01-12"))
-        assertEquals("2027-07-31", seasonEnd("2026-08-01", "2026-08-03"))
-        assertEquals("2027-01-01", seasonEnd("2026-12-28", "2026-01-01")) // capped to 365 days after from
-    }
-
     @Test fun trainingDatesKeepsPlannedDaysOnlyCapped() {
-        fun s(status: TrainingStatus) = Session(UUID(0, 1), SessionBaseTraining(UUID(0, 2), "T", TrainingColor.petrol), LocalDate.of(2026, 11, 9), "18:00", "20:00", HallRef(UUID(0, 3), "H"), status, emptyList())
-        fun d(date: String, vararg st: TrainingStatus) = Day(LocalDate.parse(date), emptyList(), emptyList(), st.map(::s), emptyList())
+        fun s(status: String) = Session(UUID(0, 1), SessionBaseTraining(UUID(0, 2), "T", TrainingColor.petrol), LocalDate.of(2026, 11, 9), "18:00", "20:00", FacilityRef(UUID(0, 3), "H"), status, emptyList())
+        fun d(date: String, vararg st: String) = Day(LocalDate.parse(date), emptyList(), emptyList(), st.map(::s), emptyList())
         val days = listOf(d("2026-11-09", planned), d("2026-11-10"), d("2026-11-11", cancelled), d("2026-11-13", cancelled, planned), d("2026-11-16", planned))
         assertEquals(listOf("2026-11-09", "2026-11-13", "2026-11-16"), trainingDates(days, 8))
         assertEquals(listOf("2026-11-09", "2026-11-13"), trainingDates(days, 2))

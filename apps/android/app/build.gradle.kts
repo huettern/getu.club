@@ -120,7 +120,7 @@ gradle.taskGraph.whenReady {
 val generateApi = tasks.register<GenerateTask>("generateApi") {
     generatorName.set("kotlin")
     library.set("jvm-retrofit2")
-    inputSpec.set(rootProject.file("../../api/openapi.yaml").path)
+    inputSpec.set(rootProject.file("../../api/v2/openapi.yaml").path)
     outputDir.set(layout.buildDirectory.dir("generated/openapi").get().asFile.path)
     packageName.set("ch.getu.api")
     apiPackage.set("ch.getu.api.apis")
@@ -133,6 +133,14 @@ val generateApi = tasks.register<GenerateTask>("generateApi") {
 }
 android.sourceSets.getByName("main").kotlin.directories.add(layout.buildDirectory.dir("generated/openapi/src/main/kotlin").get().asFile.path)
 tasks.configureEach { if (name.startsWith("compile") && name.contains("Kotlin")) dependsOn(generateApi) }
+
+// The getu packet manifest (resource types: codes and names) is bundled as a Java resource, read by logic/Packet.kt.
+val packetManifest = tasks.register<Copy>("packetManifest") {
+    from(rootProject.file("../../packets/getu/manifest.json"))
+    into(layout.buildDirectory.dir("generated/packets/packets/getu"))
+}
+android.sourceSets.getByName("main").resources.directories.add(layout.buildDirectory.dir("generated/packets").get().asFile.path)
+tasks.configureEach { if (name.endsWith("JavaRes") || name == "preBuild") dependsOn(packetManifest) }
 
 dependencies {
     implementation(platform(libs.compose.bom))

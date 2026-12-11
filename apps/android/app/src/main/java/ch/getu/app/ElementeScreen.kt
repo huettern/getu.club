@@ -1,9 +1,10 @@
 package ch.getu.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -38,12 +39,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -68,6 +67,7 @@ import ch.getu.api.models.ElementListInputItemsInner
 import ch.getu.api.models.ElementListSummary
 import ch.getu.api.models.AppendElementListItemsRequest
 import ch.getu.app.logic.APPARATUS
+import ch.getu.app.logic.ListKind
 import ch.getu.app.logic.Filters
 import ch.getu.app.logic.Indexed
 import ch.getu.app.logic.levelName
@@ -78,7 +78,6 @@ import ch.getu.app.logic.cleanTitle
 import ch.getu.app.logic.isHeld
 import ch.getu.app.logic.code
 import ch.getu.app.logic.norm
-import ch.getu.api.models.NullableApparatus
 import ch.getu.app.logic.searchElements
 import coil3.compose.AsyncImage
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -277,7 +276,7 @@ fun ElChip(text: String, strong: Boolean = false) =
 @Composable
 fun ElChips(e: Element, more: Boolean = false) =
     FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        if (e.apparatus == null) ElChip("–", true) else Apparatus(e.apparatus!!.value, Modifier.clip(MaterialTheme.shapes.small).background(Tok.petrolSoft).padding(horizontal = 6.dp, vertical = 1.dp), MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), Tok.ink)
+        e.apparatus?.let { Apparatus(it, Modifier.clip(MaterialTheme.shapes.small).background(Tok.petrolSoft).padding(horizontal = 6.dp, vertical = 1.dp), MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold), Tok.ink) } ?: ElChip("–", true)
         if (isHeld(e.title)) ElChip("Halteelement")
         e.difficulty?.let { ElChip(it, true) }
         (if (more) e.levels else e.levels.take(2)).forEach { ElChip(it) }
@@ -306,8 +305,7 @@ private fun ElementRow(e: Element, selecting: Boolean, checked: Boolean, onClick
 /** The drawing from the API (login-only, so Coil uses the app's authenticated client); an empty box where there is none. */
 @Composable
 fun Pictogram(e: Element, thumb: Boolean, modifier: Modifier) =
-    if (e.pictogram == null) Box(modifier)
-    else AsyncImage(GetuApp.api.pictogram(e.pictogram!!, thumb), if (thumb) null else "Piktogramm: ${e.title}", modifier.background(Tok.surfaceRaised), contentScale = ContentScale.Fit)
+    e.pictogram?.let { AsyncImage(GetuApp.api.pictogram(it, thumb), if (thumb) null else "Piktogramm: ${e.title}", modifier.background(Tok.surfaceRaised), contentScale = ContentScale.Fit) } ?: Box(modifier)
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -371,7 +369,7 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
         err = ""
         try {
             // A new list is created with its items in one request: two calls once left an empty list behind when the second one failed.
-            val target = if (create != null) api.call { api.elements.createElementList(ElementListInput(if (routine) ElementListInput.Kind.routine else ElementListInput.Kind.list, create, if (routine) NullableApparatus.entries.first { it.value == app } else null, null, ids.map { ElementListInputItemsInner(it, null) }, emptyList(), emptyList())) }.let { it.id to it.name }
+            val target = if (create != null) api.call { api.elements.createElementList(ElementListInput(if (routine) ListKind.routine else ListKind.list, create, ids.map { ElementListInputItemsInner(it) }, emptyList(), emptyList(), if (routine) app else null)) }.let { it.id to it.name }
             else { val t = l!!; api.call { api.elements.appendElementListItems(t.id, AppendElementListItemsRequest(ids)) }; t.id to t.name }
             onDone("${if (ids.size == 1) "1 Element" else "${ids.size} Elemente"} zu «${target.second}» hinzugefügt.")
         } catch (e: ApiError) { err = errText(e); busy = false }
@@ -384,7 +382,7 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
             Column(Modifier.weight(1f)) {
                 Text(l.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (picked?.id == l.id) FontWeight.SemiBold else FontWeight.Normal))
                 Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) {
-                    ElChip(if (l.kind == ElementListSummary.Kind.routine) "Übung" else "Liste", l.kind == ElementListSummary.Kind.routine)
+                    ElChip(if (l.kind == ListKind.routine) "Übung" else "Liste", l.kind == ListKind.routine)
                     Muted("${l.itemCount} ${if (l.itemCount == 1) "Element" else "Elemente"}")
                 }
             }

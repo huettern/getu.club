@@ -18,20 +18,15 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ch.getu.api.models.GroupSession
-import ch.getu.app.logic.LEGEND
-import ch.getu.app.logic.abbr
+import ch.getu.app.logic.LEGEND_NOTE
+import ch.getu.app.logic.Packet
 import ch.getu.app.logic.apparatusName
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -60,16 +55,16 @@ fun Apparatus(code: String, modifier: Modifier = Modifier, style: TextStyle = Ma
 @Composable
 fun ApparatusLegend() {
     FlowRow(Modifier.fillMaxWidth().padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(Tok.space4), Arrangement.spacedBy(Tok.space1)) {
-        listOf("BA", "RE", "BO", "SSB", "SR", "SP").forEach { c -> Row(verticalAlignment = Alignment.CenterVertically) { Apparatus(c); androidx.compose.material3.Text(" ${apparatusName(c)}", style = MaterialTheme.typography.labelSmall) } }
-        androidx.compose.material3.Text(LEGEND.substringAfter("Sprung. "), style = MaterialTheme.typography.labelSmall)
+        Packet.codes.forEach { c -> Row(verticalAlignment = Alignment.CenterVertically) { Apparatus(c); androidx.compose.material3.Text(" ${apparatusName(c)}", style = MaterialTheme.typography.labelSmall) } }
+        androidx.compose.material3.Text(LEGEND_NOTE, style = MaterialTheme.typography.labelSmall)
     }
 }
 
 /** A title with the group's apparatus icons after it, as the Trainingsplan rows. */
 @Composable
-fun WithDisc(g: GroupSession, title: @Composable () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) { title(); g.disciplines.forEach { Apparatus(it.value) } }
+fun WithDisc(g: GroupSession, title: @Composable () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) { title(); g.resources.forEach { Apparatus(it) } }
 
-fun disc(g: GroupSession) = g.disciplines.joinToString(" · ") { abbr(it) }
+fun disc(g: GroupSession) = g.resources.joinToString(" · ")
 
 /** "Leitung: Marco, Du" / "Leitung offen": the web Start's coach line. */
 fun coachNames(g: GroupSession, me: UUID): String {

@@ -3,19 +3,14 @@ package ch.getu.app.logic
 import ch.getu.api.models.CoachSlot
 import ch.getu.api.models.Day
 import ch.getu.api.models.DayCalendarInner
-import ch.getu.api.models.DisciplineCode
-import ch.getu.api.models.DisciplineCode.Bo
-import ch.getu.api.models.DisciplineCode.SR
 import ch.getu.api.models.GroupSession
 import ch.getu.api.models.GroupSessionGroup
-import ch.getu.api.models.HallRef
+import ch.getu.api.models.FacilityRef
 import ch.getu.api.models.PersonRef
 import ch.getu.api.models.Session
 import ch.getu.api.models.SessionBaseTraining
-import ch.getu.api.models.TrainingColor
-import ch.getu.api.models.TrainingStatus
-import ch.getu.api.models.TrainingStatus.cancelled
-import ch.getu.api.models.TrainingStatus.planned
+import ch.getu.app.logic.TrainingStatus.cancelled
+import ch.getu.app.logic.TrainingStatus.planned
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -29,20 +24,20 @@ class PlanTableTest {
     private fun u(n: Int) = UUID(0, n.toLong())
     private val me = u(99)
 
-    private fun g(id: Int, disciplines: List<DisciplineCode>, slotPerson: UUID? = null, status: TrainingStatus = planned) = GroupSession(
+    private fun g(id: Int, disciplines: List<String>, slotPerson: UUID? = null, status: String = planned) = GroupSession(
         u(100 + id), GroupSessionGroup(u(id), "Tu $id", "L"), disciplines, status,
-        listOf(CoachSlot(u(200 + id), u(100 + id), null, slotPerson?.let { PersonRef(it, "p") })),
+        listOf(CoachSlot(u(200 + id), u(100 + id), slotPerson?.let { PersonRef(it, "p") })),
     )
-    private fun sess(t: Int, groups: List<GroupSession>, status: TrainingStatus = planned) =
-        Session(u(300 + t), SessionBaseTraining(u(t), "T$t", TrainingColor.petrol), LocalDate.of(2026, 11, 9), "18:00", "20:00", HallRef(u(500), "H"), status, groups)
+    private fun sess(t: Int, groups: List<GroupSession>, status: String = planned) =
+        Session(u(300 + t), SessionBaseTraining(u(t), "T$t", TrainingColor.petrol), LocalDate.of(2026, 11, 9), "18:00", "20:00", FacilityRef(u(500), "H"), status, groups)
     private fun day(date: String, sessions: List<Session>, calendar: List<DayCalendarInner> = emptyList()) = Day(LocalDate.parse(date), calendar, emptyList(), sessions, emptyList())
     private fun note(label: String, noTraining: Boolean) = DayCalendarInner(label, noTraining, null, null)
 
     private val days = listOf(
-        day("2026-11-09", listOf(sess(1, listOf(g(1, listOf(Bo, SR), me), g(2, emptyList()))), sess(2, listOf(g(3, listOf(SR), null, cancelled))))),
+        day("2026-11-09", listOf(sess(1, listOf(g(1, listOf("BO", "SR"), me), g(2, emptyList()))), sess(2, listOf(g(3, listOf("SR"), null, cancelled))))),
         day("2026-11-10", emptyList(), listOf(note("Ferien", true))),
         day("2026-11-11", emptyList(), listOf(note("Hinweis", false))),
-        day("2026-11-16", listOf(sess(1, listOf(g(1, listOf(SR))), cancelled))),
+        day("2026-11-16", listOf(sess(1, listOf(g(1, listOf("SR"))), cancelled))),
     )
 
     @Test fun buildTableColumnsCellsClosedDaysWeeks() {
@@ -51,7 +46,7 @@ class PlanTableTest {
         assertEquals(listOf("KW 46 · 9.–15. Nov. 2026", "KW 47 · 16.–22. Nov. 2026"), t.weeks.map { it.label })
         val (mon, tue) = t.weeks[0].rows
         assertEquals(2, t.weeks[0].rows.size) // the note-only day has no row
-        assertEquals(Cell.Ok(listOf(Bo, SR)), mon.cells[u(1)])
+        assertEquals(Cell.Ok(listOf("BO", "SR")), mon.cells[u(1)])
         assertEquals(Cell.Cancelled, mon.cells[u(3)])
         assertEquals("Ferien", tue.closed)
         assertEquals(Cell.Cancelled, t.weeks[1].rows[0].cells[u(1)])
@@ -65,8 +60,8 @@ class PlanTableTest {
     }
 
     @Test fun buildTableOrdersTrainingsByStartTimeThenName() {
-        val late = sess(2, listOf(g(3, listOf(SR))))
-        val early = sess(1, listOf(g(1, listOf(Bo)))).copy(startTime = "17:15")
+        val late = sess(2, listOf(g(3, listOf("SR"))))
+        val early = sess(1, listOf(g(1, listOf("BO")))).copy(startTime = "17:15")
         assertEquals(listOf("T1", "T2"), buildTable(listOf(day("2026-11-09", listOf(late, early))), "2026-11-12").trainings.map { it.name })
     }
 
@@ -86,15 +81,15 @@ class PlanTableTest {
         assertEquals("Ferien", r.dates[1].closed)
         assertEquals(listOf(Triple("T1", "Mo 18:00–20:00", listOf("Tu 1", "Tu 2")), Triple("T2", "Mo 18:00–20:00", listOf("Tu 3"))), r.trainings.map { Triple(it.name, it.time, it.groups.map { g -> g.name }) })
         val tu1 = r.trainings[0].groups[0].cells
-        assertEquals(listOf(Cell.Ok(listOf(Bo, SR)).javaClass, Cell.None.javaClass, Cell.Cancelled.javaClass), tu1.map { it.cell.javaClass })
+        assertEquals(listOf(Cell.Ok(listOf("BO", "SR")).javaClass, Cell.None.javaClass, Cell.Cancelled.javaClass), tu1.map { it.cell.javaClass })
         assertEquals(u(101), tu1[0].gsId)
         assertTrue(tu1[0].mine)
         assertEquals(listOf(listOf(u(1))), buildRotated(days, "2026-11-12", me, true).trainings.map { x -> x.groups.map { it.id } })
     }
 
     @Test fun buildRotatedDifferingWeekdaysShowTheWeekday() {
-        val fri = sess(1, listOf(g(1, listOf(Bo)))).copy(startTime = "17:15", endTime = "18:45")
-        val r = buildRotated(listOf(day("2026-11-09", listOf(sess(1, listOf(g(1, listOf(Bo)))))), day("2026-11-13", listOf(fri))), "2026-11-12", me)
+        val fri = sess(1, listOf(g(1, listOf("BO")))).copy(startTime = "17:15", endTime = "18:45")
+        val r = buildRotated(listOf(day("2026-11-09", listOf(sess(1, listOf(g(1, listOf("BO")))))), day("2026-11-13", listOf(fri))), "2026-11-12", me)
         assertEquals("Mo 18:00–20:00 · Fr 17:15–18:45", r.trainings[0].time)
     }
 

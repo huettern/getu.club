@@ -3,9 +3,11 @@
   "id": "00000000-0000-4000-8000-000000000003",
   "name": "Jasmin Probe",
   "roles": [
-   "gymnast"
+   "participant"
   ],
-  "groupId": "00000000-0000-4000-8000-000000000070",
+  "groupIds": [
+   "00000000-0000-4000-8000-000000000070"
+  ],
   "archived": false,
   "hasLogin": false,
   "jsNumber": null
@@ -14,9 +16,11 @@
   "id": "00000000-0000-4000-8000-000000000004",
   "name": "Yannick Muster",
   "roles": [
-   "gymnast"
+   "participant"
   ],
-  "groupId": "00000000-0000-4000-8000-000000000070",
+  "groupIds": [
+   "00000000-0000-4000-8000-000000000070"
+  ],
   "archived": false,
   "hasLogin": false,
   "jsNumber": null

@@ -1,5 +1,6 @@
 package ch.getu.app
 
+import androidx.compose.runtime.getValue
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import android.os.Bundle
@@ -7,12 +8,14 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -20,7 +23,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,7 +35,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
-import ch.getu.api.models.GetHealth200Response.Env
+import ch.getu.app.logic.Env
 import ch.getu.app.logic.needsEmailStep
 import ch.getu.app.logic.today
 
@@ -66,8 +68,21 @@ private fun Root(app: AppViewModel = viewModel()) {
         if (envName != null) Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).background(Tok.ink), Alignment.Center) {
             Text(envName, color = Color.White, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.04.em))
         }
+        val outdated by GetuApp.api.outdated.collectAsStateWithLifecycle()
+        if (outdated) UpdateNotice()
         if (!st.ready) Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Tok.petrol) }
-        else Screens(app, st)
+        else Box(Modifier.weight(1f)) { Screens(app, st) }
+    }
+}
+
+/** The server refused this build (426 `client_outdated`): a banner above the screen, not dismissable, so unsaved input stays visible; it links the store listing. */
+@Composable
+private fun UpdateNotice() {
+    val uri = LocalUriHandler.current
+    Column(Modifier.fillMaxWidth().background(Tok.surfaceRaised).padding(Tok.space4), Arrangement.spacedBy(Tok.space2)) {
+        Title("Bitte aktualisiere die App.")
+        Muted("Diese Version von GeTu.club ist zu alt und wird nicht mehr unterstützt. Im Play Store findest du die neue Version.")
+        GButton("Zum Play Store", { uri.openUri("https://play.google.com/store/apps/details?id=${BuildConfig.APPLICATION_ID.removeSuffix(".staging")}") }, primary = true)
     }
 }
 

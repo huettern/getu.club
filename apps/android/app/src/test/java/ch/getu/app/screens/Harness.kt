@@ -7,7 +7,6 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -19,7 +18,6 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.activity.ComponentActivity
 import androidx.test.core.app.ApplicationProvider
 import ch.getu.app.Api
 import ch.getu.app.GetuApp
@@ -41,7 +39,7 @@ import java.time.LocalDate
 import java.util.concurrent.CopyOnWriteArrayList
 
 /**
- * A fake GeTu server on localhost. A request `METHOD /api/v1/a/b?x` is answered from the fixture `api/METHOD_a_b.json`
+ * A fake GeTu server on localhost. A request `METHOD /api/v2/a/b?x` is answered from the fixture `api/METHOD_a_b.json`
  * (`__TODAY__` and `__TODAY+n__` become dates), or from an override set with [on]. No fixture: 404 `not_found`.
  */
 class FakeServer : ExternalResource() {
@@ -61,14 +59,14 @@ class FakeServer : ExternalResource() {
     fun onFixture(method: String, path: String, fixture: String) =
         on(method, path, dates(javaClass.classLoader!!.getResource("api/$fixture.json")!!.readText()))
 
-    /** Recorded requests, e.g. `sent("POST", "/auth/session")`. Path without the `/api/v1` prefix and without the query. */
-    fun sent(method: String, path: String) = requests.filter { it.method == method && it.url.encodedPath == "/api/v1$path" }
+    /** Recorded requests, e.g. `sent("POST", "/auth/session")`. Path without the `/api/v2` prefix and without the query. */
+    fun sent(method: String, path: String) = requests.filter { it.method == method && it.url.encodedPath == "/api/v2$path" }
 
     override fun before() {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 requests += request
-                val path = request.url.encodedPath.removePrefix("/api/v1")
+                val path = request.url.encodedPath.removePrefix("/api/v2")
                 val key = "${request.method} $path"
                 overrides[key]?.let { return it }
                 val name = "api/${request.method}${path.replace('/', '_')}${if (request.url.queryParameter("state") == "mine") "_mine" else ""}.json"

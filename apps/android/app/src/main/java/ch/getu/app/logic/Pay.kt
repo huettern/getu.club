@@ -87,8 +87,8 @@ private fun plus(hhmm: String, add: Int): String {
 fun einsatzWhen(kind: String, time: String?, durationMin: Int?): String =
     if (kind == "Training") (if (time == null) "ohne Zeit" else if (durationMin != null) "$time–${plus(time, durationMin)}" else time)
     else durationMin?.let { "$it Min." } ?: if (kind == "Lagertag") "ganzer Tag" else "ohne Dauer"
-fun einsatzWhen(e: Einsatz) = einsatzWhen(e.kind.value, e.time, e.durationMin)
-fun functionLabel(f: Einsatz.Function) = if (f == Einsatz.Function.leiter) "Leitung" else "Hilfsleitung"
+fun einsatzWhen(e: Einsatz) = einsatzWhen(e.kind, e.time, e.durationMin)
+fun functionLabel(f: String) = if (f == CoachFunction.leiter) "Leitung" else "Hilfsleitung"
 fun groupNames(e: Einsatz) = e.groups.joinToString(", ") { it.name }
 
 /** Newest first, grouped by month: «November 2026» to rows. */

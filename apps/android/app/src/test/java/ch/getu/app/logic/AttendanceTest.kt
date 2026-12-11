@@ -6,9 +6,7 @@ import ch.getu.api.models.PersonRef
 import ch.getu.api.models.AttendanceDayGroupsInnerGroup
 import ch.getu.api.models.AttendanceDayGroupsInnerMembersInner
 import ch.getu.api.models.AttendanceCalendarDaysInner
-import ch.getu.api.models.AttendanceKind
 import ch.getu.api.models.AttendanceLeader
-import ch.getu.api.models.CoachFunction
 import ch.getu.api.models.ListAffectedSessions200ResponseInnerTraining
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -21,9 +19,9 @@ class AttendanceTest {
     private fun grp(
         id: String, vararg ms: Triple<String, Boolean, Boolean>, empty: Boolean = false, leaders: List<String> = emptyList(), prefilled: Boolean = false, openSlots: Int = 0, startTime: String? = "18:00",
     ) = AttendanceDayGroupsInner(
-        leaders.map { AttendanceLeader(u(it), it, CoachFunction.leiter) }, prefilled, openSlots,
-        AttendanceDayGroupsInnerGroup(u(id), id, "", ListAffectedSessions200ResponseInnerTraining(u("t"), "T")), startTime, null, false, null, empty,
-        ms.map { (n, present, moved) -> AttendanceDayGroupsInnerMembersInner(u(n), n, present, moved) },
+        leaders = leaders.map { AttendanceLeader(u(it), it, CoachFunction.leiter) }, leadersPrefilled = prefilled, openSlots = openSlots,
+        group = AttendanceDayGroupsInnerGroup(u(id), id, "", ListAffectedSessions200ResponseInnerTraining(u("t"), "T")), mine = false, empty = empty,
+        members = ms.map { (n, present, moved) -> AttendanceDayGroupsInnerMembersInner(u(n), n, present, moved) }, startTime = startTime,
     )
 
     private fun m(id: String, present: Boolean, moved: Boolean = false) = Triple(id, present, moved)
@@ -36,7 +34,6 @@ class AttendanceTest {
         p.add(u("b"))
         p.remove(u("a"))
         assertEquals(listOf(GroupDiff(u("g1"), listOf(u("b")), listOf(u("a")))), attendanceDiff(loaded, p))
-        assertEquals(2, changeCount(attendanceDiff(loaded, p)))
     }
 
     @Test fun movedMembersAreIgnored() {
@@ -50,7 +47,6 @@ class AttendanceTest {
         val p = presentIds(l).toMutableSet()
         val empties = setOf(u("g1"), u("g2"), u("g3"))
         assertEquals(listOf(GroupDiff(u("g1"), emptyList(), emptyList(), empty = true)), attendanceDiff(l, p, empties)) // g2 already saved empty, g3 has someone present
-        assertEquals(1, changeCount(attendanceDiff(l, p, empties)))
         p.add(u("a"))
         assertEquals(listOf(GroupDiff(u("g1"), listOf(u("a")), emptyList())), attendanceDiff(l, p, empties)) // names win over the mark
         val q = presentIds(l).toMutableSet()
@@ -68,7 +64,6 @@ class AttendanceTest {
         assertEquals(listOf(GroupDiff(u("g2"), listOf(u("d")), emptyList())), attendanceDiff(l, p)) // g2 prefilled: names only, no Leitung; g3 nothing
         assertEquals(emptyList<GroupDiff>(), attendanceDiff(l.takeLast(1), emptySet()))
         assertEquals(listOf(GroupDiff(u("g3"), emptyList(), emptyList(), listOf(u("q")))), attendanceDiff(l.takeLast(1), emptySet(), emptySet(), mapOf(u("g3") to listOf(u("q"))))) // «Leitung bestätigen»
-        assertEquals(2, changeCount(attendanceDiff(l, p, emptySet(), mapOf(u("g3") to listOf(u("q"))))))
         assertEquals(listOf(GroupDiff(u("g4"), listOf(u("f")), emptyList())), attendanceDiff(listOf(grp("g4", m("f", false), prefilled = true, openSlots = 1)), setOf(u("f")))) // only open slots: nothing to confirm
     }
 
@@ -99,7 +94,7 @@ class AttendanceTest {
     }
 
     @Test fun groupsStillToRecord() {
-        val rec = AttendanceDayGroupsInner(emptyList(), false, 0, AttendanceDayGroupsInnerGroup(u("g"), "g", "", ListAffectedSessions200ResponseInnerTraining(u("t"), "T")), "18:00", null, false, null, false, emptyList())
+        val rec = AttendanceDayGroupsInner(emptyList(), false, 0, AttendanceDayGroupsInnerGroup(u("g"), "g", "", ListAffectedSessions200ResponseInnerTraining(u("t"), "T")), false, false, emptyList(), startTime = "18:00")
         assertEquals(true, needsRecording(rec, false))
         assertEquals(false, needsRecording(rec, true)) // edited here, unsaved
         assertEquals(false, needsRecording(rec.copy(startTime = null), false)) // no plan that day
@@ -147,13 +142,13 @@ class AttendanceTest {
     @Test fun changeLogInPlainLanguage() {
         val lea = PersonRef(u("lea"), "Lea Muster")
         val tu1 = PersonRef(u("tu1"), "Tu 1")
-        fun e(group: PersonRef? = tu1, kind: AttendanceDayLogInner.EntryKind? = AttendanceDayLogInner.EntryKind.group, added: List<String>? = null, removed: List<String>? = null, empty: Boolean? = null, leaders: List<String>? = null, drivers: List<String>? = null, text: String = "anderer Text") =
+        fun e(group: PersonRef? = tu1, kind: String? = "group", added: List<String>? = null, removed: List<String>? = null, empty: Boolean? = null, leaders: List<String>? = null, drivers: List<String>? = null, text: String = "anderer Text") =
             AttendanceDayLogInner(java.time.OffsetDateTime.parse("2026-11-10T10:00:00Z"), lea, text, group, kind, added, removed, empty, leaders, drivers)
         assertEquals("Lea hat Kevin (Tu 1) als anwesend markiert; Lea hat Anna, Urs (Tu 1) als abwesend markiert", logSentence(e(added = listOf("Kevin"), removed = listOf("Anna", "Urs"))))
         assertEquals("Lea hat Tu 1 als «Kein Training» erfasst; Lea hat die Leitung von Tu 1 auf Marco, Timo gesetzt", logSentence(e(empty = true, leaders = listOf("Marco", "Timo"))))
         assertEquals("Lea hat die Leitung von Tu 1 entfernt", logSentence(e(leaders = emptyList())))
-        assertEquals("Fahrt: keine Fahrt erfasst", logSentence(e(null, AttendanceDayLogInner.EntryKind.drivers, drivers = emptyList())))
-        assertEquals("Fahrt: Greta, Urs", logSentence(e(null, AttendanceDayLogInner.EntryKind.drivers, drivers = listOf("Greta", "Urs"))))
+        assertEquals("Fahrt: keine Fahrt erfasst", logSentence(e(null, "drivers", drivers = emptyList())))
+        assertEquals("Fahrt: Greta, Urs", logSentence(e(null, "drivers", drivers = listOf("Greta", "Urs"))))
         assertEquals("anderer Text", logSentence(e(kind = null))) // an older server: the text as it is
         assertEquals("anderer Text", logSentence(e())) // a group entry without any change
     }

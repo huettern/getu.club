@@ -1,17 +1,14 @@
 package ch.getu.app.screens
 
-import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.hasText
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class FeedbackAdminTest : ScreenTest() {
+class FeedbackTest : ScreenTest() {
     override fun stubs() {
         when (testName) {
             "feedbackServerErrorKeepsTheText" -> server.problem("POST", "/feedback", 500, "internal")
-            "adminFeedbackRowShowsScreenshotLink" -> server.on("GET", "/feedback", dates(javaClass.classLoader!!.getResource("api/GET_feedback.json")!!.readText()).replace("\"hasScreenshot\": false", "\"hasScreenshot\": true"))
         }
     }
 
@@ -48,14 +45,6 @@ class FeedbackAdminTest : ScreenTest() {
         type("Was ist passiert, oder was wünschst du dir?", "Der Knopf klemmt.")
         tap("Feedback senden")
         waitFor("Das hat nicht geklappt. Dein Text bleibt erhalten, versuche es nochmals.")
-    }
-
-    @Test fun adminOverviewShowsSectionLines() {
-        more("Admin")
-        waitFor("Trainings, Zeiten, Hallen · Plan generieren")
-        waitFor("Katalog Stand", substring = true)
-        waitFor("Zugriff, Verein", substring = true)
-        shot("admin")
     }
 
     @Test fun feedbackSendsScreenshotWhenChecked() {

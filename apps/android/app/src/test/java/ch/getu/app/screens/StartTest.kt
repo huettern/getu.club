@@ -1,6 +1,5 @@
 package ch.getu.app.screens
 
-import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class StartTest : ScreenTest() {
@@ -22,7 +21,7 @@ class StartTest : ScreenTest() {
         waitFor("Gruppe B", substring = true)
         shot("start-tasks")
         click("Anwesenheit Fr, 20. Nov. · Gruppe A")
-        compose.waitUntil(10_000) { server.requests.any { it.url.encodedPath == "/api/v1/attendance" && it.url.queryParameter("date") == "2026-11-20" } }
+        compose.waitUntil(10_000) { server.requests.any { it.url.encodedPath == "/api/v2/attendance" && it.url.queryParameter("date") == "2026-11-20" } }
         waitFor("Verlauf", substring = true)
     }
 

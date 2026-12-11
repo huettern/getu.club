@@ -6,14 +6,14 @@ import org.junit.Test
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performScrollToNode
 
-private const val LIST = "/element-lists/00000000-0000-4000-8000-000000000300"
+private const val LIST = "/packets/getu/element-lists/00000000-0000-4000-8000-000000000300"
 
 class UebungenTest : ScreenTest() {
     override fun stubs() {
         when (testName) {
-            "listErrorShowsGermanText" -> server.problem("GET", "/element-lists", 500, "internal")
+            "listErrorShowsGermanText" -> server.problem("GET", "/packets/getu/element-lists", 500, "internal")
             "staleSaveShowsGermanText" -> server.problem("PUT", LIST, 409, "list_stale")
-            else -> server.onFixture("PUT", LIST, "GET_element-lists_00000000-0000-4000-8000-000000000300")
+            else -> server.onFixture("PUT", LIST, "GET_packets_getu_element-lists_00000000-0000-4000-8000-000000000300")
         }
     }
 

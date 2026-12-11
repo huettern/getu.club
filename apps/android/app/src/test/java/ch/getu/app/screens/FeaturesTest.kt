@@ -18,12 +18,11 @@ class FeaturesTest : ScreenTest() {
         when (testName) {
             "listsOffHidesUebungenUndListen" -> server.on("GET", "/me", features("[\"trainingsplan\",\"attendance\",\"elements\"]"))
             "planOffHidesPlanTabsAndStartCards" -> server.on("GET", "/me", features("[\"elements\",\"lists\"]"))
-            "staleScreenOfAFeatureThatIsOffShowsTheNotice" -> server.problem("GET", "/element-lists", 403, "feature_off")
+            "staleScreenOfAFeatureThatIsOffShowsTheNotice" -> server.problem("GET", "/packets/getu/element-lists", 403, "feature_off")
             "suspendedClubIsDisabledInTheSelection" -> {
                 server.on("GET", "/me", GET_ME.replace(Regex("\"club\":\\{[^}]*\\}"), "\"club\":null"))
                 server.on("GET", "/me/clubs", dates(javaClass.classLoader!!.getResource("api/GET_me_clubs.json")!!.readText()).replace("\"id\":\"00000000-0000-4000-8000-0000000000c2\",\"slug\":\"tv-nachbardorf\",\"name\":\"TV Nachbardorf\",\"hasLogo\":false,$ALL,\"status\":\"active\"", "\"id\":\"00000000-0000-4000-8000-0000000000c2\",\"slug\":\"tv-nachbardorf\",\"name\":\"TV Nachbardorf\",\"hasLogo\":false,$ALL,\"status\":\"suspended\""))
             }
-            "platformAdminSeesThePointerToTheWebPlatform" -> server.on("GET", "/me", GET_ME.replace("\"platformAdmin\":false", "\"platformAdmin\":true"))
         }
     }
 
@@ -60,12 +59,5 @@ class FeaturesTest : ScreenTest() {
         waitFor("Gesperrt")
         compose.onNode(hasContentDescription("TV Nachbardorf", substring = true)).assertIsNotEnabled()
         shot("club-select-gesperrt")
-    }
-
-    @Test fun platformAdminSeesThePointerToTheWebPlatform() {
-        more("Admin")
-        tap("Verein")
-        waitFor("Sicherungen und Anmelderegeln: GeTu.club Plattform › System (im Web)")
-        compose.onAllNodes(hasText("Datensicherung")).assertCountEquals(0)
     }
 }

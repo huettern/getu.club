@@ -1,5 +1,6 @@
 package ch.getu.app
 
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.selection.selectable
@@ -25,7 +26,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.contentDescription
@@ -40,8 +40,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.compose.material3.SnackbarHostState
 import ch.getu.api.models.ElementListInput
 import ch.getu.api.models.ElementListSummary
-import ch.getu.api.models.NullableApparatus
 import ch.getu.app.logic.APPARATUS
+import ch.getu.app.logic.ListKind
 import ch.getu.app.logic.CAT_LABEL
 import ch.getu.app.logic.code
 import ch.getu.app.logic.norm
@@ -77,7 +77,7 @@ class UebungenViewModel : ViewModel() {
     suspend fun create(app: String?): UUID? {
         val api = GetuApp.api
         val routine = app != null
-        return try { api.call { api.elements.createElementList(ElementListInput(if (routine) ElementListInput.Kind.routine else ElementListInput.Kind.list, if (routine) "Neue Übung" else "Neue Liste", app?.let { a -> NullableApparatus.entries.first { it.value == a } }, null, emptyList(), emptyList(), emptyList())) }.id }
+        return try { api.call { api.elements.createElementList(ElementListInput(if (routine) ListKind.routine else ListKind.list, if (routine) "Neue Übung" else "Neue Liste", emptyList(), emptyList(), emptyList(), app)) }.id }
         catch (e: ApiError) { state.update { it.copy(error = errText(e)) }; null }
     }
 }
@@ -87,7 +87,7 @@ private fun assignees(l: ElementListSummary): String {
     return if (n.size > 2) "${n.size} Zuweisungen" else n.joinToString(", ")
 }
 private fun meta(l: ElementListSummary) =
-    listOfNotNull(code(l.apparatus?.value).ifEmpty { "gemischt" }, l.category?.let { CAT_LABEL[it.value] }, "${l.itemCount} Elemente", assignees(l).ifEmpty { null }).joinToString(" · ")
+    listOfNotNull(code(l.apparatus).ifEmpty { "gemischt" }, l.category?.let { CAT_LABEL[it] }, "${l.itemCount} Elemente", assignees(l).ifEmpty { null }).joinToString(" · ")
 
 @Composable
 fun UebungenScreen(snack: SnackbarHostState, onBack: () -> Unit, onCatalogue: () -> Unit, onOpen: (UUID) -> Unit, vm: UebungenViewModel = viewModel()) {
@@ -110,7 +110,7 @@ fun UebungenScreen(snack: SnackbarHostState, onBack: () -> Unit, onCatalogue: ()
                     val shown = lists.filter { norm(it.name).contains(norm(f)) }
                     LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(bottom = 88.dp)) {
                         item { Box(Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2)) { GField("Übungen und Listen filtern", f, { f = it }) } }
-                        for ((kind, title) in listOf(ElementListSummary.Kind.routine to "Übungen", ElementListSummary.Kind.list to "Listen")) {
+                        for ((kind, title) in listOf(ListKind.routine to "Übungen", ListKind.list to "Listen")) {
                             val g = shown.filter { it.kind == kind }
                             if (g.isEmpty()) continue
                             item(kind) {
@@ -143,8 +143,8 @@ fun UebungenScreen(snack: SnackbarHostState, onBack: () -> Unit, onCatalogue: ()
 }
 
 private val DESC = mapOf(
-    ElementListSummary.Kind.routine to "Eine Übung ist ein Ablauf an einem Gerät, die Reihenfolge ist die Wettkampfübung.",
-    ElementListSummary.Kind.list to "Eine Liste sammelt Elemente in beliebiger Reihenfolge, auch von mehreren Geräten.",
+    ListKind.routine to "Eine Übung ist ein Ablauf an einem Gerät, die Reihenfolge ist die Wettkampfübung.",
+    ListKind.list to "Eine Liste sammelt Elemente in beliebiger Reihenfolge, auch von mehreren Geräten.",
 )
 
 /** First asks Übung or Liste; a Übung needs its Gerät. */
@@ -156,7 +156,7 @@ private fun NewSheet(step: String, onStep: (String) -> Unit, onCreate: (String?)
         Column(Modifier.padding(horizontal = Tok.space4).padding(bottom = Tok.space6), Arrangement.spacedBy(Tok.space2)) {
             if (step == "kind") {
                 Text("Was möchtest du anlegen?", style = MaterialTheme.typography.titleMedium)
-                for ((label, text, go) in listOf(Triple("Übung", DESC.getValue(ElementListSummary.Kind.routine)) { onStep("app") }, Triple("Liste", DESC.getValue(ElementListSummary.Kind.list)) { onCreate(null) })) {
+                for ((label, text, go) in listOf(Triple("Übung", DESC.getValue(ListKind.routine)) { onStep("app") }, Triple("Liste", DESC.getValue(ListKind.list)) { onCreate(null) })) {
                     Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = go).padding(vertical = Tok.space2)) {
                         Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
                         Muted(text)

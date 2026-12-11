@@ -1,7 +1,6 @@
 package ch.getu.app.logic
 
 import ch.getu.api.models.FeedbackClient
-import ch.getu.api.models.FeedbackKind
 import ch.getu.api.models.FeedbackPage
 import ch.getu.app.ApiError
 import org.junit.Assert.assertEquals

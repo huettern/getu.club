@@ -1,5 +1,7 @@
 package ch.getu.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -32,10 +34,13 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.getu.api.models.*
+import ch.getu.app.logic.AbsenceKind
+import ch.getu.app.logic.Packet
+import ch.getu.app.logic.Role
+import ch.getu.app.logic.SlotOrigin
+import ch.getu.app.logic.TrainingStatus
 import ch.getu.app.logic.Cell
-import ch.getu.app.logic.LEGEND
 import ch.getu.app.logic.Rotated
-import ch.getu.app.logic.abbr
 import ch.getu.app.logic.addDays
 import ch.getu.app.logic.buildRotated
 import ch.getu.app.logic.buildTable
@@ -45,8 +50,6 @@ import ch.getu.app.logic.canSetUntil
 import ch.getu.app.logic.untilInitial
 import ch.getu.app.logic.untilError
 import ch.getu.app.logic.untilWarning
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.RequestBody.Companion.toRequestBody
 import ch.getu.app.logic.hasEnded
 import ch.getu.app.logic.filterDays
 import ch.getu.app.logic.formatDay
@@ -67,7 +70,7 @@ class PlanViewModel : ViewModel() {
 
     data class State(
         val from: String = mondayOf(today()), val all: List<Day>? = null,
-        val disciplines: List<Discipline> = emptyList(), val people: List<Person>? = null, val error: Boolean = false,
+        val people: List<Person>? = null, val error: Boolean = false,
     )
 
     val state = MutableStateFlow(State())
@@ -76,8 +79,7 @@ class PlanViewModel : ViewModel() {
         val from = state.value.from
         try {
             val all = api.call { api.schedule.getPlan(LocalDate.parse(from), LocalDate.parse(addDays(from, 13))) }
-            val disciplines = state.value.disciplines.ifEmpty { api.call { api.schedule.listDisciplines() } }
-            state.update { it.copy(all = all, disciplines = disciplines, error = false) }
+            state.update { it.copy(all = all, error = false) }
         } catch (e: ApiError) {
             state.update { it.copy(error = true) }
         }
@@ -121,7 +123,6 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
     val shownCards = if (past) cards else cards.filter { it.date.toString() >= now }
     val next = nextTraining(all, now, me.id)
     val rot = buildRotated(all, from, me.id, mine)
-    val names = st.disciplines.associate { it.code to it.name }
     val manager = me.roles.any { it == Role.head_coach || it == Role.club_admin }
 
     val day = selDate?.let { sd -> all.find { it.date.toString() == sd } }
@@ -177,7 +178,7 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
                 }
                 if (st.all != null && cards.isEmpty()) item { Text("In diesen zwei Wochen gibt es keine Trainings.") }
                 if (earlier.isNotEmpty()) item { GButton(if (past) "Frühere Tage ausblenden" else "Frühere Tage anzeigen (${earlier.size})", { past = !past }) }
-                items(shownCards, key = { it.date.toString() }) { d -> DaySection(d, me, names, ::pick, ::claim) }
+                items(shownCards, key = { it.date.toString() }) { d -> DaySection(d, me, ::pick, ::claim) }
             }
         } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = Tok.space4)) {
             if (st.all != null && rot.trainings.isEmpty()) Text(if (mine) "Du hast in diesen zwei Wochen keine Trainings." else "Keine Trainings.", Modifier.padding(Tok.space4))
@@ -188,8 +189,8 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
 
     if (pickTraining) PickerSheet("Training", listOf(Opt("all", "Alle Trainings")) + trainings.map { Opt(it.id.toString(), it.name, it.color) }, tid, { tid = it; pickTraining = false }, { pickTraining = false })
     if (day != null && session != null && group != null) {
-        GroupSheet(day, session, group, me, names, manager, ::close, { editing = true }, ::claim, ::run)
-        if (editing && manager) EditSheet(session, group, st.people, st.disciplines, { editing = false }, { h, b -> scope.launch { act(h, vm::reload, null, b) } }) { vm.loadPeople() }
+        GroupSheet(day, session, group, me, manager, ::close, { editing = true }, ::claim, ::run)
+        if (editing && manager) EditSheet(session, group, st.people, { editing = false }, { h, b -> scope.launch { act(h, vm::reload, null, b) } }) { vm.loadPeople() }
     }
 }
 
@@ -206,7 +207,7 @@ fun GChip(label: String, selected: Boolean, onClick: () -> Unit, dropdown: Boole
     )
 
 @Composable
-private fun DaySection(d: Day, me: Me, names: Map<DisciplineCode, String>, pick: (String, UUID) -> Unit, claim: (CoachSlot, GroupSession, String) -> Unit) {
+private fun DaySection(d: Day, me: Me, pick: (String, UUID) -> Unit, claim: (CoachSlot, GroupSession, String) -> Unit) {
     val date = d.date.toString()
     Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -220,14 +221,14 @@ private fun DaySection(d: Day, me: Me, names: Map<DisciplineCode, String>, pick:
         }
         d.calendar.forEach { Muted(it.label) }
         d.clashes.forEach { c ->
-            Text("Gerätekonflikt: ${c.from}–${c.to} · ${c.hall.name} · ${names[c.discipline] ?: abbr(c.discipline)}: ${c.groups.joinToString(" und ") { it.group }}, die Halle hat nur ${c.capacity}", color = Tok.absent, style = MaterialTheme.typography.labelLarge)
+            Text("Gerätekonflikt: ${c.from}–${c.to} · ${c.facility.name} · ${Packet.name(c.resource)}: ${c.groups.joinToString(" und ") { it.group }}, die Halle hat nur ${c.capacity}", color = Tok.absent, style = MaterialTheme.typography.labelLarge)
         }
         d.sessions.forEach { s ->
             Column(Modifier.fillMaxWidth().background(Tok.surfaceRaised, MaterialTheme.shapes.medium).border(1.dp, Tok.line, MaterialTheme.shapes.medium)) {
                 Row(Modifier.fillMaxWidth().background(s.training.color.soft()).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
                     ColorSquare(s.training.color)
                     Text(s.training.name, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, textDecoration = if (s.status == TrainingStatus.cancelled) TextDecoration.LineThrough else null))
-                    Muted("${s.startTime}–${s.endTime} · ${s.hall.name}")
+                    Muted("${s.startTime}–${s.endTime} · ${s.facility.name}")
                 }
                 HorizontalDivider(color = s.training.color.accent(), thickness = 2.dp)
                 s.groups.forEachIndexed { i, g ->
@@ -253,7 +254,7 @@ private fun GroupRow(d: Day, s: Session, g: GroupSession, me: Me, onOpen: () -> 
         Column(Modifier.weight(1f).padding(vertical = Tok.space2)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) {
                 Text(g.group.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold, textDecoration = if (cancelled) TextDecoration.LineThrough else null))
-                g.disciplines.forEach { Apparatus(it.value) }
+                g.resources.forEach { Apparatus(it) }
                 if (cancelled) Text("Fällt aus", color = Tok.absent, style = MaterialTheme.typography.labelSmall)
             }
             Text(coachesLine(g, me.id), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal))
@@ -312,7 +313,7 @@ private fun PlanTableView(rot: Rotated, nextCol: Int, pick: (String, UUID) -> Un
                             if (date.closed != null || c.cell is Cell.None || c.gsId == null) Box(cell.semantics { contentDescription = "${g.name}, ${formatDay(date.date)}, kein Training" }, Alignment.Center) { Text("–", color = Tok.inkMuted) }
                             else Box(cell.clickable(role = A11yRole.Button) { pick(date.date, c.gsId) }.semantics { contentDescription = "${g.name}, ${formatDay(date.date)}" }, Alignment.Center) {
                                 when (val k = c.cell) {
-                                    is Cell.Ok -> if (k.disciplines.isEmpty()) Text("frei", color = Tok.inkMuted, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) else Row(Modifier.fillMaxWidth()) { k.disciplines.forEach { Box(Modifier.weight(1f), Alignment.Center) { Apparatus(it.value) } } }
+                                    is Cell.Ok -> if (k.resources.isEmpty()) Text("frei", color = Tok.inkMuted, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) else Row(Modifier.fillMaxWidth()) { k.resources.forEach { Box(Modifier.weight(1f), Alignment.Center) { Apparatus(it) } } }
                                     else -> Text("Fällt aus", color = Tok.inkMuted, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
@@ -327,7 +328,7 @@ private fun PlanTableView(rot: Rotated, nextCol: Int, pick: (String, UUID) -> Un
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun GroupSheet(
-    d: Day, s: Session, g: GroupSession, me: Me, names: Map<DisciplineCode, String>, manager: Boolean, onClose: () -> Unit, onEdit: () -> Unit,
+    d: Day, s: Session, g: GroupSession, me: Me, manager: Boolean, onClose: () -> Unit, onEdit: () -> Unit,
     claim: (CoachSlot, GroupSession, String) -> Unit, run: ((suspend () -> Any?)?, suspend () -> String) -> Unit,
 ) {
     val date = s.date.toString()
@@ -342,16 +343,16 @@ private fun GroupSheet(
             Column {
                 Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) { ColorSquare(s.training.color); Text(s.training.name, style = MaterialTheme.typography.labelLarge) }
                 Text("${g.group.name} · ${g.group.level}", style = MaterialTheme.typography.headlineMedium)
-                Muted("${formatDay(date)} · ${s.startTime}–${s.endTime} · ${s.hall.name}")
+                Muted("${formatDay(date)} · ${s.startTime}–${s.endTime} · ${s.facility.name}")
                 if (cancelled) Text("Fällt aus", color = Tok.absent, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
             }
-            if (g.disciplines.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
+            if (g.resources.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
                 Text("GERÄTE", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2)) {
-                    g.disciplines.forEach { c ->
+                    g.resources.forEach { c ->
                         Column(Modifier.border(1.dp, Tok.line, MaterialTheme.shapes.medium).padding(horizontal = Tok.space4, vertical = Tok.space2), horizontalAlignment = Alignment.CenterHorizontally) {
-                            Apparatus(c.value, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = Tok.ink)
-                            Muted(names[c] ?: "")
+                            Apparatus(c, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = Tok.ink)
+                            Muted(Packet.name(c))
                         }
                     }
                 }
@@ -401,8 +402,6 @@ private fun GroupSheet(
     )
 }
 
-private fun untilBody(v: String?) = """{"until":${v?.let { "\"$it\"" } ?: "null"}}""".toRequestBody("application/json".toMediaType())
-
 /** «Ich gehe früher: bis …» (holder) / «Leitung nur bis …» (head coach) opens the time picker; «Zurücksetzen» clears it. */
 @Composable
 private fun UntilButtons(x: CoachSlot, s: Session, g: GroupSession, own: Boolean, onClose: () -> Unit, run: ((suspend () -> Any?)?, suspend () -> String) -> Unit) {
@@ -411,7 +410,7 @@ private fun UntilButtons(x: CoachSlot, s: Session, g: GroupSession, own: Boolean
     fun set(v: String?) { onClose(); run(null) {
         val err = v?.let { untilError(it, s.startTime, s.endTime) }
         if (err != null) err
-        else { api.call { api.raw.setUntil(x.id, untilBody(v)) }; "Gespeichert." }
+        else { api.call { api.schedule.setSlotUntil(x.id, SetSlotUntilRequest(v)) }; "Gespeichert." }
     } }
     Row {
         val pick = {
@@ -429,7 +428,7 @@ private fun UntilButtons(x: CoachSlot, s: Session, g: GroupSession, own: Boolean
 /** Head coach: who coaches, open slots, cancel, devices; each change is saved at once, as on the web. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditSheet(s: Session, g: GroupSession, people: List<Person>?, disciplines: List<Discipline>, onClose: () -> Unit, run: (SnackbarHostState, suspend () -> String) -> Unit, loadPeople: suspend () -> Unit) {
+private fun EditSheet(s: Session, g: GroupSession, people: List<Person>?, onClose: () -> Unit, run: (SnackbarHostState, suspend () -> String) -> Unit, loadPeople: suspend () -> Unit) {
     // A snackbar of the screen would sit behind this sheet's window, so the sheet has its own (the API's error, e.g. already_coaching, must be seen).
     val local = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { loadPeople() }
@@ -457,17 +456,17 @@ private fun EditSheet(s: Session, g: GroupSession, people: List<Person>?, discip
             GButton(if (cancelled) "Findet statt" else "Fällt aus", { save { api.call { api.schedule.patchGroupSession(g.id, PatchGroupSessionRequest(status = if (cancelled) TrainingStatus.planned else TrainingStatus.cancelled)) } } })
             Column {
                 Text("Disziplinen (höchstens 3)", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
-                disciplines.forEach { d ->
-                    val on = d.code in g.disciplines
-                    val enabled = on || g.disciplines.size < 3
+                Packet.codes.forEach { code ->
+                    val on = code in g.resources
+                    val enabled = on || g.resources.size < 3
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, enabled, A11yRole.Checkbox) {
-                            save { api.call { api.schedule.patchGroupSession(g.id, PatchGroupSessionRequest(disciplines = if (on) g.disciplines.toSet() - d.code else g.disciplines.toSet() + d.code)) } }
+                            save { api.call { api.schedule.patchGroupSession(g.id, PatchGroupSessionRequest(resources = (if (on) g.resources - code else g.resources + code).toSet())) } }
                         },
                         Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically,
                     ) {
                         Checkbox(on, null, enabled = enabled, colors = CheckboxDefaults.colors(checkedColor = Tok.petrol, uncheckedColor = Tok.inkMuted))
-                        Text(d.name, color = if (enabled) Tok.ink else Tok.inkMuted)
+                        Text(Packet.name(code), color = if (enabled) Tok.ink else Tok.inkMuted)
                     }
                 }
             }

@@ -1,5 +1,7 @@
 package ch.getu.app
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -17,19 +19,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
@@ -40,16 +38,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ch.getu.api.apis.BoardApi
 import ch.getu.api.models.BoardEntry
 import ch.getu.api.models.Day
-import ch.getu.api.models.Feature
+import ch.getu.app.logic.Feature
 import ch.getu.app.logic.isOn
-import ch.getu.api.models.DisciplineCode
 import ch.getu.api.models.Me
-import ch.getu.api.models.Role as ApiRole
+import ch.getu.app.logic.Role as ApiRole
 import ch.getu.api.models.TasksAttendanceInner
-import ch.getu.app.logic.addDays
 import ch.getu.app.logic.Phase
 import ch.getu.app.logic.canUndo
 import ch.getu.app.logic.coachParts
@@ -80,7 +75,7 @@ import java.util.Locale
 class StartViewModel : ViewModel() {
     private val api = GetuApp.api
 
-    data class State(val days: List<Day>? = null, val open: List<BoardEntry>? = null, val gaps: List<TasksAttendanceInner> = emptyList(), val names: Map<DisciplineCode, String> = emptyMap(), val error: Boolean = false, val refreshing: Boolean = false)
+    data class State(val days: List<Day>? = null, val open: List<BoardEntry>? = null, val gaps: List<TasksAttendanceInner> = emptyList(), val error: Boolean = false, val refreshing: Boolean = false)
 
     val state = MutableStateFlow(State())
     /** Head coaches of a club with Anwesenheit also load their open attendances (set by the screen before it loads). */
@@ -91,12 +86,11 @@ class StartViewModel : ViewModel() {
         val now = LocalDate.parse(today())
         try {
             val days = api.call { api.schedule.getPlan(now, now.plusDays(14)) }
-            // The board and the discipline names only decorate; their failure must not hide the plan.
-            val open = try { api.call { api.board.listBoard(BoardApi.StateListBoard.open, now, now.plusDays(60)) } } catch (e: ApiError) { null }
-            val names = try { api.call { api.schedule.listDisciplines() }.associate { it.code to it.name } } catch (e: ApiError) { state.value.names }
+            // The board only decorates; its failure must not hide the plan.
+            val open = try { api.call { api.board.listBoard("open", now, now.plusDays(60)) } } catch (e: ApiError) { null }
             // Like the board, the tasks only decorate.
             val gaps = if (withTasks) try { api.call { api.attendance.getMyTasks() }.attendance } catch (e: ApiError) { emptyList() } else emptyList()
-            state.update { State(days, open, gaps, names) }
+            state.update { State(days, open, gaps) }
         } catch (e: ApiError) {
             state.update { it.copy(error = true, refreshing = false) }
         }
@@ -172,7 +166,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                         if (next != null) {
                             val (day, s, g) = next
                             WithDisc(g) { Text("${formatDay(day.date.toString())} · ${startGroupLabel(g.group.name, g.group.level)}", style = MaterialTheme.typography.titleMedium) }
-                            Muted("${s.startTime}–${s.endTime} · ${s.hall.name} · ${coachNames(g, me.id)}")
+                            Muted("${s.startTime}–${s.endTime} · ${s.facility.name} · ${coachNames(g, me.id)}")
                             if (attendance && day.date.toString() <= now) GButton("Anwesenheit erfassen", { go("anwesend") }, primary = true)
                         } else if (st.days != null) Text("Kein Training in den nächsten 14 Tagen", style = MaterialTheme.typography.titleMedium)
                         if (nday != null && !allGroups) GButton("Alle Gruppen anzeigen", { allGroups = true })
@@ -192,7 +186,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                                 Column(Modifier.fillMaxWidth().background(if (own) Tok.petrolSoft else Tok.surfaceRaised).clickable(role = Role.Button) { go("plan") }.heightIn(min = 72.dp).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.Center) {
                                     val c = coachParts(g, me.id)
                                     Text(startGroupLabel(g.group.name, g.group.level) + if (own) " (Du)" else "", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
-                                    if (g.disciplines.isEmpty()) Muted("kein Geräteplan") else Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2)) { g.disciplines.forEach { Apparatus(it.value) } }
+                                    if (g.resources.isEmpty()) Muted("kein Geräteplan") else Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2)) { g.resources.forEach { Apparatus(it) } }
                                     if (c.names.isEmpty() && c.open == 0) Muted("Leitung: –")
                                     else Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(buildAnnotatedString {
@@ -243,7 +237,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                             if (i > 0) HorizontalDivider(color = Tok.line)
                             Column(Modifier.fillMaxWidth().padding(Tok.space4)) {
                                 WithDisc(g) { Text("${formatDay(day.date.toString())} · ${startGroupLabel(g.group.name, g.group.level)}", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) }
-                                Muted("${s.startTime}–${s.endTime} · ${s.hall.name} · ${coachNames(g, me.id)}")
+                                Muted("${s.startTime}–${s.endTime} · ${s.facility.name} · ${coachNames(g, me.id)}")
                             }
                         }
                     }
@@ -257,7 +251,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                             if (i > 0) HorizontalDivider(color = Tok.line)
                             Column(Modifier.fillMaxWidth().padding(Tok.space4)) {
                                 WithDisc(g) { Text("${formatDay(day.date.toString())} · ${startGroupLabel(g.group.name, g.group.level)}", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) }
-                                Muted("${s.startTime}–${s.endTime} · ${s.hall.name} · ${coachNames(g, me.id)}")
+                                Muted("${s.startTime}–${s.endTime} · ${s.facility.name} · ${coachNames(g, me.id)}")
                             }
                         }
                     }

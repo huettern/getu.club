@@ -1,11 +1,9 @@
 package ch.getu.app.logic
 
-import ch.getu.api.models.AbsenceKind
-
 // Port of apps/web/src/availability.ts. No answer for a date is «keine Angabe» (nothing selected).
 
 /** Tapping an option sets it; tapping the selected one clears it (`null`, DELETE). */
-fun nextAnswer(current: AbsenceKind?, picked: AbsenceKind): AbsenceKind? = picked.takeIf { it != current }
+fun nextAnswer(current: String?, picked: String): String? = picked.takeIf { it != current }
 
 /** The range of «Zeitraum abwesend»: both dates set, `to` not before `from`, at most 366 days (inclusive; the API's limit). */
 fun rangeError(from: String, to: String): String? = when {
@@ -22,4 +20,4 @@ fun deadlineToday(date: String, start: String, now: String): String? = if (addDa
 
 /** True when `meId` holds a slot in a planned group session of the day (shown as «eingeteilt» in the availability list; no write). */
 fun leadsOn(day: ch.getu.api.models.Day?, meId: java.util.UUID) =
-    day?.sessions?.any { s -> s.status == ch.getu.api.models.TrainingStatus.planned && s.groups.any { g -> g.status == ch.getu.api.models.TrainingStatus.planned && g.slots.any { it.person?.id == meId } } } == true
+    day?.sessions?.any { s -> s.status == TrainingStatus.planned && s.groups.any { g -> g.status == TrainingStatus.planned && g.slots.any { it.person?.id == meId } } } == true

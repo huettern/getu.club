@@ -1,11 +1,8 @@
 package ch.getu.app.logic
 
 import ch.getu.api.models.Day
-import ch.getu.api.models.DisciplineCode
 import ch.getu.api.models.GroupSession
 import ch.getu.api.models.Session
-import ch.getu.api.models.TrainingColor
-import ch.getu.api.models.TrainingStatus
 import java.util.UUID
 
 // Port of apps/web/src/planTable.ts. Dates are the plan's `Day.date` as YYYY-MM-DD strings.
@@ -13,11 +10,10 @@ import java.util.UUID
 /** "all", "mine" or a training id. */
 typealias Filter = String
 
-/** Two capitals for display; the API codes stay `Ba`, `Re`, ... */
-fun abbr(c: DisciplineCode) = c.value.uppercase()
-/** Full names of the apparatus codes, keyed by the two-capital code (web icons.tsx apparatusName). */
-fun apparatusName(c: String): String? = mapOf("BO" to "Boden", "RE" to "Reck", "BA" to "Barren", "SSB" to "Schulstufenbarren", "SR" to "Schaukelringe", "SP" to "Sprung")[c.uppercase()]
-const val LEGEND = "Geräte: BA Barren · RE Reck · BO Boden · SSB Schulstufenbarren · SR Schaukelringe · SP Sprung. – = kein Training, frei = Training ohne Geräteplan."
+/** Full names of the apparatus codes, from the packet manifest; null for a code it does not know. */
+fun apparatusName(c: String): String? = Packet.codes.find { it == c.uppercase() }?.let(Packet::name)
+/** Legend line after the apparatus codes (the codes and names come from the packet). */
+const val LEGEND_NOTE = "– = kein Training, frei = Training ohne Geräteplan."
 
 /** Range of the two-week table and its navigator: "KW 48–49 · 23. Nov.–6. Dez.". */
 fun tableRange(now: String): String {
@@ -56,11 +52,11 @@ private val byStart = Comparator<TableTraining> { a, b -> a.start.compareTo(b.st
 sealed interface Cell {
     data object None : Cell
     data object Cancelled : Cell
-    data class Ok(val disciplines: List<DisciplineCode>) : Cell
+    data class Ok(val resources: List<String>) : Cell
 }
 
 data class TableGroup(val id: UUID, val name: String, val level: String)
-class TableTraining(val id: UUID, var start: String, val name: String, val color: TrainingColor, var time: String, val groups: MutableList<TableGroup> = mutableListOf())
+class TableTraining(val id: UUID, var start: String, val name: String, val color: String, var time: String, val groups: MutableList<TableGroup> = mutableListOf())
 data class Row(val date: String, val notes: List<String>, val closed: String?, val cells: Map<UUID, Cell>)
 data class Week(val label: String, val rows: List<Row>)
 data class Table(val trainings: List<TableTraining>, val weeks: List<Week>)
@@ -80,7 +76,7 @@ fun buildTable(days: List<Day>, now: String): Table {
         if (d.sessions.isEmpty() && closed == null) return null
         val cells = HashMap<UUID, Cell>()
         for (s in d.sessions) for (g in s.groups)
-            cells[g.group.id] = if (s.status == TrainingStatus.cancelled || g.status == TrainingStatus.cancelled) Cell.Cancelled else Cell.Ok(g.disciplines)
+            cells[g.group.id] = if (s.status == TrainingStatus.cancelled || g.status == TrainingStatus.cancelled) Cell.Cancelled else Cell.Ok(g.resources)
         return Row(d.iso, d.calendar.filter { !it.noTraining }.map { it.label }, closed, cells)
     }
     val monday = mondayOf(now)
@@ -94,7 +90,7 @@ data class RotCell(val cell: Cell, val gsId: UUID?, val mine: Boolean)
 data class RotWeek(val label: String, val span: Int)
 data class RotDate(val date: String, val closed: String?)
 data class RotGroup(val id: UUID, val name: String, val cells: List<RotCell>)
-data class RotTraining(val id: UUID, val name: String, val color: TrainingColor, val time: String, val groups: List<RotGroup>)
+data class RotTraining(val id: UUID, val name: String, val color: String, val time: String, val groups: List<RotGroup>)
 data class Rotated(val weeks: List<RotWeek>, val dates: List<RotDate>, val trainings: List<RotTraining>)
 
 /** Phone table: trainings → groups → one cell per date column. `onlyMine` keeps only groups where `meId` holds a slot on any of the dates. */

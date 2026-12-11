@@ -26,8 +26,8 @@ fun conflictQuestion(group: String) = "Du leitest gleichzeitig $group – trotzd
 fun untilWarning(until: String?, end: String): String? = until?.takeIf { it < end }?.let { "Leitung nur bis $it" }
 
 /** The holder, head coaches and club admins set or clear `until`; the API refuses everybody else. */
-fun canSetUntil(holder: Boolean, roles: List<ch.getu.api.models.Role>) =
-    holder || ch.getu.api.models.Role.head_coach in roles || ch.getu.api.models.Role.club_admin in roles
+fun canSetUntil(holder: Boolean, roles: List<String>) =
+    holder || Role.head_coach in roles || Role.club_admin in roles
 
 /** `until` must lie strictly between the start and the end of the session (the API answers 400 otherwise). */
 fun untilError(until: String, start: String, end: String): String? = if (until > start && until < end) null else "Zwischen $start und $end Uhr."

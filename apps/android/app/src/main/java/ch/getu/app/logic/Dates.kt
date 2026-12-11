@@ -1,7 +1,6 @@
 package ch.getu.app.logic
 
 import ch.getu.api.models.Day
-import ch.getu.api.models.TrainingStatus
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -17,14 +16,6 @@ private val MONTHS = listOf("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Jul
 fun today(): String = LocalDate.now(ZURICH).toString()
 
 fun addDays(iso: String, n: Long): String = LocalDate.parse(iso).plusDays(n).toString()
-
-/** Default end of the plan generation: the next 31 July on or after `now`, capped to 365 days after `from` and never before `from`. */
-fun seasonEnd(now: String, from: String): String {
-    val n = LocalDate.parse(now)
-    val end = LocalDate.of(n.year, 7, 31).let { if (n.isAfter(it)) it.plusYears(1) else it }
-    val f = LocalDate.parse(from)
-    return maxOf(f, minOf(end, f.plusDays(365))).toString()
-}
 
 fun mondayOf(iso: String): String = LocalDate.parse(iso).with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY)).toString()
 
@@ -53,8 +44,6 @@ fun formatWeek(monday: String): String {
 
 /** 2026-12-27 -> 27.12.2026 */
 fun formatDate(iso: String): String = iso.split('-').reversed().joinToString(".")
-
-fun weekdayShort(n: Int): String = DAYS[n % 7] // 1 = Monday ... 7 = Sunday
 
 /** Last moment to give a slot back: 48 h before the session starts, as "Mi, 11. Nov., 18:00". */
 fun releaseDeadline(date: String, start: String) = "${formatDay(addDays(date, -2))}, $start"

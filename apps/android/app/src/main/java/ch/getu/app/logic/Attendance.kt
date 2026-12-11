@@ -3,7 +3,6 @@ package ch.getu.app.logic
 import ch.getu.api.models.AttendanceDayGroupsInner
 import ch.getu.api.models.AttendanceDayLogInner
 import ch.getu.api.models.AttendanceCalendarDaysInner
-import ch.getu.api.models.AttendanceKind
 import java.util.UUID
 
 // Port of apps/web/src/attendance.ts.
@@ -20,7 +19,7 @@ val TRAININGSTAG_MIN = listOf(240, 300)
 val WETTKAMPF_MIN = listOf(60, 75, 90, 120, 150, 180, 210, 240, 270, 300) // BASPO list
 
 /** The duration a kind may carry: kept when allowed; Trainingstag needs one (240 by default), Training and Lagertag have none. */
-fun durationFor(kind: AttendanceKind, current: Int?): Int? = when (kind) {
+fun durationFor(kind: String, current: Int?): Int? = when (kind) {
     AttendanceKind.Trainingstag -> if (current != null && current in TRAININGSTAG_MIN) current else 240
     AttendanceKind.Wettkampf -> if (current != null && current in WETTKAMPF_MIN) current else null
     else -> null
@@ -48,8 +47,6 @@ fun attendanceDiff(loaded: List<AttendanceDayGroupsInner>, present: Set<UUID>, e
         if (added.isEmpty() && removed.isEmpty() && !empty && !send) null
         else GroupDiff(g.group.id, added, removed, now.takeIf { send }, empty)
     }
-
-fun changeCount(d: List<GroupDiff>) = d.sumOf { it.added.size + it.removed.size + (if (it.empty) 1 else 0) + (if (it.leaders != null) 1 else 0) }
 
 fun presentIds(groups: List<AttendanceDayGroupsInner>): Set<UUID> = groups.flatMap { g -> g.members.filter { it.present }.map { it.id } }.toSet()
 
@@ -158,7 +155,7 @@ fun relTime(ms: Long): String {
 /** A log entry in plain language, built from the structured fields; `text` is shown only when they are missing. */
 fun logSentence(e: AttendanceDayLogInner): String {
     val kind = e.entryKind ?: return e.text
-    if (kind == AttendanceDayLogInner.EntryKind.drivers) {
+    if (kind == "drivers") {
         val d = e.drivers ?: return e.text
         return if (d.isEmpty()) "Fahrt: keine Fahrt erfasst" else "Fahrt: ${d.joinToString(", ")}"
     }
@@ -171,3 +168,6 @@ fun logSentence(e: AttendanceDayLogInner): String {
     e.leaders?.let { out += if (it.isEmpty()) "$who hat die Leitung von $group entfernt" else "$who hat die Leitung von $group auf ${it.joinToString(", ")} gesetzt" }
     return if (out.isEmpty()) e.text else out.joinToString("; ")
 }
+
+/** "Tu 1 · K1" */
+fun groupLabel(name: String, level: String) = if (level.isNotEmpty()) "$name · $level" else name

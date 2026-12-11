@@ -62,7 +62,7 @@ object Push {
     }
 
     suspend fun send(token: String) {
-        runCatching { GetuApp.api.call { GetuApp.api.attendance.registerMyDevice(RegisterMyDeviceRequest(token, RegisterMyDeviceRequest.Platform.android)) } }
+        runCatching { GetuApp.api.call { GetuApp.api.attendance.registerMyDevice(RegisterMyDeviceRequest(token, "android")) } }
             .onSuccess { GetuApp.prefs.edit().putString(TOKEN, token).apply() }
     }
 

@@ -7,7 +7,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class PersistentCookieJarTest {
-    private val url = "http://10.0.2.2:8080/api/v1/me".toHttpUrl()
+    private val url = "http://10.0.2.2:8080/api/v2/me".toHttpUrl()
     private val store = HashMap<String, String>()
     private fun jar() = PersistentCookieJar({ store.toMap() }, { store.clear(); store.putAll(it) })
     private fun session(maxAge: Long) = Cookie.Builder().name("getu_session").value("abc").hostOnlyDomain("10.0.2.2").path("/").httpOnly().expiresAt(System.currentTimeMillis() + maxAge).build()
