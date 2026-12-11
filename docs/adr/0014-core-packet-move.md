@@ -21,9 +21,11 @@ Status: accepted 2026-12-06 · Date: 2026-12-04 · Deciders: the maintainers (ap
     | Step | Ships in | Schema | Wire | Released Android builds |
     |---|---|---|---|---|
     | Move, pull requests 0 to 5 | staging after each merge; **one production server release after pull request 5**, not one per pull request; that release applies `031` to `037`: `036` (T20 revoke) and `037` (`training.packet` CHECK) are follow-ups, shipped with it, not part of the pull requests | `031` to `035`, plus `036` and `037` in the production release | v1 unchanged | see no change |
-    | v2 expand | the next server release | none | `/api/v2` beside v1; v2 clients send `X-Client: <platform>/<version>`; the server counts requests per day and path prefix (`/api/v1` included), per client where the header is sent | see no change |
+    | v2 expand | the next server release | none | `/api/v2` beside v1; v2 clients send `X-Client: <platform>/<version>`; a request without it is served as client `unknown`; requests are counted in `request_count_day` (migration `038`, below) | see no change |
     | v2 migrate | store releases of the v2 apps | none | none | update at their own pace; old builds keep v1 |
     | v1 contract | the server release after the maintainer's retirement decision | one migration: drop `person.section`; rename the `calendar_entry.kind` value `hall_closed` to `facility_closed`; drop the `training.packet` default and its CHECK; set the `facility.resources` default to `'{}'`; relax the `club.packets` CHECK | every `/api/v1` route answers 426 `client_outdated`; the v1 code lookup and the one-group-per-participant rule go | get 426 `client_outdated` |
+
+    **Request counting** (`038`, core, ships in the v2 expand release): `request_count_day(day date, prefix text, route text, client text, count bigint)`, primary key `(day, prefix, route, client)`, one upsert per request on both prefixes. `prefix` is `/api/v1` or `/api/v2`; `route` is the matched route pattern with method (`GET /plan`), never a concrete path with ids; `client` is `<platform>/<version>` or `unknown`. Every column has data class `meta`; no person, club, session or address is stored, so the table has no row-level security. Released Android builds send no header and count as `unknown` under `/api/v1`.
 
     While v1 and v2 run side by side the database keeps `hall_closed`, and v2 maps it to `facility_closed` at its edge; a participant has at most one group (API rule, because v1 shows one).
 
@@ -63,27 +65,12 @@ Status: accepted 2026-12-06 · Date: 2026-12-04 · Deciders: the maintainers (ap
 10. **Baseline (reconciles ADR 0001 decision 1).** The move is the chain `031` to `035`, not one script. The fresh baseline for new installations is cut once, after phase 4's encryption migrations, so it is cut once instead of twice.
 
 11. **Contract: v2 after the move, split per module from its first commit.** v1 must stay identical for the released apps anyway, so the move does not need v2; writing v2 after it means writing it once, against the final names. The native ports to v2 carry only the daily tasks (plan, calendar, attendance, element catalogue), so the native admin screens are dropped rather than ported. Phase 4 then changes v2 by expand and contract under the minimum client version (ADR 0002 decision 5), not by a v3.
-    - Sources: `api/v2/core.yaml`, `api/v2/js.yaml`, `api/v2/platform.yaml`, `api/v2/auth.yaml` and `packets/getu/openapi.yaml`, bundled by Redocly CLI into `api/v2/openapi.yaml`, which is committed so Gradle and Xcode read a file; CI fails when the bundle is stale. A `crypto` module joins in phase 4.
+    - Sources: `api/v2/core.yaml`, `api/v2/js.yaml`, `api/v2/platform.yaml`, `api/v2/auth.yaml` and `packets/getu/openapi.yaml`, joined by `pnpm api:bundle` (`redocly join … --without-x-tag-groups`) into `api/v2/openapi.yaml`, which is committed so Gradle and Xcode read a file; CI fails when the bundle is stale. The rules for every operation (`X-Client`, null, open value sets, packets) are in the `info` description of `core.yaml`; `X-Client` is not an operation parameter, so generated calls do not take it. A `crypto` module joins in phase 4.
     - `api/openapi.yaml` stays the frozen v1 contract until v1 is retired, then it is deleted. Each client moves its generator to the v2 bundle in its own port.
-    - The subset lint (CI, Redocly rules) applies to the v2 sources: no `oneOf`, `anyOf` or `not`; nullable only as `type: [x, 'null']` on properties that are not required; every enum marked `x-extensible-enum` and decoded with an unknown case. v1 is not linted for the subset; its known exceptions go with it.
+    - The subset lint (CI, Redocly rules) applies to the v2 sources: no `oneOf`, `anyOf` or `not`; nullable only as `type: [x, 'null']` on properties that are not required; no `enum`, value sets are plain strings with `x-extensible-enum`, and clients treat an unknown value as unknown. v1 is not linted for the subset; its known exceptions go with it.
     - One Fastify app serves `/api/v1` and `/api/v2` on the same schema; v2 handlers reuse the service code. v2 gets its own route map next to `FEATURE_OF` in `features.ts`, and `features.test.ts` compares each map with its contract. v1 gets fixes only, no new route or field.
 
-12. **v2 renames** (everything else keeps its v1 path and name; problem codes stay, ADR 0002 decision 7):
-
-    | v1 | v2 |
-    |---|---|
-    | `/gymnasts`, `/gymnasts/{id}`, schema `Gymnast` with `groupId` | `/participants`, `/participants/{id}`, schema `Participant` with `groupIds` |
-    | `/disciplines`, schema `Discipline` | removed; codes and names come from the packet manifest (ADR 0013) |
-    | `/halls`, `/halls/{id}`, `hallId`, `HallRef`, `HallResources` (six fixed keys) | `/facilities`, `/facilities/{id}`, `facilityId`, `FacilityRef`, `resources` as a map of code to count |
-    | `/elements*`, `/element-imports`, `/element-hints/{id}`, `/element-abbreviations`, `/element-lists*` | the same under `/packets/getu/` |
-    | `Group.rotation`, `Group.perSession` | `GET` and `PUT /packets/getu/groups/{id}` with `{ rotation, perSession }` |
-    | `GroupSession.disciplines`, `Clash.discipline`, the `disciplines` key of `PATCH /group-sessions/{id}` | `resources`, `resource` |
-    | enums `DisciplineCode`, `Apparatus` | plain strings |
-    | codes `Ba`, `Re`, `Bo`, `Sp` | `BA`, `RE`, `BO`, `SP` (as stored) |
-    | `Role` value `gymnast` | `participant` |
-    | `Me.section`, `Person.section`, `Section` | removed |
-    | `Person.gymnastGroupId` | `groupIds` |
-    | `CalendarKind` value `hall_closed` | `facility_closed` |
+12. **v2 renames.** Participants instead of gymnasts, facilities instead of halls, the GeTu element catalogue and group plan settings under `/packets/getu/`, `/disciplines` removed (codes and names come from the packet manifest, ADR 0013), upper-case resource codes as plain strings, role `participant`, `section` removed, `hall_closed` becomes `facility_closed`. Everything else keeps its v1 path and name; problem codes stay (ADR 0002 decision 7). The full list is the difference table in `docs/api.md`.
 
 ## Pull requests for the move (step 2)
 

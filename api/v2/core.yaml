@@ -1,0 +1,2624 @@
+openapi: 3.1.0
+info:
+  title: GeTu API
+  version: 2.0.0
+  description: |
+    GeTu demonstrator, training schedule. Dates are plain YYYY-MM-DD and times HH:MM, both in Europe/Zurich.
+
+    Roles: `coach` < `head_coach` < `club_admin` (administers the club); a higher role includes the lower ones. `js_coach` is an additional role next to them (coach + J+S-Coach, admin + J+S-Coach), set only by a club_admin; it alone, not head_coach or club_admin, reads and writes J+S numbers, runs the NDS import and the J+S export and changes the season (`PUT /settings/season`, also club_admin). `Me.platformAdmin` is an account flag, independent of the club roles: it gates the platform routes (`/backups*`, `GET /admin/status`, `GET /platform/clubs`, `POST /platform/clubs`) and the platform keys of `PATCH /settings`. `/backups*` and `/admin/status` also need a chosen club (409 `club_required`).
+
+    Clubs: an account (one e-mail) can be a member of several clubs. After login the person picks a club (`GET /me/clubs`, `PUT /me/club`); the choice is stored in the session. Every club route answers 409 `club_required` until a club is chosen, and then only ever sees data of that club. Public endpoints (`/auth/*`, `/public/*`, invite pages) never return club data.
+
+    Version 2 (ADR 0014 decision 11). Its sources are split per module (`api/v2/core.yaml`, `auth.yaml`, `js.yaml`, `platform.yaml`, `packets/getu/openapi.yaml`) and joined into `api/v2/openapi.yaml` by `pnpm api:bundle`; edit the sources, never the bundle. The rules below hold for every operation and keep the contract inside what openapi-generator (Kotlin), swift-openapi-generator and openapi-typescript all generate.
+
+    **Client header.** Every request carries `X-Client: <platform>/<version>`: platform `web`, `android` or `ios`, version the build's dotted version (`0.1.212`). Clients set it once in their HTTP layer; it is not an operation parameter, so generated calls do not take it. A request without the header is served and counted as client `unknown`. The server counts requests per day, prefix (`/api/v1`, `/api/v2`), matched route with method (`GET /plan`, never a path with ids) and client (`<platform>/<version>` or `unknown`) in `request_count_day`; nothing else about the request or the person is kept. When the version is below the platform minimum (`minAndroidVersion`, `minIosVersion` in `/platform/settings`), every operation answers 426 `client_outdated` and the app shows its update notice.
+
+    **Null.** A property that can be null is never listed in `required`. Responses always write it, as `null` when empty. In POST and PUT bodies an absent property means null. In PATCH bodies an absent property means unchanged and an explicit `null` clears it, unless the operation says it always replaces the property. Generated Kotlin and Swift clients leave a nil property out of the body; this rule makes that correct.
+
+    **Open value sets.** No schema uses `enum`: a closed set is `type: string` with its known values in `x-extensible-enum`, because the generated Swift and Kotlin types fail the whole response on a value they do not know. Clients treat an unknown value as unknown (hide it, or show it plainly). The server still answers 400 `validation` for a value it does not accept.
+
+    **Packets.** Routes of a sport packet live under `/packets/<id>/` and answer 403 `feature_off` when the club does not have that packet. Resource type codes (`BA`, `RE`, `BO`, `SSB`, `SR`, `SP` for GeTu) and their names come from the packet manifest (`packets/getu/manifest.json`), which each client bundles. Codes are upper case only, in requests, responses and import files; any other spelling (v1's `Ba`, `Re`, `Bo`, `Sp`) gets 400 `validation`.
+servers:
+  - url: /api/v2
+security:
+  - cookieAuth: []
+tags: [{ name: people }, { name: participants }, { name: attendance }, { name: pay }, { name: schedule }, { name: board }, { name: planning }, { name: rules }, { name: absences }, { name: system }, { name: feedback }, { name: clubs }]
+paths:
+  /club/logo:
+    get:
+      operationId: getClubLogo
+      tags: [clubs]
+      summary: Logo of the current club
+      description: Any logged-in user with a chosen club (409 `club_required` otherwise). 404 when the club has no logo (`Club.hasLogo` is false).
+      responses:
+        '200':
+          description: The logo file.
+          content:
+            image/png: { schema: { type: string, format: binary } }
+            image/svg+xml: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    put:
+      operationId: putClubLogo
+      tags: [clubs]
+      summary: Set the logo of the current club
+      description: Role club_admin. Raw image body, `image/png` or `image/svg+xml`, at most 1 MiB (413 `validation` above that). Replaces an existing logo.
+      requestBody:
+        required: true
+        content:
+          image/png: { schema: { type: string, format: binary } }
+          image/svg+xml: { schema: { type: string, format: binary } }
+      responses:
+        '204': { description: Logo stored. }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '413': { description: Body larger than 1 MiB (`validation`)., content: { application/problem+json: { schema: { $ref: '#/components/schemas/Problem' } } } }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    delete:
+      operationId: deleteClubLogo
+      tags: [clubs]
+      summary: Remove the logo of the current club
+      description: Role club_admin. Idempotent.
+      responses:
+        '204': { description: No logo left. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /settings:
+    get:
+      operationId: getSettings
+      tags: [system]
+      summary: All settings
+      description: Role club_admin. Every key, with its default when never changed.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Settings' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    patch:
+      operationId: updateSettings
+      tags: [system]
+      summary: Change settings
+      description: "Role club_admin. Any subset of keys, each validated (400 `validation`). Changing a platform key (`sessionDays`, `maxFailedLogins`, `lockMinutes`, `passwordMinLength`, `resetMinutes`, `passwordResetEnabled`, `usernameLoginUntil`, `backupEnabled`, `backupTime`, `backupKeepDays`, `privacyUrl`, `inviteDays`, `webmasterEmail`) needs `Me.platformAdmin` (403 `forbidden` otherwise; sending the current value is not a change). The only club key is `clubName` (the club's name). Written to the audit log."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SettingsPatch' }
+      responses:
+        '200':
+          description: The settings after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Settings' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /settings/season:
+    get:
+      operationId: getSeason
+      tags: [system]
+      summary: Season start of the club
+      description: Any club member. The season begins on `startDay` of `startMonth` and ends the day before one year later; default 1 August.
+      responses:
+        '200':
+          description: The season start.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Season' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    put:
+      operationId: setSeason
+      tags: [system]
+      summary: Change the season start
+      description: Role js_coach or club_admin. 400 `validation` for a day that does not exist in the month (29 February never does). Audit area `settings`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Season' }
+      responses:
+        '200':
+          description: The season start after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Season' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /system/mail:
+    get:
+      operationId: getMailStatus
+      tags: [system]
+      summary: Mail sending status
+      description: Role club_admin, or a platform admin (`Me.platformAdmin`) without a chosen club. `off` when `MAIL_ENABLED` is false, `error` while the newest send attempt failed.
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MailStatus' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /system/mail/test:
+    post:
+      operationId: sendTestMail
+      tags: [system]
+      summary: Send a test mail to me
+      description: Role club_admin, or a platform admin without a chosen club. Queues a test mail to the caller's verified e-mail (400 `validation` when there is none or mail is off).
+      responses:
+        '202': { description: Queued. }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /feedback:
+    post:
+      operationId: createFeedback
+      tags: [feedback]
+      summary: Send feedback
+      description: |
+        Any logged-in user. Stored first, then queued by mail to setting `webmasterEmail` (store only when it is empty), with `Reply-To` the sender's verified e-mail if any.
+        `page.path` must be a relative app path: it starts with `/`, not `//`, has no scheme and at most 500 characters, otherwise 400 `validation`.
+        At most 10 per person per hour (429 `rate_limited`).
+        Optional `screenshot`: JPEG or PNG as base64, at most 1 MiB decoded, the bytes must match `type` (400 `validation` otherwise). Stored with the feedback; the mail only says «mit Bildschirmfoto».
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, text, client]
+              properties:
+                kind: { $ref: '#/components/schemas/FeedbackKind' }
+                text: { type: string, minLength: 5, maxLength: 5000 }
+                page: { $ref: '#/components/schemas/FeedbackPage' }
+                client: { $ref: '#/components/schemas/FeedbackClient' }
+                screenshot: { $ref: '#/components/schemas/FeedbackScreenshot' }
+      responses:
+        '201':
+          description: Stored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Feedback' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '429': { $ref: '#/components/responses/TooMany' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    get:
+      operationId: listFeedback
+      tags: [feedback]
+      summary: List feedback
+      description: Role club_admin. Newest first, at most 200.
+      parameters:
+        - name: status
+          in: query
+          schema: { type: string, x-extensible-enum: [new, done] }
+      responses:
+        '200':
+          description: The feedback.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Feedback' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /feedback/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    patch:
+      operationId: updateFeedback
+      tags: [feedback]
+      summary: Mark feedback new or done
+      description: Role club_admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [status]
+              properties:
+                status: { type: string, x-extensible-enum: [new, done] }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Feedback' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /feedback/{id}/screenshot:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    get:
+      operationId: getFeedbackScreenshot
+      tags: [feedback]
+      summary: Screenshot of a feedback item
+      description: Role club_admin. 404 when the item has no screenshot (`Feedback.hasScreenshot` is false).
+      responses:
+        '200':
+          description: The image.
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /audit:
+    get:
+      operationId: listAudit
+      tags: [system]
+      summary: Change log
+      description: |
+        Role club_admin. Newest first, 50 per page. Pass `nextCursor` as `cursor` for the next page. `personId` is the person who acted;
+        `from` and `to` are Europe/Zurich dates, both inclusive. There is no way to change or delete entries.
+      parameters:
+        - { $ref: '#/components/parameters/AuditArea' }
+        - { $ref: '#/components/parameters/AuditPerson' }
+        - { $ref: '#/components/parameters/AuditFrom' }
+        - { $ref: '#/components/parameters/AuditTo' }
+        - name: cursor
+          in: query
+          schema: { type: string, pattern: '^\d+$' }
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/AuditEntry' }
+                  nextCursor: { type: [string, 'null'], description: Null on the last page. }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /audit.csv:
+    get:
+      operationId: exportAudit
+      tags: [system]
+      summary: Change log as CSV
+      description: Role club_admin. Same filters as `listAudit` (no cursor), all matching entries, columns Zeit, Person, Bereich, Aktion, Was.
+      parameters:
+        - { $ref: '#/components/parameters/AuditArea' }
+        - { $ref: '#/components/parameters/AuditPerson' }
+        - { $ref: '#/components/parameters/AuditFrom' }
+        - { $ref: '#/components/parameters/AuditTo' }
+      responses:
+        '200':
+          description: CSV file.
+          content:
+            text/csv:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /people:
+    get:
+      operationId: listPeople
+      tags: [people]
+      summary: List people
+      description: Role coach. Sorted by name. Admin callers also get `email`, `emailState`, `loginState`, `inviteExpiresAt` and `lastLoginAt` on every person.
+      responses:
+        '200':
+          description: All people.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Person' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    post:
+      operationId: createPerson
+      tags: [people]
+      summary: Create a person
+      description: Role club_admin. No login is created; use the invite endpoint for that. 409 `email_taken` (compared case-insensitively).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, roles]
+              properties:
+                name: { type: string, minLength: 1 }
+                roles: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Role' } }
+                email: { type: string, minLength: 3, maxLength: 200, description: Stored as a suggestion until the person confirms it. }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Person' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /people/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    patch:
+      operationId: updatePerson
+      tags: [people]
+      summary: Change a person or their login
+      description: |
+        Role club_admin. All fields optional. `email` is stored as a suggestion; changing a verified e-mail makes it a suggestion again and deletes that person's sessions.
+        `jsNumber` also needs the caller to hold the role `js_coach` (403 `forbidden` otherwise; `jsNumber` in responses is null for callers without it); `roles` may carry `js_coach` next to a coach role (400 `validation` without one); `coachFunction` is `leiter` or `hilfsleiter`.
+        409 codes: `email_taken`; `js_number_taken` (another person of the club has that J+S number); `last_admin` (the last unlocked club_admin would be
+        locked, demoted or left without the club_admin role); `cannot_lock_self` (the caller locks their own login).
+        Locking deletes the person's sessions; a locked login answers `invalid_credentials` like a wrong password.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1 }
+                email: { type: string, minLength: 3, maxLength: 200 }
+                roles: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Role' } }
+                loginLocked: { type: boolean }
+                jsNumber: { $ref: '#/components/schemas/NullableJsNumber' }
+                coachFunction: { $ref: '#/components/schemas/CoachFunction' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Person' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    delete:
+      operationId: deletePerson
+      tags: [people]
+      summary: Remove a person
+      description: |
+        Role club_admin. 409 `person_in_use` when the person holds any coach slot or is anyone's regular coach;
+        409 `last_admin` for the last unlocked club_admin.
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /people/{id}/invite:
+    delete:
+      operationId: revokeInvite
+      tags: [people]
+      summary: Revoke open links
+      description: Role club_admin. Revokes all the person's open one-time links (`invite`, `reset` and `verify_email`). Idempotent.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '204': { description: No open invite left. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    post:
+      operationId: createInvite
+      tags: [people]
+      summary: Create an invite link
+      description: |
+        Role club_admin. Needs an e-mail on the person (400 `validation` otherwise). Revokes only the person's open links of the same purpose. The URL is only returned here. Valid for `inviteDays` days.
+        On a person who has a password this is the reset (purpose `reset`): the password hash is cleared and all their sessions are deleted.
+        `send` (default true when mail is ready, false otherwise) queues the link by mail to the person's e-mail; `mailQueued` says whether that happened.
+        The link works either way, so it can be copied and handed over when mail is off or fails.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                send: { type: boolean }
+      responses:
+        '200':
+          description: The invite link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [url, expiresAt, mailQueued]
+                properties:
+                  url: { type: string }
+                  expiresAt: { type: string, format: date-time }
+                  mailQueued: { type: boolean }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /participants:
+    get:
+      operationId: listParticipants
+      tags: [participants]
+      summary: List participants
+      description: Role coach. Sorted by name. Archived ones are left out unless `archived=true`.
+      parameters:
+        - name: groupId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: archived
+          in: query
+          description: Defaults to false.
+          schema: { type: boolean }
+      responses:
+        '200':
+          description: Participants.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Participant' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    post:
+      operationId: createParticipant
+      tags: [participants]
+      summary: Add a participant
+      description: |
+        Role head_coach or club_admin. Either a new person (`name`, no login) or an existing person (`personId`) who gets the role `participant` and the groups. Audit `people` / `gymnast.create`.
+        400 `validation`: both or neither of `name` and `personId`; an unknown or archived group; more than one group while API version 1 is served (ADR 0014 decision 3); the person is already a participant.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [groupIds]
+              properties:
+                name: { type: string, minLength: 1, description: A new person. Exactly one of `name` or `personId`. }
+                personId: { type: string, format: uuid, description: An existing person. Exactly one of `name` or `personId`. }
+                groupIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Participant' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /participants/{id}:
+    patch:
+      operationId: updateParticipant
+      tags: [participants]
+      summary: Rename, move or archive a participant
+      description: |
+        Role head_coach or club_admin. All fields optional. Audit `people` / `gymnast.move` (groups changed) and `gymnast.archive` (archived changed).
+        `groupIds` replaces the participant's groups; at most one group while API version 1 is served (400 `validation` otherwise). `groupIds: []` removes the role `participant` and is allowed only for a person who also has another role; for a pure participant it is 400 `validation`.
+        `jsNumber` needs the caller to hold the role `js_coach` (403 `forbidden` otherwise; responses carry null for callers without it). 404 when the person is not a participant. 409 `js_number_taken` when another person of the club has that J+S number.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1 }
+                groupIds: { type: array, items: { type: string, format: uuid } }
+                archived: { type: boolean }
+                jsNumber: { $ref: '#/components/schemas/NullableJsNumber' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Participant' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /attendance:
+    get:
+      operationId: getAttendance
+      tags: [attendance]
+      summary: Attendance of one day
+      description: |
+        Role coach. Groups: every non-archived group with a planned group session that date, else all non-archived groups.
+        Attendance is stored per session (ADR 0015). Version 1 shows, and `PUT` writes, per group the rows of its version 1 session that date (`startTime`, `endTime`): the earliest planned session of the group that has any attendance, recorded or Leitung row; else its earliest planned session. Rows of a cancelled session are not shown while the group has a planned session that date. When it has none, all of the group's rows of that date are shown (the rows of the day and those of cancelled sessions), and `PUT` adds to the rows of the day. A later session of the same group is not shown here. `/attendance/calendar`, `/me/tasks` and the attendance reminders count a group by the same session.
+        Order: `mine`, start time, training position, group position. `mine`: the caller holds a coach slot in the group's session that date; with no slot that day, the group they belong to as a participant.
+        Members: active participants of the group plus anyone with an attendance row there who was archived or moved since (`moved: true`). Each group carries its `leaders`: the saved Leitung, or (`leadersPrefilled`) the filled coach slots of the group's planned session while the group has none saved; `openSlots` counts its open slots then.
+      parameters:
+        - { name: date, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The day.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceDay' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /attendance/calendar:
+    get:
+      operationId: getAttendanceCalendar
+      tags: [attendance]
+      summary: Days with a training or recorded attendance
+      description: |
+        Role coach. One entry per date in `from`..`to` (inclusive, at most 62 days, else 400 `validation`) that has a planned, not cancelled group session of an unarchived group or a recorded group. `planned` counts those groups, `open` the planned groups with no attendance row yet (neither names nor «Kein Training / niemand da»), `recorded` all unarchived groups saved that date; a group's attendance row is that of its version 1 session (see `GET /attendance`, ADR 0015). Dates without either are left out. Ascending by date.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The days.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceCalendar' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /attendance/{date}:
+    parameters:
+      - name: date
+        in: path
+        required: true
+        schema: { type: string, format: date }
+    put:
+      operationId: saveAttendance
+      tags: [attendance]
+      summary: Record attendance (delta)
+      description: |
+        Role coach. Per group only `added` and `removed` person ids relative to what the client loaded; no-ops are ignored, so concurrent saves merge.
+        Adding someone moves them out of every other row of that date whose session overlaps the group's session in time (touching sessions do not overlap) and out of the rows of the day; a person present in sessions that do not overlap is present in each of those groups. Rows of cancelled sessions take no part in this rule. A group's rows here are those of its version 1 session, as in `GET /attendance`. A group with an effective change gets recordedBy/At and one log row. A group left with nobody present and not marked `empty` is not recorded afterwards (recordedBy/At null, counted in the calendar's `open`, listed as a gap); its log row stays, and its saved Leitung is unaffected.
+        `kind`, `durationMin` and `drivers` are last write wins. A group's `leaders`, when present, replace that group's saved list (sending the prefilled list saves it; the person's function in the active J+S course covering the session, else their own current function, is copied onto the row); omitted = unchanged. Leaders need role coach, head_coach or club_admin; a person may lead several groups. One transaction; returns the fresh day.
+        `durationMin`: Training and Lagertag `null`; Trainingstag 240 or 300 (required); Wettkampf `null` or 60, 75, 90, 120, 150, 180, 210, 240, 270, 300. `drivers` (Fahrt, once per person and day): only on a Wettkampf day (an empty list otherwise, which also clears earlier drivers) and only people who lead a group that day after this save.
+        The log gets a line for a changed leader list («Marco · Tu 1: Leitung Marco, Lea») and for changed drivers («Marco · Fahrt: Marco»).
+        400 `validation`: date after today (Europe/Zurich), unknown group, unknown person or not an active participant, leader without a coaching role, `durationMin` not allowed for the kind, driver on a non-Wettkampf day or not a leader.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, drivers, groups]
+              properties:
+                kind: { $ref: '#/components/schemas/AttendanceKind' }
+                durationMin: { $ref: '#/components/schemas/NullableInt' }
+                drivers: { type: array, items: { type: string, format: uuid } }
+                groups:
+                  type: array
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [groupId, added, removed]
+                    properties:
+                      groupId: { type: string, format: uuid }
+                      added: { type: array, items: { type: string, format: uuid } }
+                      removed: { type: array, items: { type: string, format: uuid } }
+                      leaders: { type: array, items: { type: string, format: uuid }, description: 'Replaces the group saved leaders; omitted = unchanged.' }
+                      empty: { type: boolean, description: 'true records the group as «Kein Training / niemand da»: nobody may be present afterwards (else 400 `validation`). Saving names without it undoes an earlier empty.' }
+      responses:
+        '200':
+          description: The day as saved.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceDay' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /pay/rates:
+    get:
+      operationId: getPayRates
+      tags: [pay]
+      summary: Pay rates of the club
+      description: Role club_admin (403 for everybody else, head coaches included). One set for the whole club, CHF with two decimals, default 0.
+      responses:
+        '200':
+          description: The rates.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayRates' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    put:
+      operationId: setPayRates
+      tags: [pay]
+      summary: Change the pay rates
+      description: Role club_admin. All three values, each at least 0 with at most two decimals (400 `validation` otherwise). A change applies to every period, past ones included (one set, no history). Audit area `pay`, action `pay.rates`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PayRates' }
+      responses:
+        '200':
+          description: The rates after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayRates' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /pay:
+    get:
+      operationId: getPay
+      tags: [pay]
+      summary: Pay of everybody for a period
+      description: |
+        Role club_admin. `from` to `to` (inclusive, `from` not after `to`, at most 400 days apart, else 400 `validation`; `to` may lie in the future, nothing is saved there). One row per person with at least one Einsatz, sorted by name; `sum` adds the rows. Einsätze and Fahrten are counted as in `GET /pay/{personId}`; total = counts times the current rates.
+      parameters:
+        - { $ref: '#/components/parameters/ExportFrom' }
+        - { $ref: '#/components/parameters/ExportTo' }
+      responses:
+        '200':
+          description: The table.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayOverview' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /pay.csv:
+    get:
+      operationId: exportPay
+      tags: [pay]
+      summary: Pay of a period as a CSV
+      description: |
+        Role club_admin, same range rules as `GET /pay`. UTF-8 with BOM, `;`, CRLF after every line including the last, a field is quoted (`"`, doubled inside) only when it contains `;`, `"` or a line break. Amounts are plain numbers with a point and two decimals (`3000.00`, no apostrophe) so Excel reads them as numbers.
+        First line `Abrechnung <from> bis <to>` (dates `YYYY-MM-DD`), an empty line, header `Name;Einsätze Leiter/in;Ansatz Leiter/in;Einsätze Hilfsleiter/in;Ansatz Hilfsleiter/in;Fahrten;Ansatz Fahrt;Total CHF`, one line per person sorted by name, a last line `Total` with the sums. Then an empty line and the Einsätze: header `Name;Datum;Tätigkeit;Gruppen;Zeit;Dauer;Als;Fahrt` and one line per Einsatz (person by name, then date, then time); Zeit `HH:MM` or empty, Dauer minutes or empty, Als `Leiter/in` or `Hilfsleiter/in`, Fahrt `ja` or empty.
+        Sent as an attachment named `abrechnung-<from>-<to>.csv`.
+      parameters:
+        - { $ref: '#/components/parameters/ExportFrom' }
+        - { $ref: '#/components/parameters/ExportTo' }
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Disposition: { schema: { type: string }, description: 'attachment; filename="abrechnung-<from>-<to>.csv"' }
+          content:
+            text/csv: { schema: { type: string } }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /pay/{personId}:
+    get:
+      operationId: getPayPerson
+      tags: [pay]
+      summary: The Einsätze of one person for a period
+      description: |
+        Role club_admin, same range rules as `GET /pay`. The Einsätze behind the person's row, oldest first, with the counts, the current rates and the total (`counts` times `rates`). 404 for a person that is not in the club.
+        An **Einsatz** is one per person and date and distinct start time of the planned group session at which the person is a saved leader of at least one group (two groups at the same time count once, 17:15 and 18:00 on one evening count twice; a group without a planned session counts once per date with `time` null). On a day of another Tätigkeit than Training one Einsatz per person and date. A group saved as «Kein Training / niemand da» gives no Einsatz. `function` is the one stored when the Leitung was saved (`leiter` wins when a person leads one group of an Einsatz as Leiter/in and another as Hilfsleiter/in). `drove`: the person has a Fahrt on that Wettkampf day; the Fahrten are the Einsätze with `drove`.
+      parameters:
+        - { $ref: '#/components/parameters/PersonId' }
+        - { $ref: '#/components/parameters/ExportFrom' }
+        - { $ref: '#/components/parameters/ExportTo' }
+      responses:
+        '200':
+          description: The Einsätze.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayPerson' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /me/einsaetze:
+    get:
+      operationId: getMyEinsaetze
+      tags: [pay]
+      summary: Own Einsätze for a period
+      description: Role coach. The caller's own Einsätze and counts, counted as in `GET /pay/{personId}`; same range rules as `GET /pay`. Never contains rates or any amount of money.
+      parameters:
+        - { $ref: '#/components/parameters/ExportFrom' }
+        - { $ref: '#/components/parameters/ExportTo' }
+      responses:
+        '200':
+          description: The Einsätze.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyEinsaetze' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /groups:
+    get:
+      operationId: listGroups
+      tags: [schedule]
+      summary: List groups
+      description: Role coach. Plain list (no regular coaches), sorted by training position, then group position.
+      responses:
+        '200':
+          description: All groups.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/GroupBase' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /plan:
+    get:
+      operationId: getPlan
+      tags: [schedule]
+      summary: Trainingsplan by day
+      description: >-
+        Any logged-in person (today only coaches have logins). Returns only days that have a session, a calendar entry or an absence. Sessions are sorted by start time, then training position; groups by position; slots with a person first.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - name: to
+          in: query
+          required: true
+          description: Inclusive. At most 62 days after `from`, otherwise `validation`.
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Days in the range.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Day' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /plan/preview:
+    post:
+      operationId: previewPlan
+      tags: [planning]
+      summary: Preview the schedule generation
+      description: >-
+        Role head_coach or club_admin. Writes nothing. Computes what generating would do for `from`..`to`. `from` must not be before today (Europe/Zurich) and `to` at most 366 days after `from`, otherwise `validation`. See `mode`: `fill` creates only what is missing; `rebuild` also brings existing future rows in line with the rules (rows with `edited` are kept, claimed or assigned slots are kept, orphaned generated sessions are removed or reported as conflicts).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlanRange' }
+      responses:
+        '200':
+          description: The computed difference.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanPreview' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /plan/generate:
+    post:
+      operationId: generatePlan
+      tags: [planning]
+      summary: Generate the schedule
+      description: >-
+        Role head_coach or club_admin. Same body as the preview plus its `token`. The difference is recomputed inside one transaction; when its hash differs from `token` nothing changes and the answer is 409 `preview_stale`. When the resulting plan has resource clashes and `allowClashes` is not true, nothing changes and the answer is 409 `discipline_clash`. A backup (trigger `before_generate`) is taken right before the change is applied; when it fails the answer is 500 and nothing changes.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: '#/components/schemas/PlanRange' }
+                - type: object
+                  required: [token]
+                  properties:
+                    token: { type: string }
+                    allowClashes: { type: boolean, default: false }
+      responses:
+        '200':
+          description: What was applied.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlanSummary' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /sessions:
+    post:
+      operationId: createSession
+      tags: [schedule]
+      summary: Create a one-off session
+      description: >-
+        Role head_coach or club_admin. Creates the session without a training time (the generator never removes it), with a group session and open coach slots for every non-archived group of the training. Sets `edited`. Succeeds even with resource clashes and returns them. A session already at the same training, date and start time gives `validation`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [trainingId, date, startTime, endTime, facilityId]
+              properties:
+                trainingId: { type: string, format: uuid }
+                date: { type: string, format: date }
+                startTime: { $ref: '#/components/schemas/Time' }
+                endTime: { $ref: '#/components/schemas/Time' }
+                facilityId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The new session.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Session' }
+                  - { $ref: '#/components/schemas/WithClashes' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /sessions/{id}:
+    patch:
+      operationId: patchSession
+      tags: [schedule]
+      summary: Change a session
+      description: Role head_coach or club_admin. All fields optional. Sets `edited`.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                startTime: { $ref: '#/components/schemas/Time' }
+                endTime: { $ref: '#/components/schemas/Time' }
+                facilityId: { type: string, format: uuid }
+                status: { $ref: '#/components/schemas/TrainingStatus' }
+      responses:
+        '200':
+          description: The updated session.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/Session' }
+                  - { $ref: '#/components/schemas/WithClashes' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /group-sessions/{id}:
+    patch:
+      operationId: patchGroupSession
+      tags: [schedule]
+      summary: Change a group session
+      description: Role head_coach or club_admin. All fields optional. Sets `edited`.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                resources:
+                  type: array
+                  uniqueItems: true
+                  items: { $ref: '#/components/schemas/ResourceCode' }
+                status: { $ref: '#/components/schemas/TrainingStatus' }
+      responses:
+        '200':
+          description: The updated group session.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - { $ref: '#/components/schemas/GroupSession' }
+                  - { $ref: '#/components/schemas/WithClashes' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /group-sessions/{id}/slots:
+    post:
+      operationId: addSlot
+      tags: [schedule]
+      summary: Add an open coach slot
+      description: Role head_coach or club_admin. Sets `edited` on the group session.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '201':
+          description: The group session with one more open slot.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GroupSession' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /coach-slots:
+    get:
+      operationId: listBoard
+      tags: [board]
+      summary: Leiterplanung, the board of open slots
+      description: >-
+        Role coach. Sorted by date, start time, group. Cancelled sessions and group sessions are excluded. `state=open`: open slots. `state=mine`: slots the caller holds (regular, claimed or assigned), same range and shape; `myConflict` is always null.
+      parameters:
+        - name: state
+          in: query
+          required: true
+          schema: { type: string, x-extensible-enum: [open, mine] }
+        - name: from
+          in: query
+          description: Defaults to today.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Defaults to `from` + 61 days.
+          schema: { type: string, format: date }
+      responses:
+        '200':
+          description: Open slots with their session and group session.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/BoardEntry' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /coach-slots/{id}:
+    delete:
+      operationId: deleteSlot
+      tags: [schedule]
+      summary: Delete an open slot
+      description: Role head_coach or club_admin. Only an open slot; a filled slot gives 409 `slot_taken`. Sets `edited` on the group session.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /facilities:
+    get:
+      operationId: listFacilities
+      tags: [rules]
+      summary: Facilities and their resources
+      description: Any logged-in person. Archived facilities included.
+      responses:
+        '200':
+          description: All facilities, by name.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Facility' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    post:
+      operationId: createFacility
+      tags: [rules]
+      summary: Create a facility
+      description: Role head_coach or club_admin. `resources` defaults to one of every resource. A duplicate name gives `validation`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1 }
+                resources: { $ref: '#/components/schemas/FacilityResources' }
+      responses:
+        '201':
+          description: The new facility.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Facility' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /facilities/{id}:
+    patch:
+      operationId: patchFacility
+      tags: [rules]
+      summary: Change a facility
+      description: Role head_coach or club_admin. All fields optional. Facilities are archived, never deleted.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1 }
+                resources: { $ref: '#/components/schemas/FacilityResources' }
+                archived: { type: boolean }
+      responses:
+        '200':
+          description: The updated facility.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Facility' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /trainings:
+    get:
+      operationId: listTrainings
+      tags: [rules]
+      summary: The full rule set
+      description: Role head_coach or club_admin. Trainings by position with their times and groups (incl. regular coaches), archived ones included.
+      responses:
+        '200':
+          description: All trainings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Training' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    post:
+      operationId: createTraining
+      tags: [rules]
+      summary: Create a training
+      description: Role head_coach or club_admin. `pos` defaults to the end of the list, `color` to `petrol`. A duplicate name gives `validation`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name]
+              properties:
+                name: { type: string, minLength: 1 }
+                pos: { type: integer }
+                color: { $ref: '#/components/schemas/TrainingColor' }
+      responses:
+        '201':
+          description: The new training.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Training' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /trainings/{id}:
+    patch:
+      operationId: patchTraining
+      tags: [rules]
+      summary: Change a training
+      description: Role head_coach or club_admin. All fields optional. Trainings are archived, never deleted.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1 }
+                pos: { type: integer }
+                archived: { type: boolean }
+                color: { $ref: '#/components/schemas/TrainingColor' }
+      responses:
+        '200':
+          description: The updated training.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Training' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /trainings/{id}/times:
+    post:
+      operationId: createTrainingTime
+      tags: [rules]
+      summary: Add a training time
+      description: Role head_coach or club_admin. A time applies to every date in a generated range; to end it, delete it. An unknown `facilityId` gives `validation`.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [weekday, startTime, endTime, facilityId]
+              properties:
+                weekday: { type: integer, minimum: 1, maximum: 7 }
+                startTime: { $ref: '#/components/schemas/Time' }
+                endTime: { $ref: '#/components/schemas/Time' }
+                facilityId: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The new training time.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingTime' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /trainings/{id}/groups:
+    post:
+      operationId: createGroup
+      tags: [rules]
+      summary: Add a group to a training
+      description: Role head_coach or club_admin. `perSession` must not exceed the length of `rotation`.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, level, coachesNeeded]
+              properties:
+                name: { type: string, minLength: 1 }
+                level: { type: string }
+                coachesNeeded: { type: integer, minimum: 0 }
+                pos: { type: integer }
+      responses:
+        '201':
+          description: The new group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /training-times/{id}:
+    patch:
+      operationId: patchTrainingTime
+      tags: [rules]
+      summary: Change a training time
+      description: Role head_coach or club_admin. All fields optional.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                weekday: { type: integer, minimum: 1, maximum: 7 }
+                startTime: { $ref: '#/components/schemas/Time' }
+                endTime: { $ref: '#/components/schemas/Time' }
+                facilityId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The updated training time.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/TrainingTime' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    delete:
+      operationId: deleteTrainingTime
+      tags: [rules]
+      summary: Delete a training time
+      description: Role head_coach or club_admin. Existing sessions stay; their training time becomes null. Regular coaches of that time are removed.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /groups/{id}:
+    patch:
+      operationId: patchGroup
+      tags: [rules]
+      summary: Change a group
+      description: Role head_coach or club_admin. All fields optional. Groups are archived, never deleted. Moving to another training removes the regular coaches (their times belong to the old training).
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1 }
+                level: { type: string }
+                coachesNeeded: { type: integer, minimum: 0 }
+                pos: { type: integer }
+                archived: { type: boolean }
+                trainingId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The updated group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /groups/{id}/regular-coaches:
+    put:
+      operationId: setRegularCoaches
+      tags: [rules]
+      summary: Replace the regular coaches of a group
+      description: >-
+        Role head_coach or club_admin. Replaces the whole list. Every `timeId` must belong to the group's training and every person must have the role `coach`, otherwise `validation`.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                type: object
+                additionalProperties: false
+                required: [timeId, personId]
+                properties:
+                  timeId: { type: string, format: uuid }
+                  personId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The updated group.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /calendar:
+    get:
+      operationId: listCalendar
+      tags: [rules]
+      summary: Calendar entries
+      description: Role head_coach or club_admin. Entries that overlap `from`..`to`, sorted by start date.
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The entries.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CalendarEntry' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    post:
+      operationId: createCalendarEntry
+      tags: [rules]
+      summary: Create a calendar entry
+      description: Role head_coach or club_admin. `to` must not be before `from`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [from, to, label]
+              properties:
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+                label: { type: string, minLength: 1 }
+                noTraining: { type: boolean }
+                trainingId: { type: [string, 'null'], format: uuid }
+                facilityId: { type: [string, 'null'], format: uuid, description: At most one of trainingId and facilityId may be set (400 otherwise). }
+                kind: { $ref: '#/components/schemas/CalendarKind' }
+      responses:
+        '201':
+          description: The new entry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarEntry' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /calendar/affected:
+    get:
+      operationId: listAffectedSessions
+      tags: [rules]
+      summary: Planned sessions a no-training entry covers
+      description: Role head_coach or club_admin. Planned, non-edited sessions from today on that lie inside a `noTraining` calendar entry (by training, facility, or unscoped). Sorted by date, then start time.
+      responses:
+        '200':
+          description: The sessions.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [date, training, entry]
+                  properties:
+                    date: { type: string, format: date }
+                    training:
+                      type: object
+                      required: [id, name]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                    entry:
+                      type: object
+                      required: [id, label]
+                      properties:
+                        id: { type: string, format: uuid }
+                        label: { type: string }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /calendar/{id}:
+    patch:
+      operationId: patchCalendarEntry
+      tags: [rules]
+      summary: Change a calendar entry
+      description: "Role head_coach or club_admin. `trainingId` and `facilityId` are always replaced: absent or null clears the scope. At most one of them may be set (400 otherwise). The other fields are optional."
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+                label: { type: string, minLength: 1 }
+                noTraining: { type: boolean }
+                trainingId: { $ref: '#/components/schemas/NullableUuid' }
+                facilityId: { $ref: '#/components/schemas/NullableUuid' }
+                kind: { $ref: '#/components/schemas/CalendarKind' }
+      responses:
+        '200':
+          description: The updated entry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarEntry' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    delete:
+      operationId: deleteCalendarEntry
+      tags: [rules]
+      summary: Delete a calendar entry
+      description: Role head_coach or club_admin.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /coach-slots/{id}/claim:
+    post:
+      operationId: claimSlot
+      tags: [board]
+      summary: Claim an open slot
+      description: >-
+        Role coach. 409 codes: `slot_taken` (already filled), `already_coaching` (holds a slot in a group session whose session overlaps in time on that date), `training_cancelled` (session or group session cancelled).
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200':
+          description: The claimed slot.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CoachSlot' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /coach-slots/{id}/release:
+    post:
+      operationId: releaseSlot
+      tags: [board]
+      summary: Release a slot
+      description: >-
+        Role coach (own slot, up to 48 hours before the session starts, else 409 `too_late`) or head_coach or club_admin (any slot, any time). Another coach's slot gives 403 `forbidden`. Releasing a regular slot (origin `regular`) sets `edited` on the group session, so a rebuild of the plan does not fill it with the regular coach again.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200':
+          description: The slot, now open.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CoachSlot' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /coach-slots/{id}/assignee:
+    put:
+      operationId: assignSlot
+      tags: [schedule]
+      summary: Assign or unassign a slot
+      description: >-
+        Role head_coach or club_admin. Sets `edited` on the group session. `personId` null makes the slot open. 409 `already_coaching` when the person holds a slot in an overlapping session on that date.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                personId: { $ref: '#/components/schemas/NullableUuid' }
+      responses:
+        '200':
+          description: The updated slot.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CoachSlot' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /coach-slots/{id}/until:
+    put:
+      operationId: setSlotUntil
+      tags: [schedule]
+      summary: Set or clear the time a leader leaves
+      description: |
+        Role coach. The leader of a filled slot may leave before the session ends: `until` (HH:MM) is the end of their Leitung, strictly after the session start and strictly before its end (else 400 `validation`); null clears it. Allowed for head_coach or club_admin and for the person holding the slot (anyone else 403 `forbidden`); 409 `slot_open` on an open slot. Sets `edited` on the group session. The value is cleared whenever the slot changes hands (release, claim, assignee, absence `A`), so «Ersatz suchen» is the existing release. Clients flag «Leitung nur bis 19:15» when `until` is before the session `endTime`.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                until: { type: [string, 'null'], pattern: '^\d{2}:\d{2}$' }
+      responses:
+        '200':
+          description: The updated slot.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CoachSlot' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /head-coaches:
+    get:
+      operationId: listHeadCoaches
+      tags: [people]
+      summary: Head coaches with contact
+      description: Role coach. The club's people with role head_coach, by name, with the e-mail of their login (null without one), so a coach can reach the Hauptleitung when releasing a slot is no longer possible. This is the only endpoint that shows e-mail addresses to non-admins; it never lists anyone else. A participant-only person has no login and gets 403 `forbidden`.
+      responses:
+        '200':
+          description: The head coaches.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, name]
+                  properties:
+                    id: { type: string, format: uuid }
+                    name: { type: string }
+                    email: { type: [string, 'null'] }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /me/tasks:
+    get:
+      operationId: getMyTasks
+      tags: [attendance]
+      summary: Open tasks of the caller
+      description: |
+        Role head_coach. Today the only kind is an attendance gap: a planned, not cancelled group session of an unarchived group in the last 14 days (Europe/Zurich; today counts once the session has ended) for which no attendance row exists for that date and group, neither names nor «Kein Training / niemand da»; one entry per date and group, judged by the group's version 1 session (see `GET /attendance`, ADR 0015). Newest date first, then training and group position. `count` is the length of `attendance`.
+      responses:
+        '200':
+          description: The open tasks.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Tasks' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /me/preferences:
+    get:
+      operationId: getMyPreferences
+      tags: [attendance]
+      summary: Own notification settings
+      description: Role coach. Shared by web and Android; only the Android app receives the push notifications. Never saved means attendance reminder off, hour 20, every day, and the open-slots notice on at hour 7. `notifyAttendance` only has an effect for head_coach and club_admin.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Preferences' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    put:
+      operationId: setMyPreferences
+      tags: [attendance]
+      summary: Save own notification settings
+      description: Role coach. Replaces the settings. Apps from before the open-slots notice send only the first three fields; the server then keeps the saved open-slots values (on at 07:00 when never saved).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Preferences' }
+      responses:
+        '200':
+          description: The saved settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Preferences' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /me/devices:
+    post:
+      operationId: registerMyDevice
+      tags: [attendance]
+      summary: Register a push token
+      description: Role coach. Idempotent per token; a token held by another person of the club moves to the caller. The server sends the reminders to these tokens, through FCM for `android` and APNs for `ios` (the token is the hex APNs device token), and deletes tokens the provider reports as unregistered.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, platform]
+              properties:
+                token: { type: string, minLength: 1, maxLength: 4096 }
+                platform: { type: string, x-extensible-enum: [android, ios] }
+      responses:
+        '204': { description: Registered. }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /me/devices/{token}:
+    parameters:
+      - { name: token, in: path, required: true, schema: { type: string } }
+    delete:
+      operationId: removeMyDevice
+      tags: [attendance]
+      summary: Remove a push token (logout)
+      description: Role coach. Removes the caller's own token; an unknown token is ignored.
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /me/absences:
+    get:
+      operationId: listMyAbsences
+      tags: [absences]
+      summary: My absences
+      description: 'Role coach. Only dates with an answer are listed; a date missing from the list is «keine Angabe» (null), not «Anwesend». `from`..`to` is inclusive, at most 366 days (else 400 `validation`); load further dates by asking for the next range. `includePresent=true` also lists the explicit answers `P`; without it only `A` and `E` (the old behaviour).'
+      parameters:
+        - { name: from, in: query, required: true, schema: { type: string, format: date } }
+        - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: includePresent, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: Own answers in the range.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Absence' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    put:
+      operationId: setMyAbsences
+      tags: [absences]
+      summary: Set my absence for a date range
+      description: Role coach. Sets `kind` for every date from `from` to `to` (inclusive, at most 366 days, `to` not before `from`, else 400 `validation`), replacing earlier answers on those dates. Kind `A` releases all own slots in the range (no 48 hour limit).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [from, to, kind]
+              properties:
+                from: { type: string, format: date }
+                to: { type: string, format: date }
+                kind: { $ref: '#/components/schemas/AbsenceKind' }
+      responses:
+        '200':
+          description: How many dates were set and how many slots released.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [days, releasedSlots]
+                properties:
+                  days: { type: integer, minimum: 1 }
+                  releasedSlots: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /me/absences/{date}:
+    parameters:
+      - name: date
+        in: path
+        required: true
+        schema: { type: string, format: date }
+    put:
+      operationId: setMyAbsence
+      tags: [absences]
+      summary: Set my absence for a date
+      description: Role coach. Kind `A` releases all own slots on that date (no 48 hour limit). Kind `P` records «Anwesend» explicitly; `DELETE` returns the date to «keine Angabe».
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind]
+              properties:
+                kind: { $ref: '#/components/schemas/AbsenceKind' }
+      responses:
+        '200':
+          description: The absence and how many slots were released.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/Absence'
+                  - type: object
+                    required: [releasedSlots]
+                    properties:
+                      releasedSlots: { type: integer, minimum: 0 }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    delete:
+      operationId: clearMyAbsence
+      tags: [absences]
+      summary: Clear my absence for a date
+      description: Role coach.
+      responses:
+        '204': { description: Cleared. }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+components:
+  securitySchemes:
+    cookieAuth:
+      type: apiKey
+      in: cookie
+      name: getu_session
+    bearerAuth:
+      type: http
+      scheme: bearer
+  parameters:
+    ExportFormat: { name: format, in: query, required: true, schema: { type: string, x-extensible-enum: [nds, sheet] } }
+    ExportFrom: { name: from, in: query, required: true, schema: { type: string, format: date } }
+    ExportTo: { name: to, in: query, required: true, schema: { type: string, format: date } }
+    ExportGroup: { name: group, in: query, description: 'Only this group''s sessions.', schema: { type: string, format: uuid } }
+    PersonId:
+      name: personId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    AuditArea:
+      name: area
+      in: query
+      schema: { type: string, x-extensible-enum: [plan, calendar, people, system, auth, mail, elements, settings] }
+    AuditPerson:
+      name: personId
+      in: query
+      schema: { type: string, format: uuid }
+    AuditFrom:
+      name: from
+      in: query
+      schema: { type: string, format: date }
+    AuditTo:
+      name: to
+      in: query
+      schema: { type: string, format: date }
+    PlatformAuditClub:
+      name: clubId
+      in: query
+      schema: { type: string, format: uuid }
+    PlatformAuditArea:
+      name: area
+      in: query
+      schema: { type: string, x-extensible-enum: [clubs, members, features, admins, system, backup] }
+  responses:
+    TooMany:
+      description: Too many attempts (`login_locked` with `retryAfter` seconds, or `rate_limited`). Also sent as `Retry-After` header.
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - type: object
+                required: [retryAfter]
+                properties:
+                  retryAfter: { type: integer }
+    Validation:
+      description: Invalid input (`validation`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthenticated:
+      description: Not logged in (`unauthenticated`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Forbidden:
+      description: Role missing or not allowed on this object (`forbidden`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: Not found (`not_found`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    InviteInvalid:
+      description: Invite unknown, expired or used (`invite_invalid`).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Conflict:
+      description: Conflict (`slot_taken`, `already_coaching`, `too_late`, `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`, `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`, `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`, `already_member`, `last_platform_admin` or `club_suspended`, as described on the operation).
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    ClientOutdated:
+      description: The build in `X-Client` is below the platform minimum (`client_outdated`); the app shows its update notice and opens its store page.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    Settings:
+      type: object
+      required: [sessionDays, maxFailedLogins, lockMinutes, passwordMinLength, inviteDays, backupEnabled, backupTime, backupKeepDays, clubName, privacyUrl, webmasterEmail, resetMinutes, passwordResetEnabled]
+      properties:
+        sessionDays: { type: integer, minimum: 1, maximum: 365, description: Default 30. }
+        maxFailedLogins: { type: integer, minimum: 1, maximum: 100, description: Default 5. }
+        lockMinutes: { type: integer, minimum: 1, maximum: 1440, description: Default 15. }
+        passwordMinLength: { type: integer, minimum: 8, maximum: 128, description: Default 10. }
+        inviteDays: { type: integer, minimum: 1, maximum: 90, description: 'Platform setting (changing it needs `Me.platformAdmin`): days a one-time link is valid, in every club. Default 7.' }
+        backupEnabled: { type: boolean, description: Default true. }
+        backupTime: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', description: 'Default "03:00".' }
+        backupKeepDays: { type: integer, minimum: 1, maximum: 365, description: Default 14. }
+        clubName: { type: string, minLength: 1, maxLength: 100, description: Default "TV Musterdorf". }
+        privacyUrl: { type: string, maxLength: 500, pattern: '^(https?://\S+)?$', description: 'Platform setting (changing it needs `Me.platformAdmin`), shown on the public login page. Empty or an http(s) URL. Default "".' }
+        webmasterEmail: { type: string, maxLength: 200, description: 'Platform setting (changing it needs `Me.platformAdmin`). Receives feedback and error mails of every club; "" is allowed (feedback is then only stored). Default "".' }
+        resetMinutes: { type: integer, minimum: 5, maximum: 1440, description: Lifetime of a password-reset link. Default 60. }
+        passwordResetEnabled: { type: boolean, description: 'Offer "Passwort vergessen?" on the login page. Default true.' }
+        usernameLoginUntil: { type: [string, 'null'], format: date, description: 'Last day a person without a verified e-mail may still log in with the username; null = never. Default: migration date + 42 days.' }
+    SettingsPatch:
+      type: object
+      additionalProperties: false
+      description: Any subset of `Settings`, same constraints; `usernameLoginUntil` is always required (send the current value to leave it unchanged).
+      properties:
+        sessionDays: { type: integer, minimum: 1, maximum: 365 }
+        maxFailedLogins: { type: integer, minimum: 1, maximum: 100 }
+        lockMinutes: { type: integer, minimum: 1, maximum: 1440 }
+        passwordMinLength: { type: integer, minimum: 8, maximum: 128 }
+        inviteDays: { type: integer, minimum: 1, maximum: 90 }
+        backupEnabled: { type: boolean }
+        backupTime: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        backupKeepDays: { type: integer, minimum: 1, maximum: 365 }
+        clubName: { type: string, minLength: 1, maxLength: 100 }
+        privacyUrl: { type: string, maxLength: 500, pattern: '^(https?://\S+)?$' }
+        webmasterEmail: { type: string, maxLength: 200 }
+        resetMinutes: { type: integer, minimum: 5, maximum: 1440 }
+        passwordResetEnabled: { type: boolean }
+        usernameLoginUntil: { $ref: '#/components/schemas/NullableDate' }
+    AuditEntry:
+      type: object
+      required: [id, at, actor, area, action, text, detail]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        personId: { type: [string, 'null'], format: uuid, description: 'The acting person; null for a lockout or when that person was removed.' }
+        actor: { type: string, description: "The acting person's name as it was then, or the login identifier (e-mail or username) tried for a lockout." }
+        area: { type: string, x-extensible-enum: [plan, calendar, people, system, auth, mail, elements, settings, pay] }
+        action: { type: string, description: 'Machine-readable kind, for example `plan.generate`.' }
+        text: { type: string, description: German one-line description built by the server. }
+        detail: { type: object, additionalProperties: true }
+    FeedbackKind: { type: string, x-extensible-enum: [bug, idea, question] }
+    Feedback:
+      type: object
+      required: [id, at, kind, text, client, status, hasScreenshot]
+      properties:
+        id: { type: string, format: uuid }
+        at: { type: string, format: date-time }
+        person:
+          description: Always sent; null when the sender was removed.
+          $ref: '#/components/schemas/PersonRef'
+        kind: { $ref: '#/components/schemas/FeedbackKind' }
+        text: { type: string }
+        page: { $ref: '#/components/schemas/FeedbackPage', description: Null when no page was recorded. }
+        client: { $ref: '#/components/schemas/FeedbackClient' }
+        status: { type: string, x-extensible-enum: [new, done] }
+        hasScreenshot: { type: boolean }
+    FeedbackScreenshot:
+      type: object
+      additionalProperties: false
+      required: [type, data]
+      properties:
+        type: { type: string, x-extensible-enum: [image/jpeg, image/png] }
+        data: { type: string, description: 'Base64 (standard alphabet, padded) of the image; at most 1 MiB decoded.' }
+    FeedbackPage:
+      type: object
+      additionalProperties: false
+      required: [path, title]
+      properties:
+        path: { type: string, maxLength: 500, pattern: '^/(?!/)[^:\\\x00-\x1f\x7f]*$', description: 'A relative app path: starts with `/`, not `//`, no scheme, no colon, backslash or control character.' }
+        title: { type: string, maxLength: 200 }
+    FeedbackClient:
+      type: object
+      additionalProperties: false
+      required: [version, userAgent, viewportWidth]
+      properties:
+        version: { type: string, maxLength: 100 }
+        userAgent: { type: string, maxLength: 500 }
+        viewportWidth: { type: integer, minimum: 0, maximum: 20000 }
+    MailStatus:
+      type: object
+      required: [state, sentToday, dailyLimit]
+      properties:
+        state: { type: string, x-extensible-enum: [ready, 'off', error] }
+        host: { type: [string, 'null'], description: SMTP host; null when mail is off. }
+        from: { type: [string, 'null'], description: The `MAIL_FROM` sender. }
+        sentToday: { type: integer, minimum: 0, description: Mails sent since local midnight Europe/Zurich. }
+        dailyLimit: { type: integer, description: The provider's daily limit (300). }
+        lastError:
+          type: [object, 'null']
+          required: [at, text]
+          properties:
+            at: { type: string, format: date-time }
+            text: { type: string }
+    # Nullable objects: a plain `$ref` (or inline `type: [object, 'null']`) left out of `required`, described as "null when ...". Both generators (Kotlin 7.14, Swift 1.14) keep that as an optional property; they drop `oneOf`/`anyOf` with null and make required nullable ones non-null.
+    # Nullable primitives as named schemas: openapi-generator (Kotlin) makes inline required [T, 'null'] non-null.
+    NullableUuid: { type: [string, 'null'], format: uuid }
+    NullableString: { type: [string, 'null'] }
+    NullableJsNumber: { type: [string, 'null'], pattern: '^\d{4,10}$', description: 'J+S person number, digits only.' }
+    NullableDate: { type: [string, 'null'], format: date }
+    Role: { type: string, x-extensible-enum: [coach, head_coach, club_admin, js_coach, participant], description: '`js_coach` is held in addition to a coach role (400 `validation` without one) and gives no other rights.' }
+    CoachFunction: { type: string, x-extensible-enum: [leiter, hilfsleiter], description: 'Function of a coach in the J+S courses and for pay; default `leiter`.' }
+    NullableInt: { type: [integer, 'null'] }
+    Feature:
+      type: string
+      x-extensible-enum: [trainingsplan, attendance, elements, lists]
+      description: 'Switchable per club. `attendance` needs `trainingsplan`, `lists` needs `elements`. Off = the routes of the feature answer 403 `feature_off`, clients hide it; data stays.'
+    ClubStatus: { type: string, x-extensible-enum: [active, suspended], description: 'Suspended: members cannot open the club (409 `club_suspended`), the club stays in `GET /me/clubs`.' }
+    Club:
+      type: object
+      required: [id, slug, name, hasLogo, features, status]
+      properties:
+        id: { type: string, format: uuid }
+        slug: { type: string }
+        name: { type: string }
+        hasLogo: { type: boolean }
+        features: { type: array, items: { $ref: '#/components/schemas/Feature' }, description: Switched on features; clients hide the others. }
+        status: { $ref: '#/components/schemas/ClubStatus' }
+    SlotOrigin:
+      type: [string, 'null']
+      x-extensible-enum: [regular, claimed, assigned]
+      description: Null when the slot is open.
+    TrainingStatus: { type: string, x-extensible-enum: [planned, cancelled] }
+    AbsenceKind:
+      type: string
+      x-extensible-enum: [A, E, P]
+      description: 'A absent, E maybe, P present (an explicit answer). No answer for a date is «keine Angabe». `P` is only returned by `GET /me/absences` with `includePresent=true` (older apps, which do not know it, never see it); `GET /plan` never lists it.'
+    ResourceCode: { type: string, pattern: '^[A-Z][A-Z0-9]{0,15}$', description: 'A resource type code from the manifest of one of the club''s packets, upper case.' }
+    Time: { type: string, pattern: '^\d{2}:\d{2}$' }
+    PersonRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    Person:
+      type: object
+      required: [id, name, roles, hasLogin, groupIds, coachFunction]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
+        hasLogin: { type: boolean }
+        groupIds: { type: array, items: { type: string, format: uuid }, description: 'The groups when the person is a participant, else empty.' }
+        jsNumber: { $ref: '#/components/schemas/NullableJsNumber' }
+        coachFunction: { $ref: '#/components/schemas/CoachFunction' }
+        email: { type: [string, 'null'], description: Admin callers only. }
+        emailState: { type: string, x-extensible-enum: [verified, suggested, missing], description: 'club_admin callers only. `suggested` = entered by a club_admin, not yet confirmed; only a verified e-mail logs in.' }
+        loginState:
+          type: string
+          x-extensible-enum: [active, invited, none, locked]
+          description: Admin callers only. `locked` wins over the others; `active` = has a password; `invited` = an unused, unexpired invite exists.
+        inviteExpiresAt: { type: [string, 'null'], format: date-time, description: Admin callers only. }
+        lastLoginAt: { type: [string, 'null'], format: date-time, description: Admin callers only. }
+    Participant:
+      type: object
+      description: A person with the role `participant`.
+      required: [id, name, roles, groupIds, archived, hasLogin]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
+        groupIds: { type: array, items: { type: string, format: uuid } }
+        archived: { type: boolean }
+        hasLogin: { type: boolean }
+        jsNumber: { $ref: '#/components/schemas/NullableJsNumber' }
+    PayRates:
+      type: object
+      additionalProperties: false
+      required: [leiter, hilfsleiter, fahrt]
+      properties:
+        leiter: { type: number, format: double, minimum: 0, maximum: 100000, description: 'CHF per Einsatz as Leiter/in, at most two decimals.' }
+        hilfsleiter: { type: number, format: double, minimum: 0, maximum: 100000, description: 'CHF per Einsatz as Hilfsleiter/in.' }
+        fahrt: { type: number, format: double, minimum: 0, maximum: 100000, description: 'CHF per Fahrt.' }
+    PayCounts:
+      type: object
+      required: [leiter, hilfsleiter, fahrten]
+      properties:
+        leiter: { type: integer, minimum: 0, description: 'Einsätze as Leiter/in.' }
+        hilfsleiter: { type: integer, minimum: 0 }
+        fahrten: { type: integer, minimum: 0 }
+    PayRow:
+      type: object
+      required: [person, leiter, hilfsleiter, fahrten, total]
+      properties:
+        person: { $ref: '#/components/schemas/PersonRef' }
+        leiter: { type: integer, minimum: 0 }
+        hilfsleiter: { type: integer, minimum: 0 }
+        fahrten: { type: integer, minimum: 0 }
+        total: { type: number, format: double, description: 'CHF, two decimals.' }
+    PayOverview:
+      type: object
+      required: [from, to, rates, rows, sum]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        rates: { $ref: '#/components/schemas/PayRates' }
+        rows: { type: array, items: { $ref: '#/components/schemas/PayRow' } }
+        sum:
+          type: object
+          required: [leiter, hilfsleiter, fahrten, total]
+          properties:
+            leiter: { type: integer }
+            hilfsleiter: { type: integer }
+            fahrten: { type: integer }
+            total: { type: number, format: double }
+    Einsatz:
+      type: object
+      required: [date, kind, groups, function, drove]
+      properties:
+        date: { type: string, format: date }
+        kind: { $ref: '#/components/schemas/AttendanceKind' }
+        time: { $ref: '#/components/schemas/NullableString' }
+        durationMin: { $ref: '#/components/schemas/NullableInt' }
+        groups:
+          type: array
+          items: { $ref: '#/components/schemas/PersonRef' }
+        function: { type: string, x-extensible-enum: [leiter, hilfsleiter] }
+        drove: { type: boolean }
+    PayPerson:
+      type: object
+      required: [person, from, to, rates, rows, counts, total]
+      properties:
+        person: { $ref: '#/components/schemas/PersonRef' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        rates: { $ref: '#/components/schemas/PayRates' }
+        rows: { type: array, items: { $ref: '#/components/schemas/Einsatz' } }
+        counts: { $ref: '#/components/schemas/PayCounts' }
+        total: { type: number, format: double, description: 'CHF, two decimals.' }
+    MyEinsaetze:
+      type: object
+      required: [from, to, rows, counts]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        rows: { type: array, items: { $ref: '#/components/schemas/Einsatz' } }
+        counts: { $ref: '#/components/schemas/PayCounts' }
+    Season:
+      type: object
+      additionalProperties: false
+      required: [startMonth, startDay]
+      properties:
+        startMonth: { type: integer, minimum: 1, maximum: 12 }
+        startDay: { type: integer, minimum: 1, maximum: 31 }
+    AttendanceKind: { type: string, x-extensible-enum: [Training, Wettkampf, Trainingstag, Lagertag] }
+    AttendanceLeader:
+      type: object
+      required: [id, name, function]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        function: { $ref: '#/components/schemas/CoachFunction' }
+        until:
+          type: [string, 'null']
+          pattern: '^\d{2}:\d{2}$'
+          description: 'Optional, always sent by the server. End of this leader''s Leitung (HH:MM) from their coach slot of the group that day when they leave before the session ends; null otherwise.'
+    Tasks:
+      type: object
+      required: [count, attendance]
+      properties:
+        count: { type: integer, minimum: 0 }
+        attendance:
+          type: array
+          items:
+            type: object
+            required: [date, group, training]
+            properties:
+              mine: { type: boolean, description: 'Optional, always sent by the server. The caller holds a coach slot of this group that day or is saved as its Leitung.' }
+              date: { type: string, format: date }
+              group: { $ref: '#/components/schemas/PersonRef' }
+              training: { $ref: '#/components/schemas/PersonRef' }
+    Preferences:
+      type: object
+      additionalProperties: false
+      required: [notifyAttendance, notifyHour, notifyEvery, notifyOpenSlots, notifyOpenHour]
+      properties:
+        notifyOpenSlots: { type: boolean, description: 'On the day of a training with a group without a coach (an open slot the caller could take), once that day from `notifyOpenHour`.' }
+        notifyOpenHour: { type: integer, minimum: 0, maximum: 23, description: 'Hour of the day, Europe/Zurich.' }
+        notifyAttendance: { type: boolean, description: Remind about open attendance. }
+        notifyHour: { type: integer, minimum: 0, maximum: 23, description: 'Hour of the day, Europe/Zurich.' }
+        notifyEvery: { type: integer, minimum: 1, maximum: 7, description: 'Days between reminders: 1 (daily), 2 or 7 (weekly); the server answers 400 `validation` for any other value. Not an enum because the generated Kotlin client cannot decode integer enums.' }
+    AttendanceCalendar:
+      type: object
+      required: [days]
+      properties:
+        days:
+          type: array
+          items:
+            type: object
+            required: [date, planned, open, recorded]
+            properties:
+              date: { type: string, format: date }
+              planned: { type: integer, minimum: 0 }
+              open: { type: integer, minimum: 0 }
+              recorded: { type: integer, minimum: 0 }
+              openMine: { type: integer, minimum: 0, description: 'Optional, always sent by the server. Of the `open` groups, those the caller leads: they hold a coach slot of the group that day or are saved as its Leitung. For «Nur meine Gruppen».' }
+              plannedMine: { type: integer, minimum: 0, description: 'Optional, always sent by the server. Of the `planned` groups, those the caller leads (same rule as `openMine`). For «Nur meine Gruppen».' }
+    AttendanceDay:
+      type: object
+      required: [date, kind, recorded, drivers, groups, log]
+      properties:
+        date: { type: string, format: date }
+        kind: { $ref: '#/components/schemas/AttendanceKind' }
+        durationMin: { $ref: '#/components/schemas/NullableInt' }
+        recorded: { type: boolean, description: Any group saved for this date. }
+        drivers: { type: array, items: { $ref: '#/components/schemas/PersonRef' }, description: 'Fahrt: who drove on a Wettkampf day.' }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [group, mine, empty, leaders, leadersPrefilled, openSlots, members]
+            properties:
+              leaders: { type: array, items: { $ref: '#/components/schemas/AttendanceLeader' } }
+              leadersPrefilled: { type: boolean, description: 'The leaders come from the plan and are not saved yet.' }
+              openSlots: { type: integer, minimum: 0, description: 'Open coach slots of the group session while no leaders are saved, else 0.' }
+              group:
+                type: object
+                required: [id, name, level, training]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+                  level: { type: string }
+                  training:
+                    type: object
+                    required: [id, name]
+                    properties:
+                      id: { type: string, format: uuid }
+                      name: { type: string }
+              startTime: { type: [string, 'null'], pattern: '^\d{2}:\d{2}$', description: Null when the group has no session that date. }
+              endTime: { type: [string, 'null'], pattern: '^\d{2}:\d{2}$' }
+              mine: { type: boolean, description: 'The caller coaches this group that day, or (without any slot that day) belongs to it as a participant.' }
+              recordedBy: { $ref: '#/components/schemas/PersonRef', description: Null when nothing is recorded. }
+              recordedAt: { type: [string, 'null'], format: date-time }
+              empty: { type: boolean, description: 'Recorded as «Kein Training / niemand da»: saved with nobody present.' }
+              members:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, present]
+                  properties:
+                    id: { type: string, format: uuid }
+                    name: { type: string }
+                    present: { type: boolean }
+                    moved: { type: boolean, description: Archived or moved since; shown greyed. }
+        log:
+          type: array
+          description: Newest first.
+          items:
+            type: object
+            required: [at, by, text]
+            properties:
+              at: { type: string, format: date-time }
+              by: { $ref: '#/components/schemas/PersonRef' }
+              group:
+                description: Id and name of the group, always sent; null for day-level changes.
+                $ref: '#/components/schemas/PersonRef'
+              text: { type: string, description: 'German, for example «Marco · Tu 1: +2 (Noel, Moritz), −1 (Sven)». Display text only; the fields below carry the same facts structured. Optional, always sent by the server: `entryKind`, `added`, `removed`, `empty`, `leaders`, `drivers`.' }
+              entryKind: { type: string, x-extensible-enum: [group, drivers], description: '`group`: attendance, Leitung or «Kein Training» of `group`; `drivers`: the Fahrt list changed (`group` null).' }
+              added: { type: array, items: { type: string }, description: 'Names marked present by this save (empty for `drivers`). A move from another group is an add here and a remove there.' }
+              removed: { type: array, items: { type: string }, description: Names no longer present in `group`. }
+              empty: { type: boolean, description: 'The group was saved as «Kein Training / niemand da».' }
+              leaders: { type: array, items: { type: string }, description: 'Present only when this save changed the group''s Leitung: the Leitung after it, as names (empty list: Leitung removed).' }
+              drivers: { type: array, items: { type: string }, description: 'Present only on `drivers` entries: the names on the Fahrt list after the save (empty list: nobody).' }
+    GroupBase:
+      type: object
+      description: A group belongs to exactly one training. Its GeTu plan settings are `GET /packets/getu/groups`.
+      required: [id, trainingId, name, level, coachesNeeded, pos, archived, participantCount]
+      properties:
+        id: { type: string, format: uuid }
+        trainingId: { type: string, format: uuid }
+        name: { type: string }
+        level: { type: string }
+        coachesNeeded: { type: integer, minimum: 0 }
+        pos: { type: integer }
+        archived: { type: boolean }
+        participantCount: { type: integer, minimum: 0, description: Active participants of the group. }
+    Group:
+      allOf:
+        - { $ref: '#/components/schemas/GroupBase' }
+        - type: object
+          required: [regularCoaches]
+          properties:
+            regularCoaches:
+              type: array
+              items:
+                type: object
+                required: [timeId, person]
+                properties:
+                  timeId: { type: string, format: uuid }
+                  person: { $ref: '#/components/schemas/PersonRef' }
+    TrainingTime:
+      type: object
+      description: A weekly rule of a training.
+      required: [id, trainingId, weekday, startTime, endTime, facility]
+      properties:
+        id: { type: string, format: uuid }
+        trainingId: { type: string, format: uuid }
+        weekday: { type: integer, minimum: 1, maximum: 7, description: 1 is Monday. }
+        startTime: { $ref: '#/components/schemas/Time' }
+        endTime: { $ref: '#/components/schemas/Time' }
+        facility: { $ref: '#/components/schemas/FacilityRef' }
+    FacilityRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+    Facility:
+      type: object
+      description: A place where sessions happen and the resources it provides; the plan never puts more groups on a resource at once than the facility has.
+      required: [id, name, resources, archived]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        resources: { $ref: '#/components/schemas/FacilityResources' }
+        archived: { type: boolean }
+    TrainingColor:
+      type: string
+      x-extensible-enum: [petrol, slate, plum]
+      description: A key, not a hex value; the web app maps it to design tokens.
+    Training:
+      type: object
+      description: The recurring unit, e.g. "Turner Jugend", with its weekly times and groups.
+      required: [id, name, color, pos, archived, times, groups]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        color: { $ref: '#/components/schemas/TrainingColor' }
+        pos: { type: integer }
+        archived: { type: boolean }
+        times: { type: array, items: { $ref: '#/components/schemas/TrainingTime' } }
+        groups: { type: array, items: { $ref: '#/components/schemas/Group' } }
+    CalendarEntry:
+      type: object
+      required: [id, from, to, label, noTraining, kind]
+      properties:
+        id: { type: string, format: uuid }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        label: { type: string }
+        noTraining: { type: boolean }
+        trainingId:
+          type: [string, 'null']
+          format: uuid
+          description: Null means all trainings (or, with facilityId, the facility's trainings).
+        facilityId:
+          type: [string, 'null']
+          format: uuid
+          description: A `noTraining` entry with a facility suppresses every expected session in that facility.
+        kind: { $ref: '#/components/schemas/CalendarKind' }
+    CalendarKind:
+      type: string
+      x-extensible-enum: [school_holidays, public_holiday, facility_closed, competition, event]
+      description: Defaults to `event` on create.
+    CoachSlot:
+      type: object
+      required: [id, groupSessionId]
+      properties:
+        id: { type: string, format: uuid }
+        groupSessionId: { type: string, format: uuid }
+        person: { $ref: '#/components/schemas/PersonRef', description: Null for an open slot. }
+        origin: { $ref: '#/components/schemas/SlotOrigin' }
+        until:
+          description: 'Optional, always sent by the server. End of this leader''s Leitung (HH:MM) when they leave before the session ends; null otherwise and for an open slot. Set with `PUT /coach-slots/{id}/until`.'
+          $ref: '#/components/schemas/Time'
+    GroupSession:
+      type: object
+      description: One group within a session.
+      required: [id, group, resources, status, slots]
+      properties:
+        id: { type: string, format: uuid }
+        group:
+          type: object
+          required: [id, name, level]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            level: { type: string }
+        resources: { type: array, items: { $ref: '#/components/schemas/ResourceCode' } }
+        status: { $ref: '#/components/schemas/TrainingStatus' }
+        slots: { type: array, items: { $ref: '#/components/schemas/CoachSlot' } }
+    SessionBase:
+      type: object
+      description: One training on one date.
+      required: [id, training, date, startTime, endTime, facility, status]
+      properties:
+        id: { type: string, format: uuid }
+        training:
+          type: object
+          required: [id, name, color]
+          properties:
+            id: { type: string, format: uuid }
+            name: { type: string }
+            color: { $ref: '#/components/schemas/TrainingColor' }
+        date: { type: string, format: date }
+        startTime: { $ref: '#/components/schemas/Time' }
+        endTime: { $ref: '#/components/schemas/Time' }
+        facility: { $ref: '#/components/schemas/FacilityRef' }
+        status: { $ref: '#/components/schemas/TrainingStatus' }
+    Session:
+      allOf:
+        - { $ref: '#/components/schemas/SessionBase' }
+        - type: object
+          required: [groups]
+          properties:
+            groups: { type: array, items: { $ref: '#/components/schemas/GroupSession' } }
+    Day:
+      type: object
+      required: [date, calendar, absences, sessions, clashes]
+      properties:
+        date: { type: string, format: date }
+        calendar:
+          type: array
+          items:
+            type: object
+            required: [label, noTraining]
+            properties:
+              label: { type: string }
+              noTraining: { type: boolean }
+              trainingId: { type: [string, 'null'], format: uuid }
+              facilityId: { type: [string, 'null'], format: uuid }
+        absences:
+          type: array
+          items:
+            type: object
+            required: [person, kind]
+            properties:
+              person: { $ref: '#/components/schemas/PersonRef' }
+              kind: { $ref: '#/components/schemas/AbsenceKind' }
+        sessions: { type: array, items: { $ref: '#/components/schemas/Session' } }
+        clashes: { type: array, items: { $ref: '#/components/schemas/Clash' } }
+    BoardEntry:
+      type: object
+      required: [slot, session, groupSession]
+      properties:
+        slot: { $ref: '#/components/schemas/CoachSlot' }
+        session: { $ref: '#/components/schemas/SessionBase' }
+        groupSession: { $ref: '#/components/schemas/GroupSession' }
+        myConflict:
+          description: >-
+            Set when the caller already holds a slot in a session that overlaps this one in time (touching is not overlapping), the same rule as `already_coaching`. Names that group session and its group. Null otherwise.
+          type: [object, 'null']
+          required: [groupSession, group]
+          properties:
+            groupSession:
+              type: object
+              required: [id]
+              properties: { id: { type: string, format: uuid } }
+            group:
+              type: object
+              required: [id, name]
+              properties: { id: { type: string, format: uuid }, name: { type: string } }
+    Absence:
+      type: object
+      required: [date, kind]
+      properties:
+        date: { type: string, format: date }
+        kind: { $ref: '#/components/schemas/AbsenceKind' }
+    Clash:
+      type: object
+      description: >-
+        A maximal time span on one date in one facility where more planned group sessions work on a resource than the facility has of it (`capacity`). A session's duration is split evenly into one block per resource, in order. `groups` are all groups on that resource during the span.
+      required: [date, facility, resource, from, to, capacity, groups]
+      properties:
+        date: { type: string, format: date }
+        facility: { $ref: '#/components/schemas/FacilityRef' }
+        resource: { $ref: '#/components/schemas/ResourceCode' }
+        from: { $ref: '#/components/schemas/Time' }
+        to: { $ref: '#/components/schemas/Time' }
+        capacity: { type: integer, minimum: 0 }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [training, group]
+            properties:
+              training: { type: string }
+              group: { type: string }
+    WithClashes:
+      type: object
+      required: [clashes]
+      properties:
+        clashes:
+          type: array
+          description: Resource clashes on the date of the changed row.
+          items: { $ref: '#/components/schemas/Clash' }
+    PlanRange:
+      type: object
+      additionalProperties: false
+      required: [from, to]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        mode: { type: string, x-extensible-enum: [fill, rebuild], default: fill }
+    PlanSummary:
+      type: object
+      description: Counts group sessions per action (`conflicts` counts the group sessions of sessions in conflict; those are not counted under `kept`).
+      required: [create, update, unchanged, remove, kept, conflicts, clashes]
+      properties:
+        create: { type: integer, minimum: 0 }
+        update: { type: integer, minimum: 0 }
+        unchanged: { type: integer, minimum: 0 }
+        remove: { type: integer, minimum: 0 }
+        kept: { type: integer, minimum: 0 }
+        conflicts: { type: integer, minimum: 0 }
+        clashes: { type: integer, minimum: 0, description: Number of resource clashes in the plan as it would be after applying. }
+    PlanItem:
+      type: object
+      description: >-
+        One session of the range, with every group of its training. `action` is the session's: create, update (a group changes or the session's time or facility does), kept (edited session, or a group kept), conflict (existing generated session the rules no longer produce, but held), remove, or unchanged.
+      required: [action, date, training, color, startTime, endTime, facility, groups]
+      properties:
+        action: { type: string, x-extensible-enum: [create, update, unchanged, remove, kept, conflict] }
+        date: { type: string, format: date }
+        training: { type: string }
+        color: { $ref: '#/components/schemas/TrainingColor' }
+        startTime: { $ref: '#/components/schemas/Time' }
+        endTime: { $ref: '#/components/schemas/Time' }
+        facility: { $ref: '#/components/schemas/FacilityRef' }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [group, action, resources, coaches]
+            properties:
+              group: { type: string }
+              action:
+                type: string
+                x-extensible-enum: [create, update, unchanged, kept, remove]
+                description: '`kept`: edited by hand or holding claimed or assigned slots, and not changed.'
+              before:
+                description: The current resources and coaches; set for `update` and `remove`, otherwise null.
+                type: [object, 'null']
+                required: [resources, coaches]
+                properties:
+                  resources: { type: array, items: { $ref: '#/components/schemas/ResourceCode' } }
+                  coaches:
+                    type: array
+                    items: { $ref: '#/components/schemas/CoachName' }
+              resources: { type: array, items: { $ref: '#/components/schemas/ResourceCode' } }
+              coaches:
+                type: array
+                description: One item per slot.
+                items: { $ref: '#/components/schemas/CoachName' }
+        reason: { type: string }
+    CoachName:
+      description: One coach slot; `name` is null for an open slot.
+      type: object
+      properties:
+        name: { $ref: '#/components/schemas/NullableString' }
+    PlanPreview:
+      type: object
+      required: [token, summary, items, skipped, clashes]
+      properties:
+        skipped:
+          type: array
+          description: Dates in the range suppressed by a `no_training` calendar entry, for a day with a training time covered by the entry (its training, its facility, or any when unscoped). For a facility entry, one item per suppressed training, `training` being its name.
+          items:
+            type: object
+            required: [date, label]
+            properties:
+              date: { type: string, format: date }
+              training: { type: [string, 'null'], description: Name of the training the entry is limited to; null for all. }
+              label: { type: string }
+        clashes:
+          type: array
+          description: Resource clashes in the plan as it would be after applying (existing rows in the range included).
+          items: { $ref: '#/components/schemas/Clash' }
+        token: { type: string, description: Hash of the computed difference; pass it to `/plan/generate`. }
+        summary: { $ref: '#/components/schemas/PlanSummary' }
+        items:
+          type: array
+          description: Sorted by date. Includes sessions that stay as they are (`unchanged`) so the range is complete.
+          items: { $ref: '#/components/schemas/PlanItem' }
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        code:
+          type: string
+          x-extensible-enum:
+            - unauthenticated
+            - forbidden
+            - not_found
+            - validation
+            - invalid_credentials
+            - slot_taken
+            - already_coaching
+            - too_late
+            - training_cancelled
+            - invite_invalid
+            - email_taken
+            - preview_stale
+            - mass_withdrawal
+            - list_stale
+            - discipline_clash
+            - last_admin
+            - cannot_lock_self
+            - person_in_use
+            - login_locked
+            - rate_limited
+            - club_required
+            - slug_taken
+            - already_member
+            - last_platform_admin
+            - feature_off
+            - club_suspended
+            - feature_dependency
+            - internal
+            - client_outdated
+    FacilityResources:
+      type: object
+      description: Count per resource type code of the club's packets; a missing code counts as 0. On write the whole map is replaced, and an unknown code is 400 `validation`.
+      additionalProperties: { type: integer, minimum: 0 }

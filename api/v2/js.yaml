@@ -1,0 +1,389 @@
+openapi: 3.1.0
+security:
+  - cookieAuth: []
+info: { title: 'GeTu API, J+S', version: 2.0.0, description: 'Module of the GeTu API version 2; the rules are in `api/v2/core.yaml`.' }
+tags: [{ name: people }, { name: attendance }, { name: js }]
+paths:
+  /people/js-numbers/import:
+    post:
+      operationId: importJsNumbers
+      tags: [people]
+      summary: Read J+S numbers from the NDS «Teilnehmende» file
+      description: |
+        Role js_coach. `file` is the CSV file as base64; the server decides its encoding (UTF-8, else Windows-1252) and separator (`;`, tab or `,`, from the header line), reads only the columns PERSONENNUMMER, NAME and VORNAME and stores nothing else. 400 `validation` when one of the three columns is missing or the body is not valid.
+        People are matched by first and last name (either order, case and accents ignored) within the club. Per file line (dedupe by number; lines without a name or a 4 to 10 digit number are skipped): `set` (the person has no number yet), `same` (already that number), `conflict` (the person has another number, or another line of the file already sets one; never overwritten), `taken` (another person of the club already holds this number; never written), `unmatched` (nobody with that name) or `ambiguous` (several people with that name).
+        With `dryRun: true` nothing is written; with `false` all `set` entries are written (audit `people` / `person.js_import`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [file, dryRun]
+              properties:
+                file: { type: string, minLength: 1, description: 'The CSV file, base64.' }
+                dryRun: { type: boolean }
+      responses:
+        '200':
+          description: What the file contains and what happened.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JsNumberImport' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /attendance/export/check:
+    get:
+      operationId: checkAttendanceExport
+      tags: [attendance]
+      summary: What an export would contain, and what is wrong with it
+      description: |
+        Role js_coach. Same parameters as `GET /attendance/export`; only `format=nds` has warnings, `sheet` answers `warnings: []`. `rows` is the number of lines the file would have (without the header); `warnings` lists the people who were present but would be left out or are doubtful:
+        `missing` (no J+S number, their lines are left out), `invalid` (not 4 to 10 digits, left out), (`leader_unclear` of the earlier per-day Leitung is gone: leaders are recorded per group.)
+      parameters:
+        - { $ref: 'core.yaml#/components/parameters/ExportFormat' }
+        - { $ref: 'core.yaml#/components/parameters/ExportFrom' }
+        - { $ref: 'core.yaml#/components/parameters/ExportTo' }
+        - { $ref: 'core.yaml#/components/parameters/ExportGroup' }
+      responses:
+        '200':
+          description: The check.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AttendanceExportCheck' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /attendance/export:
+    get:
+      operationId: exportAttendance
+      tags: [attendance]
+      summary: Attendance as an NDS (AWK) file or a spreadsheet CSV
+      description: |
+        Role js_coach. CSV for the J+S «Anwesenheitskontrolle» import, as in `docs/nds/reference.md`: UTF-8 with BOM, `;`, CRLF after every line including the last, header `PERSONENNUMMER;FUNKTION;DATUM;AKTIVITÄTSTYP;ZEIT;DAUER;ORT`.
+        Only `Training` activities: a planned, not cancelled group session with recorded attendance (not explicitly empty), on a day saved as kind Training. One activity per date, start time and facility; ZEIT is its start, DAUER its length rounded to the nearest BASPO value (45, 60, 75, 90, 120, 150, 180, 210, 240, 270, 300; a tie goes down; clamped), ORT the facility name without `;`, `"` and line breaks.
+        Every recorded session is an activity, not only a group's earliest session of the date. Leiter/in: the leaders recorded for the activity's group sessions (Leitung is stored per group session, ADR 0015); Teilnehmer/in: the participants present in them. A person is one line per activity (Leiter/in wins). Order: date, start time, facility; Leiter/in before Teilnehmer/in; then by name. People without a valid J+S number are left out (see the check).
+        `from` to `to` spans at most 366 days (400 `validation` otherwise or when `from` is after `to`). Sent as an attachment named `awk-<from>-<to>.csv`.
+
+        `format=sheet`: a CSV for Excel and Google Sheets, same range, group filter and role. UTF-8 with BOM, `;`, CRLF after every line including the last, a field is quoted (`"`, doubled inside) only when it contains `;`, `"` or a line break. Header `Datum;Wochentag;Beginn;Ende;Training;Gruppe;Halle;Rolle;Nachname;Vorname;Status`; one row per person per group session. Datum `YYYY-MM-DD`, Wochentag `Mo` to `So`, Beginn and Ende `HH:MM`, Training the training's name, Gruppe the group's name.
+        Only days with saved attendance (any kind); planned group sessions of a recorded group: Rolle `Turner:in` for the group's active participants and everyone recorded there, Status `anwesend` (present) or `abwesend` (in the group, not present). A cancelled session or a group saved as empty («niemand da») is one row with Status `kein Training` and empty Rolle, Nachname and Vorname. Rolle `Leiter:in`, Status `anwesend`, for each leader recorded in a group (one row per leader and group; no row for a cancelled or empty group). First name is the first word of the person's name, last name the rest (empty for a single word); absent means in the group's current roster with no attendance row that day. Order: date, start time, group, Leiter:in before participant, last name, first name; leaders without a place come first on their day. Sent as an attachment named `anwesenheit-<from>-<to>.csv`.
+      parameters:
+        - { $ref: 'core.yaml#/components/parameters/ExportFormat' }
+        - { $ref: 'core.yaml#/components/parameters/ExportFrom' }
+        - { $ref: 'core.yaml#/components/parameters/ExportTo' }
+        - { $ref: 'core.yaml#/components/parameters/ExportGroup' }
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Disposition: { schema: { type: string }, description: 'attachment; filename="awk-<from>-<to>.csv"' }
+          content:
+            text/csv: { schema: { type: string } }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /js/courses:
+    get:
+      operationId: listJsCourses
+      tags: [js]
+      summary: J+S courses
+      description: Role js_coach. Newest period first, then name. `archived=false` (default) lists the active courses, `true` the archived ones. `people` and `missingNumbers` count everybody in the course for its whole period (see `GET /js/courses/{id}/people`).
+      parameters:
+        - { name: archived, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: The courses.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/JsCourse' } }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    post:
+      operationId: createJsCourse
+      tags: [js]
+      summary: Create a J+S course
+      description: |
+        Role js_coach. A course covers weekly training times for a period, as the course is set up in the NDS (ADR 0015); version 1 sets them from `groupIds`: every training time of the trainings of those groups. 400 `validation`: `to` before `from`, an unknown group, or a training time that another active (not archived) course already covers in an overlapping period. Audit area `people`, action `js.course.create`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JsCourseInput' }
+      responses:
+        '201':
+          description: The course.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JsCourse' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /js/courses/{id}:
+    patch:
+      operationId: updateJsCourse
+      tags: [js]
+      summary: Change or archive a J+S course
+      description: |
+        Role js_coach. Any of the fields of the create body, plus `archived`. Courses are archived, never deleted; an archived course stays readable and exportable and its training times are free for a new course. A `groupIds` equal to the course's current list leaves its training times as they are; a different one sets them as on create. The same 400 `validation` rules as on create apply to the resulting course (not the overlap rule for an archived one). Audit area `people`, action `js.course.update` or `js.course.archive`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/JsCoursePatch' }
+      responses:
+        '200':
+          description: The course.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JsCourse' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /js/courses/{id}/people:
+    get:
+      operationId: listJsCoursePeople
+      tags: [js]
+      summary: People in a course
+      description: |
+        Role js_coach. Everybody who turns in or leads in the course's sessions in the period (ADR 0015: a session is in the course when its date is in the period and its training, weekday and start time are one of the course's training times): the active participants of the groups of the covered trainings and everyone with attendance in a covered session; the regular coaches of those groups at a covered time and everyone recorded as Leitung in a covered session. A person who is both is listed once, as a leader, with the groups they lead; `inCourseAs` of a leader is their function in the course, else their coach function. `from` and `to` default to the course period and must lie inside it (400 `validation`). Sorted by name.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The people.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/JsCoursePerson' } }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /js/courses/{id}/export:
+    get:
+      operationId: previewJsCourseExport
+      tags: [js]
+      summary: Preview of the export of a course
+      description: |
+        Role js_coach. What `GET /js/courses/{id}/export.csv` would contain for the course's sessions, with the counts of the recorded days and the warnings: `no_number` (people on an activity without a valid J+S number, left out of the NDS file), `no_leader` (recorded group without any Leitung, one entry per group with its dates), `not_recorded` (planned group session before today without attendance, one entry per group with its dates). The download is allowed with warnings. `from` defaults to the course start, `to` to the course end or today, whichever is earlier; the period lies inside the course, `to` is not after today and the range spans at most 366 days (400 `validation`).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/JsExportPreview' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /js/courses/{id}/export.csv:
+    get:
+      operationId: exportJsCourse
+      tags: [js]
+      summary: The NDS file or the spreadsheet of a course
+      description: |
+        Role js_coach. The same file as `GET /attendance/export` (same format rules), restricted to the course's sessions (every covered session, not a group's earliest of the date), with the period rules of the preview. ORT is the course's place when it has one (set in version 2), else the facility name as in `GET /attendance/export`. `format` is `nds` (default) or `sheet`. Sent as an attachment named `nds-awk-<course>-<from>-<to>.csv` or `anwesenheit-<course>-<from>-<to>.csv`. Audit area `people`, action `js.export` (course, period, lines).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - { name: format, in: query, required: false, schema: { type: string, x-extensible-enum: [nds, sheet], default: nds } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
+      responses:
+        '200':
+          description: The file.
+          headers:
+            Content-Disposition: { schema: { type: string }, description: 'attachment; filename="nds-awk-<course>-<from>-<to>.csv"' }
+          content:
+            text/csv: { schema: { type: string } }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /js/missing-numbers:
+    get:
+      operationId: listJsMissingNumbers
+      tags: [js]
+      summary: People in an active course without a J+S number
+      description: Role js_coach. The ids of everybody the active courses list (for their whole period) who has no J+S number; Personen shows the hint «J+S-Nr. fehlt» for them.
+      responses:
+        '200':
+          description: The people.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [personIds]
+                properties:
+                  personIds: { type: array, items: { type: string, format: uuid } }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /js/people/{id}/number:
+    put:
+      operationId: setJsNumber
+      tags: [js]
+      summary: Set or clear the J+S number of a person
+      description: Role js_coach, for any person of the club (a J+S-Coach without an admin role fills the gaps of a course with this). `null` clears. 400 `validation` for a number that is not 4 to 10 digits; 409 `js_number_taken` when another person of the club has it. Audit area `people`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                jsNumber: { $ref: 'core.yaml#/components/schemas/NullableJsNumber' }
+      responses:
+        '200':
+          description: The number after the change.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [personId]
+                properties:
+                  personId: { type: string, format: uuid }
+                  jsNumber: { $ref: 'core.yaml#/components/schemas/NullableJsNumber' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+components:
+  schemas:
+    AttendanceExportCheck:
+      type: object
+      required: [rows, warnings]
+      properties:
+        rows: { type: integer, minimum: 0 }
+        warnings:
+          type: array
+          items:
+            type: object
+            required: [personId, name, issue]
+            properties:
+              personId: { type: string, format: uuid }
+              name: { type: string }
+              issue: { type: string, x-extensible-enum: [missing, invalid] }
+    JsNumberImport:
+      type: object
+      required: [applied, entries]
+      properties:
+        applied: { type: boolean, description: 'false for a dry run.' }
+        entries:
+          type: array
+          items:
+            type: object
+            required: [name, jsNumber, result]
+            properties:
+              name: { type: string, description: 'First and last name as in the file.' }
+              jsNumber: { type: string }
+              personId: { $ref: 'core.yaml#/components/schemas/NullableUuid' }
+              personName: { $ref: 'core.yaml#/components/schemas/NullableString' }
+              current: { $ref: 'core.yaml#/components/schemas/NullableJsNumber' }
+              result: { type: string, x-extensible-enum: [set, same, conflict, taken, unmatched, ambiguous] }
+    JsCourseInput:
+      type: object
+      required: [name, from, to, groupIds]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        ndsNumber: { $ref: 'core.yaml#/components/schemas/NullableString', description: 'The course number from the NDS, shown only. Empty or null: none.' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        groupIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+    JsCoursePatch:
+      type: object
+      properties:
+        name: { type: string, minLength: 1, maxLength: 100 }
+        ndsNumber: { $ref: 'core.yaml#/components/schemas/NullableString' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        groupIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+        archived: { type: boolean }
+    JsCourse:
+      type: object
+      required: [id, name, from, to, groupIds, archived, people, missingNumbers]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        ndsNumber: { $ref: 'core.yaml#/components/schemas/NullableString' }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        groupIds: { type: array, items: { type: string, format: uuid }, description: 'Derived (ADR 0015): the non-archived groups of the trainings of the training times the course covers.' }
+        archived: { type: boolean }
+        people: { type: integer, minimum: 0 }
+        missingNumbers: { type: integer, minimum: 0 }
+    JsCoursePerson:
+      type: object
+      required: [personId, name, inCourseAs, groups]
+      properties:
+        personId: { type: string, format: uuid }
+        name: { type: string }
+        inCourseAs: { type: string, x-extensible-enum: [participant, leiter, hilfsleiter] }
+        groups:
+          type: array
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid }
+              name: { type: string }
+        jsNumber: { $ref: 'core.yaml#/components/schemas/NullableJsNumber' }
+    JsExportPreview:
+      type: object
+      required: [from, to, rows, counts, warnings]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        rows: { type: integer, minimum: 0, description: 'Lines the NDS file would have (without the header).' }
+        counts:
+          type: object
+          required: [days, groups, participants, leaders, trainings, competitions, trainingDays, camps]
+          properties:
+            days: { type: integer, description: 'Training days with a recorded, non-empty course group (only Training is in the NDS file).' }
+            groups: { type: integer, description: 'Course groups on those days.' }
+            participants: { type: integer, description: 'Distinct people present on Training days who were not Leitung.' }
+            leaders: { type: integer, description: 'Distinct Leitung on Training days.' }
+            trainings: { type: integer, description: 'Days of kind Training.' }
+            competitions: { type: integer, description: 'Days of kind Wettkampf; not in the NDS file (shown as «nicht im Export»).' }
+            trainingDays: { type: integer, description: 'Days of kind Trainingstag; not in the NDS file (shown as «nicht im Export»).' }
+            camps: { type: integer, description: 'Days of kind Lagertag; not in the NDS file (shown as «nicht im Export»).' }
+        warnings:
+          type: array
+          items:
+            type: object
+            required: [kind, dates, people]
+            properties:
+              kind: { type: string, x-extensible-enum: [no_number, no_leader, not_recorded] }
+              dates: { type: array, items: { type: string, format: date }, description: 'Empty for `no_number`.' }
+              groupId: { $ref: 'core.yaml#/components/schemas/NullableUuid', description: 'Null for `no_number`.' }
+              groupName: { $ref: 'core.yaml#/components/schemas/NullableString' }
+              people:
+                type: array
+                description: 'Only for `no_number`.'
+                items:
+                  type: object
+                  required: [id, name]
+                  properties:
+                    id: { type: string, format: uuid }
+                    name: { type: string }

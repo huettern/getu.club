@@ -1,0 +1,757 @@
+openapi: 3.1.0
+security:
+  - cookieAuth: []
+info: { title: 'GeTu API, platform', version: 2.0.0, description: 'Module of the GeTu API version 2; the rules are in `api/v2/core.yaml`.' }
+tags: [{ name: system }, { name: feedback }, { name: platform }]
+paths:
+  /healthz:
+    get:
+      operationId: getHealth
+      tags: [system]
+      summary: Liveness check
+      description: Public. `version` is the build version, the same value `GET /admin/status` returns.
+      security: []
+      responses:
+        '200':
+          description: Service is up.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, env, version]
+                properties:
+                  status: { type: string, x-extensible-enum: [ok] }
+                  env: { type: string, x-extensible-enum: [dev, test, prod] }
+                  version: { type: string }
+  /platform/clubs:
+    get:
+      operationId: listPlatformClubs
+      tags: [platform]
+      summary: All clubs
+      description: Platform admin only (`Me.platformAdmin`; 403 otherwise). No club needs to be chosen. Sorted by name.
+      responses:
+        '200':
+          description: All clubs.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PlatformClub' } }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    post:
+      operationId: createPlatformClub
+      tags: [platform]
+      summary: Create a club and add its first club admin
+      description: |
+        Platform admin only (403 otherwise). Creates an empty club (with the default search abbreviations and no elements) and makes `adminEmail` its first club_admin (coach, head_coach and club_admin).
+        An account with that address that already has a password just gets the membership and a notice mail (`inviteUrl` null); a new address or an account without password gets an invite (mail queued when mail is on, the link is returned either way).
+        `adminName` is required only when no account has `adminEmail` (400 `validation` otherwise). 409 `slug_taken` when the slug exists. 400 `feature_dependency` for a feature without its prerequisite.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [slug, name, adminEmail]
+              properties:
+                slug: { type: string, pattern: '^[a-z0-9-]{2,40}$' }
+                name: { type: string, minLength: 1, maxLength: 100 }
+                adminEmail: { type: string, format: email }
+                adminName: { type: string, minLength: 1, maxLength: 100 }
+                features: { type: array, items: { $ref: 'core.yaml#/components/schemas/Feature' }, uniqueItems: true, description: Default all four. }
+      responses:
+        '201':
+          description: The new club and the one-time link of its first club admin.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CreatedClub' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/clubs/{id}:
+    parameters:
+      - { $ref: 'core.yaml#/components/parameters/Id' }
+    get:
+      operationId: getPlatformClub
+      tags: [platform]
+      summary: One club
+      description: Platform admin only (403 otherwise).
+      responses:
+        '200':
+          description: The club.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformClub' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    patch:
+      operationId: updatePlatformClub
+      tags: [platform]
+      summary: Rename a club, change its features or its status
+      description: |
+        Platform admin only (403 otherwise). Any subset of the fields. A feature set without the prerequisite of one of its features (`attendance` needs `trainingsplan`, `lists` needs `elements`) gives 400 `feature_dependency`, and so does a feature whose packet the club lacks (`elements` and `lists` need `getu`); clients add or remove the dependent feature themselves. `statusReason` is shown to platform admins only; it is cleared when the club is set active.
+        Written to the platform log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                name: { type: string, minLength: 1, maxLength: 100 }
+                features: { type: array, items: { $ref: 'core.yaml#/components/schemas/Feature' }, uniqueItems: true }
+                status: { $ref: 'core.yaml#/components/schemas/ClubStatus' }
+                statusReason: { type: [string, 'null'], maxLength: 500 }
+      responses:
+        '200':
+          description: The club after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformClub' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/clubs/{id}/logo:
+    parameters:
+      - { $ref: 'core.yaml#/components/parameters/Id' }
+    put:
+      operationId: putPlatformClubLogo
+      tags: [platform]
+      summary: Set the logo of a club
+      description: "Platform admin only (403 otherwise). Same body rules as `putClubLogo`: raw `image/png` or `image/svg+xml`, at most 1 MiB (413 `validation` above that)."
+      requestBody:
+        required: true
+        content:
+          image/png: { schema: { type: string, format: binary } }
+          image/svg+xml: { schema: { type: string, format: binary } }
+      responses:
+        '204': { description: Logo stored. }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        '413': { description: Body larger than 1 MiB (`validation`)., content: { application/problem+json: { schema: { $ref: 'core.yaml#/components/schemas/Problem' } } } }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    delete:
+      operationId: deletePlatformClubLogo
+      tags: [platform]
+      summary: Remove the logo of a club
+      description: Platform admin only (403 otherwise). Idempotent.
+      responses:
+        '204': { description: No logo left. }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/accounts:
+    get:
+      operationId: lookupPlatformAccount
+      tags: [platform]
+      summary: Does an account with this e-mail exist?
+      description: Platform admin only (403 otherwise). Lower-cased exact match, no search. For the add dialogs. `name` is that of the account's person in its last opened club, null when there is no account.
+      parameters:
+        - { name: email, in: query, required: true, schema: { type: string, minLength: 3, maxLength: 200 } }
+      responses:
+        '200':
+          description: The lookup.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [exists, clubs]
+                properties:
+                  exists: { type: boolean }
+                  name: { $ref: 'core.yaml#/components/schemas/NullableString' }
+                  clubs: { type: array, items: { type: string }, description: Names of the clubs the account is a member of. }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/clubs/{id}/members:
+    parameters:
+      - { $ref: 'core.yaml#/components/parameters/Id' }
+    get:
+      operationId: listPlatformMembers
+      tags: [platform]
+      summary: Members with login of a club
+      description: Platform admin only (403 otherwise). People of the club that have an account and a coach role, sorted by name. Nothing else of the club is readable.
+      responses:
+        '200':
+          description: The members.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PlatformMember' } }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    post:
+      operationId: addPlatformMember
+      tags: [platform]
+      summary: Add a member by e-mail
+      description: |
+        Platform admin only (403 otherwise). An existing account is linked (a new person in the club on that account; `name` defaults to the account's person in its last club) and gets a notice mail when `send` is true and mail is on; an account without password gets an invite instead. A new address creates the account and an invite (`name` required, else 400 `validation`).
+        `url` is the one-time link and only present when an invite was made and `send` is false. 409 `already_member`. Written to the platform log and to the club's change log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, role, send]
+              properties:
+                email: { type: string, minLength: 3, maxLength: 200 }
+                name: { type: string, minLength: 1, maxLength: 100 }
+                role: { $ref: '#/components/schemas/MemberRole' }
+                send: { type: boolean }
+      responses:
+        '201':
+          description: The new member.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [member]
+                properties:
+                  member: { $ref: '#/components/schemas/PlatformMember' }
+                  url: { type: string }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/clubs/{id}/members/{personId}:
+    parameters:
+      - { $ref: 'core.yaml#/components/parameters/Id' }
+      - { name: personId, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      operationId: updatePlatformMember
+      tags: [platform]
+      summary: Change the role or lock the login of a member
+      description: Platform admin only (403 otherwise). The role replaces the coach roles (an existing `participant` role is kept). 409 `last_admin` when the last unlocked club_admin would be demoted or locked, 409 `cannot_lock_self` for the caller's own person.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                role: { $ref: '#/components/schemas/MemberRole' }
+                loginLocked: { type: boolean }
+      responses:
+        '200':
+          description: The member after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformMember' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    delete:
+      operationId: removePlatformMember
+      tags: [platform]
+      summary: Remove a member from a club
+      description: Platform admin only (403 otherwise). Clears the account and the coach roles of the person; the person stays when it is a participant or has history, otherwise it is deleted. The account is deleted when it has no other membership and is not a platform admin. Ends the account's sessions in that club. 409 `last_admin`, 409 `person_in_use` (coach slot or regular coach).
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/clubs/{id}/members/{personId}/invite:
+    parameters:
+      - { $ref: 'core.yaml#/components/parameters/Id' }
+      - { name: personId, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      operationId: invitePlatformMember
+      tags: [platform]
+      summary: Create a one-time link for a member
+      description: "Platform admin only (403 otherwise). Same as `invitePerson`: purpose `reset` (the password stops working at once) when the account has a password, else `invite`. The mail is queued when `send` is true (default: when mail is on)."
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatformInviteRequest' }
+      responses:
+        '200':
+          description: The link.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformInvite' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/admins:
+    get:
+      operationId: listPlatformAdmins
+      tags: [platform]
+      summary: Platform admins
+      description: Platform admin only (403 otherwise). Sorted by name.
+      responses:
+        '200':
+          description: The platform admins.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PlatformAdmin' } }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    post:
+      operationId: addPlatformAdmin
+      tags: [platform]
+      summary: Make an account platform admin
+      description: Platform admin only (403 otherwise). The account must exist (404 `not_found` otherwise). Idempotent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatformAdminRequest' }
+      responses:
+        '201':
+          description: The platform admin.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformAdmin' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/admins/{accountId}:
+    parameters:
+      - { name: accountId, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      operationId: removePlatformAdmin
+      tags: [platform]
+      summary: Take away the platform admin right
+      description: Platform admin only (403 otherwise). 409 `last_platform_admin` when it would leave none (also for yourself).
+      responses:
+        '204': { description: Removed. }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/settings:
+    get:
+      operationId: getPlatformSettings
+      tags: [platform]
+      summary: Platform settings
+      description: Platform admin only (403 otherwise); no club needed. `GET /settings` keeps returning these keys too, for the released Android app.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformSettings' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    patch:
+      operationId: updatePlatformSettings
+      tags: [platform]
+      summary: Change platform settings
+      description: Platform admin only (403 otherwise). Any subset of keys (unlike `updateSettings`, `usernameLoginUntil` is not required), each validated (400 `validation`). Written to the platform log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PlatformSettingsPatch' }
+      responses:
+        '200':
+          description: The settings after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformSettings' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/sessions/revoke:
+    post:
+      operationId: revokeAllSessions
+      tags: [platform]
+      summary: Log everybody out, in every club
+      description: Platform admin only (403 otherwise). Deletes every login session except the caller's. Written to the platform log.
+      responses:
+        '200':
+          description: How many sessions were removed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlatformSessionsRemoved' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/audit:
+    get:
+      operationId: listPlatformAudit
+      tags: [platform]
+      summary: Platform log
+      description: Platform admin only (403 otherwise). Newest first, 50 per page; pass `nextCursor` as `cursor`. `from` and `to` are Europe/Zurich dates, both inclusive. Entries cannot be changed or deleted.
+      parameters:
+        - { $ref: 'core.yaml#/components/parameters/PlatformAuditClub' }
+        - { $ref: 'core.yaml#/components/parameters/PlatformAuditArea' }
+        - { $ref: 'core.yaml#/components/parameters/AuditFrom' }
+        - { $ref: 'core.yaml#/components/parameters/AuditTo' }
+        - { name: cursor, in: query, schema: { type: string, pattern: '^\d+$' } }
+      responses:
+        '200':
+          description: One page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PlatformAuditEntry' } }
+                  nextCursor: { type: [string, 'null'], description: Null on the last page. }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/feedback:
+    get:
+      operationId: listPlatformFeedback
+      tags: [platform]
+      summary: Feedback of all clubs
+      description: Platform admin only (403 otherwise). Read only. Newest first, at most 200 over all clubs. `hasScreenshot` says whether one exists; the image itself is only served to the club's own admins.
+      parameters:
+        - name: clubId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, x-extensible-enum: [new, done] }
+      responses:
+        '200':
+          description: The feedback.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PlatformFeedback' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /feedback-export:
+    get:
+      operationId: exportFeedback
+      tags: [feedback]
+      summary: Feedback of all clubs for scripts
+      description: 'Read only feed for scripts, authenticated by a feedback API key (`Authorization: Bearer gtfk_...`), never by a session; a key opens no other route and a session does not open this one. Keys are created and revoked by the platform owner with the `feedback-key` command. Same filters and items as `listPlatformFeedback`; newest first, at most 200 over all clubs. 401 for a missing, malformed, unknown or revoked key.'
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: clubId
+          in: query
+          schema: { type: string, format: uuid }
+        - name: status
+          in: query
+          schema: { type: string, x-extensible-enum: [new, done] }
+      responses:
+        '200':
+          description: The feedback.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/PlatformFeedback' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /feedback-export/{id}/screenshot:
+    parameters:
+      - { $ref: 'core.yaml#/components/parameters/Id' }
+    get:
+      operationId: exportFeedbackScreenshot
+      tags: [feedback]
+      summary: Screenshot of a feedback item for scripts
+      description: Same key authentication as `exportFeedback`. `clubId` is the `clubId` of the item in the feed. 404 when the item has no screenshot or belongs to another club.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: clubId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The image.
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/audit.csv:
+    get:
+      operationId: exportPlatformAudit
+      tags: [platform]
+      summary: Platform log as CSV
+      description: Platform admin only (403 otherwise). Same filters as `listPlatformAudit` (no cursor), all matching entries, columns Zeit, Person, Verein, Bereich, Aktion, Was.
+      parameters:
+        - { $ref: 'core.yaml#/components/parameters/PlatformAuditClub' }
+        - { $ref: 'core.yaml#/components/parameters/PlatformAuditArea' }
+        - { $ref: 'core.yaml#/components/parameters/AuditFrom' }
+        - { $ref: 'core.yaml#/components/parameters/AuditTo' }
+      responses:
+        '200':
+          description: CSV file.
+          content:
+            text/csv:
+              schema: { type: string }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /admin/status:
+    get:
+      operationId: getStatus
+      tags: [system]
+      summary: System status
+      description: Platform admin only (`Me.platformAdmin`; 403 otherwise). No club needs to be chosen. Environment, build, database, last backup and the number of unexpired sessions.
+      responses:
+        '200':
+          description: The status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Status' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /backups:
+    get:
+      operationId: listBackups
+      tags: [system]
+      summary: Existing backups
+      description: Platform admin only (`Me.platformAdmin`; 403 otherwise). No club needs to be chosen. Newest first, read from the backup directory.
+      responses:
+        '200':
+          description: The backups.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Backup' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    post:
+      operationId: createBackup
+      tags: [system]
+      summary: Back up now
+      description: Platform admin only (`Me.platformAdmin`; 403 otherwise). No club needs to be chosen. Runs `pg_dump -Fc` into the backup directory (trigger `manual`) and writes the audit log. 500 when the dump fails.
+      responses:
+        '201':
+          description: The new backup.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Backup' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /backups/{name}:
+    get:
+      operationId: downloadBackup
+      tags: [system]
+      summary: Download a backup
+      description: Platform admin only (`Me.platformAdmin`; 403 otherwise). No club needs to be chosen. The name must be one from `listBackups`, otherwise 404; it is never used as a path.
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: The dump file (`pg_dump -Fc`).
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+components:
+  schemas:
+    PlatformFeedback:
+      allOf:
+        - $ref: 'core.yaml#/components/schemas/Feedback'
+        - type: object
+          required: [clubId, clubName]
+          properties:
+            clubId: { type: string, format: uuid }
+            clubName: { type: string }
+    MemberRole: { type: string, x-extensible-enum: [coach, head_coach, club_admin], description: 'Leiter:in, Hauptleiter:in, Vereinsadmin; the highest role of a person.' }
+    PlatformClub:
+      description: A club with its platform data (`GET /platform/clubs`).
+      allOf:
+        - $ref: 'core.yaml#/components/schemas/Club'
+        - type: object
+          required: [memberCount, admins, openInvites, createdAt]
+          properties:
+            memberCount: { type: integer, description: People with a login (an account and a coach role). }
+            admins:
+              type: array
+              description: The club's club_admins, sorted by name.
+              items:
+                type: object
+                required: [name, pending]
+                properties:
+                  name: { type: string }
+                  pending: { type: boolean, description: True while the admin has no password yet. }
+            openInvites: { type: integer, description: 'Unused, unexpired one-time links of the club.' }
+            lastLoginAt: { type: [string, 'null'], format: date-time, description: Newest login of a member. }
+            createdAt: { type: string, format: date-time }
+            statusReason: { $ref: 'core.yaml#/components/schemas/NullableString' }
+    CreatedClub:
+      allOf:
+        - $ref: '#/components/schemas/PlatformClub'
+        - type: object
+          properties:
+            inviteUrl: { $ref: 'core.yaml#/components/schemas/NullableString' }
+    PlatformMember:
+      type: object
+      required: [personId, accountId, name, role, login, otherClubs]
+      properties:
+        personId: { type: string, format: uuid }
+        accountId: { type: string, format: uuid }
+        name: { type: string }
+        email: { $ref: 'core.yaml#/components/schemas/NullableString' }
+        role: { $ref: '#/components/schemas/MemberRole' }
+        login: { type: string, x-extensible-enum: [active, invited, locked, never], description: '`locked` before `active` before `invited` (an open one-time link) before `never`.' }
+        inviteExpiresAt: { type: [string, 'null'], format: date-time }
+        lastLoginAt: { type: [string, 'null'], format: date-time }
+        otherClubs: { type: integer, description: Memberships of the account in other clubs. }
+    PlatformAdmin:
+      type: object
+      required: [accountId, name, clubs, since]
+      properties:
+        accountId: { type: string, format: uuid }
+        name: { type: string, description: 'Name of the account''s person in its last opened club, else the e-mail.' }
+        email: { $ref: 'core.yaml#/components/schemas/NullableString' }
+        clubs: { type: array, items: { type: string }, description: Names of its clubs. }
+        since: { type: string, format: date-time, description: When the account was created. }
+    PlatformAuditEntry:
+      type: object
+      required: [id, at, actor, area, action, text, detail]
+      properties:
+        id: { type: string }
+        at: { type: string, format: date-time }
+        actor: { type: string }
+        clubId: { type: [string, 'null'], format: uuid }
+        clubName: { $ref: 'core.yaml#/components/schemas/NullableString' }
+        area: { type: string, x-extensible-enum: [clubs, members, features, admins, system, backup] }
+        action: { type: string }
+        text: { type: string, description: German one-line description built by the server. }
+        detail: { type: object, additionalProperties: true }
+    PlatformInviteRequest:
+      type: object
+      additionalProperties: false
+      properties:
+        send: { type: boolean }
+    PlatformInvite:
+      type: object
+      required: [url, expiresAt, mailQueued]
+      properties:
+        url: { type: string }
+        expiresAt: { type: string, format: date-time }
+        mailQueued: { type: boolean }
+    PlatformAdminRequest:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email: { type: string, minLength: 3, maxLength: 200 }
+    PlatformSessionsRemoved:
+      type: object
+      required: [removed]
+      properties:
+        removed: { type: integer }
+    PlatformSettings:
+      type: object
+      description: The platform keys of `Settings`, same constraints.
+      required: [sessionDays, maxFailedLogins, lockMinutes, passwordMinLength, resetMinutes, passwordResetEnabled, backupEnabled, backupTime, backupKeepDays, privacyUrl, inviteDays, webmasterEmail, minAndroidVersion, minIosVersion]
+      properties:
+        sessionDays: { type: integer, minimum: 1, maximum: 365 }
+        maxFailedLogins: { type: integer, minimum: 1, maximum: 100 }
+        lockMinutes: { type: integer, minimum: 1, maximum: 1440 }
+        passwordMinLength: { type: integer, minimum: 8, maximum: 128 }
+        resetMinutes: { type: integer, minimum: 5, maximum: 1440 }
+        passwordResetEnabled: { type: boolean }
+        usernameLoginUntil: { $ref: 'core.yaml#/components/schemas/NullableDate' }
+        backupEnabled: { type: boolean }
+        backupTime: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        backupKeepDays: { type: integer, minimum: 1, maximum: 365 }
+        privacyUrl: { type: string, maxLength: 500, pattern: '^(https?://\S+)?$' }
+        inviteDays: { type: integer, minimum: 1, maximum: 90 }
+        webmasterEmail: { type: string, maxLength: 200 }
+        minAndroidVersion: { type: string, pattern: '^\d+(\.\d+){0,3}$', description: 'Android builds below this dotted version get 426 `client_outdated`; `0` (the default) lets every build in.' }
+        minIosVersion: { type: string, pattern: '^\d+(\.\d+){0,3}$', description: 'The same for iOS builds.' }
+    PlatformSettingsPatch:
+      type: object
+      additionalProperties: false
+      description: Any subset of `PlatformSettings`, same constraints.
+      properties:
+        sessionDays: { type: integer, minimum: 1, maximum: 365 }
+        maxFailedLogins: { type: integer, minimum: 1, maximum: 100 }
+        lockMinutes: { type: integer, minimum: 1, maximum: 1440 }
+        passwordMinLength: { type: integer, minimum: 8, maximum: 128 }
+        resetMinutes: { type: integer, minimum: 5, maximum: 1440 }
+        passwordResetEnabled: { type: boolean }
+        usernameLoginUntil: { $ref: 'core.yaml#/components/schemas/NullableDate' }
+        backupEnabled: { type: boolean }
+        backupTime: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        backupKeepDays: { type: integer, minimum: 1, maximum: 365 }
+        privacyUrl: { type: string, maxLength: 500, pattern: '^(https?://\S+)?$' }
+        inviteDays: { type: integer, minimum: 1, maximum: 90 }
+        webmasterEmail: { type: string, maxLength: 200 }
+        minAndroidVersion: { type: string, pattern: '^\d+(\.\d+){0,3}$', description: 'Android builds below this dotted version get 426 `client_outdated`; `0` (the default) lets every build in.' }
+        minIosVersion: { type: string, pattern: '^\d+(\.\d+){0,3}$', description: 'The same for iOS builds.' }
+    Status:
+      type: object
+      required: [env, version, buildDate, publicUrl, database, sessions]
+      properties:
+        env: { type: string, x-extensible-enum: [dev, test, prod] }
+        version: { type: string, description: 'Git short SHA of the build, "dev" when unknown.' }
+        buildDate: { type: string, description: 'Build date as given at build time, "" when unknown.' }
+        publicUrl: { type: string }
+        database:
+          type: object
+          required: [reachable]
+          properties:
+            reachable: { type: boolean }
+            migration: { type: [string, 'null'], description: Name of the latest applied migration. }
+        lastBackup:
+          description: Null when no backup was tried yet.
+          type: [object, 'null']
+          required: [at, ok]
+          properties:
+            at: { type: string, format: date-time }
+            ok: { type: boolean }
+            error: { type: string }
+        sessions: { type: integer, description: Unexpired login sessions. }
+    Backup:
+      type: object
+      required: [name, at, trigger, size]
+      properties:
+        name: { type: string, description: 'getu-<UTC timestamp>-<trigger>[-<person id>].dump' }
+        at: { type: string, format: date-time }
+        trigger: { type: string, x-extensible-enum: [auto, before_generate, manual] }
+        person: { type: [string, 'null'], description: 'Name of the person for `manual`, else null.' }
+        size: { type: integer, description: Bytes. }

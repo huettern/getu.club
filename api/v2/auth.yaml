@@ -1,0 +1,294 @@
+openapi: 3.1.0
+security:
+  - cookieAuth: []
+info: { title: 'GeTu API, auth', version: 2.0.0, description: 'Module of the GeTu API version 2; the rules are in `api/v2/core.yaml`.' }
+tags: [{ name: auth }, { name: system }, { name: clubs }]
+paths:
+  /auth/session:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Log in
+      description: |
+        Public. Sets the `getu_session` cookie (HttpOnly, SameSite=Lax, `Secure` when `PUBLIC_URL` is https, lifetime = setting `sessionDays`).
+        `login` is the e-mail address, or (until setting `usernameLoginUntil`, and only for a person without a verified e-mail) the old username.
+        Failed attempts are counted per normalised login identifier (trimmed, lower-cased e-mail or username; unknown ones too); at `maxFailedLogins` within `lockMinutes` that identifier is locked out
+        and answers 429 `login_locked` with `retryAfter` (seconds) until the window has passed; a success resets the count.
+        Coarse limit per client IP (30 requests per 10 minutes, shared with `acceptInvite`): 429 `rate_limited` with `retryAfter`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [login, password]
+              properties:
+                login: { type: string, description: 'E-mail address or, in the transition period, the username.' }
+                password: { type: string }
+      responses:
+        '200':
+          description: Logged in.
+          headers:
+            Set-Cookie:
+              description: The `getu_session` cookie (HttpOnly, SameSite=Lax, Secure on https, `sessionDays` days).
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401':
+          description: Wrong login or password (`invalid_credentials`). A suggested (unverified) e-mail never logs in.
+          content:
+            application/problem+json:
+              schema: { $ref: 'core.yaml#/components/schemas/Problem' }
+        '429': { $ref: 'core.yaml#/components/responses/TooMany' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    delete:
+      operationId: logout
+      tags: [auth]
+      summary: Log out
+      description: Any logged-in user.
+      responses:
+        '204': { description: Logged out. }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /me:
+    get:
+      operationId: getMe
+      tags: [auth]
+      summary: The logged-in person
+      description: Any logged-in user.
+      responses:
+        '200':
+          description: The current person.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /auth/invites/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getInvite
+      tags: [auth]
+      summary: Look up an invite
+      description: Public. Works for every `purpose`; an unknown, expired or used token is 404 `invite_invalid`.
+      security: []
+      responses:
+        '200':
+          description: Whom the link is for.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [name, purpose, passwordMinLength, expiresAt]
+                properties:
+                  name: { type: string }
+                  email: { type: [string, 'null'], description: 'The address the link was made for (shown read-only). Null for a legacy invite created before e-mail login: it only sets the password and the username keeps working.' }
+                  purpose: { type: string, x-extensible-enum: [invite, reset, verify_email] }
+                  expiresAt: { type: string, format: date-time }
+                  passwordMinLength:
+                    type: integer
+                    description: Setting `passwordMinLength`; `acceptInvite` refuses shorter passwords.
+        '404': { $ref: 'core.yaml#/components/responses/InviteInvalid' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    post:
+      operationId: acceptInvite
+      tags: [auth]
+      summary: Accept an invite
+      description: |
+        Public. Single use. Shares the per-IP limit of `login`. Depends on the link's `purpose`:
+        `invite` and `reset`: `password` is required and must have at least `passwordMinLength` characters (400 `validation`).
+        The password is set, the e-mail the link was sent to is set and verified, all the person's sessions are deleted, and the person is logged in
+        (the `getu_session` cookie is set; not for a locked login or a person without a coach role).
+        `verify_email`: no body is needed. The e-mail is set and verified, `username` becomes NULL (which disables username login), and the person stays or is logged in.
+        A link with no e-mail anywhere (legacy invite) for a person without a username is 404 `invite_invalid` and stays unused; for a person with a username it only sets the password and username login keeps working.
+        409 `email_taken` when another person has the address meanwhile; nothing is consumed and the link stays usable.
+        Answers 200 `Me` in every case.
+      security: []
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                password: { type: string, description: 'Required for `invite` and `reset`, ignored for `verify_email`.' }
+      responses:
+        '200':
+          description: Account set up (or e-mail verified) and logged in.
+          headers:
+            Set-Cookie:
+              description: The `getu_session` cookie, as for `login`.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '404': { $ref: 'core.yaml#/components/responses/InviteInvalid' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        '429': { $ref: 'core.yaml#/components/responses/TooMany' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /auth/password-reset:
+    post:
+      operationId: requestPasswordReset
+      tags: [auth]
+      summary: Forgot password
+      description: |
+        Public. Always 202 with an empty body, whether or not the address exists: no account enumeration, and the time taken must not differ noticeably.
+        A `reset` mail goes out only for a verified e-mail of an unlocked login that has a password, and only while setting `passwordResetEnabled` is on and mail is enabled.
+        Rate limits (per address and per client IP) answer 202 too and send nothing.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '202': { description: Accepted; nothing more is said. }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /me/email:
+    post:
+      operationId: requestEmailVerification
+      tags: [auth]
+      summary: Set or confirm my e-mail
+      description: |
+        Any logged-in user. Stores `email` as the person's suggested address and queues a `verify_email` link to it (valid 24 hours).
+        The address counts only after the link is opened. The address is trimmed and stored lower-cased; it must look like an address (400 `validation`).
+        A person whose address is already verified: the same address answers 202 and does nothing; a different one is 400 `validation` (changing a verified address is not offered).
+        409 `email_taken` when another person has it (compared case-insensitively, verified or suggested); 429 `rate_limited` (one mail per person per 60 seconds).
+        With mail switched off the address is still stored and the answer is 202, but no mail is queued.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, minLength: 3, maxLength: 200 }
+      responses:
+        '202': { description: Accepted; the mail is queued. }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        '429': { $ref: 'core.yaml#/components/responses/TooMany' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /auth/sessions:
+    delete:
+      operationId: logoutAll
+      tags: [auth]
+      summary: Log out everyone else
+      description: Role club_admin. Deletes every session except the caller's. Written to the audit log.
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [removed]
+                properties:
+                  removed: { type: integer }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /public/login-page:
+    get:
+      operationId: getLoginPage
+      tags: [system]
+      summary: Texts for the login screens
+      description: Public. Carries no club data (the club is unknown before login) and returns exactly these fields and nothing else; `privacyUrl` is the platform setting. `passwordResetEnabled` is false when mail is not enabled on the server, whatever the setting says.
+      security: []
+      responses:
+        '200':
+          description: The platform texts of the login page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [privacyUrl, env, passwordResetEnabled]
+                properties:
+                  passwordResetEnabled: { type: boolean }
+                  usernameLoginUntil: { type: [string, 'null'], format: date, description: Last day the old username still logs in; null when username login is over. }
+                  privacyUrl: { type: string, description: 'Platform setting `privacyUrl`; empty when not set.' }
+                  env: { type: string, x-extensible-enum: [dev, test, prod] }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /me/clubs:
+    get:
+      operationId: listMyClubs
+      tags: [clubs]
+      summary: The clubs the logged-in account belongs to
+      description: Any logged-in user; no club needs to be chosen yet. One entry per membership, with the person's roles in that club. `lastOpened` marks the club chosen last.
+      responses:
+        '200':
+          description: Memberships.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Membership' } }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /me/club:
+    put:
+      operationId: chooseClub
+      tags: [clubs]
+      summary: Choose the club for this session
+      description: Any logged-in user; no club needs to be chosen yet. Stores the choice in the session and in `lastOpened`. 404 when the account has no membership in that club, 409 `club_suspended` when the club is suspended.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clubId]
+              properties:
+                clubId: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The person in the chosen club (`roles` and `club` now set).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+components:
+  schemas:
+    Membership:
+      type: object
+      required: [club, roles, lastOpened]
+      properties:
+        club: { $ref: 'core.yaml#/components/schemas/Club' }
+        roles: { type: array, items: { $ref: 'core.yaml#/components/schemas/Role' } }
+        lastOpened: { type: boolean }
+    Me:
+      type: object
+      required: [id, name, roles, emailVerified, platformAdmin]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        username: { type: [string, 'null'], description: Null once the e-mail is verified. }
+        email: { type: [string, 'null'], description: 'Verified or suggested address; see `emailVerified`.' }
+        emailVerified: { type: boolean }
+        usernameLoginUntil: { type: [string, 'null'], format: date, description: 'Setting `usernameLoginUntil`, for the deadline banner.' }
+        roles: { type: array, items: { $ref: 'core.yaml#/components/schemas/Role' }, description: Roles in the chosen club; empty while none is chosen. }
+        platformAdmin: { type: boolean }
+        club:
+          description: The chosen club, always sent; null until `PUT /me/club`.
+          $ref: 'core.yaml#/components/schemas/Club'

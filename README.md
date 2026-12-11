@@ -20,7 +20,7 @@ Android: `pnpm android:build`, `pnpm android:test`. iOS: see `docs/ios.md`.
 
 ## Documentation
 
-The developer guide lives in `docs/` and builds with Zensical (`pip install -r requirements-docs.txt && zensical serve`). Start with `docs/index.md`. The API contract is `api/openapi.yaml`.
+The developer guide lives in `docs/` and builds with Zensical (`pip install -r requirements-docs.txt && zensical serve`). Start with `docs/index.md`. The API contract is `api/openapi.yaml` (v1, frozen) and `api/v2/openapi.yaml` (v2, bundled from `api/v2/*.yaml` and `packets/<id>/openapi.yaml` by `pnpm api:bundle`).
 
 - Contributing: `CONTRIBUTING.md`
 - Reporting a vulnerability: `SECURITY.md`

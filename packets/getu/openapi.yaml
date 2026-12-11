@@ -1,0 +1,673 @@
+openapi: 3.1.0
+security:
+  - cookieAuth: []
+info: { title: 'GeTu API, packet getu', version: 2.0.0, description: 'Module of the GeTu API version 2; the rules are in `api/v2/core.yaml`.' }
+tags: [{ name: elements }, { name: groups }]
+paths:
+  /packets/getu/elements:
+    get:
+      operationId: listElements
+      tags: [elements]
+      summary: STV element catalogue
+      description: |
+        Any logged-in person. The whole filtered list in one answer, no pagination, never image bytes. `q` is a case-insensitive
+        substring match on the title; `apparatus` and `level` are exact; all combine with AND. Order: apparatus, difficulty, title.
+        Withdrawn elements are hidden unless `withdrawn=true`. The web app loads the list once and filters locally, so the answer carries an
+        `ETag` (which also covers the abbreviation table) and `Cache-Control: private, no-cache`; a matching `If-None-Match` gets 304 without a body.
+      parameters:
+        - name: apparatus
+          in: query
+          schema: { $ref: '#/components/schemas/Apparatus' }
+        - name: level
+          in: query
+          schema: { type: string, maxLength: 200 }
+        - name: q
+          in: query
+          schema: { type: string, maxLength: 200 }
+        - name: withdrawn
+          in: query
+          schema: { type: boolean }
+        - name: If-None-Match
+          in: header
+          schema: { type: string }
+      responses:
+        '200':
+          description: The elements.
+          headers:
+            ETag:
+              description: Changes whenever the catalogue (or the abbreviation table) changes.
+              schema: { type: string }
+            Cache-Control:
+              description: '`private, no-cache`.'
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/Element' }
+        '304':
+          description: Not modified (`If-None-Match` matches the ETag). No body.
+        '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/elements/pictograms/{sha256}:
+    get:
+      operationId: getElementPictogram
+      tags: [elements]
+      summary: Pictogram image
+      description: |
+        Any logged-in person. Content-addressed, so the URL never changes its content: `Cache-Control: private, max-age=31536000, immutable`
+        (`private` because the cookie login gates it). `X-Content-Type-Options: nosniff`. An unknown or malformed hash is 404 `not_found`.
+      parameters:
+        - name: sha256
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[0-9a-f]{64}$' }
+        - name: size
+          in: query
+          description: '`thumb` serves the 240 px WebP thumbnail; without it the full PNG.'
+          schema: { type: string, x-extensible-enum: [thumb] }
+      responses:
+        '200':
+          description: The image.
+          content:
+            image/png:
+              schema: { type: string, format: binary }
+            image/webp:
+              schema: { type: string, format: binary }
+        '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '404': { $ref: '../../api/v2/core.yaml#/components/responses/NotFound' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/elements/import/preview:
+    post:
+      operationId: previewElementsImport
+      tags: [elements]
+      summary: Preview a catalogue import
+      description: |
+        Role club_admin. Raw `application/json` body (not multipart), at most 64 MiB (413 maps to `validation`). Validates the file, diffs it
+        against the stored elements and writes nothing. The thumbnails are derived data and never part of the diff.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ElementsFile' }
+      responses:
+        '200':
+          description: What the import would change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ElementsPreview' }
+        '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/elements/import:
+    post:
+      operationId: applyElementsImport
+      tags: [elements]
+      summary: Apply a catalogue import
+      description: |
+        Role club_admin. Same body as the preview. The diff is recomputed under a lock; when its token differs from `token`, nothing is written
+        and the answer is 409 `preview_stale`. 409 `mass_withdrawal` when more than max(10, 10 % of the active elements) would be
+        withdrawn, unless `allowMassWithdrawal=true`. Elements are never deleted, only withdrawn. A file that changes nothing answers
+        200 with zeros and records no run. Written to the audit log (area `elements`).
+      parameters:
+        - name: token
+          in: query
+          required: true
+          schema: { type: string }
+        - name: allowMassWithdrawal
+          in: query
+          schema: { type: boolean }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ElementsFile' }
+      responses:
+        '200':
+          description: Applied.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ElementsImportSummary' }
+        '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: '../../api/v2/core.yaml#/components/responses/Conflict' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/element-imports:
+    get:
+      operationId: listElementImports
+      tags: [elements]
+      summary: Import history
+      description: Role club_admin. Newest first, at most 20.
+      responses:
+        '200':
+          description: The runs.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ElementImport' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/elements/{id}:
+    get:
+      operationId: getElement
+      tags: [elements]
+      summary: One element with its hints and lists
+      description: |
+        Role coach. The element (withdrawn ones too), its hints (oldest first) and the Uebungen and Listen that contain it. 404 `not_found` for an unknown id.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: The element.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ElementDetail' }
+        '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../../api/v2/core.yaml#/components/responses/NotFound' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/elements/{id}/hints:
+    post:
+      operationId: createElementHint
+      tags: [elements]
+      summary: Add a hint to an element
+      description: Role coach. Hints hang on the STV number, so they survive every import. 404 `not_found` for an unknown element.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ElementHintInput' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ElementHint' }
+        '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../../api/v2/core.yaml#/components/responses/NotFound' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/element-hints/{id}:
+    patch:
+      operationId: updateElementHint
+      tags: [elements]
+      summary: Edit a hint
+      description: Only the author (role coach); 403 `forbidden` for anyone else, club admins included. 404 `not_found` for an unknown hint.
+      parameters:
+        - $ref: '../../api/v2/core.yaml#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ElementHintInput' }
+      responses:
+        '200':
+          description: Updated.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ElementHint' }
+        '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../../api/v2/core.yaml#/components/responses/NotFound' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+    delete:
+      operationId: deleteElementHint
+      tags: [elements]
+      summary: Delete a hint
+      description: The author or a club_admin. Written to the audit log (area `elements`) when a club_admin deletes someone else's hint. 404 `not_found` for an unknown hint.
+      parameters:
+        - $ref: '../../api/v2/core.yaml#/components/parameters/Id'
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../../api/v2/core.yaml#/components/responses/NotFound' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/element-abbreviations:
+    get:
+      operationId: listElementAbbreviations
+      tags: [elements]
+      summary: Search abbreviations
+      description: Role coach. Every abbreviation, ordered by `abbr`. The `GET /elements` ETag changes when this table changes.
+      responses:
+        '200':
+          description: The abbreviations.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ElementAbbreviation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+    put:
+      operationId: replaceElementAbbreviations
+      tags: [elements]
+      summary: Replace the abbreviations
+      description: |
+        Role club_admin. Replaces the whole list, at most 200 entries; `abbr` unique. 400 `validation` for an `abbr` that is not 1 to 10 characters
+        of `[a-z0-9]`, that matches `^sw[0-9]$` (`sw` alone means seitwaerts, `sw` and a digit is the difficulty) or `^#?\d+$`, or for an
+        `expansion` outside 1 to 60 characters. Written to the audit log (area `elements`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 200
+              items: { $ref: '#/components/schemas/ElementAbbreviation' }
+      responses:
+        '200':
+          description: The stored abbreviations.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ElementAbbreviation' }
+        '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/element-lists:
+    get:
+      operationId: listElementLists
+      tags: [elements]
+      summary: Uebungen and Listen
+      description: Role coach. Newest change first.
+      responses:
+        '200':
+          description: The lists.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/ElementListSummary' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+    post:
+      operationId: createElementList
+      tags: [elements]
+      summary: Create an Uebung or Liste
+      description: |
+        Role coach. 400 `validation` for an unknown `elementId` (withdrawn ones are accepted), a person that is not a participant, a group that does
+        not exist, a `category` with kind `list`, or a routine without `apparatus`. Written to the audit log (area `elements`).
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ElementListInput' }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ElementList' }
+        '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/element-lists/{id}:
+    get:
+      operationId: getElementList
+      tags: [elements]
+      summary: One Uebung or Liste
+      description: Role coach. 404 `not_found` for an unknown list.
+      parameters:
+        - $ref: '../../api/v2/core.yaml#/components/parameters/Id'
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ElementList' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../../api/v2/core.yaml#/components/responses/NotFound' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+    put:
+      operationId: replaceElementList
+      tags: [elements]
+      summary: Replace an Uebung or Liste
+      description: |
+        Role coach. Replaces items and assignees in one transaction. `updatedAt` is the value the client last saw; when it differs from the
+        stored one nothing is written and the answer is 409 `list_stale` («Jemand anderes hat diese Übung inzwischen geändert. Neu laden?»).
+        Same validation as the create.
+      parameters:
+        - $ref: '../../api/v2/core.yaml#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - $ref: '#/components/schemas/ElementListInput'
+                - type: object
+                  required: [updatedAt]
+                  properties:
+                    updatedAt: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Replaced.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ElementList' }
+        '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../../api/v2/core.yaml#/components/responses/NotFound' }
+        '409': { $ref: '../../api/v2/core.yaml#/components/responses/Conflict' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+    delete:
+      operationId: deleteElementList
+      tags: [elements]
+      summary: Delete an Uebung or Liste
+      description: Role coach. Hard delete, written to the audit log (area `elements`).
+      parameters:
+        - $ref: '../../api/v2/core.yaml#/components/parameters/Id'
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../../api/v2/core.yaml#/components/responses/NotFound' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/element-lists/{id}/items:
+    post:
+      operationId: appendElementListItems
+      tags: [elements]
+      summary: Append elements to a list
+      description: Role coach. Appends at the end in the given order, without a note; the same element twice is allowed. 400 `validation` for an unknown `elementId`, or when the list would exceed 60 items. Bumps `updatedAt`.
+      parameters:
+        - $ref: '../../api/v2/core.yaml#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [elementIds]
+              properties:
+                elementIds: { type: array, minItems: 1, maxItems: 60, items: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: The list after appending.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ElementList' }
+        '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../../api/v2/core.yaml#/components/responses/NotFound' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/groups:
+    get:
+      operationId: listGetuGroups
+      tags: [groups]
+      summary: Plan settings of every group
+      description: Role coach. One entry per group of a GeTu training, archived groups included. A new group starts with an empty `rotation` and `perSession` 0.
+      responses:
+        '200':
+          description: The settings.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/GetuGroup' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+  /packets/getu/groups/{id}:
+    put:
+      operationId: setGetuGroup
+      tags: [groups]
+      summary: Set a group's plan settings
+      description: Role head_coach or club_admin. `id` is the group. 404 when the group is not in a GeTu training. 400 `validation` for an unknown code or `perSession` above the length of `rotation`. Takes effect on the next plan preview or generation.
+      parameters:
+        - { $ref: '../../api/v2/core.yaml#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [rotation, perSession]
+              properties:
+                rotation: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/Apparatus' }, description: 'Ordered resource codes the group works through as a ring; may be empty.' }
+                perSession: { type: integer, minimum: 0, description: 'How many resources per session, at most the length of `rotation`.' }
+      responses:
+        '200':
+          description: The stored settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/GetuGroup' }
+        '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: '../../api/v2/core.yaml#/components/responses/NotFound' }
+        "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
+components:
+  schemas:
+    NullableDifficulty: { type: [string, 'null'], pattern: '^SW\d$' }
+    NullableSha256: { type: [string, 'null'], pattern: '^[0-9a-f]{64}$' }
+    NullableItemNote: { type: [string, 'null'], maxLength: 200 }
+    NullableApparatus: { type: [string, 'null'], x-extensible-enum: [BA, RE, BO, SSB, SR, SP] }
+    NullableCategory: { type: [string, 'null'], x-extensible-enum: [K1, K2, K3, K4, K5, K6, K7, DH] }
+    Apparatus: { type: string, x-extensible-enum: [BA, RE, BO, SSB, SR, SP], description: 'A GeTu resource code (apparatus), as in `packets/getu/manifest.json`; upper case only (`Ba` gets 400 `validation`).' }
+    Element:
+      type: object
+      required: [id, title, levels, groups, criteria, withdrawn]
+      properties:
+        id: { type: integer, description: STV catalogue id. }
+        title: { type: string }
+        apparatus: { $ref: '#/components/schemas/NullableApparatus' }
+        difficulty: { type: [string, 'null'], description: 'SW4..SW7, or null.' }
+        levels: { type: array, items: { type: string } }
+        groups: { type: array, items: { type: string } }
+        criteria: { type: array, items: { type: string } }
+        pictogram: { type: [string, 'null'], description: 'SHA-256; image at /packets/getu/elements/pictograms/{pictogram}.' }
+        withdrawn: { type: boolean }
+    ElementsFile:
+      type: object
+      description: 'The STV catalogue file. `apparatus` uses the upper-case codes (`BA`, `RE`, `BO`, `SSB`, `SR`, `SP`); a file in v1 spelling (`Ba`) gets 400 `validation`.'
+      additionalProperties: false
+      required: [schemaVersion, elements, pictograms, thumbnails]
+      properties:
+        schemaVersion: { type: integer, const: 3 }
+        source: { type: string, maxLength: 200 }
+        elements:
+          type: array
+          minItems: 1
+          maxItems: 5000
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, title, levels, groups, criteria]
+            properties:
+              id: { type: integer, minimum: 1, maximum: 100000 }
+              title: { type: string, minLength: 1, maxLength: 300 }
+              apparatus: { $ref: '#/components/schemas/NullableApparatus' }
+              difficulty: { $ref: '#/components/schemas/NullableDifficulty' }
+              levels: { type: array, maxItems: 20, items: { type: string, maxLength: 200 } }
+              groups: { type: array, maxItems: 20, items: { type: string, maxLength: 200 } }
+              criteria: { type: array, maxItems: 50, items: { type: string, maxLength: 1000 } }
+              pictogram: { $ref: '#/components/schemas/NullableSha256' }
+        pictograms:
+          type: object
+          maxProperties: 5000
+          propertyNames: { pattern: '^[0-9a-f]{64}$' }
+          additionalProperties: { type: string, maxLength: 1400000 }
+          description: 'SHA-256 to base64 PNG. Each key must equal the SHA-256 of its bytes and be named by an element; at most 1 MiB decoded.'
+        thumbnails:
+          type: object
+          maxProperties: 5000
+          propertyNames: { pattern: '^[0-9a-f]{64}$' }
+          additionalProperties: { type: string, maxLength: 90000 }
+          description: 'SHA-256 to base64 WebP (240 px wide). Keys equal the keys of `pictograms`; strict base64 starting `RIFF....WEBP`, at most 64 KB decoded. Derived data, never part of change detection.'
+    ElementsImportSummary:
+      type: object
+      required: [created, changed, withdrawn, restored, unchanged]
+      properties:
+        created: { type: integer }
+        changed: { type: integer }
+        withdrawn: { type: integer }
+        restored: { type: integer }
+        unchanged: { type: integer }
+    ElementsPreview:
+      type: object
+      required: [token, fileSha256, summary, items]
+      properties:
+        token: { type: string }
+        fileSha256: { type: string }
+        summary: { $ref: '#/components/schemas/ElementsImportSummary' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [action, id, title]
+            properties:
+              action: { type: string, x-extensible-enum: [create, update, withdraw, restore] }
+              id: { type: integer }
+              title: { type: string, description: 'The new value; for withdraw the stored one.' }
+              apparatus: { $ref: '#/components/schemas/NullableApparatus' }
+              changes:
+                type: array
+                description: Only on update (and restore with changed fields). A `pictogram` change carries the two hashes.
+                items:
+                  type: object
+                  required: [field, from, to]
+                  properties:
+                    field: { type: string, x-extensible-enum: [title, apparatus, difficulty, levels, groups, criteria, pictogram] }
+                    from: {}
+                    to: {}
+    ElementImport:
+      type: object
+      required: [id, createdAt, fileSha256, summary]
+      properties:
+        id: { type: string, format: uuid }
+        createdAt: { type: string, format: date-time }
+        person: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef', description: Null when the importer was removed. }
+        fileSha256: { type: string }
+        summary: { $ref: '#/components/schemas/ElementsImportSummary' }
+    ElementHintInput:
+      type: object
+      additionalProperties: false
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 4000 }
+    ElementHint:
+      type: object
+      required: [id, elementId, body, author, createdAt, updatedAt, mine]
+      properties:
+        id: { type: string, format: uuid }
+        elementId: { type: integer }
+        body: { type: string }
+        author: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+        mine: { type: boolean, description: The caller is the author. }
+    ElementDetail:
+      type: object
+      required: [element, hints, lists]
+      properties:
+        element: { $ref: '#/components/schemas/Element' }
+        hints: { type: array, items: { $ref: '#/components/schemas/ElementHint' } }
+        lists:
+          type: array
+          items:
+            type: object
+            required: [id, kind, name, position]
+            properties:
+              id: { type: string, format: uuid }
+              kind: { type: string, x-extensible-enum: [routine, list] }
+              name: { type: string }
+              position: { type: integer }
+    ElementAbbreviation:
+      type: object
+      additionalProperties: false
+      required: [abbr, expansion]
+      properties:
+        abbr: { type: string, minLength: 1, maxLength: 10, pattern: '^[a-z0-9]+$', description: 'Not `sw` followed by a digit and not a number (`12`, `#12`): 400 `validation`.' }
+        expansion: { type: string, minLength: 1, maxLength: 60 }
+    ElementListInput:
+      type: object
+      additionalProperties: false
+      required: [kind, name, items, people, groups]
+      properties:
+        kind: { type: string, x-extensible-enum: [routine, list] }
+        name: { type: string, minLength: 1, maxLength: 120 }
+        apparatus: { $ref: '#/components/schemas/NullableApparatus', description: Required (not null) for a routine. }
+        category: { $ref: '#/components/schemas/NullableCategory', description: Routine only; 400 with kind `list`. }
+        items:
+          type: array
+          maxItems: 60
+          description: Order is the position.
+          items:
+            type: object
+            additionalProperties: false
+            required: [elementId]
+            properties:
+              elementId: { type: integer, minimum: 1 }
+              note: { $ref: '#/components/schemas/NullableItemNote' }
+        people: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: Participants. }
+        groups: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+    ElementList:
+      type: object
+      required: [id, kind, name, items, people, groups, updatedAt, updatedBy]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, x-extensible-enum: [routine, list] }
+        name: { type: string }
+        apparatus: { $ref: '#/components/schemas/NullableApparatus' }
+        category: { $ref: '#/components/schemas/NullableCategory' }
+        items:
+          type: array
+          items:
+            type: object
+            required: [element]
+            properties:
+              element: { $ref: '#/components/schemas/Element' }
+              note: { type: [string, 'null'] }
+        people: { type: array, items: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' } }
+        groups: { type: array, items: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' }, description: 'Group `id` and `name`.' }
+        updatedAt: { type: string, format: date-time }
+        updatedBy: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' }
+    ElementListSummary:
+      type: object
+      required: [id, kind, name, itemCount, people, groups, updatedAt, updatedBy]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, x-extensible-enum: [routine, list] }
+        name: { type: string }
+        apparatus: { $ref: '#/components/schemas/NullableApparatus' }
+        category: { $ref: '#/components/schemas/NullableCategory' }
+        itemCount: { type: integer }
+        people: { type: array, items: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' } }
+        groups: { type: array, items: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' } }
+        updatedAt: { type: string, format: date-time }
+        updatedBy: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' }
+    GetuGroup:
+      type: object
+      required: [groupId, rotation, perSession]
+      properties:
+        groupId: { type: string, format: uuid }
+        rotation: { type: array, items: { $ref: '#/components/schemas/Apparatus' }, description: 'Ordered resource codes the group works through as a ring; may be empty.' }
+        perSession: { type: integer, minimum: 0, description: 'How many resources per session, at most the length of `rotation`.' }

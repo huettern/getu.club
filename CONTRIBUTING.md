@@ -2,7 +2,7 @@
 
 ## Layout
 
-- `api/openapi.yaml` is the contract. Change it first; server and clients follow it.
+- The API contract: `api/openapi.yaml` is v1, frozen for the released apps; v2 is written in `api/v2/*.yaml` and `packets/<id>/openapi.yaml` and joined by `pnpm api:bundle` into `api/v2/openapi.yaml` (never edit the bundle). Change the contract first; server and clients follow it.
 - `apps/api`: Fastify + PostgreSQL (TypeScript). `apps/web`: React + Vite (TypeScript). `apps/android`: Kotlin + Jetpack Compose. `apps/ios`: Swift + SwiftUI, XcodeGen (`docs/ios.md`).
 - Decisions are recorded as ADRs in `docs/adr/`.
 
