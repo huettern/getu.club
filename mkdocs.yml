@@ -31,6 +31,7 @@ nav:
       - Sport packets: adr/0013-sport-packets.md
       - Moving to the core and packet model: adr/0014-core-packet-move.md
       - J+S course scope, place and leader function: adr/0015-js-course-scope.md
+      - Platform users, password rule, names, «nicht erfasst», catch-up list: adr/0016-walk-follow-ups.md
       - Writing a sport packet: packets.md
   - Data model:
       - Data inventory: privacy/data-inventory.md

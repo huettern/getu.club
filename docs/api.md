@@ -28,3 +28,13 @@ Everything not listed here keeps its v1 path, operationId, shape and problem cod
 | `ElementAbbreviation.abbr` | `not` pattern | the rule is in the description (the server still answers 400) |
 | Platform settings | — | `minAndroidVersion`, `minIosVersion` (dotted version, `0` lets every build in) |
 | Problem codes | — | adds `client_outdated` |
+
+## Version 2 additions (ADR 0016)
+
+| Area | Change |
+|---|---|
+| Platform users | `GET /platform/users` (platform admin only) lists every account with its e-mail, login state and clubs with the highest coach role. No names. Each call writes one `platform_audit` line |
+| Passwords | `POST /auth/invites/{token}` refuses a password under the rule: at least `passwordMinLength` characters (default 10), at most 128, not on a common-password list, not built from the person's, club's or account's name or e-mail. A refusal is 400 `password_weak` with `reason`: `too_short`, `common` or `personal`. Clients show an unknown reason as «Passwort zu schwach». Version 1 answers 400 `validation` without a reason |
+| Names | Person and participant bodies and responses carry `firstName` and `lastName`. `name` is the display name, derived per club: the first name, or the first name and a short last-name prefix with a dot when first names collide («Lea Z.»). `name` is read-only |
+| Me tasks | `GET /me/tasks` opens to role coach. With `catchUp=true` it lists open attendance groups from the start of the current J+S course (or the season) instead of the last 14 days |
+| Attendance | A group may be saved as `skipped` («nicht erfasst»): the training took place, but nobody is recorded. It is not a gap and not an open group. Names, `empty: true` or `skipped: false` clear it. Version 1 shows it as recorded with nobody present |
