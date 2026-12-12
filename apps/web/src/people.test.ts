@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest'
-import { FUNCTION_LABEL, inviteLine, loginState, lockMinutes, rolesFor, rolesOf, uiRole } from './people'
+import { describe, expect, it, test } from 'vitest'
+import { FUNCTION_LABEL, inviteLine, loginState, lockMinutes, nameBody, noLast, rolesFor, rolesOf, uiRole } from './people'
 
 describe('people helpers', () => {
   it('maps the select to roles and back', () => {
@@ -34,4 +34,10 @@ describe('inviteLine', () => {
     expect(inviteLine(undefined, 'T2', f)).toBe('Link gültig bis <T2>')
     expect(inviteLine(undefined, null, f)).toBe('')
   })
+})
+
+test('names: an empty last name is flagged and never sent in a patch', () => {
+  expect([noLast({ lastName: '' }), noLast({ lastName: 'Muster' }), noLast({})]).toEqual([true, false, false])
+  expect(nameBody(' Lea ', '')).toEqual({ firstName: 'Lea' })
+  expect(nameBody('Lea', ' Muster ')).toEqual({ firstName: 'Lea', lastName: 'Muster' })
 })

@@ -6,7 +6,8 @@ import { groupLabel, groupOf, groupRefs } from './gymnasts'
 import { trainingTimes } from './rules'
 import { Select } from './Select'
 import { errText } from './act'
-import { FUNCTION_LABEL, inviteLine, LOGIN_LABEL, loginState, ROLE_LABEL, rolesFor, UiRole, uiRole } from './people'
+import { NameFields } from './NameFields'
+import { FUNCTION_LABEL, inviteLine, LOGIN_LABEL, loginState, nameBody, noLast, ROLE_LABEL, rolesFor, UiRole, uiRole } from './people'
 import { Segmented } from './Segmented'
 
 const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
@@ -36,7 +37,8 @@ type Sent = { to: string; at: string }
 
 function Editor({ person, link, sent, canSend, setLink, close }: { person: Person | null; link?: Invite; sent?: Sent; canSend: boolean; setLink: (i?: Invite, sent?: Sent) => void; close: () => void }) {
   const qc = useQueryClient()
-  const [name, setName] = useState(person?.name ?? '')
+  const [first, setFirst] = useState(person?.firstName ?? person?.name ?? '')
+  const [last, setLast] = useState(person?.lastName ?? '')
   const [email, setEmail] = useState(person?.email ?? '')
   const [role, setRole] = useState<UiRole>(person ? uiRole(person.roles) : 'coach')
   const [group, setGroup] = useState((person && groupOf(person)) ?? '')
@@ -71,8 +73,8 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
       // PATCH /people replaces the roles, so a gymnast keeps hers
       const roles = rolesFor(role, { gymnast: !!person?.roles.includes('participant'), js: jsCoach })
       const p = person
-        ? await api.patchPerson(person.id, { name: name.trim(), roles, ...(u && u !== person.email ? { email: u } : {}), ...(canJs && js.trim() !== (person.jsNumber ?? '') ? { jsNumber: js.trim() || null } : {}), ...(fn !== person.coachFunction ? { coachFunction: fn } : {}) })
-        : await api.createPerson({ name: name.trim(), roles, ...(u ? { email: u } : {}) })
+        ? await api.patchPerson(person.id, { ...nameBody(first, last), roles, ...(u && u !== person.email ? { email: u } : {}), ...(canJs && js.trim() !== (person.jsNumber ?? '') ? { jsNumber: js.trim() || null } : {}), ...(fn !== person.coachFunction ? { coachFunction: fn } : {}) })
+        : await api.createPerson({ firstName: first.trim(), lastName: last.trim(), roles, ...(u ? { email: u } : {}) })
       if (group === had) return
       if (group) await (had ? api.patchParticipant(p.id, { groupIds: [group] }) : api.createParticipant({ personId: p.id, groupIds: [group] }))
       else await api.patchParticipant(p.id, { groupIds: [] })
@@ -103,7 +105,7 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
   return (
     <form className="editor" onSubmit={save}>
       <div className="row">
-        <label>Name<input value={name} onChange={(e) => setName(e.target.value)} required /></label>
+        <NameFields first={first} last={last} setFirst={setFirst} setLast={setLast} lastOptional={!!person && noLast(person)} />
         <label>E-Mail (Login)<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="none" /></label>
         <Select label="Turner:in in Gruppe" value={group} options={[{ value: '', label: '– keine –' }, ...groups.map((g) => ({ value: g.id, label: groupLabel(g), sub: g.sub }))]} onChange={setGroup} />
         <Segmented label="Rolle" value={role} onChange={(v) => setRole(v as UiRole)} options={ROLE_OPTIONS.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
@@ -177,7 +179,7 @@ export function AdminPeople() {
   }
   const grp = groupRefs(useQuery({ queryKey: ['trainings'], queryFn: api.trainings }).data ?? [], trainingTimes)
   const list = (people.data ?? []).filter((p) => p.roles.includes('coach'))
-  // the hint «J+S-Nr. fehlt» is for J+S-Coaches only, and only for people in an active course
+  // the hint «J+S-Nummer fehlt» is for J+S-Coaches only, and only for people in an active course
   const missing = new Set(useQuery({ queryKey: ['js-missing'], queryFn: api.jsMissingNumbers, enabled: useOutletContext<Me>().roles.includes('js_coach') }).data?.personIds)
   return (
     <>
@@ -194,7 +196,7 @@ export function AdminPeople() {
               return (
               <Fragment key={p.id}>
                 <tr>
-                  <th scope="row">{p.name}{g && <small className="muted block">auch Turner:in · {g.name} {g.level}</small>}{missing.has(p.id) && <small className="js-warn block">J+S-Nr. fehlt</small>}</th>
+                  <th scope="row">{p.name}{noLast(p) && <small className="js-warn block">Nachname fehlt</small>}{g && <small className="muted block">auch Turner:in · {g.name} {g.level}</small>}{missing.has(p.id) && <small className="js-warn block">J+S-Nummer fehlt</small>}</th>
                   <td>{p.email ?? '–'} <small>({EMAIL_LABEL[p.emailState ?? 'missing']})</small></td>
                   <td>{ROLE_LABEL[uiRole(p.roles)]}{p.roles.includes('js_coach') && <> <span className="chip">J+S-Coach</span></>}</td>
                   <td>{FUNCTION_LABEL[p.coachFunction]}</td>

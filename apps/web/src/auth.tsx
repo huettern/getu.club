@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, LoginPage } from './api'
 import { lockMinutes } from './people'
+import { lengthProblem, PASSWORD_MAX, ruleText, weakText } from './password'
 import { Icon } from './icons'
 
 const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
@@ -180,14 +181,15 @@ export function Invite() {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const password = String(f.get('password'))
-    if (password.length < min) return setError(`Das Passwort braucht mindestens ${min} Zeichen.`)
+    const short = lengthProblem(password, min)
+    if (short) return setError(short)
     if (password !== f.get('again')) return setError('Die beiden Passwörter sind nicht gleich.')
     try {
       qc.setQueryData(['me'], await api.acceptInvite(token, { password }))
       nav('/')
     } catch (err) {
       const code = err instanceof ApiError ? err.code : ''
-      setError(tooMany(err) || (code === 'email_taken' ? 'Diese E-Mail-Adresse gehört schon jemand anderem.' : code === 'invite_invalid' ? 'Der Link ist ungültig oder abgelaufen.' : 'Das hat nicht geklappt. Versuche es nochmals.'))
+      setError(tooMany(err) || (code === 'password_weak' ? weakText(err instanceof ApiError ? err.reason : undefined) : code === 'email_taken' ? 'Diese E-Mail-Adresse gehört schon jemand anderem.' : code === 'invite_invalid' ? 'Der Link ist ungültig oder abgelaufen.' : 'Das hat nicht geklappt. Versuche es nochmals.'))
     }
   }
   if (invite.isLoading) return null
@@ -204,7 +206,7 @@ export function Invite() {
             {invite.data.email && <> für <strong>{invite.data.email}</strong></>}.{reset ? '' : ' Nach der Anmeldung wählst du deinen Verein.'}
           </p>
         </div>
-        <label>Neues Passwort<PasswordInput name="password" autoComplete="new-password" minLength={min} autoFocus required aria-describedby={error ? 'pw-err' : undefined} /><small className="muted">Mindestens {min} Zeichen</small></label>
+        <label>Neues Passwort<PasswordInput name="password" autoComplete="new-password" maxLength={PASSWORD_MAX} autoFocus required aria-describedby={error ? 'pw-err' : undefined} /><small className="muted">{ruleText(min)}</small></label>
         <label>Passwort wiederholen<PasswordInput name="again" autoComplete="new-password" required aria-describedby={error ? 'pw-err' : undefined} /></label>
         {error && <p id="pw-err" role="alert" className="error">{error}</p>}
         <button className="btn primary">Passwort setzen und anmelden</button>

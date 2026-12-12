@@ -49,7 +49,7 @@ export function Start() {
   const { msg, run } = useAct()
   const [view, setView] = useState('')
   const manager = me.roles.some((r) => r === 'head_coach' || r === 'club_admin')
-  const tasks = useQuery({ queryKey: ['tasks'], queryFn: api.tasks, enabled: att && manager })
+  const tasks = useQuery({ queryKey: ['tasks'], queryFn: () => api.tasks(), enabled: att && manager })
   const [allTasks, setAllTasks] = useState(false)
   const phone = usePhone()
   const [allGroups, setAllGroups] = useState(false)

@@ -20,3 +20,9 @@ export const lockMinutes = (retryAfterSeconds: number) => Math.max(1, Math.ceil(
 /** Status line of the invite block; only the parts that are known. `sent` exists only right after a send in this view. */
 export const inviteLine = (sent: { to: string; at: string } | undefined, expiry: string | null | undefined, fmt: (iso: string) => string) =>
   [sent && `Gesendet an ${sent.to} am ${fmt(sent.at)}`, expiry && `Link gültig bis ${fmt(expiry)}`].filter(Boolean).join(' · ')
+
+/** A migrated person can have an empty last name; the hint «Nachname fehlt» shows until it is edited. */
+export const noLast = (p: { lastName?: string }) => p.lastName === ''
+
+/** Name part of an edit body: a patch cannot clear the last name, so an empty one is left out. */
+export const nameBody = (first: string, last: string) => ({ firstName: first.trim(), ...(last.trim() ? { lastName: last.trim() } : {}) })

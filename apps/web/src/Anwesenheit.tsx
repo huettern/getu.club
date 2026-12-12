@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useBlocker, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, AttendanceDay, AttendanceKind, Me } from './api'
-import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openLabel, presentIds, relTime, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
+import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
 import { errText } from './act'
 import { untilWarning } from './availability'
 import { addDays, formatDate, formatDay, today } from './dates'
@@ -25,17 +25,20 @@ export function Attendance() {
   // Without a date: open on the latest training day still to record; the calendar of the last weeks also feeds the jump link of an empty day.
   const cal = useQuery({ queryKey: ['attendance-calendar', 'recent', max], queryFn: () => api.attendanceCalendar(addDays(max, -61), max), staleTime: 60_000 })
   const days = cal.data?.days ?? []
+  const open = params.get('view') === 'open'
   const date = asked || (cal.isLoading ? '' : defaultDate(days, max))
   // Pin the default in the URL, else a save (which refetches the calendar) would move the page to another open day.
-  useEffect(() => { if (!asked && date) setParams((p) => { p.set('date', date); return p }, { replace: true }) }, [asked, date, setParams])
+  useEffect(() => { if (!open && !asked && date) setParams((p) => { p.set('date', date); return p }, { replace: true }) }, [open, asked, date, setParams])
   // Local edits must survive refetches, so the query never refreshes by itself.
-  const q = useQuery({ queryKey: ['attendance', date], queryFn: () => api.attendance(date), staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, enabled: !!date })
+  const q = useQuery({ queryKey: ['attendance', date], queryFn: () => api.attendance(date), staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, enabled: !!date && !open })
   return (
     <div className="att">
       <h1>Anwesenheit</h1>
-      {(q.isLoading || !date) && <p className="muted" role="status">Lädt …</p>}
-      {q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
-      {q.data && <Day key={date} first={q.data} max={max} jump={nearestTraining(days, date, max)} onDate={(d) => setParams({ date: d })} />}
+      <Segmented hideLabel label="Ansicht" value={open ? 'open' : 'cal'} onChange={(v) => setParams(v === 'open' ? { view: 'open' } : {})} options={[{ value: 'cal', label: 'Kalender' }, { value: 'open', label: 'Offen' }]} />
+      {open && <OpenList onPick={(d, group) => setParams({ date: d, group })} />}
+      {!open && (q.isLoading || !date) && <p className="muted" role="status">Lädt …</p>}
+      {!open && q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
+      {!open && q.data && <Day key={date} first={q.data} max={max} jump={nearestTraining(days, date, max)} onDate={(d) => setParams({ date: d })} />}
     </div>
   )
 }
@@ -48,6 +51,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   const [loaded, setLoaded] = useState(first)
   const [present, setPresent] = useState(() => presentIds(first.groups))
   const [empties, setEmpties] = useState<Set<string>>(new Set())
+  const [skips, setSkips] = useState<Set<string>>(new Set()) // «Nicht erfasst»; never together with an empty mark
   const [kind, setKind] = useState(first.kind)
   const [duration, setDuration] = useState(first.durationMin)
   const [leaders, setLeaders] = useState<Record<string, string[]>>({}) // only the groups whose Leitung was edited here
@@ -64,7 +68,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   const coaches = (people.data ?? []).filter((p) => p.roles.some((r) => COACH_ROLES.includes(r)))
   const names = new Map([...coaches.map((p) => [p.id, p.name] as const), ...loaded.groups.flatMap((g) => g.leaders.map((l) => [l.id, l.name] as const))])
   const leadersOf = (g: AttendanceDay['groups'][number]) => leaders[g.group.id] ?? g.leaders.map((l) => l.id)
-  const diff = attendanceDiff(loaded.groups, present, empties, leaders)
+  const diff = attendanceDiff(loaded.groups, present, empties, leaders, skips)
   const driving = fahrtRows(loaded.groups, leaders, names).map((r) => r.id).filter((id) => drivers.has(id)) // a person who no longer leads cannot drive
   const dayChanged = kind !== loaded.kind || duration !== loaded.durationMin
   const driversChanged = !same(new Set(driving), new Set(loaded.drivers.map((d) => d.id)))
@@ -84,6 +88,14 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
     const n = new Set(empties)
     n.has(id) ? n.delete(id) : n.add(id)
     setEmpties(n)
+    setSkips(new Set([...skips].filter((x) => x !== id)))
+  }
+  const markSkipped = (id: string) => {
+    edit()
+    const n = new Set(skips)
+    n.has(id) ? n.delete(id) : n.add(id)
+    setSkips(n)
+    setEmpties(new Set([...empties].filter((x) => x !== id)))
   }
 
   const toggle = (id: string) => {
@@ -137,11 +149,13 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
       setLoaded(a)
       setPresent(next)
       setEmpties(new Set(scope === 'day' ? empties : [...empties].filter((id) => scope && id !== scope)))
+      setSkips(new Set(scope === 'day' ? skips : [...skips].filter((id) => scope && id !== scope)))
       setLeaders(scope === 'day' ? leaders : Object.fromEntries(Object.entries(leaders).filter(([id]) => scope && id !== scope)))
       setKind(a.kind)
       setDuration(a.durationMin)
       setDrivers(new Set([...a.drivers.map((d) => d.id), ...[...drivers].filter((id) => !sent.includes(id) && kind === 'Wettkampf')]))
       qc.invalidateQueries({ queryKey: ['attendance-calendar'] })
+      qc.invalidateQueries({ queryKey: ['tasks'] }) // a recorded group leaves the «Offen» list
       return true
     } catch (e) {
       setError(errText(e))
@@ -171,7 +185,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
           const ids = leadersOf(g)
           const plan = new Set(g.leadersPrefilled ? g.leaders.map((l) => l.id) : [])
           const status = leaderStatus(g)
-          const gs = groupStatus(!!g.recordedBy, g.empty, there, ms.length, changed, needsRecording(g, changed))
+          const gs = groupStatus(!!g.recordedBy, g.empty, there, ms.length, changed, needsRecording(g, changed), !!g.skipped)
           return (
             <div className={'card' + (g.mine ? ' own' : '') + (needsRecording(g, changed) ? ' need' : '')} key={g.group.id} id={`g-${g.group.id}`}>
               <div className="grp-head">
@@ -183,7 +197,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
               </div>
               {gs.text && (
                 <p className={`gstat ${gs.tone}`} role="status">
-                  {gs.text}{g.recordedBy && !changed && <span className="muted"> · {g.recordedBy.name.split(' ')[0]}, {time(g.recordedAt!)}</span>}
+                  {gs.text}{g.recordedBy && !changed && <span className="muted"> · {g.recordedBy.name}, {time(g.recordedAt!)}</span>}
                 </p>
               )}
               <div className="names">
@@ -195,6 +209,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
               </div>
               <div className="nt">
                 {gs.action && <button type="button" className="link" aria-pressed={empties.has(g.group.id)} onClick={() => markEmpty(g.group.id)}>{gs.tone === 'need' && <Warn />}{empties.has(g.group.id) ? '✓ ' : ''}Kein Training / niemand da</button>}
+                {there === 0 && !(g.skipped && !changed) && <button type="button" className="link" aria-pressed={skips.has(g.group.id)} onClick={() => markSkipped(g.group.id)}>{skips.has(g.group.id) ? '✓ ' : ''}Nicht erfasst</button>}
               </div>
               <div className="lead" role="group" aria-label={`Leitung, ${g.group.name}`}>
                 <div className="lead-h">
@@ -358,6 +373,31 @@ function Month({ date, max, onlyMine, onPick }: { date: string; max: string; onl
         })}
       </div>
       <p className="muted cal-key"><span className="cal-day tracked">✓</span> alles erfasst <span className="cal-day open">2 offen</span> Gruppen noch nicht erfasst <span className="cal-day planned">·</span> geplant</p>
+    </section>
+  )
+}
+
+/** Open groups since the start of the J+S course (or season), newest day first; a tap opens that day with the group in view. */
+function OpenList({ onPick }: { onPick: (date: string, groupId: string) => void }) {
+  const q = useQuery({ queryKey: ['tasks', 'catchUp'], queryFn: () => api.tasks(true) })
+  const all = q.data?.attendance ?? []
+  const [mine, setMine] = useState<boolean | null>(null) // null: own groups when there are any, as on the calendar
+  const onlyMine = mine ?? all.some((e) => e.mine)
+  const days = openDays(all, onlyMine)
+  return (
+    <section aria-label="Offene Trainings">
+      {q.isLoading && <p className="muted" role="status">Lädt …</p>}
+      {q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
+      {all.some((e) => e.mine) && all.some((e) => !e.mine) && (
+        <Segmented hideLabel label="Gruppen" value={onlyMine ? 'mine' : 'all'} onChange={(v) => setMine(v === 'mine')} options={[{ value: 'all', label: 'Alle Gruppen' }, { value: 'mine', label: 'Nur meine Gruppen' }]} />
+      )}
+      {q.data && !days.length && <p role="status">Alles erfasst.</p>}
+      {days.map((d) => (
+        <div className="card" key={d.date}>
+          <h2>{formatDay(d.date)}</h2>
+          {d.items.map((e) => <button key={e.group.id} type="button" className="link" onClick={() => onPick(d.date, e.group.id)}>{e.group.name} · {e.training.name}</button>)}
+        </div>
+      ))}
     </section>
   )
 }

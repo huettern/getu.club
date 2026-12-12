@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, Participant, Me, Training } from './api'
 import { errText } from './act'
 import { also, groupIdsOf, groupLabel, groupOf, groupRefs, initialFilter, movedText, visible } from './gymnasts'
-import { ROLE_LABEL, uiRole } from './people'
+import { NameFields } from './NameFields'
+import { nameBody, noLast, ROLE_LABEL, uiRole } from './people'
 import { trainingTimes } from './rules'
 import { Select } from './Select'
 import { Segmented } from './Segmented'
@@ -19,16 +20,16 @@ const useGroups = () => {
 }
 
 function Row({ g, groups, run, js: canJs }: { g: Participant; groups: ReturnType<typeof groupRefs>; run: (fn: () => Promise<unknown>, ok?: string) => void; js: boolean }) {
-  const [edit, setEdit] = useState<string | null>(null)
+  const [edit, setEdit] = useState<[string, string] | null>(null) // first and last name
   const [js, setJs] = useState('')
   const [gid, setGid] = useState('')
   const options = groups.map((x) => ({ value: x.id, label: groupLabel(x), sub: x.sub }))
   return (
     <tr>
       <th scope="row">
-        {edit === null ? g.name : (
-          <form className="seg" onSubmit={(e) => (e.preventDefault(), edit.trim() && run(() => api.patchParticipant(g.id, { groupIds: groupIdsOf(gid || groupOf(g)), name: edit.trim(), ...(canJs ? { jsNumber: js.trim() || null } : {}) }).then(() => (setEdit(null), gid && gid !== groupOf(g) ? movedText(edit.trim(), groups.find((x) => x.id === gid)?.name ?? '') : ''))))}>
-            <input aria-label={`Name von ${g.name}`} value={edit} onChange={(e) => setEdit(e.target.value)} required />
+        {edit === null ? <>{g.name}{noLast(g) && <small className="js-warn block">Nachname fehlt</small>}</> : (
+          <form className="seg" onSubmit={(e) => (e.preventDefault(), edit[0].trim() && run(() => api.patchParticipant(g.id, { groupIds: groupIdsOf(gid || groupOf(g)), ...nameBody(...edit), ...(canJs ? { jsNumber: js.trim() || null } : {}) }).then(() => (setEdit(null), gid && gid !== groupOf(g) ? movedText(edit[0].trim(), groups.find((x) => x.id === gid)?.name ?? '') : ''))))}>
+            <NameFields first={edit[0]} last={edit[1]} setFirst={(v) => setEdit([v, edit[1]])} setLast={(v) => setEdit([edit[0], v])} lastOptional={noLast(g)} />
             {canJs && <input aria-label={`J+S-Nummer von ${g.name}`} placeholder="J+S-Nummer" value={js} onChange={(e) => setJs(e.target.value)} inputMode="numeric" pattern="\d{4,10}" title="4 bis 10 Ziffern" />}
             <Select label={`Gruppe von ${g.name}`} value={gid} options={options} placeholder="– keine –" onChange={setGid} />
             <button className="btn primary">Speichern</button>
@@ -41,7 +42,7 @@ function Row({ g, groups, run, js: canJs }: { g: Participant; groups: ReturnType
       <td><span className={'chip' + (g.archived ? ' none' : '')}>{g.archived ? 'Archiviert' : 'Aktiv'}</span></td>
       <td>{also(g) ? <span className="chip">{also(g)}</span> : <span className="muted">–</span>}</td>
       <td>
-        {edit === null && <button className="link" onClick={() => (setEdit(g.name), setJs(g.jsNumber ?? ''), setGid(groupOf(g) ?? ''))}>Bearbeiten</button>}
+        {edit === null && <button className="link" onClick={() => (setEdit([g.firstName ?? g.name, g.lastName ?? '']), setJs(g.jsNumber ?? ''), setGid(groupOf(g) ?? ''))}>Bearbeiten</button>}
         {g.archived ? (
           <button className="link" onClick={() => run(() => api.patchParticipant(g.id, { groupIds: g.groupIds, archived: false }))}>Wiederherstellen</button>
         ) : (
@@ -61,7 +62,8 @@ export function AdminGymnasts() {
   const gymnasts = useQuery({ queryKey: ['gymnasts'], queryFn: api.participants })
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
   const canJs = useOutletContext<Me>().roles.includes('js_coach')
-  const [name, setName] = useState('')
+  const [first, setFirst] = useState('')
+  const [last, setLast] = useState('')
   const [personId, setPersonId] = useState('')
   const [existing, setExisting] = useState(false) // two-step choice: new person or an existing one
   const [groupId, setGroupId] = useState('')
@@ -90,8 +92,9 @@ export function AdminGymnasts() {
   const add = (e: React.FormEvent) => {
     e.preventDefault()
     run(async () => {
-      const g = await api.createParticipant(existing ? { personId, groupIds: [gid] } : { name: name.trim(), groupIds: [gid] })
-      setName('')
+      const g = await api.createParticipant(existing ? { personId, groupIds: [gid] } : { firstName: first.trim(), lastName: last.trim(), groupIds: [gid] })
+      setFirst('')
+      setLast('')
       setPersonId('')
       pick(gid)
       return `${g.name} zu ${groups.find((x) => x.id === gid)?.name} hinzugefügt`
@@ -110,10 +113,10 @@ export function AdminGymnasts() {
           <p className="muted">Namen lassen sich in der Anwesenheit nicht von Hand eintippen. Die Gruppen kommen aus dem Trainingsplan und werden unter «Gruppen» verwaltet. Eine Person kann Turner:in und Leitung mit Login zugleich sein: Wer schon unter «Personen und Logins» steht, wird hier nur einer Gruppe zugeteilt.</p>
         </details>
         <form className="fields add-g" onSubmit={add}>
-          <Segmented label="Person" value={existing ? 'old' : 'new'} onChange={(v) => (setExisting(v === 'old'), setName(''), setPersonId(''))} options={[{ value: 'new', label: 'Neue Person' }, { value: 'old', label: 'Bestehende Person' }]} />
+          <Segmented label="Person" value={existing ? 'old' : 'new'} onChange={(v) => (setExisting(v === 'old'), setFirst(''), setLast(''), setPersonId(''))} options={[{ value: 'new', label: 'Neue Person' }, { value: 'old', label: 'Bestehende Person' }]} />
           {existing
             ? <Select label="Bestehende Person" value={personId} options={personOptions} recent="people" onChange={setPersonId} placeholder="Person wählen …" />
-            : <label>Name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Vor- und Nachname" required /></label>}
+            : <NameFields first={first} last={last} setFirst={setFirst} setLast={setLast} />}
           <Select label="Gruppe" value={gid} options={groups.map((g) => ({ value: g.id, label: groupLabel(g), sub: g.sub }))} onChange={setGroupId} placeholder="Gruppe wählen …" />
           <button className="btn primary" disabled={!gid || (existing && !personId)}>Hinzufügen</button>
         </form>

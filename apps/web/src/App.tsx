@@ -31,6 +31,7 @@ import { PlatformShell } from './PlatformShell'
 import { PlatformClubs, PlatformNewClub } from './PlatformClubs'
 import { PlatformClubPage, PlatformFeatures, PlatformMembers, PlatformSettingsTab } from './PlatformClub'
 import { PlatformSystem } from './PlatformSystem'
+import { PlatformUsers } from './PlatformUsers'
 
 const MoreItem = ({ to, icon, label, close }: { to: string; icon: ReactNode; label: string; close: () => void }) => (
   <Link className="more-row" to={to} onClick={close}>{icon}<span>{label}</span><Icon name="chevron" size={18} /></Link>
@@ -189,6 +190,7 @@ export function App() {
             <Route path="funktionen" element={<PlatformFeatures />} />
             <Route path="einstellungen" element={<PlatformSettingsTab />} />
           </Route>
+          <Route path="benutzer" element={<PlatformUsers />} />
           <Route path="system/:tab?" element={<PlatformSystem />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

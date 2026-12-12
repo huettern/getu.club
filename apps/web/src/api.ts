@@ -11,13 +11,13 @@ export type Me = { id: string; name: string; username: string | null; email: str
 export type Membership = { club: Club; roles: Role[]; lastOpened: boolean }
 export type LoginState = 'active' | 'invited' | 'none' | 'locked'
 export type Person = {
-  id: string; name: string; roles: Role[]; hasLogin: boolean; groupIds: string[]
+  id: string; name: string; firstName?: string; lastName?: string; roles: Role[]; hasLogin: boolean; groupIds: string[]
   jsNumber: string | null // null for everybody without the role js_coach
   coachFunction: CoachFunction
   // admin callers only
   email?: string | null; emailState?: 'verified' | 'suggested' | 'missing'; loginState?: LoginState; inviteExpiresAt?: string | null; lastLoginAt?: string | null
 }
-export type Participant = { id: string; name: string; roles: Role[]; groupIds: string[]; archived: boolean; hasLogin: boolean; jsNumber: string | null }
+export type Participant = { id: string; name: string; firstName?: string; lastName?: string; roles: Role[]; groupIds: string[]; archived: boolean; hasLogin: boolean; jsNumber: string | null }
 export type Settings = {
   sessionDays: number; maxFailedLogins: number; lockMinutes: number; passwordMinLength: number; inviteDays: number
   backupEnabled: boolean; backupTime: string; backupKeepDays: number
@@ -46,12 +46,13 @@ export type MemberRole = 'coach' | 'head_coach' | 'club_admin'
 export type PlatformClub = Club & { memberCount: number; admins: { name: string; pending: boolean }[]; openInvites: number; lastLoginAt: string | null; createdAt: string; statusReason: string | null }
 export type CreatedClub = PlatformClub & { inviteUrl: string | null }
 export type PlatformMember = { personId: string; accountId: string; name: string; email: string | null; role: MemberRole; login: 'active' | 'invited' | 'locked' | 'never'; inviteExpiresAt: string | null; lastLoginAt: string | null; otherClubs: number }
+export type PlatformUser = { accountId: string; email: string | null; platformAdmin: boolean; login: PlatformMember['login']; clubs: { clubId: string; clubName: string; personId: string; role: MemberRole }[] }
 export type PlatformAdmin = { accountId: string; name: string; email: string | null; clubs: string[]; since: string }
 export type PlatformArea = 'clubs' | 'members' | 'features' | 'admins' | 'system' | 'backup'
 export type PlatformAuditEntry = { id: string; at: string; actor: string; clubId: string | null; clubName: string | null; area: PlatformArea; action: string; text: string; detail: Record<string, unknown> }
 export type PlatformAuditFilter = { clubId?: string; area?: PlatformArea; from?: string; to?: string }
 export type PlatformSettings = Pick<Settings, 'sessionDays' | 'maxFailedLogins' | 'lockMinutes' | 'passwordMinLength' | 'resetMinutes' | 'passwordResetEnabled' | 'usernameLoginUntil' | 'backupEnabled' | 'backupTime' | 'backupKeepDays' | 'privacyUrl' | 'inviteDays' | 'webmasterEmail'>
-export type NewClub = { slug: string; name: string; adminEmail: string; adminName?: string; features: Feature[] }
+export type NewClub = { slug: string; name: string; adminEmail: string; adminFirstName?: string; adminLastName?: string; features: Feature[] }
 export type Invite = { url: string; expiresAt: string; mailQueued: boolean }
 export type LoginPage = { privacyUrl: string; env: 'dev' | 'test' | 'prod'; passwordResetEnabled: boolean; usernameLoginUntil: string | null }
 export type CoachSlot = {
@@ -147,20 +148,20 @@ export type PersonRef = { id: string; name: string }
 export type AttendanceGroup = {
   group: { id: string; name: string; level: string; training: { id: string; name: string } }
   startTime: string | null; endTime: string | null; mine: boolean
-  recordedBy: PersonRef | null; recordedAt: string | null; empty: boolean
+  recordedBy: PersonRef | null; recordedAt: string | null; empty: boolean; skipped?: boolean
   leaders: { id: string; name: string; function: CoachFunction; until?: string | null }[]; leadersPrefilled: boolean; openSlots: number
   members: { id: string; name: string; present: boolean; moved?: boolean }[]
 }
 export type CalendarDay = { date: string; planned: number; open: number; recorded: number; openMine?: number; plannedMine?: number }
 export type AttendanceLogEntry = {
   at: string; by: PersonRef; group: { id: string; name: string } | null; text: string
-  entryKind?: 'group' | 'drivers'; added?: string[]; removed?: string[]; empty?: boolean; leaders?: string[]; drivers?: string[]
+  entryKind?: 'group' | 'drivers'; added?: string[]; removed?: string[]; empty?: boolean; skipped?: boolean; leaders?: string[]; drivers?: string[]
 }
 export type AttendanceDay = {
   date: string; kind: AttendanceKind; durationMin: number | null; recorded: boolean; drivers: PersonRef[]; groups: AttendanceGroup[]
   log: AttendanceLogEntry[]
 }
-export type AttendanceSave = { kind: AttendanceKind; durationMin: number | null; drivers: string[]; groups: { groupId: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean }[] }
+export type AttendanceSave = { kind: AttendanceKind; durationMin: number | null; drivers: string[]; groups: { groupId: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean }[] }
 export type Season = { startMonth: number; startDay: number }
 export type PayRates = { leiter: number; hilfsleiter: number; fahrt: number }
 export type PayCounts = { leiter: number; hilfsleiter: number; fahrten: number }
@@ -200,7 +201,7 @@ const CLIENT = `web/${/^\d+(\.\d+)*/.exec(import.meta.env.VITE_APP_VERSION ?? ''
 export const CLIENT_OUTDATED = 'client-outdated'
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, public retryAfter?: number) {
+  constructor(public status: number, public code: string, public retryAfter?: number, public reason?: string) {
     super(code)
   }
 }
@@ -216,7 +217,7 @@ async function req<T>(method: string, path: string, body?: unknown, raw?: boolea
   if (!res.ok) {
     if (res.status === 426) globalThis.dispatchEvent(new Event(CLIENT_OUTDATED))
     const p = await res.json().catch(() => null)
-    throw new ApiError(res.status, p?.code ?? 'unknown', typeof p?.retryAfter === 'number' ? p.retryAfter : undefined)
+    throw new ApiError(res.status, p?.code ?? 'unknown', typeof p?.retryAfter === 'number' ? p.retryAfter : undefined, typeof p?.reason === 'string' ? p.reason : undefined)
   }
   // 204 and bodiless 202 answers have no JSON
   const text = await res.text()
@@ -246,16 +247,17 @@ export const api = {
   audit: (f: AuditFilter, cursor?: string) => req<{ items: AuditEntry[]; nextCursor: string | null }>('GET', `/audit?${auditQuery(f, cursor)}`),
   people: () => req<Person[]>('GET', '/people'),
   participants: () => req<Participant[]>('GET', '/participants?archived=true'),
-  createParticipant: (body: { name: string; groupIds: string[] } | { personId: string; groupIds: string[] }) => req<Participant>('POST', '/participants', body),
-  patchParticipant: (id: string, body: Partial<{ name: string; archived: boolean; jsNumber: string | null; groupIds: string[] }>) => req<Participant>('PATCH', `/participants/${id}`, body),
+  createParticipant: (body: { firstName: string; lastName: string; groupIds: string[] } | { personId: string; groupIds: string[] }) => req<Participant>('POST', '/participants', body),
+  patchParticipant: (id: string, body: Partial<{ firstName: string; lastName: string; archived: boolean; jsNumber: string | null; groupIds: string[] }>) => req<Participant>('PATCH', `/participants/${id}`, body),
   platformClubs: () => req<PlatformClub[]>('GET', '/platform/clubs'),
   createPlatformClub: (body: NewClub) => req<CreatedClub>('POST', '/platform/clubs', body),
   patchPlatformClub: (id: string, body: Partial<{ name: string; features: Feature[]; status: ClubStatus; statusReason: string | null }>) => req<PlatformClub>('PATCH', `/platform/clubs/${id}`, body),
   putPlatformLogo: (id: string, file: Blob) => req<void>('PUT', `/platform/clubs/${id}/logo`, file, file.type),
   deletePlatformLogo: (id: string) => req<void>('DELETE', `/platform/clubs/${id}/logo`),
   lookupAccount: (email: string) => req<{ exists: boolean; name: string | null; clubs: string[] }>('GET', `/platform/accounts?email=${encodeURIComponent(email)}`),
+  platformUsers: () => req<PlatformUser[]>('GET', '/platform/users'),
   platformMembers: (id: string) => req<PlatformMember[]>('GET', `/platform/clubs/${id}/members`),
-  addPlatformMember: (id: string, body: { email: string; name?: string; role: MemberRole; send: boolean }) => req<{ member: PlatformMember; url?: string }>('POST', `/platform/clubs/${id}/members`, body),
+  addPlatformMember: (id: string, body: { email: string; firstName?: string; lastName?: string; role: MemberRole; send: boolean }) => req<{ member: PlatformMember; url?: string }>('POST', `/platform/clubs/${id}/members`, body),
   patchPlatformMember: (id: string, personId: string, body: Partial<{ role: MemberRole; loginLocked: boolean }>) => req<PlatformMember>('PATCH', `/platform/clubs/${id}/members/${personId}`, body),
   invitePlatformMember: (id: string, personId: string, send: boolean) => req<Invite>('POST', `/platform/clubs/${id}/members/${personId}/invite`, { send }),
   removePlatformMember: (id: string, personId: string) => req<void>('DELETE', `/platform/clubs/${id}/members/${personId}`),
@@ -267,8 +269,8 @@ export const api = {
   revokeAllSessions: () => req<{ removed: number }>('POST', '/platform/sessions/revoke'),
   platformAudit: (f: PlatformAuditFilter, cursor?: string) => req<{ items: PlatformAuditEntry[]; nextCursor: string | null }>('GET', `/platform/audit?${auditQuery(f, cursor)}`),
   loginPage: () => req<LoginPage>('GET', '/public/login-page'),
-  createPerson: (body: { name: string; roles: Role[]; email?: string }) => req<Person>('POST', '/people', body),
-  patchPerson: (id: string, body: Partial<{ name: string; email: string; roles: Role[]; loginLocked: boolean; jsNumber: string | null; coachFunction: CoachFunction }>) => req<Person>('PATCH', `/people/${id}`, body),
+  createPerson: (body: { firstName: string; lastName: string; roles: Role[]; email?: string }) => req<Person>('POST', '/people', body),
+  patchPerson: (id: string, body: Partial<{ firstName: string; lastName: string; email: string; roles: Role[]; loginLocked: boolean; jsNumber: string | null; coachFunction: CoachFunction }>) => req<Person>('PATCH', `/people/${id}`, body),
   deletePerson: (id: string) => req<void>('DELETE', `/people/${id}`),
   createInvite: (id: string, send?: boolean) => req<Invite>('POST', `/people/${id}/invite`, send === undefined ? undefined : { send }),
   mailStatus: () => req<MailStatus>('GET', '/system/mail'),
@@ -333,7 +335,7 @@ export const api = {
   jsExportPreview: (id: string, from: string, to: string) => req<ExportPreview>('GET', `/js/courses/${id}/export?from=${from}&to=${to}`),
   setJsNumber: (personId: string, jsNumber: string | null) => req<{ personId: string; jsNumber: string | null }>('PUT', `/js/people/${personId}/number`, { jsNumber }),
   jsMissingNumbers: () => req<{ personIds: string[] }>('GET', '/js/missing-numbers'),
-  tasks: () => req<Tasks>('GET', '/me/tasks'),
+  tasks: (catchUp?: boolean) => req<Tasks>('GET', `/me/tasks${catchUp ? '?catchUp=true' : ''}`),
   preferences: () => req<Preferences>('GET', '/me/preferences'),
   setPreferences: (body: Preferences) => req<Preferences>('PUT', '/me/preferences', body),
   groups: () => req<Omit<Group, 'regularCoaches'>[]>('GET', '/groups'),

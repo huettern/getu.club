@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { AttendanceGroup } from './api'
-import { dayFor, hasEdits, openLabel, saveSummary, groupStatus, relTime, logSentence, addMonths, attendanceDiff, changeCount, dayState, monthGrid, monthLabel, needsRecording, durationFor, durationLabel, fahrtRows, leaderStatus, presentIds, defaultDate, nearestTraining } from './attendance'
+import { dayFor, hasEdits, openLabel, saveSummary, groupStatus, relTime, logSentence, addMonths, attendanceDiff, changeCount, dayState, monthGrid, monthLabel, needsRecording, durationFor, durationLabel, fahrtRows, leaderStatus, presentIds, defaultDate, nearestTraining, openDays } from './attendance'
 
 const grp = (id: string, ms: [string, boolean, boolean?][], empty = false, leaders: string[] = [], prefilled = false, openSlots = 0, startTime: string | null = '18:00') =>
   ({ group: { id, name: id }, empty, startTime, leaders: leaders.map((l) => ({ id: l, name: l, function: 'leiter' })), leadersPrefilled: prefilled, openSlots, members: ms.map(([id, present, moved]) => ({ id, name: id, present, moved })) }) as AttendanceGroup
@@ -125,9 +125,9 @@ const g1 = { id: 'g1', name: 'Tu 1' }
 const entry = (o: object) => ({ text: 'Text vom Server', by, group: g1, entryKind: 'group' as const, ...o })
 
 test('change log in plain language, from the structured fields', () => {
-  expect(logSentence(entry({ added: ['Kevin'], removed: ['Anna', 'Urs'] }))).toBe('Lea hat Kevin (Tu 1) als anwesend markiert; Lea hat Anna, Urs (Tu 1) als abwesend markiert')
-  expect(logSentence(entry({ added: [], removed: [], empty: true, leaders: ['Marco', 'Timo'] }))).toBe('Lea hat Tu 1 als «Kein Training» erfasst; Lea hat die Leitung von Tu 1 auf Marco, Timo gesetzt')
-  expect(logSentence(entry({ added: [], removed: [], leaders: [] }))).toBe('Lea hat die Leitung von Tu 1 entfernt')
+  expect(logSentence(entry({ added: ['Kevin'], removed: ['Anna', 'Urs'] }))).toBe('Lea Muster hat Kevin (Tu 1) als anwesend markiert; Lea Muster hat Anna, Urs (Tu 1) als abwesend markiert')
+  expect(logSentence(entry({ added: [], removed: [], empty: true, leaders: ['Marco', 'Timo'] }))).toBe('Lea Muster hat Tu 1 als «Kein Training» erfasst; Lea Muster hat die Leitung von Tu 1 auf Marco, Timo gesetzt')
+  expect(logSentence(entry({ added: [], removed: [], leaders: [] }))).toBe('Lea Muster hat die Leitung von Tu 1 entfernt')
   expect(logSentence({ text: 't', by, group: null, entryKind: 'drivers', drivers: [] })).toBe('Fahrt: keine Fahrt erfasst')
   expect(logSentence({ text: 't', by, group: null, entryKind: 'drivers', drivers: ['Greta', 'Urs'] })).toBe('Fahrt: Greta, Urs')
 })
@@ -167,4 +167,25 @@ test('nearestTraining: closest training day up to max, tie goes earlier', () => 
   expect(nearestTraining([d('2026-11-26'), d('2026-11-30')], '2026-11-28', '2026-11-28')).toBe('2026-11-26')
   expect(nearestTraining([d('2026-11-24'), d('2026-11-28', 0), d('2026-11-30')], '2026-11-28', '2026-11-29')).toBe('2026-11-24')
   expect(nearestTraining([], '2026-11-28', '2026-11-28')).toBeUndefined()
+})
+
+test('«Nicht erfasst»: sent only with nobody present and not again once saved; a log line and its own status', () => {
+  const g = (o: object) => ({ group: { id: 'g1', name: 'Tu 1', level: '', training: { id: 't', name: 'T' } }, startTime: '18:00', endTime: '19:00', mine: true, recordedBy: null, recordedAt: null, empty: false, leaders: [], leadersPrefilled: false, openSlots: 0, members: [{ id: 'a', name: 'Anna', present: false }], ...o })
+  const skip = new Set(['g1'])
+  expect(attendanceDiff([g({})], new Set(), new Set(), {}, skip)).toEqual([{ groupId: 'g1', added: [], removed: [], skipped: true }])
+  expect(attendanceDiff([g({})], new Set(['a']), new Set(), {}, skip)).toEqual([{ groupId: 'g1', added: ['a'], removed: [] }])
+  expect(attendanceDiff([g({ skipped: true, recordedBy: { id: 'u', name: 'Lea' } })], new Set(), new Set(), {}, skip)).toEqual([])
+  expect(changeCount([{ groupId: 'g1', added: [], removed: [], skipped: true }])).toBe(1)
+  expect(saveSummary([g({})] as never, [{ groupId: 'g1', added: [], removed: [], skipped: true }], false, false)).toBe('Tu 1: Nicht erfasst')
+  expect(groupStatus(true, false, 0, 8, false, false, true)).toEqual({ tone: 'skipped', text: 'Nicht erfasst: Training fand statt', action: true })
+  expect(groupStatus(true, true, 0, 8, false, false, false).tone).toBe('empty') // distinct from «Kein Training»
+  expect(logSentence(entry({ skipped: true }))).toBe('Lea Muster hat Tu 1 als «Nicht erfasst» markiert')
+})
+
+test('open list: per date in server order, «Nur meine Gruppen» keeps own groups', () => {
+  const e = (date: string, id: string, mine?: boolean) => ({ date, group: { id, name: id }, training: { id: 't', name: 'T' }, mine })
+  const all = [e('2026-03-02', 'a', true), e('2026-03-02', 'b'), e('2026-02-27', 'c'), e('2026-02-20', 'd', true)]
+  expect(openDays(all, false).map((d) => [d.date, d.items.map((i) => i.group.id)])).toEqual([['2026-03-02', ['a', 'b']], ['2026-02-27', ['c']], ['2026-02-20', ['d']]])
+  expect(openDays(all, true).map((d) => [d.date, d.items.length])).toEqual([['2026-03-02', 1], ['2026-02-20', 1]])
+  expect(openDays([], true)).toEqual([])
 })

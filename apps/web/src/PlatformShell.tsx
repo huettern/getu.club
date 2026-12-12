@@ -20,11 +20,13 @@ export function PlatformShell() {
     nav('/login')
   }
   const system = path.startsWith('/plattform/system')
+  const users = path.startsWith('/plattform/benutzer')
   return (
     <div className="shell pshell">
       <nav className="rail plat" aria-label="Plattform">
         <img className="mark" src="/brand/getu-club-symbol.svg" alt="GeTu.club" width={32} height={32} />
-        <RailLink to="/plattform" label="Vereine" icon={<Icon name="verein" />} on={!system} />
+        <RailLink to="/plattform" label="Vereine" icon={<Icon name="verein" />} on={!system && !users} />
+        <RailLink to="/plattform/benutzer" label="Benutzer" icon={ICONS.mine} />
         <RailLink to="/plattform/system" label="System" icon={ICONS.admin} />
         <FeedbackLink open={feedback.open} />
         <Account me={me.data} logout={logout} switchClub />

@@ -5,6 +5,7 @@ import { api, CreatedClub, Feature, PlatformClub } from './api'
 import { errText } from './act'
 import { initials } from './club'
 import { FEATURES, FEATURE_LABEL, setFeature } from './features'
+import { NameFields } from './NameFields'
 import { Segmented } from './Segmented'
 import { SLUG, slugify } from './slug'
 import { CopyLink, day, dayTime, FEATURE_TEXT, needsText } from './platformUi'
@@ -78,7 +79,8 @@ export function PlatformNewClub() {
   const [slug, setSlug] = useState('')
   const [touched, setTouched] = useState(false)
   const [email, setEmail] = useState('')
-  const [adminName, setAdminName] = useState('')
+  const [adminFirst, setAdminFirst] = useState('')
+  const [adminLast, setAdminLast] = useState('')
   const [features, setFeatures] = useState<Feature[]>(FEATURES)
   const [lookup, setLookup] = useState<Lookup | null>(null)
   const [taken, setTaken] = useState<string[]>([]) // slugs the server refused
@@ -97,14 +99,14 @@ export function PlatformNewClub() {
     return () => ((live = false), clearTimeout(t))
   }, [mail])
   const existing = lookup?.exists === true
-  const ready = name.trim() && SLUG.test(shown) && !clash && /^\S+@\S+\.\S+$/.test(mail) && lookup && (existing || adminName.trim())
+  const ready = name.trim() && SLUG.test(shown) && !clash && /^\S+@\S+\.\S+$/.test(mail) && lookup && (existing || (adminFirst.trim() && adminLast.trim()))
   const submit = async (e: FormEvent) => {
     e.preventDefault()
     if (!ready || busy) return
     setBusy(true)
     setError('')
     try {
-      setCreated(await api.createPlatformClub({ slug: shown, name: name.trim(), adminEmail: mail, ...(existing ? {} : { adminName: adminName.trim() }), features }))
+      setCreated(await api.createPlatformClub({ slug: shown, name: name.trim(), adminEmail: mail, ...(existing ? {} : { adminFirstName: adminFirst.trim(), adminLastName: adminLast.trim() }), features }))
       qc.invalidateQueries({ queryKey: ['platform'] })
     } catch (err) {
       const msg = errText(err)
@@ -148,7 +150,7 @@ export function PlatformNewClub() {
             <p className="muted">Diese Person bekommt eine E-Mail und richtet den Verein ein. Weitere Mitglieder fügst du danach hinzu, oder sie oder er selbst.</p>
             <div className="fields">
               <label>E-Mail<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoCapitalize="none" maxLength={200} required /></label>
-              <label>Name<input value={existing ? lookup.name ?? '' : adminName} onChange={(e) => setAdminName(e.target.value)} disabled={existing} maxLength={100} required={!existing} /></label>
+              {existing ? <label>Name<input value={lookup.name ?? ''} disabled readOnly /></label> : <NameFields first={adminFirst} last={adminLast} setFirst={setAdminFirst} setLast={setAdminLast} />}
             </div>
             {existing ? (
               <p role="status">Zu dieser E-Mail gibt es schon ein GeTu.club-Konto: <strong>{lookup.name}</strong>{lookup.clubs.length > 0 && ` (Mitglied in ${lookup.clubs.join(', ')})`}. Die Person wird Mitglied und Vereinsadmin im neuen Verein und bekommt eine Benachrichtigung, kein neues Passwort.</p>
@@ -172,7 +174,7 @@ export function PlatformNewClub() {
           <dl className="kv">
             <dt>Verein</dt><dd>{name.trim() || '–'}</dd>
             <dt>Kürzel</dt><dd>{shown || '–'}</dd>
-            <dt>Vereinsadmin</dt><dd>{existing ? `${lookup.name}, bestehendes Konto` : adminName.trim() || mail || '–'}</dd>
+            <dt>Vereinsadmin</dt><dd>{existing ? `${lookup.name}, bestehendes Konto` : `${adminFirst} ${adminLast}`.trim() || mail || '–'}</dd>
             <dt>Funktionen</dt><dd>{features.length === FEATURES.length ? 'alle 4 an' : features.map((f) => FEATURE_LABEL[f]).join(', ') || 'keine'}</dd>
           </dl>
           <p className="muted sm">Wird im Plattform-Protokoll vermerkt.</p>

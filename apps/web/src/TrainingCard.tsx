@@ -26,7 +26,7 @@ export function LeaderUntil({ x, s, me, run, ended }: { x: CoachSlot; s: Session
     <>
       {warning && <b className="until">{warning}</b>}
       {warning && own && !ended && <button type="button" className="link" aria-label={`Ersatz suchen, ${s.date}`} onClick={() => run(() => api.release(x.id), 'Abgegeben.')}>Ersatz suchen</button>}
-      {may && !open && <button type="button" className={own ? 'btn early' : 'link'} onClick={() => { setValue(x.until ?? ''); setOpen(true) }}>{own ? 'Früher gehen…' : `Leitung von ${x.person.name.split(' ')[0]} nur bis …`}</button>}
+      {may && !open && <button type="button" className={own ? 'btn early' : 'link'} onClick={() => { setValue(x.until ?? ''); setOpen(true) }}>{own ? 'Früher gehen…' : `Leitung von ${x.person.name} nur bis …`}</button>}
       {may && open && (
         <span className="uedit">
           <input type="time" aria-label="Leitung bis" value={value} min={s.startTime} max={s.endTime} onChange={(e) => setValue(e.target.value)} />

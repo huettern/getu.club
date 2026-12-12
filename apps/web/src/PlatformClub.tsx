@@ -6,6 +6,7 @@ import { errText, Live, useAct } from './act'
 import { initials, logoProblem } from './club'
 import { changeText, FEATURES, FEATURE_LABEL, setFeature } from './features'
 import { usePhone } from './phone'
+import { NameFields } from './NameFields'
 import { Segmented } from './Segmented'
 import { opts, Select } from './Select'
 import { Sheet } from './Sheet'
@@ -158,7 +159,8 @@ type Lookup = { exists: boolean; name: string | null; clubs: string[] }
 function AddMember({ club, onClose }: { club: PlatformClub; onClose: () => void }) {
   const qc = useQueryClient()
   const [email, setEmail] = useState('')
-  const [name, setName] = useState('')
+  const [first, setFirst] = useState('')
+  const [last, setLast] = useState('')
   const [role, setRole] = useState<MemberRole>('coach')
   const [send, setSend] = useState(true)
   const [lookup, setLookup] = useState<Lookup | null>(null)
@@ -180,7 +182,7 @@ function AddMember({ club, onClose }: { club: PlatformClub; onClose: () => void 
     setBusy(true)
     setError('')
     try {
-      const r = await api.addPlatformMember(club.id, { email: mail, ...(existing || !name.trim() ? {} : { name: name.trim() }), role, send })
+      const r = await api.addPlatformMember(club.id, { email: mail, ...(existing ? {} : { firstName: first.trim(), lastName: last.trim() }), role, send })
       qc.invalidateQueries({ queryKey: ['platform'] })
       if (r.url) setUrl(r.url)
       else onClose()
@@ -206,7 +208,7 @@ function AddMember({ club, onClose }: { club: PlatformClub; onClose: () => void 
       {existing ? (
         <p role="status">Bestehendes Konto: <strong>{lookup.name}</strong>{lookup.clubs.length > 0 && ` (Mitglied in ${lookup.clubs.join(', ')})`}. Statt einer Einladung geht eine Benachrichtigung raus.</p>
       ) : (
-        lookup && <><p className="muted">Neue Person: Sie bekommt eine Einladung und setzt ihr Passwort selbst.</p><label>Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required /></label></>
+        lookup && <><p className="muted">Neue Person: Sie bekommt eine Einladung und setzt ihr Passwort selbst.</p><NameFields first={first} last={last} setFirst={setFirst} setLast={setLast} /></>
       )}
       <Select label="Rolle" value={role} onChange={(v) => setRole(v as MemberRole)} options={opts(ROLES)} />
       <label className="check"><input type="checkbox" checked={send} onChange={(e) => setSend(e.target.checked)} /> {existing ? 'Benachrichtigung jetzt per E-Mail senden' : 'Einladung jetzt per E-Mail senden'}</label>
@@ -230,7 +232,7 @@ function RoleDialog({ club, m, initial, onClose }: { club: PlatformClub; m: Plat
       setError(errText(e))
     }
   }
-  const first = m.name.split(' ')[0]
+  const first = m.name
   return (
     <>
       <p><strong>{m.name}</strong>, {m.email}, in {club.name}. Heute: {ROLE_LABEL[m.role]}.</p>
