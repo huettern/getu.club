@@ -32,9 +32,22 @@ export type Config = {
 
 const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated" };
 
+/** Request log fields as Fastify's default, but with the route pattern instead of the URL: invite, reset and device tokens sit in paths. */
+export const logReq = (req: any) => ({
+  method: req.method,
+  // Unmatched routes have no pattern, so strip the query and the token segments by hand.
+  // shortcut: only the first /invites|devices/<segment> is stripped, malformed separators such as `;` are not, upgrade if routes get such paths.
+  // A new route with a secret in its path must be added to this regex.
+  url: req.routeOptions?.url ?? String(req.url).split("?")[0].replace(/\/(invites|devices)\/[^/]+/, "/$1/:token"),
+  version: req.headers?.["accept-version"],
+  host: req.host,
+  remoteAddress: req.ip,
+  remotePort: req.socket?.remotePort,
+});
+
 export function buildApp(db: Db, cfg: Config) {
   const app = Fastify({
-    logger: cfg.appEnv !== "test",
+    logger: cfg.appEnv !== "test" && { serializers: { req: logReq } },
     trustProxy: true, // the client IP comes from Caddy's X-Forwarded-For (Caddy sets it from the real client address)
     // reject unknown properties instead of silently stripping them; no type coercion of bodies
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
