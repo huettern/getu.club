@@ -21,7 +21,7 @@ describe("clubs", () => {
   it("creates a club with all features and the default abbreviations, no elements; features are checked", async () => {
     const r = await lea("POST", "/platform/clubs", { slug: "turnen-m", name: "Turnen M", adminEmail: "jasmin@getu.test", adminName: "Jasmin Muster" });
     expect(r.statusCode).toBe(201);
-    expect(r.json()).toMatchObject({ slug: "turnen-m", features: ALL, status: "active", memberCount: 1, admins: [{ name: "Jasmin Muster", pending: true }], openInvites: 1, lastLoginAt: null, statusReason: null, inviteUrl: expect.stringContaining("/einladung/") });
+    expect(r.json()).toMatchObject({ slug: "turnen-m", features: ALL, status: "active", memberCount: 1, admins: [{ name: "Jasmin", pending: true }], openInvites: 1, lastLoginAt: null, statusReason: null, inviteUrl: expect.stringContaining("/einladung/") });
     const id = r.json().id;
     const abbrOf = async (club: string) => (await s.db.query("SELECT abbr, expansion FROM packet_getu_element_abbreviation WHERE club_id = $1", [club])).rows.map((x) => [x.abbr, x.expansion]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
     const abbr = await abbrOf(id);
@@ -90,10 +90,10 @@ describe("members", () => {
   const club = (p = "") => `/platform/clubs/${id}/members${p}`;
 
   it("adds a new address (invite link), refuses a second add, and links an existing account", async () => {
-    expect(await list()).toMatchObject([{ name: "Jasmin Muster", role: "club_admin", login: "invited", otherClubs: 0, lastLoginAt: null }]);
+    expect(await list()).toMatchObject([{ name: "Jasmin", role: "club_admin", login: "invited", otherClubs: 0, lastLoginAt: null }]);
     const add = await lea("POST", club(), { email: "Tom@Getu.Test", name: "Tom Neu", role: "coach", send: false });
     expect(add.statusCode).toBe(201);
-    expect(add.json()).toMatchObject({ member: { name: "Tom Neu", email: "tom@getu.test", role: "coach", login: "invited" }, url: expect.stringContaining("/einladung/") });
+    expect(add.json()).toMatchObject({ member: { name: "Tom", email: "tom@getu.test", role: "coach", login: "invited" }, url: expect.stringContaining("/einladung/") });
     expect((await lea("POST", club(), { email: "tom@getu.test", role: "coach", send: false })).json().code).toBe("already_member");
     expect((await lea("POST", club(), { email: "who@getu.test", role: "coach", send: false })).json().code).toBe("validation");
     expect((await lea("POST", club(), { email: "who@getu.test", name: "Who", role: "gymnast", send: false })).statusCode).toBe(400);
@@ -103,12 +103,12 @@ describe("members", () => {
     expect(old.statusCode).toBe(201);
     expect(old.json()).toEqual({ member: expect.objectContaining({ name: "Lea", role: "head_coach", login: "active", otherClubs: expect.any(Number) }) });
     expect(old.json().member.otherClubs).toBeGreaterThan(0);
-    expect((await list()).map((m) => m.name)).toEqual(["Jasmin Muster", "Lea", "Tom Neu"]);
+    expect((await list()).map((m) => m.name)).toEqual(["Jasmin", "Lea", "Tom"]);
   });
 
   it("changes roles, keeps one club admin, locks and unlocks, and never lets a platform admin lock themselves", async () => {
-    const tom = await find("Tom Neu");
-    const jasmin = await find("Jasmin Muster");
+    const tom = await find("Tom");
+    const jasmin = await find("Jasmin");
     const patch = (m: any, b: object) => lea("PATCH", club(`/${m.personId}`), b);
     expect((await patch(tom, { role: "club_admin" })).json().role).toBe("club_admin");
     expect((await patch(jasmin, { role: "coach" })).json().role).toBe("coach");
@@ -123,11 +123,11 @@ describe("members", () => {
   });
 
   it("makes a new one-time link and removes members", async () => {
-    const jasmin = await find("Jasmin Muster");
+    const jasmin = await find("Jasmin");
     const inv = await lea("POST", club(`/${jasmin.personId}/invite`), { send: false });
     expect(inv.json()).toMatchObject({ url: expect.stringContaining("/einladung/"), expiresAt: expect.any(String), mailQueued: false });
     expect((await lea("DELETE", club(`/${jasmin.personId}`))).statusCode).toBe(204);
-    expect((await list()).map((m) => m.name)).toEqual(["Lea", "Tom Neu"]);
+    expect((await list()).map((m) => m.name)).toEqual(["Lea", "Tom"]);
     // her account is gone with her only membership
     expect((await s.db.query("SELECT 1 FROM account WHERE lower(email) = 'jasmin@getu.test'")).rowCount).toBe(0);
     // lea's account stays (platform admin, other clubs)

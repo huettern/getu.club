@@ -28,7 +28,7 @@ describe("gymnasts", () => {
   it("creates a new gymnast with the section of the group's training, and an audit row", async () => {
     const ti = (await lea("POST", "/gymnasts", { name: "Neu Ti", groupId: await group("Ti 4") })).json();
     const tu = (await lea("POST", "/gymnasts", { name: "Neu Tu", groupId: await group("Tu 2") })).json();
-    expect(ti).toMatchObject({ name: "Neu Ti", roles: ["gymnast"], groupId: await group("Ti 4"), hasLogin: false });
+    expect(ti).toMatchObject({ name: "Neu", roles: ["gymnast"], groupId: await group("Ti 4"), hasLogin: false });
     const sec = async (id: string) => (await s.db.query("SELECT section FROM person WHERE id = $1", [id])).rows[0].section;
     expect([await sec(ti.id), await sec(tu.id)]).toEqual(["Ti", "Tu"]);
     expect([await rowsOf(ti.id), await rowsOf(tu.id)]).toEqual([1, 1]);

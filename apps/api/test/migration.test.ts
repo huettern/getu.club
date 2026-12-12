@@ -15,6 +15,7 @@ const URL_ = process.env.TEST_DATABASE_URL ?? "postgres://getu_test:getu_test@12
 const dir = new URL("../migrations/", import.meta.url);
 // These tests were written for the 030 schema, and the packet migrations 031 and 032 have their own tests below.
 const to030 = (all: Migration[]) => all.filter((f) => f.name < "031");
+const to038 = (all: Migration[]) => all.filter((f) => f.name < "039");
 
 let admin: pg.Pool, db: pg.Pool, schema: string;
 beforeAll(async () => {
@@ -37,12 +38,12 @@ async function inClub(p: pg.Pool, sc: string) {
 }
 
 // Builds a schema at 030 with the one club, loads data through `setup` on a pool scoped to the club, and hands both pools to `run`.
-async function at030(setup: (q: pg.Pool) => Promise<void>, run: (p: pg.Pool, q: pg.Pool) => Promise<void>) {
+async function at030(setup: (q: pg.Pool) => Promise<void>, run: (p: pg.Pool, q: pg.Pool) => Promise<void>, upTo = to030) {
   const sc = `t_${randomUUID().replace(/-/g, "")}`;
   await admin.query(`CREATE SCHEMA ${sc}`);
   const p = new pg.Pool({ connectionString: URL_, options: `-c search_path=${sc}` });
   try {
-    await migrate(p, to030);
+    await migrate(p, upTo);
     const q = await inClub(p, sc);
     try {
       await setup(q);
@@ -401,7 +402,7 @@ describe("the migration runner", () => {
   it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names).toEqual([...names].sort());
-    expect(names.slice(-5)).toEqual(["034_participation.sql", "035_getu_elements.sql", "036_audit_log_append_only.sql", "037_training_packet_getu.sql", "038_request_count_day.sql"]);
+    expect(names.slice(-5)).toEqual(["036_audit_log_append_only.sql", "037_training_packet_getu.sql", "038_request_count_day.sql", "039_person_names.sql", "040_attendance_skipped.sql"]);
   });
 
   it("refuses a repeated number and a missing packet folder", () => {
@@ -707,6 +708,34 @@ describe("migration 035_getu_elements", () => {
   });
 });
 
+describe("migration 039_person_names", () => {
+  it("splits on any whitespace, keeps full last names, computes each club alone and ends with the triggers", async () => {
+    let second = "";
+    await at030(
+      async (q) => {
+        for (const n of ["Lea Zimmermann", "Lea Meier", "  Anna \t Muster \n Frei ", "Solo"]) await q.query("INSERT INTO person (name, roles, section) VALUES ($1, '{coach}', 'Tu')", [n]);
+      },
+      async (p) => {
+        // a second club with the same first name, written on the owner connection without a club scope
+        second = (await p.query("INSERT INTO club (slug, name) VALUES ('zweiter', 'Zweiter') RETURNING id")).rows[0].id;
+        await p.query("INSERT INTO person (club_id, name, roles, section) VALUES ($1, 'Lea Ruf', '{coach}', 'Tu')", [second]);
+        await migrate(p);
+        const r = (await p.query("SELECT club_id = $1 AS other, name, first_name, last_name FROM person ORDER BY other, last_name", [second])).rows;
+        expect(r).toEqual([
+          { other: false, name: "Solo", first_name: "Solo", last_name: "" },
+          { other: false, name: "Lea M.", first_name: "Lea", last_name: "Meier" },
+          { other: false, name: "Anna", first_name: "Anna", last_name: "Muster Frei" },
+          { other: false, name: "Lea Z.", first_name: "Lea", last_name: "Zimmermann" },
+          { other: true, name: "Lea", first_name: "Lea", last_name: "Ruf" }, // the first club's Leas do not touch it
+        ]);
+        expect((await p.query("SELECT tgname FROM pg_trigger WHERE tgrelid = 'person'::regclass AND NOT tgisinternal ORDER BY 1")).rows.map((x) => x.tgname)).toEqual(["person_names_lock", "person_names_sync", "person_split_name"]);
+        expect((await p.query("SELECT current_setting('getu.names_sync', true) AS f")).rows[0].f).not.toBe("on");
+      },
+      to038,
+    );
+  });
+});
+
 describe("a full migrate", () => {
   it("gives every club table row security, the club_isolation policy and exactly the four data grants of the app role", async () => {
     const sc = `t_${randomUUID().replace(/-/g, "")}`;
@@ -752,7 +781,7 @@ describe("a full migrate", () => {
     try {
       await migrate(p);
       await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
-      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 038_request_count_day.sql is already applied/);
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 040_attendance_skipped.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);

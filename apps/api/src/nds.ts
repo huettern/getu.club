@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { audit } from "./audit.js";
 import { auth } from "./auth.js";
+import { SKIPPED } from "./attendance.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { jsTaken } from "./people.js";
@@ -35,7 +36,7 @@ export async function buildAwk(q: Q, from: string, to: string, group?: string, o
     `SELECT DISTINCT ON (ag.date, ag.group_id) to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, to_char(x.start_time, 'HH24:MI') AS start,
        (extract(epoch FROM x.end_time - x.start_time) / 60)::int AS minutes, h.name AS hall
      FROM attendance_group ag JOIN group_session gs ON gs.group_id = ag.group_id JOIN session x ON x.id = gs.session_id AND x.date = ag.date JOIN facility h ON h.id = x.facility_id
-     WHERE ag.date BETWEEN $1 AND $2 AND NOT ag.empty AND x.status = 'planned' AND gs.status = 'planned'
+     WHERE ag.date BETWEEN $1 AND $2 AND NOT ag.empty AND NOT ${SKIPPED()} AND x.status = 'planned' AND gs.status = 'planned'
        AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = ag.date), 'Training') = 'Training' AND ($3::uuid[] IS NULL OR ag.group_id = ANY($3))
      ORDER BY ag.date, ag.group_id, x.start_time`,
     [from, to, only ?? null],
@@ -76,15 +77,13 @@ const WEEKDAY = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
 export const field = (s: string) => { const v = /^[=+\-@]/.test(s) ? `'${s}` : s; return /[;"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
 /** UTF-8 with BOM, CRLF after every line including the last; a field is quoted only when it needs it. */
 export const formatSheet = (rows: string[][]) => "﻿" + [SHEET_HEADER.split(";"), ...rows].map((r) => r.map(field).join(";")).join("\r\n") + "\r\n";
-/** The first word is the first name (as «Hoi <Vorname>»), the rest the last name. */
-const splitName = (n: string) => { const [first, ...rest] = n.trim().split(/\s+/); return { first, last: rest.join(" ") }; };
 
-type SheetGroup = { date: string; gid: string; empty: boolean; gname: string; tname: string; start: string | null; end: string | null; hall: string | null; gsid: string | null; cancelled: boolean };
+type SheetGroup = { date: string; gid: string; empty: boolean; skipped: boolean; gname: string; tname: string; start: string | null; end: string | null; hall: string | null; gsid: string | null; cancelled: boolean };
 
 /** One row per person per recorded group session (days with saved attendance), leaders first; see GET /attendance/export in the contract. */
 export async function buildSheet(q: Q, from: string, to: string, group?: string, only?: string[]) {
   const groups = (await q.query(
-    `SELECT DISTINCT ON (ag.date, ag.group_id) to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, ag.empty, g.name AS gname, t.name AS tname,
+    `SELECT DISTINCT ON (ag.date, ag.group_id) to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, ag.empty, ${SKIPPED()} AS skipped, g.name AS gname, t.name AS tname,
        to_char(x.start_time, 'HH24:MI') AS start, to_char(x.end_time, 'HH24:MI') AS "end", h.name AS hall, gs.id AS gsid, (gs.id IS NOT NULL AND NOT (x.status = 'planned' AND gs.status = 'planned')) AS cancelled
      FROM attendance_group ag JOIN training_group g ON g.id = ag.group_id JOIN training t ON t.id = g.training_id
      LEFT JOIN (group_session gs JOIN session x ON x.id = gs.session_id JOIN facility h ON h.id = x.facility_id) ON gs.group_id = ag.group_id AND x.date = ag.date
@@ -92,34 +91,34 @@ export async function buildSheet(q: Q, from: string, to: string, group?: string,
      ORDER BY ag.date, ag.group_id, (x.status = 'planned' AND gs.status = 'planned') DESC NULLS LAST, x.start_time`,
     [from, to, only ?? null],
   )).rows as SheetGroup[];
-  const present = (await q.query("SELECT to_char(a.date, 'YYYY-MM-DD') AS date, a.group_id AS gid, p.id, p.name FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2", [from, to])).rows as { date: string; gid: string; id: string; name: string }[];
+  const present = (await q.query("SELECT to_char(a.date, 'YYYY-MM-DD') AS date, a.group_id AS gid, p.id, p.first_name AS first, p.last_name AS last FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2", [from, to])).rows as { date: string; gid: string; id: string; first: string; last: string }[];
   // shortcut: absent = an active gymnast of the group as it is now (no history of moves or archiving), upgrade when the roster needs a history
-  const members = (await q.query("SELECT p.id, p.name, x.group_id AS gid FROM person p JOIN participation x ON x.person_id = p.id WHERE 'participant' = ANY(p.roles) AND NOT p.participant_archived")).rows as { id: string; name: string; gid: string }[];
-  const leaders = (await q.query("SELECT to_char(l.date, 'YYYY-MM-DD') AS date, l.group_id AS gid, p.id, p.name FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date BETWEEN $1 AND $2", [from, to])).rows as { date: string; gid: string; id: string; name: string }[];
+  const members = (await q.query("SELECT p.id, p.first_name AS first, p.last_name AS last, x.group_id AS gid FROM person p JOIN participation x ON x.person_id = p.id WHERE 'participant' = ANY(p.roles) AND NOT p.participant_archived")).rows as { id: string; first: string; last: string; gid: string }[];
+  const leaders = (await q.query("SELECT to_char(l.date, 'YYYY-MM-DD') AS date, l.group_id AS gid, p.id, p.first_name AS first, p.last_name AS last FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date BETWEEN $1 AND $2", [from, to])).rows as { date: string; gid: string; id: string; first: string; last: string }[];
 
   type R = { gid: string; date: string; start: string; gname: string; role: number; last: string; first: string; id: string; cells: string[] };
   const out: R[] = [];
-  const add = (g: SheetGroup | null, d: string, role: 0 | 1 | 2, label: string, name: string, status: string, id = "") => {
-    const n = splitName(name);
+  const add = (g: SheetGroup | null, d: string, role: 0 | 1 | 2, label: string, n: { first: string; last: string }, status: string, id = "") => {
     const wd = WEEKDAY[new Date(`${d}T00:00:00Z`).getUTCDay()];
     out.push({ gid: g?.gid ?? "", date: d, start: g?.start ?? "", gname: g?.gname ?? "", role, last: n.last, first: n.first, id,
       cells: [d, wd, g?.start ?? "", g?.end ?? "", g?.tname ?? "", g?.gname ?? "", g?.hall ?? "", label, n.last, n.first, status] });
   };
-  const names = new Map(members.map((m) => [m.id, m.name]));
+  const none = { first: "", last: "" };
   for (const d of new Set(groups.map((g) => g.date))) {
     const day = groups.filter((g) => g.date === d);
     const real = day.filter((g) => !g.empty && !g.cancelled);
     const dayLeaders = leaders.filter((l) => l.date === d);
     const attended = new Set(present.filter((r) => r.date === d).map((r) => r.id));
     for (const g of day) {
-      if (g.empty || g.cancelled) { add(g, d, 2, "", "", "kein Training"); continue; }
-      const here = new Map(present.filter((r) => r.date === d && r.gid === g.gid).map((r) => [r.id, r.name]));
+      if (g.empty || g.cancelled) { add(g, d, 2, "", none, "kein Training"); continue; }
+      if (g.skipped) { add(g, d, 2, "", none, "nicht erfasst"); continue; } // the saved Leitung rows below stay
+      const here = new Map(present.filter((r) => r.date === d && r.gid === g.gid).map((r) => [r.id, r]));
       const absent = members.filter((m) => m.gid === g.gid && !attended.has(m.id));
-      for (const [id, name] of here) if (!dayLeaders.some((l) => l.id === id)) add(g, d, 1, "Turner:in", name, "anwesend", id); // a leader is one row, as Leiter:in
-      for (const m of absent) if (!dayLeaders.some((l) => l.id === m.id)) add(g, d, 1, "Turner:in", names.get(m.id)!, "abwesend", m.id);
+      for (const [id, n] of here) if (!dayLeaders.some((l) => l.id === id)) add(g, d, 1, "Turner:in", n, "anwesend", id); // a leader is one row, as Leiter:in
+      for (const m of absent) if (!dayLeaders.some((l) => l.id === m.id)) add(g, d, 1, "Turner:in", m, "abwesend", m.id);
     }
     // a leader is a row in each recorded group they lead (none for a cancelled or empty group)
-    for (const g of real) for (const l of dayLeaders.filter((x) => x.gid === g.gid)) add(g, d, 0, "Leiter:in", l.name, "anwesend", l.id);
+    for (const g of real) for (const l of dayLeaders.filter((x) => x.gid === g.gid)) add(g, d, 0, "Leiter:in", l, "anwesend", l.id);
   }
   const cmp = (a: string, b: string) => a.localeCompare(b, "de");
   return out
@@ -200,9 +199,9 @@ export function ndsRoutes(api: FastifyInstance, db: Db) {
     const b = req.body as { file: string; dryRun: boolean };
     const people = parseTeilnehmende(Buffer.from(b.file, "base64"));
     return tx(db, async (c) => {
-      const club = (await c.query("SELECT id, name, js_number AS js FROM person")).rows as { id: string; name: string; js: string | null }[];
+      const club = (await c.query("SELECT id, name, first_name, last_name, js_number AS js FROM person")).rows as { id: string; name: string; first_name: string; last_name: string; js: string | null }[];
       const byName = new Map<string, typeof club>();
-      for (const p of club) byName.set(norm(p.name), [...(byName.get(norm(p.name)) ?? []), p]);
+      for (const p of club) { const k = norm(`${p.first_name} ${p.last_name}`); byName.set(k, [...(byName.get(k) ?? []), p]); }
       const holder = new Map(club.filter((p) => p.js).map((p) => [p.js!, p.id]));
       const taken = new Set<string>();
       const entries = people.map((e) => {

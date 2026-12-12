@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "pnpm --filter @getu/packet-getu build && tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "tsc && cp -R src/data dist/",
     "start": "node dist/server.js",
     "test": "vitest run",
     "seed": "tsx src/seed-cli.ts",

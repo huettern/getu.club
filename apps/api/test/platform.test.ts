@@ -1,6 +1,8 @@
+import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createClub } from "../src/clubs.js";
-import { setup, as } from "./helpers.js";
+import { addInvite, addLogin, as, setup } from "./helpers.js";
+import { parseBundle } from "./miniYaml.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => (s = await setup()));
@@ -29,13 +31,13 @@ describe("platform clubs", () => {
     const token = r.json().inviteUrl.split("/einladung/")[1];
     const redeem = await s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${token}`, payload: { password: "bea-secret-123" } });
     expect(redeem.statusCode).toBe(200);
-    expect(redeem.json()).toMatchObject({ name: "Bea Muster", club: { slug: "turnen-b" }, roles: expect.arrayContaining(["club_admin"]) });
+    expect(redeem.json()).toMatchObject({ name: "Bea", club: { slug: "turnen-b" }, roles: expect.arrayContaining(["club_admin"]) });
     const cookie = { getu_session: redeem.cookies.find((c) => c.name === "getu_session")!.value };
     const people = await s.app.inject({ method: "GET", url: "/api/v1/people", cookies: cookie });
-    expect(people.json().map((p: any) => p.name)).toEqual(["Bea Muster"]);
+    expect(people.json().map((p: any) => p.name)).toEqual(["Bea"]);
     expect((await s.app.inject({ method: "GET", url: "/api/v1/platform/clubs", cookies: cookie })).statusCode).toBe(403);
     // invisible from club A
-    expect((await (await as(s.app, "marco"))("GET", "/people")).json().map((p: any) => p.name)).not.toContain("Bea Muster");
+    expect((await (await as(s.app, "marco"))("GET", "/people")).json().map((p: any) => p.name)).not.toContain("Bea");
   });
 
   it("an existing account with a password gets the membership without an invite", async () => {
@@ -79,5 +81,50 @@ describe("platform feedback", () => {
     expect((await lea("GET", `/platform/feedback?clubId=${b.id}`)).json().map((f: any) => f.text)).toEqual(["Aus Verein F"]);
     expect((await lea("GET", "/platform/feedback?status=done")).json().every((f: any) => f.status === "done")).toBe(true);
     expect((await lea("GET", "/platform/feedback?clubId=nope")).statusCode).toBe(400);
+  });
+});
+
+describe("platform users (v2)", () => {
+  const contract = parseBundle(readFileSync(new URL("../../../api/v2/openapi.yaml", import.meta.url), "utf8")).components.schemas.PlatformUser;
+  const logLines = async () => Number((await s.db.query("SELECT count(*) FROM platform_audit WHERE action = 'users.list'")).rows[0].count);
+
+  it("lists every account across clubs by e-mail, with coach-role persons only, and writes one log line per call", async () => {
+    const lea = await as(s.app, "lea", "v2");
+    await createClub(s.appDb, { slug: "u-club", name: "Aaa Club", adminEmail: "zed@getu.test", adminName: "Zed Zorn" }, "http://x", "test");
+    const mia = await addLogin(s.db, { name: "Mia", email: "mia@getu.test", pw: false, roles: "{coach}" }); // no password
+    await addInvite(s.db, "tok-mia-verify", mia.id, "verify_email", "mia@getu.test");
+    const noa = await addLogin(s.db, { name: "Noa", email: "noa@getu.test", pw: false, roles: "{head_coach}" });
+    await addInvite(s.db, "tok-noa-invite", noa.id, "invite", "noa@getu.test");
+    await addLogin(s.db, { name: "Kid", email: "kid@getu.test", roles: "{participant}" }); // participant only
+    await s.db.query("INSERT INTO account (email) VALUES ('orphan@getu.test')");
+    const before = await logLines();
+
+    const r = await lea("GET", "/platform/users");
+    expect(r.statusCode).toBe(200);
+    const users = r.json();
+    const emails = users.map((u: any) => u.email).filter(Boolean); // accounts without an address come last
+    expect(emails).toEqual([...emails].sort());
+    expect(users.at(-1).email).toBeNull();
+    const by = (e: string) => users.find((u: any) => u.email === e);
+    expect(by("mia@getu.test")).toMatchObject({ login: "never", clubs: [{ clubName: "TV Musterdorf", role: "coach" }] });
+    expect(by("noa@getu.test")).toMatchObject({ login: "invited", clubs: [{ role: "head_coach" }] });
+    expect(by("kid@getu.test").clubs).toEqual([]);
+    expect(by("orphan@getu.test")).toMatchObject({ login: "never", clubs: [], platformAdmin: false });
+    expect(by("zed@getu.test")).toMatchObject({ login: "invited", clubs: [{ clubName: "Aaa Club", role: "club_admin" }] });
+    const l = by("lea@getu.test");
+    expect(l.platformAdmin).toBe(true);
+    expect(l.clubs.map((c: any) => c.clubName)).toEqual([...l.clubs.map((c: any) => c.clubName)].sort((a: string, b: string) => a.localeCompare(b, "de")));
+    // no column leaks: the keys are the contract's
+    for (const u of users) expect(Object.keys(u).sort()).toEqual(Object.keys(contract.properties).sort());
+    for (const c of l.clubs) expect(Object.keys(c).sort()).toEqual(Object.keys(contract.properties.clubs.items.properties).sort());
+    expect(await logLines()).toBe(before + 1);
+    expect((await s.db.query("SELECT actor, text, target_club_id, detail FROM platform_audit WHERE action = 'users.list' ORDER BY id DESC LIMIT 1")).rows[0]).toMatchObject({ actor: "Lea", text: "Benutzerliste geöffnet", target_club_id: null, detail: {} });
+    await lea("GET", "/platform/users");
+    expect(await logLines()).toBe(before + 2);
+  });
+
+  it("is closed to everybody but a platform admin, and does not exist on v1", async () => {
+    expect((await (await as(s.app, "marco", "v2"))("GET", "/platform/users")).statusCode).toBe(403);
+    expect((await (await as(s.app, "lea", "v1"))("GET", "/platform/users")).statusCode).toBe(404);
   });
 });

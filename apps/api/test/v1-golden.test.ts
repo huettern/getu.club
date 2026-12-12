@@ -97,7 +97,7 @@ describe("v1 golden: writes, each followed by the reads it changes", () => {
     const g = await lea("POST", "/gymnasts", { name: "Golden Neu", groupId: await groupId("Tu 2") });
     await golden("gymnast-create", g, 201);
     await golden("gymnast-move", await lea("PATCH", `/gymnasts/${g.json().id}`, { groupId: await groupId("Ti 4"), name: "Golden Verschoben" }));
-    const orphan = (await lea("GET", "/gymnasts")).json().find((x: any) => x.name === "Golden Ohne Gruppe");
+    const orphan = (await lea("GET", "/gymnasts")).json().find((x: any) => x.name.startsWith("Golden O")); // «Golden O.» once the Goldens share a first name
     await golden("gymnast-orphan-gets-group", await lea("PATCH", `/gymnasts/${orphan.id}`, { groupId: await groupId("Tu 3") }));
     await golden("gymnast-existing-person", await lea("POST", "/gymnasts", { personId: person.id, groupId: await groupId("Tu 1") }), 201);
     await golden("gymnast-archive", await lea("PATCH", `/gymnasts/${g.json().id}`, { groupId: await groupId("Ti 4"), archived: true }));

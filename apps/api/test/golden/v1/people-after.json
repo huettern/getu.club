@@ -273,7 +273,7 @@
   },
   {
     "id": "<id 21>",
-    "name": "Golden Hilfsleiter",
+    "name": "Golden H.",
     "roles": [
       "coach",
       "head_coach",
@@ -292,7 +292,7 @@
   },
   {
     "id": "<id 23>",
-    "name": "Golden Ohne Gruppe",
+    "name": "Golden O.",
     "roles": [
       "gymnast"
     ],
@@ -309,7 +309,7 @@
   },
   {
     "id": "<id 25>",
-    "name": "Golden Verschoben",
+    "name": "Golden V.",
     "roles": [
       "gymnast"
     ],
@@ -1111,7 +1111,7 @@
   },
   {
     "id": "<id 73>",
-    "name": "Test Umsteiger",
+    "name": "Test",
     "roles": [
       "coach"
     ],

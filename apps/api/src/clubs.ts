@@ -6,27 +6,27 @@ import { tx, withAccount, withClub, type Db } from "./db.js";
 import { checkFeatures, FEATURES } from "./features.js";
 import { HttpError } from "./errors.js";
 import { linkMail, mailReady, queueMail } from "./mail.js";
-import { invitePerson } from "./people.js";
+import { fullName, invitePerson, namePart } from "./people.js";
 
 /** The coach roles of a member: Leiter:in, Hauptleiter:in, Vereinsadmin (the highest one is what the UI shows). */
 export const MEMBER_ROLES = { coach: ["coach"], head_coach: ["coach", "head_coach"], club_admin: ["coach", "head_coach", "club_admin"] } as const;
 export const COACH ="'{coach,head_coach,club_admin}'::text[]";
 
-export type NewClub = { slug: string; name: string; adminEmail: string; adminName?: string; features?: string[] };
+export type NewClub = { slug: string; name: string; adminEmail: string; adminName?: string; adminFirstName?: string; adminLastName?: string; features?: string[] };
 /** An account that already exists for an address: its login state, its name (that of its person in the club opened last) and the names of its clubs. */
-export type Known = { id: string; pw: boolean; name: string | null; clubs: string[] };
+export type Known = { id: string; pw: boolean; name: string | null; first: string | null; last: string | null; clubs: string[] };
 
 /** The clubs an account is a member of (a coach role there), the club opened last first, through the account scope. */
 const membershipsOf = async (db: Db, id: string) =>
-  (await withAccount(db, id, (c) => c.query(`SELECT p.name, c.name AS club FROM person p JOIN club c ON c.id = p.club_id JOIN account a ON a.id = p.account_id
-    WHERE p.account_id = $1 AND p.roles && ${COACH} ORDER BY (c.id = a.last_club_id) DESC, c.name`, [id]))).rows as { name: string; club: string }[];
+  (await withAccount(db, id, (c) => c.query(`SELECT p.name, p.first_name, p.last_name, c.name AS club FROM person p JOIN club c ON c.id = p.club_id JOIN account a ON a.id = p.account_id
+    WHERE p.account_id = $1 AND p.roles && ${COACH} ORDER BY (c.id = a.last_club_id) DESC, c.name`, [id]))).rows as { name: string; first_name: string; last_name: string; club: string }[];
 
 /** The account with this (lower-cased) address, or null. */
 export async function accountInfo(db: Db, email: string): Promise<Known | null> {
   const a = (await db.query("SELECT id, password_hash IS NOT NULL AS pw FROM account WHERE lower(email) = $1", [email])).rows[0];
   if (!a) return null;
   const ms = await membershipsOf(db, a.id);
-  return { id: a.id, pw: a.pw, name: ms[0]?.name ?? null, clubs: ms.map((m) => m.club) };
+  return { id: a.id, pw: a.pw, name: ms[0]?.name ?? null, first: ms[0]?.first_name ?? null, last: ms[0]?.last_name ?? null, clubs: ms.map((m) => m.club) };
 }
 
 /** Display name of an account (it has none of its own): its person in the club opened last, else its address, else its username. */
@@ -42,11 +42,13 @@ export const accountClubs = async (db: Db, id: string) => (await membershipsOf(d
  * Puts an address into the open club (`c` is a transaction in that club) as a person with `roles`: on its existing account (409 `already_member` when it is in the club already) or on a new one.
  * An account without a password gets an invite (`url`; mailed when `send` is not false and mail is on), one with a password a notice mail. Audits with `by`.
  */
-export async function addMember(c: PoolClient, o: { email: string; name: string; roles: readonly string[]; known: Known | null; club: string; publicUrl: string; send?: boolean; by: string; intro: string }) {
+export async function addMember(c: PoolClient, o: { email: string; name?: string; firstName?: string; lastName?: string; roles: readonly string[]; known: Known | null; club: string; publicUrl: string; send?: boolean; by: string; intro: string }) {
+  // the parts (v2), or a name that the row trigger splits (v1, the CLI)
+  const shown = o.firstName ? fullName(o.firstName, o.lastName ?? "") : o.name!;
   const accountId = o.known?.id ?? (await c.query("INSERT INTO account (email) VALUES ($1) RETURNING id", [o.email])).rows[0].id;
   let personId: string;
   try {
-    personId = (await c.query("INSERT INTO person (name, account_id, roles, section) VALUES ($1, $2, $3, 'Tu') RETURNING id", [o.name, accountId, o.roles])).rows[0].id;
+    personId = (await c.query("INSERT INTO person (name, first_name, last_name, account_id, roles, section) VALUES ($1, $2, $3, $4, $5, 'Tu') RETURNING id", [o.firstName ?? o.name, o.firstName ?? "", o.lastName ?? "", accountId, o.roles])).rows[0].id;
   } catch (e: any) {
     throw e.code === "23505" ? new HttpError(409, "already_member") : e;
   }
@@ -54,8 +56,8 @@ export async function addMember(c: PoolClient, o: { email: string; name: string;
   let mailQueued = false;
   if (!o.known?.pw) ({ url, mailQueued } = await invitePerson(c, o.publicUrl, personId, { by: o.by, send: o.send, intro: o.intro }));
   else if (o.send ?? mailReady()) {
-    mailQueued = await queueMail(c, linkMail({ kind: "member_added", to: o.email, subject: "GeTu.club: neuer Verein", name: o.name, publicUrl: o.publicUrl, intro: `Du bist jetzt Mitglied in «${o.club}» auf GeTu.club.\nBeim nächsten Anmelden kannst du den Verein auswählen.`, button: "GeTu.club öffnen", link: o.publicUrl, outro: "Dein Passwort bleibt wie es ist." }));
-    if (mailQueued) await audit(c, o.by, "mail", "mail.member_queued", `Hinweis auf die Mitgliedschaft an «${o.name}» in die Warteschlange gestellt`, { personId });
+    mailQueued = await queueMail(c, linkMail({ kind: "member_added", to: o.email, subject: "GeTu.club: neuer Verein", name: o.firstName ?? o.name!, publicUrl: o.publicUrl, intro: `Du bist jetzt Mitglied in «${o.club}» auf GeTu.club.\nBeim nächsten Anmelden kannst du den Verein auswählen.`, button: "GeTu.club öffnen", link: o.publicUrl, outro: "Dein Passwort bleibt wie es ist." }));
+    if (mailQueued) await audit(c, o.by, "mail", "mail.member_queued", `Hinweis auf die Mitgliedschaft an «${shown}» in die Warteschlange gestellt`, { personId });
   }
   return { personId, accountId, url, mailQueued };
 }
@@ -69,8 +71,15 @@ export async function createClub(db: Db, b: NewClub, publicUrl: string, by: stri
   checkFeatures(features);
   const email = b.adminEmail.toLowerCase();
   const known = await accountInfo(db, email);
-  const name = b.adminName ?? known?.name;
-  if (!name) throw new HttpError(400, "validation");
+  // the parts (v2), a name that the row trigger splits (v1, the CLI), or the existing account's person
+  let who: { firstName?: string; lastName?: string; name?: string };
+  if (b.adminFirstName !== undefined || b.adminLastName !== undefined) {
+    if (b.adminFirstName === undefined || b.adminLastName === undefined) throw new HttpError(400, "validation");
+    who = { firstName: namePart(b.adminFirstName), lastName: namePart(b.adminLastName) };
+  } else if (b.adminName) who = { name: b.adminName };
+  else if (known?.first) who = { firstName: known.first, lastName: known.last ?? "" };
+  else throw new HttpError(400, "validation");
+  const name = who.firstName ? fullName(who.firstName, who.lastName!) : who.name;
   const id = randomUUID();
   return tx(db, async (c) => {
     try {
@@ -80,7 +89,7 @@ export async function createClub(db: Db, b: NewClub, publicUrl: string, by: stri
     }
     await c.query("INSERT INTO packet_getu_element_abbreviation (abbr, expansion) SELECT * FROM unnest($1::text[], $2::text[])", [DEFAULT_ABBREVIATIONS.map((a) => a[0]), DEFAULT_ABBREVIATIONS.map((a) => a[1])]);
     const intro = `Dein Verein «${b.name}» ist auf GeTu.club eingerichtet, du bist sein Admin.\nSetze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.`;
-    const m = await addMember(c, { email, name, roles: MEMBER_ROLES.club_admin, known, club: b.name, publicUrl, by: clubActor(by), intro });
+    const m = await addMember(c, { email, ...who, roles: MEMBER_ROLES.club_admin, known, club: b.name, publicUrl, by: clubActor(by), intro });
     await audit(c, clubActor(by), "system", "club.create", `Verein «${b.name}» angelegt, erster Admin: «${name}»`, { slug: b.slug });
     await platformAudit(c, { accountId: byAccount, name: by }, "clubs", "club.create", `Verein «${b.name}» angelegt, erster Admin: «${name}»`, id, { slug: b.slug, features });
     return { club: { id, slug: b.slug, name: b.name, hasLogo: false }, inviteUrl: m.url };

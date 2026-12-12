@@ -104,7 +104,7 @@ paths:
       summary: Accept an invite
       description: |
         Public. Single use. Shares the per-IP limit of `login`. Depends on the link's `purpose`:
-        `invite` and `reset`: `password` is required and must have at least `passwordMinLength` characters (400 `validation`).
+        `invite` and `reset`: `password` is required (400 `validation` without it). Length counts Unicode code points of the password as sent: more than 128 is 400 `validation`. Comparisons use its NFKC, lower-cased form; the hash is made of the password as sent. Refused with 400 `password_weak` and `reason`: `too_short` (fewer than `passwordMinLength`), `common` (on a bundled list, also once leading and trailing digits and symbols are removed, or one repeated character), `personal` (fewer than `passwordMinLength` remain once the tokens of 3 or more letters of the e-mail's local part, the person's first and last name, the club's name and the username, and «getu», are removed). No composition rules (ADR 0016 decision 2).
         The password is set, the e-mail the link was sent to is set and verified, all the person's sessions are deleted, and the person is logged in
         (the `getu_session` cookie is set; not for a locked login or a person without a coach role).
         `verify_email`: no body is needed. The e-mail is set and verified, `username` becomes NULL (which disables username login), and the person stays or is logged in.
@@ -120,7 +120,7 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                password: { type: string, description: 'Required for `invite` and `reset`, ignored for `verify_email`.' }
+                password: { type: string, maxLength: 128, description: 'Required for `invite` and `reset`, ignored for `verify_email`.' }
       responses:
         '200':
           description: Account set up (or e-mail verified) and logged in.
@@ -131,7 +131,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
-        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '400': { $ref: 'core.yaml#/components/responses/PasswordWeak' }
         '404': { $ref: 'core.yaml#/components/responses/InviteInvalid' }
         '409': { $ref: 'core.yaml#/components/responses/Conflict' }
         '429': { $ref: 'core.yaml#/components/responses/TooMany' }

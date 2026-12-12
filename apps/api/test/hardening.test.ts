@@ -217,7 +217,7 @@ describe("audit log", () => {
     has("calendar", "calendar.create", /«Ferien»/);
     has("calendar", "calendar.delete", /«Ferien»/);
     has("people", "person.create", /«Neu Person» angelegt \(Leiter\)/);
-    has("people", "invite.create", /«Neu Person»/);
+    has("people", "invite.create", /«Neu»/);
     has("people", "person.update", /Login gesperrt/);
     has("system", "settings.update", /Dauer der Sperre \(Minuten\) 15 → 20/);
     const lock = all.find((e: any) => e.action === "auth.lockout");

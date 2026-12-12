@@ -652,12 +652,22 @@ paths:
               type: object
               additionalProperties: false
               required:
-                - name
+                - firstName
+                - lastName
                 - roles
               properties:
-                name:
+                firstName:
                   type: string
                   minLength: 1
+                  maxLength: 100
+                  description: >-
+                    Trimmed. The display name `name` is derived from first and
+                    last name per club (ADR 0016 decision 3).
+                lastName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: Trimmed.
                 roles:
                   type: array
                   minItems: 1
@@ -722,9 +732,18 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                name:
+                firstName:
                   type: string
                   minLength: 1
+                  maxLength: 100
+                  description: >-
+                    Trimmed. The display name `name` is derived from first and
+                    last name per club (ADR 0016 decision 3).
+                lastName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: Trimmed.
                 email:
                   type: string
                   minLength: 3
@@ -917,13 +936,14 @@ paths:
         - participants
       summary: Add a participant
       description: >
-        Role head_coach or club_admin. Either a new person (`name`, no login) or
-        an existing person (`personId`) who gets the role `participant` and the
-        groups. Audit `people` / `gymnast.create`.
+        Role head_coach or club_admin. Either a new person (`firstName` and
+        `lastName`, no login) or an existing person (`personId`) who gets the
+        role `participant` and the groups. Audit `people` / `gymnast.create`.
 
-        400 `validation`: both or neither of `name` and `personId`; an unknown
-        or archived group; more than one group while API version 1 is served
-        (ADR 0014 decision 3); the person is already a participant.
+        400 `validation`: both or neither of a name and `personId`, or only one
+        of `firstName` and `lastName`; an unknown or archived group; more than
+        one group while API version 1 is served (ADR 0014 decision 3); the
+        person is already a participant.
       requestBody:
         required: true
         content:
@@ -934,14 +954,24 @@ paths:
               required:
                 - groupIds
               properties:
-                name:
+                firstName:
                   type: string
                   minLength: 1
-                  description: A new person. Exactly one of `name` or `personId`.
+                  maxLength: 100
+                  description: >-
+                    A new person, with `lastName`. Either these two or
+                    `personId`.
+                lastName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: A new person, with `firstName`.
                 personId:
                   type: string
                   format: uuid
-                  description: An existing person. Exactly one of `name` or `personId`.
+                  description: >-
+                    An existing person. Either this or `firstName` and
+                    `lastName`.
                 groupIds:
                   type: array
                   minItems: 1
@@ -995,9 +1025,18 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                name:
+                firstName:
                   type: string
                   minLength: 1
+                  maxLength: 100
+                  description: >-
+                    Trimmed. The display name `name` is derived from first and
+                    last name per club (ADR 0016 decision 3).
+                lastName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: Trimmed.
                 groupIds:
                   type: array
                   items:
@@ -1151,9 +1190,9 @@ paths:
         cancelled sessions take no part in this rule. A group's rows here are
         those of its version 1 session, as in `GET /attendance`. A group with an
         effective change gets recordedBy/At and one log row. A group left with
-        nobody present and not marked `empty` is not recorded afterwards
-        (recordedBy/At null, counted in the calendar's `open`, listed as a gap);
-        its log row stays, and its saved Leitung is unaffected.
+        nobody present and marked neither `empty` nor `skipped` is not recorded
+        afterwards (recordedBy/At null, counted in the calendar's `open`, listed
+        as a gap); its log row stays, and its saved Leitung is unaffected.
 
         `kind`, `durationMin` and `drivers` are last write wins. A group's
         `leaders`, when present, replace that group's saved list (sending the
@@ -1233,6 +1272,21 @@ paths:
                           da»: nobody may be present afterwards (else 400
                           `validation`). Saving names without it undoes an
                           earlier empty.
+                      skipped:
+                        type: boolean
+                        description: >-
+                          true records the group as «nicht erfasst»: the
+                          training took place but who was present is not known.
+                          Nobody may be present afterwards, and not together
+                          with `empty: true` (400 `validation` otherwise); a
+                          Leitung may be saved. The group is no longer a gap, is
+                          left out of the NDS file, stays in the J+S preview's
+                          `not_recorded`, and its saved Leitung counts for pay.
+                          Cleared by names added to the group, `empty: true` or
+                          `skipped: false`; kept by a save without it, a
+                          Leitung-only save and `empty: false`. A group with
+                          anyone present never counts as skipped (ADR 0016
+                          decision 4).
       responses:
         '200':
           description: The day as saved.
@@ -2819,16 +2873,30 @@ paths:
       operationId: getMyTasks
       tags:
         - attendance
+      parameters:
+        - name: catchUp
+          in: query
+          required: false
+          description: >-
+            true: the catch-up list on Anwesenheit, from the start of the
+            current J+S course (the earliest start of the club's non-archived
+            courses whose period contains today), else from the start of the
+            current season (`GET /settings/season`); never earlier than today
+            minus 400 days. Absent or false: the last 14 days, which the count
+            badge and the reminders use (ADR 0016 decision 5).
+          schema:
+            type: boolean
       summary: Open tasks of the caller
       description: >
-        Role head_coach. Today the only kind is an attendance gap: a planned,
-        not cancelled group session of an unarchived group in the last 14 days
-        (Europe/Zurich; today counts once the session has ended) for which no
-        attendance row exists for that date and group, neither names nor «Kein
-        Training / niemand da»; one entry per date and group, judged by the
-        group's version 1 session (see `GET /attendance`, ADR 0015). Newest date
-        first, then training and group position. `count` is the length of
-        `attendance`.
+        Role coach (version 1: head_coach). Clients show the count as a badge to
+        head coaches only. Today the only kind is an attendance gap: a planned,
+        not cancelled group session of an unarchived group in the window of
+        `catchUp` (default the last 14 days; Europe/Zurich; today counts once
+        the session has ended) for which no attendance row exists for that date
+        and group, neither names nor «Kein Training / niemand da» nor «nicht
+        erfasst»; one entry per date and group, judged by the group's version 1
+        session (see `GET /attendance`, ADR 0015). Newest date first, then
+        training and group position. `count` is the length of `attendance`.
       responses:
         '200':
           description: The open tasks.
@@ -2836,6 +2904,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Tasks'
+        '400':
+          $ref: '#/components/responses/Validation'
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -3319,8 +3389,17 @@ paths:
         Public. Single use. Shares the per-IP limit of `login`. Depends on the
         link's `purpose`:
 
-        `invite` and `reset`: `password` is required and must have at least
-        `passwordMinLength` characters (400 `validation`).
+        `invite` and `reset`: `password` is required (400 `validation` without
+        it). Length counts Unicode code points of the password as sent: more
+        than 128 is 400 `validation`. Comparisons use its NFKC, lower-cased
+        form; the hash is made of the password as sent. Refused with 400
+        `password_weak` and `reason`: `too_short` (fewer than
+        `passwordMinLength`), `common` (on a bundled list, also once leading and
+        trailing digits and symbols are removed, or one repeated character),
+        `personal` (fewer than `passwordMinLength` remain once the tokens of 3
+        or more letters of the e-mail's local part, the person's first and last
+        name, the club's name and the username, and «getu», are removed). No
+        composition rules (ADR 0016 decision 2).
 
         The password is set, the e-mail the link was sent to is set and
         verified, all the person's sessions are deleted, and the person is
@@ -3352,6 +3431,7 @@ paths:
               properties:
                 password:
                   type: string
+                  maxLength: 128
                   description: >-
                     Required for `invite` and `reset`, ignored for
                     `verify_email`.
@@ -3368,7 +3448,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Me'
         '400':
-          $ref: '#/components/responses/Validation'
+          $ref: '#/components/responses/PasswordWeak'
         '404':
           $ref: '#/components/responses/InviteInvalid'
         '409':
@@ -4247,9 +4327,10 @@ paths:
         account without password gets an invite (mail queued when mail is on,
         the link is returned either way).
 
-        `adminName` is required only when no account has `adminEmail` (400
-        `validation` otherwise). 409 `slug_taken` when the slug exists. 400
-        `feature_dependency` for a feature without its prerequisite.
+        `adminFirstName` and `adminLastName` are required only when no account
+        has `adminEmail` (400 `validation` otherwise, or when only one is sent).
+        409 `slug_taken` when the slug exists. 400 `feature_dependency` for a
+        feature without its prerequisite.
       requestBody:
         required: true
         content:
@@ -4272,7 +4353,11 @@ paths:
                 adminEmail:
                   type: string
                   format: email
-                adminName:
+                adminFirstName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                adminLastName:
                   type: string
                   minLength: 1
                   maxLength: 100
@@ -4496,6 +4581,39 @@ paths:
           $ref: '#/components/responses/ClientOutdated'
       security:
         - cookieAuth: []
+  /platform/users:
+    get:
+      operationId: listPlatformUsers
+      tags:
+        - platform
+      summary: Every account with its clubs
+      description: >
+        Platform admin only (403 otherwise). Every account, also those in no
+        club, sorted by e-mail (accounts without one last); no paging, clients
+        filter locally and fetch once per page visit (ADR 0016 decision 1).
+
+        Shows platform admins, across clubs, what the clubs' members lists show:
+        e-mail, login state and per club the highest role (`club_admin` =
+        Vereinsadmin). No names. Every call writes one platform log line (area
+        `members`, action `users.list`, «Benutzerliste geöffnet», no club, empty
+        `detail`).
+      responses:
+        '200':
+          description: The accounts.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/PlatformUser'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
   /platform/clubs/{id}/members:
     parameters:
       - $ref: '#/components/parameters/Id'
@@ -4534,11 +4652,11 @@ paths:
       summary: Add a member by e-mail
       description: >
         Platform admin only (403 otherwise). An existing account is linked (a
-        new person in the club on that account; `name` defaults to the account's
-        person in its last club) and gets a notice mail when `send` is true and
-        mail is on; an account without password gets an invite instead. A new
-        address creates the account and an invite (`name` required, else 400
-        `validation`).
+        new person in the club on that account; first and last name default to
+        the account's person in its last club) and gets a notice mail when
+        `send` is true and mail is on; an account without password gets an
+        invite instead. A new address creates the account and an invite
+        (`firstName` and `lastName` required, else 400 `validation`).
 
         `url` is the one-time link and only present when an invite was made and
         `send` is false. 409 `already_member`. Written to the platform log and
@@ -4559,7 +4677,11 @@ paths:
                   type: string
                   minLength: 3
                   maxLength: 200
-                name:
+                firstName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                lastName:
                   type: string
                   minLength: 1
                   maxLength: 100
@@ -6087,6 +6209,26 @@ components:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
+    PasswordWeak:
+      description: >-
+        Invalid input (`validation`), or a password the rule refuses
+        (`password_weak` with `reason`: `too_short`, `common` or `personal`; an
+        open set, show «Passwort zu schwach» for an unknown one; ADR 0016
+        decision 2).
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - type: object
+                properties:
+                  reason:
+                    type: string
+                    x-extensible-enum:
+                      - too_short
+                      - common
+                      - personal
+                    description: Only with `password_weak`.
     ClientOutdated:
       description: >-
         Every operation except `/healthz`: the android or ios build in
@@ -6576,6 +6718,18 @@ components:
           format: uuid
         name:
           type: string
+          description: >-
+            Display name: the first name, or with a conflict in the club the
+            first name and the shortest distinguishing start of the last name
+            («Lea Z.»); derived, never written (ADR 0016 decision 3).
+        firstName:
+          type: string
+          description: Optional, always sent by the server.
+        lastName:
+          type: string
+          description: >-
+            Optional, always sent by the server. Empty for a person migrated
+            from a single-word name until it is edited.
         roles:
           type: array
           items:
@@ -6644,6 +6798,15 @@ components:
           format: uuid
         name:
           type: string
+          description: Display name, as `Person.name`.
+        firstName:
+          type: string
+          description: Optional, always sent by the server.
+        lastName:
+          type: string
+          description: >-
+            Optional, always sent by the server. Empty until edited for a
+            migrated single-word name.
         roles:
           type: array
           items:
@@ -7100,6 +7263,12 @@ components:
                 description: >-
                   Recorded as «Kein Training / niemand da»: saved with nobody
                   present.
+              skipped:
+                type: boolean
+                description: >-
+                  Optional, always sent by the server. Recorded as «nicht
+                  erfasst»: the training took place, attendance unknown. Never
+                  true while anyone is present.
               members:
                 type: array
                 items:
@@ -7170,6 +7339,11 @@ components:
               empty:
                 type: boolean
                 description: The group was saved as «Kein Training / niemand da».
+              skipped:
+                type: boolean
+                description: >-
+                  Optional, always sent by the server. The group was saved as
+                  «nicht erfasst».
               leaders:
                 type: array
                 items:
@@ -7915,6 +8089,7 @@ components:
             - feature_dependency
             - internal
             - client_outdated
+            - password_weak
     FacilityResources:
       type: object
       description: >-
@@ -8389,6 +8564,55 @@ components:
         otherClubs:
           type: integer
           description: Memberships of the account in other clubs.
+    PlatformUser:
+      type: object
+      required:
+        - accountId
+        - platformAdmin
+        - login
+        - clubs
+      properties:
+        accountId:
+          type: string
+          format: uuid
+        email:
+          $ref: '#/components/schemas/NullableString'
+        platformAdmin:
+          type: boolean
+        login:
+          type: string
+          x-extensible-enum:
+            - active
+            - invited
+            - locked
+            - never
+          description: >-
+            `locked` before `active` (has a password) before `invited` (an open
+            `invite` or `reset` link for one of its persons; `verify_email`
+            links do not count) before `never`.
+        clubs:
+          type: array
+          description: >-
+            The account's persons with a coach role (coach, head_coach,
+            club_admin), by club name; empty when it is in no club.
+          items:
+            type: object
+            required:
+              - clubId
+              - clubName
+              - personId
+              - role
+            properties:
+              clubId:
+                type: string
+                format: uuid
+              clubName:
+                type: string
+              personId:
+                type: string
+                format: uuid
+              role:
+                $ref: '#/components/schemas/MemberRole'
     PlatformAdmin:
       type: object
       required:

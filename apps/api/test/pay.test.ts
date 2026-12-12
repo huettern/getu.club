@@ -133,3 +133,30 @@ describe("pay routes", () => {
     expect(csv.body).toContain("Marco;2;30.00;1;20.00;1;15.00;95.00");
   });
 });
+
+describe("pay with two people of one first name", () => {
+  it("shows the display name in /pay and the full name in both tables of the CSV", async () => {
+    const [m, z] = await Promise.all([["Anna", "Meier"], ["Anna", "Zeller"]].map(async ([f, l]) => (await s.db.query("INSERT INTO person (name, first_name, last_name, roles, section) VALUES ($1, $1, $2, '{coach}', 'Tu') RETURNING id", [f, l])).rows[0].id as string));
+    const d = ymd(-70);
+    const t = await makeTraining(s.db, d, "17:15", []);
+    await lead(d, t.groupSessionId, m);
+    await lead(d, t.groupSessionId, z);
+    const range = `from=${ymd(-72)}&to=${ymd(-68)}`;
+    expect((await lea("GET", `/pay?${range}`)).json().rows.map((r: any) => r.person.name)).toEqual(["Anna M.", "Anna Z."]);
+    const lines = (await lea("GET", `/pay.csv?${range}`)).body.split("\r\n");
+    expect(lines.filter((l: string) => l.startsWith("Anna Meier;") || l.startsWith("Anna Zeller;"))).toHaveLength(4); // summary and Einsätze, both people
+    expect(lines.some((l: string) => /^Anna [MZ]\.;/.test(l))).toBe(false);
+  });
+});
+
+describe("pay and «nicht erfasst»", () => {
+  it("a saved Leitung on a skipped group is an Einsatz, on a «niemand da» group it is not", async () => {
+    const [m, d] = [await pid("Marco"), "2020-05-09"];
+    const [a, b] = [await makeTraining(s.db, d, "17:15", []), await makeTraining(s.db, d, "18:30", [])];
+    await lead(d, a.groupSessionId, m); await lead(d, b.groupSessionId, m);
+    await s.db.query("INSERT INTO attendance_group (date, group_id, skipped) SELECT $1, group_id, true FROM group_session WHERE id = $2", [d, a.groupSessionId]);
+    await s.db.query("INSERT INTO attendance_group (date, group_id, empty) SELECT $1, group_id, true FROM group_session WHERE id = $2", [d, b.groupSessionId]);
+    const pay = (await lea("GET", `/pay?from=${d}&to=${d}`)).json();
+    expect(pay.rows.map((r: any) => [r.person.name, r.leiter])).toEqual([["Marco", 1]]);
+  });
+});

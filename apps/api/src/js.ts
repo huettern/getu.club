@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { audit, dmy } from "./audit.js";
 import { auth } from "./auth.js";
+import { SKIPPED } from "./attendance.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { buildAwk, buildSheet, formatAwk, formatSheet } from "./nds.js";
@@ -66,7 +67,7 @@ async function preview(q: Q, c: Course, from: string, to: string) {
     `SELECT to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, g.name AS gname, COALESCE(d.kind, 'Training') AS kind,
        EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = ag.date AND l.group_id = ag.group_id) AS led
      FROM attendance_group ag JOIN training_group g ON g.id = ag.group_id LEFT JOIN attendance_day d ON d.date = ag.date
-     WHERE ag.date BETWEEN $1 AND $2 AND ag.group_id = ANY($3) AND NOT ag.empty ORDER BY ag.date, g.name`,
+     WHERE ag.date BETWEEN $1 AND $2 AND ag.group_id = ANY($3) AND NOT ag.empty AND NOT ${SKIPPED()} ORDER BY ag.date, g.name`,
     [from, to, only],
   )).rows as { date: string; gid: string; gname: string; kind: string; led: boolean }[];
   const leaders = (await q.query("SELECT count(DISTINCT person_id)::int AS n FROM attendance_leader x WHERE date BETWEEN $1 AND $2 AND group_id = ANY($3) AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = x.date), 'Training') = 'Training'", [from, to, only])).rows[0].n as number;
@@ -77,7 +78,7 @@ async function preview(q: Q, c: Course, from: string, to: string) {
   const missed = (await q.query(
     `SELECT to_char(x.date, 'YYYY-MM-DD') AS date, g.id AS gid, g.name AS gname FROM group_session gs JOIN session x ON x.id = gs.session_id JOIN training_group g ON g.id = gs.group_id
      WHERE x.date BETWEEN $1 AND $2 AND x.date < (now() AT TIME ZONE 'Europe/Zurich')::date AND x.status = 'planned' AND gs.status = 'planned' AND gs.group_id = ANY($3)
-       AND NOT EXISTS (SELECT 1 FROM attendance_group ag WHERE ag.date = x.date AND ag.group_id = gs.group_id) ORDER BY g.name, x.date`,
+       AND NOT EXISTS (SELECT 1 FROM attendance_group ag WHERE ag.date = x.date AND ag.group_id = gs.group_id AND NOT ${SKIPPED()}) ORDER BY g.name, x.date`,
     [from, to, only],
   )).rows as { date: string; gid: string; gname: string }[];
   const days = (kind?: string) => new Set(rec.filter((r) => kind ? r.kind === kind : r.kind === "Training").map((r) => r.date)).size;

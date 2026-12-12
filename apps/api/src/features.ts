@@ -59,7 +59,7 @@ export const FEATURE_OF_V2: Record<string, Feature | "core"> = {
     Object.entries(FEATURE_OF).filter(([k]) => k !== "GET /disciplines")
       .map(([k, f]) => [k.replace(" /gymnasts", " /participants").replace(" /halls", " /facilities").replace(" /element", " /packets/getu/element"), f]),
   ),
-  "GET /packets/getu/groups": "core", "PUT /packets/getu/groups/{id}": "core",
+  "GET /platform/users": "core", "GET /packets/getu/groups": "core", "PUT /packets/getu/groups/{id}": "core",
 };
 
 /** preValidation after `auth`: 403 `feature_off` when the club of the request lacks the packet. */

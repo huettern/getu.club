@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addLogin, as, giveEmail, login, setup } from "./helpers.js";
+import { passwordProblem, sha256 } from "../src/password.js";
+import { addInvite, addLogin, as, giveEmail, login, setup } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => (s = await setup()));
@@ -131,24 +132,24 @@ describe("people and logins", () => {
     const c = await lea("POST", "/people", { name: "Neu Person", roles: ["coach"], email: "Neu@GeTu.test" });
     expect(c.statusCode).toBe(201);
     const p = c.json();
-    expect(p).toMatchObject({ name: "Neu Person", email: "neu@getu.test", emailState: "suggested", loginState: "none", inviteExpiresAt: null, lastLoginAt: null, roles: ["coach"] });
+    expect(p).toMatchObject({ name: "Neu", email: "neu@getu.test", emailState: "suggested", loginState: "none", inviteExpiresAt: null, lastLoginAt: null, roles: ["coach"] });
     expect((await lea("POST", "/people", { name: "Dup", roles: ["coach"], email: " NEU@getu.test " })).json().code).toBe("email_taken");
 
     const inv = (await lea("POST", `/people/${p.id}/invite`)).json();
-    expect((await find(lea, "Neu Person")).loginState).toBe("invited");
-    expect((await find(lea, "Neu Person")).inviteExpiresAt).toBe(inv.expiresAt);
+    expect((await find(lea, "Neu")).loginState).toBe("invited");
+    expect((await find(lea, "Neu")).inviteExpiresAt).toBe(inv.expiresAt);
     expect((await lea("DELETE", `/people/${p.id}/invite`)).statusCode).toBe(204);
-    expect((await find(lea, "Neu Person")).loginState).toBe("none");
+    expect((await find(lea, "Neu")).loginState).toBe("none");
     expect((await s.app.inject({ method: "GET", url: `/api/v1/auth/invites/${inv.url.split("/").pop()}` })).statusCode).toBe(404);
 
     const inv2 = (await lea("POST", `/people/${p.id}/invite`)).json();
     await s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${inv2.url.split("/").pop()}`, payload: { password: "longenough-pw" } });
-    const after = await find(lea, "Neu Person");
+    const after = await find(lea, "Neu");
     expect(after.loginState).toBe("active");
     expect(after.lastLoginAt).toBeTruthy();
 
     const ren = await lea("PATCH", `/people/${p.id}`, { name: "Neu P", roles: ["coach", "head_coach"] });
-    expect(ren.json()).toMatchObject({ name: "Neu P", roles: ["coach", "head_coach"] });
+    expect(ren.json()).toMatchObject({ name: "Neu", roles: ["coach", "head_coach"] });
     expect((await lea("PATCH", `/people/${p.id}`, { email: "Urs@getu.test" })).json().code).toBe("email_taken");
 
     // lock: sessions go, login answers like wrong credentials, unlock restores
@@ -206,5 +207,63 @@ describe("people and logins", () => {
     expect((await zweit("PATCH", `/people/${me.id}`, { roles: ["coach", "club_admin"] })).statusCode).toBe(200);
     // a locked admin does not count: Lea is back, Zweit locking Lea is fine only while Zweit stays unlocked
     expect((await zweit("PATCH", `/people/${me.id}`, { loginLocked: true })).statusCode).toBe(200);
+  });
+});
+
+describe("password rule", () => {
+  let n = 0;
+  /** A fresh person «Lea Zimmermann» with an open invite; returns the call for either API version. */
+  const invite = async () => {
+    const tok = `pw-tok-${++n}`;
+    const p = (await s.db.query("INSERT INTO person (name, roles, section) VALUES ('Lea Zimmermann', '{coach}', 'Tu') RETURNING id")).rows[0].id;
+    await giveEmail(s.db, p, `lea.zimmermann${n}@getu.test`);
+    await addInvite(s.db, sha256(tok), p, "invite", `lea.zimmermann${n}@getu.test`);
+    return (v: "v1" | "v2", password: string) => s.app.inject({ method: "POST", url: `/api/${v}/auth/invites/${tok}`, payload: { password } });
+  };
+  const weak = async (password: string, reason: string) => {
+    const post = await invite();
+    const r = await post("v2", password);
+    expect(r.statusCode, password).toBe(400);
+    expect(r.json(), password).toMatchObject({ code: "password_weak", reason });
+    const v1 = await post("v1", password);
+    expect(v1.json(), password).toMatchObject({ code: "validation" });
+    expect(v1.json()).not.toHaveProperty("reason");
+  };
+
+  it("names each reason on v2 and answers validation on v1", async () => {
+    await weak("short", "too_short");
+    await weak("schatz2024!!", "common"); // the core «schatz» is on the German supplement
+    await weak("Password1!", "common"); // the core «password» is on the list
+    await weak("ＳＣＨＡＴＺ2024!!", "common"); // NFKC
+    await weak("aaaaaaaaaaaa", "common"); // one repeated character
+    await weak("Lea.Zimmermann2024", "personal");
+    await weak("zimmermannLEA!getu", "personal");
+  });
+
+  it("lets a passphrase that contains a name through, and hashes the password as sent", async () => {
+    const post = await invite();
+    expect((await post("v2", "lea likes purple horses")).statusCode).toBe(200);
+    expect((await login(s.app, `lea.zimmermann${n}@getu.test`, "lea likes purple horses")).res.statusCode).toBe(200);
+  });
+
+  it("counts code points: 128 pass and 129 are 400 validation on v1 and v2", async () => {
+    const base = "Zq7!".repeat(31); // 124
+    for (const v of ["v1", "v2"] as const) {
+      const post = await invite();
+      for (const pw of [base + "😀".repeat(5), base + "x".repeat(5)]) {
+        const r = await post(v, pw);
+        expect(r.statusCode, v).toBe(400);
+        expect(r.json(), v).toMatchObject({ code: "validation" });
+      }
+      expect((await post(v, base + "😀".repeat(4))).statusCode, v).toBe(200);
+    }
+  });
+
+  it("passwordProblem: minimum from the setting, tokens of 3 letters, no regular expression from user text", () => {
+    const w = { minLength: 10, words: ["a.b+c(d@x", "Lea", "Zi", ".*"] };
+    expect(passwordProblem("0123456789", w)).toBe("common");
+    expect(passwordProblem("lea.*(.*)xyz!!", w)).toBeNull(); // «.*» is no token and no pattern
+    expect(passwordProblem("qpzxmvbn", { minLength: 8, words: [] })).toBeNull();
+    expect(passwordProblem("qpzxmvbn", { minLength: 9, words: [] })).toBe("too_short");
   });
 });

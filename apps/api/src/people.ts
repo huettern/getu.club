@@ -11,6 +11,11 @@ type By = { id: string; name: string } | string;
 
 export const CLUB = "nullif(current_setting('app.club_id', true), '')::uuid"; // the request's club, for rows that need it without a column default
 export const when = (d: Date | string) => new Date(d).toLocaleString("de-CH", { timeZone: "Europe/Zurich", dateStyle: "short", timeStyle: "short" });
+/** Takes the club's display-name lock (the migration's key) before any person row is locked: a writer holding it must never wait for a row that this one holds. */
+export const lockNames = (c: Q) => c.query(`SELECT pg_advisory_xact_lock(hashtext('person_names:' || ${CLUB}))`);
+export const fullName = (first: string, last: string) => `${first} ${last}`.trim();
+/** A v2 name part: trimmed, and not empty once trimmed (the schema's minLength counts the spaces). */
+export const namePart = (v: string) => { const t = v.trim(); if (!t) throw new HttpError(400, "validation"); return t; };
 export const LEADER_ROLES = ["coach", "head_coach", "club_admin"];
 export const roleText = (r: string[]) => (r.includes("club_admin") ? "Admin" : r.includes("head_coach") ? "Hauptleiter" : r.includes("coach") ? "Leiter" : "ohne Login-Rolle");
 export const jsTaken = (e: any) => (e.code === "23505" && e.constraint === "person_club_js_number" ? new HttpError(409, "js_number_taken") : e);
@@ -24,9 +29,16 @@ export const keepAnAdmin = async (c: Q, id: string) => {
 };
 
 /** Name, e-mail (already cleaned), roles and login lock of a person; returns the German list of what changed ("" when nothing). `self` is the caller's own person, who cannot lock themselves. */
-export async function updatePerson(c: Q, id: string, b: { name?: string; email?: string; roles?: string[]; loginLocked?: boolean; jsNumber?: string | null; coachFunction?: string }, by: By, self?: string) {
-  const cur = (await c.query("SELECT p.name, p.roles, p.js_number, p.coach_function, p.account_id, a.email, COALESCE(a.email_verified_at IS NOT NULL, false) AS verified, COALESCE(a.login_locked, false) AS login_locked FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE p.id = $1 FOR UPDATE OF p", [id])).rows[0];
+export async function updatePerson(c: Q, id: string, b: { name?: string; firstName?: string; lastName?: string; email?: string; roles?: string[]; loginLocked?: boolean; jsNumber?: string | null; coachFunction?: string }, by: By, self?: string) {
+  await lockNames(c);
+  const cur = (await c.query("SELECT p.name, p.first_name, p.last_name, p.roles, p.js_number, p.coach_function, p.account_id, a.email, COALESCE(a.email_verified_at IS NOT NULL, false) AS verified, COALESCE(a.login_locked, false) AS login_locked FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE p.id = $1 FOR UPDATE OF p", [id])).rows[0];
   if (!cur) throw new HttpError(404, "not_found");
+  // a v1 rename that sends back what the screen showed (display, first or full name) must not overwrite the last name
+  const sent = b.name?.trim().toLowerCase();
+  if (sent !== undefined && [cur.name, cur.first_name, fullName(cur.first_name, cur.last_name)].some((x: string) => x.toLowerCase() === sent)) b = { ...b, name: undefined };
+  const v2Name = b.firstName !== undefined || b.lastName !== undefined;
+  const oldFull = fullName(cur.first_name, cur.last_name);
+  const newFull = fullName(b.firstName ?? cur.first_name, b.lastName ?? cur.last_name);
   if (b.roles?.includes("js_coach") && !b.roles.some((r) => LEADER_ROLES.includes(r))) throw new HttpError(400, "validation"); // J+S-Coach is held next to a coach role
   const locking = b.loginLocked === true && !!cur.account_id && !cur.login_locked;
   if (locking && id === self) throw new HttpError(409, "cannot_lock_self");
@@ -34,7 +46,7 @@ export async function updatePerson(c: Q, id: string, b: { name?: string; email?:
   const newEmail = b.email !== undefined && b.email !== cur.email?.toLowerCase();
   let acc: string | null = cur.account_id;
   try {
-    await c.query("UPDATE person SET name = COALESCE($2, name), roles = COALESCE($3, roles), js_number = CASE WHEN $4 THEN $5 ELSE js_number END, coach_function = COALESCE($6, coach_function) WHERE id = $1", [id, b.name ?? null, b.roles ?? null, b.jsNumber !== undefined, b.jsNumber ?? null, b.coachFunction ?? null]);
+    await c.query("UPDATE person SET name = COALESCE($2, name), first_name = COALESCE($7, first_name), last_name = COALESCE($8, last_name), roles = COALESCE($3, roles), js_number = CASE WHEN $4 THEN $5 ELSE js_number END, coach_function = COALESCE($6, coach_function) WHERE id = $1", [id, b.name ?? null, b.roles ?? null, b.jsNumber !== undefined, b.jsNumber ?? null, b.coachFunction ?? null, b.firstName ?? null, b.lastName ?? null]);
     if (acc && b.loginLocked !== undefined) await c.query("UPDATE account SET login_locked = $2 WHERE id = $1", [acc, b.loginLocked]);
     if (newEmail) {
       if (acc) await c.query("UPDATE account SET email = $2, email_verified_at = NULL WHERE id = $1", [acc, b.email]);
@@ -50,6 +62,7 @@ export async function updatePerson(c: Q, id: string, b: { name?: string; email?:
   if (acc && (locking || (newEmail && cur.verified))) await c.query("DELETE FROM login_session WHERE account_id = $1", [acc]);
   const what = [
     b.name !== undefined && b.name !== cur.name && `Name «${cur.name}» zu «${b.name}»`,
+    v2Name && newFull !== oldFull && `Name «${oldFull}» zu «${newFull}»`,
     newEmail && `E-Mail zu «${b.email}»`,
     b.roles && roleText(b.roles) !== roleText(cur.roles) && `Rolle zu ${roleText(b.roles)}`,
     b.roles && b.roles.includes("js_coach") !== cur.roles.includes("js_coach") && (b.roles.includes("js_coach") ? "J+S-Coach gesetzt" : "J+S-Coach entfernt"),
@@ -67,6 +80,7 @@ export async function updatePerson(c: Q, id: string, b: { name?: string; email?:
  * (attendance, hints, log authorship), without account and coach roles. Both: 409 `last_admin` / `person_in_use`, the sessions of the account in this club end, an account nobody belongs to any more goes too.
  */
 export async function removePerson(c: Q, id: string, by: By, mode: "delete" | "unlink") {
+  await lockNames(c);
   const cur = (await c.query("SELECT name, roles, account_id FROM person WHERE id = $1 FOR UPDATE", [id])).rows[0];
   if (!cur) throw new HttpError(404, "not_found");
   if (cur.roles.includes("club_admin")) await keepAnAdmin(c, id);
@@ -98,7 +112,7 @@ export async function removePerson(c: Q, id: string, by: By, mode: "delete" | "u
 export async function invitePerson(c: Q, publicUrl: string, id: string, o: { by: By; send?: boolean; intro: string }) {
   const t = newToken();
   // lock the person so concurrent invites cannot both survive
-  const p = (await c.query("SELECT p.name, p.account_id, a.email, COALESCE(a.password_hash IS NOT NULL, false) AS pw FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE p.id = $1 FOR UPDATE OF p", [id])).rows[0];
+  const p = (await c.query("SELECT p.name, p.first_name, p.account_id, a.email, COALESCE(a.password_hash IS NOT NULL, false) AS pw FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE p.id = $1 FOR UPDATE OF p", [id])).rows[0];
   if (!p) throw new HttpError(404, "not_found");
   if (!p.email) throw new HttpError(400, "validation");
   const purpose = p.pw ? "reset" : "invite";
@@ -114,8 +128,8 @@ export async function invitePerson(c: Q, publicUrl: string, id: string, o: { by:
   const link = `${publicUrl}/einladung/${t}`;
   const until = `Der Link funktioniert einmal und ist gültig bis ${when(rows[0].expires_at)}.`;
   const mail = p.pw
-    ? linkMail({ kind: "reset", to: p.email, subject: "Neues Passwort für GeTu.club", name: p.name, publicUrl, intro: "Für dein Login wurde ein neues Passwort angefordert. Über diesen Link setzt du es:", button: "Neues Passwort setzen", link, outro: `${until}\nWarst du das nicht? Dann ignoriere diese E-Mail, dein Passwort bleibt wie es ist.` })
-    : linkMail({ kind: "invite", to: p.email, subject: "Dein Login für GeTu.club", name: p.name, publicUrl, intro: o.intro, button: "Passwort setzen", link, outro: `${until}\nDu hast diese E-Mail nicht erwartet? Dann ignoriere sie einfach.` });
+    ? linkMail({ kind: "reset", to: p.email, subject: "Neues Passwort für GeTu.club", name: p.first_name || p.name, publicUrl, intro: "Für dein Login wurde ein neues Passwort angefordert. Über diesen Link setzt du es:", button: "Neues Passwort setzen", link, outro: `${until}\nWarst du das nicht? Dann ignoriere diese E-Mail, dein Passwort bleibt wie es ist.` })
+    : linkMail({ kind: "invite", to: p.email, subject: "Dein Login für GeTu.club", name: p.first_name || p.name, publicUrl, intro: o.intro, button: "Passwort setzen", link, outro: `${until}\nDu hast diese E-Mail nicht erwartet? Dann ignoriere sie einfach.` });
   const mailQueued = (o.send ?? mailReady()) && (await queueMail(c, mail));
   if (mailQueued) await audit(c, o.by, "mail", p.pw ? "mail.reset_queued" : "mail.invite_queued", p.pw ? `Passwort-Link an «${p.name}» in die Warteschlange gestellt` : `Einladung an «${p.name}» in die Warteschlange gestellt`, { personId: id });
   return { url: link, expiresAt: rows[0].expires_at, mailQueued };

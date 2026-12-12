@@ -3,17 +3,18 @@ import { audit, nameOf } from "./audit.js";
 import { auth, isJs } from "./auth.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
-import { jsTaken } from "./people.js";
+import { fullName, jsTaken, lockNames, namePart } from "./people.js";
 import { isV2Api } from "./edge.js";
 import { isV2, rolesToV1 } from "./codes.js";
 
 const uuid = { type: "string", format: "uuid" };
 const name = { type: "string", minLength: 1 };
-const SQL = `SELECT p.id, p.name, p.roles, x.group_id AS "groupId", p.participant_archived AS archived, p.js_number AS "jsNumber", a.password_hash IS NOT NULL AS "hasLogin" FROM person p LEFT JOIN participation x ON x.person_id = p.id LEFT JOIN account a ON a.id = p.account_id`;
+const part = { type: "string", minLength: 1, maxLength: 100 };
+const SQL = `SELECT p.id, p.name, p.first_name AS "firstName", p.last_name AS "lastName", p.roles, x.group_id AS "groupId", p.participant_archived AS archived, p.js_number AS "jsNumber", a.password_hash IS NOT NULL AS "hasLogin" FROM person p LEFT JOIN participation x ON x.person_id = p.id LEFT JOIN account a ON a.id = p.account_id`;
 const G = ` WHERE 'participant' = ANY(p.roles)`;
 const wire = <T extends { roles: string[]; groupId: string | null }>(r: T) => {
   const w = { ...r, roles: rolesToV1(r.roles) };
-  if (!isV2()) return w;
+  if (!isV2()) { const { firstName: _f, lastName: _l, ...v1 } = w as typeof w & { firstName?: string; lastName?: string }; return v1 as typeof w; } // the parts are v2 only
   const { groupId, ...rest } = w; // v2 lists the groups; a participant has at most one while v1 is served
   return { ...rest, groupIds: groupId ? [groupId] : [] };
 };
@@ -47,13 +48,17 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
     return isJs(req.user!) ? rows : rows.map((r) => ({ ...r, jsNumber: null })); // the number is for J+S-Coaches
   });
 
-  api.post(base, { ...head, schema: { body: { type: "object", additionalProperties: false, ...(v2 ? { required: ["groupIds"], properties: { name, personId: uuid, groupIds: { ...one, minItems: 1 } } } : { required: ["groupId"], properties: { name, personId: uuid, groupId: uuid } }) } } }, async (req, reply) => {
-    const b = single(req.body as { name?: string; personId?: string }) as { name?: string; personId?: string; groupId: string };
-    if ((b.name === undefined) === (b.personId === undefined)) throw new HttpError(400, "validation");
+  api.post(base, { ...head, schema: { body: { type: "object", additionalProperties: false, ...(v2 ? { required: ["groupIds"], properties: { firstName: part, lastName: part, personId: uuid, groupIds: { ...one, minItems: 1 } } } : { required: ["groupId"], properties: { name, personId: uuid, groupId: uuid } }) } } }, async (req, reply) => {
+    const b = single(req.body as { name?: string; firstName?: string; lastName?: string; personId?: string }) as { name?: string; firstName?: string; lastName?: string; personId?: string; groupId: string };
+    // v2 sends both parts, v1 a name that the row trigger splits
+    if ((b.name === undefined && b.firstName === undefined) === (b.personId === undefined) || (b.firstName === undefined) !== (b.lastName === undefined)) throw new HttpError(400, "validation");
+    const first = b.firstName === undefined ? undefined : namePart(b.firstName);
+    const last = b.lastName === undefined ? undefined : namePart(b.lastName);
     const g = await tx(db, async (c) => {
       const group = await activeGroup(c, b.groupId);
-      let id = b.personId, who = b.name;
+      let id = b.personId, who = first ? fullName(first, last!) : b.name;
       if (id) {
+        await lockNames(c);
         const p = (await c.query("SELECT name, roles FROM person WHERE id = $1 FOR UPDATE", [id])).rows[0];
         if (!p) throw new HttpError(400, "validation");
         if (p.roles.includes("participant")) throw new HttpError(400, "validation");
@@ -63,7 +68,7 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
         await c.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [id, b.groupId]);
       } else {
         // Ti when the group's training is a Turnerinnen training (the section column of the group is gone)
-        id = (await c.query("INSERT INTO person (name, roles, section) SELECT $1, '{participant}', CASE WHEN t.name LIKE 'Turnerinnen%' THEN 'Ti' ELSE 'Tu' END FROM training_group g JOIN training t ON t.id = g.training_id WHERE g.id = $2 RETURNING id", [b.name, b.groupId])).rows[0].id;
+        id = (await c.query("INSERT INTO person (name, first_name, last_name, roles, section) SELECT $1, $3, $4, '{participant}', CASE WHEN t.name LIKE 'Turnerinnen%' THEN 'Ti' ELSE 'Tu' END FROM training_group g JOIN training t ON t.id = g.training_id WHERE g.id = $2 RETURNING id", [first ?? b.name, b.groupId, first ?? "", last ?? ""])).rows[0].id;
         await c.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [id, b.groupId]);
       }
       await audit(c, req.user!, "people", "gymnast.create", `Turner:in «${who}» in «${group}» angelegt`, { personId: id, groupId: b.groupId });
@@ -73,13 +78,20 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
     return g;
   });
 
-  api.patch(`${base}/:id`, { ...head, schema: { body: { type: "object", additionalProperties: false, ...(v2 ? {} : { required: ["groupId"] }), properties: { name, ...(v2 ? { groupIds: one } : { groupId: { type: ["string", "null"], format: "uuid" } }), archived: { type: "boolean" }, jsNumber: { type: ["string", "null"], pattern: "^\\d{4,10}$" } } } } }, async (req) => {
+  api.patch(`${base}/:id`, { ...head, schema: { body: { type: "object", additionalProperties: false, ...(v2 ? {} : { required: ["groupId"] }), properties: { ...(v2 ? { firstName: part, lastName: part } : { name }), ...(v2 ? { groupIds: one } : { groupId: { type: ["string", "null"], format: "uuid" } }), archived: { type: "boolean" }, jsNumber: { type: ["string", "null"], pattern: "^\\d{4,10}$" } } } } }, async (req) => {
     const id = (req.params as any).id;
-    const b = single(req.body as { name?: string; archived?: boolean; jsNumber?: string | null }) as { name?: string; groupId?: string | null; archived?: boolean; jsNumber?: string | null };
+    const b = single(req.body as { name?: string; firstName?: string; lastName?: string; archived?: boolean; jsNumber?: string | null }) as { name?: string; firstName?: string; lastName?: string; groupId?: string | null; archived?: boolean; jsNumber?: string | null };
+    if (b.firstName !== undefined) b.firstName = namePart(b.firstName);
+    if (b.lastName !== undefined) b.lastName = namePart(b.lastName);
     if (b.jsNumber !== undefined && !isJs(req.user!)) throw new HttpError(403, "forbidden");
     return tx(db, async (c) => {
-      const cur = (await c.query("SELECT name, roles, (SELECT group_id FROM participation WHERE person_id = person.id) AS \"groupId\", participant_archived AS archived, js_number AS \"jsNumber\" FROM person WHERE id = $1 AND 'participant' = ANY(roles) FOR UPDATE OF person", [id])).rows[0];
+      await lockNames(c);
+      const cur = (await c.query("SELECT name, first_name, last_name, roles, (SELECT group_id FROM participation WHERE person_id = person.id) AS \"groupId\", participant_archived AS archived, js_number AS \"jsNumber\" FROM person WHERE id = $1 AND 'participant' = ANY(roles) FOR UPDATE OF person", [id])).rows[0];
       if (!cur) throw new HttpError(404, "not_found");
+      // a v1 rename that sends back what the screen showed (display, first or full name) must not overwrite the last name
+      const sent = b.name?.trim().toLowerCase();
+      if (sent !== undefined && [cur.name, cur.first_name, fullName(cur.first_name, cur.last_name)].some((x: string) => x.toLowerCase() === sent)) b.name = undefined;
+      const oldFull = fullName(cur.first_name, cur.last_name), newFull = fullName(b.firstName ?? cur.first_name, b.lastName ?? cur.last_name);
       const moved = b.groupId !== undefined && b.groupId !== cur.groupId;
       let to = "";
       if (moved && b.groupId) to = await activeGroup(c, b.groupId);
@@ -88,13 +100,14 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
         await c.query("UPDATE person SET roles = array_remove(roles, 'participant'), participant_archived = false WHERE id = $1", [id]);
         await c.query("DELETE FROM participation WHERE person_id = $1", [id]);
       } else {
-        await c.query("UPDATE person SET name = COALESCE($2, name), participant_archived = COALESCE($3, participant_archived), js_number = CASE WHEN $4 THEN $5 ELSE js_number END WHERE id = $1", [id, b.name ?? null, b.archived ?? null, b.jsNumber !== undefined, b.jsNumber ?? null]).catch((e) => { throw jsTaken(e); });
+        await c.query("UPDATE person SET name = COALESCE($2, name), first_name = COALESCE($6, first_name), last_name = COALESCE($7, last_name), participant_archived = COALESCE($3, participant_archived), js_number = CASE WHEN $4 THEN $5 ELSE js_number END WHERE id = $1", [id, b.name ?? null, b.archived ?? null, b.jsNumber !== undefined, b.jsNumber ?? null, b.firstName ?? null, b.lastName ?? null]).catch((e) => { throw jsTaken(e); });
         if (moved) {
           await c.query("DELETE FROM participation WHERE person_id = $1", [id]);
           await c.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [id, b.groupId]);
         }
       }
-      if (b.name && b.name !== cur.name && !(moved && !b.groupId)) await audit(c, req.user!, "people", "person.update", `Person «${cur.name}» geändert: Name «${cur.name}» zu «${b.name}»`, { personId: id });
+      const [oldN, newN] = b.name ? [cur.name, b.name] : [oldFull, newFull];
+      if ((b.name || b.firstName !== undefined || b.lastName !== undefined) && oldN !== newN && !(moved && !b.groupId)) await audit(c, req.user!, "people", "person.update", `Person «${cur.name}» geändert: Name «${oldN}» zu «${newN}»`, { personId: id });
       if (moved) {
         const from = cur.groupId ? await nameOf(c, "training_group", cur.groupId) : "–";
         await audit(c, req.user!, "people", "gymnast.move", `Turner:in «${cur.name}» von «${from}» nach «${b.groupId ? to : "–"}» verschoben`, { personId: id, from: cur.groupId, to: b.groupId });

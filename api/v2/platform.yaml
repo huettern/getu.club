@@ -45,7 +45,7 @@ paths:
       description: |
         Platform admin only (403 otherwise). Creates an empty club (with the default search abbreviations and no elements) and makes `adminEmail` its first club_admin (coach, head_coach and club_admin).
         An account with that address that already has a password just gets the membership and a notice mail (`inviteUrl` null); a new address or an account without password gets an invite (mail queued when mail is on, the link is returned either way).
-        `adminName` is required only when no account has `adminEmail` (400 `validation` otherwise). 409 `slug_taken` when the slug exists. 400 `feature_dependency` for a feature without its prerequisite.
+        `adminFirstName` and `adminLastName` are required only when no account has `adminEmail` (400 `validation` otherwise, or when only one is sent). 409 `slug_taken` when the slug exists. 400 `feature_dependency` for a feature without its prerequisite.
       requestBody:
         required: true
         content:
@@ -58,7 +58,8 @@ paths:
                 slug: { type: string, pattern: '^[a-z0-9-]{2,40}$' }
                 name: { type: string, minLength: 1, maxLength: 100 }
                 adminEmail: { type: string, format: email }
-                adminName: { type: string, minLength: 1, maxLength: 100 }
+                adminFirstName: { type: string, minLength: 1, maxLength: 100 }
+                adminLastName: { type: string, minLength: 1, maxLength: 100 }
                 features: { type: array, items: { $ref: 'core.yaml#/components/schemas/Feature' }, uniqueItems: true, description: Default all four. }
       responses:
         '201':
@@ -175,6 +176,23 @@ paths:
         '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
         '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/users:
+    get:
+      operationId: listPlatformUsers
+      tags: [platform]
+      summary: Every account with its clubs
+      description: |
+        Platform admin only (403 otherwise). Every account, also those in no club, sorted by e-mail (accounts without one last); no paging, clients filter locally and fetch once per page visit (ADR 0016 decision 1).
+        Shows platform admins, across clubs, what the clubs' members lists show: e-mail, login state and per club the highest role (`club_admin` = Vereinsadmin). No names. Every call writes one platform log line (area `members`, action `users.list`, «Benutzerliste geöffnet», no club, empty `detail`).
+      responses:
+        '200':
+          description: The accounts.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/PlatformUser' } }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /platform/clubs/{id}/members:
     parameters:
       - { $ref: 'core.yaml#/components/parameters/Id' }
@@ -198,7 +216,7 @@ paths:
       tags: [platform]
       summary: Add a member by e-mail
       description: |
-        Platform admin only (403 otherwise). An existing account is linked (a new person in the club on that account; `name` defaults to the account's person in its last club) and gets a notice mail when `send` is true and mail is on; an account without password gets an invite instead. A new address creates the account and an invite (`name` required, else 400 `validation`).
+        Platform admin only (403 otherwise). An existing account is linked (a new person in the club on that account; first and last name default to the account's person in its last club) and gets a notice mail when `send` is true and mail is on; an account without password gets an invite instead. A new address creates the account and an invite (`firstName` and `lastName` required, else 400 `validation`).
         `url` is the one-time link and only present when an invite was made and `send` is false. 409 `already_member`. Written to the platform log and to the club's change log.
       requestBody:
         required: true
@@ -210,7 +228,8 @@ paths:
               required: [email, role, send]
               properties:
                 email: { type: string, minLength: 3, maxLength: 200 }
-                name: { type: string, minLength: 1, maxLength: 100 }
+                firstName: { type: string, minLength: 1, maxLength: 100 }
+                lastName: { type: string, minLength: 1, maxLength: 100 }
                 role: { $ref: '#/components/schemas/MemberRole' }
                 send: { type: boolean }
       responses:
@@ -638,6 +657,25 @@ components:
         inviteExpiresAt: { type: [string, 'null'], format: date-time }
         lastLoginAt: { type: [string, 'null'], format: date-time }
         otherClubs: { type: integer, description: Memberships of the account in other clubs. }
+    PlatformUser:
+      type: object
+      required: [accountId, platformAdmin, login, clubs]
+      properties:
+        accountId: { type: string, format: uuid }
+        email: { $ref: 'core.yaml#/components/schemas/NullableString' }
+        platformAdmin: { type: boolean }
+        login: { type: string, x-extensible-enum: [active, invited, locked, never], description: '`locked` before `active` (has a password) before `invited` (an open `invite` or `reset` link for one of its persons; `verify_email` links do not count) before `never`.' }
+        clubs:
+          type: array
+          description: 'The account''s persons with a coach role (coach, head_coach, club_admin), by club name; empty when it is in no club.'
+          items:
+            type: object
+            required: [clubId, clubName, personId, role]
+            properties:
+              clubId: { type: string, format: uuid }
+              clubName: { type: string }
+              personId: { type: string, format: uuid }
+              role: { $ref: '#/components/schemas/MemberRole' }
     PlatformAdmin:
       type: object
       required: [accountId, name, clubs, since]

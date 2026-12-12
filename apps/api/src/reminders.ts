@@ -1,7 +1,8 @@
 import type { FastifyInstance } from "fastify";
-import { gaps } from "./attendance.js";
+import { catchUpStart, gaps } from "./attendance.js";
 import { auth } from "./auth.js";
 import { withClub, type Db, type Q } from "./db.js";
+import { isV2Api } from "./edge.js";
 import type { PushMessage, PushTransport } from "./fcm.js";
 
 let transport: PushTransport | null = null;
@@ -16,8 +17,12 @@ export function reminderRoutes(api: FastifyInstance, db: Db) {
   const head = { preValidation: auth(db, "head_coach") };
   const coach = { preValidation: auth(db, "coach") };
 
-  api.get("/me/tasks", head, async (req) => {
-    const attendance = await gaps(db, new Date(), req.user!.id);
+  // v1: head coaches, the last 14 days. v2: every coach, and `catchUp` reaches back to the start of the current J+S course or season.
+  const v2 = isV2Api(api);
+  // a string enum, not boolean: the app runs Ajv with coerceTypes: false, so "true" would fail a boolean (checked)
+  api.get("/me/tasks", { preValidation: v2 ? coach.preValidation : head.preValidation, schema: v2 ? { querystring: { type: "object", properties: { catchUp: { type: "string", enum: ["true", "false"] } } } } : undefined }, async (req) => {
+    const now = new Date();
+    const attendance = await gaps(db, now, req.user!.id, v2 && (req.query as { catchUp?: string }).catchUp === "true" ? await catchUpStart(db, now) : null);
     return { count: attendance.length, attendance };
   });
 

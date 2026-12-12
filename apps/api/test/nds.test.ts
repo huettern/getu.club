@@ -8,7 +8,7 @@ const DAY = "2026-03-02";
 let s: Awaited<ReturnType<typeof setup>>;
 let marco: Awaited<ReturnType<typeof as>>, lea: Awaited<ReturnType<typeof as>>;
 const pid = async (name: string) => (await s.db.query("SELECT id FROM person WHERE name = $1", [name])).rows[0].id as string;
-const js = (name: string, n: string | null) => s.db.query("UPDATE person SET js_number = $2 WHERE name = $1", [name, n]);
+const js = (name: string, n: string | null) => s.db.query("UPDATE person SET js_number = $2 WHERE btrim(first_name || ' ' || last_name) = $1", [name, n]);
 const save = (groups: object[]) => lea("PUT", `/attendance/${DAY}`, { kind: "Training", durationMin: null, drivers: [], groups });
 const exp = (q: string) => lea("GET", `/attendance/export?format=nds&${q}`);
 
@@ -173,10 +173,10 @@ describe("NDS Teilnehmende file", () => {
     const dry = (await call(true)).json();
     expect(dry.applied).toBe(false);
     expect(by(dry)).toEqual(want);
-    expect(dry.entries.find((e: any) => e.name === "Moritz Beispiel")).toMatchObject({ current: "1999999", jsNumber: "1000002", personName: "Moritz Beispiel" });
-    expect((await s.db.query("SELECT js_number FROM person WHERE name = 'Muster Noel'")).rows[0].js_number).toBeNull();
+    expect(dry.entries.find((e: any) => e.name === "Moritz Beispiel")).toMatchObject({ current: "1999999", jsNumber: "1000002", personName: "Moritz B." });
+    expect((await s.db.query("SELECT js_number FROM person WHERE first_name = 'Muster'")).rows[0].js_number).toBeNull();
     expect((await call(false)).json().applied).toBe(true);
-    expect((await s.db.query("SELECT name, js_number FROM person WHERE name IN ('Muster Noel', 'Chloe Exempel', 'Moritz Beispiel') ORDER BY name")).rows).toEqual([
+    expect((await s.db.query("SELECT first_name || ' ' || last_name AS name, js_number FROM person WHERE first_name || ' ' || last_name IN ('Muster Noel', 'Chloe Exempel', 'Moritz Beispiel') ORDER BY 1")).rows).toEqual([
       { name: "Chloe Exempel", js_number: "1000005" }, { name: "Moritz Beispiel", js_number: "1999999" }, { name: "Muster Noel", js_number: null }]);
     expect(by((await call(true)).json())).toEqual({ ...want, "Chloé Exempel": "same", "Tina Muster; Huber": "same" });
     expect((await s.db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'person.js_import'")).rows[0].n).toBe(1);

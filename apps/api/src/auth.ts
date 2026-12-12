@@ -4,9 +4,10 @@ import { audit } from "./audit.js";
 import { linkMail, mailReady, queueMail } from "./mail.js";
 import { requestScope, tx, withAccount, withClub, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
-import { hashPassword, newToken, sha256, verifyPassword } from "./password.js";
+import { hashPassword, newToken, passwordProblem, sha256, verifyPassword } from "./password.js";
 import { accountName } from "./clubs.js";
-import { CLUB, invitePerson, LEADER_ROLES, removePerson, roleText, taken, updatePerson, when } from "./people.js";
+import { CLUB, fullName, invitePerson, LEADER_ROLES, namePart, removePerson, roleText, taken, updatePerson, when } from "./people.js";
+import { isV2Api } from "./edge.js";
 import { isV2, rolesFromV1, rolesToV1 } from "./codes.js";
 import { getSettings, type Settings } from "./settings.js";
 
@@ -240,7 +241,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     return { ...row, passwordMinLength: (await getSettings(db)).passwordMinLength };
   });
 
-  api.post("/auth/invites/:token", { preValidation: ipLimit, schema: { params: token, body: { type: ["object", "null"], additionalProperties: false, properties: { password: { type: "string", maxLength: 1000 } } } } }, async (req, reply) => {
+  api.post("/auth/invites/:token", { preValidation: ipLimit, schema: { params: token, body: { type: ["object", "null"], additionalProperties: false, properties: { password: { type: "string", maxLength: 128 } } } } }, async (req, reply) => {
     const password = (req.body as { password?: string } | null)?.password;
     const st = await getSettings(db);
     const h = sha256((req.params as any).token);
@@ -253,7 +254,13 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       const verify = purpose === "verify_email";
       // a link with no address on an account without a username could not log in
       if (!email && !username) throw invalid();
-      if (!verify && (password === undefined || password.length < st.passwordMinLength)) throw new HttpError(400, "validation");
+      if (!verify) {
+        if (password === undefined) throw new HttpError(400, "validation");
+        const k = (await c.query('SELECT p.first_name, p.last_name, (SELECT name FROM club WHERE id = $2) AS club FROM person p WHERE p.id = $1', [person_id, club])).rows[0];
+        const reason = passwordProblem(password, { minLength: st.passwordMinLength, words: [String(email ?? "").split("@")[0], k.first_name, k.last_name, k.club, username ?? ""] });
+        // v1 has no new codes: its only answer is validation
+        if (reason) throw isV2() ? new HttpError(400, "password_weak", undefined, { reason }) : new HttpError(400, "validation");
+      }
       try {
         // legacy invite (no address anywhere): only the password is set and the username keeps working
         await c.query("UPDATE account SET password_hash = COALESCE($2, password_hash), email = COALESCE($3::text, email), email_verified_at = CASE WHEN $3::text IS NULL THEN email_verified_at ELSE now() END, username = CASE WHEN $3::text IS NULL THEN username END WHERE id = $1", [account_id, verify ? null : await hashPassword(password!), email]);
@@ -274,16 +281,17 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   const isAdmin = (u: User) => u.roles.includes("club_admin");
   // admin view of a person; `where` is SQL over p
-  const ADMIN_SQL = (where: string) => `SELECT p.id, p.name, p.roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId", p.js_number AS "jsNumber", p.coach_function AS "coachFunction", a.email,
+  const ADMIN_SQL = (where: string) => `SELECT p.id, p.name, p.first_name AS "firstName", p.last_name AS "lastName", p.roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId", p.js_number AS "jsNumber", p.coach_function AS "coachFunction", a.email,
     CASE WHEN a.email IS NULL THEN 'missing' WHEN a.email_verified_at IS NOT NULL THEN 'verified' ELSE 'suggested' END AS "emailState",
     CASE WHEN a.login_locked THEN 'locked' WHEN a.password_hash IS NOT NULL THEN 'active' WHEN i.exp IS NOT NULL THEN 'invited' ELSE 'none' END AS "loginState",
     i.exp AS "inviteExpiresAt", a.last_login_at AS "lastLoginAt"
     FROM person p LEFT JOIN account a ON a.id = p.account_id LEFT JOIN (SELECT person_id, max(expires_at) AS exp FROM invite WHERE used_at IS NULL AND expires_at > now() AND purpose <> 'verify_email' GROUP BY person_id) i ON i.person_id = p.id WHERE ${where}`;
   // the J+S number is for J+S-Coaches only: null for everybody else; roles in their v1 spelling
-  const wire = (u: User) => <T extends { jsNumber: string | null; roles: string[]; section: string; gymnastGroupId: string | null }>(r: T) => {
-    const w = { ...r, roles: rolesToV1(r.roles), ...(isJs(u) ? {} : { jsNumber: null }) };
+  const wire = (u: User) => <T extends { jsNumber: string | null; roles: string[]; section: string; gymnastGroupId: string | null; firstName: string; lastName: string }>(r: T) => {
+    const { firstName, lastName, ...base } = r; // the parts are v2 only
+    const w = { ...base, roles: rolesToV1(r.roles), ...(isJs(u) ? {} : { jsNumber: null }) };
     if (!isV2()) return w;
-    const { section, gymnastGroupId, ...rest } = w; // v2 has no section and lists a participant's groups
+    const { section, gymnastGroupId, ...rest } = { ...w, firstName, lastName }; // v2 has no section and lists a participant's groups
     return { ...rest, groupIds: gymnastGroupId ? [gymnastGroupId] : [] };
   };
   const adminPerson = async (q: Q, id: string, u: User) => {
@@ -293,16 +301,21 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   };
   const roles = { type: "array", minItems: 1, items: { type: "string", enum: ["coach", "head_coach", "club_admin", "js_coach", "gymnast"] } };
   const name = { type: "string", minLength: 1 };
+  const v2 = isV2Api(api);
+  const names = v2 ? { firstName: { type: "string", minLength: 1, maxLength: 100 }, lastName: { type: "string", minLength: 1, maxLength: 100 } } : { name };
   const email = { type: "string", minLength: 3, maxLength: 200 };
   const admin = { preValidation: auth(db, "club_admin") };
 
   api.get("/people", { preValidation: auth(db, "coach") }, async (req) =>
     // sorted in JS: the database collation may be bytewise, which misplaces umlauts
-    (await db.query(isAdmin(req.user!) ? ADMIN_SQL("true") : `SELECT p.id, p.name, p.roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", p.js_number AS "jsNumber", p.coach_function AS "coachFunction", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId" FROM person p LEFT JOIN account a ON a.id = p.account_id`)).rows.map(wire(req.user!)).sort((a, b) => a.name.localeCompare(b.name, "de")),
+    (await db.query(isAdmin(req.user!) ? ADMIN_SQL("true") : `SELECT p.id, p.name, p.first_name AS "firstName", p.last_name AS "lastName", p.roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", p.js_number AS "jsNumber", p.coach_function AS "coachFunction", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId" FROM person p LEFT JOIN account a ON a.id = p.account_id`)).rows.map(wire(req.user!)).sort((a, b) => a.name.localeCompare(b.name, "de")),
   );
 
-  api.post("/people", { ...admin, schema: { body: { type: "object", additionalProperties: false, required: ["name", "roles"], properties: { name, roles, email } } } }, async (req, reply) => {
-    const b = req.body as { name: string; roles: string[]; email?: string };
+  api.post("/people", { ...admin, schema: { body: { type: "object", additionalProperties: false, required: [...(v2 ? ["firstName", "lastName"] : ["name"]), "roles"], properties: { ...names, roles, email } } } }, async (req, reply) => {
+    const b = req.body as { name?: string; firstName?: string; lastName?: string; roles: string[]; email?: string };
+    // v2 sends the parts; v1 only a name, which the row trigger splits
+    const [first, last] = v2 ? [namePart(b.firstName!), namePart(b.lastName!)] : [undefined, undefined];
+    const shown = first ? fullName(first, last!) : b.name!;
     b.roles = rolesFromV1(b.roles);
     const addr = b.email === undefined ? null : cleanEmail(b.email);
     if (b.roles.includes("js_coach") && !b.roles.some((r) => LEADER_ROLES.includes(r))) throw new HttpError(400, "validation");
@@ -310,8 +323,8 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       const person = await tx(db, async (c) => {
         // the address is the account's: one account per address, shared by all clubs
         const acc = addr ? (await c.query("INSERT INTO account (email) VALUES ($1) RETURNING id", [addr])).rows[0].id : null;
-        const { rows } = await c.query("INSERT INTO person (name, roles, section, account_id) VALUES ($1, $2, 'Tu', $3) RETURNING id", [b.name, b.roles, acc]);
-        await audit(c, req.user!, "people", "person.create", `Person «${b.name}» angelegt (${roleText(b.roles)})`, { personId: rows[0].id });
+        const { rows } = await c.query("INSERT INTO person (name, first_name, last_name, roles, section, account_id) VALUES ($1, $2, $3, $4, 'Tu', $5) RETURNING id", [first ?? b.name, first ?? "", last ?? "", b.roles, acc]);
+        await audit(c, req.user!, "people", "person.create", `Person «${shown}» angelegt (${roleText(b.roles)})`, { personId: rows[0].id });
         return adminPerson(c, rows[0].id, req.user!);
       });
       reply.status(201);
@@ -321,9 +334,11 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     }
   });
 
-  api.patch("/people/:id", { ...admin, schema: { body: { type: "object", additionalProperties: false, properties: { name, email, roles, loginLocked: { type: "boolean" }, jsNumber: { type: ["string", "null"], pattern: "^\\d{4,10}$" }, coachFunction: { type: "string", enum: ["leiter", "hilfsleiter"] } } } } }, async (req) => {
+  api.patch("/people/:id", { ...admin, schema: { body: { type: "object", additionalProperties: false, properties: { ...names, email, roles, loginLocked: { type: "boolean" }, jsNumber: { type: ["string", "null"], pattern: "^\\d{4,10}$" }, coachFunction: { type: "string", enum: ["leiter", "hilfsleiter"] } } } } }, async (req) => {
     const id = (req.params as any).id;
-    const b = req.body as { name?: string; email?: string; roles?: string[]; loginLocked?: boolean; jsNumber?: string | null; coachFunction?: string };
+    const b = req.body as { name?: string; firstName?: string; lastName?: string; email?: string; roles?: string[]; loginLocked?: boolean; jsNumber?: string | null; coachFunction?: string };
+    if (b.firstName !== undefined) b.firstName = namePart(b.firstName);
+    if (b.lastName !== undefined) b.lastName = namePart(b.lastName);
     if (b.roles) b.roles = rolesFromV1(b.roles);
     if (b.jsNumber !== undefined && !isJs(req.user!)) throw new HttpError(403, "forbidden");
     const addr = b.email === undefined ? undefined : cleanEmail(b.email);

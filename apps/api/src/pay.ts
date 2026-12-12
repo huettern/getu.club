@@ -58,16 +58,19 @@ export function computePay(es: Einsatz[], r: Rates) {
   return { rows, sum: { ...sum, total: total(sum, r) } };
 }
 
-/** The contract's CSV: BOM, `;`, CRLF; plain amounts («3000.00») so Excel reads numbers; then the Einsätze per person. */
-export function buildPayCsv(es: Einsatz[], r: Rates, from: string, to: string) {
+/**
+ * The contract's CSV: BOM, `;`, CRLF; plain amounts («3000.00») so Excel reads numbers; then the Einsätze per person.
+ * `full`: the people's full names by id; the file leaves the app, so it shows them instead of the display names.
+ */
+export function buildPayCsv(es: Einsatz[], r: Rates, from: string, to: string, full = new Map<string, string>()) {
   const { rows, sum } = computePay(es, r);
   const lines: string[][] = [
     [`Abrechnung ${from} bis ${to}`], [],
     ["Name", "Einsätze Leiter/in", "Ansatz Leiter/in", "Einsätze Hilfsleiter/in", "Ansatz Hilfsleiter/in", "Fahrten", "Ansatz Fahrt", "Total CHF"],
-    ...rows.map((x) => [x.person.name, x.leiter, chf(cents(r.leiter)), x.hilfsleiter, chf(cents(r.hilfsleiter)), x.fahrten, chf(cents(r.fahrt)), chf(cents(x.total))].map(String)),
+    ...rows.map((x) => [full.get(x.person.id) ?? x.person.name, x.leiter, chf(cents(r.leiter)), x.hilfsleiter, chf(cents(r.hilfsleiter)), x.fahrten, chf(cents(r.fahrt)), chf(cents(x.total))].map(String)),
     ["Total", sum.leiter, chf(cents(r.leiter)), sum.hilfsleiter, chf(cents(r.hilfsleiter)), sum.fahrten, chf(cents(r.fahrt)), chf(cents(sum.total))].map(String), [],
     ["Name", "Datum", "Tätigkeit", "Gruppen", "Zeit", "Dauer", "Als", "Fahrt"],
-    ...es.map((e) => [e.name, e.date, e.kind, e.groups.map((g) => g.name).join(", "), e.time ?? "", e.durationMin?.toString() ?? "", e.function === "leiter" ? "Leiter/in" : "Hilfsleiter/in", e.drove ? "ja" : ""]),
+    ...es.map((e) => [full.get(e.personId) ?? e.name, e.date, e.kind, e.groups.map((g) => g.name).join(", "), e.time ?? "", e.durationMin?.toString() ?? "", e.function === "leiter" ? "Leiter/in" : "Hilfsleiter/in", e.drove ? "ja" : ""]),
   ];
   return "﻿" + lines.map((l) => l.map(field).join(";")).join("\r\n") + "\r\n";
 }
@@ -124,7 +127,8 @@ export function payRoutes(api: FastifyInstance, db: Db) {
   api.get("/pay.csv", { ...admin, schema: { querystring } }, async (req, reply) => {
     const p = range(req);
     reply.header("Content-Disposition", `attachment; filename="abrechnung-${p.from}-${p.to}.csv"`).type("text/csv; charset=utf-8");
-    return buildPayCsv(await load(db, p.from, p.to), await getRates(db), p.from, p.to);
+    const full = new Map((await db.query("SELECT id, btrim(first_name || ' ' || last_name) AS n FROM person")).rows.map((x) => [x.id as string, x.n as string]));
+    return buildPayCsv(await load(db, p.from, p.to), await getRates(db), p.from, p.to, full);
   });
 
   api.get("/pay/:personId", { ...admin, schema: { params: { type: "object", properties: { personId: { type: "string", format: "uuid" } } }, querystring } }, async (req) => {

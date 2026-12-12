@@ -27,6 +27,7 @@ const EXEMPT: Record<string, string> = {
   "GET /public/login-page": "public, carries no club data",
   "GET /platform/clubs": "platform admin only (403 for a club admin), lists the clubs on purpose",
   "POST /platform/clubs": "platform admin only (403 for a club admin)",
+  "GET /platform/users": "platform admin only (403 for a club admin), lists every account with its clubs on purpose (platform.test.ts)",
   ...Object.fromEntries(["GET /platform/clubs/{id}", "PATCH /platform/clubs/{id}", "PUT /platform/clubs/{id}/logo", "DELETE /platform/clubs/{id}/logo", "GET /platform/accounts", "GET /platform/clubs/{id}/members", "POST /platform/clubs/{id}/members",
     "PATCH /platform/clubs/{id}/members/{personId}", "DELETE /platform/clubs/{id}/members/{personId}", "POST /platform/clubs/{id}/members/{personId}/invite", "GET /platform/admins", "POST /platform/admins", "DELETE /platform/admins/{accountId}",
     "GET /platform/settings", "PATCH /platform/settings", "POST /platform/sessions/revoke", "GET /platform/audit", "GET /platform/audit.csv", "GET /platform/feedback"].map((k) => [k, "platform admin only (403 for a club admin); club rows only inside withClub(id) (platform.test.ts)"])),
@@ -106,7 +107,8 @@ const VERSIONS = [["v1", "../../../api/openapi.yaml"], ["v2", "../../../api/v2/o
 const V2_RESOURCE: Record<string, string> = { participants: "gymnast", facilities: "hall" };
 const V2_PACKET: Record<string, string> = { groups: "group", elements: "element", "element-hints": "hint", "element-lists": "list" };
 const V2_BODY: Record<string, (i: Record<string, string | number>) => unknown> = {
-  "PATCH /participants/{id}": () => ({ name: `${MARK} hacked`, groupIds: [] }),
+  "PATCH /people/{id}": () => ({ firstName: `${MARK} hacked`, lastName: "x" }),
+  "PATCH /participants/{id}": () => ({ firstName: `${MARK} hacked`, lastName: "x", groupIds: [] }),
   "POST /participants": (i) => ({ personId: i.spare ?? i.person, groupIds: [i.group] }), // the v1 control already made A's coach a participant, so A has a spare person
   "PATCH /facilities/{id}": () => ({ name: `${MARK} hacked` }),
   "POST /trainings/{id}/times": (i) => ({ weekday: 3, startTime: "18:00", endTime: "19:00", facilityId: i.hall }),
@@ -209,7 +211,7 @@ describe.each(VERSIONS)("club isolation over every route of the %s contract", (v
     const before = await snapshot();
     const everyB = [...Object.values(ids).map(String).filter((v) => v.length > 10), MARK, B];
     expect(calls.length).toBeGreaterThan(80);
-    for (const k of Object.keys(EXEMPT)) expect(calls.some((c) => `${c.method} ${c.path}` === k), `stale exemption ${k}`).toBe(true);
+    for (const k of Object.keys(EXEMPT).filter((k) => v === "v2" || k !== "GET /platform/users")) expect(calls.some((c) => `${c.method} ${c.path}` === k), `stale exemption ${k}`).toBe(true);
     let aimed = 0;
 
     for (const { method, path } of calls) {

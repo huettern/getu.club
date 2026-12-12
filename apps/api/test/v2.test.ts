@@ -103,9 +103,9 @@ describe("v2 shapes", () => {
     expect(list[0]).toMatchObject({ groupIds: [expect.any(String)], archived: false });
     expect((await lea("GET", "/gymnasts")).statusCode).toBe(404);
     const [g1, g2] = (await lea("GET", "/groups")).json().map((g: any) => g.id);
-    expect((await lea("POST", "/participants", { name: "Neu Test", groupIds: [g1, g2] })).statusCode).toBe(400);
-    expect((await lea("POST", "/participants", { name: "Neu Test", groupIds: [] })).statusCode).toBe(400);
-    const made = await lea("POST", "/participants", { name: "Neu Test", groupIds: [g1] });
+    expect((await lea("POST", "/participants", { firstName: "Neu", lastName: "Test", groupIds: [g1, g2] })).statusCode).toBe(400);
+    expect((await lea("POST", "/participants", { firstName: "Neu", lastName: "Test", groupIds: [] })).statusCode).toBe(400);
+    const made = await lea("POST", "/participants", { firstName: "Neu", lastName: "Test", groupIds: [g1] });
     expect(made.statusCode).toBe(201);
     const id = made.json().id;
     expect((await lea("PATCH", `/participants/${id}`, { groupIds: [g2] })).json().groupIds).toEqual([g2]);
@@ -163,7 +163,7 @@ describe("v2 shapes", () => {
   it("a participant with another role can lose the role with groupIds []", async () => {
     const lea = await as(s.app, "lea", "v2");
     const g = (await lea("GET", "/groups")).json()[0].id;
-    const p = (await lea("POST", "/people", { name: "Doppel Rolle", roles: ["coach", "participant"] })).json();
+    const p = (await lea("POST", "/people", { firstName: "Doppel", lastName: "Rolle", roles: ["coach", "participant"] })).json();
     expect((await lea("PATCH", `/participants/${p.id}`, { groupIds: [g] })).json().groupIds).toEqual([g]);
     const r = await lea("PATCH", `/participants/${p.id}`, { groupIds: [] });
     expect(r.statusCode).toBe(200);

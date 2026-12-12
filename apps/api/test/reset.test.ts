@@ -147,7 +147,7 @@ describe("admin invite and reset by mail", () => {
     expect((await accept(tokenOf(m.text))).statusCode).toBe(200);
     expect((await s.db.query("SELECT text_body, html_body FROM mail_outbox ORDER BY id DESC LIMIT 1")).rows[0]).toEqual({ text_body: expect.stringContaining("[Link entfernt]"), html_body: expect.not.stringContaining(r.url) });
     const au = (await s.db.query("SELECT text, detail FROM audit_log WHERE action = 'mail.invite_queued'")).rows;
-    expect(au.at(-1).text).toBe("Einladung an «Jasmin Neu» in die Warteschlange gestellt");
+    expect(au.at(-1).text).toBe("Einladung an «Jasmin N.» in die Warteschlange gestellt");
     expect(JSON.stringify(au)).not.toContain(r.url.split("/").pop());
   });
 

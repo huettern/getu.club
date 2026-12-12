@@ -9,7 +9,7 @@ import { isV2Api } from "./edge.js";
 import { HttpError } from "./errors.js";
 import { SELECT as FEEDBACK_SELECT } from "./feedback.js";
 import { checkFeatures, FEATURES, PACKET_OF, type Feature } from "./features.js";
-import { invitePerson, removePerson, updatePerson } from "./people.js";
+import { fullName, invitePerson, namePart, removePerson, updatePerson } from "./people.js";
 import { sha256 } from "./password.js";
 import { csv, imageBodies, LOGO_BODY_LIMIT, readLogo } from "./system.js";
 import { CLIENT_MINIMUM_LABELS, CLIENT_MINIMUM_PROPS, getClientMinimums, getSettings, LABELS, PLATFORM_KEYS, SETTING_PROPS, storePlatform } from "./settings.js";
@@ -52,6 +52,7 @@ const keyAuth = (db: Db) => async (req: { headers: { authorization?: string } })
 
 /** Everything of the platform: clubs, their members with login, platform admins, platform settings, sessions and the platform log. Every route needs a platform admin and no chosen club; club data is only reached inside `withClub(clubId)`, so row-level security still guards it. */
 export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
+  const v2 = isV2Api(api);
   const pre = { preValidation: platformAuth(db) };
   const actor = (req: { user?: { accountId: string; name: string } }) => ({ accountId: req.user!.accountId, name: req.user!.name });
 
@@ -74,7 +75,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     return Promise.all(clubs.map(decorate));
   });
 
-  api.post("/platform/clubs", { ...pre, schema: { body: { type: "object", additionalProperties: false, required: ["slug", "name", "adminEmail"], properties: { slug: { type: "string", pattern: "^[a-z0-9-]{2,40}$" }, name, adminEmail: { type: "string", format: "email" }, adminName: name, features: { type: "array", uniqueItems: true, items: { type: "string", enum: [...FEATURES] } } } } } }, async (req, reply) => {
+  api.post("/platform/clubs", { ...pre, schema: { body: { type: "object", additionalProperties: false, required: ["slug", "name", "adminEmail"], properties: { slug: { type: "string", pattern: "^[a-z0-9-]{2,40}$" }, name, adminEmail: { type: "string", format: "email" }, ...(v2 ? { adminFirstName: name, adminLastName: name } : { adminName: name }), features: { type: "array", uniqueItems: true, items: { type: "string", enum: [...FEATURES] } } } } } }, async (req, reply) => {
     const by = actor(req);
     const r = await createClub(db, req.body as any, cfg.publicUrl, by.name, by.accountId);
     return reply.code(201).send({ ...(await platformClub(r.club.id)), inviteUrl: r.inviteUrl });
@@ -141,6 +142,24 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     return { exists: !!a, name: a?.name ?? null, clubs: a?.clubs ?? [] };
   });
 
+  // every account with its coach-role persons; v2 only. Accounts from the platform scope, persons and invites club by club (as allFeedback), so row-level security still guards them.
+  if (v2) api.get("/platform/users", pre, async (req) => {
+    const accounts = (await withPlatform(db, (c) => c.query('SELECT id, email, platform_admin, login_locked, password_hash IS NOT NULL AS has_password FROM account'))).rows;
+    const clubs = (await withPlatform(db, (c) => c.query("SELECT id, name FROM club"))).rows;
+    const per = (await Promise.all(clubs.map(async (k) => (await withClub(db, k.id, (c) => c.query(
+      `SELECT p.id, p.account_id, p.roles, EXISTS (SELECT 1 FROM invite i WHERE i.person_id = p.id AND i.used_at IS NULL AND i.expires_at > now() AND i.purpose <> 'verify_email') AS invited FROM person p WHERE p.account_id IS NOT NULL AND p.roles && ${COACH}`))).rows.map((r) => ({ ...r, clubId: k.id, clubName: k.name as string }))))).flat();
+    await platformAudit(db, actor(req), "members", "users.list", "Benutzerliste geöffnet");
+    const by = (a: string | null, b: string | null) => (a === null ? (b === null ? 0 : 1) : b === null ? -1 : a.localeCompare(b, "de"));
+    return accounts.map((a) => {
+      const mine = per.filter((p) => p.account_id === a.id);
+      return {
+        accountId: a.id, email: a.email, platformAdmin: a.platform_admin,
+        login: a.login_locked ? "locked" : a.has_password ? "active" : mine.some((p) => p.invited) ? "invited" : "never",
+        clubs: mine.map((p) => ({ clubId: p.clubId, clubName: p.clubName, personId: p.id, role: highest(p.roles) })).sort((x, y) => x.clubName.localeCompare(y.clubName, "de")),
+      };
+    }).sort((x, y) => by(x.email, y.email) || x.accountId.localeCompare(y.accountId));
+  });
+
   // members with login: people of the club with an account and a coach role
   const members = async (clubId: string, personId?: string) => {
     await clubRow(clubId);
@@ -161,18 +180,21 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   api.get("/platform/clubs/:id/members", pre, async (req) => members((req.params as any).id));
 
-  api.post("/platform/clubs/:id/members", { ...pre, schema: { body: { type: "object", additionalProperties: false, required: ["email", "role", "send"], properties: { email: { type: "string", minLength: 3, maxLength: 200 }, name, role, send: { type: "boolean" } } } } }, async (req, reply) => {
+  api.post("/platform/clubs/:id/members", { ...pre, schema: { body: { type: "object", additionalProperties: false, required: ["email", "role", "send"], properties: { email: { type: "string", minLength: 3, maxLength: 200 }, ...(v2 ? { firstName: name, lastName: name } : { name }), role, send: { type: "boolean" } } } } }, async (req, reply) => {
     const id = (req.params as any).id;
-    const b = req.body as { email: string; name?: string; role: (typeof ROLES)[number]; send: boolean };
+    const b = req.body as { email: string; name?: string; firstName?: string; lastName?: string; role: (typeof ROLES)[number]; send: boolean };
     const club = await clubRow(id);
     const email = cleanEmail(b.email);
     const known = await accountInfo(db, email);
-    const personName = b.name ?? known?.name;
+    // v2: both parts or neither; an existing account's person fills in what is missing. v1: a name that the row trigger splits
+    if ((b.firstName === undefined) !== (b.lastName === undefined)) throw new HttpError(400, "validation");
+    const who = b.firstName !== undefined ? { firstName: namePart(b.firstName), lastName: namePart(b.lastName!) } : b.name ? { name: b.name } : known?.first ? { firstName: known.first, lastName: known.last ?? "" } : {};
+    const personName = who.firstName ? fullName(who.firstName, who.lastName!) : who.name;
     if (!personName) throw new HttpError(400, "validation"); // a new address needs a name
     const by = actor(req);
     const intro = `Du wurdest zu «${club.name}» auf GeTu.club hinzugefügt.\nSetze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.`;
     const m = await withClub(db, id, async (c) => {
-      const r = await addMember(c, { email, name: personName, roles: MEMBER_ROLES[b.role], known, club: club.name, publicUrl: cfg.publicUrl, send: b.send, by: clubActor(by.name), intro });
+      const r = await addMember(c, { email, ...who, roles: MEMBER_ROLES[b.role], known, club: club.name, publicUrl: cfg.publicUrl, send: b.send, by: clubActor(by.name), intro });
       const text = `Mitglied «${personName}» hinzugefügt (${known ? "bestehendes Login" : "neues Login"}, ${{ coach: "Leiter", head_coach: "Hauptleiter", club_admin: "Admin" }[b.role]})`;
       await audit(c, clubActor(by.name), "people", "person.create", text, { personId: r.personId });
       await platformAudit(c, by, "members", "member.add", `${text} in «${club.name}»`, id, { personId: r.personId });
@@ -258,7 +280,6 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   });
 
   // platform settings; version 2 adds the minimum client builds
-  const v2 = isV2Api(api);
   const keys: string[] = v2 ? [...PLATFORM_KEYS, ...Object.keys(CLIENT_MINIMUM_PROPS)] : PLATFORM_KEYS;
   const read = async (q: Q) => ({ ...(await getSettings(q)), ...(v2 ? await getClientMinimums(q) : {}) }) as Record<string, string | number | boolean | null>;
   const pick = (s: Record<string, unknown>) => Object.fromEntries(keys.map((k) => [k, s[k]]));

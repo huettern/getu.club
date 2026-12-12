@@ -350,9 +350,10 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [name, roles]
+              required: [firstName, lastName, roles]
               properties:
-                name: { type: string, minLength: 1 }
+                firstName: { type: string, minLength: 1, maxLength: 100, description: 'Trimmed. The display name `name` is derived from first and last name per club (ADR 0016 decision 3).' }
+                lastName: { type: string, minLength: 1, maxLength: 100, description: Trimmed. }
                 roles: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Role' } }
                 email: { type: string, minLength: 3, maxLength: 200, description: Stored as a suggestion until the person confirms it. }
       responses:
@@ -387,7 +388,8 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                name: { type: string, minLength: 1 }
+                firstName: { type: string, minLength: 1, maxLength: 100, description: 'Trimmed. The display name `name` is derived from first and last name per club (ADR 0016 decision 3).' }
+                lastName: { type: string, minLength: 1, maxLength: 100, description: Trimmed. }
                 email: { type: string, minLength: 3, maxLength: 200 }
                 roles: { type: array, minItems: 1, items: { $ref: '#/components/schemas/Role' } }
                 loginLocked: { type: boolean }
@@ -501,8 +503,8 @@ paths:
       tags: [participants]
       summary: Add a participant
       description: |
-        Role head_coach or club_admin. Either a new person (`name`, no login) or an existing person (`personId`) who gets the role `participant` and the groups. Audit `people` / `gymnast.create`.
-        400 `validation`: both or neither of `name` and `personId`; an unknown or archived group; more than one group while API version 1 is served (ADR 0014 decision 3); the person is already a participant.
+        Role head_coach or club_admin. Either a new person (`firstName` and `lastName`, no login) or an existing person (`personId`) who gets the role `participant` and the groups. Audit `people` / `gymnast.create`.
+        400 `validation`: both or neither of a name and `personId`, or only one of `firstName` and `lastName`; an unknown or archived group; more than one group while API version 1 is served (ADR 0014 decision 3); the person is already a participant.
       requestBody:
         required: true
         content:
@@ -512,8 +514,9 @@ paths:
               additionalProperties: false
               required: [groupIds]
               properties:
-                name: { type: string, minLength: 1, description: A new person. Exactly one of `name` or `personId`. }
-                personId: { type: string, format: uuid, description: An existing person. Exactly one of `name` or `personId`. }
+                firstName: { type: string, minLength: 1, maxLength: 100, description: 'A new person, with `lastName`. Either these two or `personId`.' }
+                lastName: { type: string, minLength: 1, maxLength: 100, description: 'A new person, with `firstName`.' }
+                personId: { type: string, format: uuid, description: An existing person. Either this or `firstName` and `lastName`. }
                 groupIds: { type: array, minItems: 1, items: { type: string, format: uuid } }
       responses:
         '201':
@@ -544,7 +547,8 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                name: { type: string, minLength: 1 }
+                firstName: { type: string, minLength: 1, maxLength: 100, description: 'Trimmed. The display name `name` is derived from first and last name per club (ADR 0016 decision 3).' }
+                lastName: { type: string, minLength: 1, maxLength: 100, description: Trimmed. }
                 groupIds: { type: array, items: { type: string, format: uuid } }
                 archived: { type: boolean }
                 jsNumber: { $ref: '#/components/schemas/NullableJsNumber' }
@@ -614,7 +618,7 @@ paths:
       summary: Record attendance (delta)
       description: |
         Role coach. Per group only `added` and `removed` person ids relative to what the client loaded; no-ops are ignored, so concurrent saves merge.
-        Adding someone moves them out of every other row of that date whose session overlaps the group's session in time (touching sessions do not overlap) and out of the rows of the day; a person present in sessions that do not overlap is present in each of those groups. Rows of cancelled sessions take no part in this rule. A group's rows here are those of its version 1 session, as in `GET /attendance`. A group with an effective change gets recordedBy/At and one log row. A group left with nobody present and not marked `empty` is not recorded afterwards (recordedBy/At null, counted in the calendar's `open`, listed as a gap); its log row stays, and its saved Leitung is unaffected.
+        Adding someone moves them out of every other row of that date whose session overlaps the group's session in time (touching sessions do not overlap) and out of the rows of the day; a person present in sessions that do not overlap is present in each of those groups. Rows of cancelled sessions take no part in this rule. A group's rows here are those of its version 1 session, as in `GET /attendance`. A group with an effective change gets recordedBy/At and one log row. A group left with nobody present and marked neither `empty` nor `skipped` is not recorded afterwards (recordedBy/At null, counted in the calendar's `open`, listed as a gap); its log row stays, and its saved Leitung is unaffected.
         `kind`, `durationMin` and `drivers` are last write wins. A group's `leaders`, when present, replace that group's saved list (sending the prefilled list saves it; the person's function in the active J+S course covering the session, else their own current function, is copied onto the row); omitted = unchanged. Leaders need role coach, head_coach or club_admin; a person may lead several groups. One transaction; returns the fresh day.
         `durationMin`: Training and Lagertag `null`; Trainingstag 240 or 300 (required); Wettkampf `null` or 60, 75, 90, 120, 150, 180, 210, 240, 270, 300. `drivers` (Fahrt, once per person and day): only on a Wettkampf day (an empty list otherwise, which also clears earlier drivers) and only people who lead a group that day after this save.
         The log gets a line for a changed leader list («Marco · Tu 1: Leitung Marco, Lea») and for changed drivers («Marco · Fahrt: Marco»).
@@ -643,6 +647,7 @@ paths:
                       removed: { type: array, items: { type: string, format: uuid } }
                       leaders: { type: array, items: { type: string, format: uuid }, description: 'Replaces the group saved leaders; omitted = unchanged.' }
                       empty: { type: boolean, description: 'true records the group as «Kein Training / niemand da»: nobody may be present afterwards (else 400 `validation`). Saving names without it undoes an earlier empty.' }
+                      skipped: { type: boolean, description: 'true records the group as «nicht erfasst»: the training took place but who was present is not known. Nobody may be present afterwards, and not together with `empty: true` (400 `validation` otherwise); a Leitung may be saved. The group is no longer a gap, is left out of the NDS file, stays in the J+S preview''s `not_recorded`, and its saved Leitung counts for pay. Cleared by names added to the group, `empty: true` or `skipped: false`; kept by a save without it, a Leitung-only save and `empty: false`. A group with anyone present never counts as skipped (ADR 0016 decision 4).' }
       responses:
         '200':
           description: The day as saved.
@@ -1615,15 +1620,18 @@ paths:
     get:
       operationId: getMyTasks
       tags: [attendance]
+      parameters:
+        - { name: catchUp, in: query, required: false, description: 'true: the catch-up list on Anwesenheit, from the start of the current J+S course (the earliest start of the club''s non-archived courses whose period contains today), else from the start of the current season (`GET /settings/season`); never earlier than today minus 400 days. Absent or false: the last 14 days, which the count badge and the reminders use (ADR 0016 decision 5).', schema: { type: boolean } }
       summary: Open tasks of the caller
       description: |
-        Role head_coach. Today the only kind is an attendance gap: a planned, not cancelled group session of an unarchived group in the last 14 days (Europe/Zurich; today counts once the session has ended) for which no attendance row exists for that date and group, neither names nor «Kein Training / niemand da»; one entry per date and group, judged by the group's version 1 session (see `GET /attendance`, ADR 0015). Newest date first, then training and group position. `count` is the length of `attendance`.
+        Role coach (version 1: head_coach). Clients show the count as a badge to head coaches only. Today the only kind is an attendance gap: a planned, not cancelled group session of an unarchived group in the window of `catchUp` (default the last 14 days; Europe/Zurich; today counts once the session has ended) for which no attendance row exists for that date and group, neither names nor «Kein Training / niemand da» nor «nicht erfasst»; one entry per date and group, judged by the group's version 1 session (see `GET /attendance`, ADR 0015). Newest date first, then training and group position. `count` is the length of `attendance`.
       responses:
         '200':
           description: The open tasks.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Tasks' }
+        '400': { $ref: '#/components/responses/Validation' }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         "426": { $ref: '#/components/responses/ClientOutdated' }
@@ -1890,6 +1898,16 @@ components:
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
+    PasswordWeak:
+      description: 'Invalid input (`validation`), or a password the rule refuses (`password_weak` with `reason`: `too_short`, `common` or `personal`; an open set, show «Passwort zu schwach» for an unknown one; ADR 0016 decision 2).'
+      content:
+        application/problem+json:
+          schema:
+            allOf:
+              - $ref: '#/components/schemas/Problem'
+              - type: object
+                properties:
+                  reason: { type: string, x-extensible-enum: [too_short, common, personal], description: Only with `password_weak`. }
     ClientOutdated:
       description: 'Every operation except `/healthz`: the android or ios build in `X-Client` is below the platform minimum (`client_outdated`); the app shows its update notice and opens its store page.'
       content:
@@ -2044,7 +2062,9 @@ components:
       required: [id, name, roles, hasLogin, groupIds, coachFunction]
       properties:
         id: { type: string, format: uuid }
-        name: { type: string }
+        name: { type: string, description: 'Display name: the first name, or with a conflict in the club the first name and the shortest distinguishing start of the last name («Lea Z.»); derived, never written (ADR 0016 decision 3).' }
+        firstName: { type: string, description: 'Optional, always sent by the server.' }
+        lastName: { type: string, description: 'Optional, always sent by the server. Empty for a person migrated from a single-word name until it is edited.' }
         roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
         hasLogin: { type: boolean }
         groupIds: { type: array, items: { type: string, format: uuid }, description: 'The groups when the person is a participant, else empty.' }
@@ -2064,7 +2084,9 @@ components:
       required: [id, name, roles, groupIds, archived, hasLogin]
       properties:
         id: { type: string, format: uuid }
-        name: { type: string }
+        name: { type: string, description: 'Display name, as `Person.name`.' }
+        firstName: { type: string, description: 'Optional, always sent by the server.' }
+        lastName: { type: string, description: 'Optional, always sent by the server. Empty until edited for a migrated single-word name.' }
         roles: { type: array, items: { $ref: '#/components/schemas/Role' } }
         groupIds: { type: array, items: { type: string, format: uuid } }
         archived: { type: boolean }
@@ -2239,6 +2261,7 @@ components:
               recordedBy: { $ref: '#/components/schemas/PersonRef', description: Null when nothing is recorded. }
               recordedAt: { type: [string, 'null'], format: date-time }
               empty: { type: boolean, description: 'Recorded as «Kein Training / niemand da»: saved with nobody present.' }
+              skipped: { type: boolean, description: 'Optional, always sent by the server. Recorded as «nicht erfasst»: the training took place, attendance unknown. Never true while anyone is present.' }
               members:
                 type: array
                 items:
@@ -2266,6 +2289,7 @@ components:
               added: { type: array, items: { type: string }, description: 'Names marked present by this save (empty for `drivers`). A move from another group is an add here and a remove there.' }
               removed: { type: array, items: { type: string }, description: Names no longer present in `group`. }
               empty: { type: boolean, description: 'The group was saved as «Kein Training / niemand da».' }
+              skipped: { type: boolean, description: 'Optional, always sent by the server. The group was saved as «nicht erfasst».' }
               leaders: { type: array, items: { type: string }, description: 'Present only when this save changed the group''s Leitung: the Leitung after it, as names (empty list: Leitung removed).' }
               drivers: { type: array, items: { type: string }, description: 'Present only on `drivers` entries: the names on the Fahrt list after the save (empty list: nobody).' }
     GroupBase:
@@ -2618,6 +2642,7 @@ components:
             - feature_dependency
             - internal
             - client_outdated
+            - password_weak
     FacilityResources:
       type: object
       description: Count per resource type code of the club's packets; a missing code counts as 0. On write the whole map is replaced, and an unknown code is 400 `validation`.

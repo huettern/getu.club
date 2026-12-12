@@ -37,7 +37,7 @@
       "members": [
         {
           "id": "<id 3>",
-          "name": "Golden Ohne Gruppe",
+          "name": "Golden O.",
           "present": true
         },
         {
@@ -102,7 +102,7 @@
       "members": [
         {
           "id": "<id 12>",
-          "name": "Golden Hilfsleiter",
+          "name": "Golden H.",
           "present": false
         },
         {
@@ -440,10 +440,10 @@
         "id": "<id 0>",
         "name": "Tu 3"
       },
-      "text": "Lea · Tu 3: +2 (Golden Ohne Gruppe, Joel)",
+      "text": "Lea · Tu 3: +2 (Golden O., Joel)",
       "entryKind": "group",
       "added": [
-        "Golden Ohne Gruppe",
+        "Golden O.",
         "Joel"
       ],
       "removed": [],
