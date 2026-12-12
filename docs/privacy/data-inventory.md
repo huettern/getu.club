@@ -1,6 +1,6 @@
 # Data inventory: every stored field today, its class and its fate
 
-Date: 2026-12-06 · Source: getu migrations `001`–`037` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
+Date: 2026-12-12 · Source: getu migrations `001`–`040` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
 
 ## Platform (global, no club_id)
 
@@ -8,7 +8,8 @@ Date: 2026-12-06 · Source: getu migrations `001`–`037` · Classes: `meta`, `s
 |---|---|---|---|
 | account.email | login e-mail | meta | keep |
 | account.username | legacy login | meta | drop (ADR 0008) |
-| account.password_hash | scrypt | meta | replace by Argon2id verifier of `auth_key` |
+| account.password_hash | scrypt | meta | replace by Argon2id verifier of `auth_key`. Password rule (ADR 0016): the server compares the password with the plaintext e-mail and names and refuses it if little remains. This name check is a pre-phase-4 shortcut: once names are sealed and the server no longer sees the password (ADR 0008 decision 2), the rule and its list move into the clients |
+| *(new)* platform users read (`GET /platform/users`, v2) | per account: `email`, `platformAdmin`, login status (`login`), and per club `clubId`, `personId`, `clubName`, highest role. No name, no last login, no created-at (Noah, 2026-12-12). Platform admins only; every opening writes one `platform_audit` line `users.list` with actor and time, no content | meta | new; read of existing columns, no new storage |
 | account.email_verified_at, last_login_at, login_locked, platform_admin, last_club_id, created_at | login state | meta | keep |
 | login_session.* | hashed token, account, club, expiry | meta | keep |
 | invite.* | hashed token, purpose, e-mail, expiry | meta | keep; add invite MAC fields (crypto spec §6.3) |
@@ -27,7 +28,8 @@ Date: 2026-12-06 · Source: getu migrations `001`–`037` · Classes: `meta`, `s
 
 | Table.column | Content | Class | Fate |
 |---|---|---|---|
-| person.name | full name **(M)** for participants | personal | seal |
+| person.first_name, person.last_name (`039`) | first and last name **(M)** for participants | personal | seal with `name` in phase 4 |
+| person.name | derived display name (e.g. «Lea Z.»), set by a database trigger from the two columns above; not editable **(M)** | personal | seal; every screen still reads `name` |
 | person.roles | roles | meta | keep (needed for authorisation) |
 | person.section | Tu/Ti (gender section) **(M)** | personal | keep only while v1 is served (v2 responses omit it), then drop before phase 4 seals `person.name` (ADR 0001 decision 7) |
 | person.account_id | link to login | meta | keep |
@@ -42,7 +44,8 @@ Date: 2026-12-06 · Source: getu migrations `001`–`037` · Classes: `meta`, `s
 | regular_coach, coach_slot (person_id, origin, until_time) | who coaches when | structure | keep (linkable to coach e-mail, see threat model §7) |
 | absence (person_id, date, kind) | coach availability | structure | keep (same caveat) |
 | attendance_day.kind, duration_min, saved_by/at | day type | structure | kind moves to activity; keep |
-| attendance_group (date, group, recorded_by/at, empty) | recorded or not | structure | keep (server needs it for reminders) |
+| attendance_group (date, group, recorded_by/at, empty) | recorded or not; `empty` = no training / nobody there | structure | keep (server needs it for reminders) |
+| attendance_group.skipped (`040`) | «nicht erfasst»: training took place, who was present not recorded; set only while the group has no attendance rows, cleared by `empty` | structure | keep (flag on date and group, like `empty`) |
 | attendance (date, person_id, group_id) | **who was present (M)** | personal | replace by one sealed list of member ids per group activity |
 | attendance_leader (date, group, person, function) | who led | personal / js | seal per group activity (pay and NDS need it client-side) |
 | attendance_driver (date, person) | who drove | personal | seal |

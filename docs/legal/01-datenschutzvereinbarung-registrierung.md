@@ -21,7 +21,7 @@ getu.club ist eine Plattform, auf der Sportvereine ihre Trainings, Leitungen, An
 |---|---|---|
 | E-Mail-Adresse, Zeitpunkt der Anmeldungen, IP-Adresse (14 Tage in Protokollen) | Login, Sicherheit, Missbrauchsschutz | Plattform |
 | Vereinszugehörigkeit und Rolle (z. B. Leitung, Hauptleitung, Admin) | Zugriffsrechte | Plattform und dein Verein |
-| Dein Name, Kontaktangaben, Geburtsjahr | Vereinsorganisation | **nur Mitglieder deines Vereins** mit passender Rolle (verschlüsselt, siehe Ziffer 4) |
+| Dein Vorname, Nachname und der daraus gebildete Anzeigename (z. B. «Lea Z.»), Kontaktangaben, Geburtsjahr | Vereinsorganisation | **nur Mitglieder deines Vereins** mit passender Rolle (verschlüsselt, siehe Ziffer 4) |
 | Wann du welche Leitung übernimmst, Abwesenheiten (Art, Datum) | Trainingsplanung | Plattform als Zeitpunkt und Kennnummer, dein Verein vollständig |
 | J+S-Personennummer, J+S-Anerkennung, Entschädigung | J+S-Abrechnung, NDS-Export | nur J+S-Coach und Admins deines Vereins (verschlüsselt) |
 | Gerätekennung für Mitteilungen (Push-Token) | Erinnerungen aufs Handy | Plattform, Apple oder Google (ohne Inhalt) |

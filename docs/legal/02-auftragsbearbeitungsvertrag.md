@@ -34,7 +34,7 @@ und
 
 4.1 Namen, Kontaktangaben, Anwesenheiten, J+S-Angaben, Entschädigungen und Texte des Vereins werden auf den Geräten der Vereinsmitglieder verschlüsselt (Ende-zu-Ende). Die Schlüssel verwahren die Mitglieder des Vereins. Die Plattform hat ohne Freigabe keinen Zugang zu diesen Inhalten.
 
-4.2 Unverschlüsselt bearbeitet die Plattform: Vereinsname und Kurzname, Login-E-Mails, Rollen, aktivierte Pakete sowie den Ablauf (Kennnummern, Daten, Zeiten, Ressourcen, Status von Leitungsplätzen, Art von Abwesenheiten). Diese Daten braucht die Plattform, um Anmeldung, Berechtigungen, Planerzeugung und Erinnerungen zu betreiben.
+4.2 Unverschlüsselt bearbeitet die Plattform: Vereinsname und Kurzname, Login-E-Mails, Rollen, aktivierte Pakete sowie den Ablauf (Kennnummern, Daten, Zeiten, Ressourcen, Status von Leitungsplätzen, Art von Abwesenheiten, pro Gruppe und Datum ob die Anwesenheit erfasst wurde, die Kennzeichnung «kein Training / niemand da» und die Kennzeichnung «nicht erfasst»; wer anwesend war, bleibt verschlüsselt). Diese Daten braucht die Plattform, um Anmeldung, Berechtigungen, Planerzeugung und Erinnerungen zu betreiben.
 
 4.3 **Support-Zugriff**: Die Plattform erhält Einblick in verschlüsselte Inhalte nur, wenn eine Person mit Admin-Rolle ihn in der Software freigibt, mit Umfang, Dauer (Standard 24 Stunden, höchstens 7 Tage) und Grund. Jede Freigabe und ihr Ende werden in einem für alle Admins sichtbaren, manipulationsgeschützten Protokoll festgehalten. Nach Ablauf werden die betroffenen Schlüssel erneuert.
 
