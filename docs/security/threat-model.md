@@ -52,6 +52,7 @@ B1 device ↔ server (TLS) · B2 server ↔ database and backups · B3 server �
 | T18 | Network attacker | A1 | TLS only (cleartext off in apps), HSTS, no Cloudflare in path (ADR 0009) | — |
 | T19 | Session theft in the browser (XSS) | A1 | httpOnly cookies, CSP, React escaping, no `dangerouslySetInnerHTML` outside the MiniMarkdown renderer (review it) | XSS would also reach in-memory keys: treat any XSS as critical |
 | T20 | Audit trail tampering by the API | A5 | UPDATE and DELETE revoked from `getu_app` on `audit_log` and `attendance_log` by `036`, on `platform_audit` by `019`; planned: hash-chained roster and grant logs (crypto spec §6.3, §9) | The owner role can alter every log; no log is tamper-evident today; `getu_app` can append entries with any actor, person or `at` (append-only is not authenticity); deleting a person blanks `audit_log.person_id` through the owner-run foreign key, the actor text stays; ADR 0003 S2 is open: default privileges make a new log table mutable unless its migration revokes |
+| T21 | One-time link or push token read from server or proxy logs | A5, A6 | API request log carries the route pattern (`logReq` in `app.ts`); Caddy log filter redacts token paths and the Referer; open links expired at the fix deploy | Query strings stay in Caddy error logs; open: the Cloudflare Tunnel ends TLS in front of Caddy and sees full URLs, against T18 and ADR 0009 (Noah decides) |
 
 ## 6. Assurance (decision 14)
 
