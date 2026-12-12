@@ -2,6 +2,7 @@ package ch.getu.app.screens
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onRoot
@@ -106,5 +107,30 @@ class AnwesendTest : ScreenTest() {
         compose.onNode(hasContentDescription("Kalender öffnen", substring = true)).performClick()
         waitFor("${LocalDate.now().dayOfMonth} !")
         compose.onAllNodesWithText("Exportieren").assertCountEquals(0) // the default user is a J+S coach
+    }
+
+    @Test fun nichtErfasstSavesTheGroupAsSkipped() {
+        tab("Anwesenheit")
+        waitFor("Jasmin Probe")
+        tap("Nicht erfasst")
+        waitFor("✓ Nicht erfasst")
+        tap("Speichern")
+        awaitSent("PUT", "/attendance/${LocalDate.now()}")
+        val g = bodyOf(server.sent("PUT", "/attendance/${LocalDate.now()}").single())["groups"].toString()
+        assertEquals(true, g.contains("\"skipped\":true") && !g.contains("\"empty\""))
+    }
+
+    @Test fun offenListsTheCatchUpTasksAndATapOpensTheDay() {
+        tab("Anwesenheit")
+        waitFor("Jasmin Probe")
+        tab("Offen")
+        waitFor("Gruppe A", substring = true)
+        compose.onAllNodesWithText("Gruppe B").assertCountEquals(0) // «Nur meine Gruppen» is the default when an entry is mine
+        tap("Alle Gruppen")
+        waitFor("Gruppe B", substring = true)
+        assertEquals(true, server.sent("GET", "/me/tasks").any { it.url.queryParameter("catchUp") == "true" })
+        compose.onNode(hasContentDescription("Gruppe A", substring = true) and hasClickAction()).performClick()
+        waitFor("Jasmin Probe")
+        compose.waitUntil(10_000) { server.sent("GET", "/attendance").any { it.url.queryParameter("date") == "2026-11-20" } }
     }
 }

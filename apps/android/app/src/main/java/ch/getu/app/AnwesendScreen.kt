@@ -68,6 +68,8 @@ import ch.getu.api.models.AttendanceDayLogInner
 import ch.getu.app.logic.AttendanceKind
 import ch.getu.api.models.Me
 import ch.getu.api.models.Person
+import ch.getu.api.models.TasksAttendanceInner
+import ch.getu.app.logic.groupGaps
 import ch.getu.api.models.SaveAttendanceRequest
 import ch.getu.api.models.SaveAttendanceRequestGroupsInner
 import ch.getu.app.logic.ATTENDANCE_KINDS
@@ -123,10 +125,10 @@ class AnwesendViewModel : ViewModel() {
         val loaded: AttendanceDay? = null, val present: Set<UUID> = emptySet(), val kind: String = AttendanceKind.Training, val duration: Int? = null,
         val leaders: Map<UUID, List<UUID>> = emptyMap(), // only the groups whose Leitung was edited here
         val drivers: Set<UUID> = emptySet(),
-        val coaches: List<Person> = emptyList(), val empties: Set<UUID> = emptySet(), val loading: Boolean = true, val loadError: Boolean = false, val busy: Boolean = false, val error: String = "", val notice: String = "",
+        val coaches: List<Person> = emptyList(), val empties: Set<UUID> = emptySet(), val skips: Set<UUID> = emptySet(), val loading: Boolean = true, val loadError: Boolean = false, val busy: Boolean = false, val error: String = "", val notice: String = "",
     ) {
         val names get() = coaches.associate { it.id to it.name } + loaded?.groups.orEmpty().flatMap { g -> g.leaders.map { it.id to it.name } }
-        val diff get() = loaded?.let { attendanceDiff(it.groups, present, empties, leaders) }.orEmpty()
+        val diff get() = loaded?.let { attendanceDiff(it.groups, present, empties, leaders, skips) }.orEmpty()
         /** Everybody who leads a group now; a person who no longer leads cannot drive. */
         val driving get() = loaded?.let { l -> fahrtRows(l.groups, leaders, names).map { it.id }.filter { it in drivers } }.orEmpty()
         /** Something unsaved: worth a warning when leaving. */
@@ -140,7 +142,7 @@ class AnwesendViewModel : ViewModel() {
 
     private fun fresh(a: AttendanceDay, s: State = State()) = s.copy(
         loaded = a, present = presentIds(a.groups), kind = a.kind, duration = a.durationMin, leaders = emptyMap(), drivers = a.drivers.map { it.id }.toSet(),
-        empties = emptySet(), loading = false, loadError = false, busy = false, error = "",
+        empties = emptySet(), skips = emptySet(), loading = false, loadError = false, busy = false, error = "",
     )
 
     fun load(date: String) {
@@ -163,7 +165,9 @@ class AnwesendViewModel : ViewModel() {
         val ids = g.members.filter { it.moved != true }.map { it.id }
         s.copy(present = if (on) s.present + ids else s.present - ids.toSet())
     }
-    fun markEmpty(id: UUID) = edit { it.copy(empties = if (id in it.empties) it.empties - id else it.empties + id) }
+    // «Kein Training» and «Nicht erfasst» exclude each other (the server refuses both together)
+    fun markEmpty(id: UUID) = edit { it.copy(empties = if (id in it.empties) it.empties - id else it.empties + id, skips = it.skips - id) }
+    fun markSkipped(id: UUID) = edit { it.copy(skips = if (id in it.skips) it.skips - id else it.skips + id, empties = it.empties - id) }
     fun setLeaders(g: AttendanceDayGroupsInner, ids: List<UUID>) = edit { it.copy(leaders = it.leaders + (g.group.id to ids)) }
     fun flipDriver(id: UUID) = edit { it.copy(drivers = if (id in it.drivers) it.drivers - id else it.drivers + id) }
     fun setDuration(m: Int?) = edit { it.copy(duration = m) }
@@ -181,7 +185,7 @@ class AnwesendViewModel : ViewModel() {
             val known = fahrtRows(l.groups, if (own) s.leaders.filterKeys { it.toString() == scope } else emptyMap(), s.names).map { it.id }.toSet()
             val sent = if (s.kind == AttendanceKind.Wettkampf) s.driving.filter { scope == null || it in known } else emptyList()
             val diff = when { scope == "day" -> emptyList(); own -> s.diff.filter { it.groupId.toString() == scope }; else -> s.diff }
-            val body = SaveAttendanceRequest(s.kind, sent, diff.map { SaveAttendanceRequestGroupsInner(it.groupId, it.added, it.removed, it.leaders, if (it.empty) true else null) }, s.duration)
+            val body = SaveAttendanceRequest(s.kind, sent, diff.map { SaveAttendanceRequestGroupsInner(it.groupId, it.added, it.removed, it.leaders, if (it.empty) true else null, if (it.skipped) true else null) }, s.duration)
             val a = api.call { api.attendance.saveAttendance(l.date, body) }
             val seen = l.log.map(::logKey).toSet()
             val others = a.log.filter { logKey(it) !in seen && it.by.id != meId }
@@ -195,7 +199,7 @@ class AnwesendViewModel : ViewModel() {
                     val doneIds = done.flatMap { g -> g.members.map { it.id } }.toSet()
                     cur.copy(
                         loaded = a, present = cur.present.filter { it !in doneIds }.toSet() + presentIds(done), kind = a.kind, duration = a.durationMin,
-                        empties = cur.empties - setOfNotNull(gid), leaders = cur.leaders.filterKeys { it != gid },
+                        empties = cur.empties - setOfNotNull(gid), skips = cur.skips - setOfNotNull(gid), leaders = cur.leaders.filterKeys { it != gid },
                         drivers = a.drivers.map { it.id }.toSet() + (if (s.kind == AttendanceKind.Wettkampf) cur.drivers.filter { it !in sent } else emptyList()),
                         busy = false, error = "", notice = notice,
                     )
@@ -255,14 +259,18 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
         snack.showSnackbar(text, "Anpassen", duration = SnackbarDuration.Long)
     }
 
+    var open by rememberSaveable { mutableStateOf(false) } // «Offen»: the catch-up list instead of the calendar day
+    var focus by rememberSaveable { mutableStateOf(wantedGroup?.toString()) } // the group of a tapped open entry
     Column(Modifier.fillMaxSize()) {
         AppBar("Anwesenheit")
+        GSegmented(listOf("Kalender", "Offen"), if (open) 1 else 0, { open = it == 1 }, Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2))
         val l = st.loaded
-        if (l == null) Column(Modifier.weight(1f).padding(Tok.space4), verticalArrangement = Arrangement.spacedBy(Tok.space4)) {
+        if (open) OpenList(Modifier.weight(1f)) { d, g -> focus = g.toString(); open = false; pickDay(d) }
+        else if (l == null) Column(Modifier.weight(1f).padding(Tok.space4), verticalArrangement = Arrangement.spacedBy(Tok.space4)) {
             if (st.loadError) { ErrorText("Die Anwesenheit konnte nicht geladen werden."); GButton("Nochmals versuchen", { vm.load(date) }) }
             else Muted("Lädt …")
         } else {
-            Day(l, st, me, vm, date, wantedGroup, nearestTraining(recent, date, max), ::pickDay, { save(it) }, Modifier.weight(1f))
+            Day(l, st, me, vm, date, focus?.let(UUID::fromString), nearestTraining(recent, date, max), ::pickDay, { save(it) }, Modifier.weight(1f))
         }
     }
 
@@ -278,6 +286,44 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
             dismissButton = { GTextButton("Abbrechen", { cancel() }) },
             containerColor = Tok.surfaceRaised,
         )
+    }
+}
+
+/** The open groups since the start of the J+S course (the server decides), newest first; a tap opens that date's day. Loaded on each visit, so a recorded group is gone. */
+@Composable
+private fun OpenList(modifier: Modifier, onPick: (String, UUID) -> Unit) {
+    var gaps by remember { mutableStateOf<List<TasksAttendanceInner>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    var picked by rememberSaveable { mutableStateOf<Boolean?>(null) } // null: «Nur meine Gruppen» when any entry is mine
+    LaunchedEffect(Unit) {
+        try { gaps = GetuApp.api.call { GetuApp.api.attendance.getMyTasks(catchUp = true) }.attendance } catch (e: ApiError) { failed = true }
+    }
+    Column(modifier.verticalScroll(rememberScrollState()).padding(Tok.space4), Arrangement.spacedBy(Tok.space2)) {
+        val all = gaps
+        if (failed) ErrorText("Die offenen Gruppen konnten nicht geladen werden.")
+        else if (all == null) Muted("Lädt …")
+        else {
+            val hasMine = all.any { it.mine == true }
+            val onlyMine = hasMine && (picked ?: true)
+            if (hasMine) GSegmented(listOf("Alle Gruppen", "Nur meine Gruppen"), if (onlyMine) 1 else 0, { picked = it == 1 })
+            val days = groupGaps(all, onlyMine)
+            if (days.isEmpty()) Text("Alles erfasst.", style = MaterialTheme.typography.bodyLarge)
+            days.forEach { (d, list) ->
+                Text(formatDay(d), Modifier.padding(top = Tok.space2), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge)
+                GCard(Modifier.border(2.dp, Tok.amber, MaterialTheme.shapes.large)) {
+                    list.forEachIndexed { i, t ->
+                        if (i > 0) HorizontalDivider(color = Tok.line)
+                        Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(d, t.group.id) }.semantics { contentDescription = "Anwesenheit ${formatDay(d)} · ${t.group.name}" }.heightIn(min = 72.dp).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.Center) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) {
+                                Text(t.group.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                                if (t.mine == true) Text("Deine", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
+                            }
+                            Text("${t.training.name} · nicht erfasst", color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -453,7 +499,7 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
     var adding by rememberSaveable(g.group.id.toString()) { mutableStateOf(false) }
     val changed = st.diff.any { it.groupId == g.group.id }
     val need = needsRecording(g, changed)
-    val gs = groupStatus(g.recordedBy != null, g.empty, here, ms.size, changed, need)
+    val gs = groupStatus(g.recordedBy != null, g.empty, here, ms.size, changed, need, g.skipped == true)
     GCard(Modifier.bringIntoViewRequester(bring), color = if (g.mine) Tok.petrolSoft else Tok.surfaceRaised, edge = if (need) Tok.amber else Tok.line, edgeWidth = if (need) 2.dp else 1.dp) {
         Column(Modifier.padding(Tok.space4), Arrangement.spacedBy(12.dp)) {
             if (overline != null) Text(overline.uppercase(), color = Tok.petrol, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
@@ -462,9 +508,9 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
                     Text(groupLabel(g.group.name, g.group.level), style = MaterialTheme.typography.titleMedium)
                     Muted((if (g.startTime != null) "${slot(g)} · " else "") + "${ms.size} Turner:innen")
                     if (gs.text.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
-                        Text(gs.text, color = when (gs.tone) { GroupTone.Done -> Tok.present; GroupTone.Need -> Tok.amber; GroupTone.Empty -> Tok.ink; else -> Tok.inkMuted }, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (gs.tone == GroupTone.Changed || gs.tone == GroupTone.None) FontWeight.Normal else FontWeight.Bold))
+                        Text(gs.text, color = when (gs.tone) { GroupTone.Done -> Tok.present; GroupTone.Need -> Tok.amber; GroupTone.Empty, GroupTone.Skipped -> Tok.ink; else -> Tok.inkMuted }, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (gs.tone == GroupTone.Changed || gs.tone == GroupTone.None) FontWeight.Normal else FontWeight.Bold))
                     }
-                    if (!changed) g.recordedBy?.let { Muted("Erfasst von ${it.name.substringBefore(' ')}, ${time(g.recordedAt!!)}") }
+                    if (!changed) g.recordedBy?.let { Muted("Erfasst von ${it.name}, ${time(g.recordedAt!!)}") }
                 }
                 Box(Modifier.width(88.dp).semantics(mergeDescendants = true) { contentDescription = "${if (all) "Keine" else "Alle"}, ${g.group.name}" }) {
                     GButton(if (all) "Keine" else "Alle", { vm.setAll(g, !all) })
@@ -487,6 +533,11 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
                 Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
                     if (gs.tone == GroupTone.Need) Icon(Icons.warn, null, Modifier.size(16.dp), tint = Tok.amber)
                     GTextButton((if (g.group.id in st.empties) "✓ " else "") + "Kein Training / niemand da", { vm.markEmpty(g.group.id) })
+                }
+            }
+            if (gs.action) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), Alignment.CenterStart) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
+                    GTextButton((if (g.group.id in st.skips) "✓ " else "") + "Nicht erfasst", { vm.markSkipped(g.group.id) })
                 }
             }
             HorizontalDivider(color = Tok.line)

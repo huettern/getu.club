@@ -420,7 +420,7 @@ private fun UntilButtons(x: CoachSlot, s: Session, g: GroupSession, own: Boolean
         val d = Modifier.semantics { contentDescription = "Gehen früher, ${g.group.name}, ${x.person?.name}" }
         // own early-leave is a button, the others' «Leitung von X nur bis …» stays a link
         if (x.until == null && own) GButton("Früher gehen…", pick, modifier = d)
-        else GTextButton(if (x.until != null) "Gehen früher: bis ${x.until} ändern" else "Leitung von ${x.person?.name?.substringBefore(" ")} nur bis …", pick, d)
+        else GTextButton(if (x.until != null) "Gehen früher: bis ${x.until} ändern" else "Leitung von ${x.person?.name} nur bis …", pick, d)
         if (x.until != null) GTextButton("Zurücksetzen", { set(null) })
     }
 }

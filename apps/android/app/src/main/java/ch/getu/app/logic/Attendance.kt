@@ -6,7 +6,7 @@ import ch.getu.api.models.AttendanceCalendarDaysInner
 import java.util.UUID
 
 // Port of apps/web/src/attendance.ts.
-data class GroupDiff(val groupId: UUID, val added: List<UUID>, val removed: List<UUID>, val leaders: List<UUID>? = null, val empty: Boolean = false)
+data class GroupDiff(val groupId: UUID, val added: List<UUID>, val removed: List<UUID>, val leaders: List<UUID>? = null, val empty: Boolean = false, val skipped: Boolean = false)
 
 /** Tätigkeit with the line each option carries in the list. */
 val ATTENDANCE_KINDS = listOf(
@@ -34,18 +34,19 @@ private fun sameIds(a: List<UUID>, b: List<UUID>) = a.size == b.size && a.all { 
  * Per group the members toggled against what the server returned, and its Leitung (`leaders`: the ids now shown per group id); groups without a change are left out.
  * `moved` members cannot be changed. A group's Leitung is sent only once it is in `leaders` (edited, or the plan's list confirmed per group): the plan's pre-fill is never sent implicitly.
  */
-fun attendanceDiff(loaded: List<AttendanceDayGroupsInner>, present: Set<UUID>, empties: Set<UUID> = emptySet(), leaders: Map<UUID, List<UUID>> = emptyMap()): List<GroupDiff> =
+fun attendanceDiff(loaded: List<AttendanceDayGroupsInner>, present: Set<UUID>, empties: Set<UUID> = emptySet(), leaders: Map<UUID, List<UUID>> = emptyMap(), skips: Set<UUID> = emptySet()): List<GroupDiff> =
     loaded.mapNotNull { g ->
         val ms = g.members.filter { it.moved != true }
         val added = ms.filter { !it.present && it.id in present }.map { it.id }
         val removed = ms.filter { it.present && it.id !in present }.map { it.id }
         // «Kein Training / niemand da» counts only while nobody of the group is marked present, and not again when already saved so
         val empty = g.group.id in empties && !g.empty && g.members.none { it.id in present }
+        val skipped = g.group.id in skips && g.skipped != true && g.members.none { it.id in present }
         val now = leaders[g.group.id] ?: g.leaders.map { it.id }
         val edited = !sameIds(now, g.leaders.map { it.id })
         val send = g.group.id in leaders && (edited || g.leadersPrefilled)
-        if (added.isEmpty() && removed.isEmpty() && !empty && !send) null
-        else GroupDiff(g.group.id, added, removed, now.takeIf { send }, empty)
+        if (added.isEmpty() && removed.isEmpty() && !empty && !skipped && !send) null
+        else GroupDiff(g.group.id, added, removed, now.takeIf { send }, empty, skipped)
     }
 
 fun presentIds(groups: List<AttendanceDayGroupsInner>): Set<UUID> = groups.flatMap { g -> g.members.filter { it.present }.map { it.id } }.toSet()
@@ -120,8 +121,9 @@ fun saveSummary(groups: List<AttendanceDayGroupsInner>, diff: List<GroupDiff>, d
     val added = diff.sumOf { it.added.size }
     val removed = diff.sumOf { it.removed.size }
     val empty = diff.count { it.empty }
+    val skipped = diff.count { it.skipped }
     val parts = listOfNotNull(
-        "$added anwesend".takeIf { added > 0 }, "$removed abwesend".takeIf { removed > 0 }, "Kein Training".takeIf { empty > 0 },
+        "$added anwesend".takeIf { added > 0 }, "$removed abwesend".takeIf { removed > 0 }, "Kein Training".takeIf { empty > 0 }, "Nicht erfasst".takeIf { skipped > 0 },
         "Leitung bei $lead ${if (lead == 1) "Gruppe" else "Gruppen"}".takeIf { lead > 0 },
         "Tätigkeit".takeIf { dayChanged }, "Fahrten".takeIf { driversChanged },
     )
@@ -129,20 +131,21 @@ fun saveSummary(groups: List<AttendanceDayGroupsInner>, diff: List<GroupDiff>, d
     return if (parts.isEmpty()) "Keine Änderungen" else who + parts.joinToString(" · ")
 }
 
-enum class GroupTone { Changed, Done, Empty, Need, None }
+enum class GroupTone { Changed, Done, Empty, Skipped, Need, None }
 
 /** One group's status line: `text` is empty when `action` (the «Kein Training / niemand da» link) shows instead, never both. */
 data class GroupStatus(val tone: GroupTone, val text: String, val action: Boolean)
 
 /**
- * With names: «✓ Erfasst: N von M da» (or the unsaved count). Nobody there: the saved «Kein Training / niemand da», or the action that marks it.
+ * With names: «✓ Erfasst: N von M da» (or the unsaved count). Nobody there: the saved «Kein Training / niemand da» or «Nicht erfasst», or the actions that mark them.
  * The server never keeps a group recorded with nobody and not marked empty (it returns to not recorded), so the action always covers that case.
  */
-fun groupStatus(recorded: Boolean, empty: Boolean, there: Int, total: Int, changed: Boolean, need: Boolean): GroupStatus = when {
+fun groupStatus(recorded: Boolean, empty: Boolean, there: Int, total: Int, changed: Boolean, need: Boolean, skipped: Boolean = false): GroupStatus = when {
     there > 0 && changed -> GroupStatus(GroupTone.Changed, "$there von $total da · noch nicht gespeichert", false)
     there > 0 && recorded -> GroupStatus(GroupTone.Done, "✓ Erfasst: $there von $total da", false)
     there > 0 -> GroupStatus(GroupTone.None, "$there von $total da", false)
     recorded && empty -> GroupStatus(GroupTone.Empty, "Kein Training / niemand da", false)
+    recorded && skipped -> GroupStatus(GroupTone.Skipped, "Nicht erfasst: Training fand statt", false)
     else -> GroupStatus(if (need) GroupTone.Need else GroupTone.None, "", true)
 }
 
@@ -160,11 +163,12 @@ fun logSentence(e: AttendanceDayLogInner): String {
         return if (d.isEmpty()) "Fahrt: keine Fahrt erfasst" else "Fahrt: ${d.joinToString(", ")}"
     }
     val group = e.group?.name ?: return e.text
-    val who = e.by.name.substringBefore(' ')
+    val who = e.by.name
     val out = mutableListOf<String>()
     e.added?.takeIf { it.isNotEmpty() }?.let { out += "$who hat ${it.joinToString(", ")} ($group) als anwesend markiert" }
     e.removed?.takeIf { it.isNotEmpty() }?.let { out += "$who hat ${it.joinToString(", ")} ($group) als abwesend markiert" }
     if (e.empty == true) out += "$who hat $group als «Kein Training» erfasst"
+    if (e.skipped == true) out += "$who hat $group als «Nicht erfasst» markiert"
     e.leaders?.let { out += if (it.isEmpty()) "$who hat die Leitung von $group entfernt" else "$who hat die Leitung von $group auf ${it.joinToString(", ")} gesetzt" }
     return if (out.isEmpty()) e.text else out.joinToString("; ")
 }
