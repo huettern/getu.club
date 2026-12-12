@@ -139,7 +139,7 @@ struct GroupSheetView: View {
             // own early-leave is a button, the others' «Leitung von X nur bis …» stays a link
             Group {
                 if x.until == nil && own { GButton("Früher gehen…") { untilFor = x } }
-                else { GTextButton(x.until != nil ? "Gehen früher: bis \(x.until!) ändern" : "Leitung von \(x.person?.name.split(separator: " ").first.map(String.init) ?? "") nur bis …") { untilFor = x } }
+                else { GTextButton(x.until != nil ? "Gehen früher: bis \(x.until!) ändern" : "Leitung von \(x.person?.name ?? "") nur bis …") { untilFor = x } }
             }
             .accessibilityLabel("Gehen früher, \(g.group.name), \(x.person?.name ?? "")")
             if x.until != nil { GTextButton("Zurücksetzen") { setUntil(x, nil, s) } }

@@ -19,6 +19,7 @@ final class AnwesendModel {
     var drivers: Set<String> = []
     var coaches: [Components.Schemas.Person] = []
     var empties: Set<String> = []
+    var skips: Set<String> = []
     var loading = false
     var loadError = false
     var busy = false
@@ -35,6 +36,13 @@ final class AnwesendModel {
     // screen state
     var slotFilter = ""
     var showLog = false
+    /// «Offen»: the groups still open since the start of the course or season, instead of one day.
+    var openList = false
+    /// nil: the list has not loaded; a failed load leaves it nil too.
+    var tasks: [Gap]?
+    var tasksError = false
+    /// nil: «Nur meine Gruppen» when the caller has groups among the open ones.
+    var openMine: Bool?
     var showCal = false
     var pickKind = false
     var pickDuration = false
@@ -58,7 +66,7 @@ final class AnwesendModel {
     var names: [String: String] {
         Dictionary(coaches.map { ($0.id, $0.name) } + (loaded?.groups ?? []).flatMap { g in g.leaders.map { ($0.id, $0.name) } }, uniquingKeysWith: { a, _ in a })
     }
-    var diff: [GroupDiff] { loaded.map { attendanceDiff($0.groups, present, empties, leaders) } ?? [] }
+    var diff: [GroupDiff] { loaded.map { attendanceDiff($0.groups, present, empties, leaders, skips) } ?? [] }
     /// Everybody who leads a group now; a person who no longer leads cannot drive.
     var driving: [String] { loaded.map { l in fahrtRows(l.groups, leaders, names).map(\.id).filter(drivers.contains) } ?? [] }
     var dayChanged: Bool { loaded.map { kind != $0.kind || duration != $0.durationMin } ?? false }
@@ -69,7 +77,7 @@ final class AnwesendModel {
 
     private func fresh(_ a: AttendanceDay) {
         loaded = a; present = presentIds(a.groups); kind = a.kind; duration = a.durationMin; leaders = [:]; drivers = Set(a.drivers.map(\.id))
-        empties = []; loading = false; loadError = false; busy = false; error = ""; version += 1
+        empties = []; skips = []; loading = false; loadError = false; busy = false; error = ""; version += 1
     }
 
     /// Picks the default day when none is set, then loads the day. Runs in its own task: leaving the tab must not cancel it into an error.
@@ -128,7 +136,14 @@ final class AnwesendModel {
         let ids = g.members.filter { $0.moved != true }.map(\.id)
         edit { if on { present.formUnion(ids) } else { present.subtract(ids) } }
     }
-    func markEmpty(_ id: String) { edit { if empties.contains(id) { empties.remove(id) } else { empties.insert(id) } } }
+    func markEmpty(_ id: String) { edit { if empties.contains(id) { empties.remove(id) } else { empties.insert(id); skips.remove(id) } } }
+    func markSkipped(_ id: String) { edit { if skips.contains(id) { skips.remove(id) } else { skips.insert(id); empties.remove(id) } } }
+
+    /// The open list; a failure keeps an older list and otherwise shows the error box with retry.
+    func loadTasks() async {
+        tasksError = false
+        if let r = try? await Api.call({ try await Api.client.getMyTasks(query: .init(catchUp: true)).ok.body.json }) { tasks = r.attendance } else { tasksError = tasks == nil }
+    }
     func setLeaders(_ g: AttGroup, _ ids: [String]) { edit { leaders[g.group.id] = ids } }
     func flipDriver(_ id: String) { edit { if drivers.contains(id) { drivers.remove(id) } else { drivers.insert(id) } } }
     func setDuration(_ m: Int?) { edit { duration = m } }
@@ -136,7 +151,7 @@ final class AnwesendModel {
     func setKind(_ k: AttendanceKind) { edit { kind = k; duration = durationFor(k, duration); if k != V.Wettkampf { drivers = [] } } }
 
     func body(_ diff: [GroupDiff], _ sent: [String]) -> Operations.saveAttendance.Input.Body.jsonPayload {
-        .init(kind: kind, durationMin: duration, drivers: sent, groups: diff.map { .init(groupId: $0.groupId, added: $0.added, removed: $0.removed, leaders: $0.leaders, empty: $0.empty ? true : nil) })
+        .init(kind: kind, durationMin: duration, drivers: sent, groups: diff.map { .init(groupId: $0.groupId, added: $0.added, removed: $0.removed, leaders: $0.leaders, empty: $0.empty ? true : nil, skipped: $0.skipped ? true : nil) })
     }
 
     /// The toast text, or nil when the save failed (the reason is in `error`). `scope`: a group id saves only that group, "day" only Tätigkeit and Fahrten, nil everything (the unsaved-changes dialog).
@@ -163,7 +178,7 @@ final class AnwesendModel {
                 present = present.filter { !doneIds.contains($0) }.union(presentIds(done))
                 let keep = kind == V.Wettkampf ? drivers.filter { !sent.contains($0) } : []
                 loaded = a; self.kind = a.kind; duration = a.durationMin
-                if let gid { empties.remove(gid); leaders[gid] = nil }
+                if let gid { empties.remove(gid); skips.remove(gid); leaders[gid] = nil }
                 drivers = Set(a.drivers.map(\.id)).union(keep)
                 busy = false; error = ""; notice = note; version += 1
             }
@@ -191,7 +206,9 @@ struct AnwesendView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(alignment: .leading, spacing: Tok.space4) {
-                        if let l = m.loaded { day(l, m) }
+                        Picker("Ansicht", selection: $m.openList) { Text("Kalender").tag(false); Text("Offen").tag(true) }.pickerStyle(.segmented)
+                        if m.openList { openView(m) }
+                        else if let l = m.loaded { day(l, m) }
                         else if m.loadError {
                             ErrorBox("Die Anwesenheit konnte nicht geladen werden.")
                             GButton("Nochmals versuchen") { m.load(m.date) }
@@ -205,6 +222,7 @@ struct AnwesendView: View {
             .background(Tok.surface)
             .navigationTitle("Anwesenheit").lightBar()
         }
+        .task(id: "\(ObjectIdentifier(m).hashValue)|\(m.openList)|\(m.version)") { if m.openList { await m.loadTasks() } }
         .task(id: ObjectIdentifier(m)) { m.start() } // a fresh model (new login or club) loads itself
         .onChange(of: app.attendanceWish, initial: true) { _, w in apply(w) }
         .alert("Ungespeicherte Änderungen", isPresented: Binding(get: { m.pending != nil }, set: { if !$0 { m.pending = nil } })) {
@@ -241,6 +259,7 @@ struct AnwesendView: View {
     private func apply(_ w: AttendanceWish?) {
         guard let w else { return }
         app.attendanceWish = nil
+        model.openList = false
         if let d = w.date, d <= today() { model.pickDay(d) }
         if let g = w.group { model.wantedGroup = g; model.scrollTarget = g }
     }
@@ -365,6 +384,42 @@ struct AnwesendView: View {
         }
         if !m.notice.isEmpty { GCard { Text(m.notice).tok("label").fontWeight(.regular).foregroundStyle(Tok.ink).padding(Tok.space4) } }
         Muted("Fehlt jemand? " + (manager ? "Turner:innen in der Web-App unter Admin anlegen und einer Gruppe zuteilen." : "Frag die Hauptleitung, ob sie die Turner:in anlegt."))
+    }
+
+    /// «Offen»: the open groups of the whole club since the course or season start, newest day first; a tap opens that day.
+    @ViewBuilder private func openView(_ m: AnwesendModel) -> some View {
+        @Bindable var m = m
+        if let tasks = m.tasks {
+            let hasMine = tasks.contains { $0.mine == true }
+            let mine = m.openMine ?? hasMine
+            let days = groupGaps(tasks, mine)
+            if hasMine && tasks.contains(where: { $0.mine != true }) {
+                Picker("Anzeige", selection: Binding(get: { mine ? 1 : 0 }, set: { m.openMine = $0 == 1 })) { Text("Alle Gruppen").tag(0); Text("Nur meine Gruppen").tag(1) }.pickerStyle(.segmented)
+            }
+            if days.isEmpty { Muted("Alles erfasst.").accessibilityIdentifier("anwesend.offen.leer") }
+            ForEach(days, id: \.0) { d, list in
+                Text(formatDay(d)).tok("label").foregroundStyle(Tok.inkMuted)
+                GCard(edge: Tok.amber, edgeWidth: 2) {
+                    ForEach(Array(list.enumerated()), id: \.offset) { i, t in
+                        if i > 0 { Divider().overlay(Tok.line) }
+                        Button { app.openAttendance(date: d, group: t.group.id) } label: {
+                            VStack(alignment: .leading, spacing: 0) {
+                                HStack(spacing: Tok.space2) {
+                                    Text(t.group.name).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
+                                    if t.mine == true { Text("Deine").tok("caption").foregroundStyle(Tok.inkMuted) }
+                                }
+                                Text("\(t.training.name) · nicht erfasst").tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).padding(.horizontal, Tok.space4).padding(.vertical, Tok.space2).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain).accessibilityLabel("Anwesenheit \(formatDay(d)) · \(t.group.name)")
+                    }
+                }
+            }
+        } else if m.tasksError {
+            ErrorBox("Die offenen Gruppen konnten nicht geladen werden.")
+            GButton("Nochmals versuchen") { Task { await m.loadTasks() } }
+        } else { Muted("Lädt …") }
     }
 
     private func groupCard(_ g: AttGroup, _ model: AnwesendModel, overline: String?, names: [String: String]) -> some View {

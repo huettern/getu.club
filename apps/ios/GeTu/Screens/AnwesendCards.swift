@@ -70,7 +70,24 @@ private struct NameToggle: View {
     }
 }
 
-/// One group of the day: status, members, «Kein Training / niemand da», Leitung, per-group «Speichern».
+/// A text link that marks the group «Kein Training» or «Nicht erfasst»; «✓» while chosen but unsaved.
+private struct MarkButton: View {
+    let title: String
+    let on: Bool
+    let warn: Bool
+    let action: () -> Void
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Tok.space1) {
+                if warn && !on { Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Tok.amber) }
+                Text((on ? "✓ " : "") + title).tok("label").fontWeight(.semibold).foregroundStyle(Tok.petrol)
+            }
+            .frame(minHeight: 48)
+        }
+    }
+}
+
+/// One group of the day: status, members, «Kein Training / niemand da», «Nicht erfasst», Leitung, per-group «Speichern».
 struct GroupCard: View {
     let model: AnwesendModel
     let g: AttGroup
@@ -91,7 +108,7 @@ struct GroupCard: View {
         let status = leaderStatus(g)
         let changed = m.diff.contains { $0.groupId == g.group.id }
         let need = needsRecording(g, changed)
-        let gs = groupStatus(g.recordedBy != nil, g.empty, here, ms.count, changed, need)
+        let gs = groupStatus(g.recordedBy != nil, g.empty, here, ms.count, changed, need, g.skipped == true)
         let header = dts.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tok.space2)) : AnyLayout(HStackLayout(alignment: .top, spacing: Tok.space2))
         GCard(fill: g.mine ? Tok.petrolSoft : Tok.surfaceRaised, edge: need ? Tok.amber : Tok.line, edgeWidth: need ? 2 : 1) {
             VStack(alignment: .leading, spacing: 12) {
@@ -104,7 +121,7 @@ struct GroupCard: View {
                             Text(gs.text).tok("label").fontWeight(gs.tone == .changed || gs.tone == .none ? .regular : .bold)
                                 .foregroundStyle(gs.tone == .done ? Tok.present : gs.tone == .need ? Tok.amber : gs.tone == .empty ? Tok.ink : Tok.inkMuted)
                         }
-                        if !changed, let by = g.recordedBy, let at = g.recordedAt { Muted("Erfasst von \(by.name.split(separator: " ").first.map(String.init) ?? by.name), \(nowTime(at))") }
+                        if !changed, let by = g.recordedBy, let at = g.recordedAt { Muted("Erfasst von \(by.name), \(nowTime(at))") }
                     }
                     if dts.isAccessibilitySize { Spacer(minLength: 0).frame(height: 0) } else { Spacer(minLength: 0) }
                     Button(all ? "Keine" : "Alle") { m.setAll(g, !all) }.buttonStyle(GButtonStyle()).frame(width: dts.isAccessibilitySize ? nil : 88)
@@ -114,12 +131,9 @@ struct GroupCard: View {
                     ForEach(g.members, id: \.id) { mem in NameToggle(name: mem.name, on: m.present.contains(mem.id), moved: mem.moved == true) { m.toggle(mem.id) } }
                 }
                 if gs.action {
-                    Button { m.markEmpty(g.group.id) } label: {
-                        HStack(spacing: Tok.space1) {
-                            if gs.tone == .need { Image(systemName: "exclamationmark.triangle.fill").font(.caption).foregroundStyle(Tok.amber) }
-                            Text((m.empties.contains(g.group.id) ? "✓ " : "") + "Kein Training / niemand da").tok("label").fontWeight(.semibold).foregroundStyle(Tok.petrol)
-                        }
-                        .frame(minHeight: 48)
+                    FlowLayout(hSpacing: Tok.space4, vSpacing: 0) {
+                        MarkButton(title: "Kein Training / niemand da", on: m.empties.contains(g.group.id), warn: gs.tone == .need) { m.markEmpty(g.group.id) }
+                        MarkButton(title: "Nicht erfasst", on: m.skips.contains(g.group.id), warn: false) { m.markSkipped(g.group.id) }
                     }
                 }
                 Divider().overlay(Tok.line)

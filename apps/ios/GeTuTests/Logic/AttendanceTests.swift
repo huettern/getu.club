@@ -5,10 +5,10 @@ import XCTest
 final class AttendanceTests: XCTestCase {
     typealias Member = AttGroup.membersPayloadPayload
 
-    private func grp(_ id: String, _ ms: [Member] = [], empty: Bool = false, leaders: [String] = [], prefilled: Bool = false, openSlots: Int = 0, startTime: String? = "18:00") -> AttGroup {
+    private func grp(_ id: String, _ ms: [Member] = [], empty: Bool = false, skipped: Bool = false, leaders: [String] = [], prefilled: Bool = false, openSlots: Int = 0, startTime: String? = "18:00") -> AttGroup {
         AttGroup(
             leaders: leaders.map { .init(id: $0, name: $0, function: "leiter") }, leadersPrefilled: prefilled, openSlots: openSlots,
-            group: .init(id: id, name: id, level: "", training: .init(id: "t", name: "T")), startTime: startTime, endTime: nil, mine: false, recordedBy: nil, recordedAt: nil, empty: empty, members: ms
+            group: .init(id: id, name: id, level: "", training: .init(id: "t", name: "T")), startTime: startTime, endTime: nil, mine: false, recordedBy: nil, recordedAt: nil, empty: empty, skipped: skipped, members: ms
         )
     }
     private func m(_ id: String, _ present: Bool, _ moved: Bool = false) -> Member { .init(id: id, name: id, present: present, moved: moved) }
@@ -130,14 +130,25 @@ final class AttendanceTests: XCTestCase {
         XCTAssertEqual(GroupStatus(tone: .changed, text: "3 von 8 da · noch nicht gespeichert", action: false), groupStatus(true, false, 3, 8, true, false))
     }
 
+    func testNichtErfasstIsSentOnceAndNeverWithNames() {
+        let l = [grp("g1", [m("a", false)]), grp("g2", [m("d", false)], skipped: true), grp("g3", [m("e", true)])]
+        let p = presentIds(l), skips: Set = ["g1", "g2", "g3"]
+        XCTAssertEqual([GroupDiff(groupId: "g1", added: [], removed: [], skipped: true)], attendanceDiff(l, p, [], [:], skips)) // g2 already saved, g3 has someone present
+        XCTAssertEqual(1, changeCount(attendanceDiff(l, p, [], [:], skips)))
+        XCTAssertEqual("g1: Nicht erfasst", saveSummary(l, attendanceDiff(l, p, [], [:], ["g1"]), false, false))
+        XCTAssertEqual(GroupStatus(tone: .empty, text: "Nicht erfasst: Training fand statt", action: false), groupStatus(true, false, 0, 8, false, false, true))
+        XCTAssertEqual(GroupStatus(tone: .done, text: "✓ Erfasst: 2 von 8 da", action: false), groupStatus(true, false, 2, 8, false, false, true)) // names win
+    }
+
     func testChangeLogInPlainLanguage() {
         let lea = Schemas.PersonRef(id: "lea", name: "Lea Muster"), tu1 = Schemas.PersonRef(id: "tu1", name: "Tu 1")
-        func e(_ group: Schemas.PersonRef? = tu1, kind: String? = V.group, added: [String]? = nil, removed: [String]? = nil, empty: Bool? = nil, leaders: [String]? = nil, drivers: [String]? = nil) -> AttLog {
-            AttLog(at: Date(timeIntervalSince1970: 1_780_000_000), by: lea, group: group, text: "anderer Text", entryKind: kind, added: added, removed: removed, empty: empty, leaders: leaders, drivers: drivers)
+        func e(_ group: Schemas.PersonRef? = tu1, kind: String? = V.group, added: [String]? = nil, removed: [String]? = nil, empty: Bool? = nil, skipped: Bool? = nil, leaders: [String]? = nil, drivers: [String]? = nil) -> AttLog {
+            AttLog(at: Date(timeIntervalSince1970: 1_780_000_000), by: lea, group: group, text: "anderer Text", entryKind: kind, added: added, removed: removed, empty: empty, skipped: skipped, leaders: leaders, drivers: drivers)
         }
-        XCTAssertEqual("Lea hat Kevin (Tu 1) als anwesend markiert; Lea hat Anna, Urs (Tu 1) als abwesend markiert", logSentence(e(added: ["Kevin"], removed: ["Anna", "Urs"])))
-        XCTAssertEqual("Lea hat Tu 1 als «Kein Training» erfasst; Lea hat die Leitung von Tu 1 auf Marco, Timo gesetzt", logSentence(e(empty: true, leaders: ["Marco", "Timo"])))
-        XCTAssertEqual("Lea hat die Leitung von Tu 1 entfernt", logSentence(e(leaders: [])))
+        XCTAssertEqual("Lea Muster hat Kevin (Tu 1) als anwesend markiert; Lea Muster hat Anna, Urs (Tu 1) als abwesend markiert", logSentence(e(added: ["Kevin"], removed: ["Anna", "Urs"])))
+        XCTAssertEqual("Lea Muster hat Tu 1 als «Kein Training» erfasst; Lea Muster hat die Leitung von Tu 1 auf Marco, Timo gesetzt", logSentence(e(empty: true, leaders: ["Marco", "Timo"])))
+        XCTAssertEqual("Lea Muster hat die Leitung von Tu 1 entfernt", logSentence(e(leaders: [])))
+        XCTAssertEqual("Lea Muster hat Tu 1 als «Nicht erfasst» markiert", logSentence(e(skipped: true)))
         XCTAssertEqual("Fahrt: keine Fahrt erfasst", logSentence(e(nil, kind: V.drivers, drivers: [])))
         XCTAssertEqual("Fahrt: Greta, Urs", logSentence(e(nil, kind: V.drivers, drivers: ["Greta", "Urs"])))
         XCTAssertEqual("anderer Text", logSentence(e(kind: nil))) // an older server: the text as it is

@@ -13,6 +13,7 @@ struct GroupDiff: Equatable {
     var removed: [String]
     var leaders: [String]? = nil
     var empty = false
+    var skipped = false
 }
 
 /// Tätigkeit with the line each option carries in the list.
@@ -43,26 +44,25 @@ func durationLabel(_ m: Int) -> String {
 
 private func sameIds(_ a: [String], _ b: [String]) -> Bool { a.count == b.count && a.allSatisfy(b.contains) }
 
-private func beforeSpace(_ s: String) -> String { s.firstIndex(of: " ").map { String(s[..<$0]) } ?? s }
-
 /// Per group the members toggled against what the server returned, and its Leitung (`leaders`: the ids now shown per group id); groups without a change are left out.
 /// `moved` members cannot be changed. A group's Leitung is sent only once it is in `leaders` (edited, or the plan's list confirmed per group): the plan's pre-fill is never sent implicitly.
-func attendanceDiff(_ loaded: [AttGroup], _ present: Set<String>, _ empties: Set<String> = [], _ leaders: [String: [String]] = [:]) -> [GroupDiff] {
+func attendanceDiff(_ loaded: [AttGroup], _ present: Set<String>, _ empties: Set<String> = [], _ leaders: [String: [String]] = [:], _ skips: Set<String> = []) -> [GroupDiff] {
     loaded.compactMap { g in
         let ms = g.members.filter { $0.moved != true }
         let added = ms.filter { !$0.present && present.contains($0.id) }.map(\.id)
         let removed = ms.filter { $0.present && !present.contains($0.id) }.map(\.id)
         // «Kein Training / niemand da» counts only while nobody of the group is marked present, and not again when already saved so
         let empty = empties.contains(g.group.id) && !g.empty && !g.members.contains { present.contains($0.id) }
+        let skipped = skips.contains(g.group.id) && g.skipped != true && !g.members.contains { present.contains($0.id) }
         let now = leaders[g.group.id] ?? g.leaders.map(\.id)
         let edited = !sameIds(now, g.leaders.map(\.id))
         let send = leaders[g.group.id] != nil && (edited || g.leadersPrefilled)
-        if added.isEmpty && removed.isEmpty && !empty && !send { return nil }
-        return GroupDiff(groupId: g.group.id, added: added, removed: removed, leaders: send ? now : nil, empty: empty)
+        if added.isEmpty && removed.isEmpty && !empty && !skipped && !send { return nil }
+        return GroupDiff(groupId: g.group.id, added: added, removed: removed, leaders: send ? now : nil, empty: empty, skipped: skipped)
     }
 }
 
-func changeCount(_ d: [GroupDiff]) -> Int { d.reduce(0) { $0 + $1.added.count + $1.removed.count + ($1.empty ? 1 : 0) + ($1.leaders != nil ? 1 : 0) } }
+func changeCount(_ d: [GroupDiff]) -> Int { d.reduce(0) { $0 + $1.added.count + $1.removed.count + ($1.empty ? 1 : 0) + ($1.skipped ? 1 : 0) + ($1.leaders != nil ? 1 : 0) } }
 
 func presentIds(_ groups: [AttGroup]) -> Set<String> { Set(groups.flatMap { $0.members.filter(\.present).map(\.id) }) }
 
@@ -143,9 +143,9 @@ func hasEdits(_ diff: [GroupDiff], _ dayChanged: Bool, _ driversChanged: Bool) -
 func saveSummary(_ groups: [AttGroup], _ diff: [GroupDiff], _ dayChanged: Bool, _ driversChanged: Bool) -> String {
     let lead = diff.filter { $0.leaders != nil }.count
     let added = diff.reduce(0) { $0 + $1.added.count }, removed = diff.reduce(0) { $0 + $1.removed.count }
-    let empty = diff.filter(\.empty).count
+    let empty = diff.filter(\.empty).count, skipped = diff.filter(\.skipped).count
     let parts = [
-        added > 0 ? "\(added) anwesend" : nil, removed > 0 ? "\(removed) abwesend" : nil, empty > 0 ? "Kein Training" : nil,
+        added > 0 ? "\(added) anwesend" : nil, removed > 0 ? "\(removed) abwesend" : nil, empty > 0 ? "Kein Training" : nil, skipped > 0 ? "Nicht erfasst" : nil,
         lead > 0 ? "Leitung bei \(lead) \(lead == 1 ? "Gruppe" : "Gruppen")" : nil,
         dayChanged ? "Tätigkeit" : nil, driversChanged ? "Fahrten" : nil,
     ].compactMap { $0 }
@@ -158,12 +158,13 @@ enum GroupTone { case changed, done, empty, need, none }
 /// One group's status line: `text` is empty when `action` (the «Kein Training / niemand da» link) shows instead, never both.
 struct GroupStatus: Equatable { var tone: GroupTone; var text: String; var action: Bool }
 
-/// With names: «✓ Erfasst: N von M da» (or the unsaved count). Nobody there: the saved «Kein Training / niemand da», or the action that marks it.
+/// With names: «✓ Erfasst: N von M da» (or the unsaved count). Nobody there: the saved «Kein Training / niemand da», or «Nicht erfasst», or the actions that mark them.
 /// The server never keeps a group recorded with nobody and not marked empty (it returns to not recorded), so the action always covers that case.
-func groupStatus(_ recorded: Bool, _ empty: Bool, _ there: Int, _ total: Int, _ changed: Bool, _ need: Bool) -> GroupStatus {
+func groupStatus(_ recorded: Bool, _ empty: Bool, _ there: Int, _ total: Int, _ changed: Bool, _ need: Bool, _ skipped: Bool = false) -> GroupStatus {
     if there > 0 && changed { return GroupStatus(tone: .changed, text: "\(there) von \(total) da · noch nicht gespeichert", action: false) }
     if there > 0 && recorded { return GroupStatus(tone: .done, text: "✓ Erfasst: \(there) von \(total) da", action: false) }
     if there > 0 { return GroupStatus(tone: .none, text: "\(there) von \(total) da", action: false) }
+    if recorded && skipped && !empty { return GroupStatus(tone: .empty, text: "Nicht erfasst: Training fand statt", action: false) }
     if recorded && empty { return GroupStatus(tone: .empty, text: "Kein Training / niemand da", action: false) }
     return GroupStatus(tone: need ? .need : .none, text: "", action: true)
 }
@@ -184,11 +185,12 @@ func logSentence(_ e: AttLog) -> String {
         return d.isEmpty ? "Fahrt: keine Fahrt erfasst" : "Fahrt: \(d.joined(separator: ", "))"
     }
     guard let group = e.group?.name else { return e.text }
-    let who = beforeSpace(e.by.name)
+    let who = e.by.name
     var out: [String] = []
     if let a = e.added, !a.isEmpty { out.append("\(who) hat \(a.joined(separator: ", ")) (\(group)) als anwesend markiert") }
     if let r = e.removed, !r.isEmpty { out.append("\(who) hat \(r.joined(separator: ", ")) (\(group)) als abwesend markiert") }
     if e.empty == true { out.append("\(who) hat \(group) als «Kein Training» erfasst") }
+    if e.skipped == true { out.append("\(who) hat \(group) als «Nicht erfasst» markiert") }
     if let l = e.leaders { out.append(l.isEmpty ? "\(who) hat die Leitung von \(group) entfernt" : "\(who) hat die Leitung von \(group) auf \(l.joined(separator: ", ")) gesetzt") }
     return out.isEmpty ? e.text : out.joined(separator: "; ")
 }
