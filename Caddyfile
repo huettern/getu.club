@@ -6,6 +6,14 @@
 		trusted_proxies static private_ranges
 		client_ip_headers Cf-Connecting-Ip X-Forwarded-For
 	}
+	# The error log of a failed proxied request would otherwise carry invite and device tokens in the URI and the Referer.
+	log default {
+		format filter {
+			wrap json
+			request>uri regexp "/(invites|devices)/[^/?]+" "/$1/:token"
+			request>headers>Referer delete
+		}
+	}
 }
 
 :80 {
