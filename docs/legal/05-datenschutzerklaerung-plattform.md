@@ -27,7 +27,7 @@ Keine Cookies ausser dem Sitzungs-Cookie. Kein Tracking, keine Analyse- oder Wer
 
 ## 3. Verschlüsselung und was wir trotzdem sehen
 
-Vereinsinhalte sind Ende-zu-Ende verschlüsselt. Wir sehen: E-Mail-Adressen, Vereinszugehörigkeiten und Rollen, Anmeldezeitpunkte, Vereinsnamen und aktivierte Sportarten, den zeitlichen Ablauf der Trainings und welche Kennnummer welche Leitung übernimmt oder abwesend ist. Die vollständige Liste und das Sicherheitskonzept sind öffentlich: [Link zum Bedrohungsmodell und zur Krypto-Spezifikation]. Jede Version der Web-App veröffentlichen wir mit Prüfsumme: [Link].
+Vereinsinhalte sind Ende-zu-Ende verschlüsselt. Wir sehen: E-Mail-Adressen, Vereinszugehörigkeiten und Rollen, Anmeldezeitpunkte, Vereinsnamen und aktivierte Sportarten, den zeitlichen Ablauf der Trainings und welche Kennnummer welche Leitung übernimmt oder abwesend ist. Plattform-Administratoren sehen eine Liste aller Konten mit E-Mail-Adresse, Vereinen mit Leitungsrolle samt der höchsten Rolle je Verein und Anmeldestatus (gesperrt, aktiv, eingeladen, nie angemeldet), aber ohne Namen; jedes Öffnen dieser Liste wird im Plattform-Audit-Log festgehalten. Die vollständige Liste und das Sicherheitskonzept sind öffentlich: [Link zum Bedrohungsmodell und zur Krypto-Spezifikation]. Jede Version der Web-App veröffentlichen wir mit Prüfsumme: [Link].
 
 ## 4. Unterauftragsbearbeiter
 
