@@ -86,7 +86,7 @@ class GetuMessagingService : FirebaseMessagingService() {
         val tap = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         message.data.forEach { (k, v) -> tap.putExtra(k, v) }
         val open = PendingIntent.getActivity(this, 0, tap, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-        val shown = NotificationCompat.Builder(this, Push.CHANNEL).setSmallIcon(R.drawable.brand_symbol).setContentTitle(n.title).setContentText(n.body).setContentIntent(open).setAutoCancel(true).build()
+        val shown = NotificationCompat.Builder(this, Push.CHANNEL).setSmallIcon(R.drawable.ic_notification).setContentTitle(n.title).setContentText(n.body).setContentIntent(open).setAutoCancel(true).build()
         if (Push.granted(this)) getSystemService(NotificationManager::class.java).notify(1, shown)
     }
 }
