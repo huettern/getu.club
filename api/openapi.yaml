@@ -4053,7 +4053,8 @@ components:
     TrainingColor:
       type: string
       enum: [petrol, slate, plum]
-      description: A key, not a hex value; the web app maps it to design tokens.
+      deprecated: true
+      description: Retired. Clients no longer show it (the colour comes from the sport); the column goes with the v1 retirement migration.
     Training:
       type: object
       description: The recurring unit, e.g. "Turner Jugend", with its weekly times and groups.
