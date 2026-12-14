@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>GeTu Admin: Angebote (Handy)</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+a{color:#0d5557}a:hover{color:#22201c}
+.card{box-sizing:border-box;background:#ffffff;border:1px solid #d6cfc0;border-radius:16px;display:flex;flex-direction:column;min-width:0}
+.cardp{padding:16px;gap:12px}
+.p1{font-size:16px;line-height:24px;font-weight:600}
+.p2,.hint{font-size:14px;line-height:20px;color:#5e5a52}
+.hint{margin:0}
+.h2{margin:0;font-size:22px;line-height:28px;font-weight:600}
+.h3{margin:0;font-size:17px;line-height:24px;font-weight:600}
+.lab{font-size:12px;line-height:16px;font-weight:600;color:#5e5a52}
+.sq{width:10px;height:10px;border-radius:2px;flex-shrink:0;display:inline-block}
+.getu{background:#2e5d8a}.poly{background:#85621a}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:2px 8px;border:1px solid #5e5a52;border-radius:4px;font-size:13px;line-height:18px;font-weight:600;white-space:nowrap;color:#22201c}
+.chip.soft{border-color:#d7e6e4;background:#d7e6e4;color:#0d5557}
+.chip.mute{border-color:#d6cfc0;color:#5e5a52}
+.chip.warn{border-color:#a8500a;color:#a8500a}
+.btn{min-height:48px;box-sizing:border-box;padding:0 20px;display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #0d5557;border-radius:8px;background:#0d5557;color:#ffffff;font:inherit;font-size:14px;line-height:20px;font-weight:600;text-decoration:none;cursor:pointer}
+.btn.o{background:#ffffff;color:#22201c;border-color:#5e5a52}
+.btn.t{background:transparent;border-color:transparent;color:#0d5557;padding:0 12px}
+.btn.w{width:100%}
+.btn[disabled]{background:#ffffff;border-color:#d6cfc0;color:#5e5a52}
+.note{box-sizing:border-box;border-radius:8px;padding:10px 12px;font-size:14px;line-height:20px;background:#d7e6e4;color:#22201c;display:flex;gap:8px}
+.note.warn{background:#ffffff;border:1px solid #a8500a;color:#a8500a}
+.note.err{background:#fbe9e7;border:1px solid #b3261e}
+.sw{position:relative;width:52px;height:32px;flex:0 0 52px;border-radius:16px;box-sizing:border-box;border:2px solid #5e5a52;background:#ffffff}
+.sw::after{content:"";position:absolute;left:6px;top:6px;width:16px;height:16px;border-radius:8px;background:#5e5a52}
+.sw.on{background:#0d5557;border-color:#0d5557}
+.sw.on::after{left:22px;top:2px;width:24px;height:24px;border-radius:12px;background:#ffffff}
+.fld{display:flex;flex-direction:column;gap:4px;min-width:0}
+.fld .lb{font-size:12px;line-height:16px;font-weight:500;color:#5e5a52}
+.in{min-height:48px;box-sizing:border-box;padding:0 12px 0 16px;display:flex;align-items:center;gap:8px;border:1px solid #5e5a52;border-radius:8px;background:#ffffff;color:#22201c;font:inherit;font-size:16px;width:100%}
+.seg{display:flex;border:1px solid #5e5a52;border-radius:8px;overflow:hidden;background:#ffffff}
+.seg span{flex:1 1 0;min-height:48px;box-sizing:border-box;padding:0 8px;display:flex;align-items:center;justify-content:center;gap:6px;border-left:1px solid #5e5a52;font-size:14px;line-height:20px;font-weight:500;text-align:center}
+.seg span:first-child{border-left:0}
+.seg span[aria-pressed="true"]{background:#d7e6e4;font-weight:600}
+.th{padding:6px 8px;font-weight:500;color:#5e5a52;border-bottom:1px solid #d6cfc0;text-align:left;white-space:nowrap}
+.td{white-space:nowrap;padding:10px 8px;border-bottom:1px solid #d6cfc0;vertical-align:middle}
+.rail a{position:relative;width:48px;height:48px;display:flex;align-items:center;justify-content:center;border-radius:8px;color:#5e5a52;text-decoration:none}
+.tab{min-height:48px;box-sizing:border-box;padding:0 14px;display:flex;align-items:center;text-decoration:none;color:#5e5a52}
+.tab[aria-current]{color:#22201c;font-weight:700;border-bottom:3px solid #0d5557}
+.cap{width:0;min-width:100%;font-size:14px;line-height:20px;font-weight:500;color:#5e5a52}
+.rail a .lbl{display:none;position:absolute;left:56px;top:10px;padding:4px 10px;background:#22201c;color:#ffffff;border-radius:4px;font-size:14px;line-height:20px;white-space:nowrap;z-index:5}
+.rail a:hover .lbl,.rail a:focus .lbl{display:block}
+.rail a[aria-current]{background:#d7e6e4;color:#0d5557}
+.in{min-height:44px;font-size:16px;border-radius:8px}
+.pk{display:flex;gap:16px;align-items:flex-start}
+.pk .sw{margin-left:auto}
+.radio{display:flex;gap:12px;align-items:flex-start;padding:12px;border:1px solid #5e5a52;border-radius:8px;background:#ffffff}
+.radio[aria-checked="true"]{border:2px solid #0d5557;padding:11px;background:#d7e6e4}
+.dot{width:20px;height:20px;flex:0 0 20px;border-radius:10px;border:2px solid #5e5a52;box-sizing:border-box;margin-top:2px}
+.radio[aria-checked="true"] .dot{border:6px solid #0d5557}
+.swb{width:56px;height:48px;flex:0 0 56px;margin-left:auto;display:flex;align-items:center;justify-content:center;background:none;border:0;padding:0;cursor:pointer}
+.dlg{box-sizing:border-box;background:#ffffff;border-radius:16px;padding:24px;display:flex;flex-direction:column;gap:16px;box-shadow:0 16px 48px rgba(34,32,28,.24);max-width:440px}
+.scr{background:rgba(34,32,28,.45);border-radius:16px;padding:32px;display:flex;justify-content:center}
+tr.sel td{background:#d7e6e4}
+
+</style>
+</helmet>
+<div style="width: 390px; min-height: 3300px; box-sizing: border-box; display: flex; flex-direction: column; background: #f2ede3; color: #22201c; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; font-size: 16px; line-height: 24px"><header style="height: 56px; flex-shrink: 0; box-sizing: border-box; padding: 0 16px 0 4px; display: flex; align-items: center; gap: 4px; background: #ffffff; border-bottom: 1px solid #d6cfc0"><a href="#" aria-label="Zurück zu Admin" style="width: 48px; height: 48px; display: flex; align-items: center; justify-content: center; text-decoration: none; color: #22201c"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><path d="M15 5l-7 7 7 7"/></svg></a><h1 style="margin: 0; font-size: 22px; line-height: 28px; font-weight: 600">Angebote</h1></header><div style="display: flex; overflow-x: auto; background: #ffffff; border-bottom: 1px solid #d6cfc0; font-size: 14px; line-height: 20px; white-space: nowrap"><a class="tab" href="#">Trainingsplan</a><a class="tab" href="#">Kalender</a><a class="tab" href="#">Turner:innen</a><a class="tab" href="#">Gruppen</a><a class="tab" href="#" aria-current="page">Angebote</a><a class="tab" href="#">Sportarten</a><a class="tab" href="#">Personen und Logins</a><a class="tab" href="#">System</a></div><main style="flex-grow: 1; box-sizing: border-box; padding: 16px; display: flex; flex-direction: column; gap: 16px"><p class="hint">Ein Training gehört zu einer Sportart. Die Altersstufe kommt vom J+S-Kurs.</p><button type="button" class="btn w"><span aria-hidden="true">+</span> Training anlegen</button><a class="card cardp" href="#" style="text-decoration: none; color: #22201c; gap: 8px; min-height: 48px"><span class="p1">Mini-Turnen</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="sq getu" aria-hidden="true"></span><span style="font-size:14px">Geräteturnen</span></span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="chip">Kinder 5–10 J.</span> <span style="font-size:13px;color:#5e5a52;white-space:nowrap">Kurs Kids GeTu</span></span><span class="hint">Mi 16:30–17:30 · 2 Gruppen</span></a><a class="card cardp" href="#" style="text-decoration: none; color: #22201c; gap: 8px; min-height: 48px"><span class="p1">Turner Jugend</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="sq getu" aria-hidden="true"></span><span style="font-size:14px">Geräteturnen</span></span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="chip">Jugend 10–20 J.</span> <span style="font-size:13px;color:#5e5a52;white-space:nowrap">Kurs Jugend GeTu</span></span><span class="hint">Di 18:00–20:00 · 3 Gruppen</span></a><a class="card cardp" href="#" style="text-decoration: none; color: #22201c; gap: 8px; min-height: 48px"><span class="p1">Turnerinnen Jugend 1</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="sq getu" aria-hidden="true"></span><span style="font-size:14px">Geräteturnen</span></span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="chip">Jugend 10–20 J.</span> <span style="font-size:13px;color:#5e5a52;white-space:nowrap">Kurs Jugend GeTu</span></span><span class="hint">Do 17:15–18:45 · 1 Gruppe</span></a><a class="card cardp" href="#" style="text-decoration: none; color: #22201c; gap: 8px; min-height: 48px"><span class="p1">Aktive</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="sq getu" aria-hidden="true"></span><span style="font-size:14px">Geräteturnen</span></span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="chip mute">Kein J+S-Kurs</span></span><span class="hint">Di 18:00–20:00 · 1 Gruppe</span></a><a class="card cardp" href="#" style="text-decoration: none; color: #22201c; gap: 8px; min-height: 48px"><span class="p1">Polysport Kids</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="sq poly" aria-hidden="true"></span><span style="font-size:14px">Polysport</span></span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="chip">Kinder 5–10 J.</span> <span style="font-size:13px;color:#5e5a52;white-space:nowrap">Kurs Kids Polysport</span></span><span class="hint">Fr 17:00–18:00 · 1 Gruppe</span></a><a class="card cardp" href="#" style="text-decoration: none; color: #22201c; gap: 8px; min-height: 48px"><span class="p1">Polysport Jugend</span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="sq poly" aria-hidden="true"></span><span style="font-size:14px">Polysport</span></span><span style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><span class="chip">Jugend 10–20 J.</span> <span style="font-size:13px;color:#5e5a52;white-space:nowrap">Kurs Jugend Polysport</span></span><span class="hint">Fr 18:15–19:30 · 1 Gruppe</span></a><h3 class="h3" style="margin-top: 8px">Zustand: noch kein Training</h3><section class="card cardp" style="align-items: flex-start"><h2 class="h2">Angebote</h2><p class="p1" style="margin: 0">Noch kein Training</p><p class="hint">Lege das erste Training an und wähle seine Sportart. Die Altersstufe kommt später vom J+S-Kurs.</p><button type="button" class="btn"><span aria-hidden="true">+</span> Training anlegen</button></section><h3 class="h3" style="margin-top: 8px">Zustand: Training bearbeiten</h3><section class="card cardp"><h2 class="h2" style="font-size: 20px">Turner Jugend</h2><div class="fld"><label class="lb">Name</label><div class="in">Turner Jugend</div></div><div class="fld" role="radiogroup" aria-label="Sportart"><span class="lb">Sportart</span><div class="radio" role="radio" aria-checked="true" tabindex="0" style="min-height: 48px"><span class="dot"></span><span style="display: flex; flex-direction: column"><span class="p1" style="display: flex; align-items: center; gap: 8px"><span class="sq getu" aria-hidden="true"></span>Geräteturnen</span><span class="hint">Geräterotation, Elementkatalog</span></span></div><div class="radio" role="radio" aria-checked="false" tabindex="0" style="min-height: 48px"><span class="dot"></span><span style="display: flex; flex-direction: column"><span class="p1" style="display: flex; align-items: center; gap: 8px"><span class="sq poly" aria-hidden="true"></span>Polysport</span><span class="hint">Gemischte Trainings</span></span></div></div><div class="fld"><span class="lb">Altersstufe</span><div class="in" style="background: #f2ede3; border-color: #d6cfc0; justify-content: space-between"><span>Jugend 10–20 J. · Kurs Jugend GeTu</span><a href="#" style="min-height: 48px; display: inline-flex; align-items: center; font-size: 14px">Zum Kurs</a></div><p class="hint">Nur zum Lesen: Die Altersstufe gehört zum J+S-Kurs, nicht zum Training.</p></div><dl style="margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 14px; line-height: 20px"><dt style="color: #5e5a52">J+S-Sportart</dt><dd style="margin: 0">Geräteturnen <span class="chip mute">Platzhalter</span></dd></dl><p class="hint">Die J+S-Sportnamen sind Platzhalter, bis die BASPO-Sportliste geprüft ist.</p><div class="note warn"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Wechselt die Sportart, bleiben Gruppen und Termine. Der Trainingsplan prüft sie nach den Regeln der neuen Sportart; du siehst die Vorschau, bevor sich etwas ändert.</span></div><button type="button" class="btn w">Speichern</button><button type="button" class="btn t w">Abbrechen</button></section><h3 class="h3" style="margin-top: 8px">Zustand: Speichern fehlgeschlagen</h3><div class="note err" role="alert"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink: 0"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Speichern hat nicht geklappt. Deine Änderungen sind noch da. Prüfe die Verbindung und versuche es noch einmal.</span></div><button type="button" class="btn w">Nochmals speichern</button></main></div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":3300}}'>
+class Component extends DCLogic {
+renderVals() {
+return {};
+}
+}
+</script>
+</body>
+</html>
