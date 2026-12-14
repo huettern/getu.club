@@ -20,3 +20,4 @@ One record per component or cross-cutting decision. A record is proposed, accept
 | [0014](0014-core-packet-move.md) | Moving to the core and packet model |
 | [0015](0015-js-course-scope.md) | J+S course scope, place and leader function |
 | [0016](0016-walk-follow-ups.md) | Platform users, password rule, names, «nicht erfasst», catch-up list |
+| [0017](0017-group-colour.md) | Colour per group |
