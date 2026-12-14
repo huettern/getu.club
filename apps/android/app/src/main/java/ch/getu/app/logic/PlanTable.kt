@@ -55,7 +55,7 @@ sealed interface Cell {
     data class Ok(val resources: List<String>) : Cell
 }
 
-data class TableGroup(val id: UUID, val name: String, val level: String)
+data class TableGroup(val id: UUID, val name: String, val level: String, val color: String? = null)
 class TableTraining(val id: UUID, var start: String, val name: String, var time: String, val groups: MutableList<TableGroup> = mutableListOf())
 data class Row(val date: String, val notes: List<String>, val closed: String?, val cells: Map<UUID, Cell>)
 data class Week(val label: String, val rows: List<Row>)
@@ -68,7 +68,7 @@ fun buildTable(days: List<Day>, now: String): Table {
         val t = trainings.getOrPut(s.training.id) { TableTraining(s.training.id, s.startTime, s.training.name, "${s.startTime}–${s.endTime}") }
         if (s.startTime < t.start) { t.start = s.startTime; t.time = "${s.startTime}–${s.endTime}" }
         for (g in s.groups) {
-            if (t.groups.none { it.id == g.group.id }) t.groups.add(TableGroup(g.group.id, g.group.name, g.group.level))
+            if (t.groups.none { it.id == g.group.id }) t.groups.add(TableGroup(g.group.id, g.group.name, g.group.level, g.group.color))
         }
     }
     fun rowOf(d: Day): Row? {
@@ -89,7 +89,7 @@ fun buildTable(days: List<Day>, now: String): Table {
 data class RotCell(val cell: Cell, val gsId: UUID?, val mine: Boolean)
 data class RotWeek(val label: String, val span: Int)
 data class RotDate(val date: String, val closed: String?)
-data class RotGroup(val id: UUID, val name: String, val cells: List<RotCell>)
+data class RotGroup(val id: UUID, val name: String, val color: String?, val cells: List<RotCell>)
 data class RotTraining(val id: UUID, val name: String, val time: String, val groups: List<RotGroup>)
 data class Rotated(val weeks: List<RotWeek>, val dates: List<RotDate>, val trainings: List<RotTraining>)
 
@@ -120,7 +120,7 @@ fun buildRotated(days: List<Day>, now: String, meId: UUID, onlyMine: Boolean = f
         dates,
         t.trainings.mapNotNull { x ->
             val groups = x.groups.filter { !onlyMine || it.id in mineGroups }.map { g ->
-                RotGroup(g.id, g.name, rows.map { r ->
+                RotGroup(g.id, g.name, g.color, rows.map { r ->
                     val i = info["${r.date}|${g.id}"]
                     RotCell(r.cells[g.id] ?: Cell.None, i?.first, i?.second ?: false)
                 })

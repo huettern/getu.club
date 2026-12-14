@@ -2,35 +2,39 @@ package ch.getu.app
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ch.getu.api.models.GroupSession
 import ch.getu.app.logic.LEGEND_NOTE
 import ch.getu.app.logic.Packet
 import ch.getu.app.logic.apparatusName
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
+import ch.getu.app.logic.groupColor
 import java.util.UUID
 
 // Bits the Start and the Trainingsplan screens share.
@@ -39,6 +43,13 @@ import java.util.UUID
 @Composable
 fun GCard(modifier: Modifier = Modifier, color: Color = Tok.surfaceRaised, edge: Color = Tok.line, edgeWidth: Dp = 1.dp, content: @Composable ColumnScope.() -> Unit) =
     Column(modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(color).border(edgeWidth, edge, MaterialTheme.shapes.large), content = content)
+
+/** The group's round dot with a hairline ring (ADR 0017); nothing for no or an unknown colour. Always next to the name, so decorative. */
+@Composable
+fun GroupDot(color: String?) {
+    val c = groupColor(color) ?: return
+    Box(Modifier.size(10.dp).testTag("group-dot").background(c, CircleShape).border(1.dp, Tok.line, CircleShape))
+}
 
 /** The two-capital apparatus code with its icon; the full name is the spoken description. */
 @Composable

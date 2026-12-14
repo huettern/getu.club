@@ -33,6 +33,10 @@ object Tok {
     val sportPolysportSoft = Color(0xFFEDE7DD)
     val sportUnihockey = Color(0xFF2F5B46)
     val sportUnihockeySoft = Color(0xFFE0E6E3)
+    val groupViolet = Color(0xFF5B3F99)
+    val groupOlive = Color(0xFF6F7A10)
+    val groupStone = Color(0xFF77726A)
+    val groupWood = Color(0xFF7F4C2A)
     val addSoft = Color(0xFFE3F1E7)
     val absentSoft = Color(0xFFFBE9E7)
 

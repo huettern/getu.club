@@ -11,7 +11,9 @@ class TokensTest {
         "petrol" to Tok.petrol, "petrolSoft" to Tok.petrolSoft, "sand" to Tok.sand, "petrolLine" to Tok.petrolLine, "amber" to Tok.amber,
         "present" to Tok.present, "absent" to Tok.absent, "sportGetu" to Tok.sportGetu, "sportGetuSoft" to Tok.sportGetuSoft,
         "sportPolysport" to Tok.sportPolysport, "sportPolysportSoft" to Tok.sportPolysportSoft, "sportUnihockey" to Tok.sportUnihockey,
-        "sportUnihockeySoft" to Tok.sportUnihockeySoft, "addSoft" to Tok.addSoft, "absentSoft" to Tok.absentSoft,
+        "sportUnihockeySoft" to Tok.sportUnihockeySoft, "addSoft" to Tok.addSoft,
+        "groupViolet" to Tok.groupViolet, "groupOlive" to Tok.groupOlive,
+        "groupStone" to Tok.groupStone, "groupWood" to Tok.groupWood, "absentSoft" to Tok.absentSoft,
     )
 
     @Test fun coloursMatchCss() {

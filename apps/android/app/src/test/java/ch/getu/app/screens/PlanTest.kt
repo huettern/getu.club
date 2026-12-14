@@ -1,6 +1,7 @@
 package ch.getu.app.screens
 
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
@@ -27,6 +28,13 @@ class PlanTest : ScreenTest() {
         tap("Abwesend setzen")
         compose.waitUntil(10_000) { server.sent("PUT", "/me/absences/${LocalDate.now()}").isNotEmpty() }
         assertEquals("A", bodyOf(server.sent("PUT", "/me/absences/${LocalDate.now()}").single())["kind"]!!.toString().trim('"'))
+    }
+
+    @Test fun groupDotShowsBesideTheName() {
+        tab("Plan")
+        waitFor("DEIN NÄCHSTES TRAINING")
+        compose.onAllNodesWithTag("group-dot", useUnmergedTree = true).onFirst().assertExists()
+        compose.onAllNodes(hasText("Gruppe A", substring = true)).onFirst().assertExists()
     }
 
     @Test fun planErrorShowsGermanText() {

@@ -39,7 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.getu.api.models.BoardEntry
 import ch.getu.api.models.GroupSession
-import ch.getu.api.models.SessionBaseTraining
+import ch.getu.api.models.TrainingRef
 import ch.getu.app.logic.addDays
 import ch.getu.app.logic.conflictQuestion
 import ch.getu.app.logic.hasEnded
@@ -76,12 +76,17 @@ class LeitungViewModel : ViewModel() {
 
 /** The web's `Item`: colour square + bold title, muted lines, one action on the right. */
 @Composable
-fun SlotItem(t: SessionBaseTraining, start: String, end: String, g: GroupSession, extra: String?, warn: Boolean = false, co: String? = null, below: @Composable () -> Unit = {}, action: @Composable () -> Unit) =
+fun SlotItem(t: TrainingRef, start: String, end: String, g: GroupSession, extra: String?, warn: Boolean = false, co: String? = null, below: @Composable () -> Unit = {}, action: @Composable () -> Unit) =
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = Tok.space4, end = Tok.space2), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = Tok.space2)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tok.space2)) {
                 ColorSquare()
-                WithDisc(g) { Text(startGroupLabel(g.group.name, g.group.level), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) }
+                WithDisc(g) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
+                        GroupDot(g.group.color)
+                        Text(startGroupLabel(g.group.name, g.group.level), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                    }
+                }
             }
             Muted("${t.name} · $start–$end" + if (co != null && g.resources.isEmpty()) " · ohne Geräteplan" else "")
             if (co != null) Muted(co)

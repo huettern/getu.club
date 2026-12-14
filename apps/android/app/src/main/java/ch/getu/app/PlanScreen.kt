@@ -253,7 +253,10 @@ private fun GroupRow(d: Day, s: Session, g: GroupSession, me: Me, onOpen: () -> 
     ) {
         Column(Modifier.weight(1f).padding(vertical = Tok.space2)) {
             Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) {
-                Text(g.group.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold, textDecoration = if (cancelled) TextDecoration.LineThrough else null))
+                Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
+                    GroupDot(g.group.color)
+                    Text(g.group.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold, textDecoration = if (cancelled) TextDecoration.LineThrough else null))
+                }
                 g.resources.forEach { Apparatus(it) }
                 if (cancelled) Text("Fällt aus", color = Tok.absent, style = MaterialTheme.typography.labelSmall)
             }
@@ -305,7 +308,10 @@ private fun PlanTableView(rot: Rotated, nextCol: Int, pick: (String, UUID) -> Un
                 HorizontalDivider(color = Tok.sportGetu, thickness = 2.dp)
                 t.groups.forEach { g ->
                     TRow(56.dp, if (g.cells.any { it.mine }) Tok.petrolSoft else Tok.surfaceRaised, {
-                        Text(g.name, Modifier.padding(horizontal = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                        Row(Modifier.padding(horizontal = 4.dp), Arrangement.spacedBy(Tok.space1), Alignment.CenterVertically) {
+                            GroupDot(g.color)
+                            Text(g.name, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
+                        }
                     }) {
                         g.cells.forEachIndexed { i, c ->
                             val date = rot.dates[i]

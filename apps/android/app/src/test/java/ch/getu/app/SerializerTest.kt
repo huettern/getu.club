@@ -30,7 +30,7 @@ class SerializerTest {
     private val id = "00000000-0000-0000-0000-000000000001"
     private val openSlot = """{"id":"$id","groupSessionId":"$id"}"""
     private val group = """{"id":"$id","group":{"id":"$id","name":"Tu 1","level":"K1"},"resources":["BA","SSB","NEU"],"status":"planned","slots":[$openSlot]}"""
-    private val sessionBase = """"id":"$id","training":{"id":"$id","name":"Turner Jugend","color":"mauve"},"date":"2026-11-13","startTime":"18:00","endTime":"20:00","facility":{"id":"$id","name":"Turnhalle"},"status":"cancelled""""
+    private val sessionBase = """"id":"$id","training":{"id":"$id","name":"Turner Jugend"},"date":"2026-11-13","startTime":"18:00","endTime":"20:00","facility":{"id":"$id","name":"Turnhalle"},"status":"cancelled""""
 
     @Test fun planDecodesUnknownValuesAndAbsentNulls() {
         val d = json.decodeFromString<List<Day>>(
@@ -39,7 +39,6 @@ class SerializerTest {
             "clashes":[{"date":"2026-11-13","facility":{"id":"$id","name":"Turnhalle"},"resource":"RE","from":"18:00","to":"20:00","capacity":1,"groups":[{"training":"T","group":"Tu 1"}]}]}]""",
         ).single()
         assertNull(d.calendar.single().trainingId)
-        assertEquals("mauve", d.sessions.single().training.color)
         assertEquals(listOf("BA", "SSB", "NEU"), d.sessions.single().groups.single().resources)
         assertNull(d.sessions.single().groups.single().slots.single().person)
         assertEquals("RE", d.clashes.single().resource)

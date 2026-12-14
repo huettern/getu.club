@@ -8,8 +8,7 @@
     "id": "00000000-0000-4000-8000-000000000080",
     "training": {
      "id": "00000000-0000-4000-8000-000000000060",
-     "name": "Dienstag Gruppen",
-     "color": "petrol"
+     "name": "Dienstag Gruppen"
     },
     "date": "__TODAY__",
     "startTime": "18:00",
@@ -25,7 +24,8 @@
       "group": {
        "id": "00000000-0000-4000-8000-000000000070",
        "name": "Gruppe A",
-       "level": "K3"
+       "level": "K3",
+       "color": "olive"
       },
       "resources": [
        "BA",
@@ -87,8 +87,7 @@
     "id": "00000000-0000-4000-8000-000000000081",
     "training": {
      "id": "00000000-0000-4000-8000-000000000060",
-     "name": "Dienstag Gruppen",
-     "color": "petrol"
+     "name": "Dienstag Gruppen"
     },
     "date": "__TODAY+3__",
     "startTime": "18:00",

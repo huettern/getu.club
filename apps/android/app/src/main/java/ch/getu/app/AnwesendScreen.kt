@@ -505,7 +505,10 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
             if (overline != null) Text(overline.uppercase(), color = Tok.petrol, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
             Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(groupLabel(g.group.name, g.group.level), style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
+                        GroupDot(g.group.color)
+                        Text(groupLabel(g.group.name, g.group.level), style = MaterialTheme.typography.titleMedium)
+                    }
                     Muted((if (g.startTime != null) "${slot(g)} · " else "") + "${ms.size} Turner:innen")
                     if (gs.text.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
                         Text(gs.text, color = when (gs.tone) { GroupTone.Done -> Tok.present; GroupTone.Need -> Tok.amber; GroupTone.Empty, GroupTone.Skipped -> Tok.ink; else -> Tok.inkMuted }, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (gs.tone == GroupTone.Changed || gs.tone == GroupTone.None) FontWeight.Normal else FontWeight.Bold))

@@ -7,7 +7,7 @@ import ch.getu.api.models.AttendanceDayGroupsInnerGroup
 import ch.getu.api.models.AttendanceDayGroupsInnerMembersInner
 import ch.getu.api.models.AttendanceCalendarDaysInner
 import ch.getu.api.models.AttendanceLeader
-import ch.getu.api.models.ListAffectedSessions200ResponseInnerTraining
+import ch.getu.api.models.TrainingRef
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.UUID
@@ -20,7 +20,7 @@ class AttendanceTest {
         id: String, vararg ms: Triple<String, Boolean, Boolean>, empty: Boolean = false, leaders: List<String> = emptyList(), prefilled: Boolean = false, openSlots: Int = 0, startTime: String? = "18:00",
     ) = AttendanceDayGroupsInner(
         leaders = leaders.map { AttendanceLeader(u(it), it, CoachFunction.leiter) }, leadersPrefilled = prefilled, openSlots = openSlots,
-        group = AttendanceDayGroupsInnerGroup(u(id), id, "", ListAffectedSessions200ResponseInnerTraining(u("t"), "T")), mine = false, empty = empty,
+        group = AttendanceDayGroupsInnerGroup(u(id), id, "", TrainingRef(u("t"), "T")), mine = false, empty = empty,
         members = ms.map { (n, present, moved) -> AttendanceDayGroupsInnerMembersInner(u(n), n, present, moved) }, startTime = startTime,
     )
 
@@ -94,7 +94,7 @@ class AttendanceTest {
     }
 
     @Test fun groupsStillToRecord() {
-        val rec = AttendanceDayGroupsInner(emptyList(), false, 0, AttendanceDayGroupsInnerGroup(u("g"), "g", "", ListAffectedSessions200ResponseInnerTraining(u("t"), "T")), false, false, emptyList(), startTime = "18:00")
+        val rec = AttendanceDayGroupsInner(emptyList(), false, 0, AttendanceDayGroupsInnerGroup(u("g"), "g", "", TrainingRef(u("t"), "T")), false, false, emptyList(), startTime = "18:00")
         assertEquals(true, needsRecording(rec, false))
         assertEquals(false, needsRecording(rec, true)) // edited here, unsaved
         assertEquals(false, needsRecording(rec.copy(startTime = null), false)) // no plan that day
