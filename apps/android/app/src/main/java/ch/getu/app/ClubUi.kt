@@ -127,8 +127,8 @@ fun ClubSelectScreen(app: AppViewModel, vm: ClubSelectViewModel = viewModel()) {
                     ) {
                         // The logo endpoint only serves the club chosen for the session, so only that one shows its logo; the others get initials.
                         if (c.id == me.club?.id && c.hasLogo) Box(Modifier.size(56.dp).background(Tok.surfaceRaised, MaterialTheme.shapes.medium), Alignment.Center) { ClubMark(c, 48.dp) }
-                        else Box(Modifier.size(56.dp).background(Tok.slateSoft, MaterialTheme.shapes.medium), Alignment.Center) {
-                            Text(clubInitials(c.name), color = Tok.slate, style = MaterialTheme.typography.titleMedium)
+                        else Box(Modifier.size(56.dp).background(Tok.petrolSoft, MaterialTheme.shapes.medium), Alignment.Center) {
+                            Text(clubInitials(c.name), color = Tok.ink, style = MaterialTheme.typography.titleMedium)
                         }
                         Column(Modifier.weight(1f), Arrangement.spacedBy(Tok.space1)) {
                             Text(c.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))

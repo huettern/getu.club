@@ -25,7 +25,7 @@ class DatesTest {
     }
 
     @Test fun trainingDatesKeepsPlannedDaysOnlyCapped() {
-        fun s(status: String) = Session(UUID(0, 1), SessionBaseTraining(UUID(0, 2), "T", TrainingColor.petrol), LocalDate.of(2026, 11, 9), "18:00", "20:00", FacilityRef(UUID(0, 3), "H"), status, emptyList())
+        fun s(status: String) = Session(UUID(0, 1), SessionBaseTraining(UUID(0, 2), "T", "petrol"), LocalDate.of(2026, 11, 9), "18:00", "20:00", FacilityRef(UUID(0, 3), "H"), status, emptyList())
         fun d(date: String, vararg st: String) = Day(LocalDate.parse(date), emptyList(), emptyList(), st.map(::s), emptyList())
         val days = listOf(d("2026-11-09", planned), d("2026-11-10"), d("2026-11-11", cancelled), d("2026-11-13", cancelled, planned), d("2026-11-16", planned))
         assertEquals(listOf("2026-11-09", "2026-11-13", "2026-11-16"), trainingDates(days, 8))

@@ -87,7 +87,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.semantics.Role
 import ch.getu.api.models.GetLoginPage200Response
-import ch.getu.app.logic.TrainingColor
 
 private val semibold = FontWeight.SemiBold
 
@@ -220,12 +219,8 @@ fun AuthShell(page: GetLoginPage200Response?, bar: String? = null, onBack: (() -
     }
 }
 
-/** Training colour → accent and soft background (tokens only). */
-fun String.accent() = when (this) { TrainingColor.slate -> Tok.slate; TrainingColor.plum -> Tok.plum; else -> Tok.petrol }
-fun String.soft() = when (this) { TrainingColor.slate -> Tok.slateSoft; TrainingColor.plum -> Tok.plumSoft; else -> Tok.petrolSoft }
-
 @Composable
-fun ColorSquare(color: String) = Box(Modifier.size(10.dp).background(color.accent(), RoundedCornerShape(2.dp)))
+fun ColorSquare() = Box(Modifier.size(10.dp).background(Tok.sportGetu, RoundedCornerShape(2.dp)))
 
 /** 2 to 3 options as one segmented control (the boards' `.seg`), 48 dp high. */
 @Composable
@@ -243,7 +238,7 @@ fun GSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
         }
     }
 
-class Opt(val value: String, val label: String, val color: String? = null, val sub: String? = null, val enabled: Boolean = true)
+class Opt(val value: String, val label: String, val dot: Boolean = false, val sub: String? = null, val enabled: Boolean = true)
 
 /** More than 3 options: a bottom-sheet list, with a search field above 10 options or for people. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -256,7 +251,7 @@ fun PickerSheet(title: String, options: List<Opt>, selected: String, onPick: (St
         LazyColumn(Modifier.padding(bottom = Tok.space6)) {
             items(options.filter { q.isBlank() || it.label.contains(q.trim(), ignoreCase = true) }) { o ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(o.value == selected, enabled = o.enabled || o.value == selected, onClick = { onPick(o.value) }, role = Role.RadioButton).padding(horizontal = Tok.space4), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                    if (o.color != null) ColorSquare(o.color)
+                    if (o.dot) ColorSquare()
                     Column(Modifier.weight(1f).padding(vertical = Tok.space2)) {
                         Text(o.label, color = if (o.enabled || o.value == selected) Color.Unspecified else Tok.inkMuted, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (o.value == selected) semibold else FontWeight.Normal))
                         if (o.sub != null) Muted(o.sub)

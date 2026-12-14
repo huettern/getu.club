@@ -56,7 +56,7 @@ sealed interface Cell {
 }
 
 data class TableGroup(val id: UUID, val name: String, val level: String)
-class TableTraining(val id: UUID, var start: String, val name: String, val color: String, var time: String, val groups: MutableList<TableGroup> = mutableListOf())
+class TableTraining(val id: UUID, var start: String, val name: String, var time: String, val groups: MutableList<TableGroup> = mutableListOf())
 data class Row(val date: String, val notes: List<String>, val closed: String?, val cells: Map<UUID, Cell>)
 data class Week(val label: String, val rows: List<Row>)
 data class Table(val trainings: List<TableTraining>, val weeks: List<Week>)
@@ -65,7 +65,7 @@ data class Table(val trainings: List<TableTraining>, val weeks: List<Week>)
 fun buildTable(days: List<Day>, now: String): Table {
     val trainings = LinkedHashMap<UUID, TableTraining>()
     for (d in days) for (s in d.sessions) {
-        val t = trainings.getOrPut(s.training.id) { TableTraining(s.training.id, s.startTime, s.training.name, s.training.color, "${s.startTime}–${s.endTime}") }
+        val t = trainings.getOrPut(s.training.id) { TableTraining(s.training.id, s.startTime, s.training.name, "${s.startTime}–${s.endTime}") }
         if (s.startTime < t.start) { t.start = s.startTime; t.time = "${s.startTime}–${s.endTime}" }
         for (g in s.groups) {
             if (t.groups.none { it.id == g.group.id }) t.groups.add(TableGroup(g.group.id, g.group.name, g.group.level))
@@ -90,7 +90,7 @@ data class RotCell(val cell: Cell, val gsId: UUID?, val mine: Boolean)
 data class RotWeek(val label: String, val span: Int)
 data class RotDate(val date: String, val closed: String?)
 data class RotGroup(val id: UUID, val name: String, val cells: List<RotCell>)
-data class RotTraining(val id: UUID, val name: String, val color: String, val time: String, val groups: List<RotGroup>)
+data class RotTraining(val id: UUID, val name: String, val time: String, val groups: List<RotGroup>)
 data class Rotated(val weeks: List<RotWeek>, val dates: List<RotDate>, val trainings: List<RotTraining>)
 
 /** Phone table: trainings → groups → one cell per date column. `onlyMine` keeps only groups where `meId` holds a slot on any of the dates. */
@@ -125,7 +125,7 @@ fun buildRotated(days: List<Day>, now: String, meId: UUID, onlyMine: Boolean = f
                     RotCell(r.cells[g.id] ?: Cell.None, i?.first, i?.second ?: false)
                 })
             }
-            if (groups.isEmpty()) null else RotTraining(x.id, x.name, x.color, timeLabel(x.id), groups)
+            if (groups.isEmpty()) null else RotTraining(x.id, x.name, timeLabel(x.id), groups)
         },
     )
 }

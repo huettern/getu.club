@@ -29,7 +29,7 @@ class PlanTableTest {
         listOf(CoachSlot(u(200 + id), u(100 + id), slotPerson?.let { PersonRef(it, "p") })),
     )
     private fun sess(t: Int, groups: List<GroupSession>, status: String = planned) =
-        Session(u(300 + t), SessionBaseTraining(u(t), "T$t", TrainingColor.petrol), LocalDate.of(2026, 11, 9), "18:00", "20:00", FacilityRef(u(500), "H"), status, groups)
+        Session(u(300 + t), SessionBaseTraining(u(t), "T$t", "petrol"), LocalDate.of(2026, 11, 9), "18:00", "20:00", FacilityRef(u(500), "H"), status, groups)
     private fun day(date: String, sessions: List<Session>, calendar: List<DayCalendarInner> = emptyList()) = Day(LocalDate.parse(date), calendar, emptyList(), sessions, emptyList())
     private fun note(label: String, noTraining: Boolean) = DayCalendarInner(label, noTraining, null, null)
 

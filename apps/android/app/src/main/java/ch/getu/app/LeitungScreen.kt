@@ -80,7 +80,7 @@ fun SlotItem(t: SessionBaseTraining, start: String, end: String, g: GroupSession
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = Tok.space4, end = Tok.space2), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
         Column(Modifier.weight(1f).padding(vertical = Tok.space2)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Tok.space2)) {
-                ColorSquare(t.color)
+                ColorSquare()
                 WithDisc(g) { Text(startGroupLabel(g.group.name, g.group.level), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold)) }
             }
             Muted("${t.name} · $start–$end" + if (co != null && g.resources.isEmpty()) " · ohne Geräteplan" else "")
@@ -190,5 +190,5 @@ fun LeitungScreen(snack: SnackbarHostState, onMine: () -> Unit = {}, vm: Leitung
             text = { Text(conflictQuestion(e.myConflict!!.group.name)) },
         )
     }
-    if (pick) PickerSheet("Training", listOf(Opt("", "Alle Trainings")) + trainings.map { Opt(it.id.toString(), it.name, it.color) }, training, { training = it; pick = false }, { pick = false })
+    if (pick) PickerSheet("Training", listOf(Opt("", "Alle Trainings")) + trainings.map { Opt(it.id.toString(), it.name, dot = true) }, training, { training = it; pick = false }, { pick = false })
 }

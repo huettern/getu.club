@@ -187,7 +187,7 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
         }
     }
 
-    if (pickTraining) PickerSheet("Training", listOf(Opt("all", "Alle Trainings")) + trainings.map { Opt(it.id.toString(), it.name, it.color) }, tid, { tid = it; pickTraining = false }, { pickTraining = false })
+    if (pickTraining) PickerSheet("Training", listOf(Opt("all", "Alle Trainings")) + trainings.map { Opt(it.id.toString(), it.name, dot = true) }, tid, { tid = it; pickTraining = false }, { pickTraining = false })
     if (day != null && session != null && group != null) {
         GroupSheet(day, session, group, me, manager, ::close, { editing = true }, ::claim, ::run)
         if (editing && manager) EditSheet(session, group, st.people, { editing = false }, { h, b -> scope.launch { act(h, vm::reload, null, b) } }) { vm.loadPeople() }
@@ -225,12 +225,12 @@ private fun DaySection(d: Day, me: Me, pick: (String, UUID) -> Unit, claim: (Coa
         }
         d.sessions.forEach { s ->
             Column(Modifier.fillMaxWidth().background(Tok.surfaceRaised, MaterialTheme.shapes.medium).border(1.dp, Tok.line, MaterialTheme.shapes.medium)) {
-                Row(Modifier.fillMaxWidth().background(s.training.color.soft()).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
-                    ColorSquare(s.training.color)
+                Row(Modifier.fillMaxWidth().background(Tok.sportGetuSoft).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
+                    ColorSquare()
                     Text(s.training.name, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, textDecoration = if (s.status == TrainingStatus.cancelled) TextDecoration.LineThrough else null))
                     Muted("${s.startTime}–${s.endTime} · ${s.facility.name}")
                 }
-                HorizontalDivider(color = s.training.color.accent(), thickness = 2.dp)
+                HorizontalDivider(color = Tok.sportGetu, thickness = 2.dp)
                 s.groups.forEachIndexed { i, g ->
                     if (i > 0) HorizontalDivider(color = Tok.line)
                     GroupRow(d, s, g, me, { pick(date, g.id) }, claim)
@@ -298,11 +298,11 @@ private fun PlanTableView(rot: Rotated, nextCol: Int, pick: (String, UUID) -> Un
                 }
             }
             rot.trainings.forEach { t ->
-                Row(Modifier.fillMaxWidth().background(t.color.soft()).padding(horizontal = Tok.space2, vertical = 6.dp), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
-                    ColorSquare(t.color)
+                Row(Modifier.fillMaxWidth().background(Tok.sportGetuSoft).padding(horizontal = Tok.space2, vertical = 6.dp), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
+                    ColorSquare()
                     Text("${t.name} · ${t.time}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
                 }
-                HorizontalDivider(color = t.color.accent(), thickness = 2.dp)
+                HorizontalDivider(color = Tok.sportGetu, thickness = 2.dp)
                 t.groups.forEach { g ->
                     TRow(56.dp, if (g.cells.any { it.mine }) Tok.petrolSoft else Tok.surfaceRaised, {
                         Text(g.name, Modifier.padding(horizontal = 4.dp), maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
@@ -341,7 +341,7 @@ private fun GroupSheet(
     ModalBottomSheet(onClose) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Tok.space4).padding(bottom = Tok.space6), Arrangement.spacedBy(Tok.space4)) {
             Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) { ColorSquare(s.training.color); Text(s.training.name, style = MaterialTheme.typography.labelLarge) }
+                Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) { ColorSquare(); Text(s.training.name, style = MaterialTheme.typography.labelLarge) }
                 Text("${g.group.name} · ${g.group.level}", style = MaterialTheme.typography.headlineMedium)
                 Muted("${formatDay(date)} · ${s.startTime}–${s.endTime} · ${s.facility.name}")
                 if (cancelled) Text("Fällt aus", color = Tok.absent, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))

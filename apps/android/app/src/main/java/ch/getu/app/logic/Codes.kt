@@ -6,7 +6,6 @@ object Feature { const val trainingsplan = "trainingsplan"; const val attendance
 object AttendanceKind { const val Training = "Training"; const val Wettkampf = "Wettkampf"; const val Trainingstag = "Trainingstag"; const val Lagertag = "Lagertag" }
 object AbsenceKind { const val A = "A"; const val E = "E"; const val P = "P" }
 object TrainingStatus { const val planned = "planned"; const val cancelled = "cancelled" }
-object TrainingColor { const val petrol = "petrol"; const val slate = "slate"; const val plum = "plum" }
 object SlotOrigin { const val regular = "regular" }
 object CoachFunction { const val leiter = "leiter" }
 object FeedbackKind { const val bug = "bug"; const val idea = "idea"; const val question = "question" }

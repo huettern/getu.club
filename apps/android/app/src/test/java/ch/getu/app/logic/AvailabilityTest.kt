@@ -38,7 +38,7 @@ class AvailabilityTest {
                 listOf(ch.getu.api.models.CoachSlot(java.util.UUID(0, 4), java.util.UUID(0, 2), ch.getu.api.models.PersonRef(id, "p")), ch.getu.api.models.CoachSlot(java.util.UUID(0, 5), java.util.UUID(0, 2))),
             )
             val s = ch.getu.api.models.Session(
-                java.util.UUID(0, 6), ch.getu.api.models.SessionBaseTraining(java.util.UUID(0, 7), "T", ch.getu.app.logic.TrainingColor.petrol), java.time.LocalDate.of(2026, 11, 9), "18:00", "20:00",
+                java.util.UUID(0, 6), ch.getu.api.models.SessionBaseTraining(java.util.UUID(0, 7), "T", "petrol"), java.time.LocalDate.of(2026, 11, 9), "18:00", "20:00",
                 ch.getu.api.models.FacilityRef(java.util.UUID(0, 8), "H"), st, listOf(gs),
             )
             return ch.getu.api.models.Day(java.time.LocalDate.of(2026, 11, 9), emptyList(), emptyList(), listOf(s), emptyList())

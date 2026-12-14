@@ -13,23 +13,26 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.shape.RoundedCornerShape
 
-// Every value mirrors apps/web/src/tokens.css (the GeTu design system). Change tokens.css first, then here. No other colours.
+// Generated from brand/tokens.json: change that, run `node brand/scripts/tokens.mjs`, then update Tok here (TokensTest guards drift). No other colours.
 object Tok {
-    val surface = Color(0xFFF6F4EF)
+    val surface = Color(0xFFF2EDE3)
     val surfaceRaised = Color(0xFFFFFFFF)
-    val line = Color(0xFFD9D5CB)
-    val ink = Color(0xFF1C2422)
-    val inkMuted = Color(0xFF5B6663)
-    val petrol = Color(0xFF0F6466)
-    val petrolSoft = Color(0xFFD9ECEA)
-    val petrolLine = Color(0xFF1B7A7C) // brand/README.md: decorative rings on petrol, never text
+    val line = Color(0xFFD6CFC0)
+    val ink = Color(0xFF22201C)
+    val inkMuted = Color(0xFF5E5A52)
+    val petrol = Color(0xFF0D5557)
+    val petrolSoft = Color(0xFFD7E6E4)
+    val sand = Color(0xFFE6CF9A)
+    val petrolLine = Color(0xFF16696B) // decorative line on petrol, never text
     val amber = Color(0xFFA8500A)
     val present = Color(0xFF2B7348)
     val absent = Color(0xFFB3261E)
-    val slate = Color(0xFF3D4A5C)
-    val slateSoft = Color(0xFFE3E7EC)
-    val plum = Color(0xFF7A3B69)
-    val plumSoft = Color(0xFFF1E1EC)
+    val sportGetu = Color(0xFF2E5D8A)
+    val sportGetuSoft = Color(0xFFDDE6EF)
+    val sportPolysport = Color(0xFF85621A)
+    val sportPolysportSoft = Color(0xFFEDE7DD)
+    val sportUnihockey = Color(0xFF2F5B46)
+    val sportUnihockeySoft = Color(0xFFE0E6E3)
     val addSoft = Color(0xFFE3F1E7)
     val absentSoft = Color(0xFFFBE9E7)
 
