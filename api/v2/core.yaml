@@ -1133,7 +1133,7 @@ paths:
       operationId: createTraining
       tags: [rules]
       summary: Create a training
-      description: Role head_coach or club_admin. `pos` defaults to the end of the list, `color` to `petrol`. A duplicate name gives `validation`.
+      description: Role head_coach or club_admin. `pos` defaults to the end of the list. A duplicate name gives `validation`.
       requestBody:
         required: true
         content:
@@ -1145,7 +1145,6 @@ paths:
               properties:
                 name: { type: string, minLength: 1 }
                 pos: { type: integer }
-                color: { $ref: '#/components/schemas/TrainingColor' }
       responses:
         '201':
           description: The new training.
@@ -1175,7 +1174,6 @@ paths:
                 name: { type: string, minLength: 1 }
                 pos: { type: integer }
                 archived: { type: boolean }
-                color: { $ref: '#/components/schemas/TrainingColor' }
       responses:
         '200':
           description: The updated training.
@@ -1224,7 +1222,7 @@ paths:
       operationId: createGroup
       tags: [rules]
       summary: Add a group to a training
-      description: Role head_coach or club_admin. `perSession` must not exceed the length of `rotation`.
+      description: Role head_coach or club_admin. `perSession` must not exceed the length of `rotation`. `color` defaults to null (no colour).
       parameters:
         - { $ref: '#/components/parameters/Id' }
       requestBody:
@@ -1240,6 +1238,7 @@ paths:
                 level: { type: string }
                 coachesNeeded: { type: integer, minimum: 0 }
                 pos: { type: integer }
+                color: { $ref: '#/components/schemas/GroupColor' }
       responses:
         '201':
           description: The new group.
@@ -1300,7 +1299,7 @@ paths:
       operationId: patchGroup
       tags: [rules]
       summary: Change a group
-      description: Role head_coach or club_admin. All fields optional. Groups are archived, never deleted. Moving to another training removes the regular coaches (their times belong to the old training).
+      description: Role head_coach or club_admin. All fields optional. Groups are archived, never deleted. Moving to another training removes the regular coaches (their times belong to the old training). An absent `color` leaves the colour unchanged, `null` clears it.
       parameters:
         - { $ref: '#/components/parameters/Id' }
       requestBody:
@@ -1317,6 +1316,7 @@ paths:
                 pos: { type: integer }
                 archived: { type: boolean }
                 trainingId: { type: string, format: uuid }
+                color: { $ref: '#/components/schemas/GroupColor' }
       responses:
         '200':
           description: The updated group.
@@ -1431,12 +1431,7 @@ paths:
                   required: [date, training, entry]
                   properties:
                     date: { type: string, format: date }
-                    training:
-                      type: object
-                      required: [id, name]
-                      properties:
-                        id: { type: string, format: uuid }
-                        name: { type: string }
+                    training: { $ref: '#/components/schemas/TrainingRef' }
                     entry:
                       type: object
                       required: [id, label]
@@ -2249,12 +2244,8 @@ components:
                   id: { type: string, format: uuid }
                   name: { type: string }
                   level: { type: string }
-                  training:
-                    type: object
-                    required: [id, name]
-                    properties:
-                      id: { type: string, format: uuid }
-                      name: { type: string }
+                  color: { $ref: '#/components/schemas/GroupColor' }
+                  training: { $ref: '#/components/schemas/TrainingRef' }
               startTime: { type: [string, 'null'], pattern: '^\d{2}:\d{2}$', description: Null when the group has no session that date. }
               endTime: { type: [string, 'null'], pattern: '^\d{2}:\d{2}$' }
               mine: { type: boolean, description: 'The caller coaches this group that day, or (without any slot that day) belongs to it as a participant.' }
@@ -2305,6 +2296,7 @@ components:
         pos: { type: integer }
         archived: { type: boolean }
         participantCount: { type: integer, minimum: 0, description: Active participants of the group. }
+        color: { $ref: '#/components/schemas/GroupColor' }
     Group:
       allOf:
         - { $ref: '#/components/schemas/GroupBase' }
@@ -2330,6 +2322,12 @@ components:
         startTime: { $ref: '#/components/schemas/Time' }
         endTime: { $ref: '#/components/schemas/Time' }
         facility: { $ref: '#/components/schemas/FacilityRef' }
+    TrainingRef:
+      type: object
+      required: [id, name]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
     FacilityRef:
       type: object
       required: [id, name]
@@ -2345,18 +2343,20 @@ components:
         name: { type: string }
         resources: { $ref: '#/components/schemas/FacilityResources' }
         archived: { type: boolean }
-    TrainingColor:
-      type: string
-      x-extensible-enum: [petrol, slate, plum]
-      description: A key, not a hex value; the web app maps it to design tokens.
+    GroupColor:
+      type: [string, 'null']
+      pattern: '^(violet|olive|stone|wood|#[0-9a-f]{6})$'
+      description: >-
+        One of the keys `violet`, `olive`, `stone`, `wood` (clients map them to the `group-<key>` tokens) or a free
+        colour as lower-case `#rrggbb`. Clients show a round dot before the group name, never the colour alone, and
+        show no dot for null or for a value they do not recognise. Null: no colour (ADR 0017).
     Training:
       type: object
       description: The recurring unit, e.g. "Turner Jugend", with its weekly times and groups.
-      required: [id, name, color, pos, archived, times, groups]
+      required: [id, name, pos, archived, times, groups]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
-        color: { $ref: '#/components/schemas/TrainingColor' }
         pos: { type: integer }
         archived: { type: boolean }
         times: { type: array, items: { $ref: '#/components/schemas/TrainingTime' } }
@@ -2407,6 +2407,7 @@ components:
             id: { type: string, format: uuid }
             name: { type: string }
             level: { type: string }
+            color: { $ref: '#/components/schemas/GroupColor' }
         resources: { type: array, items: { $ref: '#/components/schemas/ResourceCode' } }
         status: { $ref: '#/components/schemas/TrainingStatus' }
         slots: { type: array, items: { $ref: '#/components/schemas/CoachSlot' } }
@@ -2416,13 +2417,7 @@ components:
       required: [id, training, date, startTime, endTime, facility, status]
       properties:
         id: { type: string, format: uuid }
-        training:
-          type: object
-          required: [id, name, color]
-          properties:
-            id: { type: string, format: uuid }
-            name: { type: string }
-            color: { $ref: '#/components/schemas/TrainingColor' }
+        training: { $ref: '#/components/schemas/TrainingRef' }
         date: { type: string, format: date }
         startTime: { $ref: '#/components/schemas/Time' }
         endTime: { $ref: '#/components/schemas/Time' }
@@ -2539,12 +2534,11 @@ components:
       type: object
       description: >-
         One session of the range, with every group of its training. `action` is the session's: create, update (a group changes or the session's time or facility does), kept (edited session, or a group kept), conflict (existing generated session the rules no longer produce, but held), remove, or unchanged.
-      required: [action, date, training, color, startTime, endTime, facility, groups]
+      required: [action, date, training, startTime, endTime, facility, groups]
       properties:
         action: { type: string, x-extensible-enum: [create, update, unchanged, remove, kept, conflict] }
         date: { type: string, format: date }
         training: { type: string }
-        color: { $ref: '#/components/schemas/TrainingColor' }
         startTime: { $ref: '#/components/schemas/Time' }
         endTime: { $ref: '#/components/schemas/Time' }
         facility: { $ref: '#/components/schemas/FacilityRef' }

@@ -27,9 +27,9 @@ const DISCIPLINES = manifest.resourceTypes.map((r: { code: string }) => ({ code:
 /** Lists the codes and German names of the packet manifest in its order, in v1 spelling, for GET /disciplines. */
 export const v1Disciplines = (): { code: string; name: string }[] => DISCIPLINES;
 
-/** A group row with its plan settings in v1 spelling; v2 keeps `rotation` and `perSession` out of the group, they live under `/packets/getu/groups`. */
-export const groupToWire = <T extends { rotation: string[]; perSession: number }>(g: T): T => {
-  if (!isV2()) return { ...g, rotation: g.rotation.map(toV1) };
+/** A group row with its plan settings in v1 spelling and no `color` (ADR 0017); v2 keeps `rotation` and `perSession` out of the group, they live under `/packets/getu/groups`. */
+export const groupToWire = <T extends { rotation: string[]; perSession: number; color?: unknown }>(g: T): T => {
+  if (!isV2()) { const { color, ...rest } = g; return { ...rest, rotation: g.rotation.map(toV1) } as unknown as T; }
   const { rotation, perSession, ...rest } = g;
   return rest as unknown as T; // the type keeps the fields for callers that read them before answering
 };

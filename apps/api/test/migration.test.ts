@@ -402,7 +402,7 @@ describe("the migration runner", () => {
   it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names).toEqual([...names].sort());
-    expect(names.slice(-5)).toEqual(["036_audit_log_append_only.sql", "037_training_packet_getu.sql", "038_request_count_day.sql", "039_person_names.sql", "040_attendance_skipped.sql"]);
+    expect(names.slice(-5)).toEqual(["037_training_packet_getu.sql", "038_request_count_day.sql", "039_person_names.sql", "040_attendance_skipped.sql", "041_group_color.sql"]);
   });
 
   it("refuses a repeated number and a missing packet folder", () => {
@@ -736,6 +736,24 @@ describe("migration 039_person_names", () => {
   });
 });
 
+describe("migration 041_group_color", () => {
+  it("leaves existing groups without colour and the CHECK refuses anything but a key or #rrggbb", async () => {
+    await at030(
+      async (q) => {
+        const tr = await one(q, "INSERT INTO training (name, pos) VALUES ('T', 0) RETURNING id");
+        await q.query("INSERT INTO training_group (training_id, name, level, coaches_needed, pos) VALUES ($1, 'G', 'x', 1, 0)", [tr]);
+      },
+      async (p, q) => {
+        await migrate(p);
+        expect(await rows(q, "SELECT color FROM training_group")).toEqual([{ color: null }]);
+        await q.query("UPDATE training_group SET color = '#a1b2c3'");
+        for (const bad of ["plum", "#A1B2C3", "#fff", "#a1b2c3\n"]) await expect(q.query("UPDATE training_group SET color = $1", [bad]), bad).rejects.toThrow(/training_group_color_check/);
+      },
+      (all) => all.filter((f) => f.name < "041"),
+    );
+  });
+});
+
 describe("a full migrate", () => {
   it("gives every club table row security, the club_isolation policy and exactly the four data grants of the app role", async () => {
     const sc = `t_${randomUUID().replace(/-/g, "")}`;
@@ -781,7 +799,7 @@ describe("a full migrate", () => {
     try {
       await migrate(p);
       await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
-      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 040_attendance_skipped.sql is already applied/);
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 041_group_color.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);

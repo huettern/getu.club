@@ -5,13 +5,14 @@ import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { patchRow } from "./schedule.js";
 import { isV2Api } from "./edge.js";
-import { fromV1, groupToWire, mapKeys, RESOURCES, toV1 } from "./codes.js";
+import { fromV1, groupToWire, isV2, mapKeys, RESOURCES, toV1 } from "./codes.js";
 
 const date = { type: "string", format: "date" };
 const time = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" };
 const uuid = { type: "string", format: "uuid" };
 const rotation = { type: "array", items: { type: "string", enum: ["Ba", "Re", "Bo", "SSB", "SR", "Sp"] } };
 const str = { type: "string", minLength: 1 };
+const groupColor = { type: ["string", "null"], pattern: "^(violet|olive|stone|wood|#[0-9a-f]{6})$" }; // the same pattern as the CHECK of migration 041
 const color = { type: "string", enum: ["petrol", "slate", "plum"] };
 const resources = { type: "object", additionalProperties: false, properties: Object.fromEntries(["Ba", "Re", "Bo", "SSB", "SR", "Sp"].map((c) => [c, { type: "integer", minimum: 0 }])) };
 const resourcesV2 = { type: "object", additionalProperties: false, properties: Object.fromEntries(RESOURCES.map((r) => [r.code, { type: "integer", minimum: 0 }])) };
@@ -20,7 +21,7 @@ const body = (properties: object, required: string[] = []) => ({ body: { type: "
 /** Groups matching `where` (SQL over g), by position, each with its regular coaches. */
 async function loadGroups(q: Q, where: string, params: unknown[]) {
   const groups = (await q.query(
-    `SELECT g.id, g.training_id AS "trainingId", g.name, g.level, g.coaches_needed AS "coachesNeeded", COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM participation x JOIN person y ON y.id = x.person_id WHERE x.group_id = g.id AND NOT y.participant_archived AND 'participant' = ANY(y.roles)) AS "gymnastCount"
+    `SELECT g.id, g.training_id AS "trainingId", g.name, g.level, g.coaches_needed AS "coachesNeeded", g.color, COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM participation x JOIN person y ON y.id = x.person_id WHERE x.group_id = g.id AND NOT y.participant_archived AND 'participant' = ANY(y.roles)) AS "gymnastCount"
      FROM training_group g LEFT JOIN packet_getu_group p ON p.club_id = g.club_id AND p.group_id = g.id WHERE ${where} ORDER BY g.pos, g.name`,
     params,
   )).rows;
@@ -42,7 +43,7 @@ const TIME_SQL = `SELECT t.id, t.training_id AS "trainingId", t.weekday, to_char
   json_build_object('id', h.id, 'name', h.name) AS hall FROM training_time t JOIN facility h ON h.id = t.facility_id`;
 
 async function loadTrainings(q: Q, where: string, params: unknown[]) {
-  const trainings = (await q.query(`SELECT id, name, color, pos, archived FROM training WHERE ${where} ORDER BY pos, name`, params)).rows;
+  const trainings = (await q.query(`SELECT id, name, ${isV2() ? "" : "color, "}pos, archived FROM training WHERE ${where} ORDER BY pos, name`, params)).rows;
   const ids = trainings.map((t) => t.id);
   const times = (await q.query(`${TIME_SQL} WHERE t.training_id = ANY($1) ORDER BY t.weekday, t.start_time`, [ids])).rows;
   const groups = await loadGroups(q, "g.training_id = ANY($1)", [ids]);
@@ -115,7 +116,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
 
   api.get("/trainings", head, async () => loadTrainings(db, "true", []));
 
-  api.post("/trainings", { ...head, schema: body({ name: str, pos: { type: "integer" }, color }, ["name"]) }, async (req, reply) => {
+  api.post("/trainings", { ...head, schema: body({ name: str, pos: { type: "integer" }, ...(v2 ? {} : { color }) }, ["name"]) }, async (req, reply) => {
     const b = req.body as { name: string; pos?: number; color?: string };
     const id = await tx(db, async (c) => {
       const id = (await c.query(`INSERT INTO training (name, pos, color) VALUES ($1, COALESCE($2, ${nextPos.replace("%", "training")}), COALESCE($3, 'petrol')) RETURNING id`, [b.name, b.pos ?? null, b.color ?? null])).rows[0].id;
@@ -126,7 +127,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     return trainingById(db, id);
   });
 
-  api.patch("/trainings/:id", { ...head, schema: body({ name: str, pos: { type: "integer" }, archived: { type: "boolean" }, color }) }, async (req) => {
+  api.patch("/trainings/:id", { ...head, schema: body({ name: str, pos: { type: "integer" }, archived: { type: "boolean" }, ...(v2 ? {} : { color }) }) }, async (req) => {
     const { id } = req.params as { id: string };
     await tx(db, async (c) => {
       await patchRow(c, "training", id, req.body as object, { name: "name", pos: "pos", archived: "archived", color: "color" });
@@ -171,19 +172,19 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     reply.status(204).send();
   });
 
-  const groupProps = { name: str, level: { type: "string" }, coachesNeeded: { type: "integer", minimum: 0 }, ...(v2 ? {} : { rotation, perSession: { type: "integer", minimum: 0 } }), pos: { type: "integer" } };
-  const groupCols = { name: "name", level: "level", coachesNeeded: "coaches_needed", pos: "pos", archived: "archived", trainingId: "training_id" };
+  const groupProps = { name: str, level: { type: "string" }, coachesNeeded: { type: "integer", minimum: 0 }, ...(v2 ? { color: groupColor } : { rotation, perSession: { type: "integer", minimum: 0 } }), pos: { type: "integer" } };
+  const groupCols = { name: "name", level: "level", coachesNeeded: "coaches_needed", pos: "pos", archived: "archived", trainingId: "training_id", color: "color" };
 
   api.post("/trainings/:id/groups", { ...head, schema: body(groupProps, ["name", "level", "coachesNeeded"]) }, async (req, reply) => {
     const { id } = req.params as { id: string };
-    const b = req.body as { name: string; level: string; coachesNeeded: number; rotation?: string[]; perSession?: number; pos?: number };
+    const b = req.body as { name: string; level: string; coachesNeeded: number; rotation?: string[]; perSession?: number; pos?: number; color?: string | null };
     // a perSession above the rotation length violates a CHECK, which surfaces as 400 validation
     const gid = await tx(db, async (c) => {
       await exists(c, "training", id);
       const gid = (await c.query(
-      `INSERT INTO training_group (training_id, name, level, coaches_needed, pos)
-       VALUES ($1, $2, $3, $4, COALESCE($5, ${nextPos.replace("%", "training_group")})) RETURNING id`,
-      [id, b.name, b.level, b.coachesNeeded, b.pos ?? null],
+      `INSERT INTO training_group (training_id, name, level, coaches_needed, pos, color)
+       VALUES ($1, $2, $3, $4, COALESCE($5, ${nextPos.replace("%", "training_group")}), $6) RETURNING id`,
+      [id, b.name, b.level, b.coachesNeeded, b.pos ?? null, b.color ?? null],
       )).rows[0].id;
       await c.query("INSERT INTO packet_getu_group (group_id, rotation, per_session) VALUES ($1, $2, $3)", [gid, (b.rotation ?? []).map(fromV1), b.perSession ?? 0]);
       await audit(c, req.user!, "plan", "group.create", `Gruppe «${b.name}» zu «${await nameOf(c, "training", id)}» hinzugefügt`, { groupId: gid });

@@ -2066,8 +2066,8 @@ paths:
         - rules
       summary: Create a training
       description: >-
-        Role head_coach or club_admin. `pos` defaults to the end of the list,
-        `color` to `petrol`. A duplicate name gives `validation`.
+        Role head_coach or club_admin. `pos` defaults to the end of the list. A
+        duplicate name gives `validation`.
       requestBody:
         required: true
         content:
@@ -2083,8 +2083,6 @@ paths:
                   minLength: 1
                 pos:
                   type: integer
-                color:
-                  $ref: '#/components/schemas/TrainingColor'
       responses:
         '201':
           description: The new training.
@@ -2128,8 +2126,6 @@ paths:
                   type: integer
                 archived:
                   type: boolean
-                color:
-                  $ref: '#/components/schemas/TrainingColor'
       responses:
         '200':
           description: The updated training.
@@ -2212,7 +2208,7 @@ paths:
       summary: Add a group to a training
       description: >-
         Role head_coach or club_admin. `perSession` must not exceed the length
-        of `rotation`.
+        of `rotation`. `color` defaults to null (no colour).
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -2237,6 +2233,8 @@ paths:
                   minimum: 0
                 pos:
                   type: integer
+                color:
+                  $ref: '#/components/schemas/GroupColor'
       responses:
         '201':
           description: The new group.
@@ -2335,7 +2333,8 @@ paths:
       description: >-
         Role head_coach or club_admin. All fields optional. Groups are archived,
         never deleted. Moving to another training removes the regular coaches
-        (their times belong to the old training).
+        (their times belong to the old training). An absent `color` leaves the
+        colour unchanged, `null` clears it.
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -2361,6 +2360,8 @@ paths:
                 trainingId:
                   type: string
                   format: uuid
+                color:
+                  $ref: '#/components/schemas/GroupColor'
       responses:
         '200':
           description: The updated group.
@@ -2560,16 +2561,7 @@ paths:
                       type: string
                       format: date
                     training:
-                      type: object
-                      required:
-                        - id
-                        - name
-                      properties:
-                        id:
-                          type: string
-                          format: uuid
-                        name:
-                          type: string
+                      $ref: '#/components/schemas/TrainingRef'
                     entry:
                       type: object
                       required:
@@ -7223,17 +7215,10 @@ components:
                     type: string
                   level:
                     type: string
+                  color:
+                    $ref: '#/components/schemas/GroupColor'
                   training:
-                    type: object
-                    required:
-                      - id
-                      - name
-                    properties:
-                      id:
-                        type: string
-                        format: uuid
-                      name:
-                        type: string
+                    $ref: '#/components/schemas/TrainingRef'
               startTime:
                 type:
                   - string
@@ -7394,6 +7379,8 @@ components:
           type: integer
           minimum: 0
           description: Active participants of the group.
+        color:
+          $ref: '#/components/schemas/GroupColor'
     Group:
       allOf:
         - $ref: '#/components/schemas/GroupBase'
@@ -7442,6 +7429,17 @@ components:
           $ref: '#/components/schemas/Time'
         facility:
           $ref: '#/components/schemas/FacilityRef'
+    TrainingRef:
+      type: object
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     FacilityRef:
       type: object
       required:
@@ -7473,13 +7471,17 @@ components:
           $ref: '#/components/schemas/FacilityResources'
         archived:
           type: boolean
-    TrainingColor:
-      type: string
-      x-extensible-enum:
-        - petrol
-        - slate
-        - plum
-      description: A key, not a hex value; the web app maps it to design tokens.
+    GroupColor:
+      type:
+        - string
+        - 'null'
+      pattern: ^(violet|olive|stone|wood|#[0-9a-f]{6})$
+      description: >-
+        One of the keys `violet`, `olive`, `stone`, `wood` (clients map them to
+        the `group-<key>` tokens) or a free colour as lower-case `#rrggbb`.
+        Clients show a round dot before the group name, never the colour alone,
+        and show no dot for null or for a value they do not recognise. Null: no
+        colour (ADR 0017).
     Training:
       type: object
       description: >-
@@ -7488,7 +7490,6 @@ components:
       required:
         - id
         - name
-        - color
         - pos
         - archived
         - times
@@ -7499,8 +7500,6 @@ components:
           format: uuid
         name:
           type: string
-        color:
-          $ref: '#/components/schemas/TrainingColor'
         pos:
           type: integer
         archived:
@@ -7613,6 +7612,8 @@ components:
               type: string
             level:
               type: string
+            color:
+              $ref: '#/components/schemas/GroupColor'
         resources:
           type: array
           items:
@@ -7639,19 +7640,7 @@ components:
           type: string
           format: uuid
         training:
-          type: object
-          required:
-            - id
-            - name
-            - color
-          properties:
-            id:
-              type: string
-              format: uuid
-            name:
-              type: string
-            color:
-              $ref: '#/components/schemas/TrainingColor'
+          $ref: '#/components/schemas/TrainingRef'
         date:
           type: string
           format: date
@@ -7905,7 +7894,6 @@ components:
         - action
         - date
         - training
-        - color
         - startTime
         - endTime
         - facility
@@ -7925,8 +7913,6 @@ components:
           format: date
         training:
           type: string
-        color:
-          $ref: '#/components/schemas/TrainingColor'
         startTime:
           $ref: '#/components/schemas/Time'
         endTime:

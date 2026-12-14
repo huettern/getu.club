@@ -138,6 +138,43 @@ describe("v2 shapes", () => {
     expect((await (await as(s.app, "marco", "v2"))("PUT", `/packets/getu/groups/${g.id}`, { rotation: [], perSession: 0 })).statusCode).toBe(403);
   });
 
+  it("a group has a colour (ADR 0017): set, changed, cleared, validated, v2 only; the training colour is v1 only", async () => {
+    const lea = await as(s.app, "lea", "v2");
+    const v1 = await as(s.app, "lea");
+    const tid = (await lea("GET", "/trainings")).json()[0].id;
+    const mk = (b: object) => lea("POST", `/trainings/${tid}/groups`, { name: "Farbe", level: "L", coachesNeeded: 1, ...b });
+    const plain = (await mk({})).json();
+    expect(plain.color).toBeNull();
+    const free = (await mk({ color: "#a1b2c3" })).json();
+    expect(free.color).toBe("#a1b2c3");
+    const patch = (b: object) => lea("PATCH", `/groups/${free.id}`, b);
+    expect((await patch({ color: "wood" })).json().color).toBe("wood");
+    expect((await patch({ name: "Farbe 2" })).json().color).toBe("wood"); // absent: unchanged
+    expect((await patch({ color: null })).json().color).toBeNull();
+    for (const bad of ["plum", "#A1B2C3", "#fff", "#a1b2c3\n", "red; background:url(x)", "url(x)"]) {
+      expect((await patch({ color: bad })).json().code, bad).toBe("validation");
+      expect((await mk({ color: bad })).statusCode, bad).toBe(400);
+      await expect(s.db.query("UPDATE training_group SET color = $1 WHERE id = $2", [bad, free.id]), bad).rejects.toThrow(/check/i);
+    }
+    expect((await (await as(s.app, "marco", "v2"))("PATCH", `/groups/${free.id}`, { color: "olive" })).statusCode).toBe(403);
+    await patch({ color: "violet" });
+    expect((await lea("GET", "/groups")).json().find((g: any) => g.id === free.id).color).toBe("violet");
+    const day = (await lea("GET", "/plan?from=2026-09-14&to=2026-09-14")).json()[0];
+    expect(day.sessions[0].groups[0].group).toHaveProperty("color");
+    expect(day.sessions[0].training).not.toHaveProperty("color");
+    expect((await lea("GET", "/trainings")).json()[0]).not.toHaveProperty("color");
+    const pv = (await lea("POST", "/plan/preview", { from: "2099-01-05", to: "2099-02-01" })).json(); // far ahead: the preview refuses past dates, and no test reads today
+    expect(pv.items.length).toBeGreaterThan(0);
+    for (const i of pv.items) expect(i).not.toHaveProperty("color");
+    expect((await lea("POST", "/trainings", { name: "X", color: "plum" })).statusCode).toBe(400);
+    expect((await lea("PATCH", `/trainings/${tid}`, { color: "plum" })).statusCode).toBe(400);
+    expect((await lea("GET", `/attendance?date=2026-09-14`)).json().groups[0].group).toHaveProperty("color");
+    const old = (await v1("GET", "/groups")).json().find((g: any) => g.id === free.id);
+    expect(old).not.toHaveProperty("color");
+    expect((await v1("GET", "/trainings")).json()[0]).toHaveProperty("color");
+    expect((await v1("PATCH", `/groups/${free.id}`, { color: "wood" })).statusCode).toBe(400);
+  });
+
   it("calendar, sessions and plan use facility and resource names", async () => {
     const lea = await as(s.app, "lea", "v2");
     const f = (await lea("GET", "/facilities")).json()[0];

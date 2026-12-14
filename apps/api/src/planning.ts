@@ -6,7 +6,7 @@ import { runBackup } from "./backup.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { hallResources } from "./schedule.js";
-import { toV1 } from "./codes.js";
+import { isV2, toV1 } from "./codes.js";
 import { computeDiff, type Existing, type Mode, type Op, type Rules } from "./plan.js";
 
 const T = (c: string) => `to_char(${c}, 'HH24:MI')`;
@@ -80,7 +80,7 @@ export function planRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const v1 = (d: string[]) => d.map(toV1);
     return {
       token, summary,
-      items: items.map((i) => ({ ...i, groups: i.groups.map((g) => ({ ...g, before: g.before && { ...g.before, disciplines: v1(g.before.disciplines) }, disciplines: v1(g.disciplines) })) })),
+      items: items.map((i) => { const { color, ...noColor } = i; return { ...(isV2() ? noColor : i), groups: i.groups.map((g) => ({ ...g, before: g.before && { ...g.before, disciplines: v1(g.before.disciplines) }, disciplines: v1(g.disciplines) })) }; }),
       skipped,
       clashes: clashes.map((c) => ({ ...c, discipline: toV1(c.discipline) })),
     };

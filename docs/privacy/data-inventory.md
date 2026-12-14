@@ -38,7 +38,8 @@ Date: 2026-12-12 · Source: getu migrations `001`–`040` · Classes: `meta`, `s
 | person.coach_function | Leiter/Hilfsleiter | js | seal (pay-relevant) |
 | training.name, group.name, group.level, facility.name (v2 `Facility.name`; `groupIds` is structure), calendar_entry.label | club words | club_words | seal |
 | training.pos, archived, packet | display, packet of the training | structure | keep |
-| training.color | retired display key (`TrainingColor`, deprecated in the contract; the colour comes from the sport) | structure | drop (v1 retirement migration) |
+| training.color | retired display key (`TrainingColor`: petrol, slate, plum); no client shows it, removed from the v2 contract (ADR 0017), still served in v1 | structure | drop with the v1 retirement migration |
+| training_group.color (`041`) | colour of a group: a key (violet, olive, stone, wood) or `#rrggbb`, chosen by a head coach or admin; shown as a dot before the group name (ADR 0017). Not a club word: a fixed key or a hex value, no free text | structure | keep |
 | training_time, session, group_session (times, dates, weekdays, status, edited, resources) | schedule | structure | keep |
 | facility.resources | apparatus counts | structure | keep |
 | packet_getu_group.rotation, per_session; group.coaches_needed | plan settings | structure | keep (GeTu packet settings) |

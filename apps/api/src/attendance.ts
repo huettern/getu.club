@@ -27,7 +27,7 @@ async function loadDay(q: Q, d: string, meId: string) {
   const groups = (await q.query(
     `WITH planned AS (${PLANNED}),
      mine AS (SELECT DISTINCT gs.group_id FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id WHERE s.person_id = $2 AND x.date = $1 AND x.status = 'planned' AND gs.status = 'planned')
-     SELECT g.id, g.name, g.level, t.id AS tid, t.name AS tname,
+     SELECT g.id, g.name, g.level, g.color, t.id AS tid, t.name AS tname,
        to_char(pl.start_time, 'HH24:MI') AS "startTime", to_char(pl.end_time, 'HH24:MI') AS "endTime",
        CASE WHEN EXISTS (SELECT 1 FROM mine) THEN g.id IN (SELECT group_id FROM mine) ELSE EXISTS (SELECT 1 FROM participation x JOIN person p ON p.id = x.person_id WHERE x.person_id = $2 AND x.group_id = g.id AND 'participant' = ANY(p.roles)) END AS mine,
        ag.recorded_at AS "recordedAt", COALESCE(ag.empty, false) AS empty, COALESCE(${SKIPPED()}, false) AS skipped, r.id AS rid, r.name AS rname, pl.gsid
@@ -71,7 +71,7 @@ async function loadDay(q: Q, d: string, meId: string) {
       const plan = own.length ? [] : slots.filter((s) => s.gsid === g.gsid);
       const leaders = (own.length ? own : plan.filter((s) => s.id)).map((l) => ({ id: l.id, name: l.name, function: l.function, until: slots.find((s) => s.gsid === g.gsid && s.id === l.id)?.until ?? null })).sort(byName);
       return {
-        group: { id: g.id, name: g.name, level: g.level, training: { id: g.tid, name: g.tname } },
+        group: { id: g.id, name: g.name, level: g.level, ...(isV2() && { color: g.color }), training: { id: g.tid, name: g.tname } },
         startTime: g.startTime, endTime: g.endTime, mine: g.mine,
         recordedBy: g.rid ? { id: g.rid, name: g.rname } : null, recordedAt: g.recordedAt, empty: g.empty, ...(isV2() && { skipped: g.skipped }),
         leaders, leadersPrefilled: !own.length && leaders.length > 0, openSlots: plan.filter((s) => !s.id).length,
