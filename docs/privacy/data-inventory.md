@@ -78,7 +78,9 @@ Date: 2026-12-12 · Source: getu migrations `001`–`040` · Classes: `meta`, `s
 | member contact (e-mail, phone, parent contact) **(M)** | personal |
 | js_recognition (sport, level, valid_to) | js |
 | offer (sport, age band) and its name | structure / club_words |
-| roster log, grant log | meta (signed, hash-chained) |
+| roster log, grant log | meta (signed, hash-chained); grant log kept 2 years per entry |
+| club_support_access_log (per request under a support grant: account id, time, grant, method, route pattern, object ids, query parameter names, status, row count; never content, headers or query values) | structure (hash-chained, append-only, club admins read it); kept 2 years per entry, then deleted by the owner-role job; part of the club export |
+| club_log_anchor (club, log, seq, hash of last pruned entry) | meta |
 | wrapped club keys | keys |
 
 ## Not stored, by rule

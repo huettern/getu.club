@@ -35,7 +35,7 @@ Die Plattform läuft auf Servern in der Schweiz. E-Mails versendet der Dienst Br
 
 ## 4. Verschlüsselung und ihre Grenzen
 
-Namen, Kontaktangaben, Anwesenheiten, J+S-Angaben und alle Texte deines Vereins werden **auf deinem Gerät verschlüsselt**, bevor sie die Plattform erreichen. Die Schlüssel haben nur Mitglieder deines Vereins. Der Betreiber der Plattform kann diese Daten nicht lesen, ausser ein Vereins-Admin erlaubt es für eine begrenzte Zeit (Support-Zugriff); jeder solche Zugriff wird im Verein protokolliert.
+Namen, Kontaktangaben, Anwesenheiten, J+S-Angaben und alle Texte deines Vereins werden **auf deinem Gerät verschlüsselt**, bevor sie die Plattform erreichen. Die Schlüssel haben nur Mitglieder deines Vereins. Der Betreiber der Plattform kann diese Daten nicht lesen, ausser ein Vereins-Admin erlaubt es für eine begrenzte Zeit (Support-Zugriff); jede Anfrage unter einer solchen Freigabe wird für die Admins deines Vereins protokolliert (ohne Inhalte, 2 Jahre aufbewahrt), und der Support-Zugriff ist nur lesend.
 
 Nicht verschlüsselt sind: deine E-Mail-Adresse, deine Vereinszugehörigkeit und Rolle, Zeitpunkte deiner Anmeldungen und der Ablauf der Trainings (Daten, Zeiten, welche Kennnummer welche Leitung übernimmt). Weil deine Kennnummer mit deinem Konto verbunden ist, kann die Plattform sehen, **wann du welche Leitung übernimmst oder abwesend bist**, aber nicht, wie die Gruppe oder die Turnenden heissen. Die vollständige Liste steht unter [URL/transparenz].
 
