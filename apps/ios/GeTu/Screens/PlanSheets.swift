@@ -71,7 +71,7 @@ struct GroupSheetView: View {
         return ScrollView {
             VStack(alignment: .leading, spacing: Tok.space4) {
                 VStack(alignment: .leading, spacing: 2) {
-                    HStack(spacing: Tok.space2) { ColorSquare(color: s.training.color); Text(s.training.name).tok("label").foregroundStyle(Tok.ink) }
+                    HStack(spacing: Tok.space2) { ColorSquare(); Text(s.training.name).tok("label").foregroundStyle(Tok.ink) }
                     Text("\(g.group.name) · \(g.group.level)").tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                     Muted("\(formatDay(date)) · \(s.startTime)–\(s.endTime) · \(s.facility.name)")
                     if cancelled { Text("Fällt aus").tok("label").fontWeight(.semibold).foregroundStyle(Tok.absent) }

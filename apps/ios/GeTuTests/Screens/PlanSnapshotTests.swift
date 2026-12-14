@@ -24,7 +24,7 @@ final class PlanSnapshotTests: XCTestCase {
         mkSession(1, groups, status: status, date: date, start: "18:00", end: "20:00", name: "Montag Gruppentraining", hall: "Turnhalle Dorf")
     }
     private func donnerstag(_ date: String, _ groups: [GroupSession]) -> Session {
-        mkSession(2, groups, date: date, start: "18:30", end: "20:30", name: "Donnerstag Geräteturnen", color: "slate", hall: "Turnhalle Dorf")
+        mkSession(2, groups, date: date, start: "18:30", end: "20:30", name: "Donnerstag Geräteturnen", hall: "Turnhalle Dorf")
     }
     private func g(_ id: Int, _ name: String, _ level: String, _ ds: [String], _ slots: [CoachSlot], status: TrainingStatus = V.planned) -> GroupSession {
         mkGroup(id, ds, slots: slots, status: status, name: name, level: level)
@@ -109,7 +109,7 @@ final class PlanSnapshotTests: XCTestCase {
 
     func testPlanFilterSheet() {
         let trainings = buildTable(days, "2026-11-23").trainings
-        shoot(PickerSheet(title: "Training", options: [Opt(id: "all", label: "Alle Trainings")] + trainings.map { Opt(id: $0.id, label: $0.name, color: $0.color) }, selected: "all", onPick: { _ in }, onClose: {}), "plan-filter")
+        shoot(PickerSheet(title: "Training", options: [Opt(id: "all", label: "Alle Trainings")] + trainings.map { Opt(id: $0.id, label: $0.name, square: true) }, selected: "all", onPick: { _ in }, onClose: {}), "plan-filter")
     }
 
     func testPlanGroupSheet() {

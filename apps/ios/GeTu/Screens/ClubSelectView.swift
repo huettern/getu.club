@@ -81,8 +81,8 @@ struct ClubSelectView: View {
                 if c.id == app.club?.id && c.hasLogo {
                     ClubMark(club: c, height: 48, rev: app.logoRev).padding(4).frame(width: 56, height: 56).background(Tok.surfaceRaised, in: RoundedRectangle(cornerRadius: Tok.radiusMd))
                 } else {
-                    Text(clubInitials(c.name)).tok("heading").foregroundStyle(Tok.color("slate")).frame(width: 56, height: 56)
-                        .background(Tok.color("slate-soft"), in: RoundedRectangle(cornerRadius: Tok.radiusMd))
+                    Text(clubInitials(c.name)).tok("heading").foregroundStyle(Tok.ink).frame(width: 56, height: 56)
+                        .background(Tok.petrolSoft, in: RoundedRectangle(cornerRadius: Tok.radiusMd))
                 }
                 VStack(alignment: .leading, spacing: Tok.space1) {
                     Text(c.name).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)

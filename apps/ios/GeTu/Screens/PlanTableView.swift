@@ -101,12 +101,12 @@ struct PlanTableView: View {
             }
             ForEach(rot.trainings, id: \.id) { t in
                 HStack(spacing: Tok.space2) {
-                    ColorSquare(color: t.color)
+                    ColorSquare()
                     Text("\(t.name) · \(t.time)").tok("label").fontWeight(.semibold).foregroundStyle(Tok.ink).lineLimit(1)
                     Spacer(minLength: 0)
                 }
-                .padding(.horizontal, Tok.space2).frame(height: bannerH).frame(maxWidth: .infinity).background(t.color.soft)
-                Rectangle().fill(t.color.accent).frame(height: 2)
+                .padding(.horizontal, Tok.space2).frame(height: bannerH).frame(maxWidth: .infinity).background(Tok.color("sport-getu-soft"))
+                Rectangle().fill(Tok.color("sport-getu")).frame(height: 2)
                 ForEach(t.groups, id: \.id) { g in
                     HStack(spacing: 0) {
                         cellBox(head, rowH, g.cells.contains { $0.mine } ? Tok.petrolSoft : Tok.surfaceRaised) {

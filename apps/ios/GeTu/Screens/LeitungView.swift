@@ -41,7 +41,7 @@ struct SlotItem<Below: View, Action: View>: View {
         flow {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Tok.space2) {
-                    ColorSquare(color: t.color)
+                    ColorSquare()
                     WithDisc(g: g) { Text(startGroupLabel(g.group.name, g.group.level)).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink) }
                 }
                 Muted("\(t.name) · \(start)–\(end)" + (co != nil && g.resources.isEmpty ? " · ohne Geräteplan" : ""))
@@ -127,7 +127,7 @@ struct LeitungView: View {
             Button("Abbrechen", role: .cancel) { m.confirm = nil }
         }
         .sheet(isPresented: $m.pick) {
-            PickerSheet(title: "Training", options: [Opt(id: "", label: "Alle Trainings")] + trainings.map { Opt(id: $0.id, label: $0.name, color: $0.color) }, selected: m.training, onPick: { m.training = $0; m.pick = false }, onClose: { m.pick = false })
+            PickerSheet(title: "Training", options: [Opt(id: "", label: "Alle Trainings")] + trainings.map { Opt(id: $0.id, label: $0.name, square: true) }, selected: m.training, onPick: { m.training = $0; m.pick = false }, onClose: { m.pick = false })
         }
     }
 

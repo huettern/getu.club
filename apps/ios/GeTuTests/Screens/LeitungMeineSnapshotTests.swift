@@ -21,7 +21,7 @@ final class LeitungMeineSnapshotTests: XCTestCase {
         mkSession(1, groups, date: date, start: "18:00", end: "20:00", name: "Montag Gruppentraining", hall: "Turnhalle Dorf")
     }
     private func donnerstag(_ date: String, _ groups: [GroupSession]) -> Session {
-        mkSession(2, groups, date: date, start: "18:30", end: "20:30", name: "Donnerstag Geräteturnen", color: "slate", hall: "Turnhalle Dorf")
+        mkSession(2, groups, date: date, start: "18:30", end: "20:30", name: "Donnerstag Geräteturnen", hall: "Turnhalle Dorf")
     }
     private func g(_ id: Int, _ name: String, _ level: String, _ ds: [String], _ slots: [CoachSlot]) -> GroupSession {
         mkGroup(id, ds, slots: slots, name: name, level: level)

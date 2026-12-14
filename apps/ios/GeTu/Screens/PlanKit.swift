@@ -1,16 +1,9 @@
 import SwiftUI
 
-// Bits the Start and the Trainingsplan screens share (Android's PlanUi.kt and the training colours of Ui.kt).
-
-/// `TrainingColor` is an open string: a colour this build does not know shows as petrol.
-extension TrainingColor {
-    var accent: Color { switch self { case "slate": Tok.color("slate"); case "plum": Tok.color("plum"); default: Tok.petrol } }
-    var soft: Color { switch self { case "slate": Tok.color("slate-soft"); case "plum": Tok.color("plum-soft"); default: Tok.petrolSoft } }
-}
+// Bits the Start and the Trainingsplan screens share (Android's PlanUi.kt).
 
 struct ColorSquare: View {
-    let color: TrainingColor
-    var body: some View { RoundedRectangle(cornerRadius: 2).fill(color.accent).frame(width: 10, height: 10).accessibilityHidden(true) }
+    var body: some View { RoundedRectangle(cornerRadius: 2).fill(Tok.color("sport-getu")).frame(width: 10, height: 10).accessibilityHidden(true) }
 }
 
 /// White card with a hairline border, as the boards' `.card`.
@@ -121,7 +114,7 @@ struct GChip: View {
     }
 }
 
-struct Opt: Identifiable { let id: String; let label: String; var color: TrainingColor? = nil; var sub: String? = nil; var enabled = true }
+struct Opt: Identifiable { let id: String; let label: String; var square = false; var sub: String? = nil; var enabled = true }
 
 /// One choice out of many as a sheet with a list (search above 10 options or on demand), the iOS form of Android's PickerSheet.
 struct PickerSheet: View {
@@ -139,7 +132,7 @@ struct PickerSheet: View {
             List(shown) { o in
                 Button { onPick(o.id) } label: {
                     HStack(spacing: Tok.space2) {
-                        if let c = o.color { ColorSquare(color: c) }
+                        if o.square { ColorSquare() }
                         VStack(alignment: .leading, spacing: 2) {
                             Text(o.label).tok("body").foregroundStyle(o.enabled || o.id == selected ? Tok.ink : Tok.inkMuted)
                             if let sub = o.sub { Text(sub).tok("caption").foregroundStyle(Tok.inkMuted) }

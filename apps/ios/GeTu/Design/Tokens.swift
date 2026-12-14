@@ -1,14 +1,15 @@
 import SwiftUI
 import UIKit
 
-/// Ported from apps/web/src/tokens.css; TokensTests fails when a value drifts. Keys are the CSS names without `--`.
+/// Ported from apps/web/src/tokens.css (generated from brand/tokens.json by `node brand/scripts/tokens.mjs`); TokensTests fails when a value drifts. Keys are the CSS names without `--`.
 enum Tok {
     static let hex: [String: UInt32] = [
-        "surface": 0xf6f4ef, "surface-raised": 0xffffff, "line": 0xd9d5cb, "ink": 0x1c2422, "ink-muted": 0x5b6663,
-        "petrol": 0x0f6466, "petrol-soft": 0xd9ecea, "amber": 0xa8500a, "present": 0x2b7348, "absent": 0xb3261e,
-        "slate": 0x3d4a5c, "slate-soft": 0xe3e7ec, "plum": 0x7a3b69, "plum-soft": 0xf1e1ec,
-        "add-soft": 0xe3f1e7, "absent-soft": 0xfbe9e7, "petrol-light": 0x8fd3cf, "petrol-line": 0x1b7a7c,
-        "training-slate": 0x3d4a5c, "training-slate-soft": 0xe3e7ec, "training-plum": 0x7a3b69, "training-plum-soft": 0xf1e1ec,
+        "surface": 0xf2ede3, "surface-raised": 0xffffff, "line": 0xd6cfc0, "ink": 0x22201c, "ink-muted": 0x5e5a52,
+        "petrol": 0x0d5557, "petrol-soft": 0xd7e6e4, "sand": 0xe6cf9a, "petrol-line": 0x16696b, "amber": 0xa8500a,
+        "present": 0x2b7348, "absent": 0xb3261e,
+        "sport-getu": 0x2e5d8a, "sport-getu-soft": 0xdde6ef, "sport-polysport": 0x85621a, "sport-polysport-soft": 0xede7dd,
+        "sport-unihockey": 0x2f5b46, "sport-unihockey-soft": 0xe0e6e3,
+        "add-soft": 0xe3f1e7, "absent-soft": 0xfbe9e7,
     ]
     static let lengths: [String: CGFloat] = ["space-1": 4, "space-2": 8, "space-4": 16, "space-6": 24, "radius-sm": 4, "radius-md": 8, "radius-lg": 16]
     /// size / line height / weight, from the text-styles comment.

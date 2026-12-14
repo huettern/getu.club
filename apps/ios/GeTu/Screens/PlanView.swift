@@ -82,7 +82,7 @@ struct PlanView: View {
             .task { if m.all == nil && !m.error { await m.reload() } }
             .onChange(of: app.tab) { _, t in if t == .plan { Task { await m.reload() } } } // the Start's claims change the plan
             .sheet(isPresented: $m.pickTraining) {
-                PickerSheet(title: "Training", options: [Opt(id: "all", label: "Alle Trainings")] + trainings.map { Opt(id: $0.id, label: $0.name, color: $0.color) }, selected: m.tid, onPick: { m.tid = $0; m.pickTraining = false }, onClose: { m.pickTraining = false })
+                PickerSheet(title: "Training", options: [Opt(id: "all", label: "Alle Trainings")] + trainings.map { Opt(id: $0.id, label: $0.name, square: true) }, selected: m.tid, onPick: { m.tid = $0; m.pickTraining = false }, onClose: { m.pickTraining = false })
             }
             .sheet(isPresented: Binding(get: { m.selGs != nil && groupOf(m) != nil }, set: { if !$0 { m.close() } })) {
                 GroupSheetView(app: app, model: m)
@@ -161,15 +161,15 @@ struct PlanView: View {
             ForEach(d.sessions, id: \.id) { s in
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: Tok.space2) {
-                        ColorSquare(color: s.training.color)
+                        ColorSquare()
                         Text(s.training.name).tok("label").fontWeight(.semibold).foregroundStyle(Tok.ink).strikethrough(s.status == V.cancelled)
                     }
                     Muted("\(s.startTime)–\(s.endTime) · \(s.facility.name)")
                 }
                 .padding(.bottom, 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .listRowBackground(s.training.color.soft)
-                .overlay(alignment: .bottom) { Rectangle().fill(s.training.color.accent).frame(height: 2).padding(.horizontal, -Tok.space4).offset(y: 10) }
+                .listRowBackground(Tok.color("sport-getu-soft"))
+                .overlay(alignment: .bottom) { Rectangle().fill(Tok.color("sport-getu")).frame(height: 2).padding(.horizontal, -Tok.space4).offset(y: 10) }
                 .accessibilityAddTraits(.isHeader)
                 ForEach(s.groups, id: \.id) { g in groupRow(d, s, g, me) }
             }

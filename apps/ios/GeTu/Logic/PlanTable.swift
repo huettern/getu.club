@@ -7,7 +7,6 @@ typealias Day = Components.Schemas.Day
 typealias Session = Components.Schemas.Session
 typealias GroupSession = Components.Schemas.GroupSession
 typealias CoachSlot = Components.Schemas.CoachSlot
-typealias TrainingColor = Components.Schemas.TrainingColor
 typealias TrainingStatus = Components.Schemas.TrainingStatus
 typealias Training = Components.Schemas.Training
 
@@ -92,7 +91,7 @@ enum PlanCell: Equatable {
 
 struct TableGroup: Equatable { var id: String; var name: String; var level: String }
 struct TableTraining: Equatable {
-    var id: String; var start: String; var name: String; var color: TrainingColor; var time: String
+    var id: String; var start: String; var name: String; var time: String
     var groups: [TableGroup] = []
 }
 struct PlanRow: Equatable { var date: String; var notes: [String]; var closed: String?; var cells: [String: PlanCell] }
@@ -105,7 +104,7 @@ func buildTable(_ days: [Day], _ now: String) -> PlanTable {
     for d in days { for s in d.sessions {
         var i = trainings.firstIndex { $0.id == s.training.id } ?? -1
         if i < 0 {
-            trainings.append(TableTraining(id: s.training.id, start: s.startTime, name: s.training.name, color: s.training.color, time: "\(s.startTime)–\(s.endTime)"))
+            trainings.append(TableTraining(id: s.training.id, start: s.startTime, name: s.training.name, time: "\(s.startTime)–\(s.endTime)"))
             i = trainings.count - 1
         }
         if s.startTime < trainings[i].start { trainings[i].start = s.startTime; trainings[i].time = "\(s.startTime)–\(s.endTime)" }
@@ -134,7 +133,7 @@ struct RotCell: Equatable { var cell: PlanCell; var gsId: String?; var mine: Boo
 struct RotWeek: Equatable { var label: String; var span: Int }
 struct RotDate: Equatable { var date: String; var closed: String? }
 struct RotGroup: Equatable { var id: String; var name: String; var cells: [RotCell] }
-struct RotTraining: Equatable { var id: String; var name: String; var color: TrainingColor; var time: String; var groups: [RotGroup] }
+struct RotTraining: Equatable { var id: String; var name: String; var time: String; var groups: [RotGroup] }
 struct Rotated: Equatable { var weeks: [RotWeek]; var dates: [RotDate]; var trainings: [RotTraining] }
 
 /// Phone table: trainings → groups → one cell per date column. `onlyMine` keeps only groups where `meId` holds a slot on any of the dates.
@@ -172,7 +171,7 @@ func buildRotated(_ days: [Day], _ now: String, _ meId: String, onlyMine: Bool =
                     return RotCell(cell: r.cells[g.id] ?? .none, gsId: i?.0, mine: i?.1 ?? false)
                 })
             }
-            return groups.isEmpty ? nil : RotTraining(id: x.id, name: x.name, color: x.color, time: timeLabel(x.id), groups: groups)
+            return groups.isEmpty ? nil : RotTraining(id: x.id, name: x.name, time: timeLabel(x.id), groups: groups)
         }
     )
 }
