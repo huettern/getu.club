@@ -87,9 +87,15 @@ struct ShellView: View {
     }
 }
 
+/// The Admin row of «Mehr» shows for managers (head_coach, club_admin) and J+S coaches, like the web.
+func showsAdmin(_ roles: [String]) -> Bool { roles.contains(V.head_coach) || roles.contains(V.club_admin) || roles.contains(V.js_coach) }
+/// The web admin page lives under the API server's base URL.
+func adminURL(_ base: URL) -> URL { base.appendingPathComponent("admin") }
+
 /// «Mehr»: the rows of Android's more sheet, gated like there.
 struct MoreView: View {
     let app: AppModel
+    @Environment(\.openURL) private var openURL
     @State private var clubs = 0
     @State private var feedback = false
     @State private var fbDraft = FeedbackDraft()
@@ -119,6 +125,10 @@ struct MoreView: View {
                     if app.on(V.trainingsplan) {
                         NavigationLink { MeineView(app: app) } label: { rowLabel("Meine Einsätze", "person", sub: "Deine Tage als Leitung und deine Fahrten") }
                         NavigationLink { NotificationsView(app: app, manager: manager) } label: { rowLabel("Benachrichtigungen", "bell", sub: "Leitung gesucht und Anwesenheit") }
+                    }
+                    if let me, showsAdmin(me.roles) {
+                        Button { openURL(adminURL(Api.baseURL)) } label: { rowLabel("Admin", "slider.horizontal.3", sub: "Im Browser öffnen") }.buttonStyle(.plain)
+                            .accessibilityIdentifier("more.admin")
                     }
                 }
                 Section("Konto") {
