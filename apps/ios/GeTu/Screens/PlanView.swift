@@ -202,7 +202,7 @@ struct PlanView: View {
         return HStack(spacing: Tok.space2) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Tok.space2) {
-                    Text(g.group.name).tok("body").fontWeight(.bold).foregroundStyle(Tok.ink).strikethrough(cancelled)
+                    HStack(spacing: Tok.space1) { GroupDot(color: g.group.color); Text(g.group.name).tok("body").fontWeight(.bold).foregroundStyle(Tok.ink).strikethrough(cancelled) }
                     ForEach(g.resources, id: \.self) { Apparatus(code: $0) }
                     if cancelled { Text("Fällt aus").tok("caption").foregroundStyle(Tok.absent) }
                 }

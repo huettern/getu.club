@@ -24,7 +24,7 @@ final class LeitungModel {
 
 /// The web's `Item`: colour square + bold title, muted lines, one action on the right.
 struct SlotItem<Below: View, Action: View>: View {
-    let t: Components.Schemas.SessionBase.trainingPayload
+    let t: Components.Schemas.TrainingRef
     let start: String
     let end: String
     let g: GroupSession
@@ -42,7 +42,7 @@ struct SlotItem<Below: View, Action: View>: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Tok.space2) {
                     ColorSquare()
-                    WithDisc(g: g) { Text(startGroupLabel(g.group.name, g.group.level)).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink) }
+                    HStack(spacing: Tok.space1) { GroupDot(color: g.group.color); WithDisc(g: g) { Text(startGroupLabel(g.group.name, g.group.level)).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink) } }
                 }
                 Muted("\(t.name) · \(start)–\(end)" + (co != nil && g.resources.isEmpty ? " · ohne Geräteplan" : ""))
                 if let co { Muted(co) }
@@ -70,7 +70,7 @@ struct LeitungView: View {
         @Bindable var m = model
         let from = today()
         let all = (m.all ?? []).filter { !hasEnded($0.session.date, $0.session.endTime) }
-        let trainings = all.reduce(into: [Components.Schemas.SessionBase.trainingPayload]()) { r, e in if !r.contains(where: { $0.id == e.session.training.id }) { r.append(e.session.training) } }
+        let trainings = all.reduce(into: [Components.Schemas.TrainingRef]()) { r, e in if !r.contains(where: { $0.id == e.session.training.id }) { r.append(e.session.training) } }
         let shown = all.filter { (m.training.isEmpty || $0.session.training.id == m.training) && (!m.possible || $0.myConflict == nil) }
         let days = groupByDate(shown) { $0.session.date }
         let fold = foldDates(days.map(\.0), from)

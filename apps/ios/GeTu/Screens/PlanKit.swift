@@ -6,6 +6,14 @@ struct ColorSquare: View {
     var body: some View { RoundedRectangle(cornerRadius: 2).fill(Tok.color("sport-getu")).frame(width: 10, height: 10).accessibilityHidden(true) }
 }
 
+/// Round ringed dot before a group name (ADR 0017); nothing for no or an unknown colour. The name beside it carries the information.
+struct GroupDot: View {
+    let color: String?
+    var body: some View {
+        if let c = groupColor(color) { Circle().fill(Color(hex: c)).overlay(Circle().stroke(Tok.line, lineWidth: 1)).frame(width: 10, height: 10).accessibilityHidden(true) }
+    }
+}
+
 /// White card with a hairline border, as the boards' `.card`.
 struct GCard<Content: View>: View {
     var fill: Color = Tok.surfaceRaised

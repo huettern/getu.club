@@ -13,7 +13,7 @@ func mkGroup(_ id: Int, _ disciplines: [String], slots: [CoachSlot], status: Tra
 }
 func mkSession(_ t: Int, _ groups: [GroupSession], status: TrainingStatus = V.planned, date: String = "2026-11-09", start: String = "18:00", end: String = "20:00", name: String? = nil, hall: String = "H") -> Session {
     .init(
-        value1: .init(id: u(300 + t), training: .init(id: u(t), name: name ?? "T\(t)", color: "petrol"), date: date, startTime: start, endTime: end, facility: .init(id: u(500), name: hall), status: status),
+        value1: .init(id: u(300 + t), training: .init(id: u(t), name: name ?? "T\(t)"), date: date, startTime: start, endTime: end, facility: .init(id: u(500), name: hall), status: status),
         value2: .init(groups: groups)
     )
 }

@@ -10,6 +10,8 @@ enum Tok {
         "sport-getu": 0x2e5d8a, "sport-getu-soft": 0xdde6ef, "sport-polysport": 0x85621a, "sport-polysport-soft": 0xede7dd,
         "sport-unihockey": 0x2f5b46, "sport-unihockey-soft": 0xe0e6e3,
         "add-soft": 0xe3f1e7, "absent-soft": 0xfbe9e7,
+        "group-violet": 0x5b3f99, "group-olive": 0x6f7a10,
+        "group-stone": 0x77726a, "group-wood": 0x7f4c2a,
     ]
     static let lengths: [String: CGFloat] = ["space-1": 4, "space-2": 8, "space-4": 16, "space-6": 24, "radius-sm": 4, "radius-md": 8, "radius-lg": 16]
     /// size / line height / weight, from the text-styles comment.

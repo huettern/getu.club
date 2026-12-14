@@ -110,7 +110,7 @@ struct PlanTableView: View {
                 ForEach(t.groups, id: \.id) { g in
                     HStack(spacing: 0) {
                         cellBox(head, rowH, g.cells.contains { $0.mine } ? Tok.petrolSoft : Tok.surfaceRaised) {
-                            Text(g.name).tok("caption").fontWeight(.bold).foregroundStyle(Tok.ink).lineLimit(2).padding(.horizontal, 4).frame(maxWidth: .infinity, alignment: .leading)
+                            HStack(spacing: Tok.space1) { GroupDot(color: g.color); Text(g.name).tok("caption").fontWeight(.bold).foregroundStyle(Tok.ink).lineLimit(2) }.padding(.horizontal, 4).frame(maxWidth: .infinity, alignment: .leading)
                         }
                         Color.clear.allowsHitTesting(false)
                     }

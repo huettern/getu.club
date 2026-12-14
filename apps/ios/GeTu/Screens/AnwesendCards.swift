@@ -115,7 +115,7 @@ struct GroupCard: View {
                 if let overline { Text(overline.uppercased()).tok("caption").fontWeight(.bold).foregroundStyle(Tok.petrol) }
                 header {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(groupLabel(g.group.name, g.group.level)).tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+                        HStack(spacing: Tok.space1) { GroupDot(color: g.group.color); Text(groupLabel(g.group.name, g.group.level)).tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader) }
                         Muted((g.startTime != nil ? "\(slotLabel(g)) · " : "") + "\(ms.count) Turner:innen")
                         if !gs.text.isEmpty {
                             Text(gs.text).tok("label").fontWeight(gs.tone == .changed || gs.tone == .none ? .regular : .bold)

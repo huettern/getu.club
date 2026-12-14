@@ -13,7 +13,7 @@ typealias Training = Components.Schemas.Training
 /// The generated `Session` is an allOf (`value1` base, `value2` groups); these read like the flat model of the contract.
 extension Session {
     var id: String { value1.id }
-    var training: Components.Schemas.SessionBase.trainingPayload { value1.training }
+    var training: Components.Schemas.TrainingRef { value1.training }
     var date: String { value1.date }
     var startTime: String { value1.startTime }
     var endTime: String { value1.endTime }
@@ -89,7 +89,7 @@ enum PlanCell: Equatable {
     case ok([String])
 }
 
-struct TableGroup: Equatable { var id: String; var name: String; var level: String }
+struct TableGroup: Equatable { var id: String; var name: String; var level: String; var color: String? = nil }
 struct TableTraining: Equatable {
     var id: String; var start: String; var name: String; var time: String
     var groups: [TableGroup] = []
@@ -109,7 +109,7 @@ func buildTable(_ days: [Day], _ now: String) -> PlanTable {
         }
         if s.startTime < trainings[i].start { trainings[i].start = s.startTime; trainings[i].time = "\(s.startTime)–\(s.endTime)" }
         for g in s.groups where !trainings[i].groups.contains(where: { $0.id == g.group.id }) {
-            trainings[i].groups.append(TableGroup(id: g.group.id, name: g.group.name, level: g.group.level))
+            trainings[i].groups.append(TableGroup(id: g.group.id, name: g.group.name, level: g.group.level, color: g.group.color))
         }
     } }
     func rowOf(_ d: Day) -> PlanRow? {
@@ -132,7 +132,7 @@ func buildTable(_ days: [Day], _ now: String) -> PlanTable {
 struct RotCell: Equatable { var cell: PlanCell; var gsId: String?; var mine: Bool }
 struct RotWeek: Equatable { var label: String; var span: Int }
 struct RotDate: Equatable { var date: String; var closed: String? }
-struct RotGroup: Equatable { var id: String; var name: String; var cells: [RotCell] }
+struct RotGroup: Equatable { var id: String; var name: String; var color: String? = nil; var cells: [RotCell] }
 struct RotTraining: Equatable { var id: String; var name: String; var time: String; var groups: [RotGroup] }
 struct Rotated: Equatable { var weeks: [RotWeek]; var dates: [RotDate]; var trainings: [RotTraining] }
 
@@ -166,7 +166,7 @@ func buildRotated(_ days: [Day], _ now: String, _ meId: String, onlyMine: Bool =
         dates: dates,
         trainings: t.trainings.compactMap { x in
             let groups = x.groups.filter { !onlyMine || mineGroups.contains($0.id) }.map { g in
-                RotGroup(id: g.id, name: g.name, cells: rows.map { r in
+                RotGroup(id: g.id, name: g.name, color: g.color, cells: rows.map { r in
                     let i = info["\(r.date)|\(g.id)"]
                     return RotCell(cell: r.cells[g.id] ?? .none, gsId: i?.0, mine: i?.1 ?? false)
                 })
