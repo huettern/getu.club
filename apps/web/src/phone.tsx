@@ -5,6 +5,7 @@ import { addDays, canRelease, formatDay, formatWeek, isoWeek, mondayOf, releaseD
 import { Live, Run, useAct } from './act'
 import { EditForm, LeaderUntil } from './TrainingCard'
 import { Sheet } from './Sheet'
+import { Gdot } from './Gdot'
 import { abbr, DNAME, buildRotated, buildTable, canTake, filterDays, nextTraining, tableRange } from './planTable'
 import { Select } from './Select'
 import { Apparatus, ApparatusLegend } from './icons'
@@ -42,7 +43,7 @@ function Row({ d, s, g, me, run, pick }: { d: Day; s: Session; g: GroupSession; 
     <div className={'grow' + (g.slots.some((x) => x.person?.id === me.id) ? ' own' : '')}>
       <button type="button" className="gmain" aria-label={`${g.group.name}, ${formatDay(s.date)}, Details`} onClick={pick}>
         <span className="t">
-          <span><b className={cancelled ? 'struck' : ''}>{g.group.name}</b> <span className="disc">{g.resources.map((c) => <Apparatus key={c} code={c} />)}</span>{cancelled && <span className="tag">Fällt aus</span>}</span>
+          <span><Gdot color={g.group.color} /><b className={cancelled ? 'struck' : ''}>{g.group.name}</b> <span className="disc">{g.resources.map((c) => <Apparatus key={c} code={c} />)}</span>{cancelled && <span className="tag">Fällt aus</span>}</span>
           <Coaches g={g} me={me} />
         </span>
         {!take && <span className="chev" aria-hidden="true">›</span>}

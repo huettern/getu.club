@@ -3,7 +3,7 @@ import type { PlanItem, PlanPreview } from './api'
 import { buildPreview, subCells } from './previewTable'
 
 const item = (date: string, training: string, start: string, groups: PlanItem['groups']): PlanItem =>
-  ({ action: 'update', date, training, color: 'petrol', startTime: start, endTime: '20:00', facility: { id: 'h', name: 'H' }, groups })
+  ({ action: 'update', date, training, startTime: start, endTime: '20:00', facility: { id: 'h', name: 'H' }, groups })
 const grp = (group: string, action: PlanItem['groups'][number]['action'], resources: ('BO' | 'SR' | 'SP')[], before: ('BO' | 'SR' | 'SP')[] | null = null) =>
   ({ group, action, resources, coaches: [{ name: null }], before: before && { resources: before, coaches: [{ name: 'Anna' }] } })
 const p: PlanPreview = {

@@ -37,7 +37,7 @@ export const byStart = (a: { start: string; name: string }, b: { start: string; 
 
 export type Cell = { kind: 'none' } | { kind: 'cancelled' } | { kind: 'ok'; resources: ResourceCode[] }
 export type Row = { date: string; notes: string[]; closed: string | null; cells: Map<string, Cell> }
-export type TableTrainings = { id: string; start: string; name: string; time: string; groups: { id: string; name: string; level: string }[] }[]
+export type TableTrainings = { id: string; start: string; name: string; time: string; groups: { id: string; name: string; level: string; color?: string | null }[] }[]
 
 /** Columns (trainings with their groups, in order of appearance) and the rows of the current and the next ISO week. */
 export function buildTable(days: Day[], now: string) {
@@ -48,7 +48,7 @@ export function buildTable(days: Day[], now: string) {
       if (s.startTime < t.start) (t.start = s.startTime), (t.time = `${s.startTime}–${s.endTime}`)
       for (const g of s.groups) {
         const known = t.groups.find((x) => x.id === g.group.id)
-        if (!known) t.groups.push({ id: g.group.id, name: g.group.name, level: g.group.level })
+        if (!known) t.groups.push({ id: g.group.id, name: g.group.name, level: g.group.level, color: g.group.color })
       }
       trainings.set(t.id, t)
     }

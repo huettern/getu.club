@@ -6,6 +6,7 @@ import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, dur
 import { errText } from './act'
 import { untilWarning } from './availability'
 import { addDays, formatDate, formatDay, today } from './dates'
+import { Gdot } from './Gdot'
 import { groupLabel } from './gymnasts'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
@@ -190,7 +191,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
             <div className={'card' + (g.mine ? ' own' : '') + (needsRecording(g, changed) ? ' need' : '')} key={g.group.id} id={`g-${g.group.id}`}>
               <div className="grp-head">
                 <div>
-                  <h3>{groupLabel(g.group)}</h3>
+                  <h3><Gdot color={g.group.color} />{groupLabel(g.group)}</h3>
                   <p className="muted">{g.startTime ? `${slot(g)} · ` : ''}{ms.length} Turner:innen</p>
                 </div>
                 <button type="button" className="btn" onClick={() => setAll(g, !all)} aria-label={`${all ? 'Keine' : 'Alle'}, ${g.group.name}`}>{all ? 'Keine' : 'Alle'}</button>

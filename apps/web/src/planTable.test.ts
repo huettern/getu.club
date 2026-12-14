@@ -5,7 +5,7 @@ import { apparatusName, buildRotated, buildTable, canTake, filterDays, myUpcomin
 const g = (id: string, resources: ('BO' | 'SR')[], slotPerson?: string, status: 'planned' | 'cancelled' = 'planned') =>
   ({ id: 'gs' + id, group: { id, name: 'Tu ' + id, level: 'L' }, resources, status, slots: [{ id: 's' + id, groupSessionId: 'gs' + id, person: slotPerson ? { id: slotPerson, name: slotPerson } : null, origin: null }] })
 const sess = (t: string, groups: Session['groups'], status: 'planned' | 'cancelled' = 'planned'): Session => ({
-  id: 'x' + t, training: { id: t, name: 'T' + t, color: 'petrol' }, date: '', startTime: '18:00', endTime: '20:00', facility: { id: 'h', name: 'H' }, status, groups,
+  id: 'x' + t, training: { id: t, name: 'T' + t }, date: '', startTime: '18:00', endTime: '20:00', facility: { id: 'h', name: 'H' }, status, groups,
 })
 const day = (date: string, sessions: Session[], calendar: Day['calendar'] = []): Day => ({ date, calendar, absences: [], sessions, clashes: [] })
 

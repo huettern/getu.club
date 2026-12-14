@@ -12,6 +12,8 @@ import { trainingSummary } from './rules'
 import { opts, Select } from './Select'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
+import { Gdot } from './Gdot'
+import { GROUP_KEYS } from './groupColor'
 import { hasFeature } from './club'
 import { generateLabel } from './gymnasts'
 
@@ -195,6 +197,32 @@ function CoachCell({ g, timeId, people }: { g: Group; timeId: string; people: { 
   )
 }
 
+/** The colour of a group (ADR 0017): none, four named colours or a free one; the name next to the dot carries the meaning. */
+function ColorPicker({ g, run }: { g: Group; run: Run }) {
+  const free = g.color?.startsWith('#') ? g.color : null
+  const [hex, setHex] = useState(free ?? '#808080')
+  const atFocus = useRef(hex)
+  const set = (color: string | null) => run(() => api.patchGroup(g.id, { color }))
+  const opt = (value: string | null, label: string, dot: string | null, extra?: ReactNode) => (
+    <label key={label}>
+      <input type="radio" name={`color-${g.id}`} checked={(g.color ?? null) === value} onChange={() => set(value)} />
+      <Gdot color={dot} big />{label}{extra}
+    </label>
+  )
+  return (
+    <details className="edit">
+      <summary>Farbe</summary>
+      <fieldset className="gcolor">
+        <legend className="sr">Farbe von {g.name}</legend>
+        {opt(null, 'Keine', null)}
+        {GROUP_KEYS.map(([k, label]) => opt(k, label, k))}
+        {opt(free ?? hex, 'Eigene Farbe', free ?? hex, <input type="color" aria-label="Eigene Farbe wählen" value={hex} onFocus={() => (atFocus.current = hex)} onChange={(e) => setHex(e.target.value)} onBlur={() => hex !== atFocus.current && hex !== g.color && set(hex)} />)}
+        <p className="muted">Eigene Farben können schlecht sichtbar sein.</p>
+      </fieldset>
+    </details>
+  )
+}
+
 function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: Facility[]; plans: UseQueryResult<GroupPlan[]>; people: { id: string; name: string }[]; run: Run }) {
   const times = [...t.times].sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime))
   const groups = t.groups.filter((g) => !g.archived)
@@ -226,15 +254,16 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
         <Table wide>
           <thead>
             <tr>
-              <th>Gruppe</th><th>Stufe</th><th>Leitung benötigt</th><th>Geräte-Rotation</th>
+              <th>Gruppe</th><th>Stufe</th><th>Farbe</th><th>Leitung benötigt</th><th>Geräte-Rotation</th>
               {times.map((x) => <th key={x.id}>Stammleitung {weekdayShort(x.weekday)} {x.startTime}</th>)}
             </tr>
           </thead>
           <tbody>
             {groups.map((g) => (
               <tr key={g.id}>
-                <td><Auto bare label="Gruppe" value={g.name} save={(name) => api.patchGroup(g.id, { name })} /></td>
+                <td><Gdot color={g.color} /><Auto bare label="Gruppe" value={g.name} save={(name) => api.patchGroup(g.id, { name })} /></td>
                 <td><Auto bare label="Stufe" value={g.level} save={(level) => api.patchGroup(g.id, { level })} /></td>
+                <td><ColorPicker g={g} run={run} /></td>
                 <td><Auto bare label="Leitung benötigt" type="number" value={String(g.coachesNeeded)} save={(v) => api.patchGroup(g.id, { coachesNeeded: Number(v) })} /></td>
                 <td><RotationCell key={g.id} g={g} plans={plans} /></td>
                 {times.map((x) => <td key={x.id}><CoachCell g={g} timeId={x.id} people={people} /></td>)}

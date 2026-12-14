@@ -6,6 +6,7 @@ import { formatDay } from './dates'
 import { hasEnded } from './leiterplanung'
 import { Run } from './act'
 import { abbr, DNAME, RESOURCE_CODES } from './planTable'
+import { Gdot } from './Gdot'
 import { Select } from './Select'
 
 /**
@@ -65,6 +66,7 @@ function GroupCard({ s, g, me, run }: { s: Session; g: GroupSession; me: Me; run
     <section className="group">
       <div className="row">
         <h4>
+          <Gdot color={g.group.color} />
           <span className={cancelled ? 'struck' : ''}>{g.group.name} · {g.group.level}</span>
           {g.status === 'cancelled' && <span className="tag">Fällt aus</span>}
         </h4>

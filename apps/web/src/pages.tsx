@@ -12,6 +12,7 @@ import { Fade } from './Fade'
 import { Live, useAct } from './act'
 import { LeaderUntil, SessionCard } from './TrainingCard'
 import { PhonePlan, usePhone } from './phone'
+import { Gdot } from './Gdot'
 import { abbr, DNAME, buildTable, filterDays, tableRange } from './planTable'
 import { Apparatus, ApparatusLegend } from './icons'
 
@@ -82,7 +83,7 @@ function DesktopPlan({ me }: { me: Me }) {
                   </th>
                 ))}
               </tr>
-              <tr>{columns.flatMap((x) => x.groups.map((g) => <th key={g.id} scope="col">{g.name}<small className="muted block">{g.level}</small></th>))}</tr>
+              <tr>{columns.flatMap((x) => x.groups.map((g) => <th key={g.id} scope="col"><Gdot color={g.color} />{g.name}<small className="muted block">{g.level}</small></th>))}</tr>
             </thead>
             {t.weeks.map((w) => (
               <tbody key={w.label}>

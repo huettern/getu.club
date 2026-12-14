@@ -64,14 +64,14 @@ export type CoachSlot = {
 }
 export type GroupSession = {
   id: string
-  group: { id: string; name: string; level: string }
+  group: { id: string; name: string; level: string; color?: string | null }
   resources: ResourceCode[]
   status: 'planned' | 'cancelled'
   slots: CoachSlot[]
 }
 export type SessionBase = {
   id: string
-  training: { id: string; name: string; color: 'petrol' | 'slate' | 'plum' }
+  training: { id: string; name: string }
   date: string
   startTime: string
   endTime: string
@@ -103,7 +103,6 @@ export type CalendarEntry = { id: string; from: string; to: string; label: strin
 export type CalendarBody = Partial<Omit<CalendarEntry, 'id'>>
 export type Affected = { date: string; training: { id: string; name: string }; entry: { id: string; label: string } }
 
-export type TrainingColor = 'petrol' | 'slate' | 'plum'
 export type FacilityRef = { id: string; name: string }
 export type TrainingTime = { id: string; trainingId: string; weekday: number; startTime: string; endTime: string; facility: FacilityRef }
 export type Group = {
@@ -111,13 +110,14 @@ export type Group = {
   trainingId: string
   name: string
   level: string
+  color: string | null
   coachesNeeded: number
   pos: number
   archived: boolean
   participantCount: number
   regularCoaches: { timeId: string; person: { id: string; name: string } }[]
 }
-export type Training = { id: string; name: string; color: TrainingColor; pos: number; archived: boolean; times: TrainingTime[]; groups: Group[] }
+export type Training = { id: string; name: string; pos: number; archived: boolean; times: TrainingTime[]; groups: Group[] }
 export type Facility = { id: string; name: string; resources: Record<ResourceCode, number>; archived: boolean }
 /** GeTu plan settings of a group (`GET /packets/getu/groups`). */
 export type GroupPlan = { groupId: string; rotation: ResourceCode[]; perSession: number }
@@ -129,7 +129,6 @@ export type PlanItem = {
   action: GroupAction | 'conflict'
   date: string
   training: string
-  color: TrainingColor
   startTime: string
   endTime: string
   facility: FacilityRef
@@ -146,7 +145,7 @@ export type PlanPreview = {
 export type AttendanceKind = 'Training' | 'Wettkampf' | 'Trainingstag' | 'Lagertag'
 export type PersonRef = { id: string; name: string }
 export type AttendanceGroup = {
-  group: { id: string; name: string; level: string; training: { id: string; name: string } }
+  group: { id: string; name: string; level: string; color?: string | null; training: { id: string; name: string } }
   startTime: string | null; endTime: string | null; mine: boolean
   recordedBy: PersonRef | null; recordedAt: string | null; empty: boolean; skipped?: boolean
   leaders: { id: string; name: string; function: CoachFunction; until?: string | null }[]; leadersPrefilled: boolean; openSlots: number
@@ -341,12 +340,12 @@ export const api = {
   groups: () => req<Omit<Group, 'regularCoaches'>[]>('GET', '/groups'),
   trainings: () => req<Training[]>('GET', '/trainings'),
   createTraining: (body: { name: string }) => req<Training>('POST', '/trainings', body),
-  patchTraining: (id: string, body: Partial<Pick<Training, 'name' | 'color' | 'archived'>>) => req<Training>('PATCH', `/trainings/${id}`, body),
+  patchTraining: (id: string, body: Partial<Pick<Training, 'name' | 'archived'>>) => req<Training>('PATCH', `/trainings/${id}`, body),
   createTime: (id: string, body: { weekday: number; startTime: string; endTime: string; facilityId: string }) => req<TrainingTime>('POST', `/trainings/${id}/times`, body),
   patchTime: (id: string, body: Partial<{ weekday: number; startTime: string; endTime: string; facilityId: string }>) => req<TrainingTime>('PATCH', `/training-times/${id}`, body),
   deleteTime: (id: string) => req<void>('DELETE', `/training-times/${id}`),
-  createGroup: (id: string, body: { name: string; level: string; coachesNeeded: number }) => req<Group>('POST', `/trainings/${id}/groups`, body),
-  patchGroup: (id: string, body: Partial<Pick<Group, 'name' | 'level' | 'coachesNeeded'>>) => req<Group>('PATCH', `/groups/${id}`, body),
+  createGroup: (id: string, body: { name: string; level: string; coachesNeeded: number; color?: string | null }) => req<Group>('POST', `/trainings/${id}/groups`, body),
+  patchGroup: (id: string, body: Partial<Pick<Group, 'name' | 'level' | 'coachesNeeded' | 'color'>>) => req<Group>('PATCH', `/groups/${id}`, body),
   groupPlans: () => req<GroupPlan[]>('GET', '/packets/getu/groups'),
   setGroupPlan: (id: string, body: Pick<GroupPlan, 'rotation' | 'perSession'>) => req<GroupPlan>('PUT', `/packets/getu/groups/${id}`, body),
   setRegularCoaches: (id: string, list: { timeId: string; personId: string }[]) => req<Group>('PUT', `/groups/${id}/regular-coaches`, list),

@@ -4,7 +4,7 @@ import { trainingSummary } from './rules'
 
 const time = (weekday: number, facility: string) => ({ id: '', trainingId: '', weekday, startTime: '18:00', endTime: '20:00', facility: { id: facility, name: facility } })
 const t = (times: Training['times'], groups = 3): Training => ({
-  id: 't', name: 'T', color: 'petrol', pos: 0, archived: false, times,
+  id: 't', name: 'T', pos: 0, archived: false, times,
   groups: Array.from({ length: groups }, () => ({ archived: false }) as Training['groups'][number]),
 })
 

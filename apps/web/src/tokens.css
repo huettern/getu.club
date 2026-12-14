@@ -22,6 +22,10 @@
   --sport-polysport-soft: #ede7dd; /* Tint for Polysport chips and category badges; text on it is ink. */
   --sport-unihockey: #2f5b46;      /* Sport colour Unihockey; tiles and markers. Carries white text (7.8:1). */
   --sport-unihockey-soft: #e0e6e3; /* Tint for Unihockey chips and category badges; text on it is ink. */
+  --group-violet: #5b3f99;         /* Group colour Violett: the round ringed dot before a group name, never a fill, button or text. */
+  --group-olive: #6f7a10;          /* Group colour Oliv: the round ringed dot before a group name, never a fill, button or text. */
+  --group-stone: #77726a;          /* Group colour Stein: the round ringed dot before a group name, never a fill, button or text. */
+  --group-wood: #7f4c2a;           /* Group colour Holz: the round ringed dot before a group name, never a fill, button or text. */
   --font-display: Barlow, system-ui, sans-serif; /* brand panel headlines only */
   --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --space-1: 4px; --space-2: 8px; --space-4: 16px; --space-6: 24px;

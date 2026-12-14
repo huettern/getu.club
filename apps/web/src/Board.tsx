@@ -6,16 +6,17 @@ import { addDays, foldDates, formatDay, groupByDate, mondayOf, today } from './d
 import { conflictQuestion, coLeadersLine, hasEnded, isOpen, weekLabel } from './leiterplanung'
 import { Live, useAct } from './act'
 import { abbr } from './planTable'
+import { Gdot } from './Gdot'
 import { groupLabel } from './startLogic'
 import { ApparatusLegend } from './icons'
 import { Select } from './Select'
 
 /** One list row: colour square + bold title, grey meta lines, one action on the right. */
-export function Item({ title, lines, action }: { title: string; lines: ReactNode[]; action: ReactNode }) {
+export function Item({ title, color, lines, action }: { title: string; color?: string | null; lines: ReactNode[]; action: ReactNode }) {
   return (
     <div className="it">
       <span className="t">
-        <span className="g"><span className="sq" aria-hidden="true" />{title}</span>
+        <span className="g"><span className="sq" aria-hidden="true" /><Gdot color={color} />{title}</span>
         {/* lines break only between their " · " parts, never inside a time or a discipline list */}
         {lines.map((l, i) => <span key={i} className="m">{typeof l === 'string' ? l.split(' · ').map((p, k) => <span key={k}>{k > 0 && ' · '}<span className="nw">{p}</span></span>) : l}</span>)}
       </span>
@@ -47,6 +48,7 @@ export function Board() {
         <Item
           key={slot.id}
           title={groupLabel(g.group)}
+          color={g.group.color}
           lines={[`${t.training.name} · ${t.startTime}–${t.endTime} · ${g.resources.length ? g.resources.map(abbr).join(' ') : 'ohne Geräteplan'}`, coLeadersLine(g.slots), ...(myConflict ? [`Du leitest dann schon ${myConflict.group.name}`] : [])]}
           action={
             <button className="btn take" aria-label={`Übernehmen, ${groupLabel(g.group)}, ${formatDay(t.date)}`} onClick={() => (!myConflict || window.confirm(conflictQuestion(myConflict.group.name))) && run(() => api.claim(slot.id), 'Übernommen.')}>Übernehmen</button>

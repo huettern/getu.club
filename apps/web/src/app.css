@@ -79,6 +79,11 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-md); }
 .fchip[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .fchip[aria-pressed='true']::before { content: '\2713'; }
 .sq { display: inline-block; width: 10px; height: 10px; flex: none; background: var(--sport-getu); }
+.gdot { display: inline-block; width: 10px; height: 10px; flex: none; border-radius: 50%; border: 1px solid var(--line); box-sizing: border-box; margin-right: var(--space-1); vertical-align: baseline; }
+.gdot.big { width: 24px; height: 24px; margin: 0; }
+.gcolor { border: 0; margin: 0; padding: 0; }
+.gcolor input[type='color'] { width: 48px; padding: 2px; }
+.gcolor label { min-height: 48px; display: flex; align-items: center; gap: var(--space-2); }
 .thead { background: var(--sport-getu-soft); border-bottom: 2px solid var(--sport-getu); }
 header.thead { padding: var(--space-2) var(--space-4); }
 header.thead h3 { margin: 0; }
@@ -288,6 +293,7 @@ th.thead .sq { margin-right: var(--space-1); }
 .it + .it { border-top: 1px solid var(--line); }
 .it .t { display: flex; flex-direction: column; flex: 1; min-width: 0; }
 .it .g { display: flex; align-items: center; gap: var(--space-2); font-weight: 600; }
+.it .g .gdot { margin-right: calc(-1 * var(--space-1)); } /* the flex gap already spaces it: 8 − 4 = 4 px to the name */
 .it .m { font-size: 14px; line-height: 20px; color: var(--ink-muted); overflow-wrap: anywhere; }
 .it .take { flex: none; min-height: 44px; }
 .btn:disabled { border-color: var(--line); background: var(--surface-raised); color: var(--ink-muted); cursor: default; }
