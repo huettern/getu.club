@@ -1,6 +1,6 @@
 # ADR 0017: Colour per group
 
-Status: proposed · Date: 2026-12-14 · Deciders: the maintainers (approve migrations) · Noah approved the design and the migration with changes on 2026-12-14 (section «Decided by Noah») · To review: privacy (new column), reliability (migration), security (a user-chosen value ends up in style attributes), swiss (labels)
+Status: accepted · Date: 2026-12-14 · Deciders: the maintainers · Noah approved the design and the migration with changes on 2026-12-14 (section «Decided by Noah») · Reviewed by: architect, security, reliability, privacy, swiss, reviewer
 
 ## Context
 
