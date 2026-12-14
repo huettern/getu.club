@@ -180,6 +180,7 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
             if (on(Feature.elements)) MoreRow(Icons.gymnast, "Elemente") { go("elemente") }
             if (on(Feature.trainingsplan)) MoreRow(Icons.person, "Meine Einsätze", "Deine Tage als Leitung und deine Fahrten") { go("meine") }
             if (on(Feature.trainingsplan)) MoreRow(Icons.chat, "Benachrichtigungen", "Leitung gesucht und Anwesenheit") { go("benachrichtigungen") }
+            if (manager || Role.js_coach in me.roles) MoreRow(Icons.admin, "Admin", "Im Browser öffnen") { more = false; GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/admin") }
             MoreGroup("Konto")
             if (clubs > 1) MoreRow(Icons.board, "Verein wechseln", me.club?.name) { more = false; app.leaveClub() }
             MoreRow(Icons.chat, "Feedback senden") { fbShot = captureScreen(view); more = false; fbPage = capturePage(nav.currentBackStackEntry); feedback = true }

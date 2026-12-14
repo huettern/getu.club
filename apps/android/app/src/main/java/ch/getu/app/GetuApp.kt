@@ -2,6 +2,8 @@ package ch.getu.app
 
 import android.app.Application
 import android.content.Context
+import android.content.Intent
+import android.net.Uri
 import ch.getu.api.infrastructure.Serializer
 import ch.getu.app.logic.Dismissal
 import coil3.ImageLoader
@@ -48,6 +50,10 @@ class GetuApp : Application() {
         // No DI framework: one Api and one prefs file, built here.
         lateinit var api: Api
         lateinit var prefs: android.content.SharedPreferences
+
+        // Replaced in tests.
+        // shortcut: plain ACTION_VIEW, not a Custom Tab (androidx.browser is not a dependency), upgrade if the admin should open in-app.
+        var openUrl: (Context, String) -> Unit = { c, u -> runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 
         // Same key as the web's sessionStorage entry.
         private const val DISMISSAL = "getu.emailStep"

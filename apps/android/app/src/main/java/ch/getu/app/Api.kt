@@ -29,7 +29,7 @@ import java.io.IOException
 /** `code` is the Problem code from the API (`invalid_credentials`, `rate_limited`, ...); `network` when there was no usable answer. */
 class ApiError(val status: Int, val code: String, val retryAfter: Int? = null) : Exception(code)
 
-class Api(context: Context, private val baseUrl: String = BuildConfig.API_URL) {
+class Api(context: Context, val baseUrl: String = BuildConfig.API_URL) {
     private val cookies = context.getSharedPreferences("getu_cookies", Context.MODE_PRIVATE)
     private val jar = PersistentCookieJar(
         { cookies.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap() },

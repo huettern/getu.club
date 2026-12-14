@@ -41,6 +41,7 @@ object Icons {
     val drag = icon("drag", "M5 9h14M5 15h14")
     val eye = icon("eye", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", circle(12, 12, 3))
     val eyeOff = icon("eyeOff", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", circle(12, 12, 3), "M4 4l16 16")
+    val admin = icon("admin", "M4 6h9M17 6h3M4 12h2M10 12h10M4 18h7M15 18h5", circle(15, 6, 2), circle(8, 12, 2), circle(13, 18, 2))
     val more = icon("more", "M4 7h16M4 12h16M4 17h16")
     // apparatus icons of the web (icons.tsx), keyed by the two-capital code
     private val apparatusIcons = mapOf(
