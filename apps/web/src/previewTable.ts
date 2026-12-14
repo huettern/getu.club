@@ -1,10 +1,10 @@
-import type { ResourceCode, GroupAction, PlanPreview, TrainingColor } from './api'
+import type { ResourceCode, GroupAction, PlanPreview } from './api'
 import { addDays } from './dates'
 import { byStart } from './planTable'
 
 export type PCell = { action: GroupAction; now: ResourceCode[]; before: ResourceCode[] | null }
 export type PRow = { date: string; cells: Map<string, PCell>; labels: string[]; closed: boolean }
-export type PCol = { name: string; color: TrainingColor; time: string; start: string; groups: { key: string; name: string }[] }
+export type PCol = { name: string; time: string; start: string; groups: { key: string; name: string }[] }
 
 export const STATUS: Record<GroupAction, string> = {
   create: '+ Neu',
@@ -19,7 +19,7 @@ export function buildPreview(p: PlanPreview, from: string, to: string) {
   const cols = new Map<string, PCol>()
   const cells = new Map<string, Map<string, PCell>>()
   for (const it of p.items) {
-    const c = cols.get(it.training) ?? { name: it.training, color: it.color, time: `${it.startTime}–${it.endTime}`, start: it.startTime, groups: [] }
+    const c = cols.get(it.training) ?? { name: it.training, time: `${it.startTime}–${it.endTime}`, start: it.startTime, groups: [] }
     if (it.startTime < c.start) (c.start = it.startTime), (c.time = `${it.startTime}–${it.endTime}`)
     cols.set(it.training, c)
     const day = cells.get(it.date) ?? new Map<string, PCell>()

@@ -1,4 +1,3 @@
-import type { CSSProperties } from 'react'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, CoachSlot, ResourceCode, GroupSession, Me, Session, SessionBase } from './api'
@@ -40,13 +39,11 @@ export function LeaderUntil({ x, s, me, run, ended }: { x: CoachSlot; s: Session
   )
 }
 
-export const tint = (color: string) => ({ '--accent': `var(--${color})`, '--soft': `var(--${color}-soft)` }) as CSSProperties
-
 /** One session (training on a date) with a block per group underneath. */
 export function SessionCard({ s, me, run }: { s: Session; me: Me; run: Run }) {
   const cancelled = s.status === 'cancelled'
   return (
-    <article className="card training" style={tint(s.training.color)}>
+    <article className="card training">
       <header className="thead">
         <h3>
           <span className="sq" aria-hidden="true" />

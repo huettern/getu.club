@@ -2,14 +2,13 @@ import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query'
 import { APPARATUS_ICON, ApparatusLegend, Icon } from './icons'
-import { Affected, api, Feature, ApiError, CalendarBody, CalendarEntry, CalendarKind, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Training, TrainingColor } from './api'
+import { Affected, api, Feature, ApiError, CalendarBody, CalendarEntry, CalendarKind, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Training } from './api'
 import { defaultNoTraining, filterEntries, KINDS, Period, scopeBody, scopeValue } from './calendar'
 import { errText, Live, Run, useAct } from './act'
 import { addDays, formatDate, formatDay, mondayOf, seasonEnd, today, weekdayShort } from './dates'
 import { abbr, DNAME, RESOURCE_CODES } from './planTable'
 import { buildPreview, STATUS, subCells } from './previewTable'
 import { trainingSummary } from './rules'
-import { tint } from './TrainingCard'
 import { opts, Select } from './Select'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
@@ -17,7 +16,6 @@ import { hasFeature } from './club'
 import { generateLabel } from './gymnasts'
 
 const CODES = RESOURCE_CODES
-const COLORS: [TrainingColor, string][] = [['petrol', 'Petrol'], ['slate', 'Schiefer'], ['plum', 'Pflaume']]
 const dayOptions: [string, string][] = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'].map((n, i) => [String(i + 1), n])
 
 // ---- shell: title, tabs by role ----
@@ -132,41 +130,6 @@ const Table = ({ children, wide, cards }: { children: ReactNode; wide?: boolean;
 
 // ---- trainings ----
 
-function Colors({ t }: { t: Training }) {
-  const { err, go } = useGuard()
-  const [open, setOpen] = useState(false)
-  const root = useRef<HTMLDivElement>(null)
-  const btn = useRef<HTMLButtonElement>(null)
-  const close = () => { setOpen(false); btn.current?.focus() }
-  useEffect(() => {
-    if (!open) return
-    const away = (e: MouseEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false) }
-    document.addEventListener('mousedown', away)
-    return () => document.removeEventListener('mousedown', away)
-  }, [open])
-  const id = 'color-' + t.id
-  return (
-    <div className="colors" ref={root} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); close() } }}>
-      <span id={id} className="lbl">Farbe</span>
-      <button ref={btn} type="button" className="swatch-btn" aria-labelledby={`${id} ${id}-cur`} aria-haspopup="listbox" aria-expanded={open} onClick={() => setOpen(!open)}>
-        <span className="sq" aria-hidden="true" /><span id={id + '-cur'}>{COLORS.find(([k]) => k === t.color)?.[1]}</span>
-      </button>
-      {open && (
-        <ul className="popover" role="listbox" aria-labelledby={id}>
-          {COLORS.map(([k, name]) => (
-            <li key={k} role="presentation" style={tint(k)}>
-              <button type="button" role="option" aria-selected={t.color === k} autoFocus={t.color === k} onClick={async () => { if (t.color === k || (await go(() => api.patchTraining(t.id, { color: k })))) close() }}>
-                <span className="sq" aria-hidden="true" />{name}{t.color === k && <span aria-hidden="true"> {'\u2713'}</span>}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <Err err={err} />
-    </div>
-  )
-}
-
 function RotationCell({ g, plans }: { g: Group; plans: UseQueryResult<GroupPlan[]> }) {
   const { err, go } = useGuard()
   const [open, setOpen] = useState(false)
@@ -238,10 +201,9 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
   const hallOptions = (cur: string): [string, string][] => halls.filter((h) => !h.archived || h.id === cur).map((h) => [h.id, h.name])
   const addTime = () => run(() => api.createTime(t.id, { weekday: 1, startTime: '18:00', endTime: '20:00', facilityId: halls.find((h) => !h.archived)?.id ?? '' }))
   return (
-    <div className="card training" style={tint(t.color)}>
+    <div className="card training">
       <header className="thead edit-head">
         <Auto label="Name des Trainings" value={t.name} save={(name) => api.patchTraining(t.id, { name })} />
-        <Colors t={t} />
         <button className="link" onClick={() => run(() => api.patchTraining(t.id, { archived: true }), 'Archiviert.')}>Archivieren</button>
       </header>
       <div className="pad">
@@ -299,7 +261,7 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Fa
         open === t.id ? (
           <TrainingEditor key={t.id} t={t} halls={halls} people={coaches} plans={plans} run={run} />
         ) : (
-          <button key={t.id} className="card trow" style={tint(t.color)} aria-expanded="false" onClick={() => setOpen(t.id)}>
+          <button key={t.id} className="card trow" aria-expanded="false" onClick={() => setOpen(t.id)}>
             <span className="sq" aria-hidden="true" /><strong>{t.name}</strong><span className="muted">{trainingSummary(t)}</span>
           </button>
         ),
@@ -429,7 +391,7 @@ function Generate({ sig, dname }: { sig: string; dname: Map<string, string> }) {
                   <tr>
                     <th rowSpan={2} scope="col">Datum</th>
                     {table.columns.map((c) => (
-                      <th key={c.name} colSpan={c.groups.length} scope="colgroup" className="thead" style={tint(c.color)}><span className="sq" aria-hidden="true" />{c.name}</th>
+                      <th key={c.name} colSpan={c.groups.length} scope="colgroup" className="thead"><span className="sq" aria-hidden="true" />{c.name}</th>
                     ))}
                     <th rowSpan={2} scope="col">Kalender</th>
                   </tr>

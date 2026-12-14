@@ -10,7 +10,7 @@
 
 - Feature parity: every user-facing change lands in web, Android and iOS in the same piece of work; client logic modules with tests are mirrored with the same test cases. Platform administration (`/plattform`) is web only.
 - UI text is German, Swiss spelling («ss», never «ß»), informal «du». Code, comments and docs are English.
-- Colours, type, spacing and radii come only from `apps/web/src/tokens.css`. No native `<select>` in the web app: 2 to 3 options use `Segmented`, more use `Select`.
+- Colours, type, spacing and radii come only from `apps/web/src/tokens.css`, which is generated from `brand/tokens.json` (`node brand/scripts/tokens.mjs`; edit the JSON, never the CSS). No native `<select>` in the web app: 2 to 3 options use `Segmented`, more use `Select`.
 - Wording: «Turner:innen» for gymnasts; a gymnast is a `person` with role `gymnast` and a group.
 - Databases: dev, test and production are separate. Every database carries a marker row in `app_environment`; the API and all scripts refuse to run when it differs from `APP_ENV`. Seed and reset refuse production; tests refuse anything but `test`.
 - Anonymity: no real club, person, hall or event names and no real data. Examples and fixtures use «TV Musterdorf» and invented first names. CI scans for it.

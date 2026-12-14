@@ -37,14 +37,14 @@ export const byStart = (a: { start: string; name: string }, b: { start: string; 
 
 export type Cell = { kind: 'none' } | { kind: 'cancelled' } | { kind: 'ok'; resources: ResourceCode[] }
 export type Row = { date: string; notes: string[]; closed: string | null; cells: Map<string, Cell> }
-export type TableTrainings = { id: string; start: string; name: string; color: string; time: string; groups: { id: string; name: string; level: string }[] }[]
+export type TableTrainings = { id: string; start: string; name: string; time: string; groups: { id: string; name: string; level: string }[] }[]
 
 /** Columns (trainings with their groups, in order of appearance) and the rows of the current and the next ISO week. */
 export function buildTable(days: Day[], now: string) {
   const trainings = new Map<string, TableTrainings[number]>()
   for (const d of days)
     for (const s of d.sessions) {
-      const t = trainings.get(s.training.id) ?? { id: s.training.id, start: s.startTime, name: s.training.name, color: s.training.color, time: `${s.startTime}–${s.endTime}`, groups: [] }
+      const t = trainings.get(s.training.id) ?? { id: s.training.id, start: s.startTime, name: s.training.name, time: `${s.startTime}–${s.endTime}`, groups: [] }
       if (s.startTime < t.start) (t.start = s.startTime), (t.time = `${s.startTime}–${s.endTime}`)
       for (const g of s.groups) {
         const known = t.groups.find((x) => x.id === g.group.id)
@@ -73,7 +73,7 @@ export type RotCell = { cell: Cell; gsId: string | null; mine: boolean }
 export type Rotated = {
   weeks: { label: string; span: number }[]
   dates: { date: string; closed: string | null }[]
-  trainings: { id: string; name: string; color: string; time: string; groups: { id: string; name: string; cells: RotCell[] }[] }[]
+  trainings: { id: string; name: string; time: string; groups: { id: string; name: string; cells: RotCell[] }[] }[]
 }
 
 /** Phone table: trainings → groups → one cell per date column. `onlyMine` keeps only groups where `meId` holds a slot on any of the dates. */
@@ -111,7 +111,7 @@ export function buildRotated(days: Day[], now: string, meId: string, onlyMine = 
           name: g.name,
           cells: rows.map((r): RotCell => ({ cell: r.cells.get(g.id) ?? { kind: 'none' }, gsId: info.get(`${r.date}|${g.id}`)?.gsId ?? null, mine: info.get(`${r.date}|${g.id}`)?.mine ?? false })),
         }))
-      return groups.length ? [{ id: x.id, name: x.name, color: x.color, time: timeLabel(x.id), groups }] : []
+      return groups.length ? [{ id: x.id, name: x.name, time: timeLabel(x.id), groups }] : []
     }),
   }
 }

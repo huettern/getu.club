@@ -10,7 +10,7 @@ import { hasEnded } from './leiterplanung'
 import { addDays, canRelease, releaseDeadline, formatDay, groupByDate, mondayOf, today, trainingDates } from './dates'
 import { Fade } from './Fade'
 import { Live, useAct } from './act'
-import { LeaderUntil, SessionCard, tint } from './TrainingCard'
+import { LeaderUntil, SessionCard } from './TrainingCard'
 import { PhonePlan, usePhone } from './phone'
 import { abbr, DNAME, buildTable, filterDays, tableRange } from './planTable'
 import { Apparatus, ApparatusLegend } from './icons'
@@ -61,7 +61,7 @@ function DesktopPlan({ me }: { me: Me }) {
         <span className="vsep" aria-hidden="true" />
         <button {...FILTER(tid === 'all')} onClick={() => setTid('all')}>Alle Trainings</button>
         {trainings.map((x) => (
-          <button key={x.id} {...FILTER(tid === x.id)} style={tint(x.color)} onClick={() => setTid(x.id)}>
+          <button key={x.id} {...FILTER(tid === x.id)} onClick={() => setTid(x.id)}>
             <span className="sq" aria-hidden="true" />{x.name}
           </button>
         ))}
@@ -77,7 +77,7 @@ function DesktopPlan({ me }: { me: Me }) {
               <tr>
                 <th rowSpan={2} scope="col">Datum</th>
                 {columns.map((x) => (
-                  <th key={x.id} colSpan={x.groups.length} scope="colgroup" className="thead" style={tint(x.color)}>
+                  <th key={x.id} colSpan={x.groups.length} scope="colgroup" className="thead">
                     <span className="sq" aria-hidden="true" />{x.name}
                   </th>
                 ))}
@@ -190,7 +190,6 @@ export function Mine() {
               return (
                 <Item
                   key={s.id}
-                  color={t.training.color}
                   title={g.group.name}
                   lines={[`${t.training.name} · ${t.startTime}–${t.endTime}${g.resources.length ? ' · ' + g.resources.map(abbr).join(' ') : ''}`, <>{ok ? <>Abgeben möglich bis {releaseDeadline(t.date, t.startTime)}{deadlineToday(t.date, t.startTime, from) && <b className="until"> · {deadlineToday(t.date, t.startTime, from)}</b>}</> : <>Abgeben nicht mehr möglich. Melde dich bei der Hauptleitung{heads.map((h, i) => <span key={h.id}>{i ? ', ' : ': '}{h.email ? <a href={`mailto:${h.email}`}>{h.name}</a> : h.name}</span>)}.</>} <LeaderUntil x={s} s={t} me={me} run={run} ended={false} /></>]}
                   action={ok && <button className="btn take" aria-label={`Abgeben, ${g.group.name}, ${formatDay(t.date)}`} onClick={() => run(() => api.release(s.id), 'Abgegeben.')}>Abgeben</button>}

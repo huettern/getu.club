@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api, Day, GroupSession, Me, Session } from './api'
 import { addDays, canRelease, formatDay, formatWeek, isoWeek, mondayOf, releaseDeadline, today } from './dates'
 import { Live, Run, useAct } from './act'
-import { EditForm, LeaderUntil, tint } from './TrainingCard'
+import { EditForm, LeaderUntil } from './TrainingCard'
 import { Sheet } from './Sheet'
 import { abbr, DNAME, buildRotated, buildTable, canTake, filterDays, nextTraining, tableRange } from './planTable'
 import { Select } from './Select'
@@ -66,7 +66,7 @@ function GroupSheet({ d, s, g, me, run, dname, onClose, onEdit }: { d: Day; s: S
       onClose={onClose}
       head={
         <>
-          <span className="trn" style={tint(s.training.color)}><span className="sq" aria-hidden="true" />{s.training.name}</span>
+          <span className="trn"><span className="sq" aria-hidden="true" />{s.training.name}</span>
           <h2>{g.group.name} · {g.group.level}</h2>
           <span className="muted">{formatDay(s.date)} · {s.startTime}–{s.endTime} · {s.facility.name}</span>
           {cancelled && <span className="tag">Fällt aus</span>}
@@ -224,7 +224,7 @@ export function PhonePlan({ me }: { me: Me }) {
                 </p>
               ))}
               {d.sessions.map((s) => (
-                <div key={s.id} className="psess" style={tint(s.training.color)}>
+                <div key={s.id} className="psess">
                   <header className="thead">
                     <span className="sq" aria-hidden="true" />
                     <b className={s.status === 'cancelled' ? 'struck' : ''}>{s.training.name}</b>
@@ -261,7 +261,7 @@ export function PhonePlan({ me }: { me: Me }) {
                 </thead>
                 {rot.trainings.map((t) => (
                   <tbody key={t.id}>
-                    <tr className="trh" style={tint(t.color)}>
+                    <tr className="trh">
                       <th colSpan={rot.dates.length + 1} scope="colgroup" className="thead"><span>{t.name} · {t.time}</span></th>
                     </tr>
                     {t.groups.map((g) => (

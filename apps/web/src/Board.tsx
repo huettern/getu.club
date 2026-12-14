@@ -5,16 +5,15 @@ import { api, BoardEntry } from './api'
 import { addDays, foldDates, formatDay, groupByDate, mondayOf, today } from './dates'
 import { conflictQuestion, coLeadersLine, hasEnded, isOpen, weekLabel } from './leiterplanung'
 import { Live, useAct } from './act'
-import { tint } from './TrainingCard'
 import { abbr } from './planTable'
 import { groupLabel } from './startLogic'
 import { ApparatusLegend } from './icons'
 import { Select } from './Select'
 
 /** One list row: colour square + bold title, grey meta lines, one action on the right. */
-export function Item({ color, title, lines, action }: { color: string; title: string; lines: ReactNode[]; action: ReactNode }) {
+export function Item({ title, lines, action }: { title: string; lines: ReactNode[]; action: ReactNode }) {
   return (
-    <div className="it" style={tint(color)}>
+    <div className="it">
       <span className="t">
         <span className="g"><span className="sq" aria-hidden="true" />{title}</span>
         {/* lines break only between their " · " parts, never inside a time or a discipline list */}
@@ -47,7 +46,6 @@ export function Board() {
       {entries.map(({ slot, session: t, groupSession: g, myConflict }) => (
         <Item
           key={slot.id}
-          color={t.training.color}
           title={groupLabel(g.group)}
           lines={[`${t.training.name} · ${t.startTime}–${t.endTime} · ${g.resources.length ? g.resources.map(abbr).join(' ') : 'ohne Geräteplan'}`, coLeadersLine(g.slots), ...(myConflict ? [`Du leitest dann schon ${myConflict.group.name}`] : [])]}
           action={

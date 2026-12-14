@@ -14,4 +14,4 @@ Source of truth for the GeTu.club look in code. The full brand book lives in the
 | `samples/` | Invented sample club logo (TV Musterdorf) used in the club-select references. Not product code. |
 | `scripts/` | Python generators (fontTools, rsvg-convert, Playwright) that produced all of the above. | Re-run to regenerate; `python3 scripts/logos.py <brand-root-with-dl-and-out>` etc. The scripts expect the Barlow TTFs in `dl/`; outputs went to `out/`. |
 
-Colours (tokens): `petrol` #0f6466 brand and primary action · `ink` #1c2422 · `surface` #f6f4ef · `petrol-soft` #d9ecea · `petrol-light` #8fd3cf (on petrol only, 24px+) · `petrol-line` #1b7a7c (decorative rings on petrol, never text) · training accents `slate` #3d4a5c / #e3e7ec and `plum` #7a3b69 / #f1e1ec.
+Colours: `tokens.json` is the shipped token set; `node brand/scripts/tokens.mjs` regenerates `apps/web/src/tokens.css` from it (a web test fails when they differ).
