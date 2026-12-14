@@ -39,7 +39,7 @@ export function Shell({ children, footer = true, invite = false }: { children: R
   return (
     <div className="auth">
       <aside className="auth-brand">
-        <svg className="auth-rings" viewBox="0 0 96 96" aria-hidden="true"><path d="M29 0V44M67 0V44" strokeLinecap="round" /><circle cx="29" cy="60" r="13" fill="none" /><circle cx="67" cy="60" r="13" fill="none" /></svg>
+        <svg className="auth-lanes" viewBox="12 28 72 56" aria-hidden="true"><path d="M18 60a22 22 0 0 1 22-22H78M30 60a12 12 0 0 1 12-12H78M70 38V78M60 48V78" fill="none" strokeLinecap="round" /></svg>
         <img className="auth-lockup" src="/brand/getu-club-lockup-white.svg" alt="GeTu.club" />
         <div className="auth-claim">
           <p className="auth-head">{invite ? INVITE_HEAD : <>Der Trainingsalltag deines Turnvereins<span className="wide"> an einem Ort</span>.</>}</p>

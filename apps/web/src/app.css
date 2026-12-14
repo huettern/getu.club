@@ -650,9 +650,8 @@ th.thead .sq { margin-right: var(--space-1); }
 .auth { min-height: 100vh; display: flex; flex-direction: column; background: var(--surface); }
 .auth-brand { position: relative; overflow: hidden; flex: none; height: 168px; padding: 28px var(--space-6); display: flex; flex-direction: column; justify-content: space-between; background: var(--petrol); color: var(--surface); }
 .auth-brand > * { position: relative; }
-.auth-rings { position: absolute; right: -70px; top: -64px; width: 260px; height: 260px; }
-.auth-rings path { stroke: var(--petrol-line); stroke-width: 3.6; }
-.auth-rings circle { stroke: var(--petrol-line); stroke-width: 4.6; }
+.auth-lanes { position: absolute; right: -70px; top: -30px; width: 300px; height: 233px; overflow: visible; }
+.auth-lanes path { stroke: var(--petrol-line); stroke-width: 5; }
 .auth-lockup { height: 36px; width: auto; align-self: flex-start; }
 .auth-head { margin: 0; max-width: 250px; font: 700 24px/28px var(--font-display); }
 .auth-lead, .auth-strip, .auth-head .wide { display: none; }
@@ -675,9 +674,7 @@ th.thead .sq { margin-right: var(--space-1); }
 @media (min-width: 880px) {
   .auth { flex-direction: row; }
   .auth-brand { flex: 1 1 50%; height: auto; min-height: 100vh; padding: 56px; gap: 40px; }
-  .auth-rings { right: -170px; top: -150px; width: 560px; height: 560px; }
-  .auth-rings path { stroke-width: 3.2; }
-  .auth-rings circle { stroke-width: 4.2; }
+  .auth-lanes { right: -150px; top: -60px; width: 720px; height: 560px; }
   .auth-lockup { height: 56px; }
   .auth-claim { display: flex; flex-direction: column; gap: var(--space-6); }
   .auth-head { max-width: 460px; font-size: 48px; line-height: 52px; }
