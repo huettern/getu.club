@@ -76,7 +76,7 @@ Each wrap is `XChaCha20-Poly1305(wrap_key, nonce, amk, ad = "getu/v1/amk|" || ac
 - The client computes `root = Argon2id(password, pw_salt, ops = 3, mem = 64 MiB, out = 32)`. Parameters are stored per account and can be raised; mobile and web must stay under about 1 s on a mid-range phone (measured in phase 4, documented with the vectors).
 - `auth_key = crypto_kdf_derive_from_key(32, 1, "getuAUTH", root)`, sent to the server at login. The server stores `crypto_pwhash_str(auth_key)` (its own Argon2id with server parameters) and compares with `crypto_pwhash_str_verify`.
 - `unlock_key = crypto_kdf_derive_from_key(32, 2, "getuUNLK", root)`, never leaves the client.
-- **Migration from getu**: an existing account logs in once with the old scrypt flow over TLS (the server checks scrypt), the client then registers `pw_salt`, `auth_key` verifier and the `password` unlock row in the same request, and the scrypt hash is deleted.
+- **Migration from getu**: an existing account logs in once with the old scrypt flow over TLS. TLS ends at the Cloudflare edge (ADR 0009 decision 2), so the edge sees that password. The server checks scrypt; the client then registers `pw_salt`, `auth_key` verifier and the `password` unlock row in the same request, and the scrypt hash is deleted.
 
 ### 4.3 Passkey PRF
 
@@ -162,7 +162,7 @@ A new epoch for a scope starts when: a member entitled to it is removed or loses
 
 ## 10. Web client integrity
 
-The web app is code the platform serves; a changed build can exfiltrate keys. Required mitigations: reproducible build; release digests published in the public repository; Subresource Integrity on all scripts; CSP without inline scripts; libsodium loaded from the same origin with a pinned hash; keys only in memory or wrapped in IndexedDB; a "verify this build" page that shows the running bundle's digest. Native apps remain the stronger path for daily use.
+The web app is code the platform or the TLS-terminating edge (Cloudflare, ADR 0009 decision 2) serves; a changed build can exfiltrate keys, and the edge can change the build, its SRI hashes, the CSP header and the verify page together. Required mitigations: reproducible build; release digests published in the public repository; Subresource Integrity on all scripts; CSP without inline scripts; libsodium loaded from the same origin with a pinned hash; keys only in memory or wrapped in IndexedDB; a "verify this build" page that shows the running bundle's digest. Native apps remain the stronger path for daily use; against the edge only native apps and digests checked out of band hold.
 
 ## 11. Review and assurance (decision 14)
 

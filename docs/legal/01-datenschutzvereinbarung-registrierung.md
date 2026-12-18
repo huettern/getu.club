@@ -31,7 +31,7 @@ Wir speichern **keine** AHV-Nummern, Gesundheitsdaten, Fotos von Teilnehmenden, 
 
 ## 3. Wo die Daten liegen
 
-Die Plattform läuft auf Servern in der Schweiz. E-Mails versendet der Dienst Brevo (Sendinblue SAS, Frankreich, Server in der EU); die E-Mails enthalten ausser deiner Adresse und deinem Vornamen keine Personendaten. Für Mitteilungen auf das Handy nutzen wir Apple (APNs) und Google (Firebase Cloud Messaging); diese erhalten nur eine Gerätekennung und keinen Inhalt mit Namen. Die Liste aller Unterauftragnehmer findest du unter [URL].
+Die Plattform läuft auf Servern in der Schweiz. Der gesamte Datenverkehr läuft über Cloudflare (Cloudflare, Inc., USA und weltweit), also im Ausland: Cloudflare beendet die Verbindung und leitet sie weiter, sieht dabei also IP-Adresse, Webadressen (URLs), Sitzungsdaten, dein Passwort bei der Anmeldung und alle nicht Ende-zu-Ende verschlüsselten Inhalte im Klartext. Die Garantie für diese Weitergabe in die USA und die Aufbewahrungsdauer bei Cloudflare sind noch offen, siehe Datenschutzerklärung der Plattform, Abschnitt 4. [Offen, Betreiber: Aufbewahrung bei Cloudflare klären.] E-Mails versendet der Dienst Brevo (Sendinblue SAS, Frankreich, Server in der EU); die E-Mails enthalten ausser deiner Adresse und deinem Vornamen keine Personendaten. Für Mitteilungen auf das Handy nutzen wir Apple (APNs) und Google (Firebase Cloud Messaging); diese erhalten nur eine Gerätekennung und keinen Inhalt mit Namen. Die Liste aller Unterauftragsbearbeiter findest du unter [URL].
 
 ## 4. Verschlüsselung und ihre Grenzen
 

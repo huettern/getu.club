@@ -50,11 +50,11 @@ Personen, die bei der Plattform Zugang zu Systemen haben, sind zur Verschwiegenh
 
 ## 7. Unterauftragsbearbeiter
 
-7.1 Die Plattform setzt die in **Anhang 3** genannten Unterauftragsbearbeiter ein (Hosting in der Schweiz, E-Mail-Versand über Brevo in der EU, Apple und Google für inhaltslose Push-Mitteilungen).
+7.1 Die Plattform setzt die in **Anhang 3** genannten Unterauftragsbearbeiter ein (Hosting in der Schweiz, Cloudflare als Weiterleitung des gesamten Datenverkehrs, E-Mail-Versand über Brevo in der EU, Apple und Google für inhaltslose Push-Mitteilungen).
 
 7.2 Neue oder geänderte Unterauftragsbearbeiter kündigt die Plattform mindestens 30 Tage im Voraus an. Der Verein kann aus wichtigem Grund widersprechen und den Vertrag auf den Wechsel hin kündigen.
 
-7.3 Eine Bekanntgabe von Vereinsdaten ins Ausland erfolgt nur, soweit Anhang 3 dies nennt und die Voraussetzungen von Art. 16 DSG erfüllt sind. Apple und Google erhalten keine Namen oder Vereinstexte.
+7.3 Eine Bekanntgabe von Vereinsdaten ins Ausland erfolgt nur, soweit Anhang 3 dies nennt und die Voraussetzungen von Art. 16 DSG erfüllt sind. Apple und Google erhalten keine Namen oder Vereinstexte. Cloudflare (Cloudflare, Inc., USA und weltweit) bearbeitet den gesamten Datenverkehr im Klartext, auch die Passwörter bei der Anmeldung, und zwar bis die Ende-zu-Ende-Verschlüsselung der Vereinsinhalte eingeführt ist. Danach sieht es Vereinsinhalte nur noch verschlüsselt, weiterhin aber IP-Adressen, Webadressen (URLs), Kopfzeilen, Sitzungsdaten und die Passwörter bei der Anmeldung. [Garantie nach Art. 16 DSG festlegen] <!-- Datenschutzrahmen Schweiz–USA oder Standardvertragsklauseln; im Repository nicht belegt. --> [Offen, Betreiber: Aufbewahrung bei Cloudflare klären.]
 
 ## 8. Unterstützung des Vereins
 
@@ -90,4 +90,4 @@ Der Verein kann sich über die Einhaltung dieses Vertrags informieren: durch die
 
 **Anhang 1** – Datenkategorien, Zweck, Schutzklasse (aus der Dateninventur)
 **Anhang 2** – Technische und organisatorische Massnahmen (Verschlüsselung, Zugriffskonzept, Zeilen-Isolation pro Verein, verschlüsselte Sicherungen in der Schweiz mit Wiederherstellungstests, Protokollierung, Schwachstellenmeldung, Release-Prüfsummen)
-**Anhang 3** – Unterauftragsbearbeiter (Hosting: [Anbieter/eigene Infrastruktur, Ort]; E-Mail: Brevo (Sendinblue SAS), Frankreich/EU – nur Empfängeradresse und Vorname; Push: Apple Inc., Google LLC – nur Gerätekennung, kein Inhalt)
+**Anhang 3** – Unterauftragsbearbeiter (Hosting: [Anbieter/eigene Infrastruktur, Ort]; Datenverkehr: Cloudflare, Inc. – Tunnel und TLS-Terminierung, USA und weltweit, sieht den gesamten Verkehr im Klartext, auch Passwörter bei der Anmeldung; E-Mail: Brevo (Sendinblue SAS), Frankreich/EU – nur Empfängeradresse und Vorname; Push: Apple Inc., Google LLC – nur Gerätekennung, kein Inhalt)

@@ -34,7 +34,7 @@ Die Plattform bemüht sich um hohe Verfügbarkeit, garantiert aber keine bestimm
 
 ## 5. Verschlüsselung, Datenverlust
 
-5.1 Inhalte des Vereins werden Ende-zu-Ende verschlüsselt. Die Plattform kann sie ohne Freigabe nicht lesen und deshalb auch nicht wiederherstellen.
+5.1 Inhalte des Vereins werden Ende-zu-Ende verschlüsselt, sobald die Verschlüsselung eingeführt ist. Danach kann die Plattform sie ohne Freigabe nicht lesen und deshalb auch nicht wiederherstellen. Bis dahin sieht die Plattform diese Inhalte, und Cloudflare sieht sie bei der Übertragung.
 
 5.2 **Verliert der Verein alle Schlüssel und Wiederherstellungsmittel, sind die verschlüsselten Inhalte endgültig verloren.** Der zeitliche Ablauf (Trainings, Zeiten) bleibt erhalten.
 

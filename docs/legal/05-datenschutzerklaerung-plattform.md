@@ -27,16 +27,19 @@ Keine Cookies ausser dem Sitzungs-Cookie. Kein Tracking, keine Analyse- oder Wer
 
 ## 3. Verschlüsselung und was wir trotzdem sehen
 
-Vereinsinhalte sind Ende-zu-Ende verschlüsselt. Wir sehen: E-Mail-Adressen, Vereinszugehörigkeiten und Rollen, Anmeldezeitpunkte, Vereinsnamen und aktivierte Sportarten, den zeitlichen Ablauf der Trainings und welche Kennnummer welche Leitung übernimmt oder abwesend ist. Plattform-Administratoren sehen eine Liste aller Konten mit E-Mail-Adresse, Vereinen mit Leitungsrolle samt der höchsten Rolle je Verein und Anmeldestatus (gesperrt, aktiv, eingeladen, nie angemeldet), aber ohne Namen; jedes Öffnen dieser Liste wird im Plattform-Audit-Log festgehalten. Die vollständige Liste und das Sicherheitskonzept sind öffentlich: [Link zum Bedrohungsmodell und zur Krypto-Spezifikation]. Jede Version der Web-App veröffentlichen wir mit Prüfsumme: [Link].
+Vereinsinhalte werden Ende-zu-Ende verschlüsselt, sobald die Verschlüsselung eingeführt ist; bis dahin sehen wir diese Daten, und Cloudflare sieht sie bei der Übertragung. Wir sehen: E-Mail-Adressen, Vereinszugehörigkeiten und Rollen, Anmeldezeitpunkte, Vereinsnamen und aktivierte Sportarten, den zeitlichen Ablauf der Trainings und welche Kennnummer welche Leitung übernimmt oder abwesend ist. Plattform-Administratoren sehen eine Liste aller Konten mit E-Mail-Adresse, Vereinen mit Leitungsrolle samt der höchsten Rolle je Verein und Anmeldestatus (gesperrt, aktiv, eingeladen, nie angemeldet), aber ohne Namen; jedes Öffnen dieser Liste wird im Plattform-Audit-Log festgehalten. Die vollständige Liste und das Sicherheitskonzept sind öffentlich: [Link zum Bedrohungsmodell und zur Krypto-Spezifikation]. Jede Version der Web-App veröffentlichen wir mit Prüfsumme: [Link].
 
 ## 4. Unterauftragsbearbeiter
 
 | Dienst | Zweck | Ort |
 |---|---|---|
 | [Hosting] | Server und Datenbank | Schweiz |
+| Cloudflare, Inc. (Tunnel und TLS-Terminierung) | Weiterleitung des gesamten Datenverkehrs zwischen Ihrem Gerät und unseren Servern | USA und weltweit (Datenverkehr; Garantie für die Bekanntgabe ins Ausland offen, siehe unten) |
 | Brevo (Sendinblue SAS) | Versand von System-E-Mails | Frankreich/EU |
 | Apple Inc. (APNs) | Push-Mitteilungen auf iPhones | USA (nur Gerätekennung, kein Inhalt) |
 | Google LLC (Firebase Cloud Messaging) | Push-Mitteilungen auf Android | USA (nur Gerätekennung, kein Inhalt) |
+
+Cloudflare steht im Datenweg: Die Verbindung zur Plattform wird bei Cloudflare entschlüsselt und von dort über einen Tunnel an unseren Server in der Schweiz weitergeleitet. Cloudflare bearbeitet deshalb den gesamten Datenverkehr im Klartext: Webadressen (URLs), IP-Adressen, Kopfzeilen, Sitzungs-Cookie und Sitzungs-Token, die Inhalte der Anfragen und Antworten sowie Ihr Passwort bei der Anmeldung. Inhalte, die noch nicht Ende-zu-Ende verschlüsselt sind, kann Cloudflare lesen. Auch nach der Einführung der Verschlüsselung gilt: Cloudflare liefert die Web-App an Ihren Browser aus. Es könnte sie verändern und so die Inhalte der Web-Nutzenden mitlesen. Bei den Apps für Android und iPhone bleibt die Ende-zu-Ende-Verschlüsselung davon unberührt; Cloudflare sieht dort Vereinsinhalte nur verschlüsselt. Cloudflare bearbeitet die Daten gemäss seinen Vertragsbedingungen und seiner Datenbearbeitungsvereinbarung, bei uns zur Zustellung des Verkehrs und zum Schutz vor Angriffen. Da Cloudflare ein US-Unternehmen ist, kann dabei Datenverkehr in die USA und weltweit gelangen. [Garantie nach Art. 16 DSG festlegen] <!-- Swiss–US Data Privacy Framework oder Standardvertragsklauseln; beides im Repository nicht belegt. --> [Offen, Betreiber: Aufbewahrung bei Cloudflare klären.]
 
 ## 5. Ihre Rechte
 
