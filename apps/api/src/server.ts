@@ -33,6 +33,7 @@ const cfg = {
   appEnv, publicUrl, backupDir,
   version: process.env.APP_VERSION ?? "dev",
   buildDate: process.env.APP_BUILD_DATE ?? "",
+  trustProxy: process.env.TRUST_PROXY ?? "",
   dump: ["pg_dump", "-Fc", "--dbname", process.env.DATABASE_URL ?? ""],
   mailEnabled: process.env.MAIL_ENABLED === "true",
   smtpHost: process.env.SMTP_HOST ?? "",

@@ -16,7 +16,7 @@ Problems found:
 |---|---|---|---|
 | S1 | `getu_app` holds `UPDATE`/`DELETE` on `audit_log` and `attendance_log` (granted by `014` for all tables); only `platform_audit` has them revoked. "Append only" is a convention, not a guarantee. | `014`, `019` | medium |
 | S2 | `ALTER DEFAULT PRIVILEGES … GRANT SELECT, INSERT, UPDATE, DELETE` gives `getu_app` full rights on every future table, global ones included; `feedback_api_key` had to revoke them by hand. | `014` | medium |
-| S3 | `trustProxy: true` unconditionally. Safe only while Caddy is the sole entry; rate limits and lockout audit use `req.ip`. | `app.ts` | low |
+| S3 | `trustProxy: true` unconditionally. Safe only while Caddy is the sole entry; rate limits and lockout audit use `req.ip`. | `app.ts` | low; fixed: `TRUST_PROXY` (ADR 0009 decision 2) |
 | S4 | Rate limits and reset throttles are in-process maps (marked `shortcut:`), reset on restart. | `auth.ts` | low (one instance) |
 | S5 | scrypt with Node defaults (N=16384, r=8, p=1), parameters not stored in the hash string; no upgrade path. | `password.ts` | low; superseded by ADR 0008 |
 | S6 | Full-database `pg_dump` downloadable over HTTP by any platform admin (`GET /backups/:name`), plaintext. | `system.ts`, `backup.ts` | high under the encryption goal |
@@ -31,7 +31,7 @@ Problems found:
 1. **Reuse the server**, with these changes:
    - Keep `db.ts`'s scope design and the two connections unchanged.
    - Revoke `UPDATE, DELETE` on all log tables from `getu_app`; replace the blanket default privileges with explicit grants per table in each migration, checked by a test that lists every grant (S1, S2).
-   - `trustProxy` set to the proxy's network only, from config (S3).
+   - `trustProxy` set to the proxy's network only, from config (S3, fixed: `TRUST_PROXY`, ADR 0009 decision 2).
    - Inject a clock (`now()` parameter or a `Clock` in the request context) everywhere dates are compared; fix the three failing tests by fixing the clock, not by changing expected values (R1).
 2. **Server keeps rules on ids, codes and times**: plan generation, clash checks, slot claim, release and the 48-hour rule, reminder timing, role checks, feature and packet switches. It never needs a name to decide.
 3. **Moves to the web client** (P2): AWK/NDS file building (`buildAwk`, `formatAwk`, `baspoMinutes`, warnings) and pay calculation. The server returns the pseudonymous rows (member ids, group activity ids, dates, durations, functions) and encrypted J+S numbers; the web client decrypts and builds the file. The existing golden CSVs move with the code and must pass in the browser test runner.

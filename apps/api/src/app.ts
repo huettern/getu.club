@@ -27,6 +27,8 @@ import { systemRoutes } from "./system.js";
 /** `dump` is the full pg_dump command (custom format, to stdout); `backupDir` is where dumps are kept. */
 export type Config = {
   appEnv: string; publicUrl: string; version: string; buildDate: string; backupDir: string; dump: string[];
+  /** the one peer address whose X-Forwarded-For is believed (Caddy); empty trusts nobody */
+  trustProxy: string;
   mailEnabled: boolean; smtpHost: string; smtpPort: number; smtpUser: string; smtpPassword: string; mailFrom: string;
 };
 
@@ -48,7 +50,7 @@ export const logReq = (req: any) => ({
 export function buildApp(db: Db, cfg: Config) {
   const app = Fastify({
     logger: cfg.appEnv !== "test" && { serializers: { req: logReq } },
-    trustProxy: true, // the client IP comes from Caddy's X-Forwarded-For (Caddy sets it from the real client address)
+    trustProxy: cfg.trustProxy || false, // the client IP comes from Caddy's X-Forwarded-For, believed only from Caddy's address
     // reject unknown properties instead of silently stripping them; no type coercion of bodies
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
   });

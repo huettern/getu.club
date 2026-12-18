@@ -3,6 +3,8 @@
 #   prod: docker compose --env-file .env.prod --profile tunnel up -d --build
 # COMPOSE_PROJECT_NAME differs per env file, so containers, networks and the
 # database volume (<project>_pgdata) never overlap between environments.
+# The network has a fixed subnet so Caddy and the API can trust exactly cloudflared (.2) and
+# Caddy (.3). Environments on one host need a different NET_PREFIX each (a clash fails with «Pool overlaps»).
 services:
   db:
     image: postgres:17-alpine
@@ -47,6 +49,8 @@ services:
       APNS_TEAM_ID: ${APNS_TEAM_ID:-}
       APNS_TOPIC: ${APNS_TOPIC:-}
       APNS_SANDBOX: ${APNS_SANDBOX:-false}
+      # the one peer whose X-Forwarded-For the API believes: Caddy
+      TRUST_PROXY: ${NET_PREFIX:-172.30.10}.3
     volumes:
       - ${BACKUP_DIR:-./backups}:/backups
       - ./secrets:/run/secrets:ro
@@ -55,8 +59,12 @@ services:
     build: { context: ., dockerfile: apps/web/Dockerfile, args: { APP_ENV: "${APP_ENV}", PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}", APP_VERSION: "${APP_VERSION:-0.0.0}" } }
     restart: unless-stopped
     depends_on: [api]
-    # no ports: Caddy trusts client-IP headers from private ranges, so only cloudflared (same
-    # network) may reach it. Dev publishes a port in compose.dev.yaml.
+    environment:
+      TRUSTED_PROXY: ${NET_PREFIX:-172.30.10}.2/32
+    networks:
+      default: { ipv4_address: "${NET_PREFIX:-172.30.10}.3" }
+    # no ports: Caddy believes Cf-Connecting-Ip only from cloudflared's fixed address, so the
+    # client IP cannot be forged by a peer using its own address. Dev publishes a port in compose.dev.yaml.
 
   cloudflared:
     image: cloudflare/cloudflared:2026.11.2
@@ -64,9 +72,18 @@ services:
     restart: unless-stopped
     depends_on: [proxy]
     command: tunnel --no-autoupdate run
+    networks:
+      default: { ipv4_address: "${NET_PREFIX:-172.30.10}.2" }
     environment:
       # empty token = cloudflared refuses to start (a :? check here would also break dev)
       TUNNEL_TOKEN: ${TUNNEL_TOKEN:-}
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${NET_PREFIX:-172.30.10}.0/24
+          ip_range: ${NET_PREFIX:-172.30.10}.128/25 # the other containers get addresses here, so .2 and .3 stay free
 
 volumes:
   pgdata:

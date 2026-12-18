@@ -149,7 +149,7 @@ describe("migrations 002_trainingsplan and 003_halls_colors", () => {
       for (const t of ["mail_outbox", "feedback"]) expect((await q.query("SELECT to_regclass($1) AS t", [t])).rows[0].t).toBe(t);
 
       // the old username login still works through the unchanged endpoint
-      const app = buildApp(p, { appEnv: "test", publicUrl: "http://localhost:8080", version: "x", buildDate: "", backupDir: "", dump: [], mailEnabled: false, smtpHost: "", smtpPort: 1025, smtpUser: "", smtpPassword: "", mailFrom: "" });
+      const app = buildApp(p, { appEnv: "test", trustProxy: "", publicUrl: "http://localhost:8080", version: "x", buildDate: "", backupDir: "", dump: [], mailEnabled: false, smtpHost: "", smtpPort: 1025, smtpUser: "", smtpPassword: "", mailFrom: "" });
       expect((await app.inject({ method: "POST", url: "/api/v1/auth/session", payload: { login: "anna", password: "ein-passwort-123" } })).statusCode).toBe(200);
       expect((await app.inject({ method: "POST", url: "/api/v1/auth/session", payload: { login: "anna", password: "falsch" } })).statusCode).toBe(401);
       expect((await q.query("SELECT failures FROM login_attempt WHERE login = 'anna'")).rows[0].failures).toBe(1);
@@ -206,7 +206,7 @@ describe("migration 013_rename_ri_to_sr", () => {
       // the app code runs on the migrated data (through 032 too): a rotation with SR validates and the hall resources read back in v1 spelling
       await c.query("DELETE FROM discipline"); // this test's names are placeholders, which 032 would refuse (tested below)
       await migrate(p);
-      const app = buildApp(p, { appEnv: "test", publicUrl: "http://localhost:8080", version: "x", buildDate: "", backupDir: "", dump: [], mailEnabled: false, smtpHost: "", smtpPort: 1025, smtpUser: "", smtpPassword: "", mailFrom: "" });
+      const app = buildApp(p, { appEnv: "test", trustProxy: "", publicUrl: "http://localhost:8080", version: "x", buildDate: "", backupDir: "", dump: [], mailEnabled: false, smtpHost: "", smtpPort: 1025, smtpUser: "", smtpPassword: "", mailFrom: "" });
       await c.query("UPDATE account SET password_hash = $1 WHERE id = $2", [await hashPassword("ein-passwort-123"), person]);
       await c.query("UPDATE person SET roles = '{club_admin}' WHERE id = $1", [person]);
       const login = await app.inject({ method: "POST", url: "/api/v1/auth/session", payload: { login: "anna", password: "ein-passwort-123" } });

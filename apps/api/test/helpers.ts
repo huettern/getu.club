@@ -63,7 +63,7 @@ export async function setup(opts: { seed?: boolean } = {}) {
   await boot.end();
   const db = new pg.Pool({ connectionString: URL_, options: `-c search_path=${schema} -c app.club_id=${clubId}` });
   const appDb = new pg.Pool({ connectionString: appUrl(), options: `-c search_path=${schema}` });
-  const cfg = { appEnv: "test", publicUrl: "http://localhost:8080", version: "abc1234", buildDate: "2026-11-12", backupDir: await mkdtemp(`${tmpdir()}/getu-backups-`), dump: dumpCommand(schema), mailEnabled: false, smtpHost: "", smtpPort: 1025, smtpUser: "", smtpPassword: "", mailFrom: "GeTu <noreply@getu.test>" };
+  const cfg = { appEnv: "test", trustProxy: "127.0.0.1", publicUrl: "http://localhost:8080", version: "abc1234", buildDate: "2026-11-12", backupDir: await mkdtemp(`${tmpdir()}/getu-backups-`), dump: dumpCommand(schema), mailEnabled: false, smtpHost: "", smtpPort: 1025, smtpUser: "", smtpPassword: "", mailFrom: "GeTu <noreply@getu.test>" };
   const app = buildApp(appDb, cfg);
   await app.ready();
   return {

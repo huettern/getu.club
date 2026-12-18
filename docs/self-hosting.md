@@ -1,6 +1,6 @@
 # Running your own instance
 
-Production runs as one Compose project: `db` (PostgreSQL 17), `api`, `proxy` (Caddy, serves the web app and forwards `/api`) and `cloudflared` (the tunnel). Nothing publishes a port to the LAN: Caddy trusts client-IP headers from private ranges, so only `cloudflared` (same Docker network) may reach it. The database is only reachable inside that network.
+Production runs as one Compose project: `db` (PostgreSQL 17), `api`, `proxy` (Caddy, serves the web app and forwards `/api`) and `cloudflared` (the tunnel). Nothing publishes a port to the LAN: Caddy believes the client address only from `cloudflared`'s fixed address, the API only from Caddy's (`NET_PREFIX`, default `172.30.10`: `.2` and `.3`; each environment on one host needs its own prefix). The database is only reachable inside that network.
 
 Commands below use `docker compose --env-file .env.prod`; the file sets `COMPOSE_PROJECT_NAME=getu-prod`, so the containers and the volume `getu-prod_pgdata` never mix with dev.
 
