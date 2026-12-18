@@ -57,6 +57,15 @@ describe("row-level security as getu_app", () => {
     });
   });
 
+  it("deleting a person as getu_app still nulls audit_log.person_id, though the log is append-only", async () => {
+    await withClub(s.appDb, s.clubId, async (c) => {
+      const p = (await c.query("INSERT INTO person (name, roles, section) VALUES ('Weg Person', '{coach}', 'Tu') RETURNING id")).rows[0].id;
+      await c.query("INSERT INTO audit_log (person_id, actor, area, action, text) VALUES ($1, 'x', 'system', 'person.gone', 'ok')", [p]);
+      await c.query("DELETE FROM person WHERE id = $1", [p]);
+      expect((await c.query("SELECT person_id FROM audit_log WHERE action = 'person.gone'")).rows).toEqual([{ person_id: null }]);
+    });
+  });
+
   it("refuses a training of another packet", async () => {
     await expect(s.db.query("INSERT INTO training (club_id, name, pos, packet) VALUES ($1, 'T', 0, 'other')", [s.clubId])).rejects.toMatchObject({ constraint: "training_packet_v1" });
   });
