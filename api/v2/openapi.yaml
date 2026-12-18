@@ -6107,6 +6107,7 @@ components:
           - mail
           - elements
           - settings
+          - pay
     AuditPerson:
       name: personId
       in: query

@@ -1830,7 +1830,7 @@ components:
     AuditArea:
       name: area
       in: query
-      schema: { type: string, x-extensible-enum: [plan, calendar, people, system, auth, mail, elements, settings] }
+      schema: { type: string, x-extensible-enum: [plan, calendar, people, system, auth, mail, elements, settings, pay] }
     AuditPerson:
       name: personId
       in: query

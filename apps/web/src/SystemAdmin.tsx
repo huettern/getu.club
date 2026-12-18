@@ -9,7 +9,7 @@ import { MAIL_CHIP, MAIL_CHIP_CLASS, mailRows } from './mail'
 
 export const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
 export const ENV = { prod: 'Produktion', test: 'Test', dev: 'Entwicklung' }
-const AREAS: [AuditArea, string][] = [['plan', 'Trainingsplan'], ['calendar', 'Kalender'], ['people', 'Personen und Logins'], ['system', 'System'], ['auth', 'Anmeldungen'], ['mail', 'E-Mail']]
+const AREAS: [AuditArea, string][] = [['plan', 'Trainingsplan'], ['calendar', 'Kalender'], ['people', 'Personen und Logins'], ['system', 'System'], ['auth', 'Anmeldungen'], ['mail', 'E-Mail'], ['pay', 'Entschädigung']]
 export const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(b / 1024))} KB` : `${(b / 1024 / 1024).toFixed(1)} MB`)
 export const trigger = (b: Backup) => (b.trigger === 'auto' ? 'Automatisch' : b.trigger === 'before_generate' ? 'Vor «Plan generieren»' : `Von Hand${b.person ? `: ${b.person}` : ''}`)
 

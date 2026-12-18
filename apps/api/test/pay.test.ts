@@ -86,6 +86,7 @@ describe("pay routes", () => {
     expect((await s.db.query("SELECT area, action, text FROM audit_log WHERE area = 'pay'")).rows).toEqual([
       { area: "pay", action: "pay.rates", text: "Ansätze geändert: Leiter/in 30.00, Hilfsleiter/in 20.00, Fahrt 15.50 (vorher 0.00, 0.00, 0.00)" },
     ]);
+    expect((await lea("GET", "/audit?area=pay")).json().items.map((e: any) => e.area)).toEqual(["pay"]);
     await lea("PUT", "/pay/rates", RATES);
   });
 
