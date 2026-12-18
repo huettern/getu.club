@@ -106,7 +106,7 @@ function Layout() {
       </nav>
       {feedback.dialog}
       <main>
-        {me.data.club && <p className="clubbar">{me.data.club.hasLogo && <img src={logoUrl()} alt="" />}{me.data.club.name}</p>}
+        {me.data.club && <p className="clubbar" title={me.data.club.name}>{me.data.club.hasLogo && <img src={logoUrl()} alt="" />}{me.data.club.name}</p>}
         {!me.data.emailVerified && <EmailBanner me={me.data} />}
         <Outlet context={me.data} />
       </main>

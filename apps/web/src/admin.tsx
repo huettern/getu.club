@@ -8,7 +8,7 @@ import { addDays, formatDate, formatDay, mondayOf, seasonEnd, today, weekdayShor
 import { abbr, DNAME, hallSummary, nextInRotation, previewOccurrences, RESOURCE_CODES } from './planTable'
 import { buildPreview, STATUS, subCells } from './previewTable'
 import { trainingSummary } from './rules'
-import { selectedTraining, tabTarget } from './trainingTabs'
+import { neighbourId, selectedTraining, tabTarget } from './trainingTabs'
 import { opts, Select } from './Select'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
@@ -175,9 +175,9 @@ function RotationCell({ g, times, plans }: { g: Group; times: Training['times'];
           <div className="row perrow">
             <strong>Geräte pro Training</strong>
             <div className="stepper" role="group" aria-label="Geräte pro Training">
-              <button aria-label="Weniger Geräte" disabled={per <= 1} onClick={() => setN(per - 1)}>{'\u2212'}</button>
+              <button aria-label="Weniger Geräte" aria-disabled={per <= 1} onClick={() => per > 1 && setN(per - 1)}>{'\u2212'}</button>
               <output aria-live="polite">{per}</output>
-              <button aria-label="Mehr Geräte" disabled={per >= rot.length} onClick={() => setN(per + 1)}>+</button>
+              <button aria-label="Mehr Geräte" aria-disabled={per >= rot.length} onClick={() => per < rot.length && setN(per + 1)}>+</button>
             </div>
           </div>
           <div className="gprev rprev">
@@ -275,12 +275,13 @@ function ColorSheet({ g, siblings, anchor, run, onClose }: { g: Group; siblings:
 
 /** Number of coaches a group needs: − n + with min 0, every tap saves. */
 function Stepper({ g, run }: { g: Group; run: Run }) {
-  const [busy, setBusy] = useState(false) // each tap sends the shown value ±1, so wait until the new value is shown (aria-disabled keeps the focus)
-  useEffect(() => setBusy(false), [g.coachesNeeded])
+  const [want, setWant] = useState<number | null>(null) // each tap sends the shown value ±1, so wait until the target is shown or the request failed (aria-disabled keeps the focus)
+  const busy = want !== null
+  useEffect(() => { if (want === g.coachesNeeded) setWant(null) }, [want, g.coachesNeeded])
   const set = (n: number) => {
     if (busy || n < 0) return
-    setBusy(true)
-    run(async () => { try { await api.patchGroup(g.id, { coachesNeeded: n }) } catch (e) { setBusy(false); throw e } })
+    setWant(n)
+    run(async () => { try { await api.patchGroup(g.id, { coachesNeeded: n }) } catch (e) { setWant(null); throw e } })
   }
   return (
     <div className="stepper" role="group" aria-label={`Leitung benötigt, ${g.name}`}>
@@ -292,7 +293,7 @@ function Stepper({ g, run }: { g: Group; run: Run }) {
 }
 
 /** Row actions; the menu is fixed so the table's scroll box cannot clip it. */
-function RowMenu({ g, run }: { g: Group; run: Run }) {
+function RowMenu({ g, run, onArchive }: { g: Group; run: Run; onArchive: (req: () => Promise<unknown>) => Promise<unknown> }) {
   const [at, setAt] = useState<{ top: number; right: number } | null>(null)
   const btn = useRef<HTMLButtonElement>(null)
   const close = () => (setAt(null), btn.current?.focus())
@@ -305,12 +306,12 @@ function RowMenu({ g, run }: { g: Group; run: Run }) {
   }, [at])
   return (
     <>
-      <button ref={btn} className="more-btn" aria-haspopup="menu" aria-expanded={!!at} aria-label={`Weitere Aktionen für ${g.name}`} onClick={() => { const r = btn.current!.getBoundingClientRect(); setAt(at ? null : { top: r.bottom, right: window.innerWidth - r.right }) }}>{'\u22ef'}</button>
+      <button ref={btn} id={`gmenu-${g.id}`} className="more-btn" aria-haspopup="menu" aria-expanded={!!at} aria-label={`Weitere Aktionen für ${g.name}`} onClick={() => { const r = btn.current!.getBoundingClientRect(); setAt(at ? null : { top: r.bottom, right: window.innerWidth - r.right }) }}>{'\u22ef'}</button>
       {at && (
         <>
           <div className="dim clear" onClick={() => setAt(null)} aria-hidden="true" />
           <div role="menu" className="rowmenu" style={at} onBlur={(e) => e.currentTarget.contains(e.relatedTarget) || setAt(null)} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), close())}>
-            <button role="menuitem" autoFocus className="link" onClick={() => confirm(`${g.name} archivieren? Die Gruppe wird nicht gelöscht, aber beim Generieren nicht mehr berücksichtigt.`) ? (setAt(null), run(() => api.patchGroup(g.id, { archived: true }), `${g.name} archiviert.`)) : close()}>Archivieren</button>
+            <button role="menuitem" autoFocus className="link" onClick={() => confirm(`${g.name} archivieren? Die Gruppe wird nicht gelöscht, aber beim Generieren nicht mehr berücksichtigt.`) ? (setAt(null), run(() => onArchive(() => api.patchGroup(g.id, { archived: true })), `${g.name} archiviert.`)) : close()}>Archivieren</button>
           </div>
         </>
       )}
@@ -324,6 +325,15 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
   const hallOptions = (cur: string): [string, string][] => halls.filter((h) => !h.archived || h.id === cur).map((h) => [h.id, h.name])
   const addTime = () => run(() => api.createTime(t.id, { weekday: 1, startTime: '18:00', endTime: '20:00', facilityId: halls.find((h) => !h.archived)?.id ?? '' }))
   const [editing, setEditing] = useState<string | null>(null)
+  // The archived row unmounts and takes focus with it: once it is gone, focus the next row's menu button, else the previous one, else the heading.
+  const lost = useRef<{ gone: string; to: string | null } | null>(null)
+  const head = useRef<HTMLHeadingElement>(null)
+  useEffect(() => {
+    const l = lost.current
+    if (!l || groups.some((y) => y.id === l.gone)) return
+    lost.current = null
+    if (document.activeElement === document.body) (l.to ? document.getElementById(`gmenu-${l.to}`) : head.current)?.focus()
+  }, [groups])
   const [colorOf, setColorOf] = useState<{ id: string; anchor: HTMLElement } | null>(null)
   const cg = groups.find((y) => y.id === colorOf?.id)
   const x = times.find((y) => y.id === editing)
@@ -358,7 +368,7 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
     </div>
     <section className="card gcard">
       <div className="ghead">
-        <div><h2>Gruppen</h2><p className="muted">Felder speichern beim Verlassen. Die Rotation läuft ab dem letzten gehaltenen Training weiter.</p></div>
+        <div><h2 ref={head} tabIndex={-1}>Gruppen</h2><p className="muted">Felder speichern beim Verlassen. Die Rotation läuft ab dem letzten gehaltenen Training weiter.</p></div>
         <button className="btn" onClick={() => run(() => api.createGroup(t.id, { name: `Gruppe ${groups.length + 1}`, level: '', coachesNeeded: 1 }))}>+ Gruppe</button>
       </div>
       <div className="gscroll">
@@ -379,7 +389,10 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
                 <td><Stepper g={g} run={run} /></td>
                 <td><RotationCell g={g} times={times} plans={plans} /></td>
                 {times.map((x) => <td key={x.id}><CoachCell g={g} timeId={x.id} people={people} /></td>)}
-                <td><RowMenu g={g} run={run} /></td>
+                <td><RowMenu g={g} run={run} onArchive={async (req) => {
+                  lost.current = { gone: g.id, to: neighbourId(groups.map((y) => y.id), g.id) ?? null }
+                  try { await req() } catch (e) { lost.current = null; throw e }
+                }} /></td>
               </tr>
             ))}
           </tbody>
@@ -412,6 +425,12 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Fa
     document.getElementById(`ttab-${live[to].id}`)?.focus()
   }
   const t = live.find((x) => x.id === sel)
+  // Archiving drops the open editor and its focus: land on the selected tab instead of <body>.
+  const liveBefore = useRef(live.length)
+  useEffect(() => {
+    if (live.length < liveBefore.current && document.activeElement === document.body) document.getElementById(`ttab-${sel}`)?.focus()
+    liveBefore.current = live.length
+  }, [live.length, sel])
   return (
     <section>
       <div className="row"><h2>Trainings</h2><button className="btn" onClick={() => run(async () => pick((await api.createTraining({ name: 'Neues Training' })).id))}>+ Training</button></div>

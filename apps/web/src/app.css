@@ -165,7 +165,7 @@ label.btn { position: relative; } /* anchors a visually hidden file input; unanc
 .gtable td .auto .saved { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); font-size: 0; pointer-events: none; } /* the text stays for screen readers, a small check shows */
 .gtable td .auto .saved::after { content: '\2713'; font-size: 13px; line-height: 16px; color: var(--present); background: var(--surface-raised); }
 .gtable .sheet { font-size: 16px; line-height: 24px; }
-.gtable .auto input { font: inherit; color: var(--ink); min-height: 44px; width: 100%; box-sizing: border-box; padding: 0 10px; background: transparent; border: 1px solid transparent; border-radius: var(--radius-md); }
+.gtable .auto input { font: inherit; color: var(--ink); min-height: 44px; width: 100%; box-sizing: border-box; padding: 0 28px 0 10px; text-overflow: ellipsis; background: transparent; border: 1px solid transparent; border-radius: var(--radius-md); }
 .gtable td:nth-child(2) .auto input { font-weight: 600; } /* after the base rule's `font: inherit` by specificity */
 .gtable .auto input:hover { border-color: var(--line); background: var(--surface-raised); }
 .gtable .auto input:focus { outline: none; border-color: var(--petrol); background: var(--surface-raised); box-shadow: 0 0 0 3px var(--petrol-soft); }
@@ -523,6 +523,7 @@ th.thead .sq { margin-right: var(--space-1); }
 .scols { display: flex; flex-wrap: wrap; gap: var(--space-6); align-items: flex-start; }
 .smain { flex: 999 1 420px; min-width: 0; }
 .slinks { flex: 1 1 280px; min-width: 0; }
+.slinks h2:first-child { margin-top: 0; } /* top edge level with the first card beside it */
 .start h2 { margin-top: var(--space-4); }
 .snext { display: flex; flex-direction: column; gap: var(--space-2); border: 1.5px solid var(--ink); padding: var(--space-6); }
 .snext > * { margin: 0; }
@@ -798,8 +799,8 @@ th.thead .sq { margin-right: var(--space-1); }
 .club-card .chev { font-size: 28px; color: var(--petrol); }
 .clubsel .foot { text-align: center; padding: var(--space-4); font-size: 14px; }
 @media (max-width: 879px) { .club-card img, .club-card .tile { width: 56px; height: 56px; font-size: 22px; } }
-.clubbar { display: flex; align-items: center; min-height: 40px; }
-.clubbar img { height: 32px; width: auto; max-width: 200px; object-fit: contain; }
+.clubbar { min-height: 40px; line-height: 40px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.clubbar img { height: 32px; width: auto; max-width: 200px; object-fit: contain; vertical-align: middle; margin-right: var(--space-2); }
 .logo-preview { max-height: 96px; max-width: 100%; align-self: flex-start; object-fit: contain; }
 label.btn:focus-within { outline: 3px solid var(--petrol); outline-offset: 2px; }
 
@@ -888,7 +889,7 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
 .auth-err { min-height: 20px; font-size: 14px; line-height: 20px; margin: 0; }
 .auth-form .field { display: flex; flex-direction: column; gap: var(--space-1); font-weight: 500; }
 .auth-form [aria-invalid='true'] { border-color: var(--absent); }
-@media (max-width: 767px) { .rail-link .lbl { font-size: 11px; letter-spacing: 0; max-width: 100%; overflow: hidden; text-overflow: clip; } .clubbar { gap: var(--space-2); } .clubbar img { max-width: 120px; } }
+@media (max-width: 767px) { .rail-link .lbl { font-size: 11px; letter-spacing: 0; max-width: 100%; overflow: hidden; text-overflow: clip; } .clubbar img { max-width: 120px; } }
 @media (min-width: 768px) {
   .clubbar { display: none; }
   .rail:not(.plat) { width: 96px; }

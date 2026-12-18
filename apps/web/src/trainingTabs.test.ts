@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Training } from './api'
-import { selectedTraining, tabTarget } from './trainingTabs'
+import { neighbourId, selectedTraining, tabTarget } from './trainingTabs'
 
 const t = (id: string, archived = false) => ({ id, archived }) as Training
 const list = [t('a', true), t('b'), t('c')]
@@ -20,5 +20,14 @@ describe('tabTarget', () => {
     expect(tabTarget('Home', 2, 3)).toBe(0)
     expect(tabTarget('End', 0, 3)).toBe(2)
     expect(tabTarget('x', 0, 3)).toBeNull()
+  })
+})
+
+describe('neighbourId', () => {
+  it('prefers the next, then the previous, else none', () => {
+    expect(neighbourId(['a', 'b', 'c'], 'b')).toBe('c')
+    expect(neighbourId(['a', 'b', 'c'], 'c')).toBe('b')
+    expect(neighbourId(['a'], 'a')).toBeUndefined()
+    expect(neighbourId(['a', 'b'], 'x')).toBeUndefined()
   })
 })

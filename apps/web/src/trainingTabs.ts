@@ -12,3 +12,9 @@ export function tabTarget(key: string, i: number, n: number) {
   if (key === 'ArrowLeft') return (i - 1 + n) % n
   return key === 'Home' ? 0 : key === 'End' ? n - 1 : null
 }
+
+/** The id to focus when `id` leaves the list: the one after it, else the one before; undefined if there is none or `id` is not listed. */
+export const neighbourId = (ids: string[], id: string) => {
+  const i = ids.indexOf(id)
+  return i < 0 ? undefined : (ids[i + 1] ?? ids[i - 1])
+}
