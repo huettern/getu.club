@@ -94,6 +94,17 @@ class AnwesendTest : ScreenTest() {
         waitFor("Die Anwesenheit konnte nicht geladen werden.")
     }
 
+    @Test fun failedDayLoadDropsTheOldDayAndSendsNothing() {
+        tab("Anwesenheit")
+        waitFor("Jasmin Probe")
+        server.problem("GET", "/attendance", 500, "internal")
+        compose.onNode(hasContentDescription("Vorheriger Tag")).performClick()
+        waitFor("Die Anwesenheit konnte nicht geladen werden.")
+        compose.onAllNodesWithText("Jasmin Probe").assertCountEquals(0)
+        compose.onAllNodesWithText("Speichern").assertCountEquals(0)
+        assertTrue(server.sent("PUT", "/attendance/${LocalDate.now().minusDays(1)}").isEmpty())
+    }
+
     @Test fun thePlanAloneOffersNoSave() {
         tab("Anwesenheit")
         waitFor("Leitung offen")

@@ -154,7 +154,8 @@ class AnwesendViewModel : ViewModel() {
                 val coaches = try { api.call { api.people.listPeople() }.filter { p -> p.roles.any { it in COACH_ROLES } } } catch (e: ApiError) { state.value.coaches }
                 state.update { fresh(a, State(coaches = coaches)) }
             } catch (e: ApiError) {
-                state.update { it.copy(loading = false, loadError = true) }
+                // The old day must not stay under the new date: a save would write to the old one.
+                state.update { it.copy(loading = false, loadError = true, loaded = null) }
             }
         }
     }
