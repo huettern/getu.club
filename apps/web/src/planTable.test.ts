@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest'
+import { describe, expect, it, test } from 'vitest'
 import type { Day, Session } from './api'
-import { apparatusName, buildRotated, buildTable, canTake, filterDays, myUpcoming, nextTraining, nextTrainingDay, tableRange } from './planTable'
+import { apparatusName, buildRotated, buildTable, canTake, filterDays, hallSummary, myUpcoming, nextInRotation, nextTraining, previewOccurrences, nextTrainingDay, tableRange } from './planTable'
 
 const g = (id: string, resources: ('BO' | 'SR')[], slotPerson?: string, status: 'planned' | 'cancelled' = 'planned') =>
   ({ id: 'gs' + id, group: { id, name: 'Tu ' + id, level: 'L' }, resources, status, slots: [{ id: 's' + id, groupSessionId: 'gs' + id, person: slotPerson ? { id: slotPerson, name: slotPerson } : null, origin: null }] })
@@ -107,4 +107,46 @@ test('tableRange spans this and next week', () => {
 test('apparatusName knows the six codes in any case and nothing else', () => {
   expect(['BA', 'RE', 'bo', 'SR', 'SP', 'SSB'].map(apparatusName)).toEqual(['Barren', 'Reck', 'Boden', 'Schaukelringe', 'Sprung', 'Schulstufenbarren'])
   expect(apparatusName('K1-P')).toBeUndefined()
+})
+
+test('nextInRotation: first n, clamped', () => {
+  expect(nextInRotation(['bo', 'sr', 'sp', 'ba'], 3)).toEqual(['bo', 'sr', 'sp'])
+  expect(nextInRotation(['bo', 'sr'], 5)).toEqual(['bo', 'sr'])
+  expect(nextInRotation(['bo', 'sr'], 0)).toEqual([])
+  expect(nextInRotation([], 3)).toEqual([])
+})
+
+test('nextInRotation: k-th training wraps around', () => {
+  expect(nextInRotation(['a', 'b', 'c', 'd', 'e'], 3, 1)).toEqual(['d', 'e', 'a'])
+  expect(nextInRotation(['a', 'b'], 5, 1)).toEqual(['a', 'b'])
+})
+
+describe('previewOccurrences', () => {
+  const rot = ['bo', 'sr', 'sp', 'ba', 're']
+  // 2026-01-11 is a Sunday
+  it('lists two times a week in date order and wraps the rotation', () => {
+    const r = previewOccurrences([{ weekday: 5, startTime: '18:00' }, { weekday: 1, startTime: '18:00' }], rot, 3, '2026-01-11')
+    expect(r.map((x) => x.date)).toEqual(['2026-01-12', '2026-01-16', '2026-01-19', '2026-01-23'])
+    expect(r.map((x) => x.codes.join(''))).toEqual(['bosrsp', 'bare' + 'bo', 'srspba', 'rebosr'])
+  })
+  it('includes today and orders same-day times by start', () => {
+    const r = previewOccurrences([{ weekday: 1, startTime: '19:00' }, { weekday: 1, startTime: '17:00' }], rot, 1, '2026-01-12', 2)
+    expect(r.map((x) => x.startTime)).toEqual(['17:00', '19:00'])
+  })
+  it('clamps perSession to the rotation length and handles no rotation or no times', () => {
+    expect(previewOccurrences([{ weekday: 1, startTime: '18:00' }], ['bo', 'sr'], 5, '2026-01-12', 1)[0].codes).toEqual(['bo', 'sr'])
+    expect(previewOccurrences([{ weekday: 1, startTime: '18:00' }], [], 3, '2026-01-12', 1)[0].codes).toEqual([])
+    expect(previewOccurrences([], rot, 3, '2026-01-12')).toEqual([])
+  })
+})
+
+describe('hallSummary', () => {
+  const codes = ['ba', 're', 'bo', 'ssb']
+  const name = (c: string) => ({ ba: 'Barren', re: 'Reck', bo: 'Boden', ssb: 'Schulstufenbarren' })[c]!
+  it('groups equal counts and lists the missing ones', () =>
+    expect(hallSummary({ ba: 1, re: 1, bo: 1, ssb: 0 }, codes, name)).toEqual({ text: 'Je 1× Barren, Reck, Boden · kein SSB', none: ['ssb'] }))
+  it('keeps mixed counts apart, most first', () =>
+    expect(hallSummary({ ba: 1, re: 2, bo: 2, ssb: 0 }, codes, name).text).toBe('2× Reck, Boden · 1× Barren · kein SSB'))
+  it('says so when there is no apparatus', () =>
+    expect(hallSummary({ ba: 0, re: 0, bo: 0, ssb: 0 }, codes, name).text).toBe('Keine Geräte'))
 })

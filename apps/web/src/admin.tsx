@@ -1,23 +1,25 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query'
-import { APPARATUS_ICON, ApparatusLegend, Icon } from './icons'
 import { Affected, api, Feature, ApiError, CalendarBody, CalendarEntry, CalendarKind, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Training } from './api'
 import { defaultNoTraining, filterEntries, KINDS, Period, scopeBody, scopeValue } from './calendar'
 import { errText, Live, Run, useAct } from './act'
 import { addDays, formatDate, formatDay, mondayOf, seasonEnd, today, weekdayShort } from './dates'
-import { abbr, DNAME, RESOURCE_CODES } from './planTable'
+import { abbr, DNAME, hallSummary, nextInRotation, previewOccurrences, RESOURCE_CODES } from './planTable'
 import { buildPreview, STATUS, subCells } from './previewTable'
 import { trainingSummary } from './rules'
+import { selectedTraining, tabTarget } from './trainingTabs'
 import { opts, Select } from './Select'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
 import { Gdot } from './Gdot'
-import { GROUP_KEYS } from './groupColor'
+import { contrastRatio, GROUP_KEYS, groupColor } from './groupColor'
 import { hasFeature } from './club'
 import { generateLabel } from './gymnasts'
 
 const CODES = RESOURCE_CODES
+/** An apparatus abbreviation with its full name as tooltip. */
+const Abbr = ({ c }: { c: string }) => <abbr title={DNAME.get(c as ResourceCode) ?? c}>{abbr(c as ResourceCode)}</abbr>
 const dayOptions: [string, string][] = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'].map((n, i) => [String(i + 1), n])
 
 // ---- shell: title, tabs by role ----
@@ -132,39 +134,57 @@ const Table = ({ children, wide, cards }: { children: ReactNode; wide?: boolean;
 
 // ---- trainings ----
 
-function RotationCell({ g, plans }: { g: Group; plans: UseQueryResult<GroupPlan[]> }) {
+function RotationCell({ g, times, plans }: { g: Group; times: Training['times']; plans: UseQueryResult<GroupPlan[]> }) {
   const { err, go } = useGuard()
   const [open, setOpen] = useState(false)
   const p = plans.data?.find((x) => x.groupId === g.id) ?? { rotation: [] as string[], perSession: 0 }
   const [rot, setRot] = useState(p.rotation)
-  const [n, setN] = useState(String(p.perSession))
+  const [n, setN] = useState(p.perSession)
   const move = (i: number, d: number) => setRot((r) => { const c = [...r]; [c[i], c[i + d]] = [c[i + d], c[i]]; return c })
+  const nextN = nextInRotation(p.rotation, p.perSession).length
+  const per = rot.length ? Math.min(Math.max(n, 1), rot.length) : 0 // 1…length; 0 only for an empty rotation
+  const name = (c: string) => DNAME.get(c as ResourceCode) ?? c
   const save = async () => {
-    if (await go(() => api.setGroupPlan(g.id, { rotation: rot, perSession: Math.min(Number(n) || 0, rot.length) }))) setOpen(false)
+    if (await go(() => api.setGroupPlan(g.id, { rotation: rot, perSession: per }))) setOpen(false)
   }
   if (plans.isError) return <span role="alert" className="error">Rotation konnte nicht geladen werden.</span>
   if (!plans.data) return <span className="muted">…</span>
   return (
     <div>
-      <span className="disc">{p.rotation.map(abbr).join(' ') || '–'}</span>
-      <small className="muted block">{p.perSession} pro Training · <button className="link" aria-expanded={open} onClick={() => (setRot(p.rotation), setN(String(p.perSession)), setOpen(!open))}>Ändern</button></small>
+      <button className="rotbtn" aria-haspopup="dialog" aria-label={`Geräte-Rotation von ${g.name}: ${p.rotation.map((c) => DNAME.get(c as ResourceCode) ?? c).join(', ') || 'leer'}, ${p.perSession} pro Training, ändern`} onClick={() => (setRot(p.rotation), setN(p.perSession), setOpen(true))}>
+        <span className="strip" aria-hidden="true">
+          {p.rotation.length ? p.rotation.map((c, i) => <span key={c} title={DNAME.get(c as ResourceCode) ?? c} className={i < nextN ? 'on' : ''}>{abbr(c as ResourceCode)}</span>) : '–'}
+        </span>
+        <small className="muted" aria-hidden="true">{p.perSession} pro Training{p.perSession > 0 && ` · zuerst: ${nextInRotation(p.rotation, p.perSession).map((c) => abbr(c as ResourceCode)).join(' ')}`}</small>
+      </button>
       {open && (
-        <Sheet modal label={`Geräte-Rotation, ${g.name}`} head={<h2>Geräte-Rotation, {g.name}</h2>} onClose={() => setOpen(false)}>
+        <Sheet modal label={`Geräte-Rotation, ${g.name}`} head={<><h2>Geräte-Rotation, {g.name}</h2><p className="muted">Reihenfolge, in der die Gruppe die Geräte durchläuft.</p></>} onClose={() => setOpen(false)}>
           <ol className="rot">
             {rot.map((c, i) => (
-              <li key={c}>
-                <span className="disc">{abbr(c)}</span>
-                <button className="link" aria-label={`${abbr(c)} nach vorn`} disabled={i === 0} onClick={() => move(i, -1)}>↑</button>
-                <button className="link" aria-label={`${abbr(c)} nach hinten`} disabled={i === rot.length - 1} onClick={() => move(i, 1)}>↓</button>
-                <button className="link" aria-label={`${abbr(c)} entfernen`} onClick={() => setRot(rot.filter((x) => x !== c))}>×</button>
+              <li key={c} className={i < per ? 'next' : ''}>
+                <span className="idx">{i + 1}</span>
+                <span className="code" title={name(c)}>{abbr(c as ResourceCode)}</span>
+                <span className="rname">{name(c)}{i < per && <small className="muted"> · zuerst</small>}</span>
+                <button className="ib" aria-label={`${name(c)} nach oben`} disabled={i === 0} onClick={() => move(i, -1)}>{'\u2191'}</button>
+                <button className="ib" aria-label={`${name(c)} nach unten`} disabled={i === rot.length - 1} onClick={() => move(i, 1)}>{'\u2193'}</button>
+                <button className="ib rm" aria-label={`${name(c)} entfernen`} onClick={() => setRot(rot.filter((x) => x !== c))}>{'\u2715'}</button>
               </li>
             ))}
           </ol>
-          <div className="seg">
-            {CODES.filter((c) => !rot.includes(c)).map((c) => <button key={c} className="btn" aria-label={`${abbr(c)} hinzufügen`} onClick={() => setRot([...rot, c])}>+ {abbr(c)}</button>)}
+          {CODES.filter((c) => !rot.includes(c)).map((c) => <button key={c} className="addrot" onClick={() => setRot([...rot, c])}>+ {name(c)} ({abbr(c)}) hinzufügen</button>)}
+          <div className="row perrow">
+            <strong>Geräte pro Training</strong>
+            <div className="stepper" role="group" aria-label="Geräte pro Training">
+              <button aria-label="Weniger Geräte" disabled={per <= 1} onClick={() => setN(per - 1)}>{'\u2212'}</button>
+              <output aria-live="polite">{per}</output>
+              <button aria-label="Mehr Geräte" disabled={per >= rot.length} onClick={() => setN(per + 1)}>+</button>
+            </div>
           </div>
-          <label>Pro Training<input type="number" min={0} max={rot.length} value={n} onChange={(e) => setN(e.target.value)} /></label>
-          <button className="btn primary" onClick={save}>Übernehmen</button>
+          <div className="gprev rprev">
+            <strong>Vorschau ab Beginn der Rotation</strong>
+            {previewOccurrences(times, rot, per, today()).map((o, k) => <div key={k}><span className="muted">{formatDay(o.date)} {o.startTime}</span><span className="disc">{o.codes.map((c) => <Abbr key={c} c={c} />).reduce<ReactNode[]>((r, x) => (r.length ? [...r, ' ', x] : [x]), [])}</span></div>)}
+          </div>
+          <div className="row"><button className="btn" onClick={() => setOpen(false)}>Abbrechen</button><button className="btn primary" onClick={save}>Rotation speichern</button></div>
           <Err err={err} />
         </Sheet>
       )}
@@ -183,8 +203,10 @@ function CoachCell({ g, timeId, people }: { g: Group; timeId: string; people: { 
     ]))
   return (
     <div>
-      <span>{own.map((r) => r.person.name).join(', ') || '–'}</span>
-      <small className="muted block"><button className="link" aria-expanded={open} onClick={() => setOpen(!open)}>Ändern</button></small>
+      <button className="coachbtn" aria-haspopup="dialog" aria-label={`Stammleitung von ${g.name}: ${own.map((r) => r.person.name).join(', ') || 'keine'}, ändern`} onClick={() => setOpen(true)}>
+        {own.length > 0 && <span className="ava" aria-hidden="true">{own[0].person.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>}
+        <span className="cn">{own.map((r) => r.person.name).join(', ') || '–'}</span><span className="muted" aria-hidden="true">{'\u25be'}</span>
+      </button>
       {open && (
         <Sheet modal label={`Stammleitung, ${g.name}`} head={<h2>Stammleitung, {g.name}</h2>} onClose={() => setOpen(false)}>
           {people.map((p) => (
@@ -197,29 +219,102 @@ function CoachCell({ g, timeId, people }: { g: Group; timeId: string; people: { 
   )
 }
 
-/** The colour of a group (ADR 0017): none, four named colours or a free one; the name next to the dot carries the meaning. */
-function ColorPicker({ g, run }: { g: Group; run: Run }) {
-  const free = g.color?.startsWith('#') ? g.color : null
-  const [hex, setHex] = useState(free ?? '#808080')
-  const atFocus = useRef(hex)
-  const set = (color: string | null) => run(() => api.patchGroup(g.id, { color }))
-  const opt = (value: string | null, label: string, dot: string | null, extra?: ReactNode) => (
-    <label key={label}>
-      <input type="radio" name={`color-${g.id}`} checked={(g.color ?? null) === value} onChange={() => set(value)} />
-      <Gdot color={dot} big />{label}{extra}
-    </label>
-  )
+const HEX = /^#[0-9a-f]{6}$/
+const CUSTOM_ID = 'custom'
+
+/** The swatch in the table; the picker itself renders outside the table (a sticky cell would trap its stacking). */
+function Swatch({ g, open, onOpen }: { g: Group; open: boolean; onOpen: (el: HTMLElement) => void }) {
+  const dot = groupColor(g.color)
+  const name = g.color?.startsWith('#') ? 'Eigene' : GROUP_KEYS.find(([k]) => k === g.color)?.[1] ?? 'keine'
   return (
-    <details className="edit">
-      <summary>Farbe</summary>
-      <fieldset className="gcolor">
-        <legend className="sr">Farbe von {g.name}</legend>
-        {opt(null, 'Keine', null)}
-        {GROUP_KEYS.map(([k, label]) => opt(k, label, k))}
-        {opt(free ?? hex, 'Eigene Farbe', free ?? hex, <input type="color" aria-label="Eigene Farbe wählen" value={hex} onFocus={() => (atFocus.current = hex)} onChange={(e) => setHex(e.target.value)} onBlur={() => hex !== atFocus.current && hex !== g.color && set(hex)} />)}
-        <p className="muted">Eigene Farben können schlecht sichtbar sein.</p>
-      </fieldset>
-    </details>
+    <button className="swatch" aria-haspopup="dialog" aria-expanded={open} aria-label={`Farbe von ${g.name}: ${name}, ändern`} onClick={(e) => onOpen(e.currentTarget)}>
+      <span className={dot ? '' : 'none'} style={dot ? { background: dot } : undefined}>{dot ? '' : '+'}</span>
+    </button>
+  )
+}
+
+/** The colour of a group (ADR 0017): none, four named colours or a free one. Nothing is saved until «Übernehmen»; the name under each field carries the meaning. */
+function ColorSheet({ g, siblings, anchor, run, onClose }: { g: Group; siblings: Group[]; anchor: HTMLElement; run: Run; onClose: () => void }) {
+  const free = g.color?.startsWith('#') ? g.color : null
+  const [pick, setPick] = useState<string>(free ? CUSTOM_ID : g.color ?? 'none') // 'none', a key or CUSTOM_ID
+  const [hex, setHex] = useState(free ?? '#808080')
+  const valid = pick !== CUSTOM_ID || HEX.test(hex)
+  const value = pick === 'none' ? null : pick === CUSTOM_ID ? hex : pick
+  const ratio = HEX.test(hex) ? contrastRatio(hex, '#ffffff') : 0
+  const swatches: [string, string, string | null][] = [['none', 'Keine', null], ...GROUP_KEYS.map(([k, l]): [string, string, string | null] => [k, l, k]), [CUSTOM_ID, 'Eigene …', null]]
+  const save = () => { onClose(); if (value !== g.color) run(() => api.patchGroup(g.id, { color: value })) }
+  return (
+    <Sheet modal anchor={anchor} label={`Farbe für ${g.name}`} head={<div className="ptitle"><h2>Farbe für {g.name}</h2><span className="muted">{pick === CUSTOM_ID ? 'Eigene Farbe' : swatches.find(([k]) => k === pick)?.[1]}</span></div>} onClose={onClose}>
+      <div className="swgrid">
+        {swatches.map(([k, label, key]) => {
+          const on = pick === k
+          const also = key ? siblings.filter((o) => o.id !== g.id && o.color === key).map((o) => o.name).join(', ') : ''
+          return (
+            <div key={k}>
+              <button className={'sw' + (k === 'none' ? ' none' : k === CUSTOM_ID ? ' multi' : '')} style={key ? { background: groupColor(key)! } : undefined} aria-pressed={on} aria-label={label + (also ? `, auch ${also}` : '')} data-autofocus={on || undefined} onClick={() => setPick(k)}>{on ? '\u2713' : k === 'none' ? '\u2205' : ''}</button>
+              <span className={on ? 'on' : ''}>{label}</span>
+              <small className="muted">{also && `auch ${also}`}</small>
+            </div>
+          )
+        })}
+      </div>
+      {pick === CUSTOM_ID && (
+        <div className="hexrow">
+          <label>Eigene Farbe (Hex)<input value={hex} aria-invalid={!valid || undefined} spellCheck={false} onChange={(e) => setHex(e.target.value.trim().toLowerCase())} /></label>
+          <input type="color" aria-label="Farbwähler" value={HEX.test(hex) ? hex : '#000000'} onChange={(e) => setHex(e.target.value)} />
+          <small className={valid && ratio >= 4.5 ? 'ok' : 'warn'} role="status">
+            {!valid ? 'Bitte als #rrggbb eingeben.' : ratio >= 4.5 ? `\u2713 Gut lesbar (${ratio.toFixed(1)}:1)` : `\u26a0 Zu hell: weisse Schrift kaum lesbar (${ratio.toFixed(1)}:1)`}
+          </small>
+        </div>
+      )}
+      <div className="gprev"><span className="muted">Vorschau</span><span className="chip"><Gdot color={valid ? value : null} />{g.name}</span></div>
+      <div className="row"><button className="btn" onClick={onClose}>Abbrechen</button><button className="btn primary" disabled={!valid} onClick={save}>Übernehmen</button></div>
+    </Sheet>
+  )
+}
+
+/** Number of coaches a group needs: − n + with min 0, every tap saves. */
+function Stepper({ g, run }: { g: Group; run: Run }) {
+  const [busy, setBusy] = useState(false) // each tap sends the shown value ±1, so wait until the new value is shown (aria-disabled keeps the focus)
+  useEffect(() => setBusy(false), [g.coachesNeeded])
+  const set = (n: number) => {
+    if (busy || n < 0) return
+    setBusy(true)
+    run(async () => { try { await api.patchGroup(g.id, { coachesNeeded: n }) } catch (e) { setBusy(false); throw e } })
+  }
+  return (
+    <div className="stepper" role="group" aria-label={`Leitung benötigt, ${g.name}`}>
+      <button aria-label={`Leitung weniger, ${g.name}`} aria-disabled={busy || g.coachesNeeded <= 0} onClick={() => set(g.coachesNeeded - 1)}>{'\u2212'}</button>
+      <output aria-live="polite">{g.coachesNeeded}</output>
+      <button aria-label={`Leitung mehr, ${g.name}`} aria-disabled={busy} onClick={() => set(g.coachesNeeded + 1)}>+</button>
+    </div>
+  )
+}
+
+/** Row actions; the menu is fixed so the table's scroll box cannot clip it. */
+function RowMenu({ g, run }: { g: Group; run: Run }) {
+  const [at, setAt] = useState<{ top: number; right: number } | null>(null)
+  const btn = useRef<HTMLButtonElement>(null)
+  const close = () => (setAt(null), btn.current?.focus())
+  useEffect(() => {
+    if (!at) return
+    const off = () => setAt(null)
+    window.addEventListener('scroll', off, true)
+    window.addEventListener('resize', off)
+    return () => (window.removeEventListener('scroll', off, true), window.removeEventListener('resize', off))
+  }, [at])
+  return (
+    <>
+      <button ref={btn} className="more-btn" aria-haspopup="menu" aria-expanded={!!at} aria-label={`Weitere Aktionen für ${g.name}`} onClick={() => { const r = btn.current!.getBoundingClientRect(); setAt(at ? null : { top: r.bottom, right: window.innerWidth - r.right }) }}>{'\u22ef'}</button>
+      {at && (
+        <>
+          <div className="dim clear" onClick={() => setAt(null)} aria-hidden="true" />
+          <div role="menu" className="rowmenu" style={at} onBlur={(e) => e.currentTarget.contains(e.relatedTarget) || setAt(null)} onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), close())}>
+            <button role="menuitem" autoFocus className="link" onClick={() => confirm(`${g.name} archivieren? Die Gruppe wird nicht gelöscht, aber beim Generieren nicht mehr berücksichtigt.`) ? (setAt(null), run(() => api.patchGroup(g.id, { archived: true }), `${g.name} archiviert.`)) : close()}>Archivieren</button>
+          </div>
+        </>
+      )}
+    </>
   )
 }
 
@@ -228,52 +323,76 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
   const groups = t.groups.filter((g) => !g.archived)
   const hallOptions = (cur: string): [string, string][] => halls.filter((h) => !h.archived || h.id === cur).map((h) => [h.id, h.name])
   const addTime = () => run(() => api.createTime(t.id, { weekday: 1, startTime: '18:00', endTime: '20:00', facilityId: halls.find((h) => !h.archived)?.id ?? '' }))
+  const [editing, setEditing] = useState<string | null>(null)
+  const [colorOf, setColorOf] = useState<{ id: string; anchor: HTMLElement } | null>(null)
+  const cg = groups.find((y) => y.id === colorOf?.id)
+  const x = times.find((y) => y.id === editing)
   return (
+    <>
     <div className="card training">
       <header className="thead edit-head">
         <Auto label="Name des Trainings" value={t.name} save={(name) => api.patchTraining(t.id, { name })} />
-        <button className="link" onClick={() => run(() => api.patchTraining(t.id, { archived: true }), 'Archiviert.')}>Archivieren</button>
+        <button className="link" onClick={() => run(() => api.patchTraining(t.id, { archived: true }), 'Archiviert.')}>Training archivieren</button>
       </header>
       <div className="pad">
-        <div className="row"><h4>Trainingszeiten</h4><button className="btn" onClick={addTime}>+ Zeit</button></div>
-        <Table>
-          <thead><tr><th>Tag</th><th>Von</th><th>Bis</th><th>Halle</th><th><span className="sr">Aktion</span></th></tr></thead>
-          <tbody>
-            {times.map((x) => (
-              <tr key={x.id}>
-                <td><Auto bare label="Tag" value={String(x.weekday)} options={dayOptions} save={(v) => api.patchTime(x.id, { weekday: Number(v) })} /></td>
-                <td><Auto bare label="Von" type="time" value={x.startTime} save={(v) => api.patchTime(x.id, { startTime: v })} /></td>
-                <td><Auto bare label="Bis" type="time" value={x.endTime} save={(v) => api.patchTime(x.id, { endTime: v })} /></td>
-                <td>{hallOptions(x.facility.id).length > 1 ? <Auto bare label="Halle" value={x.facility.id} options={hallOptions(x.facility.id)} save={(v) => api.patchTime(x.id, { facilityId: v })} /> : <span className="static">{x.facility.name}</span>}</td>
-                <td><button className="link" onClick={() => run(() => api.deleteTime(x.id), 'Entfernt.')}>Entfernen</button></td>
-              </tr>
-            ))}
-          </tbody>
-        </Table>
-        <div className="row"><h4>Gruppen</h4><button className="btn" onClick={() => run(() => api.createGroup(t.id, { name: `Gruppe ${groups.length + 1}`, level: '', coachesNeeded: 1 }))}>+ Gruppe</button></div>
-        <Table wide>
+        <h4>Trainingszeiten</h4>
+        <ul className="times">
+          {times.map((y) => (
+            <li key={y.id} className="chip">
+              <strong>{dayOptions[y.weekday - 1][1]}</strong><span>{y.startTime}–{y.endTime}</span><span className="muted">{y.facility.name}</span>
+              <button className="link" aria-label={`${dayOptions[y.weekday - 1][1]} ${y.startTime} bearbeiten`} onClick={() => setEditing(y.id)}>Bearbeiten</button>
+            </li>
+          ))}
+          <li><button className="chip add" onClick={addTime}>+ Zeit</button></li>
+        </ul>
+        {x && (
+          <Sheet modal label="Trainingszeit" head={<h2>Trainingszeit</h2>} onClose={() => setEditing(null)}>
+            <Auto label="Tag" value={String(x.weekday)} options={dayOptions} save={(v) => api.patchTime(x.id, { weekday: Number(v) })} />
+            <Auto label="Von" type="time" value={x.startTime} save={(v) => api.patchTime(x.id, { startTime: v })} />
+            <Auto label="Bis" type="time" value={x.endTime} save={(v) => api.patchTime(x.id, { endTime: v })} />
+            {hallOptions(x.facility.id).length > 1 ? <Auto label="Halle" value={x.facility.id} options={hallOptions(x.facility.id)} save={(v) => api.patchTime(x.id, { facilityId: v })} /> : <p>Halle: {x.facility.name}</p>}
+            <button className="btn" onClick={() => run(() => api.deleteTime(x.id), 'Entfernt.').then(() => setEditing(null))}>Entfernen</button>
+          </Sheet>
+        )}
+      </div>
+    </div>
+    <section className="card gcard">
+      <div className="ghead">
+        <div><h2>Gruppen</h2><p className="muted">Felder speichern beim Verlassen. Die Rotation läuft ab dem letzten gehaltenen Training weiter.</p></div>
+        <button className="btn" onClick={() => run(() => api.createGroup(t.id, { name: `Gruppe ${groups.length + 1}`, level: '', coachesNeeded: 1 }))}>+ Gruppe</button>
+      </div>
+      <div className="gscroll">
+        <table className="gtable">
           <thead>
             <tr>
-              <th>Gruppe</th><th>Stufe</th><th>Farbe</th><th>Leitung benötigt</th><th>Geräte-Rotation</th>
-              {times.map((x) => <th key={x.id}>Stammleitung {weekdayShort(x.weekday)} {x.startTime}</th>)}
+              <th scope="col">Farbe</th><th scope="col">Gruppe</th><th scope="col">Stufe</th><th scope="col">Leitung</th><th scope="col">Geräte-Rotation</th>
+              {times.map((x) => <th scope="col" key={x.id}>Stamm {weekdayShort(x.weekday)} {x.startTime}</th>)}
+              <th scope="col"><span className="sr">Aktionen</span></th>
             </tr>
           </thead>
           <tbody>
             {groups.map((g) => (
               <tr key={g.id}>
-                <td><Gdot color={g.color} /><Auto bare label="Gruppe" value={g.name} save={(name) => api.patchGroup(g.id, { name })} /></td>
-                <td><Auto bare label="Stufe" value={g.level} save={(level) => api.patchGroup(g.id, { level })} /></td>
-                <td><ColorPicker g={g} run={run} /></td>
-                <td><Auto bare label="Leitung benötigt" type="number" value={String(g.coachesNeeded)} save={(v) => api.patchGroup(g.id, { coachesNeeded: Number(v) })} /></td>
-                <td><RotationCell key={g.id} g={g} plans={plans} /></td>
+                <td><Swatch g={g} open={colorOf?.id === g.id} onOpen={(anchor) => setColorOf({ id: g.id, anchor })} /></td>
+                <td><Auto bare label={`Name von ${g.name}`} value={g.name} save={(name) => api.patchGroup(g.id, { name })} /></td>
+                <td><Auto bare label={`Stufe von ${g.name}`} value={g.level} save={(level) => api.patchGroup(g.id, { level })} /></td>
+                <td><Stepper g={g} run={run} /></td>
+                <td><RotationCell g={g} times={times} plans={plans} /></td>
                 {times.map((x) => <td key={x.id}><CoachCell g={g} timeId={x.id} people={people} /></td>)}
+                <td><RowMenu g={g} run={run} /></td>
               </tr>
             ))}
           </tbody>
-        </Table>
-        <p className="muted">Kommt eine dritte Trainingszeit dazu, erscheint hier eine dritte Stammleitungs-Spalte.</p>
+        </table>
       </div>
-    </div>
+      <div className="gfoot">
+        <span><span className="key on" aria-hidden="true" /> zuerst</span>
+        <span><span className="key" aria-hidden="true" /> danach</span>
+        <span>Pro Trainingszeit eine Stamm-Spalte.</span>
+      </div>
+      {cg && colorOf && <ColorSheet key={cg.id} g={cg} siblings={groups} anchor={colorOf.anchor} run={run} onClose={() => setColorOf(null)} />}
+    </section>
+    </>
   )
 }
 
@@ -281,20 +400,31 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Fa
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
   const plans = useQuery({ queryKey: ['group-plans'], queryFn: api.groupPlans })
   const coaches = (people.data ?? []).filter((p) => p.roles.includes('coach'))
-  const [params] = useSearchParams()
-  const [open, setOpen] = useState<string | null>(params.get('training')) // the Gruppen tab links here
+  const [params, setParams] = useSearchParams()
+  const live = trainings.filter((t) => !t.archived)
+  const sel = selectedTraining(trainings, params.get('training')) // the Gruppen tab links here
+  const pick = (id: string) => setParams((p) => (p.set('training', id), p), { replace: true })
+  const keys = (e: React.KeyboardEvent, i: number) => {
+    const to = tabTarget(e.key, i, live.length)
+    if (to === null) return
+    e.preventDefault()
+    pick(live[to].id)
+    document.getElementById(`ttab-${live[to].id}`)?.focus()
+  }
+  const t = live.find((x) => x.id === sel)
   return (
     <section>
-      <div className="row"><h2>Trainings</h2><button className="btn" onClick={() => run(async () => setOpen((await api.createTraining({ name: 'Neues Training' })).id))}>+ Training</button></div>
-      {trainings.filter((t) => !t.archived).map((t) =>
-        open === t.id ? (
-          <TrainingEditor key={t.id} t={t} halls={halls} people={coaches} plans={plans} run={run} />
-        ) : (
-          <button key={t.id} className="card trow" aria-expanded="false" onClick={() => setOpen(t.id)}>
-            <span className="sq" aria-hidden="true" /><strong>{t.name}</strong><span className="muted">{trainingSummary(t)}</span>
+      <div className="row"><h2>Trainings</h2><button className="btn" onClick={() => run(async () => pick((await api.createTraining({ name: 'Neues Training' })).id))}>+ Training</button></div>
+      <div role="tablist" aria-label="Trainings" className="ttabs">
+        {live.map((x, i) => (
+          <button key={x.id} id={`ttab-${x.id}`} role="tab" className="ttab" aria-selected={x.id === sel} aria-controls="tpanel" tabIndex={x.id === sel ? 0 : -1} onClick={() => pick(x.id)} onKeyDown={(e) => keys(e, i)}>
+            <span className="tname"><span className="sq" aria-hidden="true" /><strong>{x.name}</strong></span><span className="muted">{trainingSummary(x)}</span>
           </button>
-        ),
-      )}
+        ))}
+      </div>
+      <div id="tpanel" role="tabpanel" aria-labelledby={t && `ttab-${t.id}`}>
+        {t && <TrainingEditor key={t.id} t={t} halls={halls} people={coaches} plans={plans} run={run} />}
+      </div>
     </section>
   )
 }
@@ -302,30 +432,36 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Fa
 // ---- halls ----
 
 function Halls({ halls, run }: { halls: Facility[]; run: Run }) {
+  const [editing, setEditing] = useState<string | null>(null)
+  const h = halls.find((x) => x.id === editing)
   return (
-    <section>
-      <div className="row"><h2>Hallen</h2><button className="btn" onClick={() => run(() => api.createFacility({ name: 'Neue Halle' }))}>+ Halle</button></div>
-      <p className="muted">Eine Halle stellt Geräte bereit. Der Plan prüft, dass nie mehr Gruppen gleichzeitig an einem Gerät sind, als die Halle davon hat. Änderungen werden beim Verlassen eines Feldes gespeichert.</p>
-      <div className="halls"><Table>
-        <thead><tr><th>Halle</th>{CODES.map((c) => <th key={c}><Icon name={APPARATUS_ICON[c]} size={18} /> {abbr(c)}</th>)}</tr></thead>
-        <tbody>
-          {halls.filter((h) => !h.archived).map((h) => (
-            <tr key={h.id}>
-              <td><Auto bare label="Halle" value={h.name} save={(name) => api.patchFacility(h.id, { name })} /></td>
-              {CODES.map((c) => (
-                <td key={c}><Auto bare label={`${h.name}, ${abbr(c)}`} type="number" value={String(h.resources[c])} save={(v) => api.patchFacility(h.id, { resources: { ...h.resources, [c]: Number(v) } })} /></td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </Table></div>
+    <section className="card">
+      <div className="row"><h2>Hallen</h2><span className="muted">gilt für alle Trainings</span></div>
+      {halls.filter((x) => !x.archived).map((x) => {
+        const s = hallSummary(x.resources, CODES, (c) => DNAME.get(c as ResourceCode) ?? c)
+        return (
+          <div key={x.id} className="hallrow">
+            <div><strong>{x.name}</strong><small className="muted block" title={s.none.map((c) => `${abbr(c as ResourceCode)}: ${DNAME.get(c as ResourceCode) ?? c}`).join(', ') || undefined}>{s.text}{s.none.length > 0 && <span className="sr">. Kein Gerät: {s.none.map((c) => DNAME.get(c as ResourceCode) ?? c).join(', ')}</span>}</small></div>
+            <button className="link" aria-label={`${x.name} bearbeiten`} onClick={() => setEditing(x.id)}>Bearbeiten</button>
+          </div>
+        )
+      })}
+      <button className="addrot" onClick={() => run(() => api.createFacility({ name: 'Neue Halle' }))}>+ Halle</button>
+      {h && (
+        <Sheet modal label={`Halle ${h.name}`} head={<><h2>{h.name}</h2><p className="muted">Der Plan prüft, dass nie mehr Gruppen gleichzeitig an einem Gerät sind, als die Halle davon hat. Felder speichern beim Verlassen.</p></>} onClose={() => setEditing(null)}>
+          <Auto label="Name der Halle" value={h.name} save={(name) => api.patchFacility(h.id, { name })} />
+          <div className="hallnums">
+            {CODES.map((c) => <Auto key={c} label={`${DNAME.get(c) ?? c} (${abbr(c)})`} type="number" value={String(h.resources[c])} save={(v) => api.patchFacility(h.id, { resources: { ...h.resources, [c]: Number(v) } })} />)}
+          </div>
+        </Sheet>
+      )}
     </section>
   )
 }
 
 // ---- plan generation ----
 
-function Generate({ sig, dname }: { sig: string; dname: Map<string, string> }) {
+function Generate({ sig, dname, before }: { sig: string; dname: Map<string, string>; before: ReactNode }) {
   const qc = useQueryClient()
   const [from, setFrom] = useState(addDays(mondayOf(today()), 7))
   const [to, setTo] = useState(seasonEnd(today(), addDays(mondayOf(today()), 7)))
@@ -376,22 +512,19 @@ function Generate({ sig, dname }: { sig: string; dname: Map<string, string> }) {
   const s = pv?.data.summary
   const ncols = table?.columns.reduce((n, c) => n + c.groups.length, 0) ?? 0
   return (
-    <section>
-      <h2>Plan generieren</h2>
-      <p className="muted">Nichts wird automatisch erzeugt. Die Vorschau zeigt, was sich ändern würde; erst «Plan generieren» schreibt es.</p>
-      <div className="row gen-inputs">
-        <label>Von<input type="date" value={from} min={today()} onChange={(e) => setFrom(e.target.value)} /></label>
-        <label>Bis<input type="date" value={to} min={from} max={addDays(from, 365)} onChange={(e) => setTo(e.target.value)} /></label>
-        <fieldset>
-          <legend>Modus</legend>
-          <label className="check"><input type="radio" name="mode" checked={mode === 'fill'} onChange={() => setMode('fill')} />Nur fehlende Termine ergänzen</label>
-          <label className="check"><input type="radio" name="mode" checked={mode === 'rebuild'} onChange={() => setMode('rebuild')} />Bestehende Termine an die Regeln anpassen</label>
-        </fieldset>
-        {mode === 'rebuild' && <p role="note" className="note">Achtung: Bestehende Termine in diesem Zeitraum werden überschrieben oder entfernt, auch wenn die Regeln sie anders vorsehen. Von Hand geänderte Termine bleiben. Prüfe die Vorschau, bevor du generierst.</p>}
-        <div className="row gen-actions">
-          <button className="btn" disabled={busy} onClick={load}>{pv ? 'Vorschau aktualisieren' : 'Vorschau'}</button>
-          <button className="btn primary" disabled={!pv || stale || busy || (clashes.length > 0 && !allow)} onClick={generate}>{s && !stale ? generateLabel(s.create + s.update) : 'Plan generieren'}</button>
-        </div>
+    <>
+      <div className="cards2">
+        {before}
+        <section className="card">
+          <div><h2>Plan generieren</h2><p className="muted">Nichts wird automatisch erzeugt. Erst die Vorschau, dann schreiben.</p></div>
+          <div className="row gen-inputs">
+            <label>Von<input type="date" value={from} min={today()} onChange={(e) => setFrom(e.target.value)} /></label>
+            <label>Bis<input type="date" value={to} min={from} max={addDays(from, 365)} onChange={(e) => setTo(e.target.value)} /></label>
+          </div>
+          <Segmented label="Modus" value={mode} options={[{ value: 'fill', label: 'Nur Lücken füllen' }, { value: 'rebuild', label: 'An Regeln anpassen' }]} onChange={(v) => setMode(v as PlanMode)} />
+          {mode === 'rebuild' && <p role="note" className="note">Achtung: Bestehende Termine in diesem Zeitraum werden überschrieben oder entfernt, auch wenn die Regeln sie anders vorsehen. Von Hand geänderte Termine bleiben. Prüfe die Vorschau, bevor du generierst.</p>}
+          <button className="btn primary" disabled={busy} onClick={load}>{pv ? 'Vorschau aktualisieren' : 'Vorschau anzeigen'}</button>
+        </section>
       </div>
       {err && <p role="alert" className="error">{err}</p>}
       {note && <p role="status" className="note">{note}</p>}
@@ -441,8 +574,8 @@ function Generate({ sig, dname }: { sig: string; dname: Map<string, string> }) {
                               <div className="subs">
                                 {subCells(cell).map((x, i) => (
                                   <span key={i}>
-                                    {x.old && <s className="muted">{abbr(x.old)}</s>}{x.old && x.text && ' '}
-                                    {x.text && (x.old ? <strong>{abbr(x.text)}</strong> : abbr(x.text))}
+                                    {x.old && <s className="muted"><Abbr c={x.old} /></s>}{x.old && x.text && ' '}
+                                    {x.text && (x.old ? <strong><Abbr c={x.text} /></strong> : <Abbr c={x.text} />)}
                                   </span>
                                 ))}
                               </div>
@@ -470,9 +603,10 @@ function Generate({ sig, dname }: { sig: string; dname: Map<string, string> }) {
               </div>
             )}
           </div>
+          <button className="btn primary" disabled={!pv || stale || busy || (clashes.length > 0 && !allow)} onClick={generate}>{s && !stale ? generateLabel(s.create + s.update) : 'Plan generieren'}</button>
         </>
       )}
-    </section>
+    </>
   )
 }
 
@@ -486,9 +620,7 @@ export function AdminPlan() {
   return (
     <>
       <Trainings trainings={trainings.data} halls={halls.data} run={run} />
-      <Halls halls={halls.data} run={run} />
-      <Generate sig={JSON.stringify([trainings.data, halls.data])} dname={dname} />
-      <ApparatusLegend />
+      <Generate sig={JSON.stringify([trainings.data, halls.data])} dname={dname} before={<Halls halls={halls.data} run={run} />} />
       <Live msg={msg} />
     </>
   )

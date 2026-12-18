@@ -143,3 +143,32 @@ export function nextTrainingDay(days: Day[], now: string) {
 export const canTake = (day: Day, s: Session, g: GroupSession, meId: string) =>
   s.status === 'planned' && g.status === 'planned' && g.slots.some((x) => !x.person) &&
   !day.sessions.some((x) => x.startTime < s.endTime && x.endTime > s.startTime && x.groups.some((y) => y.slots.some((z) => z.person?.id === meId)))
+
+/** The entries of a group's rotation used by its k-th training from now (k = 0: the next): `n` (clamped to the rotation) entries, wrapping around. The API gives no rotation position, so counting starts at the beginning. */
+export const nextInRotation = <T,>(rotation: T[], n: number, k = 0) => {
+  const m = Math.min(Math.max(0, n), rotation.length)
+  return Array.from({ length: m }, (_, j) => rotation[(k * m + j) % rotation.length])
+}
+
+/** The next `count` trainings on or after `from` (by date, then start time) with the apparatus each would get. */
+export function previewOccurrences(times: { weekday: number; startTime: string }[], rotation: string[], perSession: number, from: string, count = 4) {
+  const out: { date: string; startTime: string; codes: string[] }[] = []
+  for (let d = 0; times.length && out.length < count; d++) {
+    const date = addDays(from, d)
+    const weekday = ((new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1
+    for (const t of times.filter((x) => x.weekday === weekday).sort((a, b) => a.startTime.localeCompare(b.startTime)))
+      if (out.length < count) out.push({ date, startTime: t.startTime, codes: nextInRotation(rotation, perSession, out.length) })
+  }
+  return out
+}
+
+/** "Je 1× Barren, Reck · kein SSB" for a hall: apparatus grouped by count (most first, codes in manifest order), the zero ones as «kein {ABBR}». `none` lists those codes for a tooltip. */
+export function hallSummary(resources: Record<string, number>, codes: string[], name: (c: string) => string) {
+  const by = new Map<number, string[]>()
+  for (const c of codes) if (resources[c] > 0) by.set(resources[c], [...(by.get(resources[c]) ?? []), name(c)])
+  const have = [...by].sort((a, b) => b[0] - a[0]).map(([n, names]) => `${by.size === 1 ? 'Je ' : ''}${n}× ${names.join(', ')}`)
+  const none = codes.filter((c) => !(resources[c] > 0))
+  const parts = have.length ? have : ['Keine Geräte']
+  if (have.length && none.length) parts.push(`kein ${none.map((c) => c.toUpperCase()).join(', ')}`)
+  return { text: parts.join(' · '), none }
+}

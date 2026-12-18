@@ -2,8 +2,8 @@ import { ReactNode, useEffect, useRef } from 'react'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), select, input, textarea, [tabindex]:not([tabindex="-1"])'
 
-/** `modal`: centred dialog on desktop. Bottom sheet (or full screen) over the page: modal dialog with a focus trap; Esc, the close button and a tap on the dim area close it; focus goes back to where it came from. */
-export function Sheet({ label, head, onClose, full, modal, children }: { label: string; head: ReactNode; onClose: () => void; full?: boolean; modal?: boolean; children: ReactNode }) {
+/** `anchor` (with `modal`, from 768px up): a popover under that element instead of a centred dialog. `modal`: centred dialog on desktop. Bottom sheet (or full screen) over the page: modal dialog with a focus trap; Esc, the close button and a tap on the dim area close it; focus goes back to where it came from. */
+export function Sheet({ label, head, onClose, full, modal, anchor, children }: { label: string; head: ReactNode; onClose: () => void; full?: boolean; modal?: boolean; anchor?: HTMLElement | null; children: ReactNode }) {
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
     const from = document.activeElement as HTMLElement | null
@@ -24,10 +24,12 @@ export function Sheet({ label, head, onClose, full, modal, children }: { label: 
     else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first.focus())
     else if (!box.current!.contains(document.activeElement)) (e.preventDefault(), first.focus())
   }
+  // keeps the popover in the viewport: 560 = its height budget, 348 = .sheet.anchored width 340 (border-box, padding included) + 8 margin
+  const r = anchor && window.innerWidth >= 768 ? anchor.getBoundingClientRect() : null
   return (
     <>
-      {!full && <div className="dim" onClick={onClose} aria-hidden="true" />}
-      <section ref={box} role="dialog" aria-modal="true" aria-label={label} className={'sheet' + (full ? ' full' : '') + (modal ? ' modal' : '')} onKeyDown={keys}>
+      {!full && <div className={'dim' + (r ? ' clear' : '')} onClick={onClose} aria-hidden="true" />}
+      <section ref={box} role="dialog" aria-modal="true" aria-label={label} className={'sheet' + (full ? ' full' : '') + (modal ? ' modal' : '') + (r ? ' anchored' : '')} style={r ? { top: Math.min(r.bottom + 8, Math.max(8, window.innerHeight - 560)), left: Math.min(r.left, window.innerWidth - 348) } : undefined} onKeyDown={keys}>
         <div className="sheet-head">
           {full || modal || <span className="grip" aria-hidden="true" />}
           <div className="sheet-title">{head}</div>
