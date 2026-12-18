@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { isoWeekday } from "../src/plan.js";
-import { as, restoreList, setup, ymd } from "./helpers.js";
+import { as, restoreList, setup } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let lea: Awaited<ReturnType<typeof as>>;
@@ -53,9 +53,10 @@ describe("backups", () => {
     await s.db.query("UPDATE training SET archived = true");
     const hall = (await lea("POST", "/halls", { name: "BH" })).json();
     const t = (await lea("POST", "/trainings", { name: "Backup Test" })).json();
-    await lea("POST", `/trainings/${t.id}/times`, { weekday: isoWeekday(ymd(3)), startTime: "18:00", endTime: "19:00", hallId: hall.id });
+    // a fixed school week: the seeded holidays (Weihnachtsferien) would skip the real-clock range around Christmas
+    const range = { from: "2031-03-03", to: "2031-03-12" };
+    await lea("POST", `/trainings/${t.id}/times`, { weekday: isoWeekday(range.from), startTime: "18:00", endTime: "19:00", hallId: hall.id });
     await lea("POST", `/trainings/${t.id}/groups`, { name: "BT", level: "x", coachesNeeded: 1, rotation: ["Ba"], perSession: 1 });
-    const range = { from: ymd(1), to: ymd(10) };
     const p = (await lea("POST", "/plan/preview", range)).json();
     const sessions = async () => (await s.db.query("SELECT count(*)::int AS n FROM session")).rows[0].n;
     const before = await sessions();
