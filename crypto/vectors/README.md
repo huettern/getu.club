@@ -28,3 +28,5 @@ Median of five warm runs at `ops 3`, 32 bytes out, per memory size, measured wit
 
 | Device | SoC | RAM | Client | libsodium or browser | 64 MiB cold ms | 64 MiB median ms | 64 MiB max ms | 32 MiB cold ms | 32 MiB median ms | 32 MiB max ms | Failures |
 |---|---|---|---|---|---|---|---|---|---|---|---|
+| Google Pixel 6 | Tensor | 7.4 GiB | Android app (staging 0.1.91-eb894f7) | libsodium 1.0.20 | 169 | 154 | 154 | 74 | 73 | 74 | none |
+| Google Pixel 6 | Tensor | 7.4 GiB (browser: unknown) | Firefox 162, Android 17 | libsodium-wrappers-sumo (1.0.22, WebAssembly) | 298 | 200 | 202 | 100 | 99 | 100 | none |
