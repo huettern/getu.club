@@ -186,6 +186,7 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
             MoreRow(Icons.chat, "Feedback senden") { fbShot = captureScreen(view); more = false; fbPage = capturePage(nav.currentBackStackEntry); feedback = true }
             HorizontalDivider(Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2), color = Tok.line)
             MoreRow(Icons.logout, "Abmelden", chevron = false) { more = false; app.logout() }
+            Text("App ${BuildConfig.VERSION_NAME} · Server ${st.version ?: "–"} · API v2", Modifier.fillMaxWidth().padding(start = Tok.space4, end = Tok.space4, top = Tok.space4), color = Tok.inkMuted, style = MaterialTheme.typography.labelMedium)
         }
     }
     }

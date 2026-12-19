@@ -13,6 +13,8 @@ data class AppState(
     val env: String? = null,
     val page: GetLoginPage200Response? = null,
     val me: Me? = null,
+    /** Server build from `GET /healthz`; null until it answered. */
+    val version: String? = null,
     /** «Verein wechseln»: the selection shows although the session still has a club. */
     val switching: Boolean = false,
     /** Changes whenever the shown logo may differ (other club, upload, removal); see `LocalLogoRev`. */
@@ -31,11 +33,11 @@ class AppViewModel : ViewModel() {
         // 409 club_required or club_suspended anywhere (session lost its club): back to the club selection.
         viewModelScope.launch { api.clubRequired.collect { state.update { it.copy(me = it.me?.copy(club = null), switching = false) } } }
         viewModelScope.launch {
-            val env = runCatching { api.call { api.system.getHealth() }.env }.getOrNull()
+            val health = runCatching { api.call { api.system.getHealth() } }.getOrNull()
             val page = runCatching { api.call { api.system.getLoginPage() } }.getOrNull()
             // A network failure here shows the login screen; the stored cookie is kept for the next start.
             val me = runCatching { api.call { api.auth.getMe() } }.getOrNull()
-            state.update { it.copy(ready = true, env = env, page = page, me = me) }
+            state.update { it.copy(ready = true, env = health?.env, version = health?.version, page = page, me = me) }
         }
     }
 
@@ -44,7 +46,7 @@ class AppViewModel : ViewModel() {
         // The start-up health call may fail (stack not up yet); retry once someone is logged in.
         if (me != null && state.value.env == null) {
             viewModelScope.launch {
-                runCatching { api.call { api.system.getHealth() }.env }.onSuccess { env -> state.update { it.copy(env = env) } }
+                runCatching { api.call { api.system.getHealth() } }.onSuccess { h -> state.update { it.copy(env = h.env, version = h.version) } }
             }
         }
     }
