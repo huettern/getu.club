@@ -92,6 +92,9 @@ func showsAdmin(_ roles: [String]) -> Bool { roles.contains(V.head_coach) || rol
 /// The web admin page lives under the API server's base URL.
 func adminURL(_ base: URL) -> URL { base.appendingPathComponent("admin") }
 
+/// «App 1.2 · Server 3.4 · API v2»; the server part is «–» until /healthz answered.
+func versionLine(app: String, server: String?) -> String { "App \(app) · Server \(server ?? "–") · API v2" }
+
 /// «Mehr»: the rows of Android's more sheet, gated like there.
 struct MoreView: View {
     let app: AppModel
@@ -131,12 +134,15 @@ struct MoreView: View {
                             .accessibilityIdentifier("more.admin")
                     }
                 }
-                Section("Konto") {
+                Section {
                     if clubs > 1 { Button { app.leaveClub() } label: { rowLabel("Verein wechseln", "building.2", sub: app.club?.name) }.buttonStyle(.plain) }
                     Button { fbShot = captureScreen(); fbPage = capturePage("/mehr", "", PAGE_TITLES["/mehr"]); feedback = true } label: { rowLabel("Feedback senden", "bubble.left") }
                         .buttonStyle(.plain).accessibilityIdentifier("more.feedback")
                     Button { app.logout() } label: { Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right") }
                         .foregroundStyle(Tok.ink).accessibilityIdentifier("more.logout")
+                } header: { Text("Konto") } footer: {
+                    Text(versionLine(app: Api.appVersion, server: app.serverVersion)).tok("label").fontWeight(.regular).foregroundStyle(Tok.inkMuted)
+                        .accessibilityElement(children: .ignore).accessibilityLabel(versionLine(app: Api.appVersion, server: app.serverVersion))
                 }
             }
             .navigationTitle("Mehr")

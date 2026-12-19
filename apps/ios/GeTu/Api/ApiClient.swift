@@ -82,7 +82,8 @@ enum Api {
     static var canSwitchServer: Bool { !info("PROD_API_URL").isEmpty }
     static func pick(api: String, prod: String, useProd: Bool) -> URL { URL(string: !prod.isEmpty && useProd ? prod : api)! }
     static var baseURL: URL { pick(api: info("API_URL"), prod: info("PROD_API_URL"), useProd: UserDefaults.standard.bool(forKey: prodKey)) }
-    static let clientHeader = "ios/" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0")
+    static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
+    static let clientHeader = "ios/" + appVersion
     static let session: URLSession = {
         let c = URLSessionConfiguration.default
         c.httpCookieStorage = .shared

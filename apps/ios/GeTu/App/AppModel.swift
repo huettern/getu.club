@@ -12,6 +12,8 @@ struct AttendanceWish: Equatable { var date: String?; var group: String? }
 final class AppModel {
     /// Server environment from /healthz (dev, test, prod); nil until known or when unreachable.
     var env: String?
+    /// Server build version from the same /healthz answer; nil until known.
+    var serverVersion: String?
     var prodServer = UserDefaults.standard.bool(forKey: Api.prodKey)
     var page: LoginPage?
     var ready: Bool
@@ -66,7 +68,7 @@ final class AppModel {
     }
 
     private func load() async {
-        env = try? await Api.call { try await Api.client.getHealth().ok.body.json.env }
+        await loadHealth()
         page = try? await Api.call { try await Api.client.getLoginPage().ok.body.json }
         // A network failure here shows the login screen; the stored cookie is kept for the next start.
         if let s = try? await Api.me() { me = s; club = s.club }
@@ -76,7 +78,7 @@ final class AppModel {
     func useProd(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: Api.prodKey)
         prodServer = on
-        me = nil; club = nil; env = nil; page = nil
+        me = nil; club = nil; env = nil; serverVersion = nil; page = nil
         Task { await load() }
     }
 
@@ -85,7 +87,12 @@ final class AppModel {
         me = s; club = s?.club; switching = false
         // The start-up health call may fail (stack not up yet); retry once someone is logged in.
         if s != nil { syncPush() }
-        if s != nil && env == nil { Task { env = try? await Api.call { try await Api.client.getHealth().ok.body.json.env } } }
+        if s != nil && env == nil { Task { await loadHealth() } }
+    }
+
+    private func loadHealth() async {
+        let h = try? await Api.call { try await Api.client.getHealth().ok.body.json }
+        env = h?.env; serverVersion = h?.version
     }
 
     /// Opens Anwesenheit: at `date` (not later than today) and with `group` in view; no date keeps the day shown or the default. A tapped push notification will call this.
