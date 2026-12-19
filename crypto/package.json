@@ -1,0 +1,12 @@
+{
+  "name": "@getu/crypto-vectors",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "generate": "node vectors/generate.mjs",
+    "test": "node vectors/generate.mjs --check"
+  },
+  "devDependencies": {
+    "libsodium-wrappers-sumo": "0.8.4"
+  }
+}

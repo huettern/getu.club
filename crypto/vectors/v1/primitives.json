@@ -1,0 +1,189 @@
+{
+  "suite": 1,
+  "libsodium": "1.0.22",
+  "generator": "crypto/vectors/generate.mjs",
+  "aead_xchacha20poly1305_ietf": [
+    {
+      "name": "aead_empty_ad",
+      "key": "673705e9caa27c5b4472c9bacc40e33e870249e211014a68a15d3d4a6ed7745d",
+      "nonce": "0ae7c96724b611190ae8dd34fd7797cc5c79f09655870b5d",
+      "ad": "fe005117151efc70a623c276a52528e6",
+      "plaintext": "",
+      "ciphertext": "63dd8afdccfb6044f68fdaffe909ca7b"
+    },
+    {
+      "name": "aead_33_ad",
+      "key": "0f8c84cd809d89b790a11d31a7ff00993aaf679c4ce72d1eacbb1469871195e1",
+      "nonce": "4f3a239765a4774128d603684cb25fdbb3ebcbf88efe6854",
+      "ad": "08d980eec4f32003eeb498c88af31528",
+      "plaintext": "beb2ceb4ed7de808ad4b961758bfc8a3b54e5905db2e2dd0f8f7a01eeab57c687a",
+      "ciphertext": "f73f1566ef4ed4466356e377204a8b8c6814834e721008c51720d2114f2fca9841138d1fc64d1be6e5fc3be94d4f091787"
+    },
+    {
+      "name": "aead_33_no_ad",
+      "key": "3b73ba19296bd981637762261fe8cbbc28b7c983f1610799d72c7aa2f4f5d87c",
+      "nonce": "74d8059bc25ae416471ae926fdcde5ebed2cc4652fe7f7af",
+      "ad": null,
+      "plaintext": "0ee7f3bd440a3f6bc34d2c78288042d78803732ae0f3e301da983d8c89b4e1bd72",
+      "ciphertext": "0e0b84867a62aa405759d80d7af4c3ea42b95a83dfbcad139e7e81e4349d2ee31c506266b40f01a44d5a6ea410e7f3b512"
+    },
+    {
+      "name": "aead_wrong_ad",
+      "key": "0f8c84cd809d89b790a11d31a7ff00993aaf679c4ce72d1eacbb1469871195e1",
+      "nonce": "4f3a239765a4774128d603684cb25fdbb3ebcbf88efe6854",
+      "ad": "7f48b35003b9b10d791e11b802b0bf39",
+      "ciphertext": "f73f1566ef4ed4466356e377204a8b8c6814834e721008c51720d2114f2fca9841138d1fc64d1be6e5fc3be94d4f091787",
+      "fails": true
+    }
+  ],
+  "box_seal": [
+    {
+      "name": "box_seal_0",
+      "recipient_seed": "fbeac4f5553aeb73381aa759364c06d7f817db37781c308eb21fc677d3d902c3",
+      "recipient_public_key": "9263f0821d7bfdd72af658ae3caeee6690519a3b804cc6405a904aa2ad60c711",
+      "wrong_recipient_seed": "9f46d64bca9f488b7771d241648986ac95aefb591f38707049377174a1d7b843",
+      "plaintext": "",
+      "sealed": "c82a1229d81ada878b563091845f0f7e0aa35c143359db9f900bca0f32ed097a747f33074018f332ad91ada10e854c2e"
+    },
+    {
+      "name": "box_seal_40",
+      "recipient_seed": "fbeac4f5553aeb73381aa759364c06d7f817db37781c308eb21fc677d3d902c3",
+      "recipient_public_key": "9263f0821d7bfdd72af658ae3caeee6690519a3b804cc6405a904aa2ad60c711",
+      "wrong_recipient_seed": "9f46d64bca9f488b7771d241648986ac95aefb591f38707049377174a1d7b843",
+      "plaintext": "889ab12176268733e08f2945ee4743d0c57b4fd1f438e201938b63ff022df03919636cab51d4c730",
+      "sealed": "bc661849c5f117edf1e927d39390c7aa6a648b5350873b148f5b3c4adb5a281bbffc3b41a2156b604b48a368fbea5051d89445eeed6116d511fcfc4048faed4aed57e1afc729283177953da27a03c726fb7cbeb416286169"
+    }
+  ],
+  "sign_ed25519": [
+    {
+      "name": "sign_0",
+      "seed": "d3ecdf7be5c1e2c63964bb288b627ed4fc82f0547b40f89e8a0bbd6af32d079c",
+      "public_key": "a412fd9fb0f6ac9bfb65bb969c0e24bf7826865f3d6447fe3614f2c573ad5453",
+      "message": "",
+      "signature": "17186869231ef96eed44c210d5c09d4ce83764420b139316710e53a571ffaa3d491f2ef6ad0aa23ac71e93eb694489569ad8800582abc9a3882ebde0fa5d6000"
+    },
+    {
+      "name": "sign_64",
+      "seed": "d3ecdf7be5c1e2c63964bb288b627ed4fc82f0547b40f89e8a0bbd6af32d079c",
+      "public_key": "a412fd9fb0f6ac9bfb65bb969c0e24bf7826865f3d6447fe3614f2c573ad5453",
+      "message": "6fa54a45b09ae5d450a983dd91b4e3b01c9802c8d31bbdd0cf8efaa359821551af12bc0fa2b0010a34b213d5000c5502f847de43363d32a1d00b34eef9394277",
+      "signature": "c7f9d857c760213bd3831398a582746b7e75832662b80f18c844c5872af6d2d8575a0b7622f783172f774f89c0842865671eada9e72b4d91e5d445fa44d6f20a"
+    }
+  ],
+  "pwhash_argon2id13": [
+    {
+      "name": "pwhash_ascii_64",
+      "password": "correct horse",
+      "password_utf8": "636f727265637420686f727365",
+      "salt": "0b9aa19dba899eb2afba99c327eb815b",
+      "ops": 3,
+      "mem": 67108864,
+      "hash": "dac1aed21d3de8bbc748b769a4947c2d8544093ed3a310d64e036d4a8729f81f"
+    },
+    {
+      "name": "pwhash_umlaut_emoji_64",
+      "password": "Grüezi Turnhalle 🤸",
+      "password_utf8": "4772c3bc657a69205475726e68616c6c6520f09fa4b8",
+      "salt": "0b9aa19dba899eb2afba99c327eb815b",
+      "ops": 3,
+      "mem": 67108864,
+      "hash": "c3c5f9f724a55d83212f0b08262ee307b834040c13bf0ab366a9b41a2661a98e"
+    },
+    {
+      "name": "pwhash_empty_64",
+      "password": "",
+      "password_utf8": "",
+      "salt": "0b9aa19dba899eb2afba99c327eb815b",
+      "ops": 3,
+      "mem": 67108864,
+      "hash": "291a72a18713d18bbf9528c382924a67d7f80b70ed6d0a6516c2355e73d4b1e3"
+    },
+    {
+      "name": "pwhash_ascii_32",
+      "password": "correct horse",
+      "password_utf8": "636f727265637420686f727365",
+      "salt": "0b9aa19dba899eb2afba99c327eb815b",
+      "ops": 3,
+      "mem": 33554432,
+      "hash": "6a5c87deb008090702b3bc5e3fab4b16c123622bb7c1bdf0e7813fe5df001338"
+    }
+  ],
+  "kdf_blake2b": [
+    {
+      "name": "kdf_auth",
+      "key": "c96332599f6856b7f93e84c86a7856d98bcee9084e39fa9bb855264f4d2a19d2",
+      "subkey_id": 1,
+      "context": "getuAUTH",
+      "subkey": "96acf7f7233ac210211fd5ae58f1c4877b2c4c686f68ff9f4c9b6f147b9a0edb"
+    },
+    {
+      "name": "kdf_unlock",
+      "key": "c96332599f6856b7f93e84c86a7856d98bcee9084e39fa9bb855264f4d2a19d2",
+      "subkey_id": 2,
+      "context": "getuUNLK",
+      "subkey": "1e73866175a06404f5165a197190119871563458cc65945dce679819127532e5"
+    }
+  ],
+  "generichash_blake2b": [
+    {
+      "name": "hash_empty",
+      "input": "",
+      "key": null,
+      "length": 32,
+      "hash": "0e5751c026e543b2e8ab2eb06099daa1d1e5df47778f7787faab45cdf12fe3a8"
+    },
+    {
+      "name": "hash_abc",
+      "input": "616263",
+      "key": null,
+      "length": 32,
+      "hash": "bddd813c634239723171ef3fee98579b94964e3bb1cb3e427262c8c068d52319"
+    },
+    {
+      "name": "hash_keyed_32",
+      "input": "616263",
+      "key": "b13221e587abe1b85d2df80b872add516d0cf5ce114f10a8449e93318626b4a0",
+      "length": 32,
+      "hash": "ffc28ffe351097d7766645b2034afc9d73e74df3950834cfa1b411440e3837bc"
+    },
+    {
+      "name": "hash_keyed_16",
+      "input": "616263",
+      "key": "b13221e587abe1b85d2df80b872add516d0cf5ce114f10a8449e93318626b4a0",
+      "length": 16,
+      "hash": "bb280d463e4373175124893d3c86491b"
+    }
+  ],
+  "pad_iso7816": [
+    {
+      "name": "pad_0",
+      "block": 32,
+      "input": "",
+      "padded": "8000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "name": "pad_31",
+      "block": 32,
+      "input": "4771a1341273f770db47e1f6174ec320b325bff9c581f47463dd8185a14094",
+      "padded": "4771a1341273f770db47e1f6174ec320b325bff9c581f47463dd8185a1409480"
+    },
+    {
+      "name": "pad_32",
+      "block": 32,
+      "input": "7a03f2f211d4d9eee4afc62fc6561c6d914f0f3cab929798db751672f7e8fb59",
+      "padded": "7a03f2f211d4d9eee4afc62fc6561c6d914f0f3cab929798db751672f7e8fb598000000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "name": "pad_33",
+      "block": 32,
+      "input": "879a5971668257a396d08ad9dd847e1339516ee3d2e9160155186b7620c1a6427d",
+      "padded": "879a5971668257a396d08ad9dd847e1339516ee3d2e9160155186b7620c1a6427d80000000000000000000000000000000000000000000000000000000000000"
+    },
+    {
+      "name": "pad_invalid",
+      "block": 32,
+      "padded": "0000000000000000000000000000000000000000000000000000000000000000",
+      "fails": true
+    }
+  ]
+}
