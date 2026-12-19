@@ -25,7 +25,7 @@ import { Elemente } from './Elemente'
 import { ElementeLists, ElementListEditor } from './ElementLists'
 import { ElementPrint } from './ElementPrint'
 import { ElementPage } from './Element'
-import { Account, FeedbackLink, ICONS, RailLink, useFeedback } from './shell'
+import { Account, FeedbackLink, ICONS, RailLink, useFeedback, VersionLine } from './shell'
 import { Sheet } from './Sheet'
 import { PlatformShell } from './PlatformShell'
 import { PlatformClubs, PlatformNewClub } from './PlatformClubs'
@@ -64,6 +64,7 @@ function More({ me, manager, switchClub, logout, feedback }: { me: Me; manager: 
             <button type="button" className="more-row" onClick={() => (close(), feedback())}>{ICONS.fb}<span>Feedback senden</span><Icon name="chevron" size={18} /></button>
           </section>
           <button type="button" className="btn more-out" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
+          <VersionLine />
         </Sheet>
       )}
     </>

@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
-import { Me } from './api'
+import { useQuery } from '@tanstack/react-query'
+import { api, APP_VERSION, Me } from './api'
 import { hasFeature } from './club'
 import { Icon } from './icons'
 import { Live } from './act'
@@ -64,6 +65,12 @@ export const FeedbackLink = ({ open, ph }: { open: () => void; ph?: boolean }) =
   <button type="button" className={'rail-link fb-open' + (ph ? ' ph-hide' : '')} aria-label="Feedback senden" data-tip="Feedback senden" aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), open())}>{ICONS.fb}<span className="lbl">Feedback</span></button>
 )
 
+/** App, server and API version; the server's comes from `GET /healthz`, `–` until it answers. */
+export function VersionLine() {
+  const server = useQuery({ queryKey: ['env'], queryFn: api.health, staleTime: Infinity }).data?.version ?? '–'
+  return <p className="muted">App {APP_VERSION} · Server {server} · API v2</p>
+}
+
 export function Account({ me, switchClub, logout }: { me: Me; switchClub: boolean; logout: () => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
@@ -87,6 +94,7 @@ export function Account({ me, switchClub, logout }: { me: Me; switchClub: boolea
           {switchClub && <Link className="btn" to="/verein" onClick={() => setOpen(false)}>Verein wechseln</Link>}
           {me.platformAdmin && !plat && <Link className="btn" to="/plattform" onClick={() => setOpen(false)}>Plattform (alle Vereine)</Link>}
           <button className="btn" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
+          <VersionLine />
         </div>
       )}
     </div>

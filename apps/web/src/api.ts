@@ -194,7 +194,8 @@ export type ElementImport = { id: string; createdAt: string; person: PersonRef |
 
 /** The build's dotted version, sent as `X-Client` (set at build time as `VITE_APP_VERSION`). */
 // shortcut: <a href>, <img> and location downloads cannot send headers, so they count as client `unknown`; upgrade only if the server must tell them apart.
-const CLIENT = `web/${/^\d+(\.\d+)*/.exec(import.meta.env.VITE_APP_VERSION ?? '')?.[0] ?? '0.0.0'}`
+export const APP_VERSION = /^\d+(\.\d+)*/.exec(import.meta.env.VITE_APP_VERSION ?? '')?.[0] ?? '0.0.0'
+const CLIENT = `web/${APP_VERSION}`
 
 /** Fired on 426 `client_outdated`; the App shows a reload hint. */
 export const CLIENT_OUTDATED = 'client-outdated'
