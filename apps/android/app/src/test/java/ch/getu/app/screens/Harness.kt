@@ -40,7 +40,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * A fake GeTu server on localhost. A request `METHOD /api/v2/a/b?x` is answered from the fixture `api/METHOD_a_b.json`
- * (`__TODAY__` and `__TODAY+n__` become dates), or from an override set with [on]. No fixture: 404 `not_found`.
+ * (`__TODAY__` and `__TODAY+n__` become dates), or from an override set with [on] or, per day, [onDay]. No fixture: 404 `not_found`.
  */
 class FakeServer : ExternalResource() {
     private val server = MockWebServer()
@@ -51,6 +51,11 @@ class FakeServer : ExternalResource() {
     fun on(method: String, path: String, body: String = "{}", status: Int = 200) {
         overrides["$method $path"] = MockResponse.Builder().code(status).addHeader("Content-Type", "application/json").body(body).build()
     }
+
+    private val days = HashMap<String, Pair<String, Long>>()
+
+    /** Answers `GET /attendance?date=` for that date with `body` after `delayMs`, so a test can make one day slower than another. */
+    fun onDay(date: String, body: String, delayMs: Long = 0) { days[date] = body to delayMs }
 
     fun problem(method: String, path: String, status: Int, code: String) =
         on(method, path, """{"type":"about:blank","title":"$code","status":$status,"code":"$code"}""", status)
@@ -68,6 +73,9 @@ class FakeServer : ExternalResource() {
                 requests += request
                 val path = request.url.encodedPath.removePrefix("/api/v2")
                 val key = "${request.method} $path"
+                days[request.url.queryParameter("date")]?.takeIf { key == "GET /attendance" }?.let { (b, ms) ->
+                    return MockResponse.Builder().addHeader("Content-Type", "application/json").body(b).headersDelay(ms, java.util.concurrent.TimeUnit.MILLISECONDS).build()
+                }
                 overrides[key]?.let { return it }
                 val name = "api/${request.method}${path.replace('/', '_')}${if (request.url.queryParameter("state") == "mine") "_mine" else ""}.json"
                 val text = javaClass.classLoader!!.getResource(name)?.readText()

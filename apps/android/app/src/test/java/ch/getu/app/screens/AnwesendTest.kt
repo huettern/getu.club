@@ -2,6 +2,7 @@ package ch.getu.app.screens
 
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -103,6 +104,37 @@ class AnwesendTest : ScreenTest() {
         compose.onAllNodesWithText("Jasmin Probe").assertCountEquals(0)
         compose.onAllNodesWithText("Speichern").assertCountEquals(0)
         assertTrue(server.sent("PUT", "/attendance/${LocalDate.now().minusDays(1)}").isEmpty())
+    }
+
+    @Test fun aSlowEarlierDayDoesNotOverwriteThePickedDay() {
+        val slowMs = 2_000L
+        val fixture = javaClass.classLoader!!.getResource("api/GET_attendance.json")!!.readText()
+        // The raw text gets the target date before `dates` would turn the placeholder into today.
+        val day = { back: Long, name: String -> dates(fixture.replace("__TODAY__", LocalDate.now().minusDays(back).toString()).replace("Jasmin Probe", name)) }
+        server.onDay(LocalDate.now().minusDays(1).toString(), day(1, "Langsam Lena"), slowMs)
+        server.onDay(LocalDate.now().minusDays(2).toString(), day(2, "Schnell Sven"))
+        tab("Anwesenheit")
+        waitFor("Jasmin Probe")
+        compose.onNode(hasContentDescription("Vorheriger Tag")).performClick()
+        compose.onNode(hasContentDescription("Vorheriger Tag")).performClick()
+        waitFor("Schnell Sven")
+        // The slow answer is due after `slowMs`; waitUntil keeps the looper running until it has arrived.
+        val until = System.currentTimeMillis() + slowMs + 1_000
+        compose.waitUntil(10_000) { System.currentTimeMillis() > until }
+        compose.onAllNodesWithText("Langsam Lena").assertCountEquals(0)
+        waitFor("Schnell Sven")
+    }
+
+    @Test fun saveIsDisabledWhileAnotherDayLoads() {
+        val earlier = LocalDate.now().minusDays(1).toString()
+        server.onDay(earlier, dates(javaClass.classLoader!!.getResource("api/GET_attendance.json")!!.readText()).replace(LocalDate.now().toString(), earlier), 3_000)
+        tab("Anwesenheit")
+        waitFor("Jasmin Probe")
+        compose.onNode(hasContentDescription("Vorheriger Tag")).performClick()
+        compose.onNode(hasText("Jasmin Probe")).performScrollTo().performClick() // The old day is still shown while the new one loads.
+        waitFor("Speichern")
+        compose.onAllNodesWithText("Speichern").fetchSemanticsNodes().indices.forEach { compose.onAllNodesWithText("Speichern")[it].assertIsNotEnabled() }
+        assertTrue(server.sent("PUT", "/attendance/$earlier").isEmpty() && server.sent("PUT", "/attendance/${LocalDate.now()}").isEmpty())
     }
 
     @Test fun thePlanAloneOffersNoSave() {

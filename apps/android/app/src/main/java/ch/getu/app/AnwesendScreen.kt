@@ -102,7 +102,9 @@ import ch.getu.app.logic.needsRecording
 import ch.getu.app.logic.presentIds
 import ch.getu.app.logic.today
 import ch.getu.app.logic.formatDay
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -145,15 +147,20 @@ class AnwesendViewModel : ViewModel() {
         empties = emptySet(), skips = emptySet(), loading = false, loadError = false, busy = false, error = "",
     )
 
+    private var loadJob: Job? = null
+
     fun load(date: String) {
         state.update { it.copy(loading = true, loadError = false) }
-        viewModelScope.launch {
+        loadJob?.cancel() // A slow answer for the previously picked day must not overwrite the current one.
+        loadJob = viewModelScope.launch {
             try {
                 val a = api.call { api.attendance.getAttendance(LocalDate.parse(date)) }
                 // The leaders list only decorates; a failure must not hide the day.
                 val coaches = try { api.call { api.people.listPeople() }.filter { p -> p.roles.any { it in COACH_ROLES } } } catch (e: ApiError) { state.value.coaches }
+                ensureActive() // A replaced load can swallow its wrapped IOException in the inner catch, so check before writing.
                 state.update { fresh(a, State(coaches = coaches)) }
             } catch (e: ApiError) {
+                ensureActive() // A cancelled load must not report an error: its IOException arrives wrapped as an ApiError.
                 // The old day must not stay under the new date: a save would write to the old one.
                 state.update { it.copy(loading = false, loadError = true, loaded = null) }
             }
@@ -178,7 +185,7 @@ class AnwesendViewModel : ViewModel() {
     /** The snackbar text, or null when the save failed (the reason is in `state.error`). `scope`: a group id saves only that group, "day" only Tätigkeit and Fahrten, null everything (the unsaved-changes dialog). */
     suspend fun save(meId: UUID, scope: String? = null): String? {
         val s = state.value
-        val l = s.loaded ?: return null
+        val l = s.loaded?.takeIf { !s.loading } ?: return null // While another day loads, `loaded` is still the old day, so a save would write to it.
         state.update { it.copy(busy = true, error = "") }
         return try {
             val own = scope != null && scope != "day"
@@ -192,7 +199,9 @@ class AnwesendViewModel : ViewModel() {
             val others = a.log.filter { logKey(it) !in seen && it.by.id != meId }
             val notice = if (others.isEmpty()) "" else "Seit dem Laden geändert: ${others.joinToString("; ") { "${logSentence(it)} (${time(it.at)})" }}"
             state.update { cur ->
-                if (scope == null) fresh(a, cur).copy(notice = notice)
+                // The picked day changed while saving: the answer is for another day.
+                if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false)
+                else if (scope == null) fresh(a, cur).copy(notice = notice)
                 else {
                     // the saved group adopts the server's state, other groups keep their local edits
                     val done = a.groups.filter { it.group.id.toString() == scope }
@@ -209,7 +218,8 @@ class AnwesendViewModel : ViewModel() {
             "Gespeichert · " + (if (scope == null) diff.mapNotNull { d -> l.groups.find { it.group.id == d.groupId }?.group?.name }.ifEmpty { listOf(a.kind) }.joinToString(", ")
                 else l.groups.find { it.group.id.toString() == scope }?.group?.name ?: a.kind)
         } catch (e: ApiError) {
-            state.update { it.copy(busy = false, error = errText(e)) }
+            // Same guard as the success path: an answer for another day must not show its error here.
+            state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else cur.copy(busy = false, error = errText(e)) }
             null
         }
     }
@@ -407,7 +417,7 @@ private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: Anwes
 
         if (st.dayChanged || st.driversChanged) GButton(
             if (st.dayChanged && st.driversChanged) "Tätigkeit und Fahrten speichern" else if (st.dayChanged) "Tätigkeit speichern" else "Fahrten speichern",
-            { onSave("day") }, primary = true, enabled = !st.busy,
+            { onSave("day") }, primary = true, enabled = !st.busy && !st.loading,
         )
         ErrorText(st.error)
         GCard {
@@ -557,7 +567,7 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
             }
             g.endTime?.let { end -> g.leaders.filter { it.id in ids }.mapNotNull { untilWarning(it.until, end) }.distinct() }.orEmpty()
                 .forEach { Text(it, color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)) }
-            if (changed) GButton("Speichern", { onSave(g.group.id.toString()) }, primary = true, enabled = !st.busy)
+            if (changed) GButton("Speichern", { onSave(g.group.id.toString()) }, primary = true, enabled = !st.busy && !st.loading)
         }
     }
     if (adding) PickerSheet("Leitung hinzufügen", st.coaches.filter { it.id !in ids }.map { Opt(it.id.toString(), it.name) }, "", { v -> vm.setLeaders(g, ids + UUID.fromString(v)); adding = false }, { adding = false }, search = true)
