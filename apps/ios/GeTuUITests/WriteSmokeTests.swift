@@ -14,7 +14,7 @@ final class WriteSmokeTests: XCTestCase {
     override func setUpWithError() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["GETU_WRITE"] == "1", "set GETU_WRITE=1")
         continueAfterFailure = false
-        let (data, _) = try sync(URL(string: "http://localhost:8080/api/v1/healthz")!)
+        let (data, _) = try sync(URL(string: "http://localhost:8080/api/v2/healthz")!)
         let env = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["env"] as? String
         guard env == "dev" else { throw Refused(why: "healthz env is \(env ?? "unreadable"), not dev: refusing to write") }
     }
