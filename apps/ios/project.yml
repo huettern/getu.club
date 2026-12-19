@@ -18,6 +18,7 @@ packages:
   swift-openapi-generator: { url: https://github.com/apple/swift-openapi-generator, exactVersion: 1.14.4 }
   swift-openapi-runtime: { url: https://github.com/apple/swift-openapi-runtime, exactVersion: 1.13.4 }
   swift-openapi-urlsession: { url: https://github.com/apple/swift-openapi-urlsession, exactVersion: 1.4.0 }
+  swift-sodium: { url: https://github.com/jedisct1/swift-sodium, exactVersion: 0.12.0 }
   swift-snapshot-testing: { url: https://github.com/pointfreeco/swift-snapshot-testing, exactVersion: 1.19.7 }
 targets:
   GeTu:
@@ -65,9 +66,13 @@ targets:
   GeTuTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [GeTuTests]
+    sources:
+      - GeTuTests
+      - { path: ../../crypto/vectors/v1/primitives.json, buildPhase: resources }
     dependencies:
       - target: GeTu
+      - package: swift-sodium
+        product: Sodium
       - package: swift-snapshot-testing
         product: SnapshotTesting
     settings:
