@@ -30,7 +30,7 @@ export function readLogo(req: FastifyRequest) {
 export const LOGO_BODY_LIMIT = 8 * MAX_LOGO;
 const filters = {
   type: "object",
-  properties: { area: { type: "string", enum: ["plan", "calendar", "people", "system", "auth", "mail", "elements", "pay"] }, personId: { type: "string", format: "uuid" }, from: { type: "string", format: "date" }, to: { type: "string", format: "date" } },
+  properties: { area: { type: "string", enum: ["plan", "calendar", "people", "system", "auth", "mail", "elements", "settings", "pay"] }, personId: { type: "string", format: "uuid" }, from: { type: "string", format: "date" }, to: { type: "string", format: "date" } },
 };
 const AUDIT_SQL = `SELECT id::text, at, person_id AS "personId", actor, area, action, text, detail FROM audit_log
   WHERE ($1::text IS NULL OR area = $1) AND ($2::uuid IS NULL OR person_id = $2)

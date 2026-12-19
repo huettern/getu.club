@@ -248,6 +248,9 @@ describe("audit log", () => {
     expect(p2.items.length).toBeGreaterThan(0);
     expect(Number(p2.items[0].id)).toBeLessThan(Number(p1.items[49].id));
     expect((await lea("GET", "/audit?cursor=abc")).statusCode).toBe(400);
+    const st = await lea("GET", "/audit?area=settings");
+    expect(st.statusCode).toBe(200);
+    expect(st.json().items.every((e: any) => e.area === "settings")).toBe(true);
     const csv = await lea("GET", "/audit.csv?area=system");
     expect(csv.headers["content-type"]).toContain("text/csv");
     expect(csv.body.split("\r\n")[0]).toBe('"Zeit","Person","Bereich","Aktion","Was"');
