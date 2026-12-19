@@ -38,8 +38,8 @@ jobs:
           files=$(git diff --name-only "$BASE" HEAD) || files=.github/  # No usable base commit, so every job runs.
           echo "$files"
           grep -qvE '^(apps/(android|ios)/|docs/)|\.md$' <<<"$files" && echo api-web=true >> "$GITHUB_OUTPUT"
-          grep -qE '^(\.github/|api/|apps/android/)' <<<"$files" && echo android=true >> "$GITHUB_OUTPUT"
-          grep -qE '^(\.github/|api/|apps/ios/|package\.json$)' <<<"$files" && echo ios=true >> "$GITHUB_OUTPUT"
+          grep -qE '^(\.github/|api/|apps/android/|crypto/)' <<<"$files" && echo android=true >> "$GITHUB_OUTPUT"
+          grep -qE '^(\.github/|api/|apps/ios/|crypto/|package\.json$)' <<<"$files" && echo ios=true >> "$GITHUB_OUTPUT"
           true
 
   scans:
