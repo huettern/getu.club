@@ -13,7 +13,7 @@ final class PictogramCache {
 
     func image(_ sha: String, thumb: Bool) async -> UIImage? {
         if let i = cached(sha, thumb: thumb) { return i }
-        var c = URLComponents(url: Api.baseURL.appendingPathComponent("api/v1/elements/pictograms/\(sha)"), resolvingAgainstBaseURL: false)!
+        var c = URLComponents(url: Api.baseURL.appendingPathComponent("api/v2/packets/getu/elements/pictograms/\(sha)"), resolvingAgainstBaseURL: false)!
         if thumb { c.queryItems = [URLQueryItem(name: "size", value: "thumb")] }
         guard let (data, r) = try? await Api.session.data(from: c.url!), (r as? HTTPURLResponse)?.statusCode == 200, let i = UIImage(data: data) else { return nil }
         cache.setObject(i, forKey: key(sha, thumb))
