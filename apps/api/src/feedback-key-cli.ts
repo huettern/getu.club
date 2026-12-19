@@ -20,7 +20,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const [cmd, name = ""] = process.argv.slice(2);
     if (!["create", "list", "revoke"].includes(cmd ?? "") || (cmd !== "list" && (name.length < 1 || name.length > 100))) throw new Error(`Usage: ${USAGE}`);
     await prepareDatabase(pool, process.env.APP_ENV ?? "");
-    if (cmd === "create") console.log(`${await createKey(pool, name)}\nShown once; store it now. It reads feedback only (GET /api/v1/feedback-export).`);
+    if (cmd === "create") console.log(`${await createKey(pool, name)}\nShown once; store it now. It reads feedback only (GET /api/v2/feedback-export).`);
     else if (cmd === "revoke") { if (!(await revokeKey(pool, name))) throw new Error(`No active key named "${name}".`); console.log("Revoked."); }
     else for (const k of await listKeys(pool)) console.log([k.name, k.createdAt.toISOString(), `last used ${k.lastUsedAt?.toISOString() ?? "never"}`, k.revokedAt ? `revoked ${k.revokedAt.toISOString()}` : "active"].join("  "));
   } catch (e) {
