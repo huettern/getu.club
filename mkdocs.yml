@@ -33,6 +33,7 @@ nav:
       - J+S course scope, place and leader function: adr/0015-js-course-scope.md
       - Platform users, password rule, names, «nicht erfasst», catch-up list: adr/0016-walk-follow-ups.md
       - Colour per group: adr/0017-group-colour.md
+      - libsodium spike, shared primitive vectors, Argon2id timing: adr/0018-libsodium-spike.md
       - Writing a sport packet: packets.md
   - Data model:
       - Data inventory: privacy/data-inventory.md
