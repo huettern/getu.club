@@ -1,6 +1,6 @@
 # ADR 0018: libsodium spike, shared primitive vectors and Argon2id timing
 
-Status: proposed · Date: 2026-12-19 · Deciders: the maintainers · Noah approved starting the spike · Reviews needed: security (crypto), reviewer
+Status: accepted · Date: 2026-12-19 · Deciders: the maintainers · Noah approved starting the spike · Reviews needed: security (crypto), reviewer
 
 ## Context
 
@@ -112,7 +112,7 @@ An agent cannot measure a phone; Noah does, with two small harnesses that ship i
 - Web: 23 vector tests pass in `pnpm test`; `dist/` holds no libsodium.
 - Android: `pnpm android:test` passes once the test calls `crypto_pwhash` through `sodiumJna` (decision 2 rule); the `-jvm` artifact resolves on the unit-test classpath; JNA is needed at compile time, in test and staging only; release and debug runtime classpaths hold neither ionspin nor JNA.
 - iOS: 7 of 7 vector tests pass in `pnpm ios:test`; `Sodium` is on `GeTuTests` only.
-- Still open: the device run on Noah's phone (Android `.so` vectors and timing) and the web timing page on the phones.
+- Device runs (Pixel 6, table in `crypto/vectors/README.md`): the Android `.so` and the web pass all `pwhash` vectors; 64 MiB median 154 ms (app) and 200 ms (Firefox), far under 1 s, so §4.2 stays at 64 MiB.
 
 ## Gates before the real crypto code (M6.3)
 
@@ -168,9 +168,9 @@ No expand, migrate or contract. Release builds of web, Android and iOS are uncha
     - Check: `pnpm ios:test`; the `GeTu` app target has no `Sodium` dependency in `project.yml`.
 5. **Reviews.** `security` (separate session) reads the generator, the vector file against §2 and §4.2, and all three tests; `reviewer` reads the whole change. Crypto change: Noah approves before the push.
 
-## Open questions for Noah
+## Decisions by Noah (2026-12-19)
 
-1. Which phone counts as mid-range? If your phone is a recent flagship, a measurement on an older or cheaper Android phone (about 4 GB RAM) is needed as well, or the result is too optimistic.
-2. Is a second launcher icon «Argon2 messen» in the GeTu Test app acceptable until the crypto design replaces it?
-3. Report the `PasswordHash` length bug upstream (`pwhash`, `str`, `strVerify`, `strNeedsRehash` all pass `String.length`; a public issue on ionspin/kotlin-multiplatform-libsodium with the failing input, no project data)? Recommended: it silently gives wrong hashes for every user of the wrapper. Our code does not depend on the fix.
-4. Gates 1 (libsodium version) and 3 (password normalisation) above, with `security`.
+1. The Pixel 6 counts as the reference phone; with five times the headroom to 1 s, no second, slower phone is measured.
+2. The launcher icon «Argon2 messen» stays in the GeTu Test app until M6.3 removes it.
+3. The `PasswordHash` length bug is not reported upstream; our code calls `crypto_pwhash` directly.
+4. Gate 1: accepted minimum libsodium per platform: 1.0.20 on Android (ionspin 0.9.6), 1.0.22 on web and iOS. Reason: CVE-2025-69277 lies in `crypto_core_ed25519_is_valid_point`, which suite `0x01` does not use. Gates 2 and 3 stay open for M6.3.
