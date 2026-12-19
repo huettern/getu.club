@@ -35,7 +35,7 @@ export type Status = {
   sessions: number
 }
 export type Backup = { name: string; at: string; trigger: 'auto' | 'before_generate' | 'manual'; person: string | null; size: number }
-export type AuditArea = 'plan' | 'calendar' | 'people' | 'system' | 'auth' | 'mail' | 'pay'
+export type AuditArea = 'plan' | 'calendar' | 'people' | 'system' | 'auth' | 'mail' | 'elements' | 'settings' | 'pay'
 export type AuditEntry = { id: string; at: string; personId: string | null; actor: string; area: AuditArea; action: string; text: string }
 export type AuditFilter = { area?: AuditArea; personId?: string; from?: string; to?: string }
 /** Query string of `GET /platform/feedback`: only the filters that are set. */
