@@ -3,6 +3,9 @@ package ch.getu.app
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -159,16 +162,18 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
 
             // Plan, Leiterplanung and Anwesenheit belong to the club's features; with Trainingsplan off Start is only the greeting.
             if (plan) {
-                GCard(Modifier.clickable(role = Role.Button) { go("plan") }) {
+                // The sport colour, not `training.color`: clients colour a training by its sport (design brief), today always getu.
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tok.radiusTile)).background(Tok.sportGetu).clickable(role = Role.Button) { go("plan") }) {
                     Column(Modifier.padding(Tok.space4), Arrangement.spacedBy(Tok.space2)) {
                         // `apps/web/src/Start.tsx` says "Nächstes Training"; «Dein nächstes Training» is the phone card of the Trainingsplan.
-                        Text(nextLabel(phase, next?.day?.date.toString() == now, attendance).uppercase(), color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
+                        Text(nextLabel(phase, next?.day?.date.toString() == now, attendance).uppercase(), color = Color.White, style = MaterialTheme.typography.labelSmall)
                         if (next != null) {
                             val (day, s, g) = next
-                            WithDisc(g) { Text("${formatDay(day.date.toString())} · ${startGroupLabel(g.group.name, g.group.level)}", style = MaterialTheme.typography.titleMedium) }
-                            Muted("${s.startTime}–${s.endTime} · ${s.facility.name} · ${coachNames(g, me.id)}")
-                            if (attendance && day.date.toString() <= now) GButton("Anwesenheit erfassen", { go("anwesend") }, primary = true)
-                        } else if (st.days != null) Text("Kein Training in den nächsten 14 Tagen", style = MaterialTheme.typography.titleMedium)
+                            WithDisc(g, Color.White) { Text("${formatDay(day.date.toString())} · ${startGroupLabel(g.group.name, g.group.level)}", color = Color.White, style = MaterialTheme.typography.titleMedium) }
+                            Text("${s.startTime}–${s.endTime} · ${s.facility.name} · ${coachNames(g, me.id)}", color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal))
+                            // Not primary: a petrol button would vanish on the blue tile.
+                            if (attendance && day.date.toString() <= now) GButton("Anwesenheit erfassen", { go("anwesend") })
+                        } else if (st.days != null) Text("Kein Training in den nächsten 14 Tagen", color = Color.White, style = MaterialTheme.typography.titleMedium)
                         if (nday != null && !allGroups) GButton("Alle Gruppen anzeigen", { allGroups = true })
                     }
                 }

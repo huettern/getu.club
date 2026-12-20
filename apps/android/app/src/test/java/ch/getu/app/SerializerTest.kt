@@ -13,6 +13,7 @@ import ch.getu.api.models.ElementListInput
 import ch.getu.api.models.Me
 import ch.getu.api.models.PatchGroupSessionRequest
 import ch.getu.api.models.Participant
+import ch.getu.api.models.Preferences
 import ch.getu.app.screens.dates
 import ch.getu.api.models.SetSlotUntilRequest
 import kotlinx.serialization.decodeFromString
@@ -82,5 +83,11 @@ class SerializerTest {
 
     @Test fun registerDeviceBody() {
         assertEquals("""{"token":"t","platform":"android"}""", json.encodeToString(RegisterMyDeviceRequest("t", "android")))
+    }
+
+    // The server rejects null for the optional preference fields (additionalProperties false, no coercion): they go out as a value or not at all.
+    @Test fun preferencesNeverSendNull() {
+        assertEquals("""{"notifyAttendance":true,"notifyHour":9,"notifyEvery":1}""", json.encodeToString(Preferences(true, 9, 1)))
+        assertEquals("""{"notifyAttendance":true,"notifyHour":9,"notifyEvery":1,"notifyOpenSlots":false,"notifyOpenHour":7}""", json.encodeToString(Preferences(true, 9, 1, false, 7)))
     }
 }

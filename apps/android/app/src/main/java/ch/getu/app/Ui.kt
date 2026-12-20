@@ -165,11 +165,11 @@ fun AppBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable Row
     HorizontalDivider(color = Tok.line)
 }
 
-/** Light pill snackbar (replaces the `toast` of `apps/web/src/act.tsx`): fits its content, centered, separated from the page by a line and a shadow. */
+/** Light pill snackbar (replaces the `toast` of `apps/web/src/act.tsx`): fits its content, centered, separated from the page by a shadow. */
 @Composable
 fun GSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) = SnackbarHost(state, modifier.fillMaxWidth().padding(horizontal = 12.dp), snackbar = {
     Box(Modifier.fillMaxWidth(), Alignment.Center) {
-        Snackbar(it, Modifier.shadow(6.dp, CircleShape).border(1.dp, Tok.line, CircleShape), shape = CircleShape, containerColor = Tok.surfaceRaised, contentColor = Tok.ink, actionColor = Tok.petrol)
+        Snackbar(it, Modifier.shadow(6.dp, CircleShape), shape = CircleShape, containerColor = Tok.surfaceRaised, contentColor = Tok.ink, actionColor = Tok.petrol)
     }
 })
 

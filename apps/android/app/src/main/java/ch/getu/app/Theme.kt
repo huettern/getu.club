@@ -47,6 +47,7 @@ object Tok {
     val radiusSm = 4.dp
     val radiusMd = 8.dp
     val radiusLg = 16.dp
+    val radiusTile = 24.dp
 }
 
 // Type scale, size/line height and weight: display 32/36 700 · title 22/28 600 · heading 17/24 600 · body 16/24 400 · label 14/20 500 · caption 12/16 500.

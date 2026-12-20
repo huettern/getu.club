@@ -73,7 +73,7 @@ fun ApparatusLegend() {
 
 /** A title with the group's apparatus icons after it, as the Trainingsplan rows. */
 @Composable
-fun WithDisc(g: GroupSession, title: @Composable () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) { title(); g.resources.forEach { Apparatus(it) } }
+fun WithDisc(g: GroupSession, color: Color = Color.Unspecified, title: @Composable () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) { title(); g.resources.forEach { Apparatus(it, color = color) } }
 
 fun disc(g: GroupSession) = g.resources.joinToString(" · ")
 

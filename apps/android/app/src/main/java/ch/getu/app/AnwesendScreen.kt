@@ -56,6 +56,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -182,41 +184,21 @@ class AnwesendViewModel : ViewModel() {
     /** A Fahrt (trip) belongs to a Wettkampf (competition): another Tätigkeit (activity) clears it. */
     fun setKind(k: String) = edit { it.copy(kind = k, duration = durationFor(k, it.duration), drivers = if (k == AttendanceKind.Wettkampf) it.drivers else emptySet()) }
 
-    /** The snackbar text, or null when the save failed (the reason is in `state.error`). `scope`: a group id saves only that group, "day" only Tätigkeit and Fahrten, null everything (the unsaved-changes dialog). */
-    suspend fun save(meId: UUID, scope: String? = null): String? {
+    /** The snackbar text, or null when the save failed (the reason is in `state.error`). Saves everything changed in one request. */
+    suspend fun save(meId: UUID): String? {
         val s = state.value
         val l = s.loaded?.takeIf { !s.loading } ?: return null // While another day loads, `loaded` is still the old day, so a save would write to it.
         state.update { it.copy(busy = true, error = "") }
         return try {
-            val own = scope != null && scope != "day"
-            // A Fahrt is valid only for someone the server already knows as Leitung, plus this group's edit.
-            val known = fahrtRows(l.groups, if (own) s.leaders.filterKeys { it.toString() == scope } else emptyMap(), s.names).map { it.id }.toSet()
-            val sent = if (s.kind == AttendanceKind.Wettkampf) s.driving.filter { scope == null || it in known } else emptyList()
-            val diff = when { scope == "day" -> emptyList(); own -> s.diff.filter { it.groupId.toString() == scope }; else -> s.diff }
-            val body = SaveAttendanceRequest(s.kind, sent, diff.map { SaveAttendanceRequestGroupsInner(it.groupId, it.added, it.removed, it.leaders, if (it.empty) true else null, if (it.skipped) true else null) }, s.duration)
+            val diff = s.diff
+            val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), diff.map { SaveAttendanceRequestGroupsInner(it.groupId, it.added, it.removed, it.leaders, if (it.empty) true else null, if (it.skipped) true else null) }, s.duration)
             val a = api.call { api.attendance.saveAttendance(l.date, body) }
             val seen = l.log.map(::logKey).toSet()
             val others = a.log.filter { logKey(it) !in seen && it.by.id != meId }
             val notice = if (others.isEmpty()) "" else "Seit dem Laden geändert: ${others.joinToString("; ") { "${logSentence(it)} (${time(it.at)})" }}"
-            state.update { cur ->
-                // The picked day changed while saving: the answer is for another day.
-                if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false)
-                else if (scope == null) fresh(a, cur).copy(notice = notice)
-                else {
-                    // The saved group adopts the server's state; other groups keep their local edits.
-                    val done = a.groups.filter { it.group.id.toString() == scope }
-                    val gid = done.firstOrNull()?.group?.id
-                    val doneIds = done.flatMap { g -> g.members.map { it.id } }.toSet()
-                    cur.copy(
-                        loaded = a, present = cur.present.filter { it !in doneIds }.toSet() + presentIds(done), kind = a.kind, duration = a.durationMin,
-                        empties = cur.empties - setOfNotNull(gid), skips = cur.skips - setOfNotNull(gid), leaders = cur.leaders.filterKeys { it != gid },
-                        drivers = a.drivers.map { it.id }.toSet() + (if (s.kind == AttendanceKind.Wettkampf) cur.drivers.filter { it !in sent } else emptyList()),
-                        busy = false, error = "", notice = notice,
-                    )
-                }
-            }
-            "Gespeichert · " + (if (scope == null) diff.mapNotNull { d -> l.groups.find { it.group.id == d.groupId }?.group?.name }.ifEmpty { listOf(a.kind) }.joinToString(", ")
-                else l.groups.find { it.group.id.toString() == scope }?.group?.name ?: a.kind)
+            // The picked day changed while saving: the answer is for another day.
+            state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else fresh(a, cur).copy(notice = notice) }
+            "Gespeichert · " + diff.mapNotNull { d -> l.groups.find { it.group.id == d.groupId }?.group?.name }.ifEmpty { listOf(a.kind) }.joinToString(", ")
         } catch (e: ApiError) {
             // Same guard as the success path: an answer for another day must not show its error here.
             state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else cur.copy(busy = false, error = errText(e)) }
@@ -262,8 +244,8 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
     val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     BackHandler(enabled = st.edits && !leaving) { pending = "" }
     LaunchedEffect(leaving) { if (leaving) dispatcher?.onBackPressed() }
-    fun save(which: String? = null, then: (() -> Unit)? = null) = scope.launch {
-        val text = vm.save(me.id, which) ?: return@launch
+    fun save(then: (() -> Unit)? = null) = scope.launch {
+        val text = vm.save(me.id) ?: return@launch
         snack.currentSnackbarData?.dismiss()
         then?.invoke()
         // The screen stays editable, so «Anpassen» only closes the note; it replaces the web's result card (`apps/web/src/Anwesenheit.tsx`).
@@ -281,7 +263,11 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
             if (st.loadError) { ErrorText("Die Anwesenheit konnte nicht geladen werden."); GButton("Nochmals versuchen", { vm.load(date) }) }
             else Muted("Lädt …")
         } else {
-            Day(l, st, me, vm, date, focus?.let(UUID::fromString), nearestTraining(recent, date, max), ::pickDay, { save(it) }, Modifier.weight(1f))
+            // A pull reloads the day and would drop the unsaved edits, so it is skipped while there are any.
+            PullToRefreshBox(st.loading, { if (st.edits) scope.launch { snack.showSnackbar("Zuerst speichern, dann aktualisieren.") } else vm.load(date) }, Modifier.weight(1f)) {
+                Day(l, st, me, vm, date, focus?.let(UUID::fromString), nearestTraining(recent, date, max), ::pickDay, Modifier.fillMaxSize())
+            }
+            if (st.edits) SaveBar(st.busy, st.loading, st.error) { save() }
         }
     }
 
@@ -297,6 +283,18 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
             dismissButton = { GTextButton("Abbrechen", { cancel() }) },
             containerColor = Tok.surfaceRaised,
         )
+    }
+}
+
+/** Pinned above the bottom bar while a group has unsaved edits: shows the progress, or the reason and a retry (the edits stay). */
+@Composable
+private fun SaveBar(saving: Boolean, loading: Boolean, error: String, onSave: () -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Tok.surfaceRaised)) {
+        HorizontalDivider(color = Tok.line)
+        Column(Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(Tok.space1)) {
+            if (!saving) ErrorText(if (error.isEmpty()) "" else "$error Deine Änderungen sind noch da.")
+            GButton(if (saving) "Wird gespeichert …" else if (error.isNotEmpty()) "Erneut versuchen" else "Speichern", onSave, primary = true, enabled = !saving && !loading)
+        }
     }
 }
 
@@ -340,7 +338,7 @@ private fun OpenList(modifier: Modifier, onPick: (String, UUID) -> Unit) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: AnwesendViewModel, date: String, wantedGroup: UUID?, jump: String?, onPickDay: (String) -> Unit, onSave: (String) -> Unit, modifier: Modifier) {
+private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: AnwesendViewModel, date: String, wantedGroup: UUID?, jump: String?, onPickDay: (String) -> Unit, modifier: Modifier) {
     val manager = me.roles.any { it == ch.getu.app.logic.Role.head_coach || it == ch.getu.app.logic.Role.club_admin }
     var slotFilter by rememberSaveable { mutableStateOf("") }
     var showLog by rememberSaveable { mutableStateOf(false) }
@@ -381,12 +379,12 @@ private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: Anwes
         }
 
         val (mine, others) = shown.partition { it.mine }
-        mine.forEach { GroupCard(it, st, vm, "Deine Gruppe", it.group.id == wantedGroup, onSave) }
+        mine.forEach { GroupCard(it, st, vm, "Deine Gruppe", it.group.id == wantedGroup) }
         if (others.isNotEmpty()) {
             HorizontalDivider(color = Tok.line, thickness = 2.dp)
             Text("Weitere Gruppen", color = Tok.inkMuted, style = MaterialTheme.typography.titleMedium)
         }
-        others.forEach { GroupCard(it, st, vm, null, it.group.id == wantedGroup, onSave) }
+        others.forEach { GroupCard(it, st, vm, null, it.group.id == wantedGroup) }
 
         PickerField("Tätigkeit", st.kind) { pickKind = true }
         Muted((ATTENDANCE_KINDS.find { it.first == st.kind }?.second?.plus(". ") ?: "") + "Die Tätigkeit gilt für den ganzen Tag und alle Gruppen.")
@@ -415,11 +413,7 @@ private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: Anwes
             }
         }
 
-        if (st.dayChanged || st.driversChanged) GButton(
-            if (st.dayChanged && st.driversChanged) "Tätigkeit und Fahrten speichern" else if (st.dayChanged) "Tätigkeit speichern" else "Fahrten speichern",
-            { onSave("day") }, primary = true, enabled = !st.busy && !st.loading,
-        )
-        ErrorText(st.error)
+        if (!st.edits) ErrorText(st.error)
         GCard {
             Column(Modifier.padding(Tok.space4), Arrangement.spacedBy(6.dp)) {
                 GTextButton("Verlauf (${l.log.size}) ${if (showLog) "▴" else "▾"}", { showLog = !showLog })
@@ -498,7 +492,7 @@ private fun CalendarDay(c: String, st: DayState, open: String, selected: Boolean
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, vm: AnwesendViewModel, overline: String?, wanted: Boolean, onSave: (String) -> Unit) {
+private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, vm: AnwesendViewModel, overline: String?, wanted: Boolean) {
     val ms = g.members.filter { it.moved != true }
     val here = ms.count { it.id in st.present }
     val all = here == ms.size
@@ -567,7 +561,6 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
             }
             g.endTime?.let { end -> g.leaders.filter { it.id in ids }.mapNotNull { untilWarning(it.until, end) }.distinct() }.orEmpty()
                 .forEach { Text(it, color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)) }
-            if (changed) GButton("Speichern", { onSave(g.group.id.toString()) }, primary = true, enabled = !st.busy && !st.loading)
         }
     }
     if (adding) PickerSheet("Leitung hinzufügen", st.coaches.filter { it.id !in ids }.map { Opt(it.id.toString(), it.name) }, "", { v -> vm.setLeaders(g, ids + UUID.fromString(v)); adding = false }, { adding = false }, search = true)
@@ -580,12 +573,12 @@ private fun LeaderChip(name: String, plan: Boolean, onRemove: () -> Unit) {
     Row(
         Modifier.heightIn(min = 48.dp).background(if (plan) Tok.petrolSoft else Tok.ink, MaterialTheme.shapes.medium)
             .then(if (plan) Modifier.drawBehind { drawRoundRect(Tok.petrol, cornerRadius = CornerRadius(8.dp.toPx()), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(12f, 8f)))) } else Modifier)
-            .clickable(role = Role.Button, onClick = onRemove).semantics { contentDescription = "$name${if (plan) ", aus dem Plan" else ""}, entfernen" }.padding(horizontal = 12.dp),
+            .clickable(role = Role.Button, onClick = onRemove).semantics { contentDescription = if (plan) "$name, aus Plan, entfernen" else "$name entfernen" }.padding(horizontal = 12.dp),
         Arrangement.spacedBy(6.dp), Alignment.CenterVertically,
     ) {
-        Icon(Icons.check, null, Modifier.size(16.dp), tint = fg)
         Text(name, color = fg, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
         if (plan) Text("aus Plan", Modifier.border(1.dp, Tok.petrol, RoundedCornerShape(4.dp)).padding(horizontal = 4.dp), color = Tok.petrol, style = MaterialTheme.typography.labelSmall)
+        Icon(Icons.close, null, Modifier.size(16.dp), tint = fg)
     }
 }
 
@@ -600,19 +593,19 @@ private fun OpenChip() =
         Text("Offen", color = Tok.amber, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
     }
 
-/** Selected = petrol-soft with a green check (not filled ink, as in `apps/web/src/Anwesenheit.tsx`); a moved member is greyed and cannot be changed. */
+/** Selected = sport-colour fill, white text and a white check (the check and the checkbox state also say it without colour); a moved member is greyed and cannot be changed. */
 @Composable
 private fun NameToggle(name: String, on: Boolean, moved: Boolean, onChange: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (moved) 0.5f else 1f)
-            .background(if (on) Tok.petrolSoft else Tok.surfaceRaised, MaterialTheme.shapes.medium)
-            .border(BorderStroke(1.dp, if (on) Tok.petrol else Tok.inkMuted), MaterialTheme.shapes.medium)
+            .background(if (on) Tok.sportGetu else Tok.surfaceRaised, RoundedCornerShape(20.dp))
+            .border(BorderStroke(1.dp, if (on) Tok.sportGetu else Tok.inkMuted), RoundedCornerShape(20.dp))
             .toggleable(on, !moved, Role.Checkbox) { onChange() }.padding(horizontal = Tok.space2, vertical = Tok.space1),
         Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
     ) {
-        if (on) Icon(Icons.check, null, Modifier.size(18.dp), tint = Tok.present)
+        if (on) Icon(Icons.check, null, Modifier.size(18.dp), tint = Color.White)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal))
+            Text(name, Modifier.semantics { contentDescription = name }, color = if (on) Color.White else Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal))
             if (moved) Text("nicht mehr in der Gruppe", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
         }
     }

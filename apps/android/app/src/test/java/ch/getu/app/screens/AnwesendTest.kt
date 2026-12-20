@@ -10,6 +10,10 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipe
+import androidx.compose.ui.test.swipeDown
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.text.TextLayoutResult
 import java.time.LocalDate
 import org.junit.Assert.assertEquals
@@ -21,28 +25,50 @@ class AnwesendTest : ScreenTest() {
     private companion object { const val LONG = "Jasmin Schwarzenegger" }
 
     override fun stubs() {
-        if (testName == "loadErrorShowsGermanText") server.problem("GET", "/attendance", 500, "internal")
-        else if (testName == "longNamesBreakOnlyAfterSpaceOrHyphen") server.on("GET", "/attendance", dates(javaClass.classLoader!!.getResource("api/GET_attendance.json")!!.readText()).replace("Jasmin Probe", LONG))
-        else server.onFixture("PUT", "/attendance/${LocalDate.now()}", "GET_attendance")
+        if (testName == "failedSaveKeepsEditsAndOffersRetry") {
+            server.onFixture("GET", "/attendance", "GET_attendance")
+            server.problem("PUT", "/attendance/${dates("__TODAY__")}", 500, "internal")
+        } else if (testName == "loadErrorShowsGermanText") server.problem("GET", "/attendance", 500, "internal")
+        else if (testName == "longNamesStayOnOneLine") server.on("GET", "/attendance", dates(javaClass.classLoader!!.getResource("api/GET_attendance.json")!!.readText()).replace("Jasmin Probe", LONG))
+        else server.onFixture("PUT", "/attendance/${dates("__TODAY__")}", "GET_attendance")
     }
 
-    private fun assertBreaksOnlyAfterSpaceOrHyphen() {
+    private fun assertOneLine() {
         val node = compose.onNode(hasText(LONG)).fetchSemanticsNode()
         val results = mutableListOf<TextLayoutResult>()
         node.config[SemanticsActions.GetTextLayoutResult].action!!(results)
-        val l = results.single()
-        assertTrue(l.lineCount > 1)
-        assertTrue(node.boundsInRoot.right < compose.onRoot().fetchSemanticsNode().size.width * 0.6) // first of two columns
-        (0 until l.lineCount - 1).forEach { i -> assertTrue(l.layoutInput.text.text[l.getLineEnd(i) - 1] in " -") }
+        assertEquals(1, results.single().lineCount)
     }
 
     @Config(qualifiers = "w411dp-h891dp")
-    @Test fun longNamesBreakOnlyAfterSpaceOrHyphen() {
+    @Test fun longNamesStayOnOneLine() {
         tab("Anwesenheit")
         waitFor(LONG)
-        assertBreaksOnlyAfterSpaceOrHyphen()
+        assertOneLine()
         compose.onNode(hasText(LONG)).performScrollTo().performClick()
-        assertBreaksOnlyAfterSpaceOrHyphen()
+        assertOneLine()
+    }
+
+    @Test fun failedSaveKeepsEditsAndOffersRetry() {
+        tab("Anwesenheit")
+        waitFor("Jasmin Probe")
+        compose.onNode(hasText("Jasmin Probe")).performScrollTo().performClick()
+        tap("Speichern")
+        waitFor("Erneut versuchen")
+        waitFor("noch nicht gespeichert", substring = true)
+    }
+
+    @Test fun pullToRefreshIsSkippedWhileEditsArePending() {
+        tab("Anwesenheit")
+        waitFor("Jasmin Probe")
+        compose.onNode(hasText("Jasmin Probe")).performScrollTo().performClick()
+        waitFor("noch nicht gespeichert", substring = true)
+        val loads = server.sent("GET", "/attendance").size
+        repeat(3) { compose.onRoot().performTouchInput { swipeDown() } } // scrolls the day back to its top
+        compose.onRoot().performTouchInput { swipe(Offset(centerX, 300f), Offset(centerX, 900f), 1_500) } // then a slow drag past the pull threshold
+        waitFor("Zuerst speichern, dann aktualisieren.")
+        assertEquals(loads, server.sent("GET", "/attendance").size)
+        waitFor("noch nicht gespeichert", substring = true)
     }
 
     @Test fun saveSendsOnlyTheDelta() {
