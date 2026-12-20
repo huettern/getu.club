@@ -31,7 +31,7 @@ export function PlatformSystem() {
         {tab === 'status' && <StatusCard />}
         {s && (
           <>
-            {tab === 'sicherung' && <SettingsCard s={s} patch={api.patchPlatformSettings} title="Datensicherung" hint="Eine Sicherung enthält die ganze Datenbank, alle Vereine. Wiederherstellen geschieht bewusst nicht hier, sondern durch den Betreiber auf dem Server."
+            <SettingsCard hidden={tab !== 'sicherung'} s={s} patch={api.patchPlatformSettings} title="Datensicherung" hint="Eine Sicherung enthält die ganze Datenbank, alle Vereine. Wiederherstellen geschieht bewusst nicht hier, sondern durch den Betreiber auf dem Server."
               parse={(f) => ({ backupEnabled: f.get('backupEnabled') === 'on', backupTime: txt(f, 'backupTime'), backupKeepDays: num(f, 'backupKeepDays') })}
               extra={<button type="button" className="btn" disabled={busy} onClick={async () => { setBusy(true); await run(api.createBackup, 'Sicherung erstellt.'); setBusy(false) }}>{busy ? 'Sichern …' : 'Jetzt sichern'}</button>}>
               {(s) => (
@@ -44,8 +44,8 @@ export function PlatformSystem() {
                   <BackupTable />
                 </>
               )}
-            </SettingsCard>}
-            {tab === 'sicherheit' && <SettingsCard s={s} patch={api.patchPlatformSettings} title="Anmelden und Sicherheit" hint="Gilt für alle Konten, in allen Vereinen."
+            </SettingsCard>
+            <SettingsCard hidden={tab !== 'sicherheit'} s={s} patch={api.patchPlatformSettings} title="Anmelden und Sicherheit" hint="Gilt für alle Konten, in allen Vereinen."
               parse={(f) => ({ sessionDays: num(f, 'sessionDays'), maxFailedLogins: num(f, 'maxFailedLogins'), lockMinutes: num(f, 'lockMinutes'), passwordMinLength: num(f, 'passwordMinLength'), inviteDays: num(f, 'inviteDays') })}
               extra={<button type="button" className="btn danger" onClick={() => confirm('Alle anderen Personen in allen Vereinen abmelden? Deine eigene Sitzung bleibt bestehen.') && run(api.revokeAllSessions, (r) => `${r.removed} Sitzungen abgemeldet.`)}>Alle abmelden, alle Vereine</button>}>
               {(s) => (
@@ -57,8 +57,8 @@ export function PlatformSystem() {
                   <Num name="inviteDays" label="Einmal-Link gültig (Tage)" value={s.inviteDays} min={1} max={90} />
                 </div>
               )}
-            </SettingsCard>}
-            {tab === 'email' && <SettingsCard s={s} patch={api.patchPlatformSettings} title="E-Mail-Versand" hint={MAIL_HINT}
+            </SettingsCard>
+            <SettingsCard hidden={tab !== 'email'} s={s} patch={api.patchPlatformSettings} title="E-Mail-Versand" hint={MAIL_HINT}
               parse={(f) => ({ webmasterEmail: txt(f, 'webmasterEmail'), resetMinutes: num(f, 'resetMinutes'), passwordResetEnabled: f.get('passwordResetEnabled') === 'on', privacyUrl: txt(f, 'privacyUrl') })}
               extra={<TestMail />}>
               {(s) => (
@@ -72,7 +72,7 @@ export function PlatformSystem() {
                   </div>
                 </>
               )}
-            </SettingsCard>}
+            </SettingsCard>
           </>
         )}
       </div>

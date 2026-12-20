@@ -14,15 +14,14 @@ export const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(
 export const trigger = (b: Backup) => (b.trigger === 'auto' ? 'Automatisch' : b.trigger === 'before_generate' ? 'Vor «Plan generieren»' : `Von Hand${b.person ? `: ${b.person}` : ''}`)
 
 /** A card that saves explicitly: reads its fields from the form, sends only the keys it owns. `patch` is the club or the platform endpoint. */
-export function SettingsCard<S extends object>({ s, patch, title, hint, children, extra, parse }: { s: S; patch: (b: Partial<S>) => Promise<unknown>; title: string; hint: string; children: (s: S) => ReactNode; extra?: ReactNode; parse: (f: FormData) => Partial<S> }) {
+export function SettingsCard<S extends object>({ s, patch, title, hint, children, extra, parse, hidden }: { hidden?: boolean; s: S; patch: (b: Partial<S>) => Promise<unknown>; title: string; hint: string; children: (s: S) => ReactNode; extra?: ReactNode; parse: (f: FormData) => Partial<S> }) {
   const { msg, run } = useAct()
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     run(() => patch(parse(new FormData(e.currentTarget))), 'Gespeichert.')
   }
-  // keyed by the saved values, so the fields show what the server holds after a save
   return (
-    <form className="card" onSubmit={submit} key={JSON.stringify(s)}>
+    <form className="card" onSubmit={submit} hidden={hidden}>
       <h2>{title}</h2>
       <p className="muted">{hint}</p>
       {children(s)}
