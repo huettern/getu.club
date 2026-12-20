@@ -187,4 +187,13 @@ final class AttendanceTests: XCTestCase {
         XCTAssertEqual("2026-11-24", nearestTraining([cd("2026-11-24"), cd("2026-11-28", 0), cd("2026-11-30")], "2026-11-28", "2026-11-29"))
         XCTAssertNil(nearestTraining([], "2026-11-28", "2026-11-28"))
     }
+
+    @MainActor func testRefreshKeepsPendingEdits() async {
+        let model = AnwesendModel(loaded: AttendanceDay(date: "2026-11-25", kind: V.Training, recorded: false, drivers: [], groups: [grp("g1", [m("a", false)])], log: []))
+        model.toggle("a")
+        XCTAssertTrue(model.edits)
+        await model.refresh() // returns before any request while edits are pending
+        XCTAssertTrue(model.present.contains("a"))
+        XCTAssertFalse(model.loading)
+    }
 }

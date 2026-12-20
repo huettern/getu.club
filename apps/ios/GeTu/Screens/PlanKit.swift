@@ -19,13 +19,14 @@ struct GCard<Content: View>: View {
     var fill: Color = Tok.surfaceRaised
     var edge: Color = Tok.line
     var edgeWidth: CGFloat = 1
+    var radius: CGFloat = Tok.radiusLg
     @ViewBuilder var content: Content
     var body: some View {
         VStack(alignment: .leading, spacing: 0) { content }
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(fill)
-            .clipShape(RoundedRectangle(cornerRadius: Tok.radiusLg))
-            .overlay(RoundedRectangle(cornerRadius: Tok.radiusLg).stroke(edge, lineWidth: edgeWidth))
+            .clipShape(RoundedRectangle(cornerRadius: radius))
+            .overlay(RoundedRectangle(cornerRadius: radius).stroke(edge, lineWidth: edgeWidth))
     }
 }
 
@@ -82,9 +83,10 @@ struct ApparatusLegend: View {
 /// A title with the group's apparatus icons after it, as the Trainingsplan rows.
 struct WithDisc<Title: View>: View {
     let g: GroupSession
+    var color: Color = Tok.inkMuted
     @ViewBuilder var title: Title
     var body: some View {
-        HStack(spacing: Tok.space2) { title; ForEach(g.resources, id: \.self) { Apparatus(code: $0) } }
+        HStack(spacing: Tok.space2) { title; ForEach(g.resources, id: \.self) { Apparatus(code: $0, color: color) } }
     }
 }
 

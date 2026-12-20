@@ -95,19 +95,28 @@ final class AnwesendModel {
 
     func load(_ d: String) {
         loading = true; loadError = false
-        Task {
-            do {
-                let a = try await Api.call { try await Api.client.getAttendance(query: .init(date: d)).ok.body.json }
-                // The leaders list only decorates; a failure must not hide the day.
-                let people = try? await Api.call { try await Api.client.listPeople().ok.body.json }
-                guard d == date else { return } // another day was picked meanwhile
-                if let people { coaches = people.filter { $0.roles.contains(where: COACH_ROLES.contains) } }
-                notice = ""; fresh(a)
-            } catch {
-                guard d == date else { return }
-                // The old day must not stay under the new date: a save would write to the old one.
-                loading = false; loadError = true; loaded = nil
-            }
+        Task { await fetch(d) }
+    }
+
+    /// Pull to refresh: never over unsaved edits; a failed reload keeps the day on screen.
+    func refresh() async {
+        guard !edits, !loading, !date.isEmpty else { return }
+        await fetch(date, keep: true)
+    }
+
+    private func fetch(_ d: String, keep: Bool = false) async {
+        do {
+            let a = try await Api.call { try await Api.client.getAttendance(query: .init(date: d)).ok.body.json }
+            // The leaders list only decorates; a failure must not hide the day.
+            let people = try? await Api.call { try await Api.client.listPeople().ok.body.json }
+            guard d == date else { return } // another day was picked meanwhile
+            if let people { coaches = people.filter { $0.roles.contains(where: COACH_ROLES.contains) } }
+            notice = ""; fresh(a)
+        } catch {
+            guard d == date else { return }
+            if keep { loading = false; return }
+            // The old day must not stay under the new date: a save would write to the old one.
+            loading = false; loadError = true; loaded = nil
         }
     }
 
@@ -154,37 +163,19 @@ final class AnwesendModel {
         .init(kind: kind, durationMin: duration, drivers: sent, groups: diff.map { .init(groupId: $0.groupId, added: $0.added, removed: $0.removed, leaders: $0.leaders, empty: $0.empty ? true : nil, skipped: $0.skipped ? true : nil) })
     }
 
-    /// The toast text, or nil when the save failed (the reason is in `error`). `scope`: a group id saves only that group, "day" only Tätigkeit and Fahrten (trips), nil everything (the unsaved-changes dialog).
-    func save(meId: String, scope: String? = nil) async -> String? {
+    /// Saves everything in one request: the toast text, or nil when the save failed (the reason is in `error`, the edits stay).
+    func save(meId: String) async -> String? {
         guard let l = loaded else { return nil }
         busy = true; error = ""
         do {
-            let own = scope != nil && scope != "day"
-            // a Fahrt is valid only for someone the server already knows as Leitung (plus this group's edit)
-            let known = Set(fahrtRows(l.groups, own ? leaders.filter { $0.key == scope } : [:], names).map(\.id))
-            let sent = kind == V.Wettkampf ? driving.filter { scope == nil || known.contains($0) } : []
-            let diff = scope == "day" ? [] : own ? self.diff.filter { $0.groupId == scope } : self.diff
-            let b = body(diff, sent)
+            let diff = self.diff
+            let b = body(diff, kind == V.Wettkampf ? driving : [])
             let a = try await Api.call { try await Api.client.saveAttendance(path: .init(date: l.date), body: .json(b)).ok.body.json }
             let seen = Set(l.log.map(logKey))
             let others = a.log.filter { !seen.contains(logKey($0)) && $0.by.id != meId }
-            let note = others.isEmpty ? "" : "Seit dem Laden geändert: " + others.map { "\(logSentence($0)) (\(nowTime($0.at)))" }.joined(separator: "; ")
-            if scope == nil { fresh(a); notice = note }
-            else {
-                // the saved group adopts the server's state, other groups keep their local edits
-                let done = a.groups.filter { $0.group.id == scope }
-                let gid = done.first?.group.id
-                let doneIds = Set(done.flatMap { $0.members.map(\.id) })
-                present = present.filter { !doneIds.contains($0) }.union(presentIds(done))
-                let keep = kind == V.Wettkampf ? drivers.filter { !sent.contains($0) } : []
-                loaded = a; self.kind = a.kind; duration = a.durationMin
-                if let gid { empties.remove(gid); skips.remove(gid); leaders[gid] = nil }
-                drivers = Set(a.drivers.map(\.id)).union(keep)
-                busy = false; error = ""; notice = note; version += 1
-            }
-            let names = scope == nil
-                ? diff.compactMap { d in l.groups.first { $0.group.id == d.groupId }?.group.name }
-                : [l.groups.first { $0.group.id == scope }?.group.name ?? a.kind]
+            fresh(a)
+            notice = others.isEmpty ? "" : "Seit dem Laden geändert: " + others.map { "\(logSentence($0)) (\(nowTime($0.at)))" }.joined(separator: "; ")
+            let names = diff.compactMap { d in l.groups.first { $0.group.id == d.groupId }?.group.name }
             return "Gespeichert · " + (names.isEmpty ? [a.kind] : names).joined(separator: ", ")
         } catch {
             busy = false; self.error = errText(error)
@@ -219,6 +210,8 @@ struct AnwesendView: View {
                 .onChange(of: m.version, initial: true) { _, _ in scroll(proxy) }
                 .onChange(of: m.scrollTarget) { _, _ in scroll(proxy) }
             }
+            .refreshable { if m.openList { await m.loadTasks() } else if m.edits { app.show("Zuerst speichern, dann aktualisieren.") } else { await m.refresh() } }
+            .safeAreaInset(edge: .bottom, spacing: 0) { if !m.openList && m.edits { saveBar(m) } }
             .background(Tok.surface)
             .navigationTitle("Anwesenheit").lightBar()
         }
@@ -226,7 +219,7 @@ struct AnwesendView: View {
         .task(id: ObjectIdentifier(m)) { m.start() } // a fresh model (new login or club) loads itself
         .onChange(of: app.attendanceWish, initial: true) { _, w in apply(w) }
         .alert("Ungespeicherte Änderungen", isPresented: Binding(get: { m.pending != nil }, set: { if !$0 { m.pending = nil } })) {
-            Button("Speichern") { if let d = m.pending { m.pending = nil; save(nil) { m.changeDate(d) } } }
+            Button("Speichern") { if let d = m.pending { m.pending = nil; save { m.changeDate(d) } } }
             Button("Verwerfen", role: .destructive) { if let d = m.pending { m.pending = nil; m.changeDate(d) } }
             Button("Abbrechen", role: .cancel) { m.pending = nil }
         } message: { Text(m.loaded.map { saveSummary($0.groups, m.diff, m.dayChanged, m.driversChanged) } ?? "") }
@@ -264,11 +257,20 @@ struct AnwesendView: View {
         if let g = w.group { model.wantedGroup = g; model.scrollTarget = g }
     }
 
-    private func save(_ scope: String?, then: (() -> Void)? = nil) {
+    /// Pinned above the tab bar while any group has unsaved changes.
+    private func saveBar(_ m: AnwesendModel) -> some View {
+        VStack(spacing: Tok.space2) {
+            if !m.error.isEmpty { Text("\(m.error) Deine Änderungen sind noch da.").tok("label").foregroundStyle(Tok.absent).frame(maxWidth: .infinity, alignment: .leading) }
+            GButton(m.busy ? "Wird gespeichert …" : m.error.isEmpty ? "Speichern" : "Erneut versuchen", primary: true) { save() }.disabled(m.busy).accessibilityIdentifier("anwesend.save")
+        }
+        .padding(Tok.space4).frame(maxWidth: .infinity).background(Tok.surfaceRaised).overlay(alignment: .top) { Divider().overlay(Tok.line) }
+    }
+
+    private func save(then: (() -> Void)? = nil) {
         guard let me = app.me else { return }
         let m = model
         Task {
-            guard let text = await m.save(meId: me.id, scope: scope) else { return }
+            guard let text = await m.save(meId: me.id) else { return }
             then?()
             // The screen stays editable, so «Anpassen» only closes the note, which replaces the result card of the web page (apps/web/src/Anwesenheit.tsx).
             app.show(text, undo: {}, label: "Anpassen")
@@ -359,10 +361,7 @@ struct AnwesendView: View {
                 .padding(Tok.space4)
             }
         }
-        if m.dayChanged || m.driversChanged {
-            GButton(m.dayChanged && m.driversChanged ? "Tätigkeit und Fahrten speichern" : m.dayChanged ? "Tätigkeit speichern" : "Fahrten speichern", primary: true) { save("day") }.disabled(m.busy)
-        }
-        ErrorBox(m.error)
+        if !m.edits { ErrorBox(m.error) } // with changes pending, the save bar shows the error
         GCard {
             VStack(alignment: .leading, spacing: 6) {
                 Button { m.showLog.toggle() } label: {
@@ -423,7 +422,7 @@ struct AnwesendView: View {
     }
 
     private func groupCard(_ g: AttGroup, _ model: AnwesendModel, overline: String?, names: [String: String]) -> some View {
-        GroupCard(model: model, g: g, overline: overline, names: names) { save($0) }.id(g.group.id)
+        GroupCard(model: model, g: g, overline: overline, names: names).id(g.group.id)
     }
 }
 

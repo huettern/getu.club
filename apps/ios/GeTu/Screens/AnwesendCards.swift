@@ -11,7 +11,7 @@ private struct FlowButton: View {
     }
 }
 
-/// A leader of the group: dark when saved; dashed petrol-soft with the tag «aus Plan» while it only comes from the plan. Tap removes.
+/// A leader of the group: dark when saved; dashed petrol-soft with the tag «aus Plan» while it only comes from the plan. Tap removes; the × shows it.
 private struct LeaderChip: View {
     let name: String
     let plan: Bool
@@ -20,15 +20,15 @@ private struct LeaderChip: View {
         let fg = plan ? Tok.ink : Color.white, shape = RoundedRectangle(cornerRadius: Tok.radiusMd)
         Button(action: onRemove) {
             HStack(spacing: 6) {
-                Image(systemName: "checkmark").font(.caption.weight(.bold))
                 Text(name).tok("body").fontWeight(.semibold)
                 if plan { Text("aus Plan").tok("caption").padding(.horizontal, 4).overlay(RoundedRectangle(cornerRadius: Tok.radiusSm).stroke(Tok.petrol, lineWidth: 1)).foregroundStyle(Tok.petrol) }
+                Image(systemName: "xmark").font(.caption.weight(.bold))
             }
             .foregroundStyle(fg).padding(.horizontal, 12).frame(minHeight: 48)
             .background(plan ? Tok.petrolSoft : Tok.ink, in: shape)
             .overlay { if plan { shape.stroke(Tok.petrol, style: StrokeStyle(lineWidth: 1.5, dash: [6, 4])) } }
         }
-        .buttonStyle(.plain).accessibilityLabel("\(name)\(plan ? ", aus dem Plan" : ""), entfernen")
+        .buttonStyle(.plain).accessibilityLabel(plan ? "\(name), aus Plan, entfernen" : "\(name) entfernen")
     }
 }
 
@@ -44,25 +44,25 @@ private struct OpenChip: View {
     }
 }
 
-/// Selected = petrol-soft with a green check, not filled ink; a moved member is greyed and cannot be changed.
+/// Selected = sport colour with white text and a check, so selection never rests on colour alone; a moved member is greyed and cannot be changed.
 private struct NameToggle: View {
     let name: String
     let on: Bool
     let moved: Bool
     let onChange: () -> Void
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: Tok.radiusMd)
+        let shape = RoundedRectangle(cornerRadius: 20)
         Button(action: onChange) {
             HStack(spacing: 6) {
-                if on { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(Tok.present) }
+                if on { Image(systemName: "checkmark").font(.footnote.weight(.bold)).foregroundStyle(.white) }
                 VStack(spacing: 0) {
-                    Text(name).tok("body").fontWeight(on ? .semibold : .regular).foregroundStyle(Tok.ink).multilineTextAlignment(.center)
+                    Text(name).tok("body").fontWeight(on ? .semibold : .regular).foregroundStyle(on ? .white : Tok.ink).lineLimit(1).truncationMode(.tail)
                     if moved { Text("nicht mehr in der Gruppe").tok("caption").foregroundStyle(Tok.inkMuted).multilineTextAlignment(.center) }
                 }
             }
             .padding(.horizontal, Tok.space2).padding(.vertical, Tok.space1).frame(maxWidth: .infinity, minHeight: 48)
-            .background(on ? Tok.petrolSoft : Tok.surfaceRaised, in: shape)
-            .overlay(shape.stroke(on ? Tok.petrol : Tok.inkMuted, lineWidth: 1))
+            .background(on ? Tok.color("sport-getu") : Tok.surfaceRaised, in: shape)
+            .overlay(shape.stroke(on ? Tok.color("sport-getu") : Tok.inkMuted, lineWidth: 1))
             .opacity(moved ? 0.5 : 1)
         }
         .buttonStyle(.plain).disabled(moved)
@@ -87,13 +87,12 @@ private struct MarkButton: View {
     }
 }
 
-/// One group of the day: status, members, «Kein Training / niemand da», «Nicht erfasst», Leitung, per-group «Speichern».
+/// One group of the day: status, members, «Kein Training / niemand da», «Nicht erfasst», Leitung, the page saves all changes at once.
 struct GroupCard: View {
     let model: AnwesendModel
     let g: AttGroup
     let overline: String?
     let names: [String: String]
-    let onSave: (String) -> Void
     @Environment(\.dynamicTypeSize) private var dts
     /// Smallest member button; it grows with the text, so a large Dynamic Type gets one column.
     @ScaledMetric private var column: CGFloat = 150
@@ -153,7 +152,6 @@ struct GroupCard: View {
                         Text($0).tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber)
                     }
                 }
-                if changed { GButton("Speichern", primary: true) { onSave(g.group.id) }.disabled(m.busy).accessibilityIdentifier("anwesend.save") }
             }
             .padding(Tok.space4)
         }

@@ -4,13 +4,15 @@ import SwiftUI
 struct GButtonStyle: ButtonStyle {
     var primary = false
     var pill = false
+    /// Secondary text colour, for a button on a coloured tile.
+    var textColor: Color?
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = AnyShape(pill ? AnyShape(Capsule()) : AnyShape(RoundedRectangle(cornerRadius: Tok.radiusMd)))
         configuration.label
             .tok("label").fontWeight(.semibold)
-            .foregroundStyle(!enabled ? Tok.inkMuted : primary ? .white : Tok.ink)
+            .foregroundStyle(!enabled ? Tok.inkMuted : primary ? .white : textColor ?? Tok.ink)
             .frame(maxWidth: .infinity, minHeight: 48)
             .background { shape.fill(primary && enabled ? Tok.petrol : Tok.surfaceRaised); shape.stroke(!enabled ? Tok.line : primary ? Tok.petrol : Tok.inkMuted, lineWidth: 1) }
             .opacity(configuration.isPressed ? 0.8 : 1)

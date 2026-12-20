@@ -142,26 +142,26 @@ struct StartView: View {
 
     private func nextCard(_ me: Components.Schemas.Me, next: Upcoming?, nday: NextDay?, now: String, phase: Phase, attendance: Bool) -> some View {
         @Bindable var m = model
-        return GCard {
+        return GCard(fill: Tok.color("sport-getu"), edge: Tok.color("sport-getu"), radius: Tok.radiusTile) {
             VStack(alignment: .leading, spacing: Tok.space2) {
                 // The Start says «Nächstes Training»; «Dein nächstes Training» is the Trainingsplan's phone card.
                 Button { app.tab = .plan } label: {
                     VStack(alignment: .leading, spacing: Tok.space2) {
-                        Text(nextLabel(phase, next?.day.date == now, attendance).uppercased()).tok("caption").foregroundStyle(Tok.inkMuted)
+                        Text(nextLabel(phase, next?.day.date == now, attendance).uppercased()).tok("caption").foregroundStyle(.white)
                         if let next {
-                            WithDisc(g: next.group) {
-                                Text("\(formatDay(next.day.date)) · \(startGroupLabel(next.group.group.name, next.group.group.level))").tok("heading").foregroundStyle(Tok.ink).multilineTextAlignment(.leading)
+                            WithDisc(g: next.group, color: .white) {
+                                Text("\(formatDay(next.day.date)) · \(startGroupLabel(next.group.group.name, next.group.group.level))").tok("heading").foregroundStyle(.white).multilineTextAlignment(.leading)
                             }
-                            Muted("\(next.session.startTime)–\(next.session.endTime) · \(next.session.facility.name) · \(coachNames(next.group, me.id))")
+                            Text("\(next.session.startTime)–\(next.session.endTime) · \(next.session.facility.name) · \(coachNames(next.group, me.id))").tok("label").fontWeight(.regular).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
                         } else if m.days != nil {
-                            Text("Kein Training in den nächsten 14 Tagen").tok("heading").foregroundStyle(Tok.ink)
+                            Text("Kein Training in den nächsten 14 Tagen").tok("heading").foregroundStyle(.white)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                if let next, attendance, next.day.date <= now { GButton("Anwesenheit erfassen", primary: true) { app.tab = .anwesend } }
-                if nday != nil && !m.allGroups { GButton("Alle Gruppen anzeigen") { m.allGroups = true } }
+                if let next, attendance, next.day.date <= now { Button("Anwesenheit erfassen") { app.tab = .anwesend }.buttonStyle(GButtonStyle(textColor: Tok.color("sport-getu"))) }
+                if nday != nil && !m.allGroups { Button("Alle Gruppen anzeigen") { m.allGroups = true }.buttonStyle(GButtonStyle(textColor: Tok.color("sport-getu"))) }
             }
             .padding(Tok.space4)
         }

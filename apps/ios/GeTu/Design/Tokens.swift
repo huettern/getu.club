@@ -13,7 +13,7 @@ enum Tok {
         "group-violet": 0x5b3f99, "group-olive": 0x6f7a10,
         "group-stone": 0x77726a, "group-wood": 0x7f4c2a,
     ]
-    static let lengths: [String: CGFloat] = ["space-1": 4, "space-2": 8, "space-4": 16, "space-6": 24, "radius-sm": 4, "radius-md": 8, "radius-lg": 16]
+    static let lengths: [String: CGFloat] = ["space-1": 4, "space-2": 8, "space-4": 16, "space-6": 24, "radius-sm": 4, "radius-md": 8, "radius-lg": 16, "radius-tile": 24]
     /// Size, line height and weight, as the «text styles» comment of apps/web/src/tokens.css lists them.
     static let text: [String: (size: CGFloat, line: CGFloat, weight: Int)] = [
         "display": (32, 36, 700), "title": (22, 28, 600), "heading": (17, 24, 600), "body": (16, 24, 400), "label": (14, 20, 500), "caption": (12, 16, 500),
@@ -24,6 +24,7 @@ enum Tok {
     static let petrol = color("petrol"), petrolSoft = color("petrol-soft"), amber = color("amber"), present = color("present"), absent = color("absent")
     static let space1: CGFloat = 4, space2: CGFloat = 8, space4: CGFloat = 16, space6: CGFloat = 24
     static let radiusSm: CGFloat = 4, radiusMd: CGFloat = 8, radiusLg: CGFloat = 16
+    static let radiusTile: CGFloat = 24
 
     /// Token text style on the system font, scaled with Dynamic Type.
     static func font(_ style: String) -> Font {
