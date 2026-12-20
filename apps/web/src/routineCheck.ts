@@ -2,13 +2,13 @@ import type { ResourceCode, Element } from './api'
 
 /* =========================================================================
    RULES: STV «Weisungen Einzelgeräteturnen 2026» (weisungen.pdf, repo root,
-   not tracked). Section numbers in [brackets]. The Weisungen are re-issued
-   every year: compare against the new PDF and edit the tables below.
-   Everything below the tables is generic and should not need changes.
+   not tracked). Section numbers after «STV Weisungen» refer to that document.
+   It is re-issued every year, so compare the tables below with the new PDF.
+   The code below the tables is generic.
    ========================================================================= */
 
-// The 8 categories a routine can be performed in [2.2]. "DH" = Kategorie Damen/Herren
-// (minimum age: Turnerinnen 22, Turner 25 [2.4]).
+// The 8 categories a routine can be performed in (STV Weisungen 2.2). "DH" = Kategorie Damen/Herren,
+// the adult category (minimum age: Turnerinnen 22, Turner 25, STV Weisungen 2.4).
 export const CATS = ['K1', 'K2', 'K3', 'K4', 'K5', 'K6', 'K7', 'DH'] as const
 export type Cat = (typeof CATS)[number]
 const CAT_LABEL: Record<Cat, string> = { K1: 'K1', K2: 'K2', K3: 'K3', K4: 'K4', K5: 'K5', K6: 'K6', K7: 'K7', DH: 'K D/H' }
@@ -16,16 +16,16 @@ const NAME: Record<ResourceCode, string> = { BO: 'Boden', RE: 'Reck', BA: 'Barre
 
 type Format = { p: number; w: number } | 'pflicht' | 'kuer' | 'sprung'
 
-// [2.3] Disziplinen: what is performed per category and apparatus.
-//   {p:2, w:4}  K1–4 «2P/4W»: 2 Pflicht- and 4 Wahlelemente from the Wettkampfprogramm
-//               of that category. We match them by the catalogue level codes
-//               "<cat>-P" / "<cat>-W" (e.g. "K4-W").
-//   "pflicht"   the whole routine is a fixed Pflichtübung: nothing to choose, nothing to check.
-//   "kuer"      free routine (Kür, «6 Kür») -> rules in KUER below.
-//   "sprung"    two free jumps («2 Kür») -> rules in SPRUNG below.
-//   Missing key: the apparatus is not part of the Weisungen for that category.
-//   Barren is turned by Turner only (Turnerinnen: 4-Kampf) [2.1, 2.3].
-//   Schulstufenbarren (SSB) does not appear in the EGT Weisungen at all.
+// What is performed per category and apparatus (STV Weisungen 2.3).
+//   {p:2, w:4}  K1–4 «2P/4W»: 2 Pflicht (compulsory) and 4 Wahl (optional) elements from
+//               the Wettkampfprogramm of that category. Matched by the catalogue level
+//               codes "<cat>-P" / "<cat>-W" (e.g. "K4-W").
+//   "pflicht"   the whole routine is a fixed Pflichtübung: nothing to choose or check.
+//   "kuer"      free routine (Kür, «6 Kür»), rules in KUER below.
+//   "sprung"    two free vaults («2 Kür»), rules in SPRUNG below.
+//   A missing key means the apparatus is not part of the Weisungen for that category.
+//   Only Turner perform the Barren (Turnerinnen do the 4-Kampf without it) (STV Weisungen 2.1, 2.3).
+//   The Schulstufenbarren (SSB) is not in the Einzelgeräteturnen Weisungen at all.
 export const FORMAT: Record<Cat, Partial<Record<ResourceCode, Format>>> = {
   K1: { RE: { p: 2, w: 2 }, BO: { p: 2, w: 4 }, SR: 'pflicht', SP: 'pflicht', BA: 'pflicht' },
   K2: { RE: { p: 2, w: 3 }, BO: { p: 2, w: 4 }, SR: 'pflicht', SP: 'pflicht', BA: 'pflicht' },
@@ -37,10 +37,11 @@ export const FORMAT: Record<Cat, Partial<Record<ResourceCode, Format>>> = {
   DH: { RE: 'kuer', BO: 'kuer', SR: 'kuer', SP: 'sprung', BA: 'kuer' },
 }
 
-// [3.1.1] Zusammenstellung Kür: at least 6 different elements.
-//   fixed: n elements with EXACTLY this SW («2x SW 5»). Too high or too low costs 0.30 per SW step [2.11.2.7].
-//   range: n elements with SW in [min..max] («4x SW 4-7»). Too low = «aufgestuft», 0.30 per SW step.
-//   dismountMin: the Abgang needs at least this SW («Abgang mind. SW 5»).
+// Kür composition (STV Weisungen 3.1.1): at least 6 different elements.
+//   fixed: n elements with exactly this SW («2x SW 5»). SW is the difficulty value (Schwierigkeitswert).
+//          Too high or too low costs 0.30 points per SW step (STV Weisungen 2.11.2.7).
+//   range: n elements with SW in [min..max] («4x SW 4-7»). Too low means «aufgestuft» (moved up), 0.30 points per SW step.
+//   dismountMin: the Abgang (dismount, the final element) needs at least this SW («Abgang mind. SW 5»).
 export const KUER: Partial<Record<Cat, { fixed: { n: number; sw: number } | null; range: { n: number; min: number; max: number }; dismountMin: number }>> = {
   K5: { fixed: { n: 2, sw: 5 }, range: { n: 4, min: 4, max: 7 }, dismountMin: 5 },
   K6: { fixed: { n: 2, sw: 6 }, range: { n: 4, min: 5, max: 7 }, dismountMin: 6 },
@@ -48,15 +49,14 @@ export const KUER: Partial<Record<Cat, { fixed: { n: number; sw: number } | null
   DH: { fixed: null, range: { n: 6, min: 5, max: 7 }, dismountMin: 5 },
 }
 export const KUER_MIN_ELEMENTS = 6
-// [3.1.1 *] «Ausnahme Boden: letztes Element und Schlusspose frei» -> no dismount check.
+// Boden exception (STV Weisungen 3.1.1): the last element and the final pose are free, so there is no dismount check.
 export const DISMOUNT_FREE: Partial<Record<ResourceCode, boolean>> = { BO: true }
-// ASSUMPTION (not explicit in the Weisungen): the Abgang is the last element in the
-// list and is one of the 6 counted elements. If the Abgang must come on top of the 6,
-// set this to false: the check then asks for 6 elements before the last one.
+// Assumption, not stated in the Weisungen: the Abgang is the last element and counts as one of the 6.
+// If it must come on top of the 6, set this to false: the check then asks for 6 elements before the last one.
 export const DISMOUNT_IS_ONE_OF_THE_SIX = true
 
-// [3.1.2] Sprung K5–K7, D/H: two DIFFERENT jumps, one per slot (order of the slots is free).
-// K1–4 Sprung is a Pflichtübung (see FORMAT).
+// Vault K5–K7 and D/H (STV Weisungen 3.1.2): two different jumps, one per slot, in any order.
+// The vault for K1–4 is a Pflichtübung, see FORMAT.
 export const SPRUNG: Partial<Record<Cat, { min: number; max: number }[]>> = {
   K5: [{ min: 5, max: 5 }, { min: 5, max: 7 }],
   K6: [{ min: 6, max: 6 }, { min: 6, max: 7 }],
@@ -64,12 +64,13 @@ export const SPRUNG: Partial<Record<Cat, { min: number; max: number }[]>> = {
   DH: [{ min: 5, max: 7 }, { min: 5, max: 7 }],
 }
 
-// [3.1.1] Gerätespezifische Anforderungen (Kür). One element can fulfil only ONE requirement.
-// The catalogue has no Strukturgruppen numbers (StrG 1.06, 1.09–1.12 …), so these are
-// HEURISTICS on the title. Improve them here (or replace by a manual tick per element).
-//   test(e)   element fulfils the requirement
-//   rotations the requirement needs n elements with different rotation (see ROTATION)
-//   manual    cannot be decided from catalogue data -> shown as "?"
+// Apparatus requirements (Gerätespezifische Anforderungen, STV Weisungen 3.1.1).
+// One element fulfils only one requirement.
+// The catalogue has no structure group numbers (Strukturgruppen, StrG 1.06, 1.09–1.12 …),
+// so these tests are heuristics on the title. Improve them here, or replace them by a manual tick per element.
+//   test(e)   the element fulfils the requirement
+//   rotations the requirement needs n elements with different rotations (see ROTATION)
+//   manual    cannot be decided from catalogue data, shown as "?"
 type Req = { label: string; test?: (e: Element) => boolean; rotations?: number; manual?: boolean }
 export const APPARATUS_REQ: Partial<Record<ResourceCode, Req[]>> = {
   BO: [
@@ -80,16 +81,17 @@ export const APPARATUS_REQ: Partial<Record<ResourceCode, Req[]>> = {
   RE: [{ label: 'Nur Hochreck: mind. 1 Schwungelement durch den Hang', manual: true }],
   SR: [], SP: [],
 }
-// Rotation of an element, guessed from the title (used by the Boden requirement above).
-// vw / rw / sw = the 3 rotations of [3.1.1]. Order matters: first match wins.
+// Rotation of an element, guessed from its title (used by the Boden requirement above).
+// Rotation directions, not the SW difficulty value: vw vorwärts, rw rückwärts, sw seitwärts (STV Weisungen 3.1.1).
+// The first match wins, so the order matters.
 export const ROTATION = [
   { key: 'sw', re: /seitwärts|\bRad\b/i },
   { key: 'rw', re: /rückwärts|Flick/i },
   { key: 'vw', re: /vorwärts/i },
 ]
 
-// [2.11.1.5, 2.11.1.6] Leer- und Zwischenschwünge, only Reck, Barren, Schaukelringe.
-// Not visible in an element list, so only shown as a reminder.
+// Empty swings (Leerschwünge) and intermediate swings (Zwischenschwünge) are allowed only on Reck, Barren and Schaukelringe (STV Weisungen 2.11.1.5, 2.11.1.6).
+// The element list does not show swings, so this is only a reminder.
 export function swingRule(cat: Cat, app: ResourceCode): string | null {
   if (!['RE', 'BA', 'SR'].includes(app)) return null
   if (['K1', 'K2', 'K3'].includes(cat)) return 'Leer- und Zwischenschwünge erlaubt.'
@@ -98,21 +100,21 @@ export function swingRule(cat: Cat, app: ResourceCode): string | null {
   return leer + ', keine Zwischenschwünge.'
 }
 
-// [2.11.2.7, 2.11.2.8, 2.11.3.4] Deductions shown next to a failed check (points).
+// Deductions in points for a failed check (STV Weisungen 2.11.2.7, 2.11.2.8, 2.11.3.4).
 export const DEDUCT = {
-  missingElementK14: 1.20, // fehlendes Pflicht- oder Wahlelement (K1–4)
-  missingElement: 1.20, // fehlendes Element (K5+)
-  swStep: 0.30, // Schwierigkeitswert zu tief oder zu hoch, pro SW
-  basisCounted: 1.20, // zählendes Basiselement
-  missingReq: 0.30, // fehlende (gerätespezifische) Anforderung
-  noDismount: 1.20, // kein Ausgang oder Basiselement als Ausgang
-  dismountSwStep: 0.30, // Ausgang unter dem SW der Kategorie, pro SW
-  sprungWrong: 3.00, // Sprung entspricht nicht der verlangten SW
-  sprungSame: 3.00, // beide Sprünge gleich: Abzug beim zweiten
+  missingElementK14: 1.20, // A missing Pflicht or Wahl element in K1–4 (points).
+  missingElement: 1.20, // A missing element in K5 and up (points).
+  swStep: 0.30, // SW (difficulty value) too low or too high, per SW step.
+  basisCounted: 1.20, // A Basiselement (basic element) that counts.
+  missingReq: 0.30, // A missing apparatus requirement (points).
+  noDismount: 1.20, // No dismount, or a Basiselement used as the dismount.
+  dismountSwStep: 0.30, // A dismount below the SW of the category, per SW step.
+  sprungWrong: 3.00, // A vault that does not match the SW required.
+  sprungSame: 3.00, // Both vaults are the same, so the deduction falls on the second one.
 }
 
 /* ======================= generic check engine ========================== */
-// ok = met, miss = missing (deduction in points), check = check by hand, info = nothing to check.
+// Check status: ok = met, miss = missing (with a deduction in points), check = a judge looks at it by hand, info = nothing to check.
 export type Check = { section: string; label: string; status: 'ok' | 'miss' | 'check' | 'info'; deduction?: number; text: string }
 export type RoutineCheck = { format: string; checks: Check[]; totalDeduction: number }
 
@@ -124,7 +126,7 @@ export function checkRoutine(
   items: { elementId: number }[],
   elements: ReadonlyMap<number, Element>,
 ): RoutineCheck {
-  // shortcut: ids missing from the lookup are skipped silently, upgrade if the editor can hold unloaded elements.
+  // shortcut: element ids missing from the lookup are skipped silently, upgrade when the editor can hold elements not yet loaded.
   const list = items.flatMap((i) => elements.get(i.elementId) ?? [])
   const checks: Check[] = []
   const ok = (text: string, section: string, label = text): void => void checks.push({ section, label, status: 'ok', text })
@@ -135,7 +137,7 @@ export function checkRoutine(
   })
   const fmt = FORMAT[cat][app]
 
-  // Elements of another apparatus and repeated elements never count [2.11.1.3].
+  // Elements of another apparatus and repeated elements never count (STV Weisungen 2.11.1.3).
   const seen = new Set<number>()
   const own = list.filter((e) => e.apparatus === app && !seen.has(e.id) && seen.add(e.id))
   const foreign = list.filter((e) => e.apparatus !== app).length
@@ -156,7 +158,7 @@ export function checkRoutine(
     return done('Pflichtübung')
   }
 
-  if (typeof fmt === 'object') { // K1–4: «xP/yW»
+  if (typeof fmt === 'object') { // K1–4: «xP/yW», x Pflicht and y Wahl elements.
     const pCode = cat + '-P', wCode = cat + '-W'
     let nP = 0, nW = 0, off = 0
     for (const e of own) {
@@ -175,7 +177,7 @@ export function checkRoutine(
     return done(fmt.p + ' Pflicht- und ' + fmt.w + ' Wahlelemente aus dem Wettkampfprogramm ' + cat)
   }
 
-  if (fmt === 'sprung') { // K5+: two different jumps
+  if (fmt === 'sprung') { // K5 and up: two different jumps.
     const slots = SPRUNG[cat]!
     const jumps = list.filter((e) => e.apparatus === 'SP')
     const fits = (e: Element, s: { min: number; max: number }) => sw(e) >= s.min && sw(e) <= s.max
@@ -192,7 +194,6 @@ export function checkRoutine(
     return done('2 verschiedene Sprünge (' + desc + ')')
   }
 
-  /* ---- Kür K5–K7, D/H ---- */
   const rule = KUER[cat]!
   const basis = own.filter((e) => e.levels.includes('B') || !e.difficulty)
   const counted = own.filter((e) => !basis.includes(e))
@@ -204,8 +205,8 @@ export function checkRoutine(
   pool.length >= need ? ok('Mindestens ' + need + ' verschiedene Elemente mit SW (' + pool.length + ')', '3.1.1')
     : bad('Elemente mit SW: ' + pool.length + ' von ' + need, '2.11.2.7', (need - pool.length) * DEDUCT.missingElement)
 
-  // Fill the fixed slots with the closest SW, then the range slots with the highest remaining.
-  // Every SW step away from the slot costs DEDUCT.swStep («aufgestuft» or «zu hoch»).
+  // Fixed slots are filled first, because they are the strictest: the elements closest to their SW take them.
+  // Each SW step off a slot costs DEDUCT.swStep («aufgestuft» or «zu hoch»).
   const rest = pool.slice(), fmtParts: string[] = []
   if (rule.fixed) {
     const f = rule.fixed
@@ -225,7 +226,7 @@ export function checkRoutine(
   devR === 0 && rg.length === r.n ? ok(lblR, '3.1.1')
     : bad(lblR + (devR ? ': zu leichte Elemente werden aufgestuft' : ': zu wenige Elemente'), '2.11.2.7', devR * DEDUCT.swStep)
 
-  // Abgang = last element of the list.
+  // The Abgang (dismount, the final element) is the last element of the list.
   const last = list.length ? list[list.length - 1] : null
   fmtParts.push('Abgang mind. SW' + rule.dismountMin)
   if (DISMOUNT_FREE[app]) ok('Boden: letztes Element und Schlusspose frei', '3.1.1')
@@ -233,12 +234,12 @@ export function checkRoutine(
   else if (sw(last) < rule.dismountMin) bad('Abgang ' + last.difficulty + ', verlangt mind. SW' + rule.dismountMin, '2.11.2.8', (rule.dismountMin - sw(last)) * DEDUCT.dismountSwStep)
   else ok('Abgang ' + last.difficulty + ' (mind. SW' + rule.dismountMin + ')', '3.1.1')
 
-  // Bewegungsvielfalt: elements from different structure groups (we only have the Elementgruppe).
+  // Variety of movement (Bewegungsvielfalt) needs different structure groups, but the catalogue only has element groups, so this counts those.
   const groups = new Set(counted.flatMap((e) => e.groups))
   groups.size >= 2 ? ok('Elemente aus ' + groups.size + ' verschiedenen Elementgruppen', '3.1.1')
     : ask('Elemente aus verschiedenen Strukturgruppen wählen (Bewegungsvielfalt)', '3.1.1')
 
-  // Gerätespezifische Anforderungen, each element used at most once.
+  // Each element counts for at most one apparatus requirement.
   const used = new Set<number>()
   const rotOf = (e: Element) => ROTATION.find((x) => x.re.test(e.title))
   for (const req of APPARATUS_REQ[app] ?? []) {
@@ -255,7 +256,7 @@ export function checkRoutine(
         : bad(req.label, '2.11.2.7', DEDUCT.missingReq, 'Gefunden: ' + (keys.join(', ') || 'keine') + '. Geschätzt aus den Titeln.')
       continue
     }
-    // prefer an element without a rotation, so it stays free for the rotation requirement
+    // Prefer an element without a rotation, so the rotation requirement still has one to use.
     const cand = counted.filter((e) => !used.has(e.id) && req.test!(e))
     cand.sort((x, y) => Number(!!rotOf(x)) - Number(!!rotOf(y)))
     if (cand.length) { used.add(cand[0].id); ok(req.label, '3.1.1') } else bad(req.label, '2.11.2.7', DEDUCT.missingReq)

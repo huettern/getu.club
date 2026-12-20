@@ -3,7 +3,7 @@ import type { Element, ElementListInput } from './api'
 export const MAX_ITEMS = 60
 export type Item = { element: Element; note: string }
 
-/** Moves item `i` by `d` (-1 up, +1 down); out of range returns the same array. */
+/** Moves item `i` by `d` (-1 up, +1 down). A move out of range returns the same array. */
 export function move<T>(a: T[], i: number, d: -1 | 1): T[] {
   const j = i + d
   if (j < 0 || j >= a.length) return a
@@ -12,13 +12,13 @@ export function move<T>(a: T[], i: number, d: -1 | 1): T[] {
   return b
 }
 
-/** Indexes of items whose element already appeared earlier in the list. */
+/** Indexes of items whose element has already appeared earlier in the list. */
 export const duplicates = (items: Item[]): Set<number> => {
   const seen = new Set<number>()
   return new Set(items.flatMap((x, i) => (seen.has(x.element.id) ? [i] : (seen.add(x.element.id), []))))
 }
 
-/** German message for the first problem the API would reject, or null. */
+/** Returns the German message for the first problem the API would reject, or null. */
 export function validate(d: Pick<ElementListInput, 'kind' | 'name' | 'apparatus'> & { items: unknown[] }): string | null {
   if (!d.name.trim()) return 'Gib einen Namen ein.'
   if (d.kind === 'routine' && !d.apparatus) return 'Eine Übung braucht ein Gerät.'
@@ -26,7 +26,7 @@ export function validate(d: Pick<ElementListInput, 'kind' | 'name' | 'apparatus'
   return null
 }
 
-/** «heute 19:12», «gestern 08:05» or «3.11.2026 19:12». */
+/** Time label «heute 19:12» (today), «gestern 08:05» (yesterday), or a full date for older times, e.g. «3.11.2026 19:12». */
 export function when(iso: string, now = new Date()): string {
   const t = new Date(iso)
   const day = (x: Date) => Math.floor(new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime() / 864e5)

@@ -23,12 +23,12 @@ export const ICONS = {
   admin: <Icon name="admin" />,
 }
 
-// The icon set has no person; same grid and stroke as Icon.
+// The icon set has no person icon. It uses the same grid and stroke as Icon.
 const PERSON = (
   <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="8" r="4" /><path d="M4 20c0-4 3.6-6 8-6s8 2 8 6" /></svg>
 )
 
-// Label under the icon on desktop and phone; `ph` hides the link on the phone bar, `short` is the label in the phone bar only, `on` overrides the route match
+// Label under the icon on desktop and phone. `ph` hides the link on the phone bar, `short` is the label used only in the phone bar, and `on` overrides the route match.
 export const RailLink = ({ to, label, icon, end, ph, short, on }: { to: string; label: string; icon: ReactNode; end?: boolean; ph?: boolean; short?: string; on?: boolean }) => (
   <NavLink to={to} end={end} aria-label={label} data-tip={label} aria-current={on === undefined ? undefined : on ? 'page' : false} className={({ isActive }) => 'rail-link' + ((on ?? isActive) ? ' active' : '') + (ph ? ' ph-hide' : '')}>{icon}<span className="lbl">{short ? <><span className="dsk">{label}</span><span className="phn">{short}</span></> : label}</span></NavLink>
 )
@@ -36,7 +36,7 @@ export const RailLink = ({ to, label, icon, end, ph, short, on }: { to: string; 
 /** Page as it is when the dialog opens: route plus the page's own <h1>. */
 const capture = (): Page | null => capturePage(location, document.querySelector('main h1')?.textContent)
 
-/** The feedback dialog and its thanks line; render `dialog` once, call `open` from the button. */
+/** The feedback dialog and its thank-you line. Render `dialog` once, and call `open` from the button. */
 export function useFeedback(me: Me | undefined) {
   const phone = usePhone()
   const [draft, setLocal] = useState<Draft>(() => keptDraft(me?.id))
@@ -65,7 +65,7 @@ export const FeedbackLink = ({ open, ph }: { open: () => void; ph?: boolean }) =
   <button type="button" className={'rail-link fb-open' + (ph ? ' ph-hide' : '')} aria-label="Feedback senden" data-tip="Feedback senden" aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), open())}>{ICONS.fb}<span className="lbl">Feedback</span></button>
 )
 
-/** App, server and API version; the server's comes from `GET /healthz`, `–` until it answers. */
+/** App, server and API version. The server's version comes from `GET /healthz` and shows `–` until it answers. */
 export function VersionLine() {
   const server = useQuery({ queryKey: ['env'], queryFn: api.health, staleTime: Infinity }).data?.version ?? '–'
   return <p className="muted">App {APP_VERSION} · Server {server} · API v2</p>

@@ -16,7 +16,7 @@ const rateField = (name: keyof PayRates, label: string, value: number) => (
 function Rates() {
   const q = useQuery({ queryKey: ['payRates'], queryFn: api.payRates })
   if (!q.data) return null
-  // an unreadable value goes to the server as -1 and comes back as «Diese Eingabe ist nicht erlaubt.»
+  // An unreadable value goes to the server as -1, which comes back as «Diese Eingabe ist nicht erlaubt» (this input is not allowed).
   const get = (f: FormData, k: keyof PayRates) => parseRate(String(f.get(k))) ?? -1
   return (
     <SettingsCard<PayRates>

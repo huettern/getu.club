@@ -44,7 +44,7 @@ function Handout({ l, who, leader, club }: { l: ElementList; who: string; leader
   )
 }
 
-/** Outside the app shell: no rail or bottom bar. One handout per assignee (people, then groups), else one blank. */
+/** Outside the app shell, so no rail or bottom bar. One handout per assignee (people, then groups), otherwise one blank. */
 export function ElementPrint() {
   const { id = '' } = useParams()
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })

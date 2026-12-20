@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import type { ResourceCode, Element } from './api'
 import { checkRoutine, type Cat } from './routineCheck'
 
-// The real catalogue is STV content kept out of git: skipped without it.
+// The real catalogue is STV content kept out of git, so these tests are skipped without it.
 const CATALOGUE = fileURLToPath(new URL('../../../seed/stv-elements/elements.json', import.meta.url))
 const have = existsSync(CATALOGUE)
 const file = have ? JSON.parse(readFileSync(CATALOGUE, 'utf8')) : { elements: [] }
@@ -35,7 +35,7 @@ describe.skipIf(!have)('routineCheck', () => {
   })
   it('Sprung K6 with the same jump twice', () => {
     const r = run('SP', 'K6', [379, 379])
-    expect(find(r, /doppelt/).status).toBe('miss') // repeated element [2.11.1.3]
+    expect(find(r, /doppelt/).status).toBe('miss') // A repeated element, STV Weisungen 2.11.1.3.
     expect(find(r, /Beide Sprünge gleich/)).toMatchObject({ status: 'miss', deduction: 3 })
     expect(r.totalDeduction).toBe(3)
   })

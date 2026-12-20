@@ -2,17 +2,17 @@ import manifest from '../../../packets/getu/manifest.json'
 import { Day, ResourceCode, GroupSession, Session } from './api'
 import { addDays, formatDay, formatWeek, isoWeek, mondayOf } from './dates'
 
-export type Filter = 'all' | 'mine' | (string & {}) // or a training id
+export type Filter = 'all' | 'mine' | (string & {}) // Any other value is a training id.
 
-/** Resource codes in manifest order (`BA`, `RE`, ...), the same as the API sends. */
+/** Resource codes in manifest order (`BA`, `RE`, ...), the same codes the API sends. */
 export const RESOURCE_CODES = manifest.resourceTypes.map((r) => r.code)
 export const abbr = (c: ResourceCode) => c.toUpperCase()
-/** Full name of an apparatus code (any letter case); undefined for an unknown one. */
+/** Full name of an apparatus code, in any letter case. Undefined for an unknown code. */
 export const apparatusName = (c: string): string | undefined => (manifest.terms.de as Record<string, string>)['resource.' + c.toUpperCase()]
 export const DNAME = new Map(RESOURCE_CODES.map((c) => [c, apparatusName(c) ?? c]))
 export const LEGEND_NOTE = '– = kein Training, frei = Training ohne Geräteplan.'
 
-/** Range of the two-week table and its navigator: "KW 48–49 · 23. Nov.–6. Dez.". */
+/** Label for the range of the two-week table and its navigator, e.g. "KW 48–49 · 23. Nov.–6. Dez." (KW = Kalenderwoche, calendar week). */
 export const tableRange = (now: string) => {
   const m = mondayOf(now)
   const end = addDays(m, 13)
@@ -31,7 +31,7 @@ export const filterDays = (days: Day[], f: Filter, meId: string): Day[] =>
         }),
       }))
 
-/** Column order of trainings: earliest start, then name (the plan carries no `pos`). */
+/** Column order of the trainings: earliest start first, then by name, because the plan has no `pos` (position) field. */
 export const byStart = (a: { start: string; name: string }, b: { start: string; name: string }) =>
   a.start.localeCompare(b.start) || a.name.localeCompare(b.name, 'de', { numeric: true })
 
@@ -39,7 +39,7 @@ export type Cell = { kind: 'none' } | { kind: 'cancelled' } | { kind: 'ok'; reso
 export type Row = { date: string; notes: string[]; closed: string | null; cells: Map<string, Cell> }
 export type TableTrainings = { id: string; start: string; name: string; time: string; groups: { id: string; name: string; level: string; color?: string | null }[] }[]
 
-/** Columns (trainings with their groups, in order of appearance) and the rows of the current and the next ISO week. */
+/** The columns (trainings with their groups, in order of appearance) and the rows of the current and the next ISO week. */
 export function buildTable(days: Day[], now: string) {
   const trainings = new Map<string, TableTrainings[number]>()
   for (const d of days)
@@ -76,13 +76,13 @@ export type Rotated = {
   trainings: { id: string; name: string; time: string; groups: { id: string; name: string; cells: RotCell[] }[] }[]
 }
 
-/** Phone table: trainings → groups → one cell per date column. `onlyMine` keeps only groups where `meId` holds a slot on any of the dates. */
+/** Phone table: trainings, then groups, then one cell per date column. `onlyMine` keeps only the groups where `meId` holds a slot on any of the dates. */
 export function buildRotated(days: Day[], now: string, meId: string, onlyMine = false): Rotated {
   const t = buildTable(days, now)
   const rows = t.weeks.flatMap((w) => w.rows)
   const dates = rows.map((r) => ({ date: r.date, closed: r.closed }))
-  const info = new Map<string, { gsId: string; mine: boolean }>() // date|groupId
-  const times = new Map<string, Map<string, string>>() // training → weekday → "18:00–20:00"
+  const info = new Map<string, { gsId: string; mine: boolean }>() // Keyed by date and group id.
+  const times = new Map<string, Map<string, string>>() // Keyed by training id, then weekday, with a time range like "18:00–20:00".
   const mineGroups = new Set<string>()
   for (const d of days.filter((d) => dates.some((x) => x.date === d.date)))
     for (const s of d.sessions) {
@@ -116,7 +116,7 @@ export function buildRotated(days: Day[], now: string, meId: string, onlyMine = 
   }
 }
 
-/** Your planned group sessions from `now` on, in time order. */
+/** The user's planned group sessions from `now` on, in time order. */
 export function myUpcoming(days: Day[], now: string, meId: string) {
   const out: { day: Day; session: Session; group: GroupSession }[] = []
   for (const day of days.filter((d) => d.date >= now).sort((a, b) => a.date.localeCompare(b.date)))
@@ -126,7 +126,7 @@ export function myUpcoming(days: Day[], now: string, meId: string) {
   return out
 }
 
-/** Your next planned group session from `now` on. */
+/** The user's next planned group session from `now` on. */
 export const nextTraining = (days: Day[], now: string, meId: string) => myUpcoming(days, now, meId)[0] ?? null
 
 /** The first date from `now` with a planned group session, with every planned group of it in time order. */
@@ -139,12 +139,12 @@ export function nextTrainingDay(days: Day[], now: string) {
   return null
 }
 
-/** Mirrors the API's `already_coaching`: an open slot, and you hold no slot in any session of that day that overlaps in time (the same session included). */
+/** Mirrors the API's `already_coaching` rule: an open slot, and the user holds no slot in any session of that day that overlaps it (the same session included). */
 export const canTake = (day: Day, s: Session, g: GroupSession, meId: string) =>
   s.status === 'planned' && g.status === 'planned' && g.slots.some((x) => !x.person) &&
   !day.sessions.some((x) => x.startTime < s.endTime && x.endTime > s.startTime && x.groups.some((y) => y.slots.some((z) => z.person?.id === meId)))
 
-/** The entries of a group's rotation used by its k-th training from now (k = 0: the next): `n` (clamped to the rotation) entries, wrapping around. The API gives no rotation position, so counting starts at the beginning. */
+/** The rotation entries used by a group's k-th training from now (k = 0 is the next one): `n` entries, clamped to the rotation length and wrapping around. The API gives no rotation position, so counting starts at the beginning of the rotation. */
 export const nextInRotation = <T,>(rotation: T[], n: number, k = 0) => {
   const m = Math.min(Math.max(0, n), rotation.length)
   return Array.from({ length: m }, (_, j) => rotation[(k * m + j) % rotation.length])
@@ -162,7 +162,7 @@ export function previewOccurrences(times: { weekday: number; startTime: string }
   return out
 }
 
-/** "Je 1× Barren, Reck · kein SSB" for a hall: apparatus grouped by count (most first, codes in manifest order), the zero ones as «kein {ABBR}». `none` lists those codes for a tooltip. */
+/** Label for a hall's apparatus, e.g. "Je 1× Barren, Reck · kein SSB" (SSB = Schulstufenbarren). Apparatus are grouped by count, most first, codes in manifest order, and the zero ones are written as «kein {ABBR}». `none` lists those codes for a tooltip. */
 export function hallSummary(resources: Record<string, number>, codes: string[], name: (c: string) => string) {
   const by = new Map<number, string[]>()
   for (const c of codes) if (resources[c] > 0) by.set(resources[c], [...(by.get(resources[c]) ?? []), name(c)])

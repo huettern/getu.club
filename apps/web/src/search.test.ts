@@ -11,11 +11,11 @@ const first = (q: string) => search(people, q)[0]?.name
 
 describe('search', () => {
   it.each([
-    ['mar', 'Marco'], // prefix
-    ['mraco', 'Marco'], // swapped letters
-    ['amelin', 'Amélin'], // accents ignored
-    ['ueri', 'Ueli'], // one typo after folding
-    ['kln', 'Kelvin'], // letters in order
+    ['mar', 'Marco'], // A prefix matches.
+    ['mraco', 'Marco'], // Swapped letters still match.
+    ['amelin', 'Amélin'], // Accents are ignored.
+    ['ueri', 'Ueli'], // One typo still matches after folding.
+    ['kln', 'Kelvin'], // Letters match in order.
     ['zzz', undefined],
   ])('%s -> %s', (q, name) => expect(first(q)).toBe(name))
 

@@ -14,7 +14,7 @@ import { useAddTo } from './AddToList'
 const MAX = 4000
 export const pict = (sha: string, thumb?: boolean) => `/api/v2/packets/getu/elements/pictograms/${sha}${thumb ? '?size=thumb' : ''}`
 
-/** `all`: detail view, every level instead of «+N» (the hidden ones are in the title of «+N» in lists). */
+/** `all`: the detail view shows every level instead of «+N». In lists the hidden levels are in the title of «+N». */
 export function Chips({ e, all }: { e: Element; all?: boolean }) {
   const shown = all ? e.levels : e.levels.slice(0, 2)
   const rest = e.levels.slice(2)
@@ -31,7 +31,7 @@ export function Chips({ e, all }: { e: Element; all?: boolean }) {
 
 const when = (iso: string) => new Date(iso).toLocaleString('de-CH', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
-/** Schreiben/Vorschau editor; `hint` set = editing that hint. */
+/** The Schreiben (write) and Vorschau (preview) editor. A set `hint` means that hint is being edited. */
 function HintEditor({ elementId, hint, onDone }: { elementId: number; hint?: ElementHint; onDone: () => void }) {
   const qc = useQueryClient()
   const [text, setText] = useState(hint?.body ?? '')
@@ -92,7 +92,7 @@ function Hint({ h, admin }: { h: ElementHint; admin: boolean }) {
   )
 }
 
-/** The element: drawing, criteria, Hinweise, lists containing it. `bar`: phone page with the fixed action bar. */
+/** The element with its drawing, criteria, Hinweise (hints) and the lists that contain it. `bar` gives the phone page its fixed action bar. */
 export function ElementView({ id, add, full, bar }: { id: number; add: (ids: number[]) => void; full?: boolean; bar?: boolean }) {
   const me = useOutletContext<Me>()
   const q = useQuery({ queryKey: ['element', id], queryFn: () => api.element(id) })
@@ -129,7 +129,7 @@ export function ElementView({ id, add, full, bar }: { id: number; add: (ids: num
         )}
       </section>}
       {bar ? (
-        // shortcut: no «Zuweisen» button; assigning happens in the list editor (next slice), reachable from «In Übungen und Listen»
+        // shortcut: no «Zuweisen» (assign) button here, assigning happens in the list editor reached from «In Übungen und Listen», upgrade if users ask for it on this page.
         listsOn && <div className="ebar" role="region" aria-label="Aktionen">{addBtn}</div>
       ) : (
         <div className="row2 wrap">

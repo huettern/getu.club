@@ -10,8 +10,8 @@ import { Gdot } from './Gdot'
 import { Select } from './Select'
 
 /**
- * The leader's early leave: the warning «Leitung nur bis 19:15» (with «Ersatz suchen» for the holder) and the field to set or clear it.
- * Holder, head_coach and club_admin may edit it, until the session has ended.
+ * The early leave of a leader: the warning «Leitung nur bis 19:15» (with «Ersatz suchen» (find a replacement) for the holder) and the field to set or clear it.
+ * The holder, head_coach and club_admin may edit it until the session has ended.
  */
 export function LeaderUntil({ x, s, me, run, ended }: { x: CoachSlot; s: SessionBase; me: Me; run: Run; ended: boolean }) {
   const [open, setOpen] = useState(false)
@@ -60,7 +60,7 @@ export function SessionCard({ s, me, run }: { s: Session; me: Me; run: Run }) {
 
 function GroupCard({ s, g, me, run }: { s: Session; g: GroupSession; me: Me; run: Run }) {
   const cancelled = s.status === 'cancelled' || g.status === 'cancelled'
-  const ended = hasEnded(s.date, s.endTime) // no actions once it has taken place
+  const ended = hasEnded(s.date, s.endTime) // No actions once the session has taken place.
   const what = `${g.group.name}, ${formatDay(s.date)}`
   return (
     <section className="group">

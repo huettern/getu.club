@@ -1,5 +1,5 @@
 import { apparatusName, LEGEND_NOTE, RESOURCE_CODES } from './planTable'
-// GeTu.club icon set, copied from brand/icons (24 grid, 1.8 stroke). Inner markup is trusted static SVG.
+// GeTu.club icon set, copied from brand/icons (24-pixel grid, 1.8 stroke). The inner markup is trusted, static SVG from this repo.
 const PATHS = {
   abmelden: "<path d=\"M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4\"/><path d=\"M10 8l-4 4 4 4M6 12h9\"/>",
   admin: "<path d=\"M4 6h9M17 6h3M4 12h2M10 12h10M4 18h7M15 18h5\"/><circle cx=\"15\" cy=\"6\" r=\"2\"/><circle cx=\"8\" cy=\"12\" r=\"2\"/><circle cx=\"13\" cy=\"18\" r=\"2\"/>",
@@ -30,14 +30,14 @@ export const Icon = ({ name, size = 22 }: { name: IconName; size?: number }) => 
   <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: PATHS[name] }} />
 )
 
-/** Apparatus code (ResourceCode) to icon. */
+/** Maps an apparatus code (ResourceCode) to its icon. */
 export const APPARATUS_ICON: Record<string, IconName> = { BO: 'boden', RE: 'reck', BA: 'barren', SSB: 'stufenbarren', SR: 'ringe', SP: 'sprung' }
-/** The two-capital code with its icon and, as tooltip, the full name. */
+/** The apparatus code with its icon, and the full name as a tooltip. */
 export const Apparatus = ({ code, size = 14 }: { code: string; size?: number }) => {
   const k = Object.keys(APPARATUS_ICON).find((x) => x.toUpperCase() === code.toUpperCase())
   return <span className="app" title={apparatusName(code)}>{k && <Icon name={APPARATUS_ICON[k]} size={size} />}{code.toUpperCase()}</span>
 }
-/** Always-visible legend near the first use of the codes. */
+/** An always-visible legend, placed near the first use of the codes. */
 export const ApparatusLegend = () => (
   <p className="legend-d muted" aria-label="Geräte-Kürzel">
     {RESOURCE_CODES.map((c) => <span key={c}><Apparatus code={c} /> {apparatusName(c)}</span>)}

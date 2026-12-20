@@ -3,7 +3,7 @@ import { byMonth, einsatzDay, einsatzWhen, functionLabel, groupNames } from './p
 import { formatDay } from './dates'
 import { usePhone } from './phone'
 
-/** Datum · Tätigkeit · Gruppen · Zeit oder Dauer · Als · Fahrt; `months` adds a header row per month (newest first). On a phone: two lines per Einsatz. */
+/** The columns: Datum (date) · Tätigkeit (activity) · Gruppen · Zeit oder Dauer (time or duration) · Als (role) · Fahrt (ride). `months` adds a header row per month, newest first. On a phone each Einsatz (assignment) takes two lines. */
 export function EinsatzTable({ rows, months, year }: { rows: Einsatz[]; months?: boolean; year?: boolean }) {
   const phone = usePhone()
   const day = (d: string) => (year ? einsatzDay(d) : formatDay(d))

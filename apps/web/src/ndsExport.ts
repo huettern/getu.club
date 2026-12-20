@@ -1,10 +1,10 @@
-// Texts for the NDS import. Mirrored in Android `logic/NdsExport.kt` with the same test cases.
+// Texts for the NDS (Nationale Datenbank Sport) import.
 
 export type ImportResult = 'set' | 'same' | 'conflict' | 'taken' | 'unmatched' | 'ambiguous'
 export type ImportEntry = { name: string; jsNumber: string; personId: string | null; personName: string | null; current: string | null; result: ImportResult }
 export type JsImport = { applied: boolean; entries: ImportEntry[] }
 
-/** One line about what a read NDS file would do. */
+/** One line describing what importing the NDS file would do. */
 export function importSummary(entries: ImportEntry[]) {
   const n = (r: ImportResult) => entries.filter((e) => e.result === r).length
   const parts = [

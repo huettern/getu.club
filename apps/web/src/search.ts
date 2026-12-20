@@ -16,7 +16,7 @@ function lev(a: string, b: string) {
   return d[a.length][b.length]
 }
 
-/** Letters of t appear in w in order. */
+/** True when the letters of `t` appear in `w` in the same order, not necessarily next to each other. */
 const subseq = (t: string, w: string) => {
   let i = 0
   for (const c of w) if (c === t[i] && ++i === t.length) return true
@@ -63,7 +63,7 @@ export function search<T extends Item>(items: T[], query: string): T[] {
     .map((x) => x.i)
 }
 
-/** [before, match, after] for the first substring hit of a query word (longest word first). */
+/** Returns [before, match, after] around the first substring hit of a query word. The longest word is tried first. */
 export function highlight(name: string, query: string): [string, string, string] {
   const nn = norm(name)
   for (const t of words(query).sort((a, b) => b.length - a.length)) {

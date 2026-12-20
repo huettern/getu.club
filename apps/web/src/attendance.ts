@@ -1,9 +1,9 @@
-// Attendance logic of one day. Mirrored in Android `logic/Attendance.kt` with the same test cases.
+// Attendance logic for one day. The Android copy, apps/android/app/src/main/java/ch/getu/app/logic/Attendance.kt, has the same test cases.
 import type { AttendanceGroup, AttendanceKind, AttendanceLogEntry, CalendarDay, Tasks } from './api'
 
 export type GroupDiff = { groupId: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean }
 
-/** Tätigkeit with the line each option carries in the list. */
+/** The kinds of «Tätigkeit» (activity) a day can have, each with the hint shown under it in the list. */
 export const KINDS: { value: AttendanceKind; hint: string }[] = [
   { value: 'Training', hint: 'Dauer je Gruppe aus dem Trainingsplan' },
   { value: 'Wettkampf', hint: 'Dauer wählen (optional), Fahrten erfassen' },
@@ -11,30 +11,33 @@ export const KINDS: { value: AttendanceKind; hint: string }[] = [
   { value: 'Lagertag', hint: 'Ganzer Tag, ohne Dauer' },
 ]
 export const TRAININGSTAG_MIN = [240, 300]
-export const WETTKAMPF_MIN = [60, 75, 90, 120, 150, 180, 210, 240, 270, 300] // BASPO list
+export const WETTKAMPF_MIN = [60, 75, 90, 120, 150, 180, 210, 240, 270, 300] // Allowed durations in minutes, the BASPO list
 
-/** The duration a kind may carry: kept when allowed; Trainingstag needs one (240 by default), Training and Lagertag have none. */
+/**
+ * The duration a kind may carry: the current one when the kind allows it, else the default.
+ * Trainingstag (training day) defaults to 240 minutes. Wettkampf (competition) keeps only a listed duration. Training and Lagertag (camp day) have none.
+ */
 export const durationFor = (kind: AttendanceKind, current: number | null): number | null =>
   kind === 'Trainingstag' ? (current !== null && TRAININGSTAG_MIN.includes(current) ? current : 240)
     : kind === 'Wettkampf' && current !== null && WETTKAMPF_MIN.includes(current) ? current : null
 
-/** «240 Min. · 4 Std.», «90 Min. · 1,5 Std.» */
+/** Label for a duration in minutes, e.g. «240 Min. · 4 Std.» (Min. = Minuten, Std. = Stunden). */
 export const durationLabel = (m: number) => `${m} Min. · ${String(m / 60).replace('.', ',')} Std.`
 
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
 
 /**
- * Per group the members toggled against what the server returned, and its Leitung (`leaders`: the ids now shown per group id); groups without a change are left out.
- * `moved` members cannot be changed. A group's Leitung is sent only once it is in `leaders` (edited, or the plan's list confirmed per group): the plan's pre-fill is never sent implicitly.
+ * The changes per group against what the server returned: the members toggled, and the group's Leitung (its leaders, `leaders`, keyed by group id). Groups without a change are left out.
+ * Moved members cannot be changed here. A group's Leitung is sent only once it is in `leaders` (edited, or the plan's list confirmed per group), so the plan's pre-fill is never sent by accident.
  */
 export const attendanceDiff = (loaded: AttendanceGroup[], present: Set<string>, empties: Set<string> = new Set(), leaders: Record<string, string[]> = {}, skips: Set<string> = new Set()): GroupDiff[] =>
   loaded.flatMap((g) => {
     const ms = g.members.filter((m) => !m.moved)
     const added = ms.filter((m) => !m.present && present.has(m.id)).map((m) => m.id)
     const removed = ms.filter((m) => m.present && !present.has(m.id)).map((m) => m.id)
-    // «Kein Training / niemand da» counts only while nobody of the group is marked present, and not again when already saved so
+    // The «Kein Training / niemand da» mark counts only while nobody in the group is marked present, and is not sent again once saved.
     const empty = empties.has(g.group.id) && !g.empty && !ms.some((m) => present.has(m.id)) && !g.members.some((m) => m.moved && present.has(m.id))
-    // «Nicht erfasst» likewise: only with nobody present, and not again when already saved
+    // «Nicht erfasst» follows the same rule.
     const skipped = skips.has(g.group.id) && !g.skipped && !ms.some((m) => present.has(m.id)) && !g.members.some((m) => m.moved && present.has(m.id))
     const now = leaders[g.group.id] ?? g.leaders.map((l) => l.id)
     const edited = !sameIds(now, g.leaders.map((l) => l.id))
@@ -47,7 +50,7 @@ export const changeCount = (d: GroupDiff[]) => d.reduce((n, g) => n + g.added.le
 
 export const presentIds = (groups: AttendanceGroup[]) => new Set(groups.flatMap((g) => g.members.filter((m) => m.present).map((m) => m.id)))
 
-/** The line under «Leitung» of a group, from what the server returned. Only «Leitung offen» is a problem; the plan's Leitung is a neutral pre-fill. */
+/** The status line under «Leitung» of a group, from the server data. Only «Leitung offen» (a leader slot is open) is a problem; a Leitung pre-filled from the plan is neutral. */
 export const leaderStatus = (g: Pick<AttendanceGroup, 'leaders' | 'leadersPrefilled' | 'openSlots' | 'startTime'>) => {
   if (g.openSlots) return g.openSlots === 1 ? 'Leitung offen' : `${g.openSlots} Leitungen offen`
   if (!g.leadersPrefilled && g.leaders.length) return 'Gespeichert'
@@ -55,30 +58,30 @@ export const leaderStatus = (g: Pick<AttendanceGroup, 'leaders' | 'leadersPrefil
   return g.startTime ? 'Noch keine Leitung' : 'Kein Plan an diesem Tag'
 }
 
-/** Everybody who leads a group today, once, with the groups: the rows of the Fahrten card (sorted by name). */
+/** Each person who leads a group today, once, with their groups: the rows of the Fahrten (rides) card, sorted by name. */
 export const fahrtRows = (groups: AttendanceGroup[], leaders: Record<string, string[]>, names: Map<string, string>) => {
   const by = new Map<string, string[]>()
   for (const g of groups) for (const id of leaders[g.group.id] ?? g.leaders.map((l) => l.id)) by.set(id, [...(by.get(id) ?? []), g.group.name])
   return [...by].map(([id, gs]) => ({ id, name: names.get(id) ?? '', groups: gs.join(', ') })).sort((a, b) => a.name.localeCompare(b.name, 'de'))
 }
 
-/** A planned group nobody has recorded yet (and not edited here): the card is highlighted. Days without a plan highlight nothing. */
+/** A planned group that nobody has recorded yet, and that is not edited here, gets a highlighted card. Days without a plan highlight nothing. */
 export const needsRecording = (g: Pick<AttendanceGroup, 'startTime' | 'recordedBy'>, changed: boolean) => g.startTime !== null && !g.recordedBy && !changed
 
 export type DayState = 'none' | 'planned' | 'open' | 'tracked'
 
-/** Calendar cell of a date: nothing, still to come, a training with a group not recorded yet, or everything recorded. */
+/** State of a calendar cell: none, planned (in the future), open (a group is not recorded yet) or tracked (everything recorded). */
 export const dayState = (d: CalendarDay | undefined, date: string, today: string): DayState =>
   !d ? 'none' : date > today ? 'planned' : d.open > 0 ? 'open' : 'tracked'
 
-/** «7 offen»: groups still open that day. */
+/** Label for the open groups of a day, e.g. «7 offen» (7 open). Empty when none is open. */
 export const openLabel = (d: CalendarDay | undefined) => (d && d.open > 0 ? `${d.open} offen` : '')
 
-/** The day the page opens on: today when it has a training, else the latest day up to today with a group still open, else today. */
+/** The day the page opens on: today if it has a training, else the latest past day with a group still open, else today. */
 export const defaultDate = (days: CalendarDay[], today: string) =>
   days.some((d) => d.date === today && d.planned > 0) ? today : days.filter((d) => d.date < today && d.open > 0).map((d) => d.date).sort().at(-1) ?? today
 
-/** The training day (up to `max`) closest to `date`, for the jump link on a day without training; a tie goes to the earlier day. */
+/** The training day closest to `date`, up to `max`, for the jump link on a day without training. A tie goes to the earlier day. */
 export const nearestTraining = (days: CalendarDay[], date: string, max: string) =>
   days.filter((d) => d.date !== date && d.date <= max && d.planned > 0).map((d) => d.date)
     .sort((a, b) => Math.abs(Date.parse(a) - Date.parse(date)) - Math.abs(Date.parse(b) - Date.parse(date)) || (a < b ? -1 : 1))[0]
@@ -99,10 +102,10 @@ export const addMonths = (month: string, n: number) => {
 const MONTH_NAMES = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
 export const monthLabel = (month: string) => `${MONTH_NAMES[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`
 
-/** Something unsaved: any group change, the day's Tätigkeit or the Fahrten. */
+/** Whether anything is unsaved: a group change, the day's Tätigkeit or the Fahrten. */
 export const hasEdits = (diff: GroupDiff[], dayChanged: boolean, driversChanged: boolean) => dayChanged || driversChanged || diff.length > 0
 
-/** What the unsaved-changes dialog will write: «Ti 4: 1 anwesend · Leitung bei 1 Gruppe». One group is named; several are summed. */
+/** The summary the unsaved-changes dialog shows, e.g. «Ti 4: 1 anwesend · Leitung bei 1 Gruppe». The group is named only for a single group; otherwise the counts are summed. */
 export const saveSummary = (groups: AttendanceGroup[], diff: GroupDiff[], dayChanged: boolean, driversChanged: boolean) => {
   const sum = (f: (d: GroupDiff) => number) => diff.reduce((n, d) => n + f(d), 0)
   const lead = sum((d) => (d.leaders ? 1 : 0))
@@ -115,18 +118,18 @@ export const saveSummary = (groups: AttendanceGroup[], diff: GroupDiff[], dayCha
 export type GroupTone = 'changed' | 'done' | 'empty' | 'skipped' | 'need' | 'none'
 
 /**
- * One line per group card. With names: «✓ Erfasst: N von M da» (or the unsaved count). Nobody there: either the saved «Kein Training / niemand da», or `action` (empty text), the link that marks it.
- * The server never keeps a group recorded with nobody and not marked empty (it returns to not recorded), so the action always covers that case.
+ * The status line of a group card. With people there: «✓ Erfasst: N von M da» (N of M present), or the unsaved count. With nobody there: the saved «Kein Training / niemand da», or else `action` is true with empty text, which shows the link that marks it.
+ * The server never keeps a group recorded with nobody and not marked empty (it returns to not recorded), so `action` always covers that case.
  */
 export const groupStatus = (recorded: boolean, empty: boolean, there: number, total: number, changed: boolean, need: boolean, skipped = false): { tone: GroupTone; text: string; action: boolean } =>
   there > 0 ? (changed ? { tone: 'changed', text: `${there} von ${total} da · noch nicht gespeichert`, action: false }
     : recorded ? { tone: 'done', text: `✓ Erfasst: ${there} von ${total} da`, action: false } : { tone: 'none', text: `${there} von ${total} da`, action: false })
     : recorded && empty ? { tone: 'empty', text: 'Kein Training / niemand da', action: false }
-      // took place, who was there is not known: distinct from «Kein Training», and still open to a correction
+      // The training took place, but who was there is not known. Unlike «Kein Training», it stays open for a correction.
       : recorded && skipped ? { tone: 'skipped', text: 'Nicht erfasst: Training fand statt', action: true }
       : { tone: need ? 'need' : 'none', text: '', action: true }
 
-/** «vor 6 Std.» from the age in milliseconds. */
+/** Relative age label from milliseconds, e.g. «vor 6 Std.» (6 hours ago). */
 export const relTime = (ms: number) => {
   const m = Math.floor(ms / 60_000)
   return m < 1 ? 'gerade eben' : m < 60 ? `vor ${m} Min.` : m < 1440 ? `vor ${Math.floor(m / 60)} Std.` : `vor ${Math.floor(m / 1440)} Tg.`
@@ -134,10 +137,10 @@ export const relTime = (ms: number) => {
 
 /**
  * A log entry in plain language, built from the structured fields. An older server sends only `text`, which is then shown as it is.
- * `entryKind` «drivers» is the Fahrt list, «group» the attendance, Leitung or «Kein Training» of `group`.
+ * `entryKind` «drivers» is an entry of the Fahrt (ride) list, «group» an entry on the attendance, the Leitung or «Kein Training» of `group`.
  */
 export const logSentence = (e: Pick<AttendanceLogEntry, 'text' | 'by' | 'group' | 'entryKind' | 'added' | 'removed' | 'empty' | 'skipped' | 'leaders' | 'drivers'>) => {
-  const who = e.by.name // the display name, which already tells shared first names apart
+  const who = e.by.name // The display name tells apart people who share a first name.
   if (e.entryKind === 'drivers') return e.drivers?.length ? `Fahrt: ${e.drivers.join(', ')}` : 'Fahrt: keine Fahrt erfasst'
   if (e.entryKind !== 'group' || !e.group) return e.text
   const g = e.group.name
@@ -151,13 +154,13 @@ export const logSentence = (e: Pick<AttendanceLogEntry, 'text' | 'by' | 'group' 
   return out.length ? out.join('; ') : e.text
 }
 
-/** The calendar day as seen with «Nur meine Gruppen»: its open count is the caller's own (`openMine`, `plannedMine`; an older server has none); a day without own groups is empty. */
+/** The calendar day as seen with «Nur meine Gruppen» (only my groups): the open and planned counts are the caller's own (`openMine`, `plannedMine`). An older server sends neither, so the totals are kept. A day without own groups is empty. */
 export const dayFor = (d: CalendarDay | undefined, onlyMine: boolean): CalendarDay | undefined =>
   d && onlyMine ? d.plannedMine === 0 ? undefined : { ...d, open: d.openMine ?? d.open, planned: d.plannedMine ?? d.planned } : d
 
 export type OpenDay = { date: string; items: Tasks['attendance'] }
 
-/** The «Offen» list: the open groups of `/me/tasks?catchUp=true` per date, in the server's order (newest first); «Nur meine Gruppen» keeps `mine`. */
+/** The «Offen» (open) list: the open groups from `/me/tasks?catchUp=true`, per date in the server's order (newest first). With «Nur meine Gruppen» only the entries with `mine` are kept. */
 export const openDays = (entries: Tasks['attendance'], onlyMine: boolean): OpenDay[] => {
   const days: OpenDay[] = []
   for (const e of entries) {

@@ -4,7 +4,7 @@ import { api } from './api'
 import { Icon } from './icons'
 import { Account, FeedbackLink, ICONS, RailLink, useFeedback } from './shell'
 
-/** The platform area: its own petrol rail and no club content. Only for `Me.platformAdmin`. */
+/** The platform area: its own petrol rail and no club content. Only for users with `Me.platformAdmin`. */
 export function PlatformShell() {
   const nav = useNavigate()
   const qc = useQueryClient()

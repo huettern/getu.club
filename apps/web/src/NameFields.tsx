@@ -1,4 +1,4 @@
-/** First and last name; the display name is derived by the server. `lastOptional`: a migrated person may keep an empty last name until it is edited. */
+/** First and last name. The server derives the display name. `lastOptional`: a migrated person may keep an empty last name until it is edited. */
 export function NameFields({ first, last, setFirst, setLast, lastOptional }: { first: string; last: string; setFirst: (v: string) => void; setLast: (v: string) => void; lastOptional?: boolean }) {
   return (
     <>

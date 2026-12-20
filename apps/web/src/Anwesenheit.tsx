@@ -23,12 +23,12 @@ export function Attendance() {
   const [params, setParams] = useSearchParams()
   const max = today()
   const asked = params.get('date') && params.get('date')! <= max ? params.get('date')! : ''
-  // Without a date: open on the latest training day still to record; the calendar of the last weeks also feeds the jump link of an empty day.
+  // Without a date, open the latest training day that still needs recording. The calendar of the last weeks also feeds the jump link from an empty day.
   const cal = useQuery({ queryKey: ['attendance-calendar', 'recent', max], queryFn: () => api.attendanceCalendar(addDays(max, -61), max), staleTime: 60_000 })
   const days = cal.data?.days ?? []
   const open = params.get('view') === 'open'
   const date = asked || (cal.isLoading ? '' : defaultDate(days, max))
-  // Pin the default in the URL, else a save (which refetches the calendar) would move the page to another open day.
+  // Write the default day into the URL, or a save (which refetches the calendar) would move the page to another open day.
   useEffect(() => { if (!open && !asked && date) setParams((p) => { p.set('date', date); return p }, { replace: true }) }, [open, asked, date, setParams])
   // Local edits must survive refetches, so the query never refreshes by itself.
   const q = useQuery({ queryKey: ['attendance', date], queryFn: () => api.attendance(date), staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, enabled: !!date && !open })
@@ -52,16 +52,16 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   const [loaded, setLoaded] = useState(first)
   const [present, setPresent] = useState(() => presentIds(first.groups))
   const [empties, setEmpties] = useState<Set<string>>(new Set())
-  const [skips, setSkips] = useState<Set<string>>(new Set()) // «Nicht erfasst»; never together with an empty mark
+  const [skips, setSkips] = useState<Set<string>>(new Set()) // Groups marked «Nicht erfasst» (training took place, attendance unknown). Never combined with an empty mark.
   const [kind, setKind] = useState(first.kind)
   const [duration, setDuration] = useState(first.durationMin)
-  const [leaders, setLeaders] = useState<Record<string, string[]>>({}) // only the groups whose Leitung was edited here
+  const [leaders, setLeaders] = useState<Record<string, string[]>>({}) // Holds only the groups whose Leitung was edited here.
   const [drivers, setDrivers] = useState(() => new Set(first.drivers.map((d) => d.id)))
   const [slotFilter, setSlotFilter] = useState('')
   const [showLog, setShowLog] = useState(false)
   const [showCal, setShowCal] = useState(false)
-  const wanted = useSearchParams()[0].get('group') // from a task: bring that group into view
-  const [onlyMine, setOnlyMine] = useState(() => first.groups.some((g) => g.mine) && !first.groups.some((g) => g.group.id === wanted && !g.mine)) // a leader records their own groups
+  const wanted = useSearchParams()[0].get('group') // A task link can name the group to bring into view.
+  const [onlyMine, setOnlyMine] = useState(() => first.groups.some((g) => g.mine) && !first.groups.some((g) => g.group.id === wanted && !g.mine)) // A leader records their own groups by default.
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -70,10 +70,10 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   const names = new Map([...coaches.map((p) => [p.id, p.name] as const), ...loaded.groups.flatMap((g) => g.leaders.map((l) => [l.id, l.name] as const))])
   const leadersOf = (g: AttendanceDay['groups'][number]) => leaders[g.group.id] ?? g.leaders.map((l) => l.id)
   const diff = attendanceDiff(loaded.groups, present, empties, leaders, skips)
-  const driving = fahrtRows(loaded.groups, leaders, names).map((r) => r.id).filter((id) => drivers.has(id)) // a person who no longer leads cannot drive
+  const driving = fahrtRows(loaded.groups, leaders, names).map((r) => r.id).filter((id) => drivers.has(id)) // A person who no longer leads a group cannot be a driver.
   const dayChanged = kind !== loaded.kind || duration !== loaded.durationMin
   const driversChanged = !same(new Set(driving), new Set(loaded.drivers.map((d) => d.id)))
-  // Any in-app navigation (also another date) with unsaved edits asks first ; closing the tab asks via the browser.
+  // In-app navigation with unsaved edits, even to another date, asks first. Closing the tab asks through the browser.
   const edited = hasEdits(diff, dayChanged, driversChanged)
   const blocker = useBlocker(() => edited)
   useEffect(() => {
@@ -116,7 +116,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
     edit()
     setKind(k)
     setDuration(durationFor(k, duration))
-    if (k !== 'Wettkampf') setDrivers(new Set()) // a Fahrt belongs to a Wettkampf
+    if (k !== 'Wettkampf') setDrivers(new Set()) // A Fahrt (ride) belongs only to a Wettkampf (competition).
   }
   const flipDriver = (id: string) => {
     edit()
@@ -129,20 +129,20 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
     onDate(d)
   }
 
-  // scope: a group id saves only that group, 'day' only Tätigkeit and Fahrten, none (the unsaved-changes dialog) everything
+  // The scope says what to save: a group id saves only that group, 'day' saves only the Tätigkeit and the Fahrten, and no scope (the unsaved-changes dialog) saves everything.
   const save = async (scope?: string): Promise<boolean> => {
     setBusy(true)
     setError('')
     try {
       const own = scope && scope !== 'day'
-      // a Fahrt is valid only for someone the server already knows as Leitung (plus this group's edit)
+      // A Fahrt is valid only for someone the server already knows as a Leitung, including a Leitung edited for this group.
       const known = new Set(fahrtRows(loaded.groups, own && leaders[scope] ? { [scope]: leaders[scope] } : {}, names).map((r) => r.id))
       const sent = kind === 'Wettkampf' ? driving.filter((id) => !scope || known.has(id)) : []
       const a = await api.saveAttendance(loaded.date, { kind, durationMin: duration, drivers: sent, groups: scope === 'day' ? [] : own ? diff.filter((d) => d.groupId === scope) : diff })
       const seen = new Set(loaded.log.map(logKey))
       const others = a.log.filter((e) => !seen.has(logKey(e)) && e.by.id !== me.id)
       setNotice(others.length ? `Seit dem Laden geändert: ${others.map((e) => `${e.text} (${time(e.at)})`).join('; ')}` : '')
-      // the saved groups adopt the server's state, other groups keep their local edits
+      // Saved groups take the server's state, while other groups keep their local edits.
       const done = a.groups.filter((g) => !scope || g.group.id === scope)
       const fresh = presentIds(done)
       const next = new Set([...present].filter((id) => !done.some((g) => g.members.some((m) => m.id === id))))
@@ -156,7 +156,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
       setDuration(a.durationMin)
       setDrivers(new Set([...a.drivers.map((d) => d.id), ...[...drivers].filter((id) => !sent.includes(id) && kind === 'Wettkampf')]))
       qc.invalidateQueries({ queryKey: ['attendance-calendar'] })
-      qc.invalidateQueries({ queryKey: ['tasks'] }) // a recorded group leaves the «Offen» list
+      qc.invalidateQueries({ queryKey: ['tasks'] }) // A recorded group leaves the «Offen» (open) list.
       return true
     } catch (e) {
       setError(errText(e))
@@ -348,7 +348,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   )
 }
 
-/** Month calendar of the days with a training: green = everything recorded, amber = a group still open, grey outline = still to come. Tap picks the day. */
+/** Month calendar of the training days: green when everything is recorded, amber when a group is still open, a grey outline when the day is still to come. A tap picks the day. */
 function Month({ date, max, onlyMine, onPick }: { date: string; max: string; onlyMine: boolean; onPick: (d: string) => void }) {
   const [month, setMonth] = useState(date.slice(0, 7))
   const cells = monthGrid(month)
@@ -378,11 +378,11 @@ function Month({ date, max, onlyMine, onPick }: { date: string; max: string; onl
   )
 }
 
-/** Open groups since the start of the J+S course (or season), newest day first; a tap opens that day with the group in view. */
+/** Open groups since the start of the J+S (Jugend und Sport) course or season, newest day first. A tap opens that day with the group in view. */
 function OpenList({ onPick }: { onPick: (date: string, groupId: string) => void }) {
   const q = useQuery({ queryKey: ['tasks', 'catchUp'], queryFn: () => api.tasks(true) })
   const all = q.data?.attendance ?? []
-  const [mine, setMine] = useState<boolean | null>(null) // null: own groups when there are any, as on the calendar
+  const [mine, setMine] = useState<boolean | null>(null) // null means own groups when there are any, as on the calendar.
   const onlyMine = mine ?? all.some((e) => e.mine)
   const days = openDays(all, onlyMine)
   return (

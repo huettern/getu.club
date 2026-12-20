@@ -12,7 +12,7 @@ import { Select } from './Select'
 import { Sheet } from './Sheet'
 import { usePhone } from './phone'
 
-/** Admin › J+S: season, courses, people of a course with their numbers, NDS export. Only for J+S-Coaches. */
+/** The J+S (Jugend und Sport) admin page: season, courses, people of a course with their numbers, and the NDS (Nationale Datenbank Sport) export. Only for J+S coaches. */
 export function AdminJs() {
   const me = useOutletContext<Me>()
   if (!me.roles.includes('js_coach')) return <p role="alert" className="error">Nur für J+S-Coaches.</p>
@@ -21,7 +21,7 @@ export function AdminJs() {
 
 function JsPage() {
   const phone = usePhone()
-  const [open, setOpen] = useState<string | null>(null) // course id, 'new' or null
+  const [open, setOpen] = useState<string | null>(null) // Holds the course id, 'new' for a new course, or null.
   const [archived, setArchived] = useState(false)
   const [importing, setImporting] = useState(false)
   const active = useQuery({ queryKey: ['js-courses', false], queryFn: () => api.jsCourses(false) })
@@ -134,7 +134,7 @@ function CourseForm({ course, groups, season, close }: { course: JsCourse | null
 function CoursePeople({ course }: { course: JsCourse }) {
   const people = useQuery({ queryKey: ['js-people', course.id], queryFn: () => api.jsCoursePeople(course.id) })
   const [gaps, setGaps] = useState<boolean | null>(null)
-  const [keep, setKeep] = useState<ReadonlySet<string>>(new Set()) // rows filled in this view stay until reload
+  const [keep, setKeep] = useState<ReadonlySet<string>>(new Set()) // Rows filled in this view stay until the page reloads.
   const all = people.data ?? []
   const missing = all.filter((p) => !p.jsNumber).length
   const onlyGaps = gaps ?? missing > 0

@@ -14,7 +14,7 @@ import { CopyLink, day, SubNav, dayTime, FEATURE_TEXT, needsText } from './platf
 
 const useClub = () => useOutletContext<PlatformClub>()
 
-/** `/plattform/vereine/:slug/*`: club header and tabs; the club comes from the list (the API reads by id, the URL carries the slug). */
+/** Route `/plattform/vereine/:slug/*`: the club header and tabs. The club comes from the list, because the API reads by id and the URL carries the slug. */
 export function PlatformClubPage() {
   const { slug } = useParams()
   const q = useQuery({ queryKey: ['platform', 'clubs'], queryFn: api.platformClubs })
@@ -132,7 +132,7 @@ export function PlatformMembers() {
   )
 }
 
-/** One dropdown for all member actions and a «Los» button that runs the chosen one. */
+/** One dropdown for all member actions, and a «Los» (go) button that runs the chosen one. */
 function RowActions({ m, onInvite, onLock, onRemove }: { m: PlatformMember; onInvite: () => void; onLock: () => void; onRemove: () => void }) {
   const [act, setAct] = useState('')
   const options = [
@@ -276,7 +276,7 @@ function RemoveDialog({ club, m, onClose }: { club: PlatformClub; m: PlatformMem
 
 export function PlatformFeatures() {
   const club = useClub()
-  // keyed by the saved set: after a save (or a change elsewhere) the draft starts from what the server holds
+  // Keyed by the saved set, so after a save (or a change elsewhere) the draft starts from what the server holds.
   return <FeaturesForm key={club.features.join()} club={club} />
 }
 

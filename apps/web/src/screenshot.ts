@@ -1,7 +1,7 @@
 export const SHOT_MAX_SIDE = 1600
 export const SHOT_MAX_BYTES = 1024 * 1024
 
-/** Fit the longest side to `max`, never upscale. Mirrored on Android with the same test cases. */
+/** Fits the longest side to `max` and never upscales. The Android copy, apps/android/app/src/main/java/ch/getu/app/logic/Screenshot.kt, has the same test cases. */
 export const fitSize = (w: number, h: number, max = SHOT_MAX_SIDE) => {
   const s = Math.min(1, max / Math.max(w, h))
   return { width: Math.max(1, Math.round(w * s)), height: Math.max(1, Math.round(h * s)) }
@@ -15,7 +15,7 @@ const b64 = (b: Blob) => new Promise<string>((res, rej) => {
   fr.readAsDataURL(b)
 })
 
-/** Picked image to downscaled JPEG: base64 plus an object URL for the preview; null when too big or unreadable. */
+/** Turns a picked image into a downscaled JPEG: base64 plus an object URL for the preview. Returns null when the image is too big or unreadable. */
 export async function prepareScreenshot(file: File): Promise<{ data: string; url: string } | null> {
   try {
     const bmp = await createImageBitmap(file)
@@ -29,6 +29,6 @@ export async function prepareScreenshot(file: File): Promise<{ data: string; url
       const blob = await blobTo(c, q)
       if (blob && blob.size * 4 / 3 <= SHOT_MAX_BYTES) return { data: await b64(blob), url: URL.createObjectURL(blob) }
     }
-  } catch { /* unreadable image: same message as too big */ }
+  } catch { /* An unreadable image gets the same message as a too big one. */ }
   return null
 }

@@ -1,6 +1,6 @@
 import type { ElementAbbreviation, ElementsPreview } from './api'
 
-/** Mirrors the contract: abbr 1-10 of [a-z0-9], not sw+digit, not numeric; expansion 1-60; abbr unique. One message per row, '' when fine. */
+/** Mirrors the API contract: an abbreviation of 1 to 10 characters from [a-z0-9], not `sw` followed by a digit, and not numeric. The expansion has 1 to 60 characters, and the abbreviation is unique. One message per row, '' when fine. */
 export function abbrErrors(rows: ElementAbbreviation[]): string[] {
   const seen = new Set<string>()
   return rows.map((r) => {
@@ -16,7 +16,7 @@ export function abbrErrors(rows: ElementAbbreviation[]): string[] {
   })
 }
 
-/** More than max(10, 10 % of the active elements) withdrawn: the server wants an extra confirmation. */
+/** More than max(10, 10 % of the active elements) withdrawn. The server then wants an extra confirmation. */
 export const massWithdrawal = (withdrawn: number, active: number) => withdrawn > Math.max(10, active * 0.1)
 
 export const FIELD: Record<string, string> = { title: 'Titel', apparatus: 'Gerät', difficulty: 'Schwierigkeit', levels: 'Stufen', groups: 'Gruppen', criteria: 'Kriterien', pictogram: 'Piktogramm' }
@@ -30,7 +30,7 @@ export function changeText(c: Change): string {
   return `${FIELD[c.field]}: ${val(c.from)} → ${val(c.to)}`
 }
 
-/** First problem of a file the server refused (it gives no detail): what can be seen in the file itself. */
+/** The first problem in a file the server refused. The server gives no detail, so this shows what can be seen in the file itself. */
 export function firstProblem(text: string): string {
   let j: unknown
   try { j = JSON.parse(text) } catch (e) { return `Kein gültiges JSON (${(e as Error).message}).` }

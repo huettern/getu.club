@@ -43,7 +43,7 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
   const [role, setRole] = useState<UiRole>(person ? uiRole(person.roles) : 'coach')
   const [group, setGroup] = useState((person && groupOf(person)) ?? '')
   const [js, setJs] = useState(person?.jsNumber ?? '')
-  const canJs = useOutletContext<Me>().roles.includes('js_coach') // only J+S-Coaches see and write the number
+  const canJs = useOutletContext<Me>().roles.includes('js_coach') // Only J+S (Jugend und Sport) coaches see and write the J+S number.
   const [fn, setFn] = useState<CoachFunction>(person?.coachFunction ?? 'leiter')
   const [jsCoach, setJsCoach] = useState(person?.roles.includes('js_coach') ?? false)
   const trainings = useQuery({ queryKey: ['trainings'], queryFn: api.trainings })
@@ -70,7 +70,7 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
     const u = email.trim()
     go(async () => {
       const had = (person && groupOf(person)) ?? ''
-      // PATCH /people replaces the roles, so a gymnast keeps hers
+      // PATCH /people replaces the roles, so the gymnast role is sent again to keep it.
       const roles = rolesFor(role, { gymnast: !!person?.roles.includes('participant'), js: jsCoach })
       const p = person
         ? await api.patchPerson(person.id, { ...nameBody(first, last), roles, ...(u && u !== person.email ? { email: u } : {}), ...(canJs && js.trim() !== (person.jsNumber ?? '') ? { jsNumber: js.trim() || null } : {}), ...(fn !== person.coachFunction ? { coachFunction: fn } : {}) })
@@ -89,7 +89,7 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
       setCopied(false)
       setNote(send === true && !i.mailQueued ? 'Die E-Mail konnte nicht versendet werden. Kopiere den Link und gib ihn selbst weiter.' : '')
     })
-  // the link is only returned on creation: reuse the one in view, else make a new one without mailing it
+  // The API returns the link only on creation, so reuse the one in view, else create a new one without mailing it.
   const copy = () =>
     go(async () => {
       const i = link ?? (await api.createInvite(person!.id, false))
@@ -157,16 +157,16 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
 export function AdminPeople() {
   const qc = useQueryClient()
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
-  const [open, setOpen] = useState<string | null>(null) // person id, 'new' or null
+  const [open, setOpen] = useState<string | null>(null) // Holds the person id, 'new' for a new person, or null.
   const [links, setLinks] = useState<Record<string, Invite | undefined>>({})
   const [err, setErr] = useState('')
   const [sents, setSents] = useState<Record<string, Sent | undefined>>({})
-  // Mail state is fetched once; "off" or a failed call just hides the send button.
+  // The mail state is fetched once. "off" or a failed call only hides the send button.
   const mail = useQuery({ queryKey: ['mailStatus'], queryFn: api.mailStatus, staleTime: Infinity, retry: false }).data?.state
   const canSend = !!mail && mail !== 'off'
   const invite = async (p: Person) => {
     setOpen(p.id)
-    if (!p.email) return // the editor says an e-mail is needed first
+    if (!p.email) return // Without an e-mail address, the editor asks for one first.
     try {
       const i = await api.createInvite(p.id, canSend)
       setLinks({ ...links, [p.id]: i })
@@ -179,7 +179,7 @@ export function AdminPeople() {
   }
   const grp = groupRefs(useQuery({ queryKey: ['trainings'], queryFn: api.trainings }).data ?? [], trainingTimes)
   const list = (people.data ?? []).filter((p) => p.roles.includes('coach'))
-  // the hint «J+S-Nummer fehlt» is for J+S-Coaches only, and only for people in an active course
+  // The hint «J+S-Nummer fehlt» (J+S number missing) is shown only to J+S coaches, and only for people in an active course.
   const missing = new Set(useQuery({ queryKey: ['js-missing'], queryFn: api.jsMissingNumbers, enabled: useOutletContext<Me>().roles.includes('js_coach') }).data?.personIds)
   return (
     <>

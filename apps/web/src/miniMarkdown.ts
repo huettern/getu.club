@@ -14,7 +14,7 @@ function inline(text: string): ReactNode[] {
   return out
 }
 
-/** Coach hints: blank line = block; all lines `- ` or `* ` = list; `**bold**`, `*italic*`; the rest is text (React escapes it, no HTML). */
+/** Coach hints. A blank line ends a block. A block whose lines all start with `- ` or `* ` is a list. `**bold**` and `*italic*` are styled, and the rest is text. React escapes it, so no HTML is rendered. */
 export function miniMarkdown(src: string): ReactNode {
   const blocks = src.replace(/\r\n?/g, '\n').split(/\n\s*\n/).map((b) => b.trim()).filter(Boolean)
   return h(Fragment, null, blocks.map((b, i) => {

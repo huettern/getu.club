@@ -20,7 +20,7 @@ export const usePhone = () =>
   )
 
 const short = (date: string) => `${formatDay(date).slice(0, 2)} ${Number(date.slice(8))}.`
-/** Safari does not focus a button on tap; the sheet needs it as the place to return to. */
+/** Safari does not focus a button on tap, but the sheet needs a focused button to return focus to. */
 const focusIt = (e: MouseEvent<HTMLElement>) => e.currentTarget.focus()
 
 function Coaches({ g, me }: { g: GroupSession; me: Me }) {
@@ -55,7 +55,7 @@ function Row({ d, s, g, me, run, pick }: { d: Day; s: Session; g: GroupSession; 
 
 function GroupSheet({ d, s, g, me, run, dname, onClose, onEdit }: { d: Day; s: Session; g: GroupSession; me: Me; run: Run; dname: Map<string, string>; onClose: () => void; onEdit: () => void }) {
   const cancelled = s.status === 'cancelled' || g.status === 'cancelled'
-  const ended = hasEnded(s.date, s.endTime) // no actions once it has taken place
+  const ended = hasEnded(s.date, s.endTime) // No actions once the session has taken place.
   const take = canTake(d, s, g, me.id) && !ended
   const holdsToday = d.sessions.some((x) => x.groups.some((y) => y.slots.some((z) => z.person?.id === me.id)))
   const manager = me.roles.some((r) => r === 'head_coach' || r === 'club_admin')

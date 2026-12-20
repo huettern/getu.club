@@ -1,6 +1,6 @@
 import { ReactNode, useEffect, useRef } from 'react'
 
-/** Fades the right edge of the horizontally scrolling child only while more content lies to its right. */
+/** Fades the right edge of the horizontally scrolling child, and only while more content lies to its right. */
 export function Fade({ className = '', children }: { className?: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {

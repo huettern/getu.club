@@ -12,7 +12,7 @@ import { CopyLink, day, dayTime, FEATURE_TEXT, needsText } from './platformUi'
 
 const SHORT: Record<Feature, string> = { trainingsplan: 'Plan', attendance: 'Anw.', elements: 'Elem.', lists: 'Übg.' }
 
-/** `/plattform`: all clubs. */
+/** Route `/plattform`: all clubs. */
 export function PlatformClubs() {
   const q = useQuery({ queryKey: ['platform', 'clubs'], queryFn: api.platformClubs })
   const [find, setFind] = useState('')
@@ -71,7 +71,7 @@ function ClubRow({ c }: { c: PlatformClub }) {
 
 type Lookup = { exists: boolean; name: string | null; clubs: string[] }
 
-/** `/plattform/vereine/neu`. */
+/** Route `/plattform/vereine/neu`: the form for a new club. */
 export function PlatformNewClub() {
   const qc = useQueryClient()
   const clubs = useQuery({ queryKey: ['platform', 'clubs'], queryFn: api.platformClubs })
@@ -83,14 +83,14 @@ export function PlatformNewClub() {
   const [adminLast, setAdminLast] = useState('')
   const [features, setFeatures] = useState<Feature[]>(FEATURES)
   const [lookup, setLookup] = useState<Lookup | null>(null)
-  const [taken, setTaken] = useState<string[]>([]) // slugs the server refused
+  const [taken, setTaken] = useState<string[]>([]) // Slugs the server has refused.
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [created, setCreated] = useState<CreatedClub | null>(null)
   const shown = touched ? slug : slugify(name)
   const clash = taken.includes(shown) || !!clubs.data?.some((c) => c.slug === shown)
   const mail = email.trim().toLowerCase()
-  // debounced account lookup; an answer for an older address is dropped
+  // Debounced account lookup. An answer for an older address is dropped.
   useEffect(() => {
     setLookup(null)
     if (!/^\S+@\S+\.\S+$/.test(mail)) return

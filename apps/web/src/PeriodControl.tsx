@@ -5,7 +5,7 @@ import { initialPeriod, MAX_DAYS, Period, PeriodKind, resolve, seasonOptions, va
 import { Segmented } from './Segmented'
 import { opts, Select } from './Select'
 
-/** The period of Entschädigung and Meine Einsätze, starting with the current season: `range` is what to ask the API for (null while the dates are invalid). Call it once the season is loaded. */
+/** The period of Entschädigung and Meine Einsätze, starting with the current season. `range` is what to ask the API for, or null while the dates are invalid. Call it once the season is loaded. */
 export function usePeriod(season: Season) {
   const [period, setPeriod] = useState<Period>(() => initialPeriod(season, today()))
   const r = resolve(period, season)

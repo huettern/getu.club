@@ -73,7 +73,7 @@ describe('elementSearch', () => {
   it('without a query sorts by Gerät, SW, title', () => expect(ids('')[0]).toBe(115))
 })
 
-// The real catalogue is STV content kept out of git: skipped without it.
+// The real catalogue is STV content kept out of git, so these tests are skipped without it.
 const CATALOGUE = fileURLToPath(new URL('../../../seed/stv-elements/elements.json', import.meta.url))
 const have = existsSync(CATALOGUE)
 describe.skipIf(!have)('real catalogue', () => {
@@ -87,7 +87,7 @@ describe.skipIf(!have)('real catalogue', () => {
     const ms = performance.now() - t
     console.log(`3-token query over ${all.length} elements: ${ms.toFixed(2)} ms, ${r.results.length} hits`)
     expect(r.results.length).toBeGreaterThan(0)
-    expect(ms).toBeLessThan(200) // soft bound 20 ms is logged, not asserted: CI machines vary
+    expect(ms).toBeLessThan(200) // The 20 ms soft bound is logged, not asserted, because CI machines vary in speed.
   })
   it('finds 123 for «rolle rw» and «#123»', () => {
     expect(searchElements(big, 'rolle rw', ABBR, NO_FILTERS).results.map((e) => e.id)).toContain(123)

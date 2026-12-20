@@ -3,7 +3,7 @@ import { conflictQuestion, coLeadersLine, expandAll, hasEnded, isOpen, weekLabel
 
 test('weekLabel follows the calendar week, not the 7-day window', () => {
   expect(weekLabel('2026-11-27', '2026-11-27')).toBe('Diese Woche')
-  expect(weekLabel('2026-11-30', '2026-11-27')).toBe('Nächste Woche') // KW 49
+  expect(weekLabel('2026-11-30', '2026-11-27')).toBe('Nächste Woche') // 30 November is the Monday of the next calendar week, KW 49.
   expect(weekLabel('2026-12-07', '2026-11-27')).toBe('KW 50')
 })
 

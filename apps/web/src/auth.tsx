@@ -7,7 +7,7 @@ import { lengthProblem, PASSWORD_MAX, ruleText, weakText } from './password'
 import { Icon } from './icons'
 
 const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
-/** 429 bodies: `login_locked` with seconds to wait, or the coarse per-IP `rate_limited`. */
+/** The 429 answer body: `login_locked` with the seconds to wait, or the coarse per-IP `rate_limited`. */
 export const tooMany = (e: unknown) =>
   !(e instanceof ApiError) ? '' : e.code === 'login_locked' ? `Zu viele Fehlversuche. Versuche es in ${lockMinutes(e.retryAfter ?? 0)} Minuten wieder.` : e.code === 'rate_limited' ? `Zu viele Anfragen. Versuche es in ${lockMinutes(e.retryAfter ?? 0)} Minuten wieder.` : ''
 
@@ -16,7 +16,7 @@ export function useLoginPage(): Partial<LoginPage> {
   return useQuery({ queryKey: ['login-page'], queryFn: api.loginPage, staleTime: Infinity }).data ?? {}
 }
 
-/** Password field with a show/hide toggle (same labels as Android). */
+/** Password field with a show/hide toggle, with the same labels as apps/android/app/src/main/java/ch/getu/app/Ui.kt. */
 function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
   const [shown, setShown] = useState(false)
   const label = shown ? 'Passwort verbergen' : 'Passwort anzeigen'
@@ -30,10 +30,10 @@ function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
 
 const INVITE_HEAD = 'Willkommen im Leiterteam.'
 const INVITE_LEAD = 'Mit deinem Zugang siehst du den Trainingsplan, übernimmst offene Trainings und erfasst die Anwesenheit.'
-// same apparatus order as the plan legend (ApparatusLegend); the reference shows RI, the project says SR
+// Same apparatus order as the plan legend (ApparatusLegend). The design files show RI for Schaukelringe, the code uses SR.
 const STRIP = ['Barren', 'Reck', 'Boden', 'Schaukelringe', 'Sprung']
 
-/** Public-page frame: GeTu.club brand panel left (header on a phone), the page content right. Never shows a club. */
+/** Frame for the public pages: a GeTu.club brand panel on the left (the header on a phone) and the page content on the right. It never shows a club. */
 export function Shell({ children, footer = true, invite = false }: { children: ReactNode; footer?: boolean; invite?: boolean }) {
   const club = useLoginPage()
   return (
@@ -92,7 +92,7 @@ export function Login() {
     <Shell>
       <form className="auth-form" onSubmit={submit} noValidate>
         <div><h1>Anmelden</h1><p className="muted sm">Mit deinem GeTu.club-Konto. Deinen Verein wählst du danach.</p></div>
-        {/* always rendered so the form does not shift when an error appears */}
+        {/* Always rendered, so the form does not shift when an error appears. */}
         <p id="login-err" role="alert" className="error auth-err">{error}</p>
         <div className="field"><label htmlFor="login">E-Mail</label><input id="login" name="login" type="email" autoComplete="username" autoCapitalize="none" autoFocus aria-invalid={bad.login} aria-describedby="login-err" /></div>
         <div className="field">
@@ -121,7 +121,7 @@ export function InvalidLink() {
   )
 }
 
-/** verify_email links confirm on open; the ref stops React StrictMode from posting twice (the link is single use). */
+/** Verify-email links confirm on open. The ref stops React StrictMode (a development mode that runs effects twice) from posting twice, because the link is single use. */
 function VerifyEmail({ token }: { token: string }) {
   const nav = useNavigate()
   const qc = useQueryClient()

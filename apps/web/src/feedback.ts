@@ -7,7 +7,7 @@ export type Draft = { kind: FeedbackKind; text: string; withPage: boolean }
 export type Client = { version: string; userAgent: string; viewportWidth: number }
 
 export const emptyDraft = (): Draft => ({ kind: 'bug', text: '', withPage: true })
-// Module-level so the draft survives the switch between the club app and /plattform; another account never sees it.
+// Module-level, so the draft survives switching between the club app and /plattform. It lives only in memory, so another account never sees it.
 let kept: { id: string; draft: Draft } | undefined
 export const keepDraft = (id: string, draft: Draft) => { kept = { id, draft } }
 export const keptDraft = (id?: string): Draft => (id && kept?.id === id ? kept.draft : emptyDraft())
@@ -18,17 +18,17 @@ export const KINDS: { value: FeedbackKind; label: string }[] = [
   { value: 'question', label: 'Frage' },
 ]
 
-/** Same rule as the contract: relative app path, no scheme, colon, backslash or control character. */
+/** Same rule as the API contract: a relative app path, with no scheme, colon, backslash or control character. */
 export const validPath = (p: string) => /^\/(?!\/)[^:\\\x00-\x1f\x7f]*$/.test(p) && p.length <= 500
 
-/** The page as the person sees it right now; null when its path would be rejected (then nothing is sent). */
+/** The page as the person sees it right now. Returns null when its path would be rejected, and then nothing is sent. */
 export function capturePage(loc: { pathname: string; search: string }, h1: string | null | undefined): Page | null {
   const path = (loc.pathname + loc.search).slice(0, 500)
   if (!validPath(path)) return null
   return { path, title: (h1 ?? '').replace(/\s+/g, ' ').trim().slice(0, 200) }
 }
 
-/** Error text for the text field, '' when fine. */
+/** Returns the error text for the text field, or '' when it is fine. */
 export function textError(text: string) {
   const n = text.trim().length
   return n < TEXT_MIN ? `Schreibe mindestens ${TEXT_MIN} Zeichen.` : n > TEXT_MAX ? `Höchstens ${TEXT_MAX} Zeichen.` : ''

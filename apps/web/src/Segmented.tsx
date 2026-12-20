@@ -1,6 +1,6 @@
 import { Opt } from './Select'
 
-/** 2 to 3 options, all visible: one tap. `hideLabel` for table cells. */
+/** Two or three options, all visible, so one tap picks. `hideLabel` is for table cells. */
 export function Segmented({ label, value, options, onChange, hideLabel }: { label: string; value: string; options: Opt[]; onChange: (v: string) => void; hideLabel?: boolean }) {
   const move = (e: React.KeyboardEvent, i: number) => {
     const d = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0

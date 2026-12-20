@@ -6,7 +6,7 @@ import { errText } from './act'
 import { initials, logoUrl, roleLabels } from './club'
 import { useLoginPage } from './auth'
 
-/** After login with several memberships, and from «Verein wechseln». Only the current club's logo is fetchable, so other cards show initials. */
+/** Shown after login with several memberships, and from «Verein wechseln» (change club). Only the current club's logo can be fetched, so the other cards show initials. */
 export function ClubSelect() {
   const nav = useNavigate()
   const qc = useQueryClient()
@@ -19,7 +19,7 @@ export function ClubSelect() {
   const choose = async (id: string) => {
     try {
       const next = await api.chooseClub(id)
-      qc.clear() // every cached answer belongs to the previous club
+      qc.clear() // Every cached answer belongs to the previous club.
       qc.setQueryData(['me'], next)
       nav('/')
     } catch (e) {
@@ -32,7 +32,7 @@ export function ClubSelect() {
     nav('/login')
   }
   const list = clubs.data ?? []
-  // a platform admin without any membership has nothing to choose
+  // A platform admin without any membership has nothing to choose.
   if (me.data.platformAdmin && clubs.isSuccess && list.length === 0) return <Navigate to="/plattform" replace />
   return (
     <div className="clubsel">

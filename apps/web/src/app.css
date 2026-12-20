@@ -56,7 +56,7 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-md); }
 
 .env { background: var(--ink); color: #fff; text-align: center; font: 500 14px/20px var(--font-sans); padding: 2px var(--space-2); }
 
-/* shell: bottom bar on a phone, 64px rail from 768px */
+/* Styles the shell: a bottom bar on a phone, a 64px rail from 768px wide. */
 .rail { position: fixed; bottom: 0; left: 0; right: 0; z-index: 10; height: 64px; display: flex; align-items: center; justify-content: space-around; background: var(--surface-raised); border-top: 1px solid var(--line); }
 .mark { display: none; }
 .clubbar { margin: 0; padding: var(--space-2) 0 0; color: var(--ink); font: 500 14px/20px var(--font-sans); }
@@ -122,7 +122,7 @@ table.plan { border-collapse: collapse; width: 100%; min-width: 640px; font-size
   main { padding-left: var(--space-2); padding-right: var(--space-2); }
 }
 
-/* admin */
+/* Styles the admin pages. */
 .admin-shell { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: var(--space-6); align-items: start; }
 .admin-main { min-width: 0; }
 .tabs { display: flex; flex-direction: column; gap: var(--space-4); }
@@ -276,7 +276,7 @@ hr { border: 0; border-top: 1px solid var(--line); width: 100%; margin: 0; }
 .card textarea { min-height: 84px; padding: 8px 12px; border: 1px solid var(--ink-muted); border-radius: var(--radius-md); font: inherit; background: var(--surface-raised); color: var(--ink); }
 th.thead .sq { margin-right: var(--space-1); }
 
-/* Bottom bar, phone plan, sheet. Phone rules sit in the max-width block; nothing here changes >= 768px. */
+/* Styles the bottom bar, the phone plan and the sheet. Phone rules sit in the max-width block, so nothing here changes at 768px and wider. */
 .lbl, .rail-link.more { display: none; }
 .rail-link.more { border: 0; background: none; cursor: pointer; font: inherit; }
 .dim { position: fixed; inset: 0; z-index: 40; background: var(--ink); opacity: 0.45; }
@@ -362,7 +362,7 @@ th.thead .sq { margin-right: var(--space-1); }
 }
 @media (max-width: 767px) { .gmain .disc { margin-left: var(--space-2); font-weight: 500; color: var(--ink-muted); } }
 
-/* Leiterplanung and Meine rows (all widths), phone rules for the rest */
+/* Styles the Leiterplanung and Meine rows at all widths. */
 .bsum { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-2); max-width: 480px; }
 .bsum p { margin: 0; }
 .dayh { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
@@ -399,7 +399,7 @@ th.thead .sq { margin-right: var(--space-1); }
   .tgroup + .tgroup { padding-left: var(--space-4); border-left: 1px solid var(--line); }
   .tabs:not(.htabs) .tab { flex: none; border-left: 0; border-bottom: 3px solid transparent; white-space: nowrap; }
   .tabs:not(.htabs) .tab.active { border-bottom-color: var(--ink); }
-  /* shadow at an edge with more to scroll to: «local» fades cover it again at the end */
+  /* A shadow marks an edge with more to scroll to. The «local» fades cover it again at the end. */
   .tabs:not(.htabs) { background: linear-gradient(to right, var(--surface) 30%, transparent) 0 0 / 40px 100% no-repeat local, linear-gradient(to left, var(--surface) 30%, transparent) 100% 0 / 40px 100% no-repeat local, linear-gradient(to right, color-mix(in srgb, var(--ink) 22%, transparent), transparent) 0 0 / 14px 100% no-repeat scroll, linear-gradient(to left, color-mix(in srgb, var(--ink) 22%, transparent), transparent) 100% 0 / 14px 100% no-repeat scroll; }
 }
 
@@ -424,7 +424,7 @@ th.thead .sq { margin-right: var(--space-1); }
 }
 .nw { white-space: nowrap; }
 
-/* shared dropdowns: Select.tsx, Segmented.tsx */
+/* Styles the dropdowns shared by Select.tsx and Segmented.tsx. */
 .sel { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .sel-l { font-weight: 500; }
 .sel-field { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; min-height: 48px; padding: 6px 12px; border: 1.5px solid var(--ink-muted); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--ink); font: 400 16px/24px var(--font-sans); text-align: left; cursor: pointer; }
@@ -452,7 +452,7 @@ th.thead .sq { margin-right: var(--space-1); }
 .segm button + button { border-left: 1px solid var(--line); }
 .segm button[aria-checked='true'] { background: var(--ink); color: var(--surface-raised); }
 
-/* Attendance */
+/* Styles the Anwesenheit (attendance) page. */
 .att { display: flex; flex-direction: column; gap: var(--space-4); }
 .att h2, .att h3, .att p { margin: 0; }
 .att .card { margin: 0; display: flex; flex-direction: column; gap: var(--space-2); }
@@ -515,7 +515,7 @@ th.thead .sq { margin-right: var(--space-1); }
   .att .names { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-/* Start page */
+/* Styles the Start page. */
 .start header h1 { margin-bottom: var(--space-1); }
 .start header p { margin: 0 0 var(--space-4); font-size: 14px; line-height: 20px; }
 .sgaps { margin-bottom: var(--space-4); border-color: var(--amber); background: var(--surface-raised); }
@@ -560,7 +560,7 @@ th.thead .sq { margin-right: var(--space-1); }
 .email-banner p { margin: 0; flex: 1 1 260px; }
 .email-banner p[role='status']:empty { display: none; }
 
-/* Feedback: dialog on desktop (Sheet with `modal`), bottom sheet on the phone */
+/* Styles the feedback form: a dialog on desktop (a Sheet with `modal`), a bottom sheet on the phone. */
 .fb textarea { min-height: 132px; padding: 8px 12px; border: 1px solid var(--ink-muted); border-radius: var(--radius-md); font: inherit; background: var(--surface-raised); color: var(--ink); resize: vertical; }
 .fb-page { padding: var(--space-2) var(--space-4); background: var(--surface); border-radius: var(--radius-md); gap: var(--space-1); }
 .fb-page p { margin: 0; overflow-wrap: anywhere; }
@@ -572,7 +572,7 @@ th.thead .sq { margin-right: var(--space-1); }
   .rail-link.fb-open { margin-top: auto; } /* pushes Feedback, Admin and Konto to the bottom */
 }
 
-/* Elemente. Colours from tokens only. */
+/* Styles the Elemente pages. Colours come from the tokens only. */
 .esearch { position: relative; max-width: 760px; }
 .esearch svg { position: absolute; left: 14px; top: 14px; color: var(--ink-muted); }
 .esearch input:not([type='checkbox']):not([type='radio']) { min-height: 48px; padding-left: 44px; border-width: 1.5px; border-color: var(--ink); }
@@ -662,7 +662,7 @@ th.thead .sq { margin-right: var(--space-1); }
 .hpreview { min-height: 120px; padding: 8px 12px; border: 1px dashed var(--line); border-radius: var(--radius-md); }
 .toast-link { color: var(--petrol); text-decoration: underline; }
 
-/* Übungen und Listen */
+/* Styles the Übungen and Listen pages. */
 .ue-page { display: flex; flex-direction: column; gap: var(--space-4); max-width: 720px; }
 .ue-lab { margin: var(--space-4) 0 var(--space-1); font-size: 13px; line-height: 18px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ink-muted); }
 .ue-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
@@ -705,7 +705,7 @@ th.thead .sq { margin-right: var(--space-1); }
 .ue-bar .danger:last-child { margin-left: auto; }
 @media (max-width: 720px) { .ue-item { flex-wrap: wrap; } .ue-btns { margin-left: auto; } }
 
-/* Print page */
+/* Styles the print page. */
 .print-page { background: #fff; color: #000; min-height: 100vh; font-family: var(--font-sans); }
 .ph-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-4); background: var(--surface); border-bottom: 1px solid var(--line); }
 .ph { box-sizing: border-box; max-width: 794px; margin: 0 auto; padding: var(--space-6) var(--space-4); display: flex; flex-direction: column; gap: var(--space-2); font-size: 13px; line-height: 18px; }
@@ -735,7 +735,7 @@ th.thead .sq { margin-right: var(--space-1); }
   .ph:not(:last-of-type) { break-after: page; }
 }
 
-/* public pages (login, invite, password): GeTu.club brand panel + form; never a club */
+/* Styles the public pages (login, invite, password): a GeTu.club brand panel beside the form, never a club's branding. */
 .auth { min-height: 100vh; display: flex; flex-direction: column; background: var(--surface); }
 .auth-brand { position: relative; overflow: hidden; flex: none; height: 168px; padding: 28px var(--space-6); display: flex; flex-direction: column; justify-content: space-between; background: var(--petrol); color: var(--surface); }
 .auth-brand > * { position: relative; }
@@ -780,7 +780,7 @@ th.thead .sq { margin-right: var(--space-1); }
   .lab-row .forgot { display: inline; }
 }
 
-/* club selection and club header */
+/* Styles the club selection and the club header. */
 .clubsel { min-height: 100vh; display: flex; flex-direction: column; background: var(--surface); }
 .clubsel header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-2) var(--space-4); background: var(--surface-raised); border-bottom: 1px solid var(--line); }
 .clubsel header img { height: 32px; width: auto; }
@@ -805,7 +805,7 @@ th.thead .sq { margin-right: var(--space-1); }
 .logo-preview { max-height: 96px; max-width: 100%; align-self: flex-start; object-fit: contain; }
 label.btn:focus-within { outline: 3px solid var(--petrol); outline-offset: 2px; }
 
-/* Platform area. Petrol rail and bar; tokens only. */
+/* Styles the platform area: a petrol rail and bar, with colours from the tokens only. */
 .rail.plat { background: var(--petrol); border-color: var(--petrol-line); }
 .rail.plat .rail-link { color: #fff; }
 .rail.plat .rail-link:hover { background: var(--petrol-line); }
@@ -846,7 +846,7 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
   .chead { align-items: flex-start; }
 }
 
-/* Meine Einsätze and Entschädigung */
+/* Styles the Meine Einsätze and Entschädigung (compensation) pages. */
 .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2); margin: var(--space-2) 0; }
 .tile { display: flex; flex-direction: column; width: auto; height: auto; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-2) var(--space-4); }
 .tile strong { font: 600 22px/28px var(--font-sans); }
@@ -862,7 +862,7 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
 .js-bad { color: var(--absent); font-weight: 600; }
 .js-people input { min-width: 140px; }
 
-/* Phone and tablet: a .stack table becomes one card per row; main.tsx copies each column header into data-l. */
+/* On a phone and tablet a .stack table becomes one card per row. main.tsx copies each column header into data-l. */
 @media (max-width: 1023px) {
   table.stack, table.stack tbody, table.stack tr, table.stack th, table.stack td { display: block; min-width: 0; width: 100%; box-sizing: border-box; }
   table.edit-table.wide.stack, table.edit-table.stack { min-width: 0; }
@@ -873,12 +873,12 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
   table.stack .row-act > .sel { min-width: 0; }
 }
 
-/* Leiterplanung and Meine: section rhythm, info hint */
+/* Sets the section spacing and the info hint on the Leiterplanung and Meine pages. */
 .bsum { margin-top: var(--space-6); }
 .dayh { margin: var(--space-6) 0 var(--space-2); }
 .link.info { text-decoration: none; font-size: 18px; }
 
-/* shell: labelled desktop rail, club header, grouped Mehr sheet, login errors */
+/* Styles the shell: the labelled desktop rail, the club header, the grouped Mehr sheet and the login errors. */
 .rail-club { display: none; }
 .more-group { display: flex; flex-direction: column; }
 .more-group .lab { margin-bottom: var(--space-1); }
@@ -911,7 +911,7 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
 .range label { display: flex; align-items: center; gap: var(--space-1); }
 .abs .link { flex: none; }
 
-/* Start, shell, notifications, feedback (web review) */
+/* Styles the Start page, the shell, notifications and the feedback form (web review). */
 .phn { display: none; }
 @media (max-width: 767px) { .dsk { display: none; } .phn { display: inline; } }
 .sdone { margin: 0 0 var(--space-2); }
@@ -920,7 +920,7 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
 .fb label.btn { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); text-align: center; }
 .fb label.btn:focus-within { outline: 2px solid var(--petrol); outline-offset: 2px; }
 
-/* UX review: Trainingsplan, Leiterplanung, Meine */
+/* Styles the fixes from the UX review of the Trainingsplan, Leiterplanung and Meine pages. */
 .fadewrap { position: relative; --fade: var(--surface); }
 .fadewrap.tbl { --fade: var(--surface-raised); }
 .fadewrap.more::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 28px; pointer-events: none; background: linear-gradient(to right, transparent, var(--fade)); }
@@ -933,12 +933,12 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
   .card.abs { display: flex; }
 }
 
-/* Start: narrow screens show Zeit, Gruppe and Leitung in one line and the Geräte under them */
+/* On the Start page, narrow screens show Zeit, Gruppe and Leitung on one line, with the Geräte (apparatus) below. */
 @media (max-width: 767px) {
   .stbl thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
   .stbl tbody tr { display: grid; grid-template-columns: auto 1fr auto; border-bottom: 1px solid var(--line); }
   .stbl tbody th, .stbl tbody td { border-bottom: 0; }
   .stbl tbody td:nth-child(3) { grid-row: 2; grid-column: 1 / -1; padding-top: 0; }
 }
-/* Admin Trainingsplan: plain-text cell lines up with the inputs of its neighbours */
+/* On the admin Trainingsplan, a plain-text cell lines up with the inputs in its neighbouring cells. */
 .edit-table td > .static { display: block; padding: var(--space-1) 0; }

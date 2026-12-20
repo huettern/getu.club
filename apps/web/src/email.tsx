@@ -14,7 +14,7 @@ export const mailError = (e: unknown) =>
   : e.code === 'validation' ? 'Das sieht nicht wie eine E-Mail-Adresse aus.'
   : 'Das hat nicht geklappt. Versuche es nochmals.'
 
-/** 1 s ticking clock for the resend countdown; `since` restarts it. */
+/** A clock that ticks every second for the resend countdown. Changing `since` restarts it. */
 function useLeft(since: number) {
   const [now, setNow] = useState(Date.now())
   useEffect(() => {
@@ -72,7 +72,7 @@ export function Forgot() {
   )
 }
 
-/** "E-Mail hinterlegen": top-level page for a logged-in person without a verified address. */
+/** The «E-Mail hinterlegen» (add an email address) page: a top-level page for a logged-in person without a verified address. */
 export function EmailStep() {
   const nav = useNavigate()
   const qc = useQueryClient()

@@ -26,7 +26,7 @@ export function buildPreview(p: PlanPreview, from: string, to: string) {
     for (const g of it.groups) {
       const key = `${it.training}|${g.group}`
       if (!c.groups.some((x) => x.key === key)) c.groups.push({ key, name: g.group })
-      // shortcut: two sessions of one training on one date show only the last, upgrade if the club trains twice a day
+      // shortcut: two sessions of one training on one date show only the last one, upgrade if a club trains twice a day.
       day.set(key, { action: g.action, now: g.resources, before: g.before?.resources ?? null })
     }
     cells.set(it.date, day)
@@ -41,7 +41,7 @@ export function buildPreview(p: PlanPreview, from: string, to: string) {
   return { columns: [...cols.values()].sort(byStart), rows }
 }
 
-/** Discipline sub-cells of one group cell; on `update` a changed one carries the old discipline, `remove` shows only old ones. */
+/** Discipline sub-cells of one group cell. On `update` a changed sub-cell carries the old discipline, and `remove` shows only old ones. */
 export function subCells(c: PCell): { text: ResourceCode | ''; old?: ResourceCode }[] {
   if (c.action === 'remove') return (c.before ?? c.now).map((d) => ({ text: '', old: d }))
   if (c.action !== 'update' || !c.before) return c.now.map((text) => ({ text }))

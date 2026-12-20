@@ -1,6 +1,6 @@
 import type { CoursePerson, ExportPreview, JsCourse } from './jsCourse'
 import type { JsImport } from './ndsExport'
-/** Resource code of the club's packets (`BA`, `RE`, …); the list is `packets/getu/manifest.json`. */
+/** Resource code of an apparatus in the club's sport packet (`BA`, `RE`, …). The list is in `packets/getu/manifest.json`. */
 export type ResourceCode = string
 export type Role = 'coach' | 'head_coach' | 'club_admin' | 'js_coach' | 'participant'
 export type CoachFunction = 'leiter' | 'hilfsleiter'
@@ -12,9 +12,9 @@ export type Membership = { club: Club; roles: Role[]; lastOpened: boolean }
 export type LoginState = 'active' | 'invited' | 'none' | 'locked'
 export type Person = {
   id: string; name: string; firstName?: string; lastName?: string; roles: Role[]; hasLogin: boolean; groupIds: string[]
-  jsNumber: string | null // null for everybody without the role js_coach
+  jsNumber: string | null // Null for everyone without the js_coach role.
   coachFunction: CoachFunction
-  // admin callers only
+  // Only admin callers receive these fields.
   email?: string | null; emailState?: 'verified' | 'suggested' | 'missing'; loginState?: LoginState; inviteExpiresAt?: string | null; lastLoginAt?: string | null
 }
 export type Participant = { id: string; name: string; firstName?: string; lastName?: string; roles: Role[]; groupIds: string[]; archived: boolean; hasLogin: boolean; jsNumber: string | null }
@@ -60,7 +60,7 @@ export type CoachSlot = {
   groupSessionId: string
   person: { id: string; name: string } | null
   origin: 'regular' | 'claimed' | 'assigned' | null
-  until?: string | null // end of this leader's Leitung (HH:MM) when they leave early
+  until?: string | null // The end of this leader's Leitung (HH:MM) when they leave early.
 }
 export type GroupSession = {
   id: string
@@ -193,11 +193,11 @@ export type ElementsPreview = {
 export type ElementImport = { id: string; createdAt: string; person: PersonRef | null; fileSha256: string; summary: ElementsImportSummary }
 
 /** The build's dotted version, sent as `X-Client` (set at build time as `VITE_APP_VERSION`). */
-// shortcut: <a href>, <img> and location downloads cannot send headers, so they count as client `unknown`; upgrade only if the server must tell them apart.
+// shortcut: links, images and location downloads cannot send headers, so they count as client `unknown`, upgrade only if the server must tell them apart.
 export const APP_VERSION = /^\d+(\.\d+)*/.exec(import.meta.env.VITE_APP_VERSION ?? '')?.[0] ?? '0.0.0'
 const CLIENT = `web/${APP_VERSION}`
 
-/** Fired on 426 `client_outdated`; the App shows a reload hint. */
+/** Fired on a 426 `client_outdated` answer; the app shows a reload hint. */
 export const CLIENT_OUTDATED = 'client-outdated'
 
 export class ApiError extends Error {
@@ -219,7 +219,7 @@ async function req<T>(method: string, path: string, body?: unknown, raw?: boolea
     const p = await res.json().catch(() => null)
     throw new ApiError(res.status, p?.code ?? 'unknown', typeof p?.retryAfter === 'number' ? p.retryAfter : undefined, typeof p?.reason === 'string' ? p.reason : undefined)
   }
-  // 204 and bodiless 202 answers have no JSON
+  // 204 and bodiless 202 answers have no JSON to parse.
   const text = await res.text()
   return (text ? JSON.parse(text) : undefined) as T
 }

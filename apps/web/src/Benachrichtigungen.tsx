@@ -31,9 +31,9 @@ function Form({ first, manager }: { first: Preferences; manager: boolean }) {
     const t = setTimeout(() => setSaved(false), 2500)
     return () => clearTimeout(t)
   }, [saved])
-  // every change saves at once, like the admin pages
+  // Every change saves at once, as on the admin pages.
   const set = (n: Partial<Preferences>) => { const next = { ...p, ...n }; setSaved(false); setP(next); save.mutate(next) }
-  const openSlots = p.notifyOpenSlots ?? true // the server's defaults for a missing value
+  const openSlots = p.notifyOpenSlots ?? true // The server's defaults apply when a value is missing.
   return (
     <div className="card">
       <div className="nseg"><Segmented label="Wenn eine Gruppe keine Leitung hat" value={openSlots ? '1' : '0'} options={opts([['1', 'Ein'], ['0', 'Aus']])} onChange={(v) => set({ notifyOpenSlots: v === '1' })} /></div>

@@ -24,7 +24,7 @@ export function Head() {
   return (
     <>
       <h1>Elemente</h1>
-      {/* a lone tab is no tab bar: without the lists feature there is only the catalogue */}
+      {/* A single tab is not shown as a tab bar. Without the lists feature only the catalogue remains. */}
       {hasFeature(me, 'lists') && (
         <nav className="tabs htabs" aria-label="Bereich">
           <NavLink className="tab" to="/elemente" end>Katalog</NavLink>
@@ -35,7 +35,7 @@ export function Head() {
   )
 }
 
-// ---- catalogue ----
+// The catalogue rows of the Elemente page.
 
 function Row({ e, phone, checked, current, toggle, open, add }: { e: Element; phone: boolean; checked: boolean; current: boolean; toggle: () => void; open: () => void; add?: () => void }) {
   const body = (
@@ -73,7 +73,7 @@ type Sheets = 'g' | 'sw' | 'gr' | 'st'
 
 export function Elemente() {
   const phone = usePhone()
-  const canAdd = hasFeature(useOutletContext<Me>(), 'lists') // the picker needs the lists
+  const canAdd = hasFeature(useOutletContext<Me>(), 'lists') // The element picker needs the lists feature.
   const { add, ui } = useAddTo()
   const [params, setParams] = useSearchParams()
   const els = useQuery({ queryKey: ['elements'], queryFn: api.elements, staleTime: Infinity })
@@ -85,7 +85,7 @@ export function Elemente() {
   const [help, setHelp] = useState(false)
   const [onlySel, setOnlySel] = useState(false)
   const panel = useRef<HTMLElement>(null)
-  // on narrow desktops the panel wraps below the list: bring it into view
+  // On narrow desktops the panel wraps below the list, so scroll it into view.
   useEffect(() => { if (open) panel.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [open])
 
   const q = params.get('q') ?? ''
@@ -114,11 +114,11 @@ export function Elemente() {
   const filtered = q.trim() !== '' || app || f.sw.length || f.group || f.level
   const reset = () => setParams({}, { replace: true })
   const toggle = (id: number) => setSel((s) => (s.delete(id) || s.add(id), new Set(s)))
-  // the selection survives search and filters, so it can be shown on its own
+  // The selection survives searches and filters, so it can be shown on its own.
   const list = onlySel ? (els.data ?? []).filter((e) => sel.has(e.id)) : r.results
   const shown = list.slice(0, limit)
 
-  const loaded = !!els.data // no counts before the catalogue is there: «0» reads as «no elements»
+  const loaded = !!els.data // No counts before the catalogue has loaded, because «0» would read as «no elements».
   const appOpts = [{ value: '', label: 'Alle Geräte', n: loaded ? r.total : undefined }, ...APPARATUS.map(([c, n]) => ({ value: c as string, label: `${c.toUpperCase()} ${n}`, n: loaded ? r.counts[c] ?? 0 : undefined }))]
   const swOpts = SW.map((v) => ({ value: v, label: swLabel(v) }))
   const grOpts = [{ value: '', label: 'Alle Gruppen' }, ...groups.map((g) => ({ value: g, label: g }))]
@@ -210,7 +210,7 @@ export function Elemente() {
                 {shown.map((e) => <Row key={e.id} e={e} phone={phone} checked={sel.has(e.id)} current={open === e.id} toggle={() => toggle(e.id)} open={() => setOpen(e.id)} add={canAdd ? () => add([e.id]) : undefined} />)}
               </ul>
             )}
-            {/* shortcut: no virtual list, add one if 888 rows prove slow on old phones */}
+            {/* shortcut: the list renders every row, not a virtual list, upgrade if 888 rows prove slow on old phones. */}
             {list.length > limit && <button type="button" className="btn emore" onClick={() => setLimit(limit + PAGE)}>Weitere anzeigen ({list.length - limit})</button>}
           </section>
           {!phone && (

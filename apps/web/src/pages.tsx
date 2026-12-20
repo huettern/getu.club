@@ -32,7 +32,7 @@ function DesktopPlan({ me }: { me: Me }) {
   const [tid, setTid] = useState('all')
   const [mine, setMine] = useState(false)
   const [past, setPast] = useState(false)
-  // One range for table, day list and navigator: two weeks from `from`.
+  // One range for the table, the day list and the navigator: two weeks from `from`.
   const table = useQuery({ queryKey: ['plan', from, addDays(from, 13)], queryFn: () => api.plan(from, addDays(from, 13)) })
   const dname = DNAME
   const trainings = buildTable(table.data ?? [], from).trainings
@@ -145,7 +145,7 @@ export function Mine() {
   const from = today()
   const [shown, setShown] = useState(8)
   const [range, setRange] = useState({ from: '', to: '' })
-  // Pages of 62 days (two plan calls, the plan takes at most 31 each); the next page loads on «Weitere Tage laden», up to about ten months.
+  // Pages of 62 days, which take two plan calls because the plan takes at most 31 days each. The next page loads on «Weitere Tage laden» (load more days), up to about ten months.
   const plan = useInfiniteQuery({
     queryKey: ['mine', from],
     initialPageParam: from,

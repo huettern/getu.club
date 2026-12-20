@@ -2,9 +2,9 @@ import { expect, test } from 'vitest'
 import { addDays, formatDay, formatWeek, isoWeek, groupByDate, mondayOf, seasonEnd, trainingDates, releaseDeadline, canRelease, foldDates } from './dates'
 
 test('date helpers', () => {
-  expect(addDays('2026-10-25', 1)).toBe('2026-10-26') // across the DST change
+  expect(addDays('2026-10-25', 1)).toBe('2026-10-26') // Crosses the daylight saving time change without shifting the day.
   expect(addDays('2026-12-31', 1)).toBe('2027-01-01')
-  expect(mondayOf('2026-11-15')).toBe('2026-11-09') // Sunday
+  expect(mondayOf('2026-11-15')).toBe('2026-11-09') // 15 November 2026 is a Sunday, so the week starts on the Monday before.
   expect(mondayOf('2026-11-09')).toBe('2026-11-09')
   expect(formatDay('2026-11-13')).toBe('Fr, 13. Nov.')
 })
@@ -45,10 +45,10 @@ test('foldDates: 7 days open, 7 folded, rest later', () => {
 
 test('seasonEnd is the next 31 July, within the API limit', () => {
   expect(seasonEnd('2026-11-28', '2026-11-30')).toBe('2027-07-31')
-  expect(seasonEnd('2027-07-31', '2027-08-02')).toBe('2027-08-02') // never before from
-  expect(seasonEnd('2027-07-31', '2027-07-26')).toBe('2027-07-31') // on the day itself
+  expect(seasonEnd('2027-07-31', '2027-08-02')).toBe('2027-08-02') // The end is never before `from`.
+  expect(seasonEnd('2027-07-31', '2027-07-26')).toBe('2027-07-31') // The 31 July end is kept when it is on or after `from`.
   expect(seasonEnd('2027-08-01', '2027-08-02')).toBe('2028-07-31')
   expect(seasonEnd('2026-01-10', '2026-01-12')).toBe('2026-07-31')
   expect(seasonEnd('2026-08-01', '2026-08-03')).toBe('2027-07-31')
-  expect(seasonEnd('2026-12-28', '2026-01-01')).toBe('2027-01-01') // capped to 365 days after from
+  expect(seasonEnd('2026-12-28', '2026-01-01')).toBe('2027-01-01') // The end is capped at 365 days after `from`.
 })

@@ -28,7 +28,7 @@ describe('resend countdown', () => {
     expect(resendLeft(0, 1001)).toBe(59)
     expect(resendLeft(0, 60000)).toBe(0)
     expect(resendLeft(0, 90000)).toBe(0)
-    expect(resendLeft(5000, 0)).toBe(60) // clock skew never exceeds the cooldown
+    expect(resendLeft(5000, 0)).toBe(60) // A sent time in the future (clock skew) gives at most the full cooldown.
   })
   it('labels', () => {
     expect(resendLabel(42)).toBe('Erneut senden in 42 s')

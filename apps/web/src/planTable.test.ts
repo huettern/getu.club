@@ -21,7 +21,7 @@ test('buildTable: columns, cells, closed days, weeks', () => {
   expect(t.trainings.map((x) => [x.name, x.groups.map((y) => y.name)])).toEqual([['T1', ['Tu 1', 'Tu 2']], ['T2', ['Tu 3']]])
   expect(t.weeks.map((w) => w.label)).toEqual(['KW 46 · 9.–15. Nov. 2026', 'KW 47 · 16.–22. Nov. 2026'])
   const [mon, tue] = t.weeks[0].rows
-  expect(t.weeks[0].rows).toHaveLength(2) // the note-only day has no row
+  expect(t.weeks[0].rows).toHaveLength(2) // A day with only a note has no row.
   expect(mon.cells.get('1')).toEqual({ kind: 'ok', resources: ['BO', 'SR'] })
   expect(mon.cells.get('3')).toEqual({ kind: 'cancelled' })
   expect(tue.closed).toBe('Ferien')
@@ -69,19 +69,19 @@ test('nextTraining: first own planned session from today', () => {
 test('canTake: open slot, no own slot in an overlapping session that day', () => {
   const open = sess('1', [g('1', [])])
   const own = sess('2', [g('2', [], 'me')])
-  const later = { ...sess('3', [g('3', [], 'me')]), startTime: '20:00', endTime: '21:00' } // touches, does not overlap
+  const later = { ...sess('3', [g('3', [], 'me')]), startTime: '20:00', endTime: '21:00' } // Touching at the end is not an overlap.
   const gs = open.groups[0]
   expect(canTake(day('d', [open]), open, gs, 'me')).toBe(true)
   expect(canTake(day('d', [open, later]), open, gs, 'me')).toBe(true)
   expect(canTake(day('d', [open, own]), open, gs, 'me')).toBe(false)
-  expect(canTake(day('d', [sess('1', [g('1', [], 'me')])]), open, gs, 'me')).toBe(false) // same session
+  expect(canTake(day('d', [sess('1', [g('1', [], 'me')])]), open, gs, 'me')).toBe(false) // The user already holds a slot in this same session.
   expect(canTake(day('d', [sess('1', [g('1', [], 'x')])]), open, open.groups[0], 'me')).toBe(true)
-  expect(canTake(day('d', [open]), open, { ...gs, slots: [{ ...gs.slots[0], person: { id: 'x', name: 'x' } }] }, 'me')).toBe(false) // nothing open
+  expect(canTake(day('d', [open]), open, { ...gs, slots: [{ ...gs.slots[0], person: { id: 'x', name: 'x' } }] }, 'me')).toBe(false) // Nothing is open, because the only slot has a person.
 })
 
 test('nextTrainingDay: first date from today with a planned group, not cancelled, even without own slot', () => {
   const r = nextTrainingDay(days, '2026-11-10')
-  expect(r).toBeNull() // 16.11. is cancelled
+  expect(r).toBeNull() // The 16 November session is cancelled, so there is no result.
   const r2 = nextTrainingDay(days, '2026-11-09')!
   expect(r2.day.date).toBe('2026-11-09')
   expect(r2.rows.map((x) => x.group.group.name)).toEqual(['Tu 1', 'Tu 2'])
@@ -123,7 +123,7 @@ test('nextInRotation: k-th training wraps around', () => {
 
 describe('previewOccurrences', () => {
   const rot = ['bo', 'sr', 'sp', 'ba', 're']
-  // 2026-01-11 is a Sunday
+  // 11 January 2026 is a Sunday.
   it('lists two times a week in date order and wraps the rotation', () => {
     const r = previewOccurrences([{ weekday: 5, startTime: '18:00' }, { weekday: 1, startTime: '18:00' }], rot, 3, '2026-01-11')
     expect(r.map((x) => x.date)).toEqual(['2026-01-12', '2026-01-16', '2026-01-19', '2026-01-23'])

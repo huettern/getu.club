@@ -28,7 +28,7 @@ test('period: segments, titles and the days to ask for', () => {
   expect(yearOptions(now)[0]).toEqual(['2026', '2026'])
   expect(validRange('2026-01-01', '2026-01-01')).toBe(true)
   expect(validRange('2026-01-02', '2026-01-01')).toBe(false)
-  expect(validRange('2025-01-01', '2026-02-05')).toBe(false) // 400 days or more
+  expect(validRange('2025-01-01', '2026-02-05')).toBe(false) // 400 days is too long for a range.
   expect(validRange('2025-01-01', '2026-02-03')).toBe(true)
   expect(seasonLine(DEFAULT_SEASON, now)).toBe('Endet am Tag davor: 31. Juli. Aktuelle Saison 2026/27 · 1. Aug. 2026 – 31. Juli 2027.')
 })

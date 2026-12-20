@@ -18,14 +18,14 @@ const recentsOf = (key?: string): string[] => {
 const remember = (key: string, v: string) => {
   try {
     localStorage.setItem('getu.recent.' + key, JSON.stringify([v, ...recentsOf(key).filter((x) => x !== v)].slice(0, KEEP)))
-  } catch { /* private mode: the list just stays empty */ }
+  } catch { /* In private mode the list simply stays empty. */ }
 }
 
 type Row = { head: string } | { o: Opt } | { create: string }
 
 /**
- * Dropdown: popover under the field on desktop, `Sheet` on phones. Search appears above 10 options, for lists with `recent` (people) always.
- * `recent` is the localStorage key of a person list: shows «Zuletzt gewählt» above «Alle Personen (n)». `create` adds a last row that links away.
+ * A dropdown: a popover under the field on desktop, a `Sheet` on phones. The search field appears above 10 options, and always for lists with `recent` (people).
+ * `recent` is the localStorage key of a person list, which shows «Zuletzt gewählt» (recently chosen) above «Alle Personen (n)» (all people). `create` adds a last row that links away.
  */
 export function Select({ label, value, options, onChange, placeholder = 'Wählen …', hideLabel, search, recent, create }: {
   label: string
@@ -100,7 +100,7 @@ export function Select({ label, value, options, onChange, placeholder = 'Wählen
 
   useEffect(() => {
     if (!open) return
-    // the Sheet focuses its close button first; the search field is what a phone user needs
+    // The Sheet focuses its close button first, but a phone user needs the search field.
     if (phone) {
       setTimeout(() => (hasSearch ? document.getElementById(id + 's')?.querySelector('input') : document.getElementById(id))?.focus())
       return
@@ -108,7 +108,7 @@ export function Select({ label, value, options, onChange, placeholder = 'Wählen
     ;(pop.current?.querySelector<HTMLElement>('input') ?? pop.current)?.focus({ preventScroll: true })
     const t0 = Date.now()
     const away = (e: MouseEvent) => { if (!pop.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) close(false) }
-    // the page may scroll once while opening (scrollIntoView of the selected option); that must not close the popup
+    // Opening can scroll the page once (scrollIntoView of the selected option), and that scroll must not close the popup.
     const scroll = (e: Event) => { if (!pop.current?.contains(e.target as Node) && (e.type === 'resize' || Date.now() - t0 > 400)) close(false) }
     document.addEventListener('mousedown', away)
     addEventListener('scroll', scroll, true)

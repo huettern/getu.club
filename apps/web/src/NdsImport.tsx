@@ -6,7 +6,7 @@ import { importSummary, JsImport, toBase64 } from './ndsExport'
 
 const COLUMNS = 'Die Datei braucht die Spalten PERSONENNUMMER, NAME und VORNAME (CSV-Export «Teilnehmende» aus der NDS).'
 
-/** Reads the NDS «Teilnehmende» file in two steps (preview, then apply); only the numbers are stored. */
+/** Reads the NDS (Nationale Datenbank Sport) «Teilnehmende» (participants) file in two steps, a preview and then the apply. Only the numbers are stored. */
 export function NdsImport() {
   const qc = useQueryClient()
   const [imp, setImp] = useState<{ file: string; r: JsImport } | null>(null)

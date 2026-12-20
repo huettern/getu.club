@@ -12,8 +12,8 @@ test('range needs both dates, not backwards, at most 366 days', () => {
   expect(rangeError('', '2026-12-01')).toBe('Wähle Von und Bis.')
   expect(rangeError('2026-12-02', '2026-12-01')).toBe('Bis liegt vor Von.')
   expect(rangeError('2026-12-01', '2026-12-01')).toBeNull()
-  expect(rangeError('2026-01-01', '2027-01-01')).toBeNull() // 366 days
-  expect(rangeError('2026-01-01', '2027-01-02')).toBe('Höchstens 366 Tage.') // 367 days
+  expect(rangeError('2026-01-01', '2027-01-01')).toBeNull() // 366 days is the most the API allows.
+  expect(rangeError('2026-01-01', '2027-01-02')).toBe('Höchstens 366 Tage.') // 367 days is one too many.
 })
 
 test('range message counts days and released slots', () => {

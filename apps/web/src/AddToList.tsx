@@ -52,7 +52,7 @@ function Picker({ ids, onClose, onDone }: { ids: number[]; onClose: () => void; 
       setBusy(false)
     }
   }
-  // a new Übung needs a Gerät: preselect it when all chosen elements share one
+  // A new Übung needs a Gerät, so preselect it when all chosen elements share one.
   const apps = new Set((els.data ?? []).filter((e) => ids.includes(e.id)).map((e) => e.apparatus))
   const common = apps.size === 1 ? [...apps][0] ?? '' : ''
   const item = (l: ElementListSummary) => (
@@ -95,7 +95,7 @@ function Picker({ ids, onClose, onDone }: { ids: number[]; onClose: () => void; 
   )
 }
 
-/** `add(ids)` opens the picker; render `ui` once next to the page content. */
+/** `add(ids)` opens the picker. Render `ui` once, next to the page content. */
 export function useAddTo(): { add: (ids: number[]) => void; ui: ReactNode } {
   const [ids, setIds] = useState<number[] | null>(null)
   const [done, setDone] = useState<{ n: number; id: string; name: string } | null>(null)

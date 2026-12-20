@@ -120,12 +120,12 @@ export function ElementeLists() {
   )
 }
 
-// ---- editor ----
+// The list editor.
 
 type Draft = { kind: 'routine' | 'list'; name: string; apparatus: ResourceCode | null; category: ListCategory | null; items: Item[]; people: PersonRef[]; groups: PersonRef[] }
 const toDraft = (l: ElementList): Draft => ({ ...l, items: l.items.map((i) => ({ element: i.element, note: i.note ?? '' })) })
 
-/** Catalogue search for adding elements, same engine as the catalogue, pre-filtered to the list's Gerät. */
+/** Catalogue search for adding elements. It uses the same engine as the catalogue, pre-filtered to the list's Gerät (apparatus). */
 function AddPanel({ apparatus, onAdd, full }: { apparatus: ResourceCode | null; onAdd: (e: Item['element']) => void; full?: boolean }) {
   const els = useQuery({ queryKey: ['elements'], queryFn: api.elements, staleTime: Infinity })
   const abbr = useQuery({ queryKey: ['element-abbreviations'], queryFn: api.elementAbbreviations, staleTime: Infinity })

@@ -5,11 +5,11 @@ import { prepareScreenshot } from './screenshot'
 import { Segmented } from './Segmented'
 import { Icon } from './icons'
 
-// The build version never changes within a page load: fetch once, fall back to "unbekannt".
+// The build version does not change within a page load, so fetch it once and fall back to "unbekannt" (unknown).
 let versionP: Promise<string> | undefined
 const getVersion = () => (versionP ??= api.health().then((h) => h.version, () => 'unbekannt'))
 
-/** The feedback form, the same on the desktop dialog and the phone sheet. `page` was captured when it opened. */
+/** The feedback form, which is the same in the desktop dialog and the phone sheet. `page` was captured when it opened. */
 export function FeedbackForm({ me, page, draft, setDraft, onSent, onCancel }: { me: Me; page: Page | null; draft: Draft; setDraft: (d: Draft) => void; onSent: () => void; onCancel: () => void }) {
   const id = useId()
   const [error, setError] = useState('')

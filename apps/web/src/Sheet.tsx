@@ -2,7 +2,7 @@ import { ReactNode, useEffect, useRef } from 'react'
 
 const FOCUSABLE = 'a[href], button:not([disabled]), select, input, textarea, [tabindex]:not([tabindex="-1"])'
 
-/** `anchor` (with `modal`, from 768px up): a popover under that element instead of a centred dialog. `modal`: centred dialog on desktop. Bottom sheet (or full screen) over the page: modal dialog with a focus trap; Esc, the close button and a tap on the dim area close it; focus goes back to where it came from. */
+/** `anchor` (with `modal`, from 768px up) shows a popover under that element instead of a centred dialog. `modal` is a centred dialog on desktop, and a bottom sheet (or full screen) over the page otherwise. A modal has a focus trap; Esc, the close button and a tap on the dim area close it, and focus returns to where it came from. */
 export function Sheet({ label, head, onClose, full, modal, anchor, children }: { label: string; head: ReactNode; onClose: () => void; full?: boolean; modal?: boolean; anchor?: HTMLElement | null; children: ReactNode }) {
   const box = useRef<HTMLElement>(null)
   useEffect(() => {
@@ -24,7 +24,7 @@ export function Sheet({ label, head, onClose, full, modal, anchor, children }: {
     else if (!e.shiftKey && document.activeElement === last) (e.preventDefault(), first.focus())
     else if (!box.current!.contains(document.activeElement)) (e.preventDefault(), first.focus())
   }
-  // keeps the popover in the viewport: 560 = its height budget, 348 = .sheet.anchored width 340 (border-box, padding included) + 8 margin
+  // Keeps the popover in the viewport. 560 is its height budget, and 348 is the .sheet.anchored width of 340 (border-box, padding included) plus an 8px margin.
   const r = anchor && window.innerWidth >= 768 ? anchor.getBoundingClientRect() : null
   return (
     <>

@@ -11,13 +11,13 @@ import { groupLabel } from './startLogic'
 import { ApparatusLegend } from './icons'
 import { Select } from './Select'
 
-/** One list row: colour square + bold title, grey meta lines, one action on the right. */
+/** One list row: a colour square and a bold title, grey meta lines, and one action on the right. */
 export function Item({ title, color, lines, action }: { title: string; color?: string | null; lines: ReactNode[]; action: ReactNode }) {
   return (
     <div className="it">
       <span className="t">
         <span className="g"><span className="sq" aria-hidden="true" /><Gdot color={color} />{title}</span>
-        {/* lines break only between their " · " parts, never inside a time or a discipline list */}
+        {/* Lines break only between their " · " parts, never inside a time or a discipline list. */}
         {lines.map((l, i) => <span key={i} className="m">{typeof l === 'string' ? l.split(' · ').map((p, k) => <span key={k}>{k > 0 && ' · '}<span className="nw">{p}</span></span>) : l}</span>)}
       </span>
       {action}

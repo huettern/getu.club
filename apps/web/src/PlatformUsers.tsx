@@ -7,7 +7,7 @@ import { usersFilter } from './usersFilter'
 
 const STATUS = { ...LOGIN_LABEL, never: 'Nie angemeldet' }
 
-/** Every account with its clubs, filtered locally. One request per visit: each call writes a platform log line. */
+/** Every account with its clubs, filtered locally. There is one request per visit, because each call writes a platform log line. */
 export function PlatformUsers() {
   const q = useQuery({ queryKey: ['platform', 'users'], queryFn: api.platformUsers, staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false })
   const [needle, setNeedle] = useState('')

@@ -6,10 +6,10 @@ import { today } from './dates'
 import { MONTH_NAMES, seasonLine } from './pay'
 import { opts, Select } from './Select'
 
-/** The club's season start (one setting, shared by the J+S and Entschädigung tabs). `elsewhere` names the other tab that shows it. */
+/** The club's season start, one setting shared by the J+S and Entschädigung tabs. `elsewhere` names the other tab that shows it. */
 export function SeasonCard({ elsewhere }: { elsewhere: string }) {
   const q = useQuery({ queryKey: ['season'], queryFn: api.season })
-  // keyed by the saved values, so the fields show what the server holds after a save
+  // Keyed by the saved values, so the fields show what the server holds after a save.
   return q.data ? <SeasonForm key={JSON.stringify(q.data)} s={q.data} elsewhere={elsewhere} /> : null
 }
 

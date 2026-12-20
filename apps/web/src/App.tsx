@@ -37,7 +37,7 @@ const MoreItem = ({ to, icon, label, close }: { to: string; icon: ReactNode; lab
   <Link className="more-row" to={to} onClick={close}>{icon}<span>{label}</span><Icon name="chevron" size={18} /></Link>
 )
 
-/** Phone only: grouped list (Navigation, Konto) and Abmelden apart at the bottom. */
+/** Phone only: a grouped list (Navigation, Konto = account), with Abmelden (log out) apart at the bottom. */
 function More({ me, manager, switchClub, logout, feedback }: { me: Me; manager: boolean; switchClub: boolean; logout: () => void; feedback: () => void }) {
   const [open, setOpen] = useState(false)
   const has = (f: Feature) => hasFeature(me, f)
@@ -115,7 +115,7 @@ function Layout() {
   )
 }
 
-/** Route guard for a switched-off feature (stale tab, bookmark): the API would answer 403 `feature_off` anyway. */
+/** Route guard for a switched-off feature, for a stale tab or a bookmark. The API would answer 403 `feature_off` anyway. */
 function Gate({ f }: { f: Feature }) {
   const me = useOutletContext<Me>()
   if (hasFeature(me, f)) return <Outlet context={me} />

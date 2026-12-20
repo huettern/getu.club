@@ -12,7 +12,7 @@ import { Segmented } from './Segmented'
 
 const FILTER_KEY = 'getu.admin.gymnastFilter'
 const savedFilter = () => { try { return localStorage.getItem(FILTER_KEY) } catch { return null } }
-const saveFilter = (v: string) => { try { localStorage.setItem(FILTER_KEY, v) } catch { /* private window: nothing remembered */ } }
+const saveFilter = (v: string) => { try { localStorage.setItem(FILTER_KEY, v) } catch { /* In a private window nothing is remembered. */ } }
 
 const useGroups = () => {
   const trainings = useQuery({ queryKey: ['trainings'], queryFn: api.trainings })
@@ -20,7 +20,7 @@ const useGroups = () => {
 }
 
 function Row({ g, groups, run, js: canJs }: { g: Participant; groups: ReturnType<typeof groupRefs>; run: (fn: () => Promise<unknown>, ok?: string) => void; js: boolean }) {
-  const [edit, setEdit] = useState<[string, string] | null>(null) // first and last name
+  const [edit, setEdit] = useState<[string, string] | null>(null) // The first and last name being edited.
   const [js, setJs] = useState('')
   const [gid, setGid] = useState('')
   const options = groups.map((x) => ({ value: x.id, label: groupLabel(x), sub: x.sub }))
@@ -65,9 +65,9 @@ export function AdminGymnasts() {
   const [first, setFirst] = useState('')
   const [last, setLast] = useState('')
   const [personId, setPersonId] = useState('')
-  const [existing, setExisting] = useState(false) // two-step choice: new person or an existing one
+  const [existing, setExisting] = useState(false) // The two-step choice: a new person, or an existing one.
   const [groupId, setGroupId] = useState('')
-  const [filter, setFilter] = useState<string | null>(savedFilter) // remembered per viewer; «Alle» when none
+  const [filter, setFilter] = useState<string | null>(savedFilter) // Remembered per viewer; «Alle» (all) when none is saved.
   const [archived, setArchived] = useState(false)
   const [status, setStatus] = useState('')
   const [err, setErr] = useState('')

@@ -14,7 +14,7 @@ export const FEATURE_TEXT: Record<Feature, string> = {
 }
 export const needsText = (f: Feature) => (NEEDS[f] ? `Braucht ${FEATURE_LABEL[NEEDS[f]!]}.` : '')
 
-/** The one-time link of an invite that was not mailed: shown once, with a copy button. */
+/** The one-time link of an invite that was not mailed. It is shown once, with a copy button. */
 export function CopyLink({ url }: { url: string }) {
   const [done, setDone] = useState(false)
   return (
@@ -25,7 +25,7 @@ export function CopyLink({ url }: { url: string }) {
   )
 }
 
-/** The Admin page's scaffolding (side list, a scrolling row below 1024 px) around one group of tabs; `to` as in NavLink. */
+/** The scaffolding of an admin page: a side list, and a scrolling row below 1024px, around one group of tabs. `to` works as in NavLink. */
 export const SubNav = ({ label, tabs, children }: { label: string; tabs: [string, string][]; children: ReactNode }) => (
   <div className="admin-shell">
     <nav className="tabs" aria-label={label}>

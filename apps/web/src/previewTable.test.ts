@@ -18,10 +18,10 @@ test('buildPreview: columns by start time, one row per date, skipped days', () =
   const t = buildPreview(p, '2026-11-16', '2026-11-18')
   expect(t.columns.map((c) => c.name)).toEqual(['A', 'B'])
   expect(t.rows.map((r) => r.date)).toEqual(['2026-11-16', '2026-11-17', '2026-11-18'])
-  expect(buildPreview(p, '2026-11-15', '2026-11-19').rows.map((r) => r.date)).toEqual(['2026-11-16', '2026-11-17', '2026-11-18']) // idle dates hidden
+  expect(buildPreview(p, '2026-11-15', '2026-11-19').rows.map((r) => r.date)).toEqual(['2026-11-16', '2026-11-17', '2026-11-18']) // Dates without sessions are hidden.
   expect(t.rows[0].cells.get('A|A1')).toEqual({ action: 'update', now: ['SR'], before: ['BO'] })
   expect(t.rows[1]).toMatchObject({ closed: true, labels: ['Ferien'] })
-  expect(t.rows[2]).toMatchObject({ closed: false, labels: ['Hallenfest'] }) // limited to one training
+  expect(t.rows[2]).toMatchObject({ closed: false, labels: ['Hallenfest'] }) // The row is limited to one training.
 })
 
 test('subCells: changed discipline carries the old one, remove shows old only', () => {

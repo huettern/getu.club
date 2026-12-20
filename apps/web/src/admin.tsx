@@ -18,11 +18,11 @@ import { hasFeature } from './club'
 import { generateLabel } from './gymnasts'
 
 const CODES = RESOURCE_CODES
-/** An apparatus abbreviation with its full name as tooltip. */
+/** Shows an apparatus code (Gerät) with its full name as a tooltip. */
 const Abbr = ({ c }: { c: string }) => <abbr title={DNAME.get(c as ResourceCode) ?? c}>{abbr(c as ResourceCode)}</abbr>
 const dayOptions: [string, string][] = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'].map((n, i) => [String(i + 1), n])
 
-// ---- shell: title, tabs by role ----
+// Title and tabs of the admin pages, which depend on the role.
 
 type Tab = { to: string; label: string; admin: boolean; feature?: Feature; js?: boolean }
 const GROUPS: { label: string; tabs: Tab[] }[] = [
@@ -47,16 +47,16 @@ export function Admin() {
   const me = useOutletContext<Me>()
   const { pathname } = useLocation()
   const nav = useRef<HTMLElement>(null)
-  // phone: the tab row scrolls sideways, keep the active tab visible
+  // On a phone the tab row scrolls sideways, so the active tab is kept in view.
   useEffect(() => { nav.current?.querySelector('.active')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [pathname])
   const isAdmin = me.roles.includes('club_admin')
   const manager = isAdmin || me.roles.includes('head_coach')
-  const js = me.roles.includes('js_coach') // a J+S-Coach without an admin role sees the J+S tab only
+  const js = me.roles.includes('js_coach') // A J+S coach (Jugend und Sport) without an admin role sees only the J+S tab.
   if (!manager && !js) return <Navigate to="/" replace />
   const groups = GROUPS.map((g) => ({ label: g.label, tabs: g.tabs.filter((t) => (t.js ? js : manager && (isAdmin || !t.admin)) && (!t.feature || hasFeature(me, t.feature))) })).filter((g) => g.tabs.length)
   const tabs = groups.flatMap((g) => g.tabs)
   const current = pathname.split('/')[2]
-  // an admin without the role may open /admin/js: the page says «Nur für J+S-Coaches»
+  // An admin without the role may still open /admin/js, which then shows «Nur für J+S-Coaches» (only for J+S coaches).
   if (!tabs.length || (current && !tabs.some((t) => t.to === current) && !(current === 'js' && isAdmin))) return <Navigate to={tabs.length ? `/admin/${tabs[0].to}` : '/'} replace />
   return (
     <>
@@ -76,12 +76,12 @@ export function Admin() {
   )
 }
 
-// ---- auto-saving fields ----
+// Fields that save as the user edits them.
 
 function useGuard() {
   const qc = useQueryClient()
   const [err, setErr] = useState('')
-  /** Runs a save, shows the API refusal inline, refreshes data; resolves to success. */
+  /** Runs a save, shows an API refusal inline and refreshes the data. Resolves to true on success. */
   const go = async (fn: () => Promise<unknown>) => {
     try {
       await fn()
@@ -132,7 +132,7 @@ const Table = ({ children, wide, cards }: { children: ReactNode; wide?: boolean;
   <div className="scroll"><table className={'plan edit-table' + (wide ? ' wide' : '') + (cards ? ' stack' : '')}>{children}</table></div>
 )
 
-// ---- trainings ----
+// Edits the trainings.
 
 function RotationCell({ g, times, plans }: { g: Group; times: Training['times']; plans: UseQueryResult<GroupPlan[]> }) {
   const { err, go } = useGuard()
@@ -142,7 +142,7 @@ function RotationCell({ g, times, plans }: { g: Group; times: Training['times'];
   const [n, setN] = useState(p.perSession)
   const move = (i: number, d: number) => setRot((r) => { const c = [...r]; [c[i], c[i + d]] = [c[i + d], c[i]]; return c })
   const nextN = nextInRotation(p.rotation, p.perSession).length
-  const per = rot.length ? Math.min(Math.max(n, 1), rot.length) : 0 // 1…length; 0 only for an empty rotation
+  const per = rot.length ? Math.min(Math.max(n, 1), rot.length) : 0 // Between 1 and the rotation length, and 0 only for an empty rotation.
   const name = (c: string) => DNAME.get(c as ResourceCode) ?? c
   const save = async () => {
     if (await go(() => api.setGroupPlan(g.id, { rotation: rot, perSession: per }))) setOpen(false)
@@ -222,7 +222,7 @@ function CoachCell({ g, timeId, people }: { g: Group; timeId: string; people: { 
 const HEX = /^#[0-9a-f]{6}$/
 const CUSTOM_ID = 'custom'
 
-/** The swatch in the table; the picker itself renders outside the table (a sticky cell would trap its stacking). */
+/** The colour swatch in the table. The picker renders outside the table, because a sticky cell would trap its stacking context. */
 function Swatch({ g, open, onOpen }: { g: Group; open: boolean; onOpen: (el: HTMLElement) => void }) {
   const dot = groupColor(g.color)
   const name = g.color?.startsWith('#') ? 'Eigene' : GROUP_KEYS.find(([k]) => k === g.color)?.[1] ?? 'keine'
@@ -233,10 +233,10 @@ function Swatch({ g, open, onOpen }: { g: Group; open: boolean; onOpen: (el: HTM
   )
 }
 
-/** The colour of a group (ADR 0017): none, four named colours or a free one. Nothing is saved until «Übernehmen»; the name under each field carries the meaning. */
+/** The colour of a group (docs/adr/0017-group-colour.md): none, one of four named colours, or a free colour. Nothing is saved until «Übernehmen» (apply). The name under each field carries the meaning. */
 function ColorSheet({ g, siblings, anchor, run, onClose }: { g: Group; siblings: Group[]; anchor: HTMLElement; run: Run; onClose: () => void }) {
   const free = g.color?.startsWith('#') ? g.color : null
-  const [pick, setPick] = useState<string>(free ? CUSTOM_ID : g.color ?? 'none') // 'none', a key or CUSTOM_ID
+  const [pick, setPick] = useState<string>(free ? CUSTOM_ID : g.color ?? 'none') // 'none', a colour key, or CUSTOM_ID for a free colour.
   const [hex, setHex] = useState(free ?? '#808080')
   const valid = pick !== CUSTOM_ID || HEX.test(hex)
   const value = pick === 'none' ? null : pick === CUSTOM_ID ? hex : pick
@@ -273,9 +273,9 @@ function ColorSheet({ g, siblings, anchor, run, onClose }: { g: Group; siblings:
   )
 }
 
-/** Number of coaches a group needs: − n + with min 0, every tap saves. */
+/** The number of coaches a group needs, changed with − and +, never below 0. Every tap saves. */
 function Stepper({ g, run }: { g: Group; run: Run }) {
-  const [want, setWant] = useState<number | null>(null) // each tap sends the shown value ±1, so wait until the target is shown or the request failed (aria-disabled keeps the focus)
+  const [want, setWant] = useState<number | null>(null) // Each tap sends the shown value ±1, so the buttons wait until the target is shown or the request failed. aria-disabled keeps the focus.
   const busy = want !== null
   useEffect(() => { if (want === g.coachesNeeded) setWant(null) }, [want, g.coachesNeeded])
   const set = (n: number) => {
@@ -292,7 +292,7 @@ function Stepper({ g, run }: { g: Group; run: Run }) {
   )
 }
 
-/** Row actions; the menu is fixed so the table's scroll box cannot clip it. */
+/** The actions menu of a row. It is fixed so the table's scroll box cannot clip it. */
 function RowMenu({ g, run, onArchive }: { g: Group; run: Run; onArchive: (req: () => Promise<unknown>) => Promise<unknown> }) {
   const [at, setAt] = useState<{ top: number; right: number } | null>(null)
   const btn = useRef<HTMLButtonElement>(null)
@@ -325,7 +325,7 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
   const hallOptions = (cur: string): [string, string][] => halls.filter((h) => !h.archived || h.id === cur).map((h) => [h.id, h.name])
   const addTime = () => run(() => api.createTime(t.id, { weekday: 1, startTime: '18:00', endTime: '20:00', facilityId: halls.find((h) => !h.archived)?.id ?? '' }))
   const [editing, setEditing] = useState<string | null>(null)
-  // The archived row unmounts and takes focus with it: once it is gone, focus the next row's menu button, else the previous one, else the heading.
+  // Archiving unmounts the row and its focus, so focus moves to the next row's menu button, else the previous one, else the heading.
   const lost = useRef<{ gone: string; to: string | null } | null>(null)
   const head = useRef<HTMLHeadingElement>(null)
   useEffect(() => {
@@ -415,7 +415,7 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Fa
   const coaches = (people.data ?? []).filter((p) => p.roles.includes('coach'))
   const [params, setParams] = useSearchParams()
   const live = trainings.filter((t) => !t.archived)
-  const sel = selectedTraining(trainings, params.get('training')) // the Gruppen tab links here
+  const sel = selectedTraining(trainings, params.get('training')) // The Gruppen tab links here with a training in the URL.
   const pick = (id: string) => setParams((p) => (p.set('training', id), p), { replace: true })
   const keys = (e: React.KeyboardEvent, i: number) => {
     const to = tabTarget(e.key, i, live.length)
@@ -425,7 +425,7 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Fa
     document.getElementById(`ttab-${live[to].id}`)?.focus()
   }
   const t = live.find((x) => x.id === sel)
-  // Archiving drops the open editor and its focus: land on the selected tab instead of <body>.
+  // Archiving closes the open editor and loses its focus, so focus the selected tab instead of the page body.
   const liveBefore = useRef(live.length)
   useEffect(() => {
     if (live.length < liveBefore.current && document.activeElement === document.body) document.getElementById(`ttab-${sel}`)?.focus()
@@ -448,7 +448,7 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Fa
   )
 }
 
-// ---- halls ----
+// Edits the halls.
 
 function Halls({ halls, run }: { halls: Facility[]; run: Run }) {
   const [editing, setEditing] = useState<string | null>(null)
@@ -478,7 +478,7 @@ function Halls({ halls, run }: { halls: Facility[]; run: Run }) {
   )
 }
 
-// ---- plan generation ----
+// Generates the training plan.
 
 function Generate({ sig, dname, before }: { sig: string; dname: Map<string, string>; before: ReactNode }) {
   const qc = useQueryClient()
@@ -494,7 +494,7 @@ function Generate({ sig, dname, before }: { sig: string; dname: Map<string, stri
   const [done, setDone] = useState<PlanSummary | null>(null)
   const range = { from, to: to < from ? from : to, mode }
   const key = JSON.stringify(range)
-  const stale = !!pv && (pv.key !== key || pv.sig !== sig) // inputs or rules changed since the preview
+  const stale = !!pv && (pv.key !== key || pv.sig !== sig) // The preview is stale when its inputs or the rules changed since it was made.
   const table = useMemo(() => (pv ? buildPreview(pv.data, pv.from, pv.to) : null), [pv])
 
   const load = async () => {
@@ -645,7 +645,7 @@ export function AdminPlan() {
   )
 }
 
-// ---- calendar ----
+// Shows the calendar.
 
 const PERIODS: [Period, string][] = [['upcoming', 'Ab heute'], ['past', 'Vergangene'], ['all', 'Alle']]
 
@@ -668,7 +668,7 @@ export function AdminCalendar() {
   const rows = filterEntries(entries.data, period, kind, today())
   const list: Affected[] = affected.data ?? []
   const refresh = () => affected.refetch()
-  // every PATCH states the scope, so an unchanged field resends the current one
+  // Every PATCH states its scope, so an unchanged field resends the current value.
   const patch = (e: CalendarEntry, body: CalendarBody) => api.patchCalendar(e.id, { trainingId: e.trainingId, facilityId: e.facilityId, ...body }).finally(refresh)
   return (
     <section>

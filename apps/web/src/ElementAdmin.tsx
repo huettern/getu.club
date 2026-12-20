@@ -7,7 +7,7 @@ import { abbrErrors, changeText, firstProblem, massWithdrawal } from './importRu
 const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
 const MAX_BYTES = 64 * 1024 * 1024
 const sumText = (s: ElementsImportSummary) => `${s.created} neu, ${s.changed} geändert, ${s.withdrawn} zurückgezogen, ${s.restored} wieder da`
-const SHOW = 100 // shortcut: long lists are cut, the counts above stay exact; add paging if admins need to review all
+const SHOW = 100 // shortcut: long lists are cut to SHOW rows, the counts stay exact, upgrade to paging when admins need to review all rows.
 const GROUPS = [['create', 'Neu'], ['update', 'Geändert'], ['withdraw', 'Zurückgezogen'], ['restore', 'Wieder da']] as const
 
 function StatusCard() {
@@ -47,14 +47,14 @@ function StatusCard() {
 function ImportCard() {
   const qc = useQueryClient()
   const act = useAct()
-  const [text, setText] = useState('') // the file stays in memory, it is sent twice (preview, apply)
+  const [text, setText] = useState('') // The file stays in memory, because it is sent twice: for the preview and for the apply.
   const [file, setFile] = useState<{ name: string; size: number } | null>(null)
   const [pv, setPv] = useState<ElementsPreview | null>(null)
   const [err, setErr] = useState('')
   const [done, setDone] = useState('')
   const [busy, setBusy] = useState(false)
   const [allow, setAllow] = useState(false)
-  const [forced, setForced] = useState(false) // the server stopped a mass withdrawal our own count did not catch
+  const [forced, setForced] = useState(false) // The server stopped a mass withdrawal that our own count did not catch.
   const els = useQuery({ queryKey: ['elements', 'all'], queryFn: api.elementsAll })
   const active = (els.data ?? []).filter((e) => !e.withdrawn).length
 
