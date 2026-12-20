@@ -1,3 +1,4 @@
+import { now, zurichToday } from "./clock.js";
 import type { FastifyInstance } from "fastify";
 import { auth } from "./auth.js";
 import { audit, groupSessionLabel, nameOf } from "./audit.js";
@@ -30,8 +31,8 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
     const q = req.query as { state: "open" | "mine"; from?: string; to?: string };
     const mine = q.state === "mine";
     const { rows: [r] } = await db.query(
-      "SELECT f::text AS from, COALESCE($2::date, f + 61)::text AS to FROM (SELECT COALESCE($1::date, (now() AT TIME ZONE 'Europe/Zurich')::date) AS f) x",
-      [q.from ?? null, q.to ?? null],
+      "SELECT f::text AS from, COALESCE($2::date, f + 61)::text AS to FROM (SELECT COALESCE($1::date, $3::date) AS f) x",
+      [q.from ?? null, q.to ?? null, zurichToday()],
     );
     const { rows } = await db.query(
       `SELECT s.id AS slot_id, gs.id AS gs_id, t.id AS session_id, c.gs_id AS conflict_gs_id, c.group_id AS conflict_group_id, c.group_name AS conflict_group_name
@@ -74,8 +75,8 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
     const head = u.roles.includes("head_coach") || u.roles.includes("club_admin");
     return tx(db, async (c) => {
       const s = (await c.query(
-        "SELECT s.person_id, s.origin, s.group_session_id, (now() > (x.date + x.start_time) AT TIME ZONE 'Europe/Zurich' - interval '48 hours') AS late FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id WHERE s.id = $1 FOR UPDATE OF s",
-        [id],
+        "SELECT s.person_id, s.origin, s.group_session_id, ($2::timestamptz > (x.date + x.start_time) AT TIME ZONE 'Europe/Zurich' - interval '48 hours') AS late FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id WHERE s.id = $1 FOR UPDATE OF s",
+        [id, now().toISOString()],
       )).rows[0];
       if (!s) throw new HttpError(404, "not_found");
       if (!head && s.person_id !== u.id) throw new HttpError(403, "forbidden");

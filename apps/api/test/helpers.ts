@@ -8,6 +8,8 @@ import { buildApp } from "../src/app.js";
 import { prepareDatabase } from "../src/db.js";
 import { seed } from "../src/seed.js";
 import { toV1 } from "../src/codes.js";
+import { setNow, zurichToday } from "../src/clock.js";
+import { addDays } from "../src/plan.js";
 
 /** The STV catalogue is not in the repository; tests that need its elements skip without it. */
 export const haveCatalogue = existsSync(new URL("../../../seed/stv-elements/elements.json", import.meta.url));
@@ -129,12 +131,11 @@ export async function as(app: App, username: string, version: "v1" | "v2" = "v1"
     app.inject({ method, url: `/api/${version}${url}`, cookies: cookie, payload: payload as any, headers });
 }
 
-export const ymd = (offsetDays: number) => {
-  // Zurich "today" plus offset, as YYYY-MM-DD
-  const d = new Date(new Date().toLocaleString("en-US", { timeZone: "Europe/Zurich" }));
-  d.setDate(d.getDate() + offsetDays);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+/** The fixed instant every test runs at (Zurich winter, midday): no test reads the real date. */
+export const NOW = new Date("2026-11-14T12:00:00+01:00");
+setNow(NOW);
+/** Zurich date `offsetDays` from the fixed clock, YYYY-MM-DD. */
+export const ymd = (offsetDays: number) => addDays(zurichToday(), offsetDays);
 
 /** A session on its own training and group (so it cannot clash with the seed), with one slot per `people` entry (null = open). */
 export async function makeTraining(db: pg.Pool, date: string, start: string, people: (string | null)[], end = "23:59") {

@@ -227,8 +227,10 @@ describe("audit log", () => {
     expect((await audits("?area=plan")).items.length).toBeGreaterThan(before);
     expect((await audits("?area=auth")).items.every((e: any) => e.area === "auth")).toBe(true);
     expect((await audits(`?personId=${(await lea("GET", "/me")).json().id}`)).items.every((e: any) => e.actor === "Lea")).toBe(true);
-    expect((await audits(`?from=${ymd(1)}`)).items).toHaveLength(0);
-    expect((await audits(`?to=${ymd(-1)}`)).items).toHaveLength(0);
+    // entries are stamped by the database clock, so the day filters are checked against the stamps themselves
+    const [{ after, before: day0 }] = (await s.db.query("SELECT ((max(at) AT TIME ZONE 'Europe/Zurich')::date + 1)::text AS after, ((min(at) AT TIME ZONE 'Europe/Zurich')::date - 1)::text AS before FROM audit_log")).rows;
+    expect((await audits(`?from=${after}`)).items).toHaveLength(0);
+    expect((await audits(`?to=${day0}`)).items).toHaveLength(0);
   });
 
   it("is rolled back with the change", async () => {

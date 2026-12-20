@@ -1,6 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { catchUpStart, gaps } from "./attendance.js";
 import { auth } from "./auth.js";
+import { now as clockNow } from "./clock.js";
 import { withClub, type Db, type Q } from "./db.js";
 import { isV2Api } from "./edge.js";
 import type { PushMessage, PushTransport } from "./fcm.js";
@@ -21,7 +22,7 @@ export function reminderRoutes(api: FastifyInstance, db: Db) {
   const v2 = isV2Api(api);
   // a string enum, not boolean: the app runs Ajv with coerceTypes: false, so "true" would fail a boolean (checked)
   api.get("/me/tasks", { preValidation: v2 ? coach.preValidation : head.preValidation, schema: v2 ? { querystring: { type: "object", properties: { catchUp: { type: "string", enum: ["true", "false"] } } } } : undefined }, async (req) => {
-    const now = new Date();
+    const now = clockNow();
     const attendance = await gaps(db, now, req.user!.id, v2 && (req.query as { catchUp?: string }).catchUp === "true" ? await catchUpStart(db, now) : null);
     return { count: attendance.length, attendance };
   });
@@ -69,7 +70,7 @@ const plural = (n: number) => (n === 1 ? "1 Anwesenheit offen" : `${n} Anwesenhe
 
 /** One notification per due head coach: setting on, local hour reached, cadence elapsed since the last send, at least one open gap, at least one device.
  * `push_sent` marks the day only after a send succeeded, so a failing FCM is retried next minute and a success never repeats. Tokens FCM calls unregistered are deleted. */
-export async function processReminders(db: Db, now = new Date(), log: (e: unknown) => void = console.error) {
+export async function processReminders(db: Db, now: Date, log: (e: unknown) => void = console.error) {
   if (!transport) return;
   for (const c of (await db.query("SELECT id FROM club WHERE status = 'active'")).rows) {
     await withClub(db, c.id, async (q) => {
@@ -147,6 +148,6 @@ export function startReminderWorker(db: Db, log: (e: unknown) => void = console.
   setInterval(async () => {
     if (busy) return;
     busy = true;
-    try { await processReminders(db, new Date(), log); } catch (e) { log(e); } finally { busy = false; }
+    try { await processReminders(db, clockNow(), log); } catch (e) { log(e); } finally { busy = false; }
   }, 60_000).unref();
 }

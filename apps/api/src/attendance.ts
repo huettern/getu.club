@@ -1,3 +1,4 @@
+import { zurichToday } from "./clock.js";
 import type { FastifyInstance } from "fastify";
 import { auth } from "./auth.js";
 import { tx, type Db, type Q } from "./db.js";
@@ -131,7 +132,7 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
     const b = req.body as { kind: string; durationMin: number | null; drivers: string[]; groups: { groupId: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean }[] };
     const me = req.user!;
     return tx(db, async (c) => {
-      if ((await c.query("SELECT $1::date > (now() AT TIME ZONE 'Europe/Zurich')::date AS future", [d])).rows[0].future) throw new HttpError(400, "validation");
+      if (d > zurichToday()) throw new HttpError(400, "validation");
       if (b.durationMin === null ? b.kind === "Trainingstag" : !DURATIONS[b.kind].includes(b.durationMin)) throw new HttpError(400, "validation");
       await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`attendance:${d}`]); // concurrent saves of one date run one after the other, so deltas merge
       const uniq = (a: string[]) => [...new Set(a)];
@@ -228,7 +229,7 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
 export const GAP_DAYS = 14;
 
 /** Open attendance gaps: planned (not cancelled) sessions of unarchived groups from `from` (default GAP_DAYS days back) to now, already ended at `now`, with no attendance_group row (neither names nor «Kein Training» nor «nicht erfasst»). Newest first. Shared by Tasks and the reminders. */
-export async function gaps(q: Q, now = new Date(), meId: string | null = null, from: string | null = null) {
+export async function gaps(q: Q, now: Date, meId: string | null = null, from: string | null = null) {
   return (await q.query(
     `WITH z AS (SELECT ($1::timestamptz AT TIME ZONE 'Europe/Zurich') AS t)
      SELECT to_char(x.date, 'YYYY-MM-DD') AS date, g.id AS gid, g.name AS gname, t.id AS tid, t.name AS tname,
@@ -246,7 +247,7 @@ export async function gaps(q: Q, now = new Date(), meId: string | null = null, f
 export const CATCH_UP_MAX_DAYS = 400;
 
 /** Start of the catch-up list: the earliest start of the non-archived J+S courses whose period contains today, else the start of the current season; never earlier than CATCH_UP_MAX_DAYS before today (Europe/Zurich). */
-export async function catchUpStart(q: Q, now = new Date()) {
+export async function catchUpStart(q: Q, now: Date) {
   const { startMonth, startDay } = await getSeason(q);
   return (await q.query(
     `WITH z AS (SELECT ($1::timestamptz AT TIME ZONE 'Europe/Zurich')::date AS t),

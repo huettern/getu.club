@@ -15,6 +15,7 @@
 - Databases: dev, test and production are separate. Every database carries a marker row in `app_environment`; the API and all scripts refuse to run when it differs from `APP_ENV`. Seed and reset refuse production; tests refuse anything but `test`.
 - Anonymity: no real club, person, hall or event names and no real data. Examples and fixtures use «TV Musterdorf» and invented first names. CI scans for it.
 - Keep changes small: the smallest complete change, with a test for new non-trivial logic.
+- Clock: API business rules that decide a date or deadline read `now()` from `apps/api/src/clock.ts`, never `new Date()` or the database `now()`; API tests pin it in `test/helpers.ts` (`NOW`, `ymd`), so no test reads today's date.
 
 ## Comments
 

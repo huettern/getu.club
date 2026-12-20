@@ -1,3 +1,4 @@
+import { zurichToday } from "./clock.js";
 import type { FastifyInstance } from "fastify";
 import { audit, dmy } from "./audit.js";
 import { auth } from "./auth.js";
@@ -18,7 +19,6 @@ type Course = { id: string; name: string; ndsNumber: string | null; from: string
 
 const SELECT = `SELECT c.id, c.name, c.nds_number AS "ndsNumber", to_char(c.date_from, 'YYYY-MM-DD') AS "from", to_char(c.date_to, 'YYYY-MM-DD') AS "to", c.archived,
   COALESCE((SELECT array_agg(g.group_id ORDER BY g.group_id) FROM js_course_group g WHERE g.course_id = c.id), '{}') AS "groupIds" FROM js_course c`;
-const today = async (q: Q) => (await q.query("SELECT to_char((now() AT TIME ZONE 'Europe/Zurich')::date, 'YYYY-MM-DD') AS d")).rows[0].d as string;
 const loadCourse = async (q: Q, id: string): Promise<Course> => {
   const c = (await q.query(`${SELECT} WHERE c.id = $1`, [id])).rows[0];
   if (!c) throw new HttpError(404, "not_found");
@@ -52,7 +52,7 @@ export async function courseMembers(q: Q, c: Pick<Course, "groupIds">, from: str
 
 /** Period of a request: both optional (course start, and the end, or today for an export), inside the course; an export has `to` not in the future and spans at most 366 days. */
 async function period(q: Q, c: Course, query: { from?: string; to?: string }, past: boolean) {
-  const t = await today(q);
+  const t = zurichToday();
   const to = query.to ?? (past && c.to > t ? t : c.to);
   const from = query.from ?? c.from;
   if (from > to || from < c.from || to > c.to || (past && (to > t || (Date.parse(to) - Date.parse(from)) / 864e5 >= MAX_DAYS))) throw new HttpError(400, "validation");
@@ -77,9 +77,9 @@ async function preview(q: Q, c: Course, from: string, to: string) {
   )).rows[0].n as number;
   const missed = (await q.query(
     `SELECT to_char(x.date, 'YYYY-MM-DD') AS date, g.id AS gid, g.name AS gname FROM group_session gs JOIN session x ON x.id = gs.session_id JOIN training_group g ON g.id = gs.group_id
-     WHERE x.date BETWEEN $1 AND $2 AND x.date < (now() AT TIME ZONE 'Europe/Zurich')::date AND x.status = 'planned' AND gs.status = 'planned' AND gs.group_id = ANY($3)
+     WHERE x.date BETWEEN $1 AND $2 AND x.date < $4::date AND x.status = 'planned' AND gs.status = 'planned' AND gs.group_id = ANY($3)
        AND NOT EXISTS (SELECT 1 FROM attendance_group ag WHERE ag.date = x.date AND ag.group_id = gs.group_id AND NOT ${SKIPPED()}) ORDER BY g.name, x.date`,
-    [from, to, only],
+    [from, to, only, zurichToday()],
   )).rows as { date: string; gid: string; gname: string }[];
   const days = (kind?: string) => new Set(rec.filter((r) => kind ? r.kind === kind : r.kind === "Training").map((r) => r.date)).size;
   const grouped = (rows: { date: string; gid: string; gname: string }[]) => {

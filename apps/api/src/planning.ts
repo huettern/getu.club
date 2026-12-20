@@ -1,3 +1,4 @@
+import { zurichToday } from "./clock.js";
 import type { FastifyInstance } from "fastify";
 import { auth } from "./auth.js";
 import { audit, dmy } from "./audit.js";
@@ -13,7 +14,7 @@ const T = (c: string) => `to_char(${c}, 'HH24:MI')`;
 
 async function loadState(q: Q, from: string, to: string): Promise<{ rules: Rules; existing: Existing; today: string }> {
   const rows = async (sql: string, p: unknown[] = []) => (await q.query(sql, p)).rows;
-  const today = (await rows("SELECT (now() AT TIME ZONE 'Europe/Zurich')::date::text AS d"))[0].d;
+  const today = zurichToday();
   const people = Object.fromEntries((await rows("SELECT id, name FROM person")).map((p) => [p.id, p.name]));
   const rules: Rules = {
     trainings: await rows("SELECT id, name, color, pos, archived, packet FROM training"),

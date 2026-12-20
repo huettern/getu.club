@@ -1,3 +1,4 @@
+import { zurichToday } from "./clock.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Config } from "./app.js";
 import { audit } from "./audit.js";
@@ -116,8 +117,6 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     return true;
   };
 
-  const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Europe/Zurich" });
-
   api.post("/auth/session", { preValidation: ipLimit, schema: { body: { type: "object", additionalProperties: false, required: ["login", "password"], properties: { login: { type: "string", maxLength: 200 }, password: { type: "string", maxLength: 1000 } } } } }, async (req, reply) => {
     const b = req.body as { login: string; password: string };
     const id = b.login.trim().toLowerCase();
@@ -128,7 +127,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const cols = `${ACCOUNT}, a.last_club_id AS "lastClub", a.password_hash, a.login_locked AS "loginLocked"`;
     // only a verified e-mail logs in; the old username only until the deadline and only while the e-mail is unverified
     let a = (await db.query(`SELECT ${cols} FROM account a WHERE lower(a.email) = $1 AND a.email_verified_at IS NOT NULL`, [id])).rows[0];
-    if (!a && st.usernameLoginUntil && today() <= st.usernameLoginUntil) a = (await db.query(`SELECT ${cols} FROM account a WHERE lower(a.username) = $1 AND a.email_verified_at IS NULL ORDER BY a.username = $2 DESC LIMIT 1`, [id, b.login.trim()])).rows[0];
+    if (!a && st.usernameLoginUntil && zurichToday() <= st.usernameLoginUntil) a = (await db.query(`SELECT ${cols} FROM account a WHERE lower(a.username) = $1 AND a.email_verified_at IS NULL ORDER BY a.username = $2 DESC LIMIT 1`, [id, b.login.trim()])).rows[0];
     // the scrypt work is the same for a wrong password, an unknown login and a login without password
     const passwordOk = await verifyPassword(b.password, a?.password_hash ?? (await dummyHash()));
     let user: User | undefined;

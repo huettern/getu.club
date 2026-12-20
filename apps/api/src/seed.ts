@@ -1,3 +1,4 @@
+import { zurichToday } from "./clock.js";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import type pg from "pg";
@@ -36,7 +37,7 @@ export async function seed(pool: Db): Promise<boolean> {
     // a login with a username only, to walk the move to e-mail login
     const acc = (await c.query("INSERT INTO account (username, password_hash) VALUES ('umsteiger', $1) RETURNING id", [devHash])).rows[0].id;
     await c.query("INSERT INTO person (name, account_id, roles, section) VALUES ('Test Umsteiger', $1, '{coach}', 'Tu')", [acc]);
-    await c.query("INSERT INTO platform_setting (key, value) VALUES ('usernameLoginUntil', to_jsonb(((now() AT TIME ZONE 'Europe/Zurich')::date + 42)::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value");
+    await c.query("INSERT INTO platform_setting (key, value) VALUES ('usernameLoginUntil', to_jsonb(($1::date + 42)::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [zurichToday()]);
     const first = await loadGymnasts(c);
     // the STV catalogue is not in the repository; without it there are no elements, so no lists or hints either
     const catalogue = seedFile("stv-elements/elements.json");

@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addLogin, as, makeTraining, setup, ymd } from "./helpers.js";
+import { addLogin, as, makeTraining, NOW, setup, ymd } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => (s = await setup()));
@@ -139,9 +139,9 @@ describe("release", () => {
 
   it("the 48 h limit follows Europe/Zurich local time", async () => {
     // a training starting 47 h from now is too late, one starting 49 h from now is fine, judged in Zurich wall-clock time
-    const local = async (h: number) => (await s.db.query("SELECT to_char(now() AT TIME ZONE 'Europe/Zurich' + make_interval(hours => $1), 'YYYY-MM-DD\"T\"HH24:MI') AS t", [h])).rows[0].t.split("T");
-    const [d47, t47] = await local(47);
-    const [d49, t49] = await local(49);
+    const local = (h: number) => new Date(NOW.getTime() + h * 3600_000).toLocaleString("sv-SE", { timeZone: "Europe/Zurich" }).slice(0, 16).split(" ");
+    const [d47, t47] = local(47);
+    const [d49, t49] = local(49);
     const a = await makeTraining(s.db, d47, t47, ["laura"]);
     const b = await makeTraining(s.db, d49, t49, ["tanja"]);
     expect((await (await as(s.app, "laura"))("POST", `/coach-slots/${a.slots[0]}/release`)).json().code).toBe("too_late");

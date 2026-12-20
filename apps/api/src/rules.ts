@@ -1,3 +1,4 @@
+import { zurichToday } from "./clock.js";
 import type { FastifyInstance } from "fastify";
 import { auth } from "./auth.js";
 import { audit, dmy, fields, nameOf } from "./audit.js";
@@ -253,8 +254,9 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
        FROM session x JOIN training t ON t.id = x.training_id
        JOIN calendar_entry c ON c.no_training AND x.date BETWEEN c.from_date AND c.to_date
          AND (c.training_id = x.training_id OR c.facility_id = x.facility_id OR (c.training_id IS NULL AND c.facility_id IS NULL))
-       WHERE x.status = 'planned' AND NOT x.edited AND x.date >= (now() AT TIME ZONE 'Europe/Zurich')::date
+       WHERE x.status = 'planned' AND NOT x.edited AND x.date >= $1::date
        ORDER BY x.date, x.start_time, t.pos, c.label`,
+      [zurichToday()],
     )).rows);
 
   api.post("/calendar", { ...head, schema: body(calProps, ["from", "to", "label"]) }, async (req, reply) => {
