@@ -6,7 +6,7 @@ import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { fromV1, rowToV1 } from "./codes.js";
 
-// STV element catalogue import: pure diff + validation, and the only SQL parts (loadElements, applyElements).
+// Import of the STV element catalogue (Schweizerischer Turnverband): a pure diff and validation, plus the only SQL parts (loadElements, applyElements).
 
 export type El = { id: number; title: string; apparatus: string | null; difficulty: string | null; levels: string[]; groups: string[]; criteria: string[]; pictogram: string | null };
 export type StoredEl = El & { withdrawn: boolean };
@@ -18,11 +18,11 @@ export type Op = { op: "put"; el: El } | { op: "withdraw"; id: number };
 export type Diff = { items: Item[]; summary: Summary; ops: Op[]; token: string };
 
 const FIELDS: Field[] = ["title", "apparatus", "difficulty", "levels", "groups", "criteria", "pictogram"];
-const SETS = new Set<Field>(["levels", "groups"]); // compared as sets
+const SETS = new Set<Field>(["levels", "groups"]); // Compared as sets, so the order does not count.
 const key = (f: Field, v: unknown) => JSON.stringify(SETS.has(f) ? [...(v as string[])].sort() : v);
 const sha256 = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
 
-/** Existing rows and the file in, what an import would change out. Sees pictogram hashes only, never image bytes or thumbnails. */
+/** Takes the existing rows and the file, and returns what an import would change. Sees pictogram hashes only, never image bytes or thumbnails. */
 export function diffElements(existing: StoredEl[], file: Pick<ElementsFile, "elements">, fileSha256 = ""): Diff {
   const have = new Map(existing.map((e) => [e.id, e]));
   const inFile = new Set(file.elements.map((e) => e.id));
@@ -63,7 +63,7 @@ export function diffElements(existing: StoredEl[], file: Pick<ElementsFile, "ele
 }
 
 const bad = () => new HttpError(400, "validation");
-// Round trip rejects stray characters, wrong padding and non-canonical trailing bits.
+// A base64 round trip rejects stray characters, wrong padding and non-canonical trailing bits.
 const decode = (s: string) => {
   const b = Buffer.from(s, "base64");
   if (b.toString("base64") !== s) throw bad();
@@ -71,7 +71,7 @@ const decode = (s: string) => {
 };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
-/** Beyond the JSON schema: ids unique, pictograms are real PNGs whose hash is their key, thumbnails real WebPs under the same keys, nothing referenced is missing and nothing unreferenced is carried. */
+/** Beyond the JSON schema: ids are unique, pictograms are real PNG images whose hash is their key, thumbnails are real WebP images under the same keys, nothing referenced is missing and nothing unreferenced is carried. */
 export function checkPictograms(file: ElementsFile): void {
   if (new Set(file.elements.map((e) => e.id)).size !== file.elements.length) throw bad();
   const keys = Object.keys(file.pictograms);
@@ -109,7 +109,7 @@ export async function applyElements(c: Q, file: ElementsFile, personId: string |
   if (!sum(d.summary)) return d.summary;
   for (const [h, png] of Object.entries(file.pictograms)) {
     const buf = Buffer.from(png, "base64");
-    // thumbnails are derived: refresh a stored one only when it differs
+    // Thumbnails are derived: refresh a stored one only when it differs.
     await c.query(
       "INSERT INTO packet_getu_element_pictogram (sha256, png, thumb, bytes) VALUES ($1, $2, $3, $4) ON CONFLICT (club_id, sha256) DO UPDATE SET thumb = EXCLUDED.thumb WHERE packet_getu_element_pictogram.thumb IS DISTINCT FROM EXCLUDED.thumb",
       [h, buf, Buffer.from(file.thumbnails[h], "base64"), buf.length],
@@ -171,7 +171,7 @@ export async function catalogueVersion(c: Q): Promise<string> {
 type Req = FastifyRequest & { fileSha256?: string };
 
 export function elementRoutes(api: FastifyInstance, db: Db) {
-  // own scope: the raw bytes are hashed (the file identity), then parsed; auth runs first (onRequest) so nobody anonymous makes the server parse 64 MiB
+  // Own scope: the raw bytes are hashed (the file identity), then parsed. Auth runs first (onRequest), so no anonymous client can make the server parse a 64 MiB (mebibyte) file.
   api.register(async (r) => {
     r.removeAllContentTypeParsers();
     r.addContentTypeParser("application/json", { parseAs: "buffer" }, (req, body: Buffer, done) => {
@@ -217,7 +217,7 @@ export function elementRoutes(api: FastifyInstance, db: Db) {
         if (f.level) add("levels @> ARRAY[?]::text[]", f.level);
         if (f.q) add("title ILIKE ?", `%${f.q.replace(/[\\%_]/g, "\\$&")}%`);
         if (f.withdrawn !== "true") where.push("withdrawn_at IS NULL");
-        // v1 sorted the mixed-case codes, where Sp came last; NULL stays last either way
+        // v1 sorted mixed-case codes so that Sp (Sprung) came last; NULL stays last either way.
         return (await db.query(
           `SELECT id, title, apparatus, difficulty, levels, groups, criteria, pictogram, withdrawn_at IS NOT NULL AS withdrawn FROM packet_getu_element ${where.length ? "WHERE " + where.join(" AND ") : ""} ORDER BY (apparatus = 'SP'), apparatus, difficulty, title, id`,
           args,

@@ -7,9 +7,9 @@ import { packets } from "./packets.js";
 export type Db = pg.Pool;
 export type Q = pg.Pool | pg.PoolClient;
 
-const repoRoot = new URL("../../../", import.meta.url); // Both src/ and dist/ sit in apps/api.
+const repoRoot = new URL("../../../", import.meta.url); // Both src/ and dist/ sit in apps/api, so the repo root is three levels up.
 
-/** What a request may see: its club (club tables) and, for the club list, its account's own person rows. Empty = nothing. `v2` marks a request to `/api/v2`, whose answers use the stored codes and role names. */
+/** What a request may see: its club (club tables) and, for the club list, its account's own person rows. An empty scope shows nothing. `v2` marks a request to `/api/v2`, whose answers use the stored codes and role names. */
 export type Scope = { clubId?: string; accountId?: string; v2?: boolean };
 /** One mutable scope per request (created in app.ts); the auth hook fills in the club. */
 export const requestScope = new AsyncLocalStorage<Scope>();
@@ -56,7 +56,7 @@ export async function useClub(c: pg.PoolClient): Promise<string> {
   return id;
 }
 
-/** Creates the role of the API's request path (idempotent) and sets its password from DB_APP_PASSWORD. The advisory lock keeps parallel starts apart. */
+/** Creates the role of the API's request path (idempotent) and sets its password from DB_APP_PASSWORD. The PostgreSQL advisory lock keeps parallel starts apart. */
 async function ensureAppRole(pool: Db) {
   const c = await pool.connect();
   try {
@@ -89,7 +89,7 @@ export function migrationFiles(ids: string[] = Object.keys(packets), root = repo
 
 /** Applies every pending migration in one transaction, so a failed release leaves the previous schema intact. `select` narrows the file list, which lets tests stop at an older schema. */
 export async function migrate(pool: Db, select: (all: Migration[]) => Migration[] = (all) => all): Promise<void> {
-  const files = select(migrationFiles()); // Read before any write, so a missing folder changes nothing.
+  const files = select(migrationFiles()); // Read the file list before any write, so a missing folder changes nothing.
   await ensureAppRole(pool);
   await tx(pool, async (c) => {
     // A stuck lock or statement must fail the start instead of hanging it.
@@ -106,7 +106,7 @@ export async function migrate(pool: Db, select: (all: Migration[]) => Migration[
     for (const f of pending) {
       await c.query(readFileSync(f.path, "utf8"));
       await c.query("INSERT INTO schema_migration (name) VALUES ($1)", [f.name]);
-      // Migration 014 sets the club and 031 turns row security off, both for the rest of the transaction, so each file starts clean.
+      // Migration 014 sets the club, and migration 031 turns row-level security off; both last for the rest of the transaction, so each file starts clean.
       await c.query("SELECT set_config('app.club_id', '', true), set_config('row_security', 'on', true)");
     }
   }, {});
@@ -129,7 +129,7 @@ export async function prepareDatabase(pool: Db, appEnv: string): Promise<void> {
   }
   await migrate(pool);
   await pool.query("INSERT INTO app_environment (env) VALUES ($1) ON CONFLICT DO NOTHING", [appEnv]);
-  // Re-read: covers a concurrent start with another environment.
+  // Read the marker again: this covers a concurrent start with another environment.
   const { rows } = await pool.query("SELECT env FROM app_environment");
   if (rows[0].env !== appEnv) throw mismatch(rows[0].env, appEnv);
 }

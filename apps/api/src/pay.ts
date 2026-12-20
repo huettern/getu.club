@@ -5,7 +5,7 @@ import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { field } from "./nds.js";
 
-// Coach pay: Einsätze from the saved Leitung per group, rates as one club setting.
+// Coach pay: each Einsatz (one person's assignment on one date) comes from the saved Leitung per group; the rates are one club setting.
 
 const date = { type: "string", format: "date" };
 const MAX_DAYS = 400;
@@ -25,7 +25,7 @@ const byName = (a: string, b: string) => a.localeCompare(b, "de");
 
 /**
  * One Einsatz per person, date and distinct planned start time (Training days; groups without a plan share one «no time» Einsatz that date),
- * and one per person and date on every other kind of day. The function is the stored one (`leiter` wins within an Einsatz). A Fahrt is a driver row on a Wettkampf day.
+ * and one per person and date on every other kind of day. The function is the stored one, and `leiter` wins within an Einsatz. A Fahrt (a trip with a driver) is a driver row on a Wettkampf (competition) day.
  */
 export function einsaetze(leaders: LeaderRow[], drivers: { date: string; personId: string }[]): Einsatz[] {
   const m = new Map<string, Einsatz>();
@@ -44,7 +44,7 @@ export function einsaetze(leaders: LeaderRow[], drivers: { date: string; personI
 }
 
 export const count = (es: Einsatz[]): Counts => ({ leiter: es.filter((e) => e.function === "leiter").length, hilfsleiter: es.filter((e) => e.function === "hilfsleiter").length, fahrten: es.filter((e) => e.drove).length });
-/** CHF, counts times rates, rounded to two decimals (summed in cents). */
+/** Amount in Swiss francs (CHF): count times rate, rounded to two decimals, summed in cents. */
 export const total = (c: Counts, r: Rates) => (c.leiter * cents(r.leiter) + c.hilfsleiter * cents(r.hilfsleiter) + c.fahrten * cents(r.fahrt)) / 100;
 
 /** One row per person with an Einsatz (sorted by name) and the sums. */
@@ -59,7 +59,7 @@ export function computePay(es: Einsatz[], r: Rates) {
 }
 
 /**
- * The contract's CSV: BOM, `;`, CRLF; plain amounts («3000.00») so Excel reads numbers; then the Einsätze per person.
+ * The export follows the contract: CSV with `;` as separator, a byte order mark (BOM) at the start and CRLF (carriage return and line feed) line ends; plain amounts («3000.00») so Excel reads numbers. Then the Einsätze per person.
  * `full`: the people's full names by id; the file leaves the app, so it shows them instead of the display names.
  */
 export function buildPayCsv(es: Einsatz[], r: Rates, from: string, to: string, full = new Map<string, string>()) {
@@ -77,7 +77,7 @@ export function buildPayCsv(es: Einsatz[], r: Rates, from: string, to: string, f
 
 export const getRates = async (q: Q): Promise<Rates> => ({ ...NO_RATES, ...(await q.query("SELECT value FROM setting WHERE key = 'payRates'")).rows[0]?.value });
 
-/** Leader rows and drivers of a period from the saved Leitung (RLS limits them to the club); a group saved as «niemand da» gives none. */
+/** Leader rows and drivers of a period from the saved Leitung (row-level security limits them to the club); a group saved as «niemand da» gives none. */
 async function load(q: Q, from: string, to: string, personId?: string) {
   const leaders: LeaderRow[] = (await q.query(
     `SELECT to_char(l.date, 'YYYY-MM-DD') AS date, p.id AS "personId", p.name, g.id AS "groupId", g.name AS "groupName", l.function,
@@ -108,7 +108,7 @@ export function payRoutes(api: FastifyInstance, db: Db) {
 
   api.put("/pay/rates", { ...admin, schema: { body: { type: "object", additionalProperties: false, required: ["leiter", "hilfsleiter", "fahrt"], properties: { leiter: rate, hilfsleiter: rate, fahrt: rate } } } }, async (req) => {
     const b = req.body as Rates;
-    if (Object.values(b).some((v) => Math.abs(v * 100 - Math.round(v * 100)) > 1e-6)) throw new HttpError(400, "validation"); // at most two decimals
+    if (Object.values(b).some((v) => Math.abs(v * 100 - Math.round(v * 100)) > 1e-6)) throw new HttpError(400, "validation"); // Amounts have at most two decimals.
     const r: Rates = { leiter: cents(b.leiter) / 100, hilfsleiter: cents(b.hilfsleiter) / 100, fahrt: cents(b.fahrt) / 100 };
     return tx(db, async (c) => {
       const old = await getRates(c);
@@ -139,12 +139,12 @@ export function payRoutes(api: FastifyInstance, db: Db) {
     return { person, ...p, rates, rows: rows.map(slim), counts, total: total(counts, rates) };
   });
 
-  // own data only, never money
+  // Returns only the person's own data, never money.
   api.get("/me/einsaetze", { preValidation: auth(db, "coach"), schema: { querystring } }, async (req) => {
     const p = range(req), rows = await load(db, p.from, p.to, req.user!.id);
     return { ...p, rows: rows.map(slim), counts: count(rows) };
   });
 }
 
-/** The contract's Einsatz: the person is the caller's or the path's, so it is left out of the row. */
+/** The Einsatz as the API contract shows it. The person is the caller's or the path's, so it is left out of the row. */
 const slim = ({ personId: _p, name: _n, ...e }: Einsatz) => e;

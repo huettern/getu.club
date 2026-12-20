@@ -61,7 +61,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     if (!k) throw new HttpError(404, "not_found");
     return k;
   };
-  // person and invite counts live in the club: read them in its scope
+  // Person and invite counts live in the club, so read them in its scope.
   const decorate = (k: Awaited<ReturnType<typeof clubRow>>) => withClub(db, k.id, async (c) => {
     const ms = (await c.query(`SELECT p.name, p.roles, a.password_hash IS NOT NULL AS pw, a.last_login_at AS "lastLoginAt" FROM person p JOIN account a ON a.id = p.account_id WHERE p.roles && ${COACH}`)).rows;
     const open = (await c.query(`SELECT count(*)::int AS n FROM invite WHERE club_id = $1 AND used_at IS NULL AND expires_at > now() AND purpose <> 'verify_email'`, [k.id])).rows[0].n;
@@ -97,9 +97,9 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
         await log("clubs", "club.rename", `Verein «${old.name}» umbenannt zu «${b.name}»`);
       }
       if (b.features) {
-        // Answer 400 here, because the CHECK `club_packets_features` of migration 032 would otherwise fail the UPDATE with a 500.
+        // Answer 400 here: the CHECK constraint `club_packets_features` of migration 032 would otherwise fail the UPDATE with a 500.
         if (b.features.some((f) => PACKET_OF[f] && !old.packets.includes(PACKET_OF[f]))) throw new HttpError(400, "feature_dependency");
-        const now = FEATURES.filter((f) => b.features!.includes(f)); // canonical order
+        const now = FEATURES.filter((f) => b.features!.includes(f)); // Keep the canonical order of FEATURES.
         const on = now.filter((f) => !old.features.includes(f)), off = (old.features as Feature[]).filter((f) => !now.includes(f));
         if (on.length || off.length) {
           await c.query("UPDATE club SET features = $2 WHERE id = $1", [id, now]);
@@ -116,7 +116,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     return platformClub(id);
   });
 
-  // own scope: raw image bodies
+  // Raw image bodies are read in their own scope.
   api.register(async (r) => {
     imageBodies(r);
     r.put("/platform/clubs/:id/logo", { onRequest: platformAuth(db), bodyLimit: LOGO_BODY_LIMIT }, async (req, reply) => {
@@ -142,7 +142,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     return { exists: !!a, name: a?.name ?? null, clubs: a?.clubs ?? [] };
   });
 
-  // every account with its coach-role persons; v2 only. Accounts from the platform scope, persons and invites club by club (as allFeedback), so row-level security still guards them.
+  // Every account with its coach-role persons; v2 only. Accounts come from the platform scope, persons and invites club by club (as allFeedback does), so row-level security still guards them.
   if (v2) api.get("/platform/users", pre, async (req) => {
     const accounts = (await withPlatform(db, (c) => c.query('SELECT id, email, platform_admin, login_locked, password_hash IS NOT NULL AS has_password FROM account'))).rows;
     const clubs = (await withPlatform(db, (c) => c.query("SELECT id, name FROM club"))).rows;
@@ -160,13 +160,13 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     }).sort((x, y) => by(x.email, y.email) || x.accountId.localeCompare(y.accountId));
   });
 
-  // members with login: people of the club with an account and a coach role
+  // Members with login: people of the club with an account and a coach role.
   const members = async (clubId: string, personId?: string) => {
     await clubRow(clubId);
     const rows = (await withClub(db, clubId, (c) => c.query(MEMBER_SQL + (personId ? " AND p.id = $1" : ""), personId ? [personId] : []))).rows;
     const out = await Promise.all(rows.map(async ({ roles, ...m }) => ({
       ...m, role: highest(roles),
-      // shortcut: one query per member (the account scope shows only one account's rows); fine for a club's few members, join through a view if lists grow to hundreds
+      // shortcut: one query per member, because the account scope shows only one account's rows; fine for a club's few members, upgrade by joining through a view when lists reach hundreds.
       otherClubs: (await withAccount(db, m.accountId, (c) => c.query(`SELECT count(*)::int AS n FROM person WHERE account_id = $1 AND club_id <> $2 AND roles && ${COACH}`, [m.accountId, clubId]))).rows[0].n as number,
     })));
     return out.sort(byName);
@@ -186,11 +186,11 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const club = await clubRow(id);
     const email = cleanEmail(b.email);
     const known = await accountInfo(db, email);
-    // v2: both parts or neither; an existing account's person fills in what is missing. v1: a name that the row trigger splits
+    // v2: both name parts or neither; an existing account's person fills in what is missing. v1: one name, which a database trigger splits.
     if ((b.firstName === undefined) !== (b.lastName === undefined)) throw new HttpError(400, "validation");
     const who = b.firstName !== undefined ? { firstName: namePart(b.firstName), lastName: namePart(b.lastName!) } : b.name ? { name: b.name } : known?.first ? { firstName: known.first, lastName: known.last ?? "" } : {};
     const personName = who.firstName ? fullName(who.firstName, who.lastName!) : who.name;
-    if (!personName) throw new HttpError(400, "validation"); // a new address needs a name
+    if (!personName) throw new HttpError(400, "validation"); // A new address needs a name.
     const by = actor(req);
     const intro = `Du wurdest zu «${club.name}» auf GeTu.club hinzugefügt.\nSetze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.`;
     const m = await withClub(db, id, async (c) => {
@@ -211,8 +211,8 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     await clubRow(id);
     await withClub(db, id, async (c) => {
       const cur = await member(c, personId);
-      const self = (await c.query("SELECT id FROM person WHERE account_id = $1", [by.accountId])).rows[0]?.id; // the caller's own person here, if they are a member
-      const roles = b.role && [...MEMBER_ROLES[b.role], ...cur.roles.filter((r: string) => r === "participant" || r === "js_coach")]; // the club's own flags stay
+      const self = (await c.query("SELECT id FROM person WHERE account_id = $1", [by.accountId])).rows[0]?.id; // The caller's own person in this club, if they are a member.
+      const roles = b.role && [...MEMBER_ROLES[b.role], ...cur.roles.filter((r: string) => r === "participant" || r === "js_coach")]; // The club's own flags (participant and js_coach) stay as they are.
       const text = await updatePerson(c, personId, { roles, loginLocked: b.loginLocked }, clubActor(by.name), self);
       if (text) await platformAudit(c, by, "members", "member.update", text, id, { personId });
     });
@@ -244,7 +244,6 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     });
   });
 
-  // platform admins
   const admin = async (id: string) => {
     const a = (await withPlatform(db, (c) => c.query('SELECT id AS "accountId", email, created_at AS since FROM account WHERE id = $1 AND platform_admin', [id]))).rows[0];
     if (!a) throw new HttpError(404, "not_found");
@@ -279,7 +278,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     return reply.code(204).send();
   });
 
-  // platform settings; version 2 adds the minimum client builds
+  // Platform settings; version 2 adds the minimum client builds.
   const keys: string[] = v2 ? [...PLATFORM_KEYS, ...Object.keys(CLIENT_MINIMUM_PROPS)] : PLATFORM_KEYS;
   const read = async (q: Q) => ({ ...(await getSettings(q)), ...(v2 ? await getClientMinimums(q) : {}) }) as Record<string, string | number | boolean | null>;
   const pick = (s: Record<string, unknown>) => Object.fromEntries(keys.map((k) => [k, s[k]]));
@@ -291,7 +290,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       const changed = Object.entries(b).filter(([k, v]) => v !== old[k]);
       if (changed.length) {
         await storePlatform(c, changed);
-        // texts can be long: name the field only
+        // Texts can be long, so the audit entry names only the field.
         const label = (k: string) => ({ ...LABELS, ...CLIENT_MINIMUM_LABELS })[k as keyof typeof LABELS];
         const part = ([k, v]: (typeof changed)[number]) => (typeof v === "string" ? label(k) : `${label(k)} ${old[k]} → ${v}`);
         await platformAudit(c, actor(req), "system", "settings.update", `Plattform-Einstellungen geändert: ${changed.map(part).join(", ")}`, null, { keys: changed.map(([k]) => k) });
@@ -308,7 +307,6 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     }, {}),
   );
 
-  // feedback of all clubs: the club tables are closed to the platform scope, so read each club in its own scope
   api.get("/platform/feedback", { ...pre, schema: { querystring: feedbackQuery } }, async (req) => allFeedback(db, req.query as FeedbackQuery));
 
   api.get("/feedback-export", { preValidation: keyAuth(db), schema: { querystring: feedbackQuery } }, async (req) => allFeedback(db, req.query as FeedbackQuery));
@@ -318,7 +316,6 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     return reply.header("Content-Security-Policy", "default-src 'none'").header("X-Content-Type-Options", "nosniff").type(row.screenshot_type).send(row.screenshot);
   });
 
-  // platform log
   const args = (q: { clubId?: string; area?: string; from?: string; to?: string }, cursor: string | null, limit: number) => [q.clubId ?? null, q.area ?? null, q.from ?? null, q.to ?? null, cursor, limit];
   api.get("/platform/audit", { ...pre, schema: { querystring: { ...auditFilters, properties: { ...auditFilters.properties, cursor: { type: "string", pattern: "^\\d{1,18}$" } } } } }, async (req) => {
     const q = req.query as Parameters<typeof args>[0] & { cursor?: string };

@@ -6,7 +6,7 @@ import { HttpError } from "./errors.js";
 
 export type Season = { startMonth: number; startDay: number };
 export const DEFAULT_SEASON: Season = { startMonth: 8, startDay: 1 };
-const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; // no 29 February: it would not exist every year
+const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]; // No 29 February: it does not exist every year.
 const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 const label = (s: Season) => `${s.startDay}. ${MONTHS[s.startMonth - 1]}`;
 

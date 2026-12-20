@@ -57,12 +57,12 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
     const { id } = req.params as { id: string };
     const meId = req.user!.id;
     return tx(db, async (c) => {
-      await lockPerson(c, meId); // serialises this person's concurrent claims, so the overlap check is safe
+      await lockPerson(c, meId); // Serialises this person's concurrent claims, so the overlap check is safe.
       const s = (await c.query("SELECT x.status AS xs, gs.status AS gs FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id WHERE s.id = $1", [id])).rows[0];
       if (!s) throw new HttpError(404, "not_found");
       if (s.xs === "cancelled" || s.gs === "cancelled") throw new HttpError(409, "training_cancelled");
       if (await coachesAtThatTime(c, meId, id)) throw new HttpError(409, "already_coaching");
-      // this UPDATE decides the race between claimers
+      // This UPDATE decides the race between concurrent claimers.
       const n = (await c.query("UPDATE coach_slot SET person_id = $2, origin = 'claimed', until_time = NULL WHERE id = $1 AND person_id IS NULL", [id, meId])).rowCount;
       if (!n) throw new HttpError(409, "slot_taken");
       return slotById(c, id);
@@ -82,8 +82,8 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
       if (!head && s.person_id !== u.id) throw new HttpError(403, "forbidden");
       if (!head && s.late) throw new HttpError(409, "too_late");
       await c.query("UPDATE coach_slot SET person_id = NULL, origin = NULL, until_time = NULL WHERE id = $1", [id]);
-      if (s.origin === "regular") await markEdited(c, s.group_session_id); // else a rebuild puts the regular coach back
-      // a coach's own release is not logged; a head coach emptying someone else's slot is
+      if (s.origin === "regular") await markEdited(c, s.group_session_id); // Marked as edited, so a rebuild does not put the regular coach back.
+      // A coach's own release is not logged, but a head coach emptying someone else's slot is.
       if (s.person_id && s.person_id !== u.id) await audit(c, u, "plan", "slot.unassign", `${await personName(c, s.person_id)} aus ${await groupSessionLabel(c, s.group_session_id)} ausgetragen`, { slotId: id });
       return slotById(c, id);
     });

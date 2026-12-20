@@ -14,7 +14,7 @@ export const revokeKey = async (pool: pg.Pool, name: string) => !!(await pool.qu
 
 const USAGE = "feedback-key create <name> | list | revoke <name>";
 if (import.meta.url === `file://${process.argv[1]}`) {
-  // the owner connection (DATABASE_URL): the API role may not create or delete keys
+  // The owner connection (DATABASE_URL): the API role may not create or delete keys.
   const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
   try {
     const [cmd, name = ""] = process.argv.slice(2);

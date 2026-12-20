@@ -7,7 +7,7 @@ export type PushTransport = (m: PushMessage) => Promise<"ok" | "unregistered" | 
 
 const b64 = (x: string) => Buffer.from(x).toString("base64url");
 
-/** FCM HTTP v1 with a service-account JWT signed by Node crypto (no Firebase SDK). The access token is cached until shortly before it expires. */
+/** Firebase Cloud Messaging (FCM) HTTP v1, with a service-account JSON Web Token (JWT) signed by Node crypto (no Firebase SDK). The access token is cached until shortly before it expires. */
 export function fcmTransport(file: string, fetchFn: typeof fetch = fetch): PushTransport {
   const sa = JSON.parse(readFileSync(file, "utf8")) as { client_email: string; private_key: string; project_id: string; token_uri?: string };
   const tokenUri = sa.token_uri ?? "https://oauth2.googleapis.com/token";

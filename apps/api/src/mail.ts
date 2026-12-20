@@ -8,11 +8,11 @@ import { getSettings } from "./settings.js";
 export type Transport = { sendMail(m: { from: string; to: string; replyTo?: string; subject: string; text: string; html: string }): Promise<unknown> };
 export type Mail = { kind: string; to: string; replyTo?: string | null; subject: string; text: string; html: string };
 
-// The transport is installed once at startup (server.ts) or by a test; none installed = mail is off.
+// The transport is installed once at startup (server.ts) or by a test; with none installed, mail is off.
 let transport: Transport | null = null;
 export const setTransport = (t: Transport | null) => void (transport = t);
 
-/** Port 1025 without a user (Mailpit) is plain; with a user it must be STARTTLS (or TLS on 465). */
+/** Port 1025 without a user (Mailpit, the local test mail server) is plain; with a user it must use STARTTLS (an upgrade of a plain connection to TLS) or TLS on port 465. */
 export const smtpTransport = (c: Config): Transport =>
   nodemailer.createTransport({ host: c.smtpHost, port: c.smtpPort, secure: c.smtpPort === 465, ignoreTLS: !c.smtpUser, requireTLS: !!c.smtpUser, auth: c.smtpUser ? { user: c.smtpUser, pass: c.smtpPassword } : undefined });
 
@@ -50,14 +50,14 @@ export async function queueMail(db: Q, m: Mail): Promise<boolean> {
 }
 
 const RETRY_MINUTES = [1, 5, 30];
-// a link is a URL with a long token as a path segment; the stored body keeps the words, never a usable link
+// A link is a URL with a long token as a path segment; the stored body keeps the words, never a usable link.
 const LINK = /https?:\/\/[^\s"'<>]*(?<!\/)\/[\w-]{20,}[^\s"'<>]*/g;
 export const redact = (s: string) => s.replace(LINK, "[Link entfernt]");
 
 /** Sends every pending mail that is due, club by club; one mail failing does not stop the others. */
 export async function processOutbox(db: Db, cfg: Pick<Config, "mailFrom">) {
   if (!transport) return;
-  // a suspended club's mails wait
+  // Mails of a suspended club wait.
   for (const c of (await db.query("SELECT id FROM club WHERE status = 'active'")).rows) await processClub(db, cfg, c.id);
 }
 
@@ -84,7 +84,7 @@ async function processClub(db: Db, cfg: Pick<Config, "mailFrom">, clubId: string
   }
 }
 
-/** shortcut: one API instance, so one worker and no row locking; add FOR UPDATE SKIP LOCKED when there are several. */
+/** shortcut: one API instance, so one worker and no row locking; upgrade with FOR UPDATE SKIP LOCKED (a row lock that skips rows another worker holds) when there are several instances. */
 export function startMailWorker(db: Db, cfg: Pick<Config, "mailFrom">, log: (e: unknown) => void = console.error) {
   let busy = false;
   const tick = async () => {

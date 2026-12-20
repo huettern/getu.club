@@ -13,7 +13,7 @@ const time = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" };
 const uuid = { type: "string", format: "uuid" };
 const rotation = { type: "array", items: { type: "string", enum: ["Ba", "Re", "Bo", "SSB", "SR", "Sp"] } };
 const str = { type: "string", minLength: 1 };
-const groupColor = { type: ["string", "null"], pattern: "^(violet|olive|stone|wood|#[0-9a-f]{6})$" }; // the same pattern as the CHECK of migration 041
+const groupColor = { type: ["string", "null"], pattern: "^(violet|olive|stone|wood|#[0-9a-f]{6})$" }; // The same pattern as the CHECK constraint of migration 041.
 const color = { type: "string", enum: ["petrol", "slate", "plum"] };
 const resources = { type: "object", additionalProperties: false, properties: Object.fromEntries(["Ba", "Re", "Bo", "SSB", "SR", "Sp"].map((c) => [c, { type: "integer", minimum: 0 }])) };
 const resourcesV2 = { type: "object", additionalProperties: false, properties: Object.fromEntries(RESOURCES.map((r) => [r.code, { type: "integer", minimum: 0 }])) };
@@ -63,7 +63,7 @@ const timeById = async (q: Q, id: string) => {
   return t;
 };
 
-const full = (r: object) => ({ Ba: 0, Re: 0, Bo: 0, SSB: 0, SR: 0, Sp: 0, ...r }); // a missing discipline counts as 0
+const full = (r: object) => ({ Ba: 0, Re: 0, Bo: 0, SSB: 0, SR: 0, Sp: 0, ...r }); // A missing discipline counts as 0.
 const HALL_SQL = "SELECT id, name, resources, archived FROM facility";
 const storedKeys = (o: object) => Object.fromEntries(Object.entries(o).map(([k, v]) => [fromV1(k), v]));
 const hallV1 = (h: { resources: Record<string, number> }) => ({ ...h, resources: mapKeys(h.resources, toV1) });
@@ -92,7 +92,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
 
   api.post(HALLS, { ...head, schema: body({ name: str, resources: v2 ? resourcesV2 : resources }, ["name"]) }, async (req, reply) => {
     const b = req.body as { name: string; resources?: object };
-    // a duplicate name is a unique violation, which surfaces as 400 validation
+    // A duplicate name breaks a unique constraint, which surfaces as 400 validation.
     const id = await tx(db, async (c) => {
       const id = (await c.query("INSERT INTO facility (name, resources) VALUES ($1, $2) RETURNING id", [b.name, v2 ? b.resources ?? Object.fromEntries(RESOURCES.map((r) => [r.code, r.default])) : storedKeys(full(b.resources ?? { Ba: 1, Re: 1, Bo: 1, SSB: 0, SR: 1, Sp: 1 }))])).rows[0].id;
       // The audit action names stay v1: stored history and v1 are frozen.
@@ -107,7 +107,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     const { id } = req.params as { id: string };
     const b = req.body as { resources?: object };
     await tx(db, async (c) => {
-      // the older Android app does not send SSB: keep the stored count instead of zeroing it
+      // Older clients, such as the Android app in apps/android, do not send SSB (Schulstufenbarren): keep the stored count instead of zeroing it.
       const old = b.resources && !v2 ? (await c.query("SELECT resources FROM facility WHERE id = $1", [id])).rows[0]?.resources : null;
       await patchRow(c, "facility", id, b.resources && !v2 ? { ...b, resources: storedKeys({ ...full({}), SSB: old?.SSB ?? 0, ...b.resources }) } : b, { name: "name", resources: "resources", archived: "archived" });
       await audit(c, req.user!, "plan", "hall.update", `Halle «${await nameOf(c, "facility", id)}» geändert: ${fields(b)}`, { hallId: id });
@@ -164,7 +164,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
 
   api.delete("/training-times/:id", head, async (req, reply) => {
     const { id } = req.params as { id: string };
-    // sessions keep existing (training_time_id is set to NULL by the foreign key); regular coaches of the time go with it
+    // Sessions stay (the foreign key sets their training_time_id to NULL); the regular coaches of the time go with it.
     await tx(db, async (c) => {
       const name = await timeTraining(c, id);
       if (!(await c.query("DELETE FROM training_time WHERE id = $1", [id])).rowCount) throw new HttpError(404, "not_found");
@@ -179,7 +179,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
   api.post("/trainings/:id/groups", { ...head, schema: body(groupProps, ["name", "level", "coachesNeeded"]) }, async (req, reply) => {
     const { id } = req.params as { id: string };
     const b = req.body as { name: string; level: string; coachesNeeded: number; rotation?: string[]; perSession?: number; pos?: number; color?: string | null };
-    // a perSession above the rotation length violates a CHECK, which surfaces as 400 validation
+    // A perSession count above the rotation length breaks a CHECK constraint, which surfaces as 400 validation.
     const gid = await tx(db, async (c) => {
       await exists(c, "training", id);
       const gid = (await c.query(
@@ -199,10 +199,10 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     const { id } = req.params as { id: string };
     const { rotation, perSession, ...b } = req.body as { trainingId?: string; rotation?: string[]; perSession?: number };
     await tx(db, async (c) => {
-      // regular coaches point at times of the old training
+      // Regular coaches point at times of the old training.
       if (b.trainingId) await c.query("DELETE FROM regular_coach r USING training_group g WHERE g.id = $1 AND r.group_id = g.id AND g.training_id <> $2", [id, b.trainingId]);
       await patchRow(c, "training_group", id, b, groupCols);
-      // Rotation and perSession live in the GeTu packet's table; a CHECK violation (perSession above the rotation) surfaces as 400 validation.
+      // Rotation and perSession live in the GeTu packet's table; a CHECK constraint violation (perSession above the rotation) surfaces as 400 validation.
       if (rotation || perSession !== undefined) {
         await c.query(
           // The proposed row carries the stored values for the fields not sent, because its CHECK runs before the conflict is resolved.

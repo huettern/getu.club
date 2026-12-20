@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 /** True inside the plugin that serves `/api/v2`; a route file calls it to pick the v2 path or schema. */
 export const isV2Api = (api: FastifyInstance) => api.prefix.startsWith("/api/v2");
 
-// The routes shared with v1 keep the names v1 gave them inside (`hall`, `disciplines`, ...). Version 2 renames them at this edge (ADR 0014 decision 12).
+// The routes shared with v1 keep the internal names v1 gave them (`hall`, `disciplines`, ...). Version 2 renames them at this edge (decision 12 of ADR 0014, an architecture decision record).
 const OUT: Record<string, string> = { hall: "facility", hallId: "facilityId", disciplines: "resources", discipline: "resource", gymnastCount: "participantCount", gymnasts: "participants" };
 /** Request body keys per route, v2 name to internal name. */
 const IN: Record<string, Record<string, string>> = {
@@ -23,7 +23,7 @@ const invert = (m: Record<string, string>) => Object.fromEntries(Object.entries(
 
 /**
  * The answer in v2 spelling: renamed keys, and the calendar kind `facility_closed`. Audit `detail` is stored history and stays as written.
- * shortcut: renames these keys at any depth, so a future v2 property with one of these names would be renamed too; give such a property another name, or map per route.
+ * shortcut: these keys are renamed at any depth, so a future v2 property with one of these names would be renamed too, map per route when that happens.
  */
 export const toV2 = (v: unknown): unknown => {
   if (Array.isArray(v)) return v.map(toV2);

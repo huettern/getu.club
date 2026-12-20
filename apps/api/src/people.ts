@@ -5,16 +5,16 @@ import { linkMail, mailReady, queueMail } from "./mail.js";
 import { newToken, sha256 } from "./password.js";
 import { getSettings } from "./settings.js";
 
-// The people logic shared by the club's own admin (auth.ts) and the platform admin (platform.ts). Every function runs in the club's scope (`c` is a transaction in a club) and audits with `by`:
-// a user, or a plain name for the platform ("Plattform-Admin Lea": the club's log then shows who it was without a person row).
+// The people logic shared by the club admin (auth.ts) and the platform admin (platform.ts). Every function runs in the club's scope (`c` is a transaction in that club) and audits with `by`:
+// `by` is a user, or a plain name for the platform ("Plattform-Admin <name>"), so the club's log shows who acted without a person row.
 type By = { id: string; name: string } | string;
 
-export const CLUB = "nullif(current_setting('app.club_id', true), '')::uuid"; // the request's club, for rows that need it without a column default
+export const CLUB = "nullif(current_setting('app.club_id', true), '')::uuid"; // The request's club, for rows that need it without a column default.
 export const when = (d: Date | string) => new Date(d).toLocaleString("de-CH", { timeZone: "Europe/Zurich", dateStyle: "short", timeStyle: "short" });
-/** Takes the club's display-name lock (the migration's key) before any person row is locked: a writer holding it must never wait for a row that this one holds. */
+/** Takes the club's display-name lock (the key the migration uses) before any person row is locked: a writer holding it must never wait for a row that this one holds. */
 export const lockNames = (c: Q) => c.query(`SELECT pg_advisory_xact_lock(hashtext('person_names:' || ${CLUB}))`);
 export const fullName = (first: string, last: string) => `${first} ${last}`.trim();
-/** A v2 name part: trimmed, and not empty once trimmed (the schema's minLength counts the spaces). */
+/** A name part of API v2: trimmed, and not empty once trimmed (the schema's minLength counts the spaces). */
 export const namePart = (v: string) => { const t = v.trim(); if (!t) throw new HttpError(400, "validation"); return t; };
 export const LEADER_ROLES = ["coach", "head_coach", "club_admin"];
 export const roleText = (r: string[]) => (r.includes("club_admin") ? "Admin" : r.includes("head_coach") ? "Hauptleiter" : r.includes("coach") ? "Leiter" : "ohne Login-Rolle");
@@ -33,13 +33,13 @@ export async function updatePerson(c: Q, id: string, b: { name?: string; firstNa
   await lockNames(c);
   const cur = (await c.query("SELECT p.name, p.first_name, p.last_name, p.roles, p.js_number, p.coach_function, p.account_id, a.email, COALESCE(a.email_verified_at IS NOT NULL, false) AS verified, COALESCE(a.login_locked, false) AS login_locked FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE p.id = $1 FOR UPDATE OF p", [id])).rows[0];
   if (!cur) throw new HttpError(404, "not_found");
-  // a v1 rename that sends back what the screen showed (display, first or full name) must not overwrite the last name
+  // A v1 rename sends back what the screen showed (display, first or full name); it must not overwrite the last name.
   const sent = b.name?.trim().toLowerCase();
   if (sent !== undefined && [cur.name, cur.first_name, fullName(cur.first_name, cur.last_name)].some((x: string) => x.toLowerCase() === sent)) b = { ...b, name: undefined };
   const v2Name = b.firstName !== undefined || b.lastName !== undefined;
   const oldFull = fullName(cur.first_name, cur.last_name);
   const newFull = fullName(b.firstName ?? cur.first_name, b.lastName ?? cur.last_name);
-  if (b.roles?.includes("js_coach") && !b.roles.some((r) => LEADER_ROLES.includes(r))) throw new HttpError(400, "validation"); // J+S-Coach is held next to a coach role
+  if (b.roles?.includes("js_coach") && !b.roles.some((r) => LEADER_ROLES.includes(r))) throw new HttpError(400, "validation"); // The J+S coach role (Jugend+Sport) is held next to a coach role.
   const locking = b.loginLocked === true && !!cur.account_id && !cur.login_locked;
   if (locking && id === self) throw new HttpError(409, "cannot_lock_self");
   if (locking || (b.roles && !b.roles.includes("club_admin") && cur.roles.includes("club_admin"))) await keepAnAdmin(c, id);
@@ -58,7 +58,7 @@ export async function updatePerson(c: Q, id: string, b: { name?: string; firstNa
   } catch (e) {
     throw taken(e);
   }
-  if (newEmail) await c.query("DELETE FROM invite WHERE person_id = $1 AND used_at IS NULL", [id]); // made for the old address
+  if (newEmail) await c.query("DELETE FROM invite WHERE person_id = $1 AND used_at IS NULL", [id]); // The invite was made for the old address.
   if (acc && (locking || (newEmail && cur.verified))) await c.query("DELETE FROM login_session WHERE account_id = $1", [acc]);
   const what = [
     b.name !== undefined && b.name !== cur.name && `Name «${cur.name}» zu «${b.name}»`,
@@ -100,7 +100,7 @@ export async function removePerson(c: Q, id: string, by: By, mode: "delete" | "u
   }
   if (cur.account_id) {
     await c.query("DELETE FROM login_session WHERE account_id = $1 AND club_id = " + CLUB, [cur.account_id]);
-    // an account nobody belongs to any more goes too, so its address is free again; the account scope lets the check see its persons in other clubs
+    // An account nobody belongs to any more goes too, so its address is free again. The account scope lets the check see its persons in other clubs.
     await c.query("SELECT set_config('app.account_id', $1, true)", [cur.account_id]);
     await c.query("DELETE FROM account WHERE id = $1 AND NOT platform_admin AND NOT EXISTS (SELECT 1 FROM person WHERE account_id = $1)", [cur.account_id]);
   }
@@ -111,19 +111,19 @@ export async function removePerson(c: Q, id: string, by: By, mode: "delete" | "u
 /** A one-time link for a person with an address: invite, or reset when the account has a password. `intro` is the invite mail's opening (the reset mail has its own). */
 export async function invitePerson(c: Q, publicUrl: string, id: string, o: { by: By; send?: boolean; intro: string }) {
   const t = newToken();
-  // lock the person so concurrent invites cannot both survive
+  // Locks the person, so concurrent invites cannot both survive.
   const p = (await c.query("SELECT p.name, p.first_name, p.account_id, a.email, COALESCE(a.password_hash IS NOT NULL, false) AS pw FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE p.id = $1 FOR UPDATE OF p", [id])).rows[0];
   if (!p) throw new HttpError(404, "not_found");
   if (!p.email) throw new HttpError(400, "validation");
   const purpose = p.pw ? "reset" : "invite";
-  // a person with a password: this is the reset, the old password stops working at once
+  // A person with a password gets a reset: the old password stops working at once.
   if (p.pw) {
     await c.query("UPDATE account SET password_hash = NULL WHERE id = $1", [p.account_id]);
     await c.query("DELETE FROM login_session WHERE account_id = $1", [p.account_id]);
   }
   await c.query("DELETE FROM invite WHERE person_id = $1 AND used_at IS NULL AND purpose = $2", [id, purpose]);
   const { rows } = await c.query(`INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at) VALUES ($1, $2, $3, ${CLUB}, $4, $5, now() + make_interval(days => $6)) RETURNING expires_at`, [sha256(t), id, p.account_id, purpose, p.email, (await getSettings(c)).inviteDays]);
-  // never the link or token itself
+  // The audit entry never holds the link or the token.
   await audit(c, o.by, "people", p.pw ? "person.reset" : "invite.create", p.pw ? `Passwort von «${p.name}» zurückgesetzt, neuer Einmal-Link erzeugt` : `Einmal-Link für «${p.name}» erzeugt`, { personId: id });
   const link = `${publicUrl}/einladung/${t}`;
   const until = `Der Link funktioniert einmal und ist gültig bis ${when(rows[0].expires_at)}.`;

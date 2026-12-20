@@ -5,24 +5,24 @@ import { packets, type PacketId } from "./packets.js";
 // Pure schedule generation: rules + existing rows + range in, a diff out. No database, no clock (today is a parameter).
 
 export type HallRef = { id: string; name: string };
-export type Resources = Record<string, Record<string, number>>; // hall id -> discipline code -> apparatus count; a missing code counts as 0
+export type Resources = Record<string, Record<string, number>>; // Hall id, then discipline code, then apparatus count; a missing code counts as 0.
 
 export type Rules = {
-  trainings: { id: string; name: string; color: string; pos: number; archived: boolean; packet?: PacketId }[]; // packet defaults to "getu", the only one v1 writes
+  trainings: { id: string; name: string; color: string; pos: number; archived: boolean; packet?: PacketId }[]; // The packet defaults to "getu", the only one v1 writes.
   times: { id: string; trainingId: string; weekday: number; start: string; end: string; hall: HallRef }[];
   groups: { id: string; trainingId: string; name: string; coachesNeeded: number; rotation: string[]; perSession: number; pos: number; archived: boolean }[];
   regular: { groupId: string; timeId: string; personId: string }[];
   calendar: { from: string; to: string; label: string; noTraining: boolean; trainingId: string | null; hallId: string | null }[];
   absencesA: { personId: string; date: string }[];
   resources: Resources;
-  people: Record<string, string>; // id -> name, for the preview
+  people: Record<string, string>; // Person id to name, for the preview.
 };
 export type ExistingSlot = { personId: string | null; origin: string | null };
 export type ExistingGroupSession = { id: string; groupId: string; disciplines: string[]; status: string; edited: boolean; slots: (ExistingSlot & { id: string })[] };
 export type ExistingSession = { id: string; trainingId: string; timeId: string | null; date: string; start: string; end: string; hall: HallRef; status: string; edited: boolean; groups: ExistingGroupSession[] };
 export type Existing = {
-  sessions: ExistingSession[]; // dates inside the range
-  lastDisciplines: Record<string, string[]>; // per group: disciplines of its latest group session before the range with any
+  sessions: ExistingSession[]; // Sessions with dates inside the range.
+  lastDisciplines: Record<string, string[]>; // Per group: the disciplines of its latest group session before the range, if any.
 };
 export type Mode = "fill" | "rebuild";
 
@@ -46,9 +46,9 @@ export type Diff = { items: Item[]; skipped: Skipped[]; summary: Summary; clashe
 export type ClashInput = { packet?: PacketId; date: string; hall: HallRef; start: string; end: string; training: string; group: string; disciplines: string[]; planned: boolean };
 export type Clash = { date: string; hall: HallRef; discipline: string; from: string; to: string; capacity: number; groups: { training: string; group: string }[] };
 
-/** Clashes among planned group sessions. Each packet checks only its own trainings' group sessions (ADR 0013 decision 3). */
+/** Clashes among planned group sessions. Each packet checks only its own trainings' group sessions (decision 3 of ADR 0013, an architecture decision record). */
 export function findClashes(items: ClashInput[], resources: Resources): Clash[] {
-  const who = new Map<string, { training: string; group: string }>(); // one object per training and group, so a packet lists each once
+  const who = new Map<string, { training: string; group: string }>(); // One object per training and group, so a packet lists each once.
   const intern = (i: ClashInput) => {
     const key = `${i.training}\0${i.group}`;
     if (!who.has(key)) who.set(key, { training: i.training, group: i.group });
@@ -78,8 +78,8 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
   const items: Item[] = [];
   const skipped: Skipped[] = [];
   const ops: Op[] = [];
-  const finals: ClashInput[] = []; // the plan as it will be after applying
-  const seen = new Set<string>(); // existing session ids the rules still produce
+  const finals: ClashInput[] = []; // The plan as it will be after applying.
+  const seen = new Set<string>(); // Existing session ids that the rules still produce.
   const holds = (g: ExistingGroupSession) => g.slots.some((s) => s.origin === "claimed" || s.origin === "assigned");
 
   const expectedSlots = (g: Rules["groups"][number], timeId: string, date: string, keep: (string | null)[]) => {
@@ -91,10 +91,10 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
   for (let date = from; date <= to; date = addDays(date, 1)) {
     const onDay = rules.times.filter((t) => t.weekday === isoWeekday(date) && !training.get(t.trainingId)!.archived);
     const off = rules.calendar.filter((c) => c.noTraining && c.from <= date && date <= c.to);
-    // an entry covers a time when it has no scope, or its training or hall is the time's
+    // An entry covers a time when it has no scope, or when its training or hall is the time's.
     const covers = (c: Rules["calendar"][number], t: Rules["times"][number]) => (c.trainingId ? c.trainingId === t.trainingId : c.hallId ? c.hallId === t.hall.id : true);
     for (const c of off) {
-      if (c.hallId) for (const name of new Set(onDay.filter((t) => covers(c, t)).map((t) => training.get(t.trainingId)!.name))) skipped.push({ date, training: name, label: c.label }); // a hall entry names each training it stops
+      if (c.hallId) for (const name of new Set(onDay.filter((t) => covers(c, t)).map((t) => training.get(t.trainingId)!.name))) skipped.push({ date, training: name, label: c.label }); // A hall entry names each training it stops.
       else if (onDay.some((t) => covers(c, t))) skipped.push({ date, training: c.trainingId ? training.get(c.trainingId)?.name ?? null : null, label: c.label });
     }
     const expected = onDay
@@ -107,7 +107,7 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
       const ex = existing.sessions.find((s) => s.trainingId === t.trainingId && s.date === date && (s.timeId === t.id || s.start === t.start));
       if (ex) seen.add(ex.id);
 
-      // rebuild brings a generated, un-edited session in line with its time
+      // A rebuild brings a generated, unedited session in line with its time.
       const sessionFix = !!ex && mode === "rebuild" && !ex.edited && !!ex.timeId && (ex.start !== t.start || ex.end !== t.end || ex.hall.id !== t.hall.id);
       const eff = ex && !sessionFix ? { hall: ex.hall, start: ex.start, end: ex.end, planned: ex.status === "planned" } : { hall: t.hall, start: t.start, end: t.end, planned: ex ? ex.status === "planned" : true };
       const rows: Item["groups"] = [];
@@ -122,7 +122,7 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
         let action: Item["groups"][number]["action"];
         let before: Before | null = null;
         if (eg && (mode === "fill" || eg.edited || ex!.edited)) {
-          // untouched: existing row; it still feeds the rotation
+          // Untouched: an existing row that still feeds the rotation.
           disciplines = eg.disciplines;
           slots = eg.slots.map((s) => s.personId);
           action = mode === "rebuild" && (eg.edited || ex!.edited || holds(eg)) ? "kept" : "unchanged";
@@ -145,7 +145,7 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
           }
         }
         const planned = eff.planned && (eg?.status ?? "planned") === "planned";
-        if (disciplines.length && planned) last.set(g.id, disciplines); // cancelled rows do not advance the rotation
+        if (disciplines.length && planned) last.set(g.id, disciplines); // Cancelled rows do not advance the rotation.
         rows.push({ group: g.name, action, before, disciplines, coaches: slots.map(person) });
         finals.push({ packet: tr.packet, date, ...eff, planned, training: tr.name, group: g.name, disciplines });
       }
@@ -191,7 +191,7 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
     for (const g of x.groups) finals.push({ packet: training.get(x.trainingId)?.packet, date: x.date, hall: x.hall, start: x.start, end: x.end, planned: x.status === "planned" && g.status === "planned", training: training.get(x.trainingId)?.name ?? "", group: rules.groups.find((r) => r.id === g.groupId)?.name ?? "", disciplines: g.disciplines });
   const clashes = [...new Set(finals.map((f) => f.date))].sort().flatMap((d) => findClashes(finals.filter((f) => f.date === d), rules.resources));
 
-  items.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)); // stable: ties keep training order
+  items.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)); // Stable sort: ties keep the training order.
   skipped.sort((a, b) => a.date.localeCompare(b.date));
   const n = (a: Item["groups"][number]["action"]) => items.filter((i) => i.action !== "conflict").flatMap((i) => i.groups).filter((g) => g.action === a).length;
   const conflicts = items.filter((i) => i.action === "conflict").reduce((sum, i) => sum + i.groups.length, 0);

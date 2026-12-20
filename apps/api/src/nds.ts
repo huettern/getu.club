@@ -6,13 +6,13 @@ import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { jsTaken } from "./people.js";
 
-// NDS / AWK export of the recorded attendance (docs/nds/reference.md) and the reader for the NDS «Teilnehmende» file.
-// Only `Training` is exported: there is no data model for Trainingstag, Wettkampf or Lagertag yet.
+// Exports recorded attendance as NDS (Nationale Datenbank Sport) and AWK (Anwesenheitskontrolle) files, following docs/nds/reference.md, and reads the NDS «Teilnehmende» file.
+// Only `Training` is exported: there is no data model yet for Trainingstag (training day), Wettkampf (competition) or Lagertag (camp day).
 
 const uuid = { type: "string", format: "uuid" };
 const date = { type: "string", format: "date" };
 const JS = /^\d{4,10}$/;
-/** BASPO durations in minutes; a session's length is rounded to the nearest, a tie goes down. */
+/** Durations in minutes of the BASPO (Federal Office of Sport) specification (`docs/nds/reference.md`); a session's length is rounded to the nearest value, and a tie goes down. */
 const BASPO = [45, 60, 75, 90, 120, 150, 180, 210, 240, 270, 300];
 export const HEADER = "PERSONENNUMMER;FUNKTION;DATUM;AKTIVITÄTSTYP;ZEIT;DAUER;ORT";
 const MAX_DAYS = 366;
@@ -23,7 +23,7 @@ export const cleanText = (s: string) => s.replace(/[;"\r\n]/g, " ").trim();
 const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
 
 type Line = { jsNumber: string; role: "Leiter/in" | "Teilnehmer/in"; date: string; start: string; minutes: number; hall: string };
-/** UTF-8 with BOM, CRLF after every line including the last, no quoting. */
+/** UTF-8 with a byte order mark (BOM), CRLF (carriage return and line feed) after every line including the last, no quoting. */
 export const formatAwk = (lines: Line[]) =>
   "﻿" + [HEADER, ...lines.map((l) => [l.jsNumber, l.role, dmy(l.date), "Training", l.start, baspoMinutes(l.minutes), cleanText(l.hall)].join(";"))].join("\r\n") + "\r\n";
 
@@ -44,7 +44,7 @@ export async function buildAwk(q: Q, from: string, to: string, group?: string, o
   const present = (await q.query(`SELECT to_char(a.date, 'YYYY-MM-DD') AS date, a.group_id AS gid, p.id, p.name, p.js_number AS js FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2`, [from, to])).rows;
   const leaders = (await q.query(`SELECT to_char(l.date, 'YYYY-MM-DD') AS date, l.group_id AS gid, p.id, p.name, p.js_number AS js FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date BETWEEN $1 AND $2`, [from, to])).rows;
 
-  // one activity per date, start time and hall, whatever the number of groups in it
+  // One activity per date, start time and hall, whatever the number of groups in it.
   const byKey = new Map<string, { date: string; start: string; minutes: number; hall: string; groups: Set<string> }>();
   for (const a of acts) {
     const k = `${a.date}|${a.start}|${a.hall}`;
@@ -54,11 +54,11 @@ export async function buildAwk(q: Q, from: string, to: string, group?: string, o
   const byName = (a: P, b: P) => a.name.localeCompare(b.name, "de") || a.id.localeCompare(b.id);
   const used = new Map<string, P>();
   const out: { a: { date: string; start: string; minutes: number; hall: string }; role: Line["role"]; p: P }[] = [];
-  const acts2 = [...byKey.keys()].sort().map((k) => byKey.get(k)!).map((a) => ({ a, guests: new Map<string, P>(present.filter((r) => r.date === a.date && a.groups.has(r.gid)).map((r) => [r.id, r])) })).filter((x) => x.guests.size); // nobody was there: no activity
+  const acts2 = [...byKey.keys()].sort().map((k) => byKey.get(k)!).map((a) => ({ a, guests: new Map<string, P>(present.filter((r) => r.date === a.date && a.groups.has(r.gid)).map((r) => [r.id, r])) })).filter((x) => x.guests.size); // An activity with nobody there is dropped.
   for (const { a, guests } of acts2) {
     if (group && !a.groups.has(group)) continue;
     const lead = new Map<string, P>(leaders.filter((r) => r.date === a.date && a.groups.has(r.gid)).map((r) => [r.id, r]));
-    for (const id of lead.keys()) guests.delete(id); // a coach is one line, as Leiter/in
+    for (const id of lead.keys()) guests.delete(id); // A coach gets one line, as Leiter:in (leader).
     for (const [role, m] of [["Leiter/in", lead], ["Teilnehmer/in", guests]] as const)
       for (const p of [...m.values()].map((r) => ({ id: r.id, name: r.name, js: r.js }) as P).sort(byName)) { out.push({ a, role, p }); used.set(p.id, p); }
   }
@@ -73,7 +73,7 @@ export async function buildAwk(q: Q, from: string, to: string, group?: string, o
 
 export const SHEET_HEADER = "Datum;Wochentag;Beginn;Ende;Training;Gruppe;Halle;Rolle;Nachname;Vorname;Status";
 const WEEKDAY = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"];
-// a leading = + - @ would run as a formula in Excel and Sheets
+// A leading =, +, - or @ would run as a formula in Excel and Sheets.
 export const field = (s: string) => { const v = /^[=+\-@]/.test(s) ? `'${s}` : s; return /[;"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v; };
 /** UTF-8 with BOM, CRLF after every line including the last; a field is quoted only when it needs it. */
 export const formatSheet = (rows: string[][]) => "﻿" + [SHEET_HEADER.split(";"), ...rows].map((r) => r.map(field).join(";")).join("\r\n") + "\r\n";
@@ -92,7 +92,7 @@ export async function buildSheet(q: Q, from: string, to: string, group?: string,
     [from, to, only ?? null],
   )).rows as SheetGroup[];
   const present = (await q.query("SELECT to_char(a.date, 'YYYY-MM-DD') AS date, a.group_id AS gid, p.id, p.first_name AS first, p.last_name AS last FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2", [from, to])).rows as { date: string; gid: string; id: string; first: string; last: string }[];
-  // shortcut: absent = an active gymnast of the group as it is now (no history of moves or archiving), upgrade when the roster needs a history
+  // shortcut: the roster is the active gymnasts of each group as they are now, with no history of moves or archiving, upgrade when the roster needs a history.
   const members = (await q.query("SELECT p.id, p.first_name AS first, p.last_name AS last, x.group_id AS gid FROM person p JOIN participation x ON x.person_id = p.id WHERE 'participant' = ANY(p.roles) AND NOT p.participant_archived")).rows as { id: string; first: string; last: string; gid: string }[];
   const leaders = (await q.query("SELECT to_char(l.date, 'YYYY-MM-DD') AS date, l.group_id AS gid, p.id, p.first_name AS first, p.last_name AS last FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date BETWEEN $1 AND $2", [from, to])).rows as { date: string; gid: string; id: string; first: string; last: string }[];
 
@@ -111,13 +111,13 @@ export async function buildSheet(q: Q, from: string, to: string, group?: string,
     const attended = new Set(present.filter((r) => r.date === d).map((r) => r.id));
     for (const g of day) {
       if (g.empty || g.cancelled) { add(g, d, 2, "", none, "kein Training"); continue; }
-      if (g.skipped) { add(g, d, 2, "", none, "nicht erfasst"); continue; } // the saved Leitung rows below stay
+      if (g.skipped) { add(g, d, 2, "", none, "nicht erfasst"); continue; } // The saved Leitung rows below still appear.
       const here = new Map(present.filter((r) => r.date === d && r.gid === g.gid).map((r) => [r.id, r]));
       const absent = members.filter((m) => m.gid === g.gid && !attended.has(m.id));
-      for (const [id, n] of here) if (!dayLeaders.some((l) => l.id === id)) add(g, d, 1, "Turner:in", n, "anwesend", id); // a leader is one row, as Leiter:in
+      for (const [id, n] of here) if (!dayLeaders.some((l) => l.id === id)) add(g, d, 1, "Turner:in", n, "anwesend", id); // A leader gets one row, as Leiter:in (leader), not as Turner:in.
       for (const m of absent) if (!dayLeaders.some((l) => l.id === m.id)) add(g, d, 1, "Turner:in", m, "abwesend", m.id);
     }
-    // a leader is a row in each recorded group they lead (none for a cancelled or empty group)
+    // A leader has a row in each recorded group they lead (none for a cancelled or empty group).
     for (const g of real) for (const l of dayLeaders.filter((x) => x.gid === g.gid)) add(g, d, 0, "Leiter:in", l, "anwesend", l.id);
   }
   const cmp = (a: string, b: string) => a.localeCompare(b, "de");
@@ -131,7 +131,7 @@ export async function buildSheet(q: Q, from: string, to: string, group?: string,
 
 const norm = (s: string) => s.replace(/ß/g, "ss").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 
-/** Quote-aware CSV: `"` quotes with `""` inside, line breaks inside quotes kept. */
+/** Reads CSV with quotes: `"` quotes a field, `""` is a quote inside it, and line breaks inside quotes are kept. */
 function parseCsv(text: string, sep: string) {
   const rows: string[][] = [];
   let row: string[] = [], f = "", q = false;
@@ -147,11 +147,11 @@ function parseCsv(text: string, sep: string) {
   return rows;
 }
 
-/** Only PERSONENNUMMER, NAME and VORNAME are read; everything else in the file is dropped here. 400 when a column is missing. */
+/** Only PERSONENNUMMER (person number), NAME (surname) and VORNAME (first name) are read; everything else in the file is dropped here. 400 when a column is missing. */
 export function parseTeilnehmende(buf: Buffer) {
   let text: string;
-  try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } // also strips a BOM
-  catch { text = new TextDecoder("windows-1252").decode(buf); } // Excel re-saves
+  try { text = new TextDecoder("utf-8", { fatal: true }).decode(buf); } // Also strips a byte order mark (BOM).
+  catch { text = new TextDecoder("windows-1252").decode(buf); } // Excel re-saves the file as Windows-1252.
   const tables = [";", "\t", ","].map((s) => parseCsv(text, s));
   const rows = tables.reduce((best, t) => ((t[0]?.length ?? 0) > (best[0]?.length ?? 0) ? t : best));
   const head = (rows[0] ?? []).map((h) => h.trim().toUpperCase());
@@ -194,7 +194,7 @@ export function ndsRoutes(api: FastifyInstance, db: Db) {
     return formatAwk((await buildAwk(db, r.from, r.to, r.group)).lines);
   });
 
-  // the file travels as base64 in JSON so the server alone decides about its encoding
+  // The file travels as base64 in JSON, so the server alone decides its encoding.
   api.post("/people/js-numbers/import", { ...head, schema: { body: { type: "object", additionalProperties: false, required: ["file", "dryRun"], properties: { file: { type: "string", minLength: 1 }, dryRun: { type: "boolean" } } } } }, async (req) => {
     const b = req.body as { file: string; dryRun: boolean };
     const people = parseTeilnehmende(Buffer.from(b.file, "base64"));
@@ -213,7 +213,7 @@ export function ndsRoutes(api: FastifyInstance, db: Db) {
       });
       const set = entries.filter((e) => e.result === "set");
       if (!b.dryRun && set.length) {
-        // the unique index decides a race with another save: the whole import then fails
+        // The unique index decides a race with another save: the whole import then fails.
         try { for (const e of set) await c.query("UPDATE person SET js_number = $2 WHERE id = $1 AND js_number IS NULL", [e.personId, e.jsNumber]); }
         catch (e) { throw jsTaken(e); }
         await audit(c, req.user!, "people", "person.js_import", `J+S-Nummern aus der NDS eingelesen: ${set.length} gesetzt`, { count: set.length });

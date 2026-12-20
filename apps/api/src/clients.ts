@@ -2,8 +2,8 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import type { Db } from "./db.js";
 import { HttpError } from "./errors.js";
 
-// `X-Client: <web|android|ios>/<dotted version>` (ADR 0014 decision 3).
-const CLIENT = /^(web|android|ios)\/(\d{1,5}(?:\.\d{1,5}){0,3})/; // a build suffix after the numbers is dropped, so the table stays small
+// `X-Client: <web|android|ios>/<dotted version>` (decision 3 of ADR 0014, an architecture decision record).
+const CLIENT = /^(web|android|ios)\/(\d{1,5}(?:\.\d{1,5}){0,3})/; // A build suffix after the numbers is dropped, so the table stays small.
 const MIN_KEY = { android: "minAndroidVersion", ios: "minIosVersion" } as const;
 
 /** The leading platform and numeric version of the header, or null when there is none; the request is served either way. */
@@ -19,8 +19,8 @@ export const below = (a: string, b: string) => {
   return false;
 };
 
-/** One hook for the header: 426 on /api/v2 for an android or ios build below its minimum, and a count per day, prefix, route and client after the answer left. */
-export function clientHook(app: FastifyInstance, pool: Db) { // the plain pool: the count table has no club
+/** One hook for the header: answers 426 on /api/v2 for an Android or iOS build below its minimum, and counts requests per day, prefix, route and client after the answer has left. */
+export function clientHook(app: FastifyInstance, pool: Db) { // Uses the plain pool: the count table has no club.
   const prefixOf = (url: string) => (url.startsWith("/api/v2/") ? "/api/v2" : url.startsWith("/api/v1/") ? "/api/v1" : null);
   const health = (url: string) => url.split("?")[0].endsWith("/healthz");
 
@@ -33,14 +33,14 @@ export function clientHook(app: FastifyInstance, pool: Db) { // the plain pool: 
 
   app.addHook("onResponse", async (req) => {
     const prefix = prefixOf(req.url);
-    const pattern = req.routeOptions.url; // undefined for a path no route matched
+    const pattern = req.routeOptions.url; // Undefined for a path that no route matched.
     if (!prefix || !pattern || health(req.url)) return;
     const route = `${req.method} ${pattern.slice(prefix.length).replace(/:(\w+)/g, "{$1}")}`;
-    // fire and forget: a failed count is logged and never fails or delays the request
+    // Fire and forget: a failed count is logged and never fails or delays the request.
     pool.query(
       `INSERT INTO request_count_day (day, prefix, route, client, count) VALUES ((now() AT TIME ZONE 'Europe/Zurich')::date, $1, $2, $3, 1)
        ON CONFLICT (day, prefix, route, client) DO UPDATE SET count = request_count_day.count + 1`,
-      [prefix, route, (req.user && clientOf(req)?.client) || "unknown"], // without a session the header is not trusted
+      [prefix, route, (req.user && clientOf(req)?.client) || "unknown"], // Without a session the header is not trusted.
     ).catch((e) => req.log.error(e));
   });
 }

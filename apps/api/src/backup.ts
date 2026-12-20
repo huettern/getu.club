@@ -13,7 +13,7 @@ const NAME = /^getu-(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)Z-(auto|before_generat
 /** Existing backups, newest first. The listing is the only source of names: a requested name is matched against it, never joined into a path. */
 export async function listBackups(db: Db, cfg: Config) {
   const files = (await readdir(cfg.backupDir).catch(() => [] as string[])).flatMap((f) => { const m = NAME.exec(f); return m ? [{ f, m }] : []; });
-  // the id in the name is the account of the platform admin who started it; a backup from before platform admins existed carries a person id, which names nobody here
+  // The id in the name is the account of the platform admin who started the backup. A backup from before platform admins existed carries a person id, which names nobody here.
   const ids = [...new Set(files.flatMap(({ m }) => (m[8] ? [m[8]] : [])))];
   const names = new Map(await Promise.all(ids.map(async (id) => [id, await accountName(db, id)] as const)));
   const rows = await Promise.all(files.map(async ({ f, m }) => ({
@@ -30,7 +30,7 @@ export const openBackup = (cfg: Config, name: string) => createReadStream(`${cfg
 
 const record = (db: Q, v: object) => db.query("INSERT INTO platform_setting (key, value) VALUES ('lastBackup', $1) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [JSON.stringify(v)]);
 
-/** pg_dump -Fc into the backup directory. Written under a temp name and renamed, so a half file never shows up in the listing. Throws when the dump fails. */
+/** Runs pg_dump in custom format (-Fc) into the backup directory. Writes under a temporary name and renames at the end, so a half-written file never shows up in the listing. Throws when the dump fails. */
 export async function runBackup(db: Db, cfg: Config, trigger: Trigger, personId?: string) {
   const stamp = new Date().toISOString().replace(/[-:]/g, "").slice(0, 15) + "Z";
   const name = `getu-${stamp}-${trigger}${personId ? `-${personId}` : ""}.dump`;
@@ -59,10 +59,10 @@ export async function runBackup(db: Db, cfg: Config, trigger: Trigger, personId?
   }
 }
 
-const zurich = (d: Date) => d.toLocaleString("sv-SE", { timeZone: "Europe/Zurich" }); // "2026-11-12 03:00:00"
+const zurich = (d: Date) => d.toLocaleString("sv-SE", { timeZone: "Europe/Zurich" }); // Local Europe/Zurich time, as "2026-11-12 03:00:00".
 
-/** Once a minute: the daily backup at `backupTime` (or later the same day, if the api was down then), and retention.
- * shortcut: a single api instance is assumed; two instances would both back up, and a restart after backupTime backs up again only if none ran today. Upgrade to a DB lock if the api is ever scaled out. */
+/** Once a minute: the daily backup at `backupTime` (or later the same day, if the API was down then), and retention.
+ * shortcut: one API instance is assumed (two would both back up), and a restart after backupTime backs up again only if none ran today; upgrade to a database lock when the API is scaled out. */
 export function startBackupTimer(db: Db, cfg: Config) {
   const tick = async () => {
     try {
@@ -72,7 +72,7 @@ export function startBackupTimer(db: Db, cfg: Config) {
       const [day, time] = zurich(now).split(" ");
       if (s.backupEnabled && time.slice(0, 5) >= s.backupTime && !list.some((b) => b.trigger === "auto" && zurich(new Date(b.at)).startsWith(day))) {
         const ok = await runBackup(db, cfg, "auto").then(() => true, () => false);
-        // one dump holds every club, so every club's log shows it
+        // One dump holds every club, so every club's log records it.
         for (const c of (await db.query("SELECT id FROM club")).rows) await withClub(db, c.id, (q) => audit(q, "System", "system", "backup.auto", `Automatische Sicherung: ${ok ? "erfolgreich" : "fehlgeschlagen"}`, { ok }));
       }
       for (const b of list) if (Date.parse(b.at) < now.getTime() - s.backupKeepDays * 86400_000) await unlink(`${cfg.backupDir}/${b.name}`);

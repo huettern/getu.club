@@ -9,7 +9,7 @@ import { buildAwk, buildSheet, formatAwk, formatSheet } from "./nds.js";
 import { jsTaken } from "./people.js";
 import { rolesToV1 } from "./codes.js";
 
-// J+S courses: a course bundles groups for a period; its people, numbers and NDS export are the club's attendance restricted to those groups.
+// A J+S (Jugend+Sport) course bundles groups for a period; its people, numbers and NDS export are the club's attendance restricted to those groups.
 
 const uuid = { type: "string", format: "uuid" };
 const date = { type: "string", format: "date" };
@@ -43,7 +43,7 @@ export async function courseMembers(q: Q, c: Pick<Course, "groupIds">, from: str
   for (const r of rows) {
     const m = by.get(r.id) ?? { personId: r.id, name: r.name, inCourseAs: rolesToV1(["participant"])[0], groups: [], jsNumber: r.js, lead: false };
     by.set(r.id, m);
-    if (r.lead && !m.lead) { m.lead = true; m.inCourseAs = r.fn; m.groups = []; } // a leader is listed with the groups they lead
+    if (r.lead && !m.lead) { m.lead = true; m.inCourseAs = r.fn; m.groups = []; } // A leader is listed with the groups they lead.
     if (r.lead === m.lead && !m.groups.some((x) => x.id === r.gid)) m.groups.push({ id: r.gid, name: r.gname });
   }
   const cmp = (a: string, b: string) => a.localeCompare(b, "de");
@@ -130,7 +130,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
   };
   const clean = (s: string | null | undefined) => s?.trim() || null;
 
-  api.get("/js/courses", { ...js, schema: { querystring: { type: "object", properties: { archived: { type: "string", enum: ["true", "false"] } } } } }, async (req) => { // no type coercion: a query value is a string
+  api.get("/js/courses", { ...js, schema: { querystring: { type: "object", properties: { archived: { type: "string", enum: ["true", "false"] } } } } }, async (req) => { // Query values stay strings: no type coercion.
     const archived = (req.query as { archived?: string }).archived === "true";
     const rows = (await db.query(`${SELECT} WHERE c.archived = $1 ORDER BY c.date_from DESC, c.name`, [archived])).rows as Course[];
     return Promise.all(rows.map((c) => out(db, c)));
@@ -189,7 +189,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
     return body;
   });
 
-  // everybody in an active course without a J+S number, for the hint «J+S-Nr. fehlt» in Personen
+  // Everybody in an active course without a J+S number, for the hint «J+S-Nr. fehlt» in Personen.
   api.get("/js/missing-numbers", js, async () => {
     const courses = (await db.query(`${SELECT} WHERE NOT c.archived`)).rows as Course[];
     const ids = new Set<string>();
@@ -197,7 +197,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
     return { personIds: [...ids] };
   });
 
-  // a J+S-Coach without an admin role sets numbers inline in the course table
+  // A J+S coach without an admin role sets numbers inline in the course table.
   api.put("/js/people/:id/number", { ...js, schema: { body: { type: "object", additionalProperties: false, required: ["jsNumber"], properties: { jsNumber: { type: ["string", "null"], pattern: "^\\d{4,10}$" } } } } }, async (req) => {
     const id = (req.params as { id: string }).id;
     const jsNumber = (req.body as { jsNumber: string | null }).jsNumber;

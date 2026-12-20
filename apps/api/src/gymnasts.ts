@@ -14,8 +14,8 @@ const SQL = `SELECT p.id, p.name, p.first_name AS "firstName", p.last_name AS "l
 const G = ` WHERE 'participant' = ANY(p.roles)`;
 const wire = <T extends { roles: string[]; groupId: string | null }>(r: T) => {
   const w = { ...r, roles: rolesToV1(r.roles) };
-  if (!isV2()) { const { firstName: _f, lastName: _l, ...v1 } = w as typeof w & { firstName?: string; lastName?: string }; return v1 as typeof w; } // the parts are v2 only
-  const { groupId, ...rest } = w; // v2 lists the groups; a participant has at most one while v1 is served
+  if (!isV2()) { const { firstName: _f, lastName: _l, ...v1 } = w as typeof w & { firstName?: string; lastName?: string }; return v1 as typeof w; } // The name parts exist only in v2.
+  const { groupId, ...rest } = w; // v2 lists the groups; while v1 is served, a participant has at most one.
   return { ...rest, groupIds: groupId ? [groupId] : [] };
 };
 const sort = (rows: { name: string }[]) => rows.sort((a, b) => a.name.localeCompare(b.name, "de"));
@@ -23,7 +23,7 @@ const sort = (rows: { name: string }[]) => rows.sort((a, b) => a.name.localeComp
 export function gymnastRoutes(api: FastifyInstance, db: Db) {
   const v2 = isV2Api(api);
   const base = v2 ? "/participants" : "/gymnasts";
-  const one = { type: "array", maxItems: 1, items: uuid }; // API rule: one group per participant while v1 is served (ADR 0014 decision 3)
+  const one = { type: "array", maxItems: 1, items: uuid }; // The API allows one group per participant while v1 is served (decision 3 of ADR 0014, an architecture decision record).
   /** The body with `groupId`, whichever version sent it; an absent `groupIds` stays absent. */
   const single = <T extends object>(b: T) => {
     const { groupIds, ...rest } = b as T & { groupIds?: string[] };
@@ -45,12 +45,12 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
   api.get(base, { ...coach, schema: { querystring: { type: "object", properties: { groupId: uuid, archived: { type: "string", enum: ["true", "false"] } } } } }, async (req) => {
     const q = req.query as { groupId?: string; archived?: string };
     const rows = sort((await db.query(`${SQL}${G} AND ($1::uuid IS NULL OR x.group_id = $1) AND ($2 OR NOT p.participant_archived)`, [q.groupId ?? null, q.archived === "true"])).rows.map(wire));
-    return isJs(req.user!) ? rows : rows.map((r) => ({ ...r, jsNumber: null })); // the number is for J+S-Coaches
+    return isJs(req.user!) ? rows : rows.map((r) => ({ ...r, jsNumber: null })); // The J+S number (Jugend+Sport) is for J+S coaches only.
   });
 
   api.post(base, { ...head, schema: { body: { type: "object", additionalProperties: false, ...(v2 ? { required: ["groupIds"], properties: { firstName: part, lastName: part, personId: uuid, groupIds: { ...one, minItems: 1 } } } : { required: ["groupId"], properties: { name, personId: uuid, groupId: uuid } }) } } }, async (req, reply) => {
     const b = single(req.body as { name?: string; firstName?: string; lastName?: string; personId?: string }) as { name?: string; firstName?: string; lastName?: string; personId?: string; groupId: string };
-    // v2 sends both parts, v1 a name that the row trigger splits
+    // v2 sends both name parts; v1 sends one name, which a database trigger splits.
     if ((b.name === undefined && b.firstName === undefined) === (b.personId === undefined) || (b.firstName === undefined) !== (b.lastName === undefined)) throw new HttpError(400, "validation");
     const first = b.firstName === undefined ? undefined : namePart(b.firstName);
     const last = b.lastName === undefined ? undefined : namePart(b.lastName);
@@ -64,10 +64,10 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
         if (p.roles.includes("participant")) throw new HttpError(400, "validation");
         who = p.name;
         await c.query("UPDATE person SET roles = array_append(roles, 'participant'), participant_archived = false WHERE id = $1", [id]);
-        await c.query("DELETE FROM participation WHERE person_id = $1", [id]); // a left-over row of a person who lost the role
+        await c.query("DELETE FROM participation WHERE person_id = $1", [id]); // Removes a left-over row of a person who lost the participant role.
         await c.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [id, b.groupId]);
       } else {
-        // Ti when the group's training is a Turnerinnen training (the section column of the group is gone)
+        // The section is "Ti" (Turnerinnen) for a Turnerinnen training, else "Tu" (Turner).
         id = (await c.query("INSERT INTO person (name, first_name, last_name, roles, section) SELECT $1, $3, $4, '{participant}', CASE WHEN t.name LIKE 'Turnerinnen%' THEN 'Ti' ELSE 'Tu' END FROM training_group g JOIN training t ON t.id = g.training_id WHERE g.id = $2 RETURNING id", [first ?? b.name, b.groupId, first ?? "", last ?? ""])).rows[0].id;
         await c.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [id, b.groupId]);
       }
@@ -88,14 +88,14 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
       await lockNames(c);
       const cur = (await c.query("SELECT name, first_name, last_name, roles, (SELECT group_id FROM participation WHERE person_id = person.id) AS \"groupId\", participant_archived AS archived, js_number AS \"jsNumber\" FROM person WHERE id = $1 AND 'participant' = ANY(roles) FOR UPDATE OF person", [id])).rows[0];
       if (!cur) throw new HttpError(404, "not_found");
-      // a v1 rename that sends back what the screen showed (display, first or full name) must not overwrite the last name
+      // A v1 rename sends back what the screen showed (display, first or full name); it must not overwrite the last name.
       const sent = b.name?.trim().toLowerCase();
       if (sent !== undefined && [cur.name, cur.first_name, fullName(cur.first_name, cur.last_name)].some((x: string) => x.toLowerCase() === sent)) b.name = undefined;
       const oldFull = fullName(cur.first_name, cur.last_name), newFull = fullName(b.firstName ?? cur.first_name, b.lastName ?? cur.last_name);
       const moved = b.groupId !== undefined && b.groupId !== cur.groupId;
       let to = "";
       if (moved && b.groupId) to = await activeGroup(c, b.groupId);
-      if (moved && !b.groupId && cur.roles.length < 2) throw new HttpError(400, "validation"); // a pure gymnast keeps a group
+      if (moved && !b.groupId && cur.roles.length < 2) throw new HttpError(400, "validation"); // A gymnast with no other role keeps a group.
       if (moved && !b.groupId) {
         await c.query("UPDATE person SET roles = array_remove(roles, 'participant'), participant_archived = false WHERE id = $1", [id]);
         await c.query("DELETE FROM participation WHERE person_id = $1", [id]);

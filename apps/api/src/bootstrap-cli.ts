@@ -13,7 +13,7 @@ export async function bootstrap(pool: Db, admin: string, email: string): Promise
     const ids = await loadSheet(c, null);
     const id = ids.get(admin);
     if (!id) throw new Error(`Unknown name "${admin}". Known: ${[...ids.keys()].join(", ")}`);
-    // verified up front: the admin proves the address by opening the printed link
+    // Verified up front: the admin proves the address by opening the printed link.
     const account = (await c.query("INSERT INTO account (email, email_verified_at, platform_admin) VALUES ($1, now(), true) RETURNING id", [email.toLowerCase()])).rows[0].id;
     await c.query("UPDATE person SET roles = ARRAY['coach','head_coach','club_admin'], account_id = $2 WHERE id = $1", [id, account]);
     const t = newToken();
@@ -29,7 +29,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const name = process.argv[i + 1];
     const email = process.argv[process.argv.indexOf("--email") + 1];
     if (i < 0 || !name || process.argv.indexOf("--email") < 0 || !email) throw new Error('Usage: bootstrap-cli --admin "<name>" --email <address>');
-    // the marker check refuses a database that belongs to another environment
+    // The marker check refuses a database that belongs to another environment.
     await prepareDatabase(pool, process.env.APP_ENV ?? "");
     const t = await bootstrap(pool, name, email);
     console.log(`${process.env.PUBLIC_URL ?? "http://localhost:8080"}/einladung/${t}`);

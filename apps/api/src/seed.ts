@@ -7,7 +7,7 @@ import { applyElements, type ElementsFile } from "./elements.js";
 import { hashPassword } from "./password.js";
 import { isoWeekday } from "./plan.js";
 
-// src/ and dist/ both sit in apps/api, so the repo root is three levels up
+// Both src/ and dist/ sit in apps/api, so the repo root is three levels up.
 const seedFile = (name: string) => new URL(`../../../seed/${name}`, import.meta.url);
 
 type SeedFile = {
@@ -18,28 +18,28 @@ type SeedFile = {
   regularCoaches: { group: string; weekday: number; coaches: string[] }[];
   calendar: { from: string; to: string; label: string; kind: string; noTraining: boolean }[];
 };
-// the hand-editable rule set
+// The rule set that people edit by hand.
 type RulesFile = {
   trainings: { key: string; name: string; color: string; times: { weekday: number; startTime: string; endTime: string; hall: string }[]; groups: { key: string; name: string; level: string; coachesNeeded: number; rotation: string[]; perSession: number }[] }[];
 };
 
-/** Seeds an empty database: the rules from seed/trainings.json, then the sheet's occurrences as sessions (the generator is not used). Returns false when people already exist. */
+/** Seeds an empty database: the rules from seed/trainings.json, then the dates of the planning spreadsheet as sessions (the plan generator is not used). Returns false when people already exist. */
 export async function seed(pool: Db): Promise<boolean> {
   const m = (await pool.query("SELECT env FROM app_environment")).rows[0]?.env;
   if (!m) throw new Error("Seed refused: no environment marker in the database.");
   if (m === "prod") throw new Error("Seed refused: this is the production database.");
-  // shortcut: one hash (one salt) for all dev logins, dev only; seed is refused on prod above
+  // shortcut: all dev logins share one hash and salt, which is safe only because seeding is refused in production, upgrade if seeding ever runs there.
   const devHash = await hashPassword(process.env.SEED_PASSWORD || "getu-dev");
   return tx(pool, async (c) => {
-    await useClub(c); // the one club of a fresh database (created by the migration)
+    await useClub(c); // The one club of a fresh database, created by the migration.
     if ((await c.query("SELECT 1 FROM person LIMIT 1")).rowCount) return false;
     await loadSheet(c, devHash);
-    // a login with a username only, to walk the move to e-mail login
+    // A person with a username only, to test the move to e-mail login.
     const acc = (await c.query("INSERT INTO account (username, password_hash) VALUES ('umsteiger', $1) RETURNING id", [devHash])).rows[0].id;
     await c.query("INSERT INTO person (name, account_id, roles, section) VALUES ('Test Umsteiger', $1, '{coach}', 'Tu')", [acc]);
     await c.query("INSERT INTO platform_setting (key, value) VALUES ('usernameLoginUntil', to_jsonb(($1::date + 42)::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [zurichToday()]);
     const first = await loadGymnasts(c);
-    // the STV catalogue is not in the repository; without it there are no elements, so no lists or hints either
+    // The STV catalogue (Schweizerischer Turnverband, the Swiss gymnastics federation) is not in the repository; without it there are no elements, so no lists or hints either.
     const catalogue = seedFile("stv-elements/elements.json");
     if (existsSync(catalogue)) {
       const raw = readFileSync(catalogue);
@@ -50,17 +50,17 @@ export async function seed(pool: Db): Promise<boolean> {
   });
 }
 
-/** Loads rules, people and sessions into the (scoped) club of an empty database. With a hash every non-gymnast gets an account with username = key, the verified e-mail key@getu.test and that password; the sheet's admin is platform admin and club admin. With null nobody gets a login (bootstrap). Returns person name -> id. */
+/** Loads rules, people and sessions into the (scoped) club of an empty database. With a hash every non-gymnast gets an account with username = key, the verified e-mail key@getu.test and that password; the spreadsheet's admin is platform admin and club admin. With null nobody gets a login (the bootstrap command). Returns person name -> id. */
 export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promise<Map<string, string>> {
   const d: SeedFile = JSON.parse(readFileSync(seedFile("leiterplanung.json"), "utf8"));
   const r: RulesFile = JSON.parse(readFileSync(seedFile("trainings.json"), "utf8"));
   const personId = new Map(d.people.map((p) => [p.key, randomUUID()]));
   const j = (v: unknown) => JSON.stringify(v);
-  const up = (code: string) => code.toUpperCase(); // the sheet and the rules spell codes as v1 does; the database stores them upper case
+  const up = (code: string) => code.toUpperCase(); // The spreadsheet and the rules spell codes as v1 does; the database stores them in upper case.
   const insert = (sql: string, rows: unknown[]) => c.query(sql, [j(rows)]);
 
   const logins = d.people.filter((p) => devHash && !p.roles.includes("gymnast"));
-  // the account reuses the person's id
+  // The account reuses the person's id.
   await c.query(
     "INSERT INTO account (id, username, email, email_verified_at, password_hash, platform_admin) SELECT id, username, email, now(), $2, platform_admin FROM jsonb_to_recordset($1) AS x(id uuid, username text, email text, platform_admin boolean)",
     [j(logins.map((p) => ({ id: personId.get(p.key), username: p.key, email: `${p.key}@getu.test`, platform_admin: p.roles.includes("admin") }))), devHash],
@@ -70,17 +70,16 @@ export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promi
     d.people.map((p) => ({ id: personId.get(p.key), name: p.name, section: p.section, roles: p.roles.map((r) => (r === "admin" ? "club_admin" : r === "gymnast" ? "participant" : r)), account_id: logins.includes(p) ? personId.get(p.key) : null })),
   );
 
-  // rules
   const trainingId = new Map(r.trainings.map((t) => [t.key, randomUUID()]));
   const groupId = new Map(r.trainings.flatMap((t) => t.groups.map((g) => [g.key, randomUUID()] as const)));
   const groupTraining = new Map(r.trainings.flatMap((t) => t.groups.map((g) => [g.key, t.key] as const)));
   const groupNeed = new Map(r.trainings.flatMap((t) => t.groups.map((g) => [g.key, g.coachesNeeded] as const)));
-  // one time per training and weekday; the sheet's Monday/Friday rows map onto them
+  // One time per training and weekday; the spreadsheet's Monday and Friday rows map onto them.
   const times = r.trainings.flatMap((t) => t.times.map((x) => ({ ...x, id: randomUUID(), training: t.key })));
   const timeOf = (training: string, weekday: number) => times.find((x) => x.training === training && x.weekday === weekday);
 
   await insert("INSERT INTO training (id, name, color, pos) SELECT id, name, color, pos FROM jsonb_to_recordset($1) AS x(id uuid, name text, color text, pos int)", r.trainings.map((t, i) => ({ id: trainingId.get(t.key), name: t.name, color: t.color, pos: i })));
-  // one hall per distinct name, one of every discipline (the column default)
+  // One hall per distinct name, with one of every discipline (the column default).
   const hallId = new Map([...new Set(times.map((x) => x.hall))].map((name) => [name, randomUUID()]));
   await insert("INSERT INTO facility (id, name) SELECT id, name FROM jsonb_to_recordset($1) AS x(id uuid, name text)", [...hallId].map(([name, id]) => ({ id, name })));
   await insert(
@@ -104,9 +103,9 @@ export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promi
   );
   await insert("INSERT INTO calendar_entry (from_date, to_date, label, kind, no_training) SELECT from_date, to_date, label, kind, no_training FROM jsonb_to_recordset($1) AS x(from_date date, to_date date, label text, kind text, no_training boolean)", d.calendar.map((e) => ({ from_date: e.from, to_date: e.to, label: e.label, kind: e.kind, no_training: e.noTraining })));
 
-  // occurrences: one session per training and date, one group session per sheet row
+  // One session per training and date, and one group session per spreadsheet row.
   const sessions = new Map<string, { id: string; training_id: string; training_time_id: string; date: string; start_time: string; end_time: string; facility_id: string }>();
-  // the sheet plans coaches during holidays; a noTraining entry means no session there
+  // The spreadsheet plans coaches during holidays; a noTraining entry means no session on that date.
   const held = d.trainings.filter((o) => !d.calendar.some((e) => e.noTraining && e.from <= o.date && o.date <= e.to));
   const groupSessions = held.map((o) => {
     const training = groupTraining.get(o.group)!;
@@ -136,7 +135,7 @@ export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promi
   return new Map(d.people.map((p) => [p.name, personId.get(p.key)!]));
 }
 
-/** Dev and test only (loadSheet alone is what bootstrap uses): invented gymnasts per group name. Urs and Timo (coaches) and the sheet's group-less gymnasts (Max, Nils, Moritz) are linked instead of duplicated; any other equal name (a coach called Laura) becomes a new person. */
+/** Dev and test only (loadSheet alone is what bootstrap uses): invented gymnasts per group name. The coaches and the spreadsheet's group-less gymnasts are linked instead of duplicated; any other equal name becomes a new person. */
 async function loadGymnasts(c: pg.PoolClient) {
   let first: { id: string; name: string; groupId: string; group: string } | undefined;
   const d: Record<string, string[]> = JSON.parse(readFileSync(seedFile("gymnasts.json"), "utf8"));
@@ -153,7 +152,7 @@ async function loadGymnasts(c: pg.PoolClient) {
   return first!;
 }
 
-/** Dev and test only: one valid K5 Boden routine for the first gymnast, one mixed list for the first group, two hints on element 123 (texts from the Element wireframe). */
+/** Dev and test only: one valid K5 routine on floor (Boden) for the first gymnast, one mixed list for the first group, two hints on element 123 (texts from `design/03-wireframes/Element.dc.html`). */
 async function loadElementLists(c: pg.PoolClient, first: { id: string; name: string; groupId: string; group: string }) {
   const who = async (name: string) => (await c.query("SELECT id FROM person WHERE name = $1 AND 'coach' = ANY(roles)", [name])).rows[0].id;
   const by = await who("Karin");

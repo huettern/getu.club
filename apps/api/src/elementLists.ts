@@ -5,7 +5,7 @@ import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { fromV1, rowToV1, toV1 } from "./codes.js";
 
-// Hints on elements, search abbreviations, Uebungen and Listen. Positions of list items start at 1.
+// Hints on elements, search abbreviations, Übungen (routines) and Listen (lists). Positions of list items start at 1.
 
 const uuid = { type: "string", format: "uuid" };
 const APPARATUS = ["Bo", "Re", "Ba", "SSB", "SR", "Sp"];
@@ -127,7 +127,7 @@ export function elementListRoutes(api: FastifyInstance, db: Db) {
     { ...admin, schema: { body: { type: "array", maxItems: 200, items: { type: "object", additionalProperties: false, required: ["abbr", "expansion"], properties: { abbr: { type: "string", minLength: 1, maxLength: 10, pattern: "^[a-z0-9]+$" }, expansion: { type: "string", minLength: 1, maxLength: 60 } } } } } },
     async (req) => {
       const b = req.body as { abbr: string; expansion: string }[];
-      // `sw` + digit is the difficulty filter, a number is the STV number: neither can be an abbreviation
+      // `sw` plus a digit is the difficulty filter, and a number is the STV catalogue number: neither can be an abbreviation.
       if (b.some((x) => /^(sw[0-9]|[0-9]+)$/.test(x.abbr)) || new Set(b.map((x) => x.abbr)).size !== b.length) throw bad();
       return tx(db, async (c) => {
         await c.query("DELETE FROM packet_getu_element_abbreviation");
@@ -159,7 +159,7 @@ export function elementListRoutes(api: FastifyInstance, db: Db) {
     const id = (req.params as any).id;
     const b = req.body as Input & { updatedAt: string };
     return tx(db, async (c) => {
-      // JS dates carry milliseconds, the column microseconds
+      // JavaScript dates carry milliseconds, the database column microseconds.
       const cur = (await c.query("SELECT date_trunc('milliseconds', updated_at) = $2::timestamptz AS fresh FROM packet_getu_element_list WHERE id = $1 FOR UPDATE", [id, b.updatedAt])).rows[0];
       if (!cur) throw notFound();
       if (!cur.fresh) throw new HttpError(409, "list_stale");

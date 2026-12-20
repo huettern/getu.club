@@ -20,7 +20,7 @@ export function getuGroupRoutes(api: FastifyInstance, db: Db) {
     const b = req.body as { rotation: string[]; perSession: number };
     await tx(db, async (c) => {
       if (!(await c.query("SELECT 1 FROM training_group g JOIN training t ON t.id = g.training_id WHERE g.id = $1 AND t.packet = 'getu'", [id])).rowCount) throw new HttpError(404, "not_found");
-      // a perSession above the rotation length violates a CHECK, which surfaces as 400 validation
+      // A perSession count above the rotation length (the group's ring of disciplines) breaks a CHECK constraint, which surfaces as 400 validation.
       await c.query(
         `INSERT INTO packet_getu_group (club_id, group_id, rotation, per_session) SELECT g.club_id, g.id, $2, $3 FROM training_group g WHERE g.id = $1
          ON CONFLICT (club_id, group_id) DO UPDATE SET rotation = EXCLUDED.rotation, per_session = EXCLUDED.per_session`,

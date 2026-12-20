@@ -43,7 +43,7 @@ export const accountClubs = async (db: Db, id: string) => (await membershipsOf(d
  * An account without a password gets an invite (`url`; mailed when `send` is not false and mail is on), one with a password a notice mail. Audits with `by`.
  */
 export async function addMember(c: PoolClient, o: { email: string; name?: string; firstName?: string; lastName?: string; roles: readonly string[]; known: Known | null; club: string; publicUrl: string; send?: boolean; by: string; intro: string }) {
-  // the parts (v2), or a name that the row trigger splits (v1, the CLI)
+  // Name parts (v2), or one name that a database trigger splits (v1 and the CLI).
   const shown = o.firstName ? fullName(o.firstName, o.lastName ?? "") : o.name!;
   const accountId = o.known?.id ?? (await c.query("INSERT INTO account (email) VALUES ($1) RETURNING id", [o.email])).rows[0].id;
   let personId: string;
@@ -71,7 +71,7 @@ export async function createClub(db: Db, b: NewClub, publicUrl: string, by: stri
   checkFeatures(features);
   const email = b.adminEmail.toLowerCase();
   const known = await accountInfo(db, email);
-  // the parts (v2), a name that the row trigger splits (v1, the CLI), or the existing account's person
+  // Name parts (v2), one name that a database trigger splits (v1 and the CLI), or the existing account's person.
   let who: { firstName?: string; lastName?: string; name?: string };
   if (b.adminFirstName !== undefined || b.adminLastName !== undefined) {
     if (b.adminFirstName === undefined || b.adminLastName === undefined) throw new HttpError(400, "validation");

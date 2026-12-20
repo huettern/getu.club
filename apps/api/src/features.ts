@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import { HttpError } from "./errors.js";
 
-/** Switchable per club (`club.features`). `REQUIRES` is the one place the dependencies live; the migration's CHECK repeats it. */
+/** Switchable per club (`club.features`). `REQUIRES` is the one place the dependencies live; the migration's CHECK constraint repeats it. */
 export const FEATURES = ["trainingsplan", "attendance", "elements", "lists"] as const;
 export type Feature = (typeof FEATURES)[number];
 export const REQUIRES: Partial<Record<Feature, Feature>> = { attendance: "trainingsplan", lists: "elements" };
@@ -53,7 +53,7 @@ export const FEATURE_OF: Record<string, Feature | "core"> = Object.fromEntries([
   ].map((k) => [k, "core"] as const),
 ]);
 
-/** The routes of api/v2/openapi.yaml: the v1 table with the v2 renames (ADR 0014 decision 12) and the two plan-settings routes of the GeTu packet, which belong to the club's structure. */
+/** The routes of api/v2/openapi.yaml: the v1 table with the v2 renames (decision 12 of ADR 0014, an architecture decision record) and the two plan-settings routes of the GeTu packet, which belong to the club's structure. */
 export const FEATURE_OF_V2: Record<string, Feature | "core"> = {
   ...Object.fromEntries(
     Object.entries(FEATURE_OF).filter(([k]) => k !== "GET /disciplines")

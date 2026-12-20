@@ -22,9 +22,9 @@ const body = {
   properties: {
     kind: { type: "string", enum: KIND },
     text: { type: "string", minLength: 5, maxLength: 5000 },
-    // a relative app path only: the admin table links it, so no scheme, no //host, no backslash (/\evil), no control characters
+    // Only a relative app path: the admin table links it, so no scheme, no //host, no backslash (/\evil) and no control characters.
     page: { type: "object", additionalProperties: false, required: ["path", "title"], properties: { path: { type: "string", maxLength: 500, pattern: "^/(?!/)[^:\\\\\\u0000-\\u001f\\u007f]*$" }, title: { type: "string", maxLength: 200 } } },
-    // 1 MiB decoded is at most 1398104 base64 characters; the exact size is checked after decoding
+    // 1 MiB (mebibyte) decoded is at most 1398104 base64 characters; the exact size is checked after decoding.
     screenshot: { type: "object", additionalProperties: false, required: ["type", "data"], properties: { type: { type: "string", enum: Object.keys(MAGIC) }, data: { type: "string", maxLength: 1_398_104 } } },
     client: { type: "object", additionalProperties: false, required: ["version", "userAgent", "viewportWidth"], properties: { version: { type: "string", maxLength: 100 }, userAgent: { type: "string", maxLength: 500 }, viewportWidth: { type: "integer", minimum: 0, maximum: 20000 } } },
   },
@@ -34,7 +34,7 @@ type Body = { kind: string; text: string; page?: { path: string; title: string }
 
 export function feedbackRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   const admin = { preValidation: auth(db, "club_admin") };
-  // shortcut: in-memory (one api instance, reset on restart); use a shared store with more than one instance
+  // shortcut: in-memory (one API instance, reset on restart), upgrade to a shared store when there is more than one instance.
   const hits = new Map<string, number[]>();
 
   api.post("/feedback", { preValidation: auth(db), bodyLimit: 2 * MAX_SHOT, schema: { body } }, async (req, reply) => {

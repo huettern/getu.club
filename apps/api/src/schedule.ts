@@ -49,7 +49,7 @@ export async function loadSessions(q: Q, where: string, params: unknown[]) {
   return bases.map((s) => ({ ...s, groups: groups.filter((g) => g.sessionId === s.id).map(noSessionId) }));
 }
 
-/** Apparatus per hall and discipline, for the clash check. */
+/** Apparatus count per hall and discipline, for the clash check. */
 export const hallResources = async (q: Q): Promise<Resources> => Object.fromEntries((await q.query("SELECT id, resources FROM facility")).rows.map((h) => [h.id, h.resources]));
 
 const trainingPackets = async (q: Q) => new Map<string, PacketId>((await q.query("SELECT id, packet FROM training")).rows.map((r) => [r.id, r.packet]));
@@ -78,7 +78,7 @@ export async function groupSessionById(q: Q, id: string) {
 export async function patchRow(q: Q, table: string, id: string, body: object, col: Record<string, string>, extra = "") {
   const entries = Object.entries(body);
   const set = entries.map(([k], i) => `${col[k]} = $${i + 2}`).join(", ");
-  // a CHECK violation (end before start) surfaces as 400 validation in the error handler
+  // A CHECK constraint violation (end before start) surfaces as 400 validation in the error handler.
   const sql = entries.length ? `UPDATE ${table} SET ${set}${extra} WHERE id = $1` : `SELECT 1 FROM ${table} WHERE id = $1`;
   if (!(await q.query(sql, [id, ...entries.map(([, v]) => v)])).rowCount) throw new HttpError(404, "not_found");
 }

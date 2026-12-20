@@ -22,7 +22,7 @@ const h2: ApnsRequest = (origin, path, headers, body) => new Promise((resolve, r
   r.end(body);
 });
 
-/** APNs over HTTP/2 with a provider JWT (ES256, kept ~50 min) signed by Node crypto from the .p8 key; no dependency. Node's fetch is HTTP/1.1 only, which APNs refuses. */
+/** Apple Push Notification service (APNs) over HTTP/2, with a provider JSON Web Token (JWT) signed with ES256 from the .p8 key by Node crypto and cached for about 50 minutes; no dependency. Node's fetch is HTTP/1.1 only, which APNs refuses. */
 export function apnsTransport(cfg: ApnsConfig, send: ApnsRequest = h2): PushTransport {
   const key = readFileSync(cfg.keyFile, "utf8");
   const origin = cfg.sandbox ? "https://api.sandbox.push.apple.com" : "https://api.push.apple.com";

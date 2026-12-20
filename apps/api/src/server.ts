@@ -14,7 +14,7 @@ if (!["dev", "test", "prod"].includes(appEnv)) {
   process.exit(1);
 }
 const publicUrl = process.env.PUBLIC_URL ?? "http://localhost:8080";
-// the owner connection migrates, seeds and dumps; requests and workers connect as getu_app, which row-level security binds
+// the owner connection migrates, seeds and dumps; requests and workers connect as getu_app, which row-level security binds.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const appPool = new pg.Pool({ connectionString: process.env.DATABASE_APP_URL ?? process.env.DATABASE_URL });
 

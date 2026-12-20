@@ -26,9 +26,9 @@ const isLetter = (ch: string) => /\p{L}/u.test(ch);
 export type PasswordProblem = "too_short" | "common" | "personal";
 
 /**
- * ADR 0016 decision 2: null when the password is fine. `words` are the texts the password must not be made of (e-mail local part, names, club, username).
- * Compares NFKC lower-case text; the hash is made of the password as sent.
- * shortcut: the name check needs the plaintext names on the server; phase 4 moves the rule and the list into the clients.
+ * Null when the password is fine (decision 2 of ADR 0016, an architecture decision record). `words` are the texts the password must not be made of (e-mail local part, names, club, username).
+ * Compares lower-case text in the Unicode normal form NFKC; the hash is made of the password as sent.
+ * shortcut: the name check runs on the server and needs the plaintext names, upgrade when the rule and its list move into the clients.
  */
 export function passwordProblem(pw: string, { minLength, words }: { minLength: number; words: string[] }): PasswordProblem | null {
   const n = norm(pw);
@@ -38,7 +38,7 @@ export function passwordProblem(pw: string, { minLength, words }: { minLength: n
   while (a < b && !isLetter(cs[a])) a++;
   while (b > a && !isLetter(cs[b - 1])) b--;
   if (COMMON.has(n) || COMMON.has(cs.slice(a, b).join("")) || cs.every((c) => c === cs[0])) return "common";
-  // split and join, never a RegExp built from user text
+  // Splits and joins with plain strings: a regular expression built from user text could be abused.
   const tokens = [...new Set([...words, "getu"].flatMap((w) => norm(w).split(/[^\p{L}]+/u)).filter((t) => points(t) >= 3))].sort((x, y) => y.length - x.length);
   return points(tokens.reduce((s, t) => s.split(t).join(""), n)) < minLength ? "personal" : null;
 }

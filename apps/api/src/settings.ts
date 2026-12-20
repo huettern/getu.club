@@ -14,7 +14,7 @@ export const DEFAULTS = {
   webmasterEmail: "",
   resetMinutes: 60,
   passwordResetEnabled: true,
-  usernameLoginUntil: null as string | null, // the migration stores today + 42 days
+  usernameLoginUntil: null as string | null, // The migration sets this to today plus 42 days, the end of username login.
 };
 export type Settings = typeof DEFAULTS;
 
@@ -31,7 +31,7 @@ export const SETTING_PROPS = {
   backupTime: { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" },
   backupKeepDays: int(1, 365),
   clubName: text(100, 1),
-  privacyUrl: { type: "string", maxLength: 500, pattern: "^(https?://\\S+)?$" }, // http(s) only, so the link cannot be javascript:
+  privacyUrl: { type: "string", maxLength: 500, pattern: "^(https?://\\S+)?$" }, // Only http or https, so the link cannot be a javascript: URL.
   webmasterEmail: text(200),
   resetMinutes: int(5, 1440),
   passwordResetEnabled: { type: "boolean" },
@@ -63,13 +63,13 @@ export const storePlatform = async (c: Q, entries: [string, unknown][]) => {
   if (entries.length) await c.query("INSERT INTO platform_setting (key, value) SELECT key, value FROM jsonb_each($1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [JSON.stringify(Object.fromEntries(entries))]);
 };
 
-/** Defaults, then the platform keys, then the club's own (RLS shows only the current club's rows; `clubName` is the club's name). */
+/** Defaults, then the platform keys, then the club's own: row-level security (RLS) shows only the current club's rows, and `clubName` is the club's name. */
 export const getSettings = async (q: Q): Promise<Settings> => {
   const rows = (await q.query(
     `SELECT key, value FROM platform_setting
      UNION ALL SELECT key, value FROM setting WHERE key <> ALL($1)
      UNION ALL SELECT 'clubName', to_jsonb(name) FROM club WHERE id = nullif(current_setting('app.club_id', true), '')::uuid`,
-    [[...PLATFORM_KEYS, "clubName"]], // old club rows of keys that became platform keys stay in the table but are not read
+    [[...PLATFORM_KEYS, "clubName"]], // Old club rows of keys that became platform keys stay in the table but are not read.
   )).rows;
   return { ...DEFAULTS, ...Object.fromEntries(rows.filter((r) => r.key in DEFAULTS).map((r) => [r.key, r.value])) };
 };

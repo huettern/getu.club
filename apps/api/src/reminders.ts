@@ -7,7 +7,7 @@ import { isV2Api } from "./edge.js";
 import type { PushMessage, PushTransport } from "./fcm.js";
 
 let transport: PushTransport | null = null;
-/** Test seam, like `setTransport` in mail.ts. Without a transport the worker sends nothing. */
+/** Test seam, like `setTransport` in apps/api/src/mail.ts. Without a transport the worker sends nothing. */
 export const setPushTransport = (t: PushTransport | null) => { transport = t; };
 
 const DEFAULTS = { notify_attendance: false, notify_hour: 20, notify_every: 1, notify_open_slots: true, notify_open_hour: 7 };
@@ -18,9 +18,9 @@ export function reminderRoutes(api: FastifyInstance, db: Db) {
   const head = { preValidation: auth(db, "head_coach") };
   const coach = { preValidation: auth(db, "coach") };
 
-  // v1: head coaches, the last 14 days. v2: every coach, and `catchUp` reaches back to the start of the current J+S course or season.
+  // v1 notices go to head coaches for the last 14 days; v2 notices go to every coach, and `catchUp` reaches back to the start of the current J+S (Jugend+Sport) course or season.
   const v2 = isV2Api(api);
-  // a string enum, not boolean: the app runs Ajv with coerceTypes: false, so "true" would fail a boolean (checked)
+  // A string enum, not a boolean: the app runs the Ajv JSON schema validator with coerceTypes: false, so "true" would fail a boolean.
   api.get("/me/tasks", { preValidation: v2 ? coach.preValidation : head.preValidation, schema: v2 ? { querystring: { type: "object", properties: { catchUp: { type: "string", enum: ["true", "false"] } } } } : undefined }, async (req) => {
     const now = clockNow();
     const attendance = await gaps(db, now, req.user!.id, v2 && (req.query as { catchUp?: string }).catchUp === "true" ? await catchUpStart(db, now) : null);
@@ -54,7 +54,7 @@ export function reminderRoutes(api: FastifyInstance, db: Db) {
     schema: { body: { type: "object", additionalProperties: false, required: ["token", "platform"], properties: { token: { type: "string", minLength: 1, maxLength: 4096 }, platform: { type: "string", enum: ["android", "ios"] } } } },
   }, async (req, reply) => {
     const b = req.body as { token: string; platform: string };
-    // one phone, one person: a token another person left behind (logout without network) moves to the caller
+    // One phone, one person: a token another person left behind (a logout without network) moves to the caller.
     await db.query("DELETE FROM push_device WHERE token = $1 AND person_id <> $2", [b.token, req.user!.id]);
     await db.query("INSERT INTO push_device (person_id, token, platform) VALUES ($1, $2, $3) ON CONFLICT (club_id, token) DO UPDATE SET updated_at = now()", [req.user!.id, b.token, b.platform]);
     reply.code(204).send();
@@ -69,7 +69,7 @@ export function reminderRoutes(api: FastifyInstance, db: Db) {
 const plural = (n: number) => (n === 1 ? "1 Anwesenheit offen" : `${n} Anwesenheiten offen`);
 
 /** One notification per due head coach: setting on, local hour reached, cadence elapsed since the last send, at least one open gap, at least one device.
- * `push_sent` marks the day only after a send succeeded, so a failing FCM is retried next minute and a success never repeats. Tokens FCM calls unregistered are deleted. */
+ * `push_sent` marks the day only after a send succeeded, so a failing Firebase Cloud Messaging (FCM) send is retried next minute and a success never repeats. Tokens that FCM reports as unregistered are deleted. */
 export async function processReminders(db: Db, now: Date, log: (e: unknown) => void = console.error) {
   if (!transport) return;
   for (const c of (await db.query("SELECT id FROM club WHERE status = 'active'")).rows) {
@@ -100,7 +100,7 @@ async function attendanceReminders(q: Q, clubId: string, now: Date, log: (e: unk
   }
 }
 
-/** Sends to one person's devices; true when at least one went out. Tokens FCM calls unregistered are deleted. */
+/** Sends to one person's devices; true when at least one went out. Tokens that FCM reports as unregistered are deleted. */
 async function pushTo(q: Q, personId: string, m: Omit<PushMessage, "token">, log: (e: unknown) => void) {
   let sent = false;
   for (const d of (await q.query("SELECT id, token, platform FROM push_device WHERE person_id = $1", [personId])).rows) {
@@ -116,7 +116,7 @@ async function pushTo(q: Q, personId: string, m: Omit<PushMessage, "token">, log
 }
 
 /** Morning notice to every coach with the setting on (default on): once per day from their hour, when today still has a group without a coach they could take.
- * Counts only planned, not yet ended sessions that neither overlap one of their own slots nor fall on a day they are absent. `open_sent_on` marks the day after a send succeeded. */
+ * Counts only planned, not yet ended sessions that neither overlap one of their own slots nor fall on a day they are absent. `open_sent_on` marks the day once a send has succeeded. */
 async function openSlotNotices(q: Q, clubId: string, now: Date, log: (e: unknown) => void) {
   const due = (await q.query(
     `WITH z AS (SELECT ($1::timestamptz AT TIME ZONE 'Europe/Zurich') AS t)
@@ -142,7 +142,7 @@ async function openSlotNotices(q: Q, clubId: string, now: Date, log: (e: unknown
   }
 }
 
-/** A minute timer, like the backup timer. shortcut: one API instance, so one worker; two would both send. */
+/** A one-minute timer, like the backup timer in backup.ts. shortcut: one API instance, so one worker; two would both send, upgrade when the API runs more than once. */
 export function startReminderWorker(db: Db, log: (e: unknown) => void = console.error) {
   let busy = false;
   setInterval(async () => {

@@ -24,21 +24,21 @@ import { payRoutes } from "./pay.js";
 import { seasonRoutes } from "./season.js";
 import { systemRoutes } from "./system.js";
 
-/** `dump` is the full pg_dump command (custom format, to stdout); `backupDir` is where dumps are kept. */
+/** `dump` is the full `pg_dump` command (PostgreSQL's dump tool, custom format, to stdout); `backupDir` is where dumps are kept. */
 export type Config = {
   appEnv: string; publicUrl: string; version: string; buildDate: string; backupDir: string; dump: string[];
-  /** the one peer address whose X-Forwarded-For is believed (Caddy); empty trusts nobody */
+  /** The one peer address whose X-Forwarded-For header is believed (the Caddy reverse proxy); empty trusts nobody. */
   trustProxy: string;
   mailEnabled: boolean; smtpHost: string; smtpPort: number; smtpUser: string; smtpPassword: string; mailFrom: string;
 };
 
 const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", password_weak: "Password too weak" };
 
-/** Request log fields as Fastify's default, but with the route pattern instead of the URL: invite, reset and device tokens sit in paths. */
+/** Request log fields as Fastify's default, but with the route pattern instead of the URL, because invite, reset and device tokens sit in paths. */
 export const logReq = (req: any) => ({
   method: req.method,
   // Unmatched routes have no pattern, so strip the query and the token segments by hand.
-  // shortcut: only the first /invites|devices/<segment> is stripped, malformed separators such as `;` are not, upgrade if routes get such paths.
+  // shortcut: only the first /invites or /devices segment is stripped and malformed separators such as `;` are not, upgrade when a route puts a secret elsewhere in its path.
   // A new route with a secret in its path must be added to this regex.
   url: req.routeOptions?.url ?? String(req.url).split("?")[0].replace(/\/(invites|devices)\/[^/]+/, "/$1/:token"),
   version: req.headers?.["accept-version"],
@@ -50,14 +50,14 @@ export const logReq = (req: any) => ({
 export function buildApp(db: Db, cfg: Config) {
   const app = Fastify({
     logger: cfg.appEnv !== "test" && { serializers: { req: logReq } },
-    trustProxy: cfg.trustProxy || false, // the client IP comes from Caddy's X-Forwarded-For, believed only from Caddy's address
-    // reject unknown properties instead of silently stripping them; no type coercion of bodies
+    trustProxy: cfg.trustProxy || false, // The client IP comes from the X-Forwarded-For header that Caddy sets, believed only from Caddy's address.
+    // Reject unknown properties instead of stripping them silently, and do not coerce types in bodies.
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
   });
   app.register(cookie);
-  // one scope per request; the auth hook sets the club in it, and the routes' db runs every query in that club
+  // One scope per request: the auth hook sets its club, and the routes' db runs every query in that club.
   app.addHook("onRequest", (req, _reply, done) => requestScope.run({ v2: req.url.startsWith("/api/v2/") }, done));
-  clientHook(app, db); // the plain pool: the request counts have no club
+  clientHook(app, db); // The plain pool: the request counts have no club.
   db = scoped(db);
 
   app.setErrorHandler((err: any, req, reply) => {
@@ -69,7 +69,7 @@ export function buildApp(db: Db, cfg: Config) {
       if ("retryAfter" in extra) reply.header("Retry-After", String(extra.retryAfter));
     }
     else if (err.validation || err.statusCode === 400 || err.statusCode === 413 || err.statusCode === 415 || ["22007", "22008", "23514", "23503", "23505"].includes(err.code)) [status, code] = [400, "validation"];
-    else if (err.code === "22P02") [status, code] = [404, "not_found"]; // malformed uuid in a path
+    else if (err.code === "22P02") [status, code] = [404, "not_found"]; // A malformed UUID in a path means the resource does not exist.
     else req.log.error(err);
     reply.status(status).type("application/problem+json").send({ type: "about:blank", title: TITLES[code] ?? code, status, code, ...extra });
   });
@@ -80,7 +80,7 @@ export function buildApp(db: Db, cfg: Config) {
   for (const prefix of ["/api/v1", "/api/v2"]) {
     app.register(
       async (api) => {
-        guardFeatures(api, prefix); // first: it sees every route registered below
+        guardFeatures(api, prefix); // Runs first, so it sees every route registered below.
         if (isV2Api(api)) v2Edge(api);
         api.get("/healthz", async () => ({ status: "ok", env: cfg.appEnv, version: cfg.version }));
         authRoutes(api, db, cfg);

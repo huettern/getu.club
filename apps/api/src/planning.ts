@@ -46,7 +46,7 @@ const diffFor = async (q: Q, b: { from: string; to: string; mode?: Mode }) => {
   return computeDiff(rules, existing, b, today);
 };
 
-// shortcut: one statement per row (about three per group session), fine for a year of one club; batch with unnest when a range takes seconds
+// shortcut: one statement per row (about three per group session), fine for a year of one club; upgrade to a batched unnest when a range takes seconds.
 async function apply(c: Q, ops: Op[]) {
   const addSlots = async (gsId: string, slots: (string | null)[]) => {
     for (const p of slots) await c.query("INSERT INTO coach_slot (group_session_id, person_id, origin) VALUES ($1, $2, $3)", [gsId, p, p && "regular"]);
@@ -89,11 +89,11 @@ export function planRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   api.post("/plan/generate", { ...head, schema: schema({ token: { type: "string" }, allowClashes: { type: "boolean" } }, ["token"]) }, async (req) =>
     tx(db, async (c) => {
-      await c.query("SELECT pg_advisory_xact_lock(hashtext('getu-plan-generate'))"); // one generation at a time
+      await c.query("SELECT pg_advisory_xact_lock(hashtext('getu-plan-generate'))"); // Only one generation runs at a time.
       const d = await diffFor(c, req.body as any);
       if (d.token !== (req.body as { token: string }).token) throw new HttpError(409, "preview_stale");
       if (d.clashes.length && !(req.body as { allowClashes?: boolean }).allowClashes) throw new HttpError(409, "discipline_clash");
-      await runBackup(db, cfg, "before_generate"); // a failed backup fails the generation: no change without a way back
+      await runBackup(db, cfg, "before_generate"); // A failed backup fails the generation, so nothing changes without a way back.
       await apply(c, d.ops);
       const { from, to, mode } = req.body as { from: string; to: string; mode?: string };
       const m = d.summary;
