@@ -170,3 +170,9 @@ export const openDays = (entries: Tasks['attendance'], onlyMine: boolean): OpenD
   }
   return days
 }
+
+/** The save bar: nothing without edits or a result; the retry button only while edits are still there. */
+export const saveBar = (s: { edited: boolean; busy: boolean; saved: boolean; error: string }, summary: string) =>
+  !(s.edited || s.busy || s.saved || s.error)
+    ? null
+    : { kind: s.error ? ('error' as const) : ('status' as const), text: s.error ? `${s.error} Deine Änderungen sind noch da.` : s.busy ? 'Wird gespeichert …' : s.saved && !s.edited ? '✓ Gespeichert' : summary, button: s.edited ? (s.error ? 'Erneut versuchen' : 'Speichern') : '' }

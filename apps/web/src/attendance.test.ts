@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { AttendanceGroup } from './api'
-import { dayFor, hasEdits, openLabel, saveSummary, groupStatus, relTime, logSentence, addMonths, attendanceDiff, changeCount, dayState, monthGrid, monthLabel, needsRecording, durationFor, durationLabel, fahrtRows, leaderStatus, presentIds, defaultDate, nearestTraining, openDays } from './attendance'
+import { saveBar, dayFor, hasEdits, openLabel, saveSummary, groupStatus, relTime, logSentence, addMonths, attendanceDiff, changeCount, dayState, monthGrid, monthLabel, needsRecording, durationFor, durationLabel, fahrtRows, leaderStatus, presentIds, defaultDate, nearestTraining, openDays } from './attendance'
 
 const grp = (id: string, ms: [string, boolean, boolean?][], empty = false, leaders: string[] = [], prefilled = false, openSlots = 0, startTime: string | null = '18:00') =>
   ({ group: { id, name: id }, empty, startTime, leaders: leaders.map((l) => ({ id: l, name: l, function: 'leiter' })), leadersPrefilled: prefilled, openSlots, members: ms.map(([id, present, moved]) => ({ id, name: id, present, moved })) }) as AttendanceGroup
@@ -189,3 +189,12 @@ test('open list: per date in server order, «Nur meine Gruppen» keeps own group
   expect(openDays(all, true).map((d) => [d.date, d.items.length])).toEqual([['2026-03-02', 1], ['2026-02-20', 1]])
   expect(openDays([], true)).toEqual([])
 })
+
+const off = { edited: false, busy: false, saved: false, error: '' }
+test('is hidden without edits or a result', () => expect(saveBar(off, 'x')).toBeNull())
+test('offers Speichern for edits', () => expect(saveBar({ ...off, edited: true }, 'sum')).toEqual({ kind: 'status', text: 'sum', button: 'Speichern' }))
+test('shows saving and then saved', () => {
+  expect(saveBar({ ...off, edited: true, busy: true }, 's')?.text).toBe('Wird gespeichert …')
+  expect(saveBar({ ...off, saved: true }, 's')).toEqual({ kind: 'status', text: '✓ Gespeichert', button: '' })
+})
+test('keeps the edits and offers a retry on failure', () => expect(saveBar({ ...off, edited: true, error: 'Offline.' }, 's')).toMatchObject({ kind: 'error', button: 'Erneut versuchen' }))

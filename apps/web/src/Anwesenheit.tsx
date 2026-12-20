@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useBlocker, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, AttendanceDay, AttendanceKind, Me } from './api'
-import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
+import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveBar, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
 import { errText } from './act'
 import { untilWarning } from './availability'
 import { addDays, formatDate, formatDay, today } from './dates'
@@ -65,6 +65,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  const [saved, setSaved] = useState(false)
 
   const coaches = (people.data ?? []).filter((p) => p.roles.some((r) => COACH_ROLES.includes(r)))
   const names = new Map([...coaches.map((p) => [p.id, p.name] as const), ...loaded.groups.flatMap((g) => g.leaders.map((l) => [l.id, l.name] as const))])
@@ -75,6 +76,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   const driversChanged = !same(new Set(driving), new Set(loaded.drivers.map((d) => d.id)))
   // In-app navigation with unsaved edits, even to another date, asks first. Closing the tab asks through the browser.
   const edited = hasEdits(diff, dayChanged, driversChanged)
+  const bar = saveBar({ edited, busy, saved, error }, saveSummary(loaded.groups, diff, dayChanged, driversChanged))
   const blocker = useBlocker(() => edited)
   useEffect(() => {
     if (!edited) return
@@ -82,7 +84,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
     addEventListener('beforeunload', f)
     return () => removeEventListener('beforeunload', f)
   }, [edited])
-  const edit = () => setError('')
+  const edit = () => (setError(''), setSaved(false))
   useEffect(() => { if (wanted) document.getElementById(`g-${wanted}`)?.scrollIntoView?.({ block: 'start' }) }, [wanted])
   const markEmpty = (id: string) => {
     edit()
@@ -129,34 +131,28 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
     onDate(d)
   }
 
-  // The scope says what to save: a group id saves only that group, 'day' saves only the Tätigkeit and the Fahrten, and no scope (the unsaved-changes dialog) saves everything.
-  const save = async (scope?: string): Promise<boolean> => {
+  // Saves everything that changed: all groups, the Tätigkeit and the Fahrten, in one request.
+  const save = async (): Promise<boolean> => {
     setBusy(true)
     setError('')
+    setSaved(false)
     try {
-      const own = scope && scope !== 'day'
-      // A Fahrt is valid only for someone the server already knows as a Leitung, including a Leitung edited for this group.
-      const known = new Set(fahrtRows(loaded.groups, own && leaders[scope] ? { [scope]: leaders[scope] } : {}, names).map((r) => r.id))
-      const sent = kind === 'Wettkampf' ? driving.filter((id) => !scope || known.has(id)) : []
-      const a = await api.saveAttendance(loaded.date, { kind, durationMin: duration, drivers: sent, groups: scope === 'day' ? [] : own ? diff.filter((d) => d.groupId === scope) : diff })
+      const sent = kind === 'Wettkampf' ? driving : []
+      const a = await api.saveAttendance(loaded.date, { kind, durationMin: duration, drivers: sent, groups: diff })
       const seen = new Set(loaded.log.map(logKey))
       const others = a.log.filter((e) => !seen.has(logKey(e)) && e.by.id !== me.id)
       setNotice(others.length ? `Seit dem Laden geändert: ${others.map((e) => `${e.text} (${time(e.at)})`).join('; ')}` : '')
-      // Saved groups take the server's state, while other groups keep their local edits.
-      const done = a.groups.filter((g) => !scope || g.group.id === scope)
-      const fresh = presentIds(done)
-      const next = new Set([...present].filter((id) => !done.some((g) => g.members.some((m) => m.id === id))))
-      fresh.forEach((id) => next.add(id))
       setLoaded(a)
-      setPresent(next)
-      setEmpties(new Set(scope === 'day' ? empties : [...empties].filter((id) => scope && id !== scope)))
-      setSkips(new Set(scope === 'day' ? skips : [...skips].filter((id) => scope && id !== scope)))
-      setLeaders(scope === 'day' ? leaders : Object.fromEntries(Object.entries(leaders).filter(([id]) => scope && id !== scope)))
+      setPresent(presentIds(a.groups))
+      setEmpties(new Set())
+      setSkips(new Set())
+      setLeaders({})
       setKind(a.kind)
       setDuration(a.durationMin)
-      setDrivers(new Set([...a.drivers.map((d) => d.id), ...[...drivers].filter((id) => !sent.includes(id) && kind === 'Wettkampf')]))
+      setDrivers(new Set(a.drivers.map((d) => d.id)))
       qc.invalidateQueries({ queryKey: ['attendance-calendar'] })
       qc.invalidateQueries({ queryKey: ['tasks'] }) // A recorded group leaves the «Offen» (open) list.
+      setSaved(true)
       return true
     } catch (e) {
       setError(errText(e))
@@ -170,8 +166,6 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   const shown = loaded.groups.filter((g) => (!slotFilter || slot(g) === slotFilter) && (!onlyMine || g.mine))
   const logBy = new Map<string, AttendanceDay['log']>()
   for (const e of loaded.log) logBy.set(e.group?.name ?? 'Fahrten', [...(logBy.get(e.group?.name ?? 'Fahrten') ?? []), e])
-
-  const daySave = (dayChanged || driversChanged) && <button type="button" className="btn primary" disabled={busy} onClick={() => save('day')}>{dayChanged && driversChanged ? 'Tätigkeit und Fahrten speichern' : dayChanged ? 'Tätigkeit speichern' : 'Fahrten speichern'}</button>
 
   const section = (title: string, list: typeof shown) =>
     list.length > 0 && (
@@ -203,8 +197,8 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
               )}
               <div className="names">
                 {g.members.map((m) => (
-                  <button key={m.id} type="button" className={'tog' + (m.moved ? ' moved' : '')} aria-pressed={present.has(m.id)} disabled={m.moved} onClick={() => toggle(m.id)}>
-                    {m.name}{m.moved && <small> · nicht mehr in der Gruppe</small>}
+                  <button key={m.id} type="button" className={'tog' + (m.moved ? ' moved' : '')} aria-label={m.name + (m.moved ? ', nicht mehr in der Gruppe' : '')} aria-pressed={present.has(m.id)} disabled={m.moved} onClick={() => toggle(m.id)}>
+                    <span className="tn">{m.name}</span>{m.moved && <small> · nicht mehr in der Gruppe</small>}
                   </button>
                 ))}
               </div>
@@ -221,8 +215,8 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
                   {ids.map((id) => {
                     const early = untilWarning(g.leaders.find((l) => l.id === id)?.until, g.endTime ?? '24:00')
                     return (
-                    <button key={id} type="button" className={'tg' + (plan.has(id) ? ' plan' : '')} aria-pressed="true" aria-label={`${names.get(id) ?? ''}${plan.has(id) ? ', aus dem Plan' : ''}, entfernen`} onClick={() => setLead(g, ids.filter((x) => x !== id))}>
-                      {names.get(id)}{plan.has(id) && <small>aus Plan</small>}{early && <small>{early}</small>}
+                    <button key={id} type="button" className={'tg' + (plan.has(id) ? ' plan' : '')} aria-label={`${names.get(id) ?? ''}${plan.has(id) ? ', aus Plan,' : ''} entfernen`} onClick={() => setLead(g, ids.filter((x) => x !== id))}>
+                      <span className="tn">{names.get(id)}</span>{plan.has(id) && <small>aus Plan</small>}{early && <small>{early}</small>}<span aria-hidden="true" className="x">×</span>
                     </button>
                     )
                   })}
@@ -232,7 +226,6 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
                     options={coaches.filter((p) => !ids.includes(p.id)).map((p) => ({ value: p.id, label: p.name }))} onChange={(v) => v && setLead(g, [...ids, v])} />
                 </div>
               </div>
-              {changed && <button type="button" className="btn primary" disabled={busy} onClick={() => save(g.group.id)}>Speichern</button>}
             </div>
           )
         })}
@@ -290,7 +283,6 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
           </>
         )}
         <small className="muted">Die Tätigkeit gilt für den ganzen Tag und alle Gruppen.</small>
-        {kind !== 'Wettkampf' && daySave}
       </div>
 
       {kind === 'Wettkampf' && (
@@ -305,7 +297,6 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
               </div>
             ))}
             <p className="muted">Hier stehen alle, die heute bei einer Gruppe als Leitung erfasst sind.</p>
-            {daySave}
           </div>
         </section>
       )}
@@ -334,7 +325,12 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
       </section>
 
       {notice && <p role="status" className="card">{notice}</p>}
-      {error && <p role="alert" className="error">{error}</p>}
+      {bar && (
+        <div className="savebar">
+          <span role={bar.kind === 'error' ? 'alert' : 'status'} className={bar.kind === 'error' ? 'error' : ''}>{bar.text}</span>
+          {bar.button && <button type="button" className="btn primary" disabled={busy} onClick={() => save()}>{bar.button}</button>}
+        </div>
+      )}
       </>}
       {blocker.state === 'blocked' && (
         <Sheet label="Ungespeicherte Änderungen" modal onClose={() => blocker.reset()} head={<h2>Ungespeicherte Änderungen</h2>}>

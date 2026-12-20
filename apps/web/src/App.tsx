@@ -93,7 +93,7 @@ function Layout() {
     <div className="shell">
       <nav className="rail" aria-label="Hauptmenü">
         <img className="mark" src="/brand/getu-club-symbol.svg" alt="GeTu.club" width={32} height={32} />
-        {me.data.club && <div className="rail-club">{me.data.club.hasLogo && <img src={logoUrl()} alt="" />}<span>{me.data.club.name}</span></div>}
+        {me.data.club && <div className="rail-club">{me.data.club.hasLogo && <img src={logoUrl()} alt="" />}<span title={me.data.club.name}>{me.data.club.name}</span></div>}
         <RailLink to="/" end label="Start" icon={ICONS.home} />
         {has('attendance') && <RailLink to="/anwesenheit" label="Anwesenheit" icon={ICONS.att} />}
         {has('trainingsplan') && <RailLink to="/trainingsplan" label="Trainingsplan" short="Plan" icon={ICONS.plan} />}
