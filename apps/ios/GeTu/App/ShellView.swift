@@ -145,6 +145,7 @@ struct MoreView: View {
                         .accessibilityElement(children: .ignore).accessibilityLabel(versionLine(app: Api.appVersion, server: app.serverVersion))
                 }
             }
+            .scrollContentBackground(.hidden).background(Tok.surface)
             .navigationTitle("Mehr")
             .sheet(isPresented: $feedback) {
                 if let me { FeedbackSheet(me: me, page: fbPage, screen: fbShot, draft: $fbDraft, onSent: { feedback = false; fbDraft = FeedbackDraft(); app.show(THANKS) }, onClose: { feedback = false }) }
