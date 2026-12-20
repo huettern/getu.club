@@ -8,7 +8,7 @@ import java.util.UUID
 // Port of apps/web/src/attendance.ts.
 data class GroupDiff(val groupId: UUID, val added: List<UUID>, val removed: List<UUID>, val leaders: List<UUID>? = null, val empty: Boolean = false, val skipped: Boolean = false)
 
-/** Tätigkeit with the line each option carries in the list. */
+/** Tätigkeit (activity kind) with the line each option carries in the list. */
 val ATTENDANCE_KINDS = listOf(
     AttendanceKind.Training to "Dauer je Gruppe aus dem Trainingsplan",
     AttendanceKind.Wettkampf to "Dauer wählen (optional), Fahrten erfassen",
@@ -16,30 +16,30 @@ val ATTENDANCE_KINDS = listOf(
     AttendanceKind.Lagertag to "Ganzer Tag, ohne Dauer",
 )
 val TRAININGSTAG_MIN = listOf(240, 300)
-val WETTKAMPF_MIN = listOf(60, 75, 90, 120, 150, 180, 210, 240, 270, 300) // BASPO list
+val WETTKAMPF_MIN = listOf(60, 75, 90, 120, 150, 180, 210, 240, 270, 300) // Minutes from the BASPO (Federal Office of Sport) list.
 
-/** The duration a kind may carry: kept when allowed; Trainingstag needs one (240 by default), Training and Lagertag have none. */
+/** The duration a Tätigkeit kind may carry: kept when allowed. A Trainingstag (training day) needs one (240 by default); Training and Lagertag (camp day) have none. */
 fun durationFor(kind: String, current: Int?): Int? = when (kind) {
     AttendanceKind.Trainingstag -> if (current != null && current in TRAININGSTAG_MIN) current else 240
     AttendanceKind.Wettkampf -> if (current != null && current in WETTKAMPF_MIN) current else null
     else -> null
 }
 
-/** «240 Min. · 4 Std.», «90 Min. · 1,5 Std.» */
+/** «240 Min. · 4 Std.» (minutes, hours), «90 Min. · 1,5 Std.» */
 fun durationLabel(m: Int) = "$m Min. · ${(m / 60.0).toString().removeSuffix(".0").replace('.', ',')} Std."
 
 private fun sameIds(a: List<UUID>, b: List<UUID>) = a.size == b.size && a.all { it in b }
 
 /**
- * Per group the members toggled against what the server returned, and its Leitung (`leaders`: the ids now shown per group id); groups without a change are left out.
- * `moved` members cannot be changed. A group's Leitung is sent only once it is in `leaders` (edited, or the plan's list confirmed per group): the plan's pre-fill is never sent implicitly.
+ * For each group: the members toggled against what the server returned, and its Leitung (`leaders`: the ids now shown for the group). Groups without a change are left out.
+ * A `moved` member cannot be changed. A group's Leitung is sent only once it is in `leaders`, after an edit or a confirmation of the plan's list per group: the plan's pre-fill is never sent implicitly.
  */
 fun attendanceDiff(loaded: List<AttendanceDayGroupsInner>, present: Set<UUID>, empties: Set<UUID> = emptySet(), leaders: Map<UUID, List<UUID>> = emptyMap(), skips: Set<UUID> = emptySet()): List<GroupDiff> =
     loaded.mapNotNull { g ->
         val ms = g.members.filter { it.moved != true }
         val added = ms.filter { !it.present && it.id in present }.map { it.id }
         val removed = ms.filter { it.present && it.id !in present }.map { it.id }
-        // «Kein Training / niemand da» counts only while nobody of the group is marked present, and not again when already saved so
+        // Same rule as `apps/web/src/attendance.ts`: «Kein Training / niemand da» (no training, nobody there) counts only while nobody of the group is marked present, and is not sent again once saved.
         val empty = g.group.id in empties && !g.empty && g.members.none { it.id in present }
         val skipped = g.group.id in skips && g.skipped != true && g.members.none { it.id in present }
         val now = leaders[g.group.id] ?: g.leaders.map { it.id }
@@ -61,7 +61,7 @@ fun leaderStatus(g: AttendanceDayGroupsInner): String = when {
 
 data class FahrtRow(val id: UUID, val name: String, val groups: String)
 
-/** Everybody who leads a group today, once, with the groups: the rows of the Fahrten card (sorted by name). */
+/** Everybody who leads a group today, once, with the groups: the rows of the Fahrten (paid trips) card, sorted by name. */
 fun fahrtRows(groups: List<AttendanceDayGroupsInner>, leaders: Map<UUID, List<UUID>>, names: Map<UUID, String>): List<FahrtRow> {
     val by = LinkedHashMap<UUID, List<String>>()
     for (g in groups) for (id in leaders[g.group.id] ?: g.leaders.map { it.id }) by[id] = (by[id] ?: emptyList()) + g.group.name
@@ -173,5 +173,5 @@ fun logSentence(e: AttendanceDayLogInner): String {
     return if (out.isEmpty()) e.text else out.joinToString("; ")
 }
 
-/** "Tu 1 · K1" */
+/** Example label: "Tu 1 · K1" (name, then level). */
 fun groupLabel(name: String, level: String) = if (level.isNotEmpty()) "$name · $level" else name

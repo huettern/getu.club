@@ -12,7 +12,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.util.UUID
 
-// Same cases as apps/web/src/attendance.test.ts (the Leitung line follows the Android board's wording).
+// Same cases as apps/web/src/attendance.test.ts (the Leitung line follows the wording of apps/android/app/src/main/java/ch/getu/app/AnwesendScreen.kt).
 class AttendanceTest {
     private fun u(s: String) = UUID.nameUUIDFromBytes(s.toByteArray())
 
@@ -168,7 +168,7 @@ class AttendanceTest {
         assertEquals(listOf("gerade eben", "vor 5 Min.", "vor 6 Std.", "vor 2 Tg."), listOf(relTime(10_000), relTime(5 * 60_000L), relTime(6 * 3_600_000L), relTime(50 * 3_600_000L)))
         val d = { open: Int -> AttendanceCalendarDaysInner(java.time.LocalDate.parse("2026-11-10"), 8, open, 8 - open) }
         assertEquals(listOf("", "2 offen", ""), listOf(openLabel(null), openLabel(d(2)), openLabel(d(0))))
-        // «Nur meine Gruppen»: openMine counts, an older server without it falls back to open
+        // «Nur meine Gruppen»: openMine counts, an older server without it falls back to open.
         val m = AttendanceCalendarDaysInner(java.time.LocalDate.parse("2026-11-10"), 8, 5, 3, 1)
         assertEquals(listOf(5, 1, 5, null), listOf(dayFor(m, false)!!.open, dayFor(m, true)!!.open, dayFor(m.copy(openMine = null), true)!!.open, dayFor(null, true)?.open))
         assertEquals("1 offen", openLabel(dayFor(m, true)))

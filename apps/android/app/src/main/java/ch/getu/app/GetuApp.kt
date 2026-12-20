@@ -25,7 +25,7 @@ object AnySerializer : KSerializer<Any> {
     override fun serialize(encoder: Encoder, value: Any) = encoder.encodeSerializableValue(JsonElement.serializer(), value as JsonElement)
 }
 
-/** The only contextual type left: v2 value sets are plain strings, so no enum needs registering. */
+/** The only contextual type left: API v2 value sets are plain strings, so no enum needs registering. */
 val enumAdapters: SerializersModuleBuilder.() -> Unit = {
     contextual(Any::class, AnySerializer)
 }
@@ -47,15 +47,15 @@ class GetuApp : Application() {
     }
 
     companion object {
-        // No DI framework: one Api and one prefs file, built here.
+        // No dependency-injection framework: one Api and one preferences file, built here.
         lateinit var api: Api
         lateinit var prefs: android.content.SharedPreferences
 
-        // Replaced in tests.
+        // Tests replace this to capture the URL instead of opening a browser.
         // shortcut: plain ACTION_VIEW, not a Custom Tab (androidx.browser is not a dependency), upgrade if the admin should open in-app.
         var openUrl: (Context, String) -> Unit = { c, u -> runCatching { c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(u)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
 
-        // Same key as the web's sessionStorage entry.
+        // Same key as the `sessionStorage` entry in `apps/web/src/emailStep.ts`.
         private const val DISMISSAL = "getu.emailStep"
         fun readDismissal(): Dismissal? = Dismissal.entries.firstOrNull { it.name == prefs.getString(DISMISSAL, null) }
         fun writeDismissal(v: Dismissal?) = prefs.edit().apply { if (v == null) remove(DISMISSAL) else putString(DISMISSAL, v.name) }.apply()

@@ -35,10 +35,10 @@ class Api(context: Context, val baseUrl: String = BuildConfig.API_URL) {
         { cookies.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap() },
         { m -> cookies.edit().clear().apply { m.forEach { (k, v) -> putString(k, v) } }.apply() },
     )
-    // The spec's server is /api/v2 (relative); the host comes from BuildConfig.
-    /** Shared with Coil: pictograms are login-only. Every request names the build. */
+    // The contract's server is /api/v2 (a relative path in `api/openapi.yaml`); the host comes from BuildConfig.
+    /** Shared with Coil, the image loader, because pictograms need the login cookie. Every request names the build. */
     val http: OkHttpClient = OkHttpClient.Builder().cookieJar(jar)
-        // the staging suffix `-<sha>` is not part of the dotted version
+        // The staging suffix `-<sha>` is not part of the dotted version number.
         .addInterceptor { it.proceed(it.request().newBuilder().header("X-Client", "android/${BuildConfig.VERSION_NAME.substringBefore('-')}").build()) }
         .build()
     private val client = ApiClient("$baseUrl/api/v2", http.newBuilder())

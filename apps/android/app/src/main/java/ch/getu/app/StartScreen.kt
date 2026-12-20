@@ -71,7 +71,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
-/** Plan of the next 14 days, open slots of the next 60 (the web Start's two queries). */
+/** Plan of the next 14 days, open slots of the next 60 (the two queries of `apps/web/src/Start.tsx`). */
 class StartViewModel : ViewModel() {
     private val api = GetuApp.api
 
@@ -86,9 +86,9 @@ class StartViewModel : ViewModel() {
         val now = LocalDate.parse(today())
         try {
             val days = api.call { api.schedule.getPlan(now, now.plusDays(14)) }
-            // The board only decorates; its failure must not hide the plan.
+            // The open-slot board only decorates; its failure must not hide the plan.
             val open = try { api.call { api.board.listBoard("open", now, now.plusDays(60)) } } catch (e: ApiError) { null }
-            // Like the board, the tasks only decorate.
+            // Like the open-slot board, the tasks only decorate.
             val gaps = if (withTasks) try { api.call { api.attendance.getMyTasks() }.attendance } catch (e: ApiError) { emptyList() } else emptyList()
             state.update { State(days, open, gaps) }
         } catch (e: ApiError) {
@@ -161,7 +161,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
             if (plan) {
                 GCard(Modifier.clickable(role = Role.Button) { go("plan") }) {
                     Column(Modifier.padding(Tok.space4), Arrangement.spacedBy(Tok.space2)) {
-                        // The web Start says "Nächstes Training"; «Dein nächstes Training» is the Trainingsplan's phone card.
+                        // `apps/web/src/Start.tsx` says "Nächstes Training"; «Dein nächstes Training» is the phone card of the Trainingsplan.
                         Text(nextLabel(phase, next?.day?.date.toString() == now, attendance).uppercase(), color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
                         if (next != null) {
                             val (day, s, g) = next

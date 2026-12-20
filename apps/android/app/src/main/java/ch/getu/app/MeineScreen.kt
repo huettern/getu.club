@@ -53,7 +53,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** The web Mine page: the next 60 days of plan (two queries, the API allows 62 days) and the absences of its first 8 training days. */
+/** The Meine Einsätze page (`apps/web/src/MeineEinsaetze.tsx`): the next 60 days of plan (two queries, the API allows 62 days) and the absences of its first 8 training days. */
 class MeineViewModel : ViewModel() {
     data class State(val days: List<Day>? = null, val absences: List<Absence> = emptyList(), val heads: List<ListHeadCoaches200ResponseInner> = emptyList(), val error: Boolean = false, val refreshing: Boolean = false)
 
@@ -72,7 +72,7 @@ class MeineViewModel : ViewModel() {
                 val days = api.call { api.schedule.getPlan(LocalDate.parse(from), LocalDate.parse(addDays(from, 30))) } +
                     api.call { api.schedule.getPlan(LocalDate.parse(addDays(from, 31)), LocalDate.parse(addDays(from, 61))) }
                 val last = trainingDates(days, count).lastOrNull()
-                // the contact list is a nicety: the page works without it
+                // The contact list is optional: the page works without it.
                 val heads = try { api.call { api.people.listHeadCoaches() } } catch (e: ApiError) { emptyList() }
                 State(days, last?.let { api.call { api.absences.listMyAbsences(LocalDate.parse(from), LocalDate.parse(it), true) } }.orEmpty(), heads)
             } catch (e: ApiError) { it.copy(error = true, refreshing = false) }

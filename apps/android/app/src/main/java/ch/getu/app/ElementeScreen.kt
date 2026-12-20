@@ -88,7 +88,7 @@ private const val PAGE = 60
 private val SW = listOf("SW4", "SW5", "SW6", "SW7", NO_SW)
 private fun swLabel(v: String) = if (v == NO_SW) "Ohne SW (K, B)" else v
 
-/** The web catalogue: the whole list is loaded once, searched and filtered here (`elementSearch`). */
+/** The whole catalogue is loaded once; searching and filtering happen here, in `logic/ElementSearch.kt`. */
 class ElementeViewModel : ViewModel() {
     data class State(val index: List<Indexed>? = null, val levels: List<String> = emptyList(), val abbr: List<ElementAbbreviation> = emptyList(), val error: Boolean = false)
 
@@ -107,7 +107,7 @@ class ElementeViewModel : ViewModel() {
     }
 }
 
-/** Numbers inside the text compare as numbers ("K2" before "K10"), as the web's `localeCompare(..., {numeric: true})`. */
+/** Numbers inside the text compare as numbers ("K2" before "K10"), as `localeCompare` with `numeric: true` does in `apps/web/src/planTable.ts`. */
 private fun natural(a: String, b: String): Int {
     val ca = Regex("\\d+|\\D+").findAll(a).map { it.value }.toList()
     val cb = Regex("\\d+|\\D+").findAll(b).map { it.value }.toList()
@@ -126,7 +126,7 @@ fun ElementeScreen(snack: SnackbarHostState, lists: Boolean, onBack: () -> Unit,
     val st by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { if (st.index == null) vm.load() }
     val scope = rememberCoroutineScope()
-    // Kept across the trip to an element page (the nav entry's saved state).
+    // Kept across the trip to an element page, in the nav entry's saved state.
     var q by rememberSaveable { mutableStateOf("") }
     var app by rememberSaveable { mutableStateOf("") }
     var swCsv by rememberSaveable { mutableStateOf("") }
@@ -193,7 +193,7 @@ fun ElementeScreen(snack: SnackbarHostState, lists: Boolean, onBack: () -> Unit,
                             if (filtered) GTextButton("Filter zurücksetzen", ::reset)
                             if (lists) GTextButton(if (selecting) "Fertig" else "Auswählen", { selecting = !selecting; selectedCsv = ""; onlySel = false })
                         }
-                        // the row stays, so the list does not jump when selecting starts
+                        // The row stays, so the list does not jump when selecting starts.
                         if (lists) Muted(if (selected.isNotEmpty()) "${selected.size} ausgewählt" else if (selecting) "Elemente antippen zum Auswählen" else "Auswählen, um zu Übung/Liste hinzuzufügen", Modifier.padding(horizontal = Tok.space4))
                     }
                     if (shown.isEmpty()) item {
@@ -229,7 +229,7 @@ fun ElementeScreen(snack: SnackbarHostState, lists: Boolean, onBack: () -> Unit,
     val counts = r?.counts.orEmpty()
     when (sheet) {
         "g" -> PickerSheet(
-            "Gerät", // no counts before the catalogue is there: «0» reads as «no elements»
+            "Gerät", // No counts before the catalogue has loaded: «0» would read as «no elements».
             listOf(Opt("", "Alle Geräte" + (r?.let { " · ${it.total}" } ?: ""))) + APPARATUS.map { (c, n) -> Opt(c, "${c.uppercase()} $n" + (r?.let { " · ${counts[c] ?: 0}" } ?: ""), enabled = r == null || (counts[c] ?: 0) > 0) },
             app, { app = it; group = ""; sheet = "" }, { sheet = "" }, search = false,
         )
@@ -248,7 +248,7 @@ fun ElementeScreen(snack: SnackbarHostState, lists: Boolean, onBack: () -> Unit,
     }
 }
 
-/** M3 search bar look: pill, search icon, clear button. */
+/** Material 3 (M3) search bar look: pill, search icon, clear button. */
 @Composable
 fun SearchField(q: String, onChange: (String) -> Unit) =
     OutlinedTextField(
@@ -271,7 +271,7 @@ fun ElChip(text: String, strong: Boolean = false) =
         color = Tok.ink, style = MaterialTheme.typography.labelSmall.copy(fontWeight = if (strong) FontWeight.Bold else FontWeight.Medium),
     )
 
-/** Gerät, difficulty and the first two levels (`more` = all of them). */
+/** Gerät (apparatus), difficulty and the first two levels (`more` = all of them). */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ElChips(e: Element, more: Boolean = false) =
@@ -315,7 +315,7 @@ private fun InfoSheet(title: String, text: String, onDismiss: () -> Unit) =
         Muted(text, Modifier.padding(Tok.space4).padding(bottom = Tok.space6))
     }
 
-/** Several options, each toggles; «Alle» clears; «Fertig» closes. */
+/** Several options; each one toggles. «Alle» (all) clears, «Fertig» (done) closes. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun MultiSheet(title: String, options: List<Pair<String, String>>, selected: List<String>, onChange: (List<String>) -> Unit, onDone: () -> Unit) =
@@ -339,7 +339,7 @@ private fun MultiSheet(title: String, options: List<Pair<String, String>>, selec
 
 private const val MAX_ITEMS = 60
 
-/** Add elements to an existing Übung or Liste (the web picker). */
+/** Add elements to an existing Übung (routine) or Liste (list), as `apps/web/src/AddToList.tsx` does. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 /** `onDone` gets the snackbar text; the caller shows it, because this sheet leaves the composition (and its scope) at once. */
@@ -361,7 +361,7 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
     val sorted = lists.orEmpty().filter { norm(it.name).contains(norm(f)) }.sortedByDescending { it.updatedAt }
     val recent = sorted.take(5)
     val rest = sorted.drop(5).sortedWith { a, b -> ch.getu.app.logic.deCompare(a.name, b.name) }
-    /** Appends to the picked list, or first creates the one called `newName` (as the web's «Anlegen»). */
+    /** Appends to the picked list, or first creates the one called `newName` («Anlegen», create). */
     fun add(create: String? = null, routine: Boolean = false, app: String = "") = scope.launch {
         val l = picked
         if (ids.size + (if (create != null) 0 else l?.itemCount ?: return@launch) > MAX_ITEMS) { err = "Eine Liste hat höchstens $MAX_ITEMS Elemente."; return@launch }

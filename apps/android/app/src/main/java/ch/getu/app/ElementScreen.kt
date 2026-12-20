@@ -130,7 +130,7 @@ fun ElementScreen(id: Int, me: Me, snack: SnackbarHostState, onBack: () -> Unit,
                 Text("Hinweise der Leitung", style = MaterialTheme.typography.titleMedium)
                 if (d.hints.isEmpty()) Muted("Noch keine Hinweise. Was hilft beim Lernen dieses Elements?")
                 d.hints.forEach { h -> Hint(h, Role.club_admin in me.roles, id, vm) }
-                // Keyed by the count so the form empties after a new Hinweis, as the web does.
+                // Keyed by the count, so the form empties after a new Hinweis (note).
                 HintEditor(id, null, vm, key = d.hints.size) {}
             }
             HorizontalDivider(color = Tok.line)
@@ -195,7 +195,7 @@ private fun Hint(h: ElementHint, admin: Boolean, elementId: Int, vm: ElementView
     )
 }
 
-/** Schreiben/Vorschau editor; `hint` set = editing that hint. */
+/** Editor with the tabs «Schreiben» (write) and «Vorschau» (preview); a set `hint` means that hint is being edited. */
 @Composable
 private fun HintEditor(elementId: Int, hint: ElementHint?, vm: ElementViewModel, key: Int = 0, onDone: () -> Unit) {
     var text by remember(key) { mutableStateOf(hint?.body.orEmpty()) }

@@ -1,6 +1,6 @@
 package ch.getu.app.logic
 
-// Port of apps/web/src/miniMarkdown.ts: the tree instead of React nodes, the screen draws it.
+// Port of apps/web/src/miniMarkdown.ts: builds a tree instead of React nodes; the screen draws it.
 class Span(val text: String, val bold: Boolean = false, val italic: Boolean = false)
 
 sealed interface Block {

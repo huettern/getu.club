@@ -49,7 +49,7 @@ object Tok {
     val radiusLg = 16.dp
 }
 
-// display 32/36 700 · title 22/28 600 · heading 17/24 600 · body 16/24 400 · label 14/20 500 · caption 12/16 500
+// Type scale, size/line height and weight: display 32/36 700 · title 22/28 600 · heading 17/24 600 · body 16/24 400 · label 14/20 500 · caption 12/16 500.
 private fun style(size: Int, line: Int, weight: Int) =
     TextStyle(fontFamily = FontFamily.SansSerif, fontSize = size.sp, lineHeight = line.sp, fontWeight = FontWeight(weight))
 

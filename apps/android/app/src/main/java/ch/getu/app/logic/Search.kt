@@ -10,7 +10,7 @@ open class Item(val id: String, val name: String, val sub: String)
 private val COMBINING = Regex("[̀-ͯ]")
 private val de: Collator = Collator.getInstance(Locale.GERMAN)
 
-/** Same as the web's `localeCompare(b, 'de')`. */
+/** Same as `localeCompare(b, 'de')` in `apps/web/src/elementSearch.ts`. */
 fun deCompare(a: String, b: String): Int = de.compare(a, b)
 
 fun norm(s: String): String = Normalizer.normalize(s.lowercase(), Normalizer.Form.NFD).replace(COMBINING, "").replace("ß", "ss")
@@ -27,7 +27,7 @@ private fun lev(a: String, b: String): Int {
     return d[a.length][b.length]
 }
 
-/** Letters of t appear in w in order. */
+/** True when the characters of `t` appear in `w` in the same order, not necessarily next to each other. */
 private fun subseq(t: String, w: String): Boolean {
     var i = 0
     for (c in w) if (i < t.length && c == t[i] && ++i == t.length) return true

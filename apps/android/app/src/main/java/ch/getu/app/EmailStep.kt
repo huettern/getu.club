@@ -38,7 +38,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** Error text for POST /me/email (mailError in email.tsx). */
+/** Error text for `POST /me/email` (`mailError` in `apps/web/src/email.tsx`). */
 fun mailError(e: Throwable): String = when {
     e !is ApiError -> GENERIC_ERROR
     e.code == "email_taken" -> "Diese E-Mail-Adresse gehört schon jemand anderem."
@@ -103,7 +103,7 @@ fun EmailStepScreen(app: AppViewModel, onDone: () -> Unit, vm: EmailStepViewMode
     }
 }
 
-/** Shown on every logged-in screen while the address is unverified (EmailBanner in email.tsx). */
+/** Shown on every logged-in screen while the address is unverified (`EmailBanner` in `apps/web/src/email.tsx`). */
 @Composable
 fun EmailBanner(me: Me, snack: SnackbarHostState, onSetEmail: () -> Unit, app: AppViewModel) {
     val scope = rememberCoroutineScope()

@@ -3,7 +3,7 @@ package ch.getu.app.screens
 import org.junit.Test
 
 class ClientOutdatedTest : ScreenTest() {
-    // every operation of a too old build answers 426 `client_outdated`
+    // Every operation of a too old build answers 426 `client_outdated`.
     override fun stubs() {
         for (p in listOf("/me", "/healthz", "/public/login-page")) server.problem("GET", p, 426, "client_outdated")
     }

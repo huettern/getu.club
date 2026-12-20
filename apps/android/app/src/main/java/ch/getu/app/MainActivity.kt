@@ -64,7 +64,7 @@ private fun Root(app: AppViewModel = viewModel()) {
     SideEffect { WindowCompat.getInsetsController((view.context as ComponentActivity).window, view).isAppearanceLightStatusBars = true }
     Column(Modifier.fillMaxSize().background(Tok.surface)) {
         Box(Modifier.fillMaxWidth().background(Tok.surfaceRaised).statusBarsPadding())
-        // 20 dp ink bar directly under the status bar, only outside production.
+        // A 20 dp ink bar under the status bar, only in builds outside production, so test builds are easy to tell apart.
         if (envName != null) Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).background(Tok.ink), Alignment.Center) {
             Text(envName, color = Color.White, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.04.em))
         }
@@ -75,7 +75,7 @@ private fun Root(app: AppViewModel = viewModel()) {
     }
 }
 
-/** The server refused this build (426 `client_outdated`): a banner above the screen, not dismissable, so unsaved input stays visible; it links the store listing. */
+/** The server refused this build (426 `client_outdated`): a banner above the screen that cannot be dismissed, so unsaved input stays visible; it links to the store listing. */
 @Composable
 private fun UpdateNotice() {
     val uri = LocalUriHandler.current
@@ -91,7 +91,7 @@ private fun home(st: AppState) = if (st.needsClub) "club" else if (st.me != null
 @Composable
 private fun Screens(app: AppViewModel, st: AppState) {
     val nav = rememberNavController()
-    // no animations: tab switches and back are instant, the leaving screen vanishes at once (the default is a 700 ms crossfade, predictive back zooms out)
+    // No animations: tab switches and back are instant, the leaving screen vanishes at once (the default is a 700 ms crossfade, predictive back zooms out).
     NavHost(nav, if (st.me == null) "login" else home(st), enterTransition = { EnterTransition.None }, exitTransition = { exitNow }, popEnterTransition = { EnterTransition.None }, popExitTransition = { exitNow }, predictivePopEnterTransition = { EnterTransition.None }, predictivePopExitTransition = { ExitTransition.None }) {
         composable("login") { LoginScreen(app, onForgot = { nav.navigate("forgot") }) }
         composable("forgot") { ForgotScreen(app, onBack = { nav.popBackStack() }) }

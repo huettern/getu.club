@@ -64,7 +64,7 @@ fun PeriodControl(season: Season, p: PayPeriod, onChange: (PayPeriod) -> Unit) {
     }
 }
 
-/** One Einsatz line of the boards: day, then «Tätigkeit · Gruppen · Zeit · Als» (the function only when it is not Leitung, or `always`). */
+/** One Einsatz (assignment) line: day, then «Tätigkeit · Gruppen · Zeit · Als» (the role, shown only when it is not Leitung, or with `always`). */
 @Composable
 private fun EinsatzRow(e: Einsatz, year: Boolean = false) {
     val date = e.date.toString()
@@ -77,7 +77,7 @@ private fun EinsatzRow(e: Einsatz, year: Boolean = false) {
     }
 }
 
-/** Own Einsätze for a period: counts and days, never money (web `MeineEinsaetze`). */
+/** Own Einsätze for a period: counts and days, never money (`apps/web/src/MeineEinsaetze.tsx`). */
 @Composable
 fun MeineEinsaetzeSection() {
     val api = GetuApp.api

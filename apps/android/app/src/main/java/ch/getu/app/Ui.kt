@@ -90,7 +90,7 @@ import ch.getu.api.models.GetLoginPage200Response
 
 private val semibold = FontWeight.SemiBold
 
-/** Primary = petrol fill; otherwise outlined in ink-muted. Disabled is the token "white + line + muted" (the boards' `.btn[disabled]`). */
+/** Primary = petrol fill; otherwise outlined in ink-muted. Disabled is the token "white + line + muted" (the `.btn[disabled]` of the design wireframes in `docs/wireframes`). */
 @Composable
 fun GButton(text: String, onClick: () -> Unit, primary: Boolean = false, enabled: Boolean = true, pill: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth()) {
     val colors = ButtonDefaults.buttonColors(
@@ -136,7 +136,7 @@ fun GField(label: String, value: String, onChange: (String) -> Unit, password: B
     }
 }
 
-/** Error box of the boards: 1.5 dp red border, the first sentence bold in red. */
+/** Error box of the design wireframes: 1.5 dp (density-independent pixels) red border, the first sentence bold in red. */
 @Composable
 fun ErrorText(text: String) {
     if (text.isEmpty()) return
@@ -154,7 +154,7 @@ fun Muted(text: String, modifier: Modifier = Modifier) = Text(text, modifier, co
 @Composable
 fun Title(text: String) = Text(text, style = MaterialTheme.typography.headlineMedium)
 
-/** Top app bar of the boards: 64 dp, white, title left, back arrow when `onBack` is set, icon `actions` right. */
+/** Top app bar of the design wireframes: 64 dp, white, title left, back arrow when `onBack` is set, icon `actions` right. */
 @Composable
 fun AppBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().height(64.dp).background(Tok.surfaceRaised).padding(horizontal = Tok.space1), verticalAlignment = Alignment.CenterVertically) {
@@ -165,7 +165,7 @@ fun AppBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable Row
     HorizontalDivider(color = Tok.line)
 }
 
-/** Light pill snackbar (replaces the web toast): fits its content, centered, separated from the page by a line and a shadow. */
+/** Light pill snackbar (replaces the `toast` of `apps/web/src/act.tsx`): fits its content, centered, separated from the page by a line and a shadow. */
 @Composable
 fun GSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) = SnackbarHost(state, modifier.fillMaxWidth().padding(horizontal = 12.dp), snackbar = {
     Box(Modifier.fillMaxWidth(), Alignment.Center) {
@@ -181,7 +181,7 @@ val exitNow = fadeOut(snap())
 private fun BrandHeader() {
     val shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
     Box(Modifier.fillMaxWidth().height(236.dp).clip(shape).background(Tok.petrol)) {
-        // Rings on their straps, geometry of the 96 unit brand symbol scaled to 300 dp.
+        // Rings on their straps, the geometry of the 96-unit brand symbol, scaled to 300 dp.
         Canvas(Modifier.size(300.dp).align(Alignment.TopEnd).offset(86.dp, (-70).dp)) {
             val u = size.width / 96f
             val strap = Stroke(3.6f * u, cap = StrokeCap.Round)
@@ -222,7 +222,7 @@ fun AuthShell(page: GetLoginPage200Response?, bar: String? = null, onBack: (() -
 @Composable
 fun ColorSquare() = Box(Modifier.size(10.dp).background(Tok.sportGetu, RoundedCornerShape(2.dp)))
 
-/** 2 to 3 options as one segmented control (the boards' `.seg`), 48 dp high. */
+/** 2 to 3 options as one segmented control (the `.seg` of the design wireframes), 48 dp high. */
 @Composable
 fun GSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) =
     SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
@@ -262,7 +262,7 @@ fun PickerSheet(title: String, options: List<Opt>, selected: String, onPick: (St
         }
     }
 
-/** The boards' `.in`: label above, bordered 56 dp field showing the value, chevron; opens a picker. */
+/** The `.in` of the design wireframes: label above, bordered 56 dp field showing the value, chevron; opens a picker. */
 @Composable
 fun PickerField(label: String, value: String, onClick: () -> Unit) =
     Column(verticalArrangement = Arrangement.spacedBy(Tok.space1)) {

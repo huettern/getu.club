@@ -38,7 +38,7 @@ object DeepLink {
 }
 
 /**
- * Push registration. Everything is a no-op when the build has no google-services.json (release for Play without the file, a fresh checkout):
+ * Push registration. Everything is a no-op when the build has no google-services.json (the Firebase config file; a release for Play without it, or a fresh checkout):
  * Firebase is then not initialised and the app works as before, only without reminders.
  */
 object Push {
@@ -51,7 +51,7 @@ object Push {
 
     fun available(ctx: Context) = FirebaseApp.getApps(ctx).isNotEmpty()
 
-    /** Android 13+ needs the user's yes; before that notifications are on. */
+    /** Android 13 and later needs the user's yes; before that, notifications are on. */
     fun granted(ctx: Context) = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     /** Registers this device's token with the server (idempotent). Quietly does nothing without Firebase or without the permission. */
@@ -76,7 +76,7 @@ object Push {
 
 class GetuMessagingService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
-        // only for someone logged in before; the next login registers the token anyway
+        // Only for someone logged in before; the next login registers the token anyway.
         if (GetuApp.prefs.contains("pushToken")) CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { Push.send(token) }
     }
 

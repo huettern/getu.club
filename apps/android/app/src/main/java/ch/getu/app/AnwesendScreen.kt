@@ -119,7 +119,7 @@ private fun time(at: OffsetDateTime) = at.atZoneSameInstant(ZURICH).format(DateT
 private fun slot(g: AttendanceDayGroupsInner) = if (g.startTime != null) "${g.startTime}–${g.endTime}" else "Ohne Zeit"
 private fun logKey(e: AttendanceDayLogInner) = "${e.at}|${e.by.id}|${e.text}"
 
-/** The web Attendance page. Local edits live here and survive rotation; a load replaces them (the web query never refetches by itself). */
+/** The Anwesenheit screen (web: `apps/web/src/Anwesenheit.tsx`). Local edits live here and survive rotation; a load replaces them, and nothing refetches by itself. */
 class AnwesendViewModel : ViewModel() {
     private val api = GetuApp.api
 
@@ -131,7 +131,7 @@ class AnwesendViewModel : ViewModel() {
     ) {
         val names get() = coaches.associate { it.id to it.name } + loaded?.groups.orEmpty().flatMap { g -> g.leaders.map { it.id to it.name } }
         val diff get() = loaded?.let { attendanceDiff(it.groups, present, empties, leaders, skips) }.orEmpty()
-        /** Everybody who leads a group now; a person who no longer leads cannot drive. */
+        /** Everybody who leads a group now; a person who no longer leads cannot be the driver of a Fahrt (a paid trip). */
         val driving get() = loaded?.let { l -> fahrtRows(l.groups, leaders, names).map { it.id }.filter { it in drivers } }.orEmpty()
         /** Something unsaved: worth a warning when leaving. */
         val edits get() = loaded?.let { hasEdits(diff, kind != it.kind || duration != it.durationMin, driving.toSet() != it.drivers.map { d -> d.id }.toSet()) } ?: false
@@ -173,13 +173,13 @@ class AnwesendViewModel : ViewModel() {
         val ids = g.members.filter { it.moved != true }.map { it.id }
         s.copy(present = if (on) s.present + ids else s.present - ids.toSet())
     }
-    // «Kein Training» and «Nicht erfasst» exclude each other (the server refuses both together)
+    // «Kein Training» and «Nicht erfasst» exclude each other (the server refuses both together).
     fun markEmpty(id: UUID) = edit { it.copy(empties = if (id in it.empties) it.empties - id else it.empties + id, skips = it.skips - id) }
     fun markSkipped(id: UUID) = edit { it.copy(skips = if (id in it.skips) it.skips - id else it.skips + id, empties = it.empties - id) }
     fun setLeaders(g: AttendanceDayGroupsInner, ids: List<UUID>) = edit { it.copy(leaders = it.leaders + (g.group.id to ids)) }
     fun flipDriver(id: UUID) = edit { it.copy(drivers = if (id in it.drivers) it.drivers - id else it.drivers + id) }
     fun setDuration(m: Int?) = edit { it.copy(duration = m) }
-    /** A Fahrt belongs to a Wettkampf: another Tätigkeit clears it. */
+    /** A Fahrt (trip) belongs to a Wettkampf (competition): another Tätigkeit (activity) clears it. */
     fun setKind(k: String) = edit { it.copy(kind = k, duration = durationFor(k, it.duration), drivers = if (k == AttendanceKind.Wettkampf) it.drivers else emptySet()) }
 
     /** The snackbar text, or null when the save failed (the reason is in `state.error`). `scope`: a group id saves only that group, "day" only Tätigkeit and Fahrten, null everything (the unsaved-changes dialog). */
@@ -189,7 +189,7 @@ class AnwesendViewModel : ViewModel() {
         state.update { it.copy(busy = true, error = "") }
         return try {
             val own = scope != null && scope != "day"
-            // a Fahrt is valid only for someone the server already knows as Leitung (plus this group's edit)
+            // A Fahrt is valid only for someone the server already knows as Leitung, plus this group's edit.
             val known = fahrtRows(l.groups, if (own) s.leaders.filterKeys { it.toString() == scope } else emptyMap(), s.names).map { it.id }.toSet()
             val sent = if (s.kind == AttendanceKind.Wettkampf) s.driving.filter { scope == null || it in known } else emptyList()
             val diff = when { scope == "day" -> emptyList(); own -> s.diff.filter { it.groupId.toString() == scope }; else -> s.diff }
@@ -203,7 +203,7 @@ class AnwesendViewModel : ViewModel() {
                 if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false)
                 else if (scope == null) fresh(a, cur).copy(notice = notice)
                 else {
-                    // the saved group adopts the server's state, other groups keep their local edits
+                    // The saved group adopts the server's state; other groups keep their local edits.
                     val done = a.groups.filter { it.group.id.toString() == scope }
                     val gid = done.firstOrNull()?.group?.id
                     val doneIds = done.flatMap { g -> g.members.map { it.id } }.toSet()
@@ -236,10 +236,10 @@ private const val NAV = "\u0000nav"
 fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null, wantedGroup: UUID? = null, vm: AnwesendViewModel = viewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
     val max = today()
-    // a task or notification opens the day of the gap with its group in view; a later date than today is never valid
-    // without a date: the latest training day still to record. Once chosen it stays (a save must not move the screen to another day).
+    // A task or notification opens the day of the gap with its group in view. A date later than today is never valid.
+    // Without a date, the latest training day still to record is picked. Once chosen it stays, so a save does not move the screen to another day.
     var date by rememberSaveable { mutableStateOf(wantedDate?.takeIf { it <= max } ?: "") }
-    // the last weeks also feed the jump link of an empty day
+    // The last weeks also feed the jump link of an empty day.
     var recent by remember { mutableStateOf<List<AttendanceCalendarDaysInner>>(emptyList()) }
     LaunchedEffect(Unit) {
         recent = try { GetuApp.api.call { GetuApp.api.attendance.getAttendanceCalendar(LocalDate.parse(addDays(max, -61)), LocalDate.parse(max)) }.days } catch (e: ApiError) { emptyList() }
@@ -247,7 +247,7 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
     }
     LaunchedEffect(date) { if (date.isNotEmpty() && st.loaded == null && !st.loadError) vm.load(date) }
     val scope = rememberCoroutineScope()
-    var pending by rememberSaveable { mutableStateOf<String?>(null) } // what waits for the answer: a date, or "" for leaving the screen
+    var pending by rememberSaveable { mutableStateOf<String?>(null) } // What waits for the answer: a date, or "" when leaving the screen.
     var leaving by remember { mutableStateOf(false) }
     fun changeDate(d: String) { if (d != date) { date = d; vm.load(d) } }
     fun pickDay(d: String) { if (d != date) { if (st.edits) pending = d else changeDate(d) } }
@@ -266,12 +266,12 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
         val text = vm.save(me.id, which) ?: return@launch
         snack.currentSnackbarData?.dismiss()
         then?.invoke()
-        // The screen stays editable, so «Anpassen» only closes the note; it is the boards' replacement for the web's result card.
+        // The screen stays editable, so «Anpassen» only closes the note; it replaces the web's result card (`apps/web/src/Anwesenheit.tsx`).
         snack.showSnackbar(text, "Anpassen", duration = SnackbarDuration.Long)
     }
 
-    var open by rememberSaveable { mutableStateOf(false) } // «Offen»: the catch-up list instead of the calendar day
-    var focus by rememberSaveable { mutableStateOf(wantedGroup?.toString()) } // the group of a tapped open entry
+    var open by rememberSaveable { mutableStateOf(false) } // «Offen» (open) shows the list of groups still to record instead of the calendar day.
+    var focus by rememberSaveable { mutableStateOf(wantedGroup?.toString()) } // The group of a tapped open entry.
     Column(Modifier.fillMaxSize()) {
         AppBar("Anwesenheit")
         GSegmented(listOf("Kalender", "Offen"), if (open) 1 else 0, { open = it == 1 }, Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2))
@@ -300,12 +300,12 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
     }
 }
 
-/** The open groups since the start of the J+S course (the server decides), newest first; a tap opens that date's day. Loaded on each visit, so a recorded group is gone. */
+/** The open groups since the start of the J+S (Jugend+Sport, youth sport) course, as the server decides, newest first; a tap opens that date's day. Loaded on each visit, so a recorded group is gone. */
 @Composable
 private fun OpenList(modifier: Modifier, onPick: (String, UUID) -> Unit) {
     var gaps by remember { mutableStateOf<List<TasksAttendanceInner>?>(null) }
     var failed by remember { mutableStateOf(false) }
-    var picked by rememberSaveable { mutableStateOf<Boolean?>(null) } // null: «Nur meine Gruppen» when any entry is mine
+    var picked by rememberSaveable { mutableStateOf<Boolean?>(null) } // null means «Nur meine Gruppen» (only my groups), the default when any entry is mine.
     LaunchedEffect(Unit) {
         try { gaps = GetuApp.api.call { GetuApp.api.attendance.getMyTasks(catchUp = true) }.attendance } catch (e: ApiError) { failed = true }
     }
@@ -345,7 +345,7 @@ private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: Anwes
     var slotFilter by rememberSaveable { mutableStateOf("") }
     var showLog by rememberSaveable { mutableStateOf(false) }
     var showCal by rememberSaveable { mutableStateOf(false) }
-    // a leader records their own groups (except a link to a group that is not theirs)
+    // A leader records their own groups (except a link to a group that is not theirs).
     var onlyMine by rememberSaveable { mutableStateOf(l.groups.any { it.mine } && l.groups.none { it.group.id == wantedGroup && !it.mine }) }
     LaunchedEffect(date) { showCal = false }
     var pickKind by rememberSaveable { mutableStateOf(false) }
@@ -450,7 +450,7 @@ private fun MonthCard(date: String, loaded: AttendanceDay, onlyMine: Boolean, on
     LaunchedEffect(date) { month = date.take(7) }
     val cells = monthGrid(month)
     var days by remember { mutableStateOf<Map<String, AttendanceCalendarDaysInner>>(emptyMap()) }
-    // decorative: a failed load leaves the month without marks
+    // The marks are decorative: when their load fails, the month shows none.
     LaunchedEffect(month, loaded) {
         days = try { api.call { api.attendance.getAttendanceCalendar(LocalDate.parse("$month-01"), LocalDate.parse(cells.last()!!)) }.days.associateBy { it.date.toString() } } catch (e: ApiError) { emptyMap() }
     }
@@ -600,7 +600,7 @@ private fun OpenChip() =
         Text("Offen", color = Tok.amber, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
     }
 
-/** Selected = petrol-soft with a green check (not filled ink, as the web); a moved member is greyed and cannot be changed. */
+/** Selected = petrol-soft with a green check (not filled ink, as in `apps/web/src/Anwesenheit.tsx`); a moved member is greyed and cannot be changed. */
 @Composable
 private fun NameToggle(name: String, on: Boolean, moved: Boolean, onChange: () -> Unit) {
     Row(

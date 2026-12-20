@@ -15,7 +15,7 @@ fun apparatusName(c: String): String? = Packet.codes.find { it == c.uppercase() 
 /** Legend line after the apparatus codes (the codes and names come from the packet). */
 const val LEGEND_NOTE = "– = kein Training, frei = Training ohne Geräteplan."
 
-/** Range of the two-week table and its navigator: "KW 48–49 · 23. Nov.–6. Dez.". */
+/** Range of the two-week table and its navigator, with KW (calendar week): "KW 48–49 · 23. Nov.–6. Dez.". */
 fun tableRange(now: String): String {
     val m = mondayOf(now)
     val end = addDays(m, 13)
@@ -34,7 +34,7 @@ fun filterDays(days: List<Day>, f: Filter, meId: UUID): List<Day> =
         })
     }
 
-// shortcut: digit runs compare as numbers, the rest case-insensitively (web: localeCompare 'de' numeric); upgrade when names with umlauts must sort like ICU.
+// shortcut: digit runs compare as numbers, the rest case-insensitively (as `localeCompare` with 'de' and numeric in `apps/web/src/planTable.ts`); upgrade when names with umlauts must sort as ICU (the locale collation library) does.
 fun naturalCompare(a: String, b: String): Int {
     val re = Regex("\\d+|\\D+")
     val x = re.findAll(a).map { it.value }.toList()

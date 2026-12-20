@@ -10,7 +10,7 @@ class PersistentCookieJar(
     private val read: () -> Map<String, String>,
     private val write: (Map<String, String>) -> Unit,
 ) : CookieJar {
-    // key "domain|path|name" -> "<request url>\t<Set-Cookie text>"; the url is needed to parse a host-only cookie back
+    // Key "domain|path|name" -> "<request url>\t<Set-Cookie text>"; the url is needed to parse a host-only cookie back.
     private val raw = LinkedHashMap(read())
 
     private fun parse(v: String): Cookie? = v.split('\t', limit = 2).let { Cookie.parse(it[0].toHttpUrl(), it[1]) }

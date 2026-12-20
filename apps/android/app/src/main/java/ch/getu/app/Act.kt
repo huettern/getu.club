@@ -4,7 +4,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 
-// Same texts as the web's act.tsx; the API's error code stays the authority (`already_coaching` etc.).
+// Same texts as `apps/web/src/act.tsx`; the API's error code (for example `already_coaching`) stays the authority.
 private val TEXT = mapOf(
     "slot_taken" to "Schon vergeben",
     "already_coaching" to "Du leitest an diesem Tag schon eine Gruppe",
@@ -28,7 +28,7 @@ fun errText(e: Throwable) = TEXT[(e as? ApiError)?.code] ?: TEXT.getValue("unkno
 
 /**
  * Runs an API change, reloads, then says the result in the snackbar (`block` returns the text, "" for none; with `undo` the snackbar offers «Rückgängig»).
- * A failure shows the web's German text for the API's code. Suspends until the snackbar is gone: launch it, do not wait for it.
+ * A failure shows the German text of `apps/web/src/act.tsx` for the API's code. Suspends until the snackbar is gone: launch it, do not wait for it.
  */
 suspend fun act(snack: SnackbarHostState, reload: suspend () -> Unit, undo: (suspend () -> Any?)? = null, block: suspend () -> String) {
     var failed = false

@@ -39,12 +39,12 @@ import java.util.UUID
 
 // Bits the Start and the Trainingsplan screens share.
 
-/** White card with a hairline border, as the boards' `.card`. */
+/** White card with a hairline border, as the `.card` of the design wireframes (`docs/wireframes`). */
 @Composable
 fun GCard(modifier: Modifier = Modifier, color: Color = Tok.surfaceRaised, edge: Color = Tok.line, edgeWidth: Dp = 1.dp, content: @Composable ColumnScope.() -> Unit) =
     Column(modifier.fillMaxWidth().clip(MaterialTheme.shapes.large).background(color).border(edgeWidth, edge, MaterialTheme.shapes.large), content = content)
 
-/** The group's round dot with a hairline ring (ADR 0017); nothing for no or an unknown colour. Always next to the name, so decorative. */
+/** The group's round dot with a hairline ring (ADR 0017, `docs/adr/0017-group-colour.md`); nothing for no or an unknown colour. Always next to the name, so decorative. */
 @Composable
 fun GroupDot(color: String?) {
     val c = groupColor(color) ?: return
@@ -77,7 +77,7 @@ fun WithDisc(g: GroupSession, title: @Composable () -> Unit) = Row(horizontalArr
 
 fun disc(g: GroupSession) = g.resources.joinToString(" · ")
 
-/** "Leitung: Marco, Du" / "Leitung offen": the web Start's coach line. */
+/** "Leitung: Anna, Du" / "Leitung offen": the coach line of `apps/web/src/Start.tsx`. */
 fun coachNames(g: GroupSession, me: UUID): String {
     val names = g.slots.mapNotNull { x -> x.person?.let { if (it.id == me) "Du" else it.name } }
     return if (names.isEmpty()) "Leitung offen" else "Leitung: " + names.joinToString(", ") + if (g.slots.size > names.size) ", offen" else ""

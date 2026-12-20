@@ -22,7 +22,7 @@ import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.delay
 import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/** The web's print page in a WebView (same layout, no second renderer), then Android's print dialog: print or save as PDF. */
+/** The print page `apps/web/src/ElementPrint.tsx` in a WebView (same layout, no second renderer), then the Android print dialog: print or save as PDF. */
 @Composable
 fun PrintScreen(id: String, name: String, onBack: () -> Unit) {
     val ctx = LocalContext.current
@@ -44,7 +44,7 @@ fun PrintScreen(id: String, name: String, onBack: () -> Unit) {
             loadUrl("$base/elemente/uebungen/$id/drucken")
         }
     }
-    // The page loads the list over the API after it has started: wait for the rows, hide the web's own bar.
+    // The page loads the list over the API after it has started: wait for the rows, hide the page's own bar.
     LaunchedEffect(Unit) {
         repeat(40) {
             web.evaluateJavascript("(function(){var r=document.querySelector('.ph-rows');var b=document.querySelector('.ph-bar');if(b)b.style.display='none';return !!r})()") { if (it == "true") ready = true }

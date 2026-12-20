@@ -24,7 +24,7 @@ fun buildIndex(els: List<Element>) = els.map { Indexed(it, fold(it.title), fold(
 
 data class Filters(val app: String = "", val sw: List<String> = emptyList(), val group: String = "", val level: String = "")
 val NO_FILTERS = Filters()
-/** The "Ohne SW (K, B)" value of the difficulty filter. */
+/** Filter value "none" (NO_SW): matches every element without a difficulty value (SW). */
 const val NO_SW = "none"
 
 data class Exp(val from: String, val to: String)
@@ -41,7 +41,7 @@ private fun parse(q: String, abbr: Map<String, String>): Parsed {
     return p
 }
 
-/** null drops the element. */
+/** A null result drops the element. */
 private fun score(x: Indexed, p: Parsed): Double? {
     val e = x.e
     var s = 0.0
@@ -72,7 +72,7 @@ private val byDefault = Comparator<Element> { a, b ->
 
 class Result(val results: List<Element>, val counts: Map<String, Int>, val total: Int, val exps: List<Exp>)
 
-/** Gerät counts ignore the Gerät and Gruppe filters; the query and the other filters apply. */
+/** Gerät (apparatus) counts ignore the Gerät and Gruppe (group) filters; the query and the other filters apply. */
 fun searchElements(index: List<Indexed>, q: String, abbreviations: List<ElementAbbreviation>, f: Filters): Result {
     val p = parse(q, abbreviations.associate { it.abbr to it.expansion })
     val base = mutableListOf<Pair<Element, Double>>()
@@ -90,7 +90,7 @@ fun searchElements(index: List<Indexed>, q: String, abbreviations: List<ElementA
     return Result(sorted.map { it.first }, counts, base.size, p.exps)
 }
 
-/** What a level tag of the STV catalogue means: «B» Basiselement, «K1-W» Wahlelement im K1, «K3-P» Pflichtelement im K3; unknown tags give null. */
+/** What a level tag of the STV catalogue (Swiss gymnastics federation) means: «B» Basiselement (basic element), «K1-W» Wahlelement (optional element) in K1, «K3-P» Pflichtelement (compulsory element) in K3; unknown tags give null. */
 fun levelName(tag: String): String? {
     if (tag == "B") return "Basiselement"
     val m = Regex("^(K\\d)-([WP])$").find(tag) ?: return null

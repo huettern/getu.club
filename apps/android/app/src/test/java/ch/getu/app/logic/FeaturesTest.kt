@@ -8,7 +8,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-// apps/web/src/features.ts was not available when this was written: these are the plain cases of the dependency table, not a copy of the web's.
+// Plain cases of the dependency table in `apps/web/src/features.ts`, not a copy of `apps/web/src/features.test.ts`.
 class FeaturesTest {
     private val all = listOf(Feature.trainingsplan, Feature.attendance, Feature.elements, Feature.lists)
 

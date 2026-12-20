@@ -43,7 +43,7 @@ class AppViewModel : ViewModel() {
 
     fun setMe(me: Me?) {
         state.update { it.copy(me = me, switching = false, logoRev = if (me?.club?.id != it.me?.club?.id) it.logoRev + 1 else it.logoRev) }
-        // The start-up health call may fail (stack not up yet); retry once someone is logged in.
+        // The start-up health call may fail when the server is not up yet; retry once someone is logged in.
         if (me != null && state.value.env == null) {
             viewModelScope.launch {
                 runCatching { api.call { api.system.getHealth() } }.onSuccess { h -> state.update { it.copy(env = h.env, version = h.version) } }
@@ -60,7 +60,7 @@ class AppViewModel : ViewModel() {
 
     fun logout() {
         viewModelScope.launch {
-            Push.unregister() // while the session still counts
+            Push.unregister() // Must run while the session is still valid.
             runCatching { api.call { api.auth.logout() } }
             api.forgetSession()
             GetuApp.writeDismissal(null)

@@ -165,7 +165,7 @@ class UebungViewModel : ViewModel() {
         state.update { it.copy(busy = false) }
     }
 
-    /** «Neu laden» after a 409: drops the draft. */
+    /** «Neu laden» (reload) after a 409 conflict: drops the draft. */
     suspend fun reload() { state.value.base?.let { load(it.id) } }
 
     suspend fun delete(): Boolean {
@@ -174,7 +174,7 @@ class UebungViewModel : ViewModel() {
         return try { api.call { api.elements.deleteElementList(id) }; true } catch (e: ApiError) { state.update { it.copy(err = errText(e)) }; false }
     }
 
-    /** Duplizieren (`asList` false) or «Als Liste speichern» from the saved list: a new list, assignees not copied; its id. */
+    /** Duplizieren (duplicate; `asList` false) or «Als Liste speichern» (save as list) from the saved list: a new list, assignees not copied; its id. */
     suspend fun copy(asList: Boolean): UUID? {
         val api = GetuApp.api
         val l = state.value.base ?: return null
@@ -415,7 +415,7 @@ private fun CheckSection(d: Draft) {
                     Status.check -> Triple("?", "von Hand prüfen", Tok.amber)
                     Status.info -> Triple("i", "Hinweis", Tok.inkMuted)
                 }
-                // The word is for screen readers only (the web's `sr`).
+                // The word is for screen readers only (the `.sr` class in `apps/web/src/app.css`).
                 val said = "$word: ${c.label}${if (c.status == Status.miss && (c.deduction ?: 0.0) > 0) " (−${"%.2f".format(c.deduction)})" else ""}"
                 Row(Modifier.clearAndSetSemantics { contentDescription = said + if (c.text != c.label) ". ${c.text}" else "" }, Arrangement.spacedBy(Tok.space2)) {
                     Text(icon, Modifier.size(20.dp), color = color, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold))

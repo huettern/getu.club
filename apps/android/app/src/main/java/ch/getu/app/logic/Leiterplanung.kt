@@ -5,7 +5,7 @@ import java.time.ZoneId
 
 // Port of apps/web/src/leiterplanung.ts.
 
-/** Section label by calendar week: "Diese Woche", "Nächste Woche", else "KW 50" (the days carry their own date). */
+/** Section label by calendar week: "Diese Woche", "Nächste Woche", else "KW 50" (KW: Kalenderwoche, calendar week; the days carry their own date). */
 fun weekLabel(date: String, now: String): String {
     val week = mondayOf(date)
     val here = mondayOf(now)
@@ -16,16 +16,16 @@ fun weekLabel(date: String, now: String): String {
     }
 }
 
-/** shortcut: device time is taken as Europe/Zurich, as `canRelease`; the API stays the authority. */
+/** shortcut: the device clock is read as Europe/Zurich, as `canRelease` does in `apps/web/src/dates.ts`; the API stays the authority, upgrade when a club or its coaches work outside the Europe/Zurich time zone. */
 fun hasEnded(date: String, end: String, now: LocalDateTime = LocalDateTime.now(ZoneId.of("Europe/Zurich"))): Boolean =
     !LocalDateTime.parse("${date}T$end").isAfter(now)
 
 fun conflictQuestion(group: String) = "Du leitest gleichzeitig $group – trotzdem übernehmen?"
 
-/** «Leitung nur bis 19:15» while the leader leaves before the session ends (`HH:MM` compares as text). */
+/** Shows «Leitung nur bis 19:15» (leader only until 19:15) while the leader leaves before the session ends (`HH:MM` compares as text). */
 fun untilWarning(until: String?, end: String): String? = until?.takeIf { it < end }?.let { "Leitung nur bis $it" }
 
-/** The holder, head coaches and club admins set or clear `until`; the API refuses everybody else. */
+/** The holder of the slot, head coaches (Hauptleitung) and club admins set or clear `until`; the API refuses everybody else. */
 fun canSetUntil(holder: Boolean, roles: List<String>) =
     holder || Role.head_coach in roles || Role.club_admin in roles
 

@@ -84,7 +84,7 @@ fun FeedbackSheet(me: Me, page: FeedbackPage?, screen: Bitmap?, draft: FeedbackD
     val width = LocalConfiguration.current.screenWidthDp
     var withShot by rememberSaveable { mutableStateOf(true) }
     var shot by remember { mutableStateOf<Shot?>(null) }
-    // The result is written back on Main: under Robolectric the effect otherwise resumes on the worker thread and the write is never seen.
+    // Write the result back on the Main thread: under Robolectric (the JVM test runner) the effect otherwise resumes on a worker thread, and the write is never seen.
     LaunchedEffect(screen) { if (screen != null) { val e = withContext(Dispatchers.Default) { encodeShot(screen) }; withContext(Dispatchers.Main) { shot = e } } }
     val submit = {
         val bad = textError(draft.text)
@@ -159,7 +159,7 @@ class Shot(val jpeg: ByteArray, val preview: Bitmap)
 /** The window behind the sheet, drawn on the main thread before the sheet opens; null when it cannot be drawn. */
 fun captureScreen(view: View): Bitmap? = try { view.rootView.drawToBitmap() } catch (e: Exception) { null }
 
-/** Scaled to 1600 px, JPEG 80, then 60; null when still over 1 MiB (the feedback goes without image). */
+/** Scaled to 1600 px, JPEG 80, then 60; null when still over 1 MiB (the feedback is sent without the image). */
 fun encodeShot(src: Bitmap): Shot? {
     val (w, h) = fitSize(src.width, src.height)
     val bmp = if (w == src.width && h == src.height) src else Bitmap.createScaledBitmap(src, w, h, true)

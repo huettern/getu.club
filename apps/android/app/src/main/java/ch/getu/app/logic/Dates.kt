@@ -48,13 +48,13 @@ fun formatDate(iso: String): String = iso.split('-').reversed().joinToString("."
 /** Last moment to give a slot back: 48 h before the session starts, as "Mi, 11. Nov., 18:00". */
 fun releaseDeadline(date: String, start: String) = "${formatDay(addDays(date, -2))}, $start"
 
-/** shortcut: DST is ignored (48 h = 2 calendar days), the API stays the authority; upgrade if a session ever starts within a DST night. */
+/** shortcut: daylight saving time is ignored (48 h = 2 calendar days), the API stays the authority; upgrade if a session ever starts within a night of a clock change. */
 fun canRelease(date: String, start: String, now: LocalDateTime = LocalDateTime.now(ZURICH)): Boolean =
     LocalDateTime.parse("${addDays(date, -2)}T$start").isAfter(now)
 
 data class Folded(val open: List<String>, val next: List<String>, val later: List<String>)
 
-/** Leiterplanung folding: days 1-7 from `now` open, days 8-14 under "Nächste Woche", the rest later. */
+/** Leiterplanung (handing over leader slots) folding: days 1-7 from `now` open, days 8-14 sit under "Nächste Woche", the rest later. */
 fun foldDates(dates: List<String>, now: String) = Folded(
     dates.filter { it < addDays(now, 7) },
     dates.filter { it >= addDays(now, 7) && it < addDays(now, 14) },

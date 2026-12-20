@@ -17,7 +17,7 @@ class TokensTest {
     )
 
     @Test fun coloursMatchCss() {
-        val css = File("../../web/src/tokens.css").readText() // Gradle runs unit tests in apps/android/app
+        val css = File("../../web/src/tokens.css").readText() // Gradle runs unit tests in apps/android/app, so `../../` leads to apps/
         val found = Regex("--([a-z-]+):\\s*#([0-9a-fA-F]{6})").findAll(css).associate { m ->
             m.groupValues[1].replace(Regex("-([a-z])")) { it.groupValues[1].uppercase() } to m.groupValues[2].toInt(16)
         }

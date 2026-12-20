@@ -8,7 +8,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 
-// The bottom-bar icons of the web (App.tsx ICONS), same 24px stroke paths; circles and rects written as paths.
+// The bottom-bar icons from `apps/web/src/App.tsx` (ICONS): the same 24 px stroke paths, with circles and rectangles written as paths.
 private fun icon(name: String, vararg d: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f).apply {
     d.forEach {
         addPath(PathParser().parsePathString(it).toNodes(), stroke = SolidColor(Color.Black), strokeLineWidth = 2f, strokeLineCap = StrokeCap.Round, strokeLineJoin = StrokeJoin.Round)
@@ -43,7 +43,7 @@ object Icons {
     val eyeOff = icon("eyeOff", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", circle(12, 12, 3), "M4 4l16 16")
     val admin = icon("admin", "M4 6h9M17 6h3M4 12h2M10 12h10M4 18h7M15 18h5", circle(15, 6, 2), circle(8, 12, 2), circle(13, 18, 2))
     val more = icon("more", "M4 7h16M4 12h16M4 17h16")
-    // apparatus icons of the web (icons.tsx), keyed by the two-capital code
+    // Apparatus icons from `apps/web/src/icons.tsx`, keyed by the two-capital code (for example BA).
     private val apparatusIcons = mapOf(
         "BA" to icon("barren", "M2 20h20", "M3 10h14M7 7h14", "M5 10v10M15 10v10M9 7v3M19 7v13"),
         "RE" to icon("reck", "M4 5h16", "M6 5v15M18 5v15M3.5 20h5M15.5 20h5"),

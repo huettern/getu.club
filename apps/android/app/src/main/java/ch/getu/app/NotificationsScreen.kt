@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 
 private val EVERY = listOf(1 to "Täglich", 2 to "Alle 2 Tage", 7 to "Wöchentlich")
 
-/** The web's Mehr › Benachrichtigungen, plus the permission prompt and the token registration (only this app receives the push). */
+/** The Benachrichtigungen (notifications) screen of `apps/web/src/Benachrichtigungen.tsx` under Mehr (more), plus the permission prompt and the token registration (only this app receives the push). */
 @Composable
 fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -> Unit) {
     val api = GetuApp.api
@@ -39,13 +39,13 @@ fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -
     LaunchedEffect(Unit) {
         try { api.call { api.attendance.getMyPreferences() }.also { p = it } } catch (e: ApiError) { failed = true }
     }
-    // Android 13+ asks when the setting is turned on; a «no» leaves the setting saved and says what is missing.
+    // Android 13 and later asks when the setting is turned on; a «no» leaves the setting saved and says what is missing.
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
         if (!ok) scope.launch { snack.showSnackbar("Ohne Erlaubnis zeigt dein Telefon keine Benachrichtigungen an.") }
         else scope.launch { Push.register(ctx) }
     }
 
-    // Every change saves at once, like the admin screens; a failed save keeps the edit visible and says why.
+    // Every change saves at once, like the other admin screens (see `AdminKit.kt`); a failed save keeps the edit visible and says why.
     fun commit(next: Preferences) {
         p = next; error = ""
         scope.launch {

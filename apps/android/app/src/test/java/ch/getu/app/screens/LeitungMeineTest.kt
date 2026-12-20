@@ -28,7 +28,7 @@ class LeitungMeineTest : ScreenTest() {
         more("Meine Einsätze")
         waitFor("Meine Verfügbarkeit")
         shot("meine")
-        waitFor("Leitung nur bis 19:15") // the plan fixture sets `until` on this slot, so the release is «Ersatz suchen»
+        waitFor("Leitung nur bis 19:15") // the plan fixture sets `until` on this slot, so the release is «Ersatz suchen» (find a replacement)
         waitFor("Ersatz suchen"); compose.onAllNodesWithText("Ersatz suchen").onLast().performScrollTo() // the Einsätze above push it below the fold
         tap("Ersatz suchen")
         awaitSent("POST", "/coach-slots/00000000-0000-4000-8000-000000000115/release")

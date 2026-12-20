@@ -17,7 +17,7 @@ import java.util.UUID
 // Same cases as apps/web/src/dates.test.ts.
 class DatesTest {
     @Test fun dateHelpers() {
-        assertEquals("2026-10-26", addDays("2026-10-25", 1)) // across the DST change
+        assertEquals("2026-10-26", addDays("2026-10-25", 1)) // across the daylight saving time change
         assertEquals("2027-01-01", addDays("2026-12-31", 1))
         assertEquals("2026-11-09", mondayOf("2026-11-15")) // Sunday
         assertEquals("2026-11-09", mondayOf("2026-11-09"))

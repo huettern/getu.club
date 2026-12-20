@@ -25,13 +25,13 @@ import org.junit.Assert.assertThrows
 import org.junit.BeforeClass
 import org.junit.Test
 
-/** Runs crypto/vectors/v1/primitives.json (docs/adr/0018) through ionspin over desktop libsodium. */
+/** Runs crypto/vectors/v1/primitives.json (docs/adr/0018-libsodium-spike.md) through ionspin (a Kotlin wrapper of libsodium) on the desktop JVM. */
 class VectorsTest {
     companion object {
         private lateinit var root: JsonObject
 
         @BeforeClass @JvmStatic fun load() {
-            // JNA encodes String arguments with jna.encoding (the locale by default); it must be set before JNA loads, and the length passed below is a UTF-8 byte count.
+            // JNA (the Java native access library) encodes String arguments with jna.encoding (the locale by default); it must be set before JNA loads, and the length passed below is a UTF-8 byte count.
             System.setProperty("jna.encoding", "UTF-8")
             runBlocking { LibsodiumInitializer.initialize() }
             check(Native.getDefaultStringEncoding() == "UTF-8") { "JNA string encoding is not UTF-8" }

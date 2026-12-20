@@ -16,7 +16,7 @@ val KINDS = listOf(FeedbackKind.bug to "Fehler", FeedbackKind.idea to "Verbesser
 
 private val PATH = Regex("""/(?!/)[^:\\\x00-\x1f\x7f]*""")
 
-/** Same rule as the contract: relative app path, no scheme, colon, backslash or control character. */
+/** Same rule as `api/openapi.yaml`: relative app path, no scheme, colon, backslash or control character. */
 fun validPath(p: String) = PATH.matches(p) && p.length <= 500
 
 /** The page as the person sees it right now; null when its path would be rejected (then nothing is sent). */

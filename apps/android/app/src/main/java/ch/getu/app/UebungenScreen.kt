@@ -73,7 +73,7 @@ class UebungenViewModel : ViewModel() {
         state.update { try { State(api.call { api.elements.listElementLists() }) } catch (e: ApiError) { it.copy(error = errText(e)) } }
     }
 
-    /** The web's «Neue Übung oder Liste»: an empty one called «Neue Übung» (with its Gerät) or «Neue Liste»; the new id, or null with the error in the state. */
+    /** «Neue Übung oder Liste» (new routine or list): an empty one called «Neue Übung» (with its Gerät) or «Neue Liste»; the new id, or null with the error in the state. */
     suspend fun create(app: String?): UUID? {
         val api = GetuApp.api
         val routine = app != null
@@ -147,7 +147,7 @@ private val DESC = mapOf(
     ListKind.list to "Eine Liste sammelt Elemente in beliebiger Reihenfolge, auch von mehreren Geräten.",
 )
 
-/** First asks Übung or Liste; a Übung needs its Gerät. */
+/** First asks Übung (routine) or Liste (list); a Übung needs its Gerät (apparatus). */
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
 @Composable
 private fun NewSheet(step: String, onStep: (String) -> Unit, onCreate: (String?) -> Unit) {

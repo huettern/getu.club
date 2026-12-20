@@ -4,7 +4,7 @@ import ch.getu.api.models.Einsatz
 import ch.getu.api.models.Season
 import java.time.LocalDate
 
-// Port of apps/web/src/pay.ts (period, money and list helpers of Entschädigung and Meine Einsätze); apps/web/src/pay.test.ts has the same cases.
+// Port of apps/web/src/pay.ts (period, money and list helpers of Entschädigung (pay) and Meine Einsätze (own assignments)); apps/web/src/pay.test.ts has the same cases.
 val DEFAULT_SEASON = Season(startMonth = 8, startDay = 1)
 val MONTH_NAMES = listOf("Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember")
 private val SHORT = listOf("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez.")

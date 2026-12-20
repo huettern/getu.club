@@ -149,7 +149,7 @@ class AnwesendTest : ScreenTest() {
         waitFor("Kein Training / niemand da")
         compose.onNode(hasContentDescription("Kalender öffnen", substring = true)).performClick()
         waitFor("${LocalDate.now().dayOfMonth} !")
-        compose.onAllNodesWithText("Exportieren").assertCountEquals(0) // the default user is a J+S coach
+        compose.onAllNodesWithText("Exportieren").assertCountEquals(0) // the default user is a J+S (Jugend+Sport) coach
     }
 
     @Test fun nichtErfasstSavesTheGroupAsSkipped() {

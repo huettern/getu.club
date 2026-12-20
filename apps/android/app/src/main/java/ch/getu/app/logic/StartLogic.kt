@@ -13,7 +13,7 @@ fun phaseOf(date: String, start: String, end: String, nowDate: String, nowTime: 
     return if (now < "${date}T$start") Phase.Upcoming else if (now < "${date}T$end") Phase.Running else Phase.Over
 }
 
-/** Label of the Start's training card; «Vorbei» asks for the attendance only when the club has it. */
+/** Label of the Start's training card; «Vorbei» (over) asks for the attendance only when the club has that feature. */
 fun nextLabel(phase: Phase, isToday: Boolean, attendance: Boolean) = when (phase) {
     Phase.Running -> "Läuft gerade"
     Phase.Over -> if (attendance) "Vorbei – Anwesenheit erfassen" else "Vorbei"

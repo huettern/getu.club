@@ -21,7 +21,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
 
-// v2 value sets are plain strings: a value the app does not know must decode, and an absent nullable property is null.
+// API v2 value sets are plain strings: a value the app does not know must decode, and an absent nullable property is null.
 class SerializerTest {
     private companion object {
         // JUnit builds one instance per test; the serializer may be configured only once.

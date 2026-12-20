@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.UUID
 
-/** One range for table, day list and navigator: two weeks from `from`, as the web. */
+/** One range for table, day list and navigator: two weeks from `from`. */
 class PlanViewModel : ViewModel() {
     private val api = GetuApp.api
 
@@ -147,7 +147,7 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
             GSegmented(listOf("Tage", "Tabelle"), if (table) 1 else 0, { table = it == 1 })
             Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2)) {
                 GChip("Nur meine", mine, { mine = !mine })
-                // The web's Tabelle has no training filter, only «Nur meine»; the board shows both. Web wins.
+                // The Tabelle of `apps/web/src/phone.tsx` has no training filter, only «Nur meine»; this board shows both. The web wins where they differ.
                 if (!table) GChip(trainings.find { it.id.toString() == tid }?.name ?: "Alle Trainings", tid != "all", { pickTraining = true }, dropdown = true)
             }
         }
@@ -161,7 +161,7 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
             LazyColumn(
                 Modifier.weight(1f).pointerInput(from) {
                     var dx = 0f
-                    // Swipe right = earlier week, left = later week.
+                    // Swipe right for the earlier week, left for the later week.
                     detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (dx > threshold) vm.setFrom(addDays(from, -7)) else if (dx < -threshold) vm.setFrom(addDays(from, 7)) }) { _, d -> dx += d }
                 },
                 contentPadding = PaddingValues(Tok.space4), verticalArrangement = Arrangement.spacedBy(Tok.space4),
@@ -424,14 +424,14 @@ private fun UntilButtons(x: CoachSlot, s: Session, g: GroupSession, own: Boolean
             android.app.TimePickerDialog(ctx, { _, hh, mm -> set("%02d:%02d".format(hh, mm)) }, h, m, true).show()
         }
         val d = Modifier.semantics { contentDescription = "Gehen früher, ${g.group.name}, ${x.person?.name}" }
-        // own early-leave is a button, the others' «Leitung von X nur bis …» stays a link
+        // Your own early leave is a button; the others' «Leitung von X nur bis …» stays a link.
         if (x.until == null && own) GButton("Früher gehen…", pick, modifier = d)
         else GTextButton(if (x.until != null) "Gehen früher: bis ${x.until} ändern" else "Leitung von ${x.person?.name} nur bis …", pick, d)
         if (x.until != null) GTextButton("Zurücksetzen", { set(null) })
     }
 }
 
-/** Head coach: who coaches, open slots, cancel, devices; each change is saved at once, as on the web. */
+/** Head coach (Hauptleitung): who coaches, open slots, cancel, devices; each change is saved at once. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun EditSheet(s: Session, g: GroupSession, people: List<Person>?, onClose: () -> Unit, run: (SnackbarHostState, suspend () -> String) -> Unit, loadPeople: suspend () -> Unit) {

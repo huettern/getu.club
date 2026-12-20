@@ -7,7 +7,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-/** «Mehr» → «Admin» opens the web admin in the browser; shown for head coach, club admin and J+S coach only. */
+/** «Mehr» → «Admin» opens the web admin (`apps/web/src/admin.tsx`) in the browser; shown for head coach, club admin and J+S (Jugend+Sport) coach only. */
 class AdminLinkTest : ScreenTest() {
     private val realOpener = GetuApp.openUrl
     @After fun restoreOpener() { GetuApp.openUrl = realOpener }

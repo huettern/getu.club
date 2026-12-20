@@ -37,7 +37,7 @@ class RoutineCheckTest {
 
     @Test fun sprungK6WithTheSameJumpTwice() {
         val r = run("SP", "K6", listOf(379, 379))
-        assertEquals(Status.miss, find(r, "doppelt").status) // repeated element [2.11.1.3]
+        assertEquals(Status.miss, find(r, "doppelt").status) // Repeated element, STV Weisungen 2.11.1.3.
         find(r, "Beide Sprünge gleich").let { assertEquals(Status.miss, it.status); assertEquals(3.0, it.deduction!!, 1e-9) }
         assertEquals(3.0, r.totalDeduction, 1e-9)
     }

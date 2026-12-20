@@ -13,13 +13,13 @@ fun needsEmailStep(emailVerified: Boolean, usernameLoginUntil: String?, dismisse
 
 const val RESEND_SECONDS = 60
 
-/** Seconds left until a resend is allowed; `sentAt` and `now` are epoch ms. */
+/** Seconds left until a resend is allowed; `sentAt` and `now` are epoch milliseconds. */
 fun resendLeft(sentAt: Long, now: Long, cooldown: Int = RESEND_SECONDS): Int =
     minOf(cooldown.toDouble(), maxOf(0.0, Math.ceil(cooldown - (now - sentAt) / 1000.0))).toInt()
 
 fun resendLabel(left: Int): String = if (left > 0) "Erneut senden in $left s" else "Erneut senden"
 
-/** Calm text for the 429 of POST /me/email (one mail per minute). */
+/** Text for the 429 answer (too many requests) of `POST /me/email`, which allows one mail per minute. */
 fun waitText(retryAfter: Int? = null): String =
     "Der letzte Link ist eben erst unterwegs. Versuche es in ${maxOf(1, retryAfter ?: RESEND_SECONDS)} Sekunden nochmals."
 

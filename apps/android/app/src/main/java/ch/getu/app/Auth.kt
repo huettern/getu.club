@@ -35,7 +35,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** 429 texts as on the web (`tooMany` in auth.tsx); empty when `e` is not a rate limit. */
+/** The 429 texts of `tooMany` in `apps/web/src/auth.tsx`; empty when `e` is not a rate limit. */
 fun tooMany(e: Throwable): String = when {
     e !is ApiError -> ""
     e.code == "login_locked" -> "Zu viele Fehlversuche. Versuche es in ${lockMinutes(e.retryAfter ?: 0)} Minuten wieder."

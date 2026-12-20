@@ -2,7 +2,7 @@ package ch.getu.app.logic
 
 import ch.getu.api.models.Element
 
-// Port of apps/web/src/routineCheck.ts: STV «Weisungen Einzelgeräteturnen 2026», section numbers in brackets. Re-issued every year: edit the tables only.
+// Port of apps/web/src/routineCheck.ts. The rules are the STV «Weisungen Einzelgeräteturnen 2026» (STV: Swiss Gymnastics Federation; Einzelgeräteturnen: individual apparatus gymnastics). A reference like «STV Weisungen 2.11.1.5» names the section. The Weisungen are re-issued every year, so only the tables change.
 
 val CATS = listOf("K1", "K2", "K3", "K4", "K5", "K6", "K7", "DH")
 
@@ -27,7 +27,7 @@ private class Fixed(val n: Int, val sw: Int)
 private class Range(val n: Int, val min: Int, val max: Int)
 private class KuerRule(val fixed: Fixed?, val range: Range, val dismountMin: Int)
 
-// [3.1.1] Kür: at least 6 different elements; fixed = exactly this SW, range = SW within min..max, dismountMin = SW of the Abgang.
+// STV Weisungen 3.1.1. Kür (free routine): at least 6 different elements; fixed = exactly this SW (Schwierigkeitswert, difficulty value), range = SW within min..max, dismountMin = SW of the Abgang (dismount).
 private val KUER = mapOf(
     "K5" to KuerRule(Fixed(2, 5), Range(4, 4, 7), 5),
     "K6" to KuerRule(Fixed(2, 6), Range(4, 5, 7), 6),
@@ -36,15 +36,15 @@ private val KUER = mapOf(
 )
 private const val KUER_MIN_ELEMENTS = 6
 private val DISMOUNT_FREE = setOf("BO")
-// ASSUMPTION as on the web: the Abgang is the last element and one of the 6 counted ones.
+// Assumption, not stated in the Weisungen and the same as `apps/web/src/routineCheck.ts`: the Abgang (dismount) is the last element and one of the 6 counted ones.
 private const val DISMOUNT_IS_ONE_OF_THE_SIX = true
 
-// [3.1.2] Sprung K5-K7, D/H: two different jumps, one per slot.
+// STV Weisungen 3.1.2. Sprung (vault), K5-K7, D/H (Damen/Herren, women and men): two different jumps, one per slot.
 private val SPRUNG = mapOf(
     "K5" to listOf(5..5, 5..7), "K6" to listOf(6..6, 6..7), "K7" to listOf(7..7, 7..7), "DH" to listOf(5..7, 5..7),
 )
 
-// [3.1.1] Gerätespezifische Anforderungen: heuristics on the title, as on the web.
+// STV Weisungen 3.1.1. Gerätespezifische Anforderungen (apparatus-specific requirements): heuristics on the element title, as in `apps/web/src/routineCheck.ts`.
 private class Req(val label: String, val test: ((Element) -> Boolean)? = null, val rotations: Int? = null, val manual: Boolean = false)
 private val APPARATUS_REQ = mapOf(
     "BO" to listOf(
@@ -60,7 +60,7 @@ private val ROTATION = listOf(
     "vw" to Regex("vorwärts", RegexOption.IGNORE_CASE),
 )
 
-// [2.11.1.5, 2.11.1.6] Leer- und Zwischenschwünge, only Reck, Barren, Schaukelringe: a reminder.
+// STV Weisungen 2.11.1.5 and 2.11.1.6: Leer- und Zwischenschwünge (swing elements), only for Reck, Barren and Schaukelringe: a reminder.
 fun swingRule(cat: String, app: String): String? {
     if (app !in listOf("RE", "BA", "SR")) return null
     if (cat in listOf("K1", "K2", "K3")) return "Leer- und Zwischenschwünge erlaubt."
@@ -69,7 +69,7 @@ fun swingRule(cat: String, app: String): String? {
     return "$leer, keine Zwischenschwünge."
 }
 
-// [2.11.2.7, 2.11.2.8, 2.11.3.4] Deductions in points.
+// STV Weisungen 2.11.2.7, 2.11.2.8 and 2.11.3.4: deductions in points.
 private const val MISSING_ELEMENT = 1.20
 private const val SW_STEP = 0.30
 private const val BASIS_COUNTED = 1.20
@@ -86,7 +86,7 @@ data class RoutineCheck(val format: String, val checks: List<Check>, val totalDe
 private fun sw(e: Element) = e.difficulty?.drop(2)?.toInt() ?: 0
 private fun app(e: Element) = e.apparatus
 
-/** `ids` are the list's element ids in order; ids missing from `elements` are skipped (shortcut as on the web). */
+/** `ids` are the list's element ids in order. shortcut: ids missing from `elements` are skipped silently, upgrade when the user must see a missing element. */
 fun checkRoutine(app: String, cat: String, ids: List<Int>, elements: Map<Int, Element>): RoutineCheck {
     val list = ids.mapNotNull { elements[it] }
     val checks = mutableListOf<Check>()
@@ -96,7 +96,7 @@ fun checkRoutine(app: String, cat: String, ids: List<Int>, elements: Map<Int, El
     fun done(format: String) = RoutineCheck(format, checks, Math.round(checks.sumOf { it.deduction ?: 0.0 } * 100) / 100.0)
     val fmt = FORMAT[cat]?.get(app)
 
-    // Elements of another apparatus and repeated elements never count [2.11.1.3].
+    // Elements of another apparatus and repeated elements never count (STV Weisungen 2.11.1.3).
     val seen = mutableSetOf<Int>()
     val own = list.filter { app(it) == app && seen.add(it.id) }
     val foreign = list.count { app(it) != app }
@@ -115,7 +115,7 @@ fun checkRoutine(app: String, cat: String, ids: List<Int>, elements: Map<Int, El
         return done("Pflichtübung")
     }
 
-    if (fmt is PW) { // K1-4: «xP/yW»
+    if (fmt is PW) { // K1-4: «xP/yW» (x compulsory and y optional elements)
         val pCode = "$cat-P"
         val wCode = "$cat-W"
         var nP = 0
@@ -130,7 +130,7 @@ fun checkRoutine(app: String, cat: String, ids: List<Int>, elements: Map<Int, El
         return done("${fmt.p} Pflicht- und ${fmt.w} Wahlelemente aus dem Wettkampfprogramm $cat")
     }
 
-    if (fmt is Sprung) { // K5+: two different jumps
+    if (fmt is Sprung) { // K5 and up: two different jumps
         val slots = SPRUNG.getValue(cat)
         val jumps = list.filter { app(it) == "SP" }
         fun fits(e: Element, s: IntRange) = sw(e) in s
@@ -180,7 +180,7 @@ fun checkRoutine(app: String, cat: String, ids: List<Int>, elements: Map<Int, El
     if (devR == 0 && rg.size == r.n) ok(lblR, "3.1.1")
     else bad(lblR + if (devR > 0) ": zu leichte Elemente werden aufgestuft" else ": zu wenige Elemente", "2.11.2.7", devR * SW_STEP)
 
-    // Abgang = last element of the list.
+    // Abgang (dismount) = last element of the list.
     val last = list.lastOrNull()
     fmtParts.add("Abgang mind. SW${rule.dismountMin}")
     if (app in DISMOUNT_FREE) ok("Boden: letztes Element und Schlusspose frei", "3.1.1")
@@ -188,11 +188,11 @@ fun checkRoutine(app: String, cat: String, ids: List<Int>, elements: Map<Int, El
     else if (sw(last) < rule.dismountMin) bad("Abgang ${last.difficulty}, verlangt mind. SW${rule.dismountMin}", "2.11.2.8", (rule.dismountMin - sw(last)) * DISMOUNT_SW_STEP)
     else ok("Abgang ${last.difficulty} (mind. SW${rule.dismountMin})", "3.1.1")
 
-    // Bewegungsvielfalt: we only have the Elementgruppe.
+    // Bewegungsvielfalt (variety of movement): the app only has the Elementgruppe (element group).
     val groups = counted.flatMap { it.groups }.toSet()
     if (groups.size >= 2) ok("Elemente aus ${groups.size} verschiedenen Elementgruppen", "3.1.1") else ask("Elemente aus verschiedenen Strukturgruppen wählen (Bewegungsvielfalt)", "3.1.1")
 
-    // Gerätespezifische Anforderungen, each element used at most once.
+    // Apparatus-specific requirements (STV Weisungen 3.1.1), each element used at most once.
     val used = mutableSetOf<Int>()
     fun rotOf(e: Element) = ROTATION.firstOrNull { it.second.containsMatchIn(e.title) }?.first
     for (req in APPARATUS_REQ[app].orEmpty()) {
@@ -209,7 +209,7 @@ fun checkRoutine(app: String, cat: String, ids: List<Int>, elements: Map<Int, El
             else bad(req.label, "2.11.2.7", MISSING_REQ, "Gefunden: " + keys.joinToString(", ").ifEmpty { "keine" } + ". Geschätzt aus den Titeln.")
             continue
         }
-        // prefer an element without a rotation, so it stays free for the rotation requirement
+        // Prefer an element without a rotation, so it stays free for the rotation requirement.
         val cand = counted.filter { it.id !in used && req.test!!(it) }.sortedBy { if (rotOf(it) != null) 1 else 0 }
         if (cand.isNotEmpty()) { used.add(cand[0].id); ok(req.label, "3.1.1") } else bad(req.label, "2.11.2.7", MISSING_REQ)
     }

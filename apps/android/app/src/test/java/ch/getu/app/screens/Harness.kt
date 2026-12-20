@@ -96,7 +96,7 @@ fun dates(s: String): String = Regex("__TODAY(?:\\+(\\d+))?__").replace(s) { Loc
 
 private const val W360 = "w360dp-h740dp-xhdpi"
 
-/** GetuApp minus the second `configureSerializer()` (the generated Serializer is a JVM singleton; Robolectric builds the application per test) and the Coil loader. */
+/** GetuApp minus the second `configureSerializer()` (the generated Serializer is a JVM singleton; Robolectric, the JVM test runner, builds the application per test) and the Coil loader. */
 class TestApp : Application() {
     override fun onCreate() {
         super.onCreate()
@@ -109,7 +109,7 @@ class TestApp : Application() {
 /** Base for screen tests: the real app (MainActivity) against [server], logged in unless the test says otherwise. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-// SDK 37: Espresso (InputManager.getInstance) does not run on it yet.
+// SDK 37: Espresso (the Android UI test library, using InputManager.getInstance) does not run on it yet.
 @Config(sdk = [36], qualifiers = W360, application = TestApp::class)
 abstract class ScreenTest {
     private val name = org.junit.rules.TestName()
@@ -139,7 +139,7 @@ abstract class ScreenTest {
     } catch (e: Throwable) { println("TREE for '$t': " + compose.onAllNodes(androidx.compose.ui.test.isRoot()).onLast().printToString()); throw e }
 
     /** Click the last node with this text: a title and its button can share it (the button comes later). */
-    // the Admin list is longer than the test screen: scroll the row into view when there is a list around it
+    // The Admin list is longer than the test screen: scroll the row into view when there is a list around it.
     fun tap(t: String) { waitFor(t); val n = compose.onAllNodesWithText(t).onLast(); runCatching { n.performScrollTo() }; n.performClick() }
 
     /** A bottom-bar tab (its label is also a title elsewhere, so match the clickable one). */

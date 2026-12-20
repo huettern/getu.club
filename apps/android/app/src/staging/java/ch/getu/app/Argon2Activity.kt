@@ -36,7 +36,7 @@ import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.long
 
-/** Staging-only screen: Argon2id vectors and timing on the phone. Deleted when the real crypto code lands (docs/adr/0018-libsodium-spike.md). */
+/** Staging-only screen: Argon2id (password hash function) vectors and timing on the phone. Deleted when the real crypto code lands (docs/adr/0018-libsodium-spike.md). */
 class Argon2Activity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -72,7 +72,7 @@ class Argon2Activity : ComponentActivity() {
     }
 
     private suspend fun measure(): String {
-        // JNA encodes String arguments with jna.encoding; it must be set before JNA loads, and the length passed to hash() is a UTF-8 byte count.
+        // JNA (the Java native access library) encodes String arguments with jna.encoding; it must be set before JNA loads, and the length passed to hash() is a UTF-8 byte count.
         System.setProperty("jna.encoding", "UTF-8")
         LibsodiumInitializer.initialize()
         check(Native.getDefaultStringEncoding() == "UTF-8") { "JNA string encoding is not UTF-8" }

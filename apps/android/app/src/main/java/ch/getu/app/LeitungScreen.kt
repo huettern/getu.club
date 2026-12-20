@@ -57,7 +57,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 
-/** Open slots of the next 60 days (the web Board's query). */
+/** Open slots of the next 60 days (the query of `apps/web/src/Board.tsx`). */
 class LeitungViewModel : ViewModel() {
     data class State(val all: List<BoardEntry>? = null, val error: Boolean = false, val refreshing: Boolean = false)
 
@@ -74,7 +74,7 @@ class LeitungViewModel : ViewModel() {
     }
 }
 
-/** The web's `Item`: colour square + bold title, muted lines, one action on the right. */
+/** The `Item` of `apps/web/src/Board.tsx`: colour square, bold title, muted lines, one action on the right. */
 @Composable
 fun SlotItem(t: TrainingRef, start: String, end: String, g: GroupSession, extra: String?, warn: Boolean = false, co: String? = null, below: @Composable () -> Unit = {}, action: @Composable () -> Unit) =
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(start = Tok.space4, end = Tok.space2), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {

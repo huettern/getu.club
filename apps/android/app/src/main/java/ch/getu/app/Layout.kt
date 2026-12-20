@@ -84,7 +84,7 @@ private fun capturePage(e: NavBackStackEntry?): FeedbackPage? {
     return capturePage("/" + route.replace(Regex("\\{(\\w+)\\}")) { e.arguments?.get(it.groupValues[1])?.toString().orEmpty() }, "", TITLES[route])
 }
 
-/** Logged-in shell: bottom bar Start, Anwesenheit, Trainingsplan, Leiterplanung, Mehr (bottom sheet). Mirrors the web phone bar. */
+/** Logged-in shell: bottom bar Start, Anwesenheit, Trainingsplan, Leiterplanung, Mehr (bottom sheet). Mirrors the bottom bar of `apps/web/src/phone.tsx`. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
@@ -101,9 +101,9 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
     LaunchedEffect(Unit) { GetuApp.api.featureOff.collect { off = true; app.refreshMe() } }
     LaunchedEffect(route) { off = false }
     val manager = me.roles.any { it == Role.head_coach || it == Role.club_admin }
-    // a link with arguments (task, notification) must not restore the tab's old state, or it would ignore them
+    // A link with arguments (task, notification) must not restore the tab's old state, or it would ignore them.
     val goNow = { to: String -> more = false; nav.navigate(to) { launchSingleTop = true; popUpTo(nav.graph.findStartDestination().id) { saveState = true }; restoreState = '?' !in to } }
-    // unsaved attendance edits: the attendance screen asks first and then runs the navigation
+    // Unsaved attendance edits: the attendance screen asks first, then runs the navigation.
     val go = { to: String -> if (AttendanceGuard.dirty) AttendanceGuard.blocked = { goNow(to) } else goNow(to) }
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val link by DeepLink.pending.collectAsStateWithLifecycle()
@@ -116,7 +116,7 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
     var fbShot by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val view = androidx.compose.ui.platform.LocalView.current
     val scope = rememberCoroutineScope()
-    // Boards: petrol icon on a petrol-soft pill, ink label.
+    // Design wireframes (`docs/wireframes`): petrol icon on a petrol-soft pill, ink label.
     val colors = NavigationBarItemDefaults.colors(unselectedIconColor = Tok.inkMuted, unselectedTextColor = Tok.inkMuted, selectedIconColor = Tok.petrol, selectedTextColor = Tok.ink, indicatorColor = Tok.petrolSoft)
 
     CompositionLocalProvider(LocalLogoRev provides st.logoRev) {
@@ -125,7 +125,7 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
         snackbarHost = { GSnackbarHost(snack) },
         bottomBar = {
             HorizontalDivider(color = Tok.line)
-            // five labels share 360 dp: at large text size «Leiterplanung» would break mid-word, so the bar keeps the normal size
+            // Five labels share 360 dp (density-independent pixels): at a large text size «Leiterplanung» would break mid-word, so the bar keeps the normal size.
             val d = LocalDensity.current
             CompositionLocalProvider(LocalDensity provides Density(d.density, 1f)) {
             NavigationBar(containerColor = Tok.surfaceRaised) {
@@ -139,7 +139,7 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
     ) { pad ->
         Column(Modifier.padding(pad)) {
         if (!me.emailVerified) EmailBanner(me, snack, onSetEmail, app)
-        // no animations: tab switches and back are instant, the leaving screen vanishes at once (the default is a 700 ms crossfade, predictive back zooms out)
+        // No animations: tab switches and back are instant, the leaving screen vanishes at once (the default is a 700 ms crossfade, predictive back zooms out).
         if (off) FeatureOff { off = false; go("start") }
         else NavHost(nav, "start", Modifier.weight(1f), enterTransition = { EnterTransition.None }, exitTransition = { exitNow }, popEnterTransition = { EnterTransition.None }, popExitTransition = { exitNow }, predictivePopEnterTransition = { EnterTransition.None }, predictivePopExitTransition = { ExitTransition.None }) {
             composable("start") { StartScreen(me, snack, { more = true }, go) }
