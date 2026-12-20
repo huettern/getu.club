@@ -38,7 +38,7 @@ struct RootView: View {
 }
 
 /// Shown above the current screen once the server answers 426, so an unsaved draft stays visible.
-/// shortcut: text only, no store link, because the app has no App Store id yet; add a button to the listing once it exists.
+/// shortcut: text only, no store link because there is no App Store id yet, add the link once the app is listed.
 struct OutdatedBanner: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tok.space2) {
@@ -64,7 +64,7 @@ struct LoginFlow: View {
     }
 }
 
-/// Tab bar of the logged-in app (the same tabs as Android's bottom bar plus «Mehr»), gated by the club's features.
+/// Tab bar of the logged-in app (plus «Mehr»), gated by the club's features.
 enum AppTab: Hashable { case start, anwesend, plan, leitung, mehr }
 
 struct ShellView: View {
@@ -87,15 +87,15 @@ struct ShellView: View {
     }
 }
 
-/// The Admin row of «Mehr» shows for managers (head_coach, club_admin) and J+S coaches, like the web.
+/// The Admin row of «Mehr» shows for managers (head_coach, club_admin) and J+S (Jugend+Sport) coaches, as in apps/web/src/App.tsx.
 func showsAdmin(_ roles: [String]) -> Bool { roles.contains(V.head_coach) || roles.contains(V.club_admin) || roles.contains(V.js_coach) }
-/// The web admin page lives under the API server's base URL.
+/// The admin page (apps/web/src/admin.tsx) lives under the API server's base URL.
 func adminURL(_ base: URL) -> URL { base.appendingPathComponent("admin") }
 
 /// «App 1.2 · Server 3.4 · API v2»; the server part is «–» until /healthz answered.
 func versionLine(app: String, server: String?) -> String { "App \(app) · Server \(server ?? "–") · API v2" }
 
-/// «Mehr»: the rows of Android's more sheet, gated like there.
+/// «Mehr»: the rows of the more menu, gated by the club's features.
 struct MoreView: View {
     let app: AppModel
     @Environment(\.openURL) private var openURL

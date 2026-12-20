@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of apps/android/.../logic/Screenshot.kt (the size helper in apps/web/src/screenshot.ts). Same test cases.
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/Screenshot.kt (the size helper in apps/web/src/screenshot.ts). Same test cases.
 
 let SHOT_MAX_SIDE = 1600
 let SHOT_MAX_BYTES = 1024 * 1024

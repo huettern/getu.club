@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of apps/android/.../logic/Feedback.kt (itself a port of apps/web/src/feedback.ts). Change all sides together; the test cases are the same.
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/Feedback.kt (itself a port of apps/web/src/feedback.ts). Change all sides together; the test cases are the same.
 
 typealias FeedbackBody = Operations.createFeedback.Input.Body.jsonPayload
 
@@ -14,7 +14,7 @@ struct FeedbackDraft: Equatable {
 
 let KINDS: [(Components.Schemas.FeedbackKind, String)] = [(V.bug, "Fehler"), (V.idea, "Verbesserung"), (V.question, "Frage")]
 
-/// Same rule as the contract: relative app path, no scheme, colon, backslash or control character.
+/// Same rule as the feedback path in `api/openapi.yaml`: relative app path, no scheme, colon, backslash or control character.
 func validPath(_ p: String) -> Bool {
     p.hasPrefix("/") && !p.hasPrefix("//") && p.utf16.count <= 500
         && !p.unicodeScalars.contains { $0 == ":" || $0 == "\\" || $0.value < 0x20 || $0.value == 0x7f }
@@ -28,7 +28,7 @@ func capturePage(_ pathname: String, _ search: String, _ h1: String?) -> Compone
     return .init(path: path, title: String(title.prefix(200)))
 }
 
-/// Titles of the iOS screens a feedback can come from, keyed by app path (Android's TITLES, for the screens iOS has).
+/// Titles of the screens a feedback can come from, keyed by app path (as `TITLES` in apps/android/app/src/main/java/ch/getu/app/Layout.kt).
 let PAGE_TITLES = [
     "/start": "Start", "/plan": "Trainingsplan", "/anwesend": "Anwesenheit", "/leitung": "Leiterplanung", "/mehr": "Mehr",
     "/elemente": "Elemente", "/uebungen": "Übungen und Listen", "/meine": "Meine Einsätze", "/benachrichtigungen": "Benachrichtigungen",

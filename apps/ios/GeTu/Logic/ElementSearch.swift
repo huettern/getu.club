@@ -1,13 +1,13 @@
 import Foundation
 
-// Port of apps/android/.../logic/ElementSearch.kt (itself a port of apps/web/src/elementSearch.ts).
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/ElementSearch.kt (itself a port of apps/web/src/elementSearch.ts).
 typealias CatElement = Components.Schemas.Element
 typealias Abbreviation = Components.Schemas.ElementAbbreviation
 
-/// UI order of the apparatus filter (shared with web and Android, so a code list here); the names come from the manifest.
+/// Order of the apparatus filter, as in apps/web/src/elementSearch.ts; the names come from the manifest.
 let APPARATUS: [(String, String)] = ["BO", "RE", "BA", "SSB", "SR", "SP"].map { ($0, resourceName($0) ?? $0) }
 func appCode(_ e: CatElement) -> String { e.apparatus ?? "" }
-/// The catalogue marks held elements with a trailing `--`; it reads like an import error, so it is not shown.
+/// The catalogue marks a hold element (Halteelement) with a trailing `--`; it looks like an import error, so `cleanTitle` strips it before display.
 func cleanTitle(_ t: String) -> String { t.replacingOccurrences(of: "\\s*--(?=[\\s),]|$)", with: "", options: .regularExpression) }
 func isHeld(_ t: String) -> Bool { cleanTitle(t) != t }
 func code(_ a: String?) -> String { (a ?? "").uppercased() }
@@ -26,7 +26,7 @@ func buildIndex(_ els: [CatElement]) -> [Indexed] { els.map { Indexed(e: $0, ft:
 
 struct Filters: Equatable { var app = ""; var sw: [String] = []; var group = ""; var level = "" }
 let NO_FILTERS = Filters()
-/// The "Ohne SW (K, B)" value of the difficulty filter.
+/// Filter value "none" (NO_SW): matches every element without a difficulty value (SW).
 let NO_SW = "none"
 
 struct Exp: Equatable { let from: String; let to: String }
@@ -76,7 +76,7 @@ private func byDefault(_ a: CatElement, _ b: CatElement) -> Int {
 
 struct ElementResult { let results: [CatElement]; let counts: [String: Int]; let total: Int; let exps: [Exp] }
 
-/// Gerät counts ignore the Gerät and Gruppe filters; the query and the other filters apply.
+/// Counts per Gerät (apparatus) ignore the Gerät and Gruppe (group) filters; the query and the other filters still apply.
 func searchElements(_ index: [Indexed], _ q: String, _ abbreviations: [Abbreviation], _ f: Filters) -> ElementResult {
     let p = parse(q, Dictionary(abbreviations.map { ($0.abbr, $0.expansion) }, uniquingKeysWith: { _, b in b }))
     var base: [(CatElement, Double)] = []
@@ -98,7 +98,7 @@ func searchElements(_ index: [Indexed], _ q: String, _ abbreviations: [Abbreviat
     return ElementResult(results: sorted.map(\.element.0), counts: counts, total: base.count, exps: p.exps)
 }
 
-/// What a level tag of the STV catalogue means: «B» Basiselement, «K1-W» Wahlelement im K1, «K3-P» Pflichtelement im K3; unknown tags give nil.
+/// What a level tag of the STV catalogue means: «B» (Basiselement, basic element), «K1-W» (Wahlelement, optional element in K1), «K3-P» (Pflichtelement, compulsory element in K3); unknown tags give nil.
 func levelName(_ tag: String) -> String? {
     if tag == "B" { return "Basiselement" }
     guard let m = tag.wholeMatch(of: /(K[0-9])-([WP])/) else { return nil }

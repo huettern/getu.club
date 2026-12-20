@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// The cases of apps/android/.../logic/LeiterplanungTest.kt.
+// The cases of apps/android/app/src/test/java/ch/getu/app/logic/LeiterplanungTest.kt.
 final class LeiterplanungTests: XCTestCase {
     func testHasEndedComparesTheEndTime() {
         XCTAssertTrue(hasEnded("2026-11-27", "20:00", now: "2026-11-27T20:00:00"))
@@ -17,7 +17,7 @@ final class LeiterplanungTests: XCTestCase {
         XCTAssertEqual("Zwischen 18:00 und 20:00 Uhr.", untilError("20:00", "18:00", "20:00"))
     }
 
-    // No Kotlin case: the time the picker opens on.
+    // No shared case: the time the picker opens on.
     func testUntilInitialIs15MinutesBeforeTheEnd() {
         XCTAssertEqual("19:45", untilInitial(nil, "20:00"))
         XCTAssertEqual("19:15", untilInitial("19:15", "20:00"))

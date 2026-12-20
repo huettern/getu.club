@@ -3,7 +3,7 @@ import Observation
 import UIKit
 import UserNotifications
 
-private let DISMISSAL = "getu.emailStep" // same key as the web's sessionStorage entry and Android's prefs
+private let DISMISSAL = "getu.emailStep" // Same key as apps/web/src/emailStep.ts and apps/android/app/src/main/java/ch/getu/app/GetuApp.kt.
 
 struct AttendanceWish: Equatable { var date: String?; var group: String? }
 
@@ -24,13 +24,13 @@ final class AppModel {
     /// The e-mail step opened from the banner although nothing demands it.
     var emailRequested = false
     var dismissal: Dismissal?
-    /// One-line message at the bottom (Android's snackbar), with «Rückgängig» when `toastUndo` is set.
+    /// One-line message at the bottom, with «Rückgängig» when `toastUndo` is set.
     var toast: String?
     var toastUndo: (() -> Void)?
     var toastLabel = "Rückgängig"
-    /// Selected tab of the shell; the Start's cards and buttons switch it (Android's `go`).
+    /// Selected tab of the shell; the Start's cards and buttons switch it.
     var tab: AppTab = .start
-    /// Attendance of the day being recorded; it lives here so unsaved edits survive a tab switch. A new login or club starts a fresh one.
+    /// Anwesenheit (attendance) of the day being recorded; it lives here so unsaved edits survive a tab switch. A new login or club starts a fresh one.
     var attendance = AnwesendModel()
     /// Set by `openAttendance`; the Anwesenheit screen takes it once.
     var attendanceWish: AttendanceWish?
@@ -39,7 +39,7 @@ final class AppModel {
     /// Cache-busting counter of the club logo (its URL is the same after an upload).
     var logoRev = 0
     private var started = false
-    /// APNs token of this phone, and the one the server knows for the logged-in person.
+    /// Apple Push Notification service (APNs) token of this phone, and the one the server knows for the logged-in person.
     private var apnsToken: String?
     private var registeredToken: String?
 
@@ -109,7 +109,7 @@ final class AppModel {
         }
     }
 
-    /// Asks for the permission (Android: when a notification setting is turned on); true when granted.
+    /// Asks for the permission (when a notification setting is turned on); true when granted.
     func askPush() async -> Bool {
         let ok = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
         if ok { UIApplication.shared.registerForRemoteNotifications() }
@@ -131,7 +131,7 @@ final class AppModel {
     }
 
     /// Runs an API change, reloads, then says the result in the toast (`block` returns the text, "" for none; with `undo` the toast offers «Rückgängig»).
-    /// A failure shows the web's German text for the API's code (Android's `act`).
+    /// A failure shows the German text for the API's error code (`Logic/ErrorTexts.swift`).
     func act(reload: @escaping () async -> Void, undo: (() async throws -> Void)? = nil, _ block: () async throws -> String) async {
         var failed = false
         var text: String
@@ -155,7 +155,7 @@ final class AppModel {
 
     func logout() {
         Task {
-            if let t = registeredToken { _ = try? await Api.call { try await Api.client.removeMyDevice(path: .init(token: t)).noContent } } // while the session still counts
+            if let t = registeredToken { _ = try? await Api.call { try await Api.client.removeMyDevice(path: .init(token: t)).noContent } } // The server needs the session for this call, so it runs before the logout.
             registeredToken = nil
             _ = try? await Api.call { try await Api.client.logout().noContent }
             Api.forgetSession()

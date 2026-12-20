@@ -176,7 +176,7 @@ struct GroupSheetView: View {
 
 extension CoachSlot: Identifiable {}
 
-/// Head coach: who coaches, open slots, cancel, devices; each change is saved at once, as on the web.
+/// Head coach: who coaches, open slots, cancel, devices; each change is saved at once.
 struct EditSheetView: View {
     let app: AppModel
     let model: PlanModel

@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where a tapped notification leads (Android's `DeepLink.from`).
+/// Where a tapped notification leads (`DeepLink.from` in apps/android/app/src/main/java/ch/getu/app/Push.kt).
 enum PushTarget: Equatable { case attendance(date: String), openSlots }
 
 /// The payload the API sends: `kind` with `attendance_gap` (plus a `date`) or `open_slots`; anything else is ignored.

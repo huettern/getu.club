@@ -1,12 +1,12 @@
 import SwiftUI
 
-// Bits the Start and the Trainingsplan screens share (Android's PlanUi.kt).
+// Bits the Start and the Trainingsplan screens share (as in apps/android/app/src/main/java/ch/getu/app/PlanUi.kt).
 
 struct ColorSquare: View {
     var body: some View { RoundedRectangle(cornerRadius: 2).fill(Tok.color("sport-getu")).frame(width: 10, height: 10).accessibilityHidden(true) }
 }
 
-/// Round ringed dot before a group name (ADR 0017); nothing for no or an unknown colour. The name beside it carries the information.
+/// Round ringed dot before a group name (docs/adr/0017-group-colour.md); nothing for no or an unknown colour. The name beside it carries the information.
 struct GroupDot: View {
     let color: String?
     var body: some View {
@@ -14,7 +14,7 @@ struct GroupDot: View {
     }
 }
 
-/// White card with a hairline border, as the boards' `.card`.
+/// White card with a hairline border, as the design's `.card`.
 struct GCard<Content: View>: View {
     var fill: Color = Tok.surfaceRaised
     var edge: Color = Tok.line
@@ -44,7 +44,7 @@ struct Apparatus: View {
     }
 }
 
-/// Wraps its children onto lines (Android's FlowRow).
+/// Wraps its children onto lines (as `FlowRow` in apps/android/app/src/main/java/ch/getu/app/PlanUi.kt).
 struct FlowLayout: Layout {
     var hSpacing: CGFloat = Tok.space4
     var vSpacing: CGFloat = Tok.space1
@@ -88,7 +88,7 @@ struct WithDisc<Title: View>: View {
     }
 }
 
-/// "Leitung: Marco, Du" / "Leitung offen": the web Start's coach line.
+/// "Leitung: <name>, Du" / "Leitung offen": the coach line of a group on the Start.
 func coachNames(_ g: GroupSession, _ me: String) -> String {
     let names = g.slots.compactMap { x in x.person.map { $0.id == me ? "Du" : $0.name } }
     return names.isEmpty ? "Leitung offen" : "Leitung: " + names.joined(separator: ", ") + (g.slots.count > names.count ? ", offen" : "")
@@ -124,7 +124,7 @@ struct GChip: View {
 
 struct Opt: Identifiable { let id: String; let label: String; var square = false; var sub: String? = nil; var enabled = true }
 
-/// One choice out of many as a sheet with a list (search above 10 options or on demand), the iOS form of Android's PickerSheet.
+/// One choice out of many as a sheet with a list (search above 10 options or on demand).
 struct PickerSheet: View {
     let title: String
     let options: [Opt]

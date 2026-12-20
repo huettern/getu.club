@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// Same cases as apps/android/.../logic/ClubsTest.kt.
+// Same cases as apps/android/app/src/test/java/ch/getu/app/logic/ClubsTest.kt.
 final class ClubsTests: XCTestCase {
     func testLabelsRolesInAFixedOrder() {
         XCTAssertEqual("Leitung, Hauptleitung, Vereinsadmin", roleLabels([V.club_admin, V.coach, V.head_coach]))

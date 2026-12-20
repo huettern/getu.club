@@ -349,7 +349,7 @@ private struct CheckSection: View {
         case .info: ("i", "Hinweis", Tok.inkMuted)
         }
         let label = c.label + (c.status == .miss && (c.deduction ?? 0) > 0 ? " (−\(String(format: "%.2f", c.deduction!)))" : "")
-        // The word is for screen readers only (the web's `sr`).
+        // The word is for screen readers only (the `sr` class of the web page).
         let text = VStack(alignment: .leading, spacing: 0) {
             Text(label).tok("body").foregroundStyle(Tok.ink)
             if c.text != c.label { Muted(c.text) }

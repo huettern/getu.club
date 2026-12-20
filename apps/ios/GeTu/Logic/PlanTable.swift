@@ -1,7 +1,7 @@
 import Foundation
 
-// Port of apps/android/.../logic/PlanTable.kt (itself a port of apps/web/src/planTable.ts). Dates are the plan's `Day.date` as YYYY-MM-DD strings.
-// Kotlin's Table, Row, Week, Cell are named Plan* here: SwiftUI owns the short names.
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/PlanTable.kt (itself a port of apps/web/src/planTable.ts). Dates are the plan's `Day.date` as YYYY-MM-DD strings.
+// Table, Row, Week and Cell of PlanTable.kt are named Plan* here: SwiftUI owns the short names.
 
 typealias Day = Components.Schemas.Day
 typealias Session = Components.Schemas.Session
@@ -10,7 +10,7 @@ typealias CoachSlot = Components.Schemas.CoachSlot
 typealias TrainingStatus = Components.Schemas.TrainingStatus
 typealias Training = Components.Schemas.Training
 
-/// The generated `Session` is an allOf (`value1` base, `value2` groups); these read like the flat model of the contract.
+/// The generated `Session` is an allOf of a base (`value1`) and groups (`value2`); these read like the flat model in `api/openapi.yaml`.
 extension Session {
     var id: String { value1.id }
     var training: Components.Schemas.TrainingRef { value1.training }
@@ -33,7 +33,7 @@ extension GroupSession {
 /// "Tu 1 · Rookies – K1"
 func groupLabel(_ name: String, _ level: String) -> String { level.isEmpty ? name : "\(name) · \(level)" }
 
-/// Full name of a resource code (web icons.tsx apparatusName).
+/// Full name of a resource code (`apparatusName` in apps/web/src/icons.tsx).
 func apparatusName(_ c: String) -> String? { resourceName(c) }
 let LEGEND = "Geräte: " + RESOURCE_TYPES.map { "\($0.code) \($0.name)" }.joined(separator: " · ") + ". – = kein Training, frei = Training ohne Geräteplan."
 
@@ -59,10 +59,10 @@ func filterDays(_ days: [Day], _ f: String, _ meId: String) -> [Day] {
     }
 }
 
-/// shortcut: digit runs compare as numbers, the rest case-insensitively (web: localeCompare 'de' numeric); upgrade when names with umlauts must sort like ICU.
+/// shortcut: digit runs compare as numbers, the rest case-insensitively (as `localeCompare` in apps/web/src/planTable.ts); upgrade when names with umlauts must sort by locale rules.
 func naturalCompare(_ a: String, _ b: String) -> Int {
     func digit(_ c: Character) -> Bool { c.isASCII && c.isNumber }
-    func runs(_ s: String) -> [String] { // \d+|\D+
+    func runs(_ s: String) -> [String] { // Split into digit runs and the rest: "Tu 12" gives "Tu " and "12".
         var out: [String] = []
         for ch in s {
             if let l = out.last, digit(l.first!) == digit(ch) { out[out.count - 1].append(ch) } else { out.append(String(ch)) }
@@ -125,7 +125,7 @@ func buildTable(_ days: [Day], _ now: String) -> PlanTable {
     let weeks = [monday, addDays(monday, 7)].map { m in
         PlanWeek(label: "KW \(isoWeek(m)) · \(formatWeek(m))", rows: days.filter { mondayOf($0.date) == m }.compactMap(rowOf))
     }
-    let sorted = trainings.sorted { a, b in a.start != b.start ? a.start < b.start : naturalCompare(a.name, b.name) < 0 } // the plan carries no `pos`
+    let sorted = trainings.sorted { a, b in a.start != b.start ? a.start < b.start : naturalCompare(a.name, b.name) < 0 } // The plan has no position field to sort by.
     return PlanTable(trainings: sorted, weeks: weeks)
 }
 
@@ -141,7 +141,7 @@ func buildRotated(_ days: [Day], _ now: String, _ meId: String, onlyMine: Bool =
     let t = buildTable(days, now)
     let rows = t.weeks.flatMap(\.rows)
     let dates = rows.map { RotDate(date: $0.date, closed: $0.closed) }
-    var info: [String: (String, Bool)] = [:] // date|groupId
+    var info: [String: (String, Bool)] = [:] // Keyed by "date|groupId".
     var times: [String: [(String, String)]] = [:] // training → weekday → "18:00–20:00", in order of appearance
     var mineGroups = Set<String>()
     for d in days where dates.contains(where: { $0.date == d.date }) { for s in d.sessions {

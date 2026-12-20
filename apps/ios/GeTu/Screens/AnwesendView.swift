@@ -4,7 +4,7 @@ private let COACH_ROLES: Set<Components.Schemas.Role> = [V.coach, V.head_coach, 
 private func logKey(_ e: AttLog) -> String { "\(e.at.timeIntervalSince1970)|\(e.by.id)|\(e.text)" }
 func slotLabel(_ g: AttGroup) -> String { g.startTime.map { "\($0)–\(g.endTime ?? "")" } ?? "Ohne Zeit" }
 
-/// The web Attendance page. Local edits live here (in `AppModel`, so they survive a tab switch); a load replaces them (the web query never refetches by itself).
+/// The Anwesenheit page (apps/web/src/Anwesenheit.tsx). Local edits live here (in `AppModel`, so they survive a tab switch); a load replaces them (the web query never refetches by itself).
 /// The UI state of the screen lives here too, so snapshots can set it.
 @Observable @MainActor
 final class AnwesendModel {
@@ -147,14 +147,14 @@ final class AnwesendModel {
     func setLeaders(_ g: AttGroup, _ ids: [String]) { edit { leaders[g.group.id] = ids } }
     func flipDriver(_ id: String) { edit { if drivers.contains(id) { drivers.remove(id) } else { drivers.insert(id) } } }
     func setDuration(_ m: Int?) { edit { duration = m } }
-    /// A Fahrt belongs to a Wettkampf: another Tätigkeit clears it.
+    /// A Fahrt (trip) belongs to a Wettkampf: another Tätigkeit (kind of day, such as Training) clears it.
     func setKind(_ k: AttendanceKind) { edit { kind = k; duration = durationFor(k, duration); if k != V.Wettkampf { drivers = [] } } }
 
     func body(_ diff: [GroupDiff], _ sent: [String]) -> Operations.saveAttendance.Input.Body.jsonPayload {
         .init(kind: kind, durationMin: duration, drivers: sent, groups: diff.map { .init(groupId: $0.groupId, added: $0.added, removed: $0.removed, leaders: $0.leaders, empty: $0.empty ? true : nil, skipped: $0.skipped ? true : nil) })
     }
 
-    /// The toast text, or nil when the save failed (the reason is in `error`). `scope`: a group id saves only that group, "day" only Tätigkeit and Fahrten, nil everything (the unsaved-changes dialog).
+    /// The toast text, or nil when the save failed (the reason is in `error`). `scope`: a group id saves only that group, "day" only Tätigkeit and Fahrten (trips), nil everything (the unsaved-changes dialog).
     func save(meId: String, scope: String? = nil) async -> String? {
         guard let l = loaded else { return nil }
         busy = true; error = ""
@@ -270,7 +270,7 @@ struct AnwesendView: View {
         Task {
             guard let text = await m.save(meId: me.id, scope: scope) else { return }
             then?()
-            // The screen stays editable, so «Anpassen» only closes the note; it is the boards' replacement for the web's result card.
+            // The screen stays editable, so «Anpassen» only closes the note, which replaces the result card of the web page (apps/web/src/Anwesenheit.tsx).
             app.show(text, undo: {}, label: "Anpassen")
         }
     }
@@ -427,7 +427,7 @@ struct AnwesendView: View {
     }
 }
 
-/// Labelled field that opens a picker sheet (Android's PickerField).
+/// Labelled field that opens a picker sheet.
 struct PickerField: View {
     let label: String
     let value: String

@@ -1,7 +1,7 @@
 import SwiftUI
 import WebKit
 
-/// The logo file as the API serves it: PNG as an image, SVG as bytes for the web view.
+/// The logo file as the API serves it: PNG as an image, SVG as bytes for a web view.
 enum Logo: Equatable { case png(UIImage), svg(Data) }
 
 @MainActor private var logoCache: [String: Logo] = [:]
@@ -28,7 +28,7 @@ struct SvgView: UIViewRepresentable {
     }
 }
 
-/// The current club's logo (`GET /club/logo` through the login session) or, without one, its name as text (Android's ClubMark).
+/// The current club's logo (`GET /club/logo` through the login session) or, without one, its name as text (`ClubMark` in apps/android/app/src/main/java/ch/getu/app/ClubUi.kt).
 /// `rev` busts the cache after an upload; `logo` injects the file (snapshots).
 struct ClubMark: View {
     let club: Components.Schemas.Club

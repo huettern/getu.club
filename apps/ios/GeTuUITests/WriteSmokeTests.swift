@@ -72,7 +72,7 @@ final class WriteSmokeTests: XCTestCase {
         guard take.waitForExistence(timeout: 5) else { print("WRITE-SKIP", "no open Leitung slot in the dev data"); return }
         let label = take.label
         take.tap()
-        // A clash with another group of lea asks first; confirming is fine, the undo releases the slot again.
+        // A clash with another group of the test coach asks first; confirming is fine, the undo releases the slot again.
         if app.alerts.firstMatch.waitForExistence(timeout: 2) { app.alerts.firstMatch.buttons["Übernehmen"].tap() }
         XCTAssertTrue(toast("übernommen").waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons[label].waitForExistence(timeout: 2), "taken slot is still offered")
@@ -84,7 +84,7 @@ final class WriteSmokeTests: XCTestCase {
     private func meineEinsaetze() throws {
         openMore("Meine Einsätze")
         XCTAssertTrue(app.staticTexts["Meine Verfügbarkeit"].waitForExistence(timeout: 15))
-        // A day on which lea is not placed: «Abwesend» releases the slots of a placed day, which «clear» cannot take back.
+        // A day on which the test coach is not placed: «Abwesend» releases the slots of a placed day, which «clear» cannot take back.
         let cards = app.otherElements.matching(NSPredicate(format: "label BEGINSWITH 'Verfügbarkeit '"))
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 15))
         var label: String?

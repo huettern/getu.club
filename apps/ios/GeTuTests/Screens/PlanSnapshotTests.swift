@@ -30,7 +30,7 @@ final class PlanSnapshotTests: XCTestCase {
         mkGroup(id, ds, slots: slots, status: status, name: name, level: level)
     }
 
-    /// Two weeks from Monday 2026-11-23: Lea coaches Monday A and Thursday D; Thursday 26.11. is «heute».
+    /// Two weeks from Monday 2026-11-23: the sample coach holds Monday A and Thursday D; Thursday 26.11. is «heute».
     private var days: [Day] {
         let marco = person(5, "Marco"), nina = person(6, "Nina"), leaP = person(99, "Lea Muster")
         var absent = mkDay("2026-11-30", [montag("2026-11-30", [

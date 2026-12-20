@@ -1,12 +1,12 @@
 import Foundation
 
-// Port of apps/android/.../logic/Search.kt (itself a port of apps/web/src/search.ts).
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/Search.kt (itself a port of apps/web/src/search.ts).
 protocol SearchItem { var id: String { get }; var name: String { get }; var sub: String { get } }
 struct Item: SearchItem, Equatable { let id: String; let name: String; let sub: String }
 
 private let de = Locale(identifier: "de")
 
-/// Same as the web's `localeCompare(b, 'de')`.
+/// Same as `localeCompare(b, 'de')` in apps/web/src/search.ts.
 func deCompare(_ a: String, _ b: String) -> Int { a.compare(b, locale: de).rawValue }
 
 /// Lower case, accents dropped, ß as ss.

@@ -22,7 +22,7 @@ final class UebungenModel {
         do { lists = try await Api.call { try await Api.client.listElementLists().ok.body.json } } catch { self.error = errText(error) }
     }
 
-    /// The web's «Neue Übung oder Liste»: an empty one called «Neue Übung» (with its Gerät) or «Neue Liste»; the new id, or nil with the error set.
+    /// «Neue Übung oder Liste»: an empty one called «Neue Übung» (with its Gerät) or «Neue Liste»; the new id, or nil with the error set.
     func create(app: String?) async -> String? {
         let b = listInput(app != nil ? "routine" : "list", app != nil ? "Neue Übung" : "Neue Liste", app, nil, [], [], [])
         do { return try await Api.call { try await Api.client.createElementList(body: .json(b)).created.body.json.id }

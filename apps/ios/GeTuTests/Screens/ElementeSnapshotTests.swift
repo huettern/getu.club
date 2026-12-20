@@ -2,7 +2,7 @@ import SwiftUI
 import XCTest
 @testable import GeTu
 
-/// Elemente with injected sample data (invented hints and lists, «TV Musterdorf»); the titles are those of the Android test fixtures.
+/// Elemente with injected sample data (invented hints and lists, «TV Musterdorf»); the titles are those of the Android test fixtures (apps/android/app/src/test).
 @MainActor
 final class ElementeSnapshotTests: XCTestCase {
     private let lea = Schemas.PersonRef(id: u(99), name: "Lea Muster"), marco = Schemas.PersonRef(id: u(5), name: "Marco Muster")

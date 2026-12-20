@@ -1,10 +1,10 @@
 import Foundation
 
-// Port of the error texts in apps/android/.../Auth.kt and EmailStep.kt.
+// Port of the error texts in apps/android/app/src/main/java/ch/getu/app/Auth.kt and apps/android/app/src/main/java/ch/getu/app/EmailStep.kt.
 
 let GENERIC_ERROR = "Das hat nicht geklappt. Versuche es nochmals."
 
-/// 429 texts as on the web (`tooMany` in auth.tsx); empty when `e` is not a rate limit.
+/// 429 (too many requests) texts, as `tooMany` in apps/web/src/auth.tsx; empty when `e` is not a rate limit.
 func tooMany(_ e: Error) -> String {
     guard let e = e as? ApiError else { return "" }
     switch e.code {
@@ -22,7 +22,7 @@ func loginError(_ e: Error) -> String {
         : "Anmelden hat nicht geklappt. Versuche es nochmals."
 }
 
-/// Error text for POST /me/email (mailError in email.tsx).
+/// Error text for POST /me/email (`mailError` in apps/web/src/email.tsx).
 func mailError(_ e: Error) -> String {
     guard let e = e as? ApiError else { return GENERIC_ERROR }
     if e.code == "email_taken" { return "Diese E-Mail-Adresse gehört schon jemand anderem." }
@@ -31,7 +31,7 @@ func mailError(_ e: Error) -> String {
     return GENERIC_ERROR
 }
 
-// Port of apps/android/.../Act.kt: same texts as the web's act.tsx; the API's error code stays the authority.
+// Port of apps/android/app/src/main/java/ch/getu/app/Act.kt: same texts as apps/web/src/act.tsx; the API's error code stays the authority.
 private let ACT_TEXT = [
     "slot_taken": "Schon vergeben",
     "already_coaching": "Du leitest an diesem Tag schon eine Gruppe",

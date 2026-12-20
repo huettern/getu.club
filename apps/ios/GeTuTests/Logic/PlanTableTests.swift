@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// Same cases as apps/android/.../logic/PlanTableTest.kt (apps/web/src/planTable.test.ts). The web's string ids become UUIDs via u().
+// Same cases as apps/android/app/src/test/java/ch/getu/app/logic/PlanTableTest.kt (apps/web/src/planTable.test.ts). Its string ids become UUIDs via `u()`.
 final class PlanTableTests: XCTestCase {
     private let me = u(99)
 

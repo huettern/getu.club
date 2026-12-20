@@ -5,7 +5,7 @@ private func swLabel(_ v: String) -> String { v == NO_SW ? "Ohne SW (K, B)" : v 
 
 enum ElSheet: String, Identifiable { case geraet, abk, sw, gruppe, stufe; var id: String { rawValue } }
 
-/// The web catalogue: the whole list is loaded once, searched and filtered here (`searchElements`). The state lives here so snapshots can set it.
+/// The catalogue: the whole list is loaded once, searched and filtered here (`searchElements` in apps/web/src/elementSearch.ts). The state lives here so snapshots can set it.
 @Observable @MainActor
 final class ElementeModel {
     static let page = 60
@@ -81,7 +81,7 @@ struct ElChip: View {
     }
 }
 
-/// Gerät, difficulty and the first two levels (`more` = all of them).
+/// Gerät (apparatus), difficulty and the first two levels (`more` = all of them).
 struct ElChips: View {
     let e: CatElement
     var more = false

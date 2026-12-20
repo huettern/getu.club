@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// Same cases as apps/android/.../logic/EmailStepTest.kt.
+// Same cases as apps/android/app/src/test/java/ch/getu/app/logic/EmailStepTest.kt.
 final class EmailStepTests: XCTestCase {
     private let until = "2026-12-27"
     private func needs(_ d: Dismissal?, _ today: String, verified: Bool = false, u: String? = "2026-12-27") -> Bool {

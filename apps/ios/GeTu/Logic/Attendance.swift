@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of apps/android/.../logic/Attendance.kt (itself a port of apps/web/src/attendance.ts).
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/Attendance.kt (itself a port of apps/web/src/attendance.ts).
 typealias AttendanceKind = Components.Schemas.AttendanceKind
 typealias AttendanceDay = Components.Schemas.AttendanceDay
 typealias AttGroup = Components.Schemas.AttendanceDay.groupsPayloadPayload
@@ -16,7 +16,7 @@ struct GroupDiff: Equatable {
     var skipped = false
 }
 
-/// Tätigkeit with the line each option carries in the list.
+/// The day's Tätigkeit (its kind, such as Training or Wettkampf), with the line each option carries in the list.
 let ATTENDANCE_KINDS: [(AttendanceKind, String)] = [
     (V.Training, "Dauer je Gruppe aus dem Trainingsplan"),
     (V.Wettkampf, "Dauer wählen (optional), Fahrten erfassen"),
@@ -24,7 +24,7 @@ let ATTENDANCE_KINDS: [(AttendanceKind, String)] = [
     (V.Lagertag, "Ganzer Tag, ohne Dauer"),
 ]
 let TRAININGSTAG_MIN = [240, 300]
-let WETTKAMPF_MIN = [60, 75, 90, 120, 150, 180, 210, 240, 270, 300] // BASPO list
+let WETTKAMPF_MIN = [60, 75, 90, 120, 150, 180, 210, 240, 270, 300] // Wettkampf durations in minutes, from the BASPO (Bundesamt für Sport) list.
 
 /// The duration a kind may carry: kept when allowed; Trainingstag needs one (240 by default), Training and Lagertag have none.
 func durationFor(_ kind: AttendanceKind, _ current: Int?) -> Int? {
@@ -44,14 +44,14 @@ func durationLabel(_ m: Int) -> String {
 
 private func sameIds(_ a: [String], _ b: [String]) -> Bool { a.count == b.count && a.allSatisfy(b.contains) }
 
-/// Per group the members toggled against what the server returned, and its Leitung (`leaders`: the ids now shown per group id); groups without a change are left out.
-/// `moved` members cannot be changed. A group's Leitung is sent only once it is in `leaders` (edited, or the plan's list confirmed per group): the plan's pre-fill is never sent implicitly.
+/// Per group: the members toggled against what the server returned, and the Leitung (`leaders`: the ids now shown, per group id). Groups without a change are left out.
+/// Members marked `moved` cannot be changed. A group's Leitung is sent only once it is in `leaders` (edited, or confirmed as the plan's list); the plan's pre-fill is never sent on its own.
 func attendanceDiff(_ loaded: [AttGroup], _ present: Set<String>, _ empties: Set<String> = [], _ leaders: [String: [String]] = [:], _ skips: Set<String> = []) -> [GroupDiff] {
     loaded.compactMap { g in
         let ms = g.members.filter { $0.moved != true }
         let added = ms.filter { !$0.present && present.contains($0.id) }.map(\.id)
         let removed = ms.filter { $0.present && !present.contains($0.id) }.map(\.id)
-        // «Kein Training / niemand da» counts only while nobody of the group is marked present, and not again when already saved so
+        // The «Kein Training / niemand da» mark counts only while nobody of the group is marked present, and not when it is already saved.
         let empty = empties.contains(g.group.id) && !g.empty && !g.members.contains { present.contains($0.id) }
         let skipped = skips.contains(g.group.id) && g.skipped != true && !g.members.contains { present.contains($0.id) }
         let now = leaders[g.group.id] ?? g.leaders.map(\.id)

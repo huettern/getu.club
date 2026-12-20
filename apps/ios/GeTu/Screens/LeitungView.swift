@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Open slots of the next 60 days (the web Board's query); the UI state of the screen lives here too, so snapshots can set it.
+/// Open slots of the next 60 days (the query of apps/web/src/Board.tsx); the UI state of the screen lives here too, so snapshots can set it.
 @Observable @MainActor
 final class LeitungModel {
     var all: [BoardEntry]?
@@ -22,7 +22,7 @@ final class LeitungModel {
     }
 }
 
-/// The web's `Item`: colour square + bold title, muted lines, one action on the right.
+/// Row of the list: colour square, bold title, muted lines, one action on the right.
 struct SlotItem<Below: View, Action: View>: View {
     let t: Components.Schemas.TrainingRef
     let start: String

@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of apps/android/.../logic/Availability.kt. No answer for a date is «keine Angabe» (nothing selected).
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/Availability.kt. No answer for a date is «keine Angabe» (nothing selected).
 typealias AbsenceKind = Components.Schemas.AbsenceKind
 
 /// Tapping an option sets it; tapping the selected one clears it (`nil`, DELETE).
@@ -17,7 +17,7 @@ func rangeMessage(_ days: Int, _ released: Int) -> String {
     "Abwesend gesetzt für \(days) \(days == 1 ? "Tag" : "Tage"). \(released) \(released == 1 ? "Training" : "Trainings") freigegeben."
 }
 
-/// «heute bis 18:00» when the 48 h release deadline of a session falls on `now` (YYYY-MM-DD), else nil.
+/// «heute bis 18:00» when the 48-hour deadline for giving a session back falls on `now` (YYYY-MM-DD), else nil.
 func deadlineToday(_ date: String, _ start: String, _ now: String) -> String? { addDays(date, -2) == now ? "heute bis \(start)" : nil }
 
 /// True when `meId` holds a slot in a planned group session of the day (shown as «eingeteilt» in the availability list; no write).

@@ -32,7 +32,7 @@ final class CryptoVectorsTests: XCTestCase {
             if c["fails"] as? Bool == true { XCTAssertNil(opened, c["name"] as! String); continue }
             let pt = h(c, "plaintext")
             XCTAssertEqual(opened, pt, c["name"] as! String)
-            // swift-sodium draws its own nonce, so the fixed-nonce encrypt goes through Clibsodium.
+            // swift-sodium draws its own nonce, so the fixed-nonce encryption calls libsodium's C function (Clibsodium) directly.
             var out = [UInt8](repeating: 0, count: pt.count + 16); var len: UInt64 = 0
             XCTAssertEqual(crypto_aead_xchacha20poly1305_ietf_encrypt(&out, &len, pt, UInt64(pt.count), ad, UInt64(ad?.count ?? 0), nil, nonce, key), 0)
             XCTAssertEqual(out, ct, c["name"] as! String)

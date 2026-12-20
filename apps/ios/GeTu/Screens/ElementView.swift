@@ -92,7 +92,7 @@ struct ElementView: View {
                     Text("Hinweise der Leitung").tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                     if d.hints.isEmpty { Muted("Noch keine Hinweise. Was hilft beim Lernen dieses Elements?") }
                     ForEach(d.hints, id: \.id) { HintCard(h: $0, admin: me.roles.contains(V.club_admin), elementId: id, model: model) }
-                    // Keyed by the count so the form empties after a new Hinweis, as the web does.
+                    // Keyed by the count so the form empties after a new Hinweis (a coach's note on the element).
                     HintEditor(elementId: id, hint: nil, model: model) {}.id(d.hints.count)
                 }
                 Divider().overlay(Tok.line)

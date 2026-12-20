@@ -1,6 +1,7 @@
 import Foundation
 
-// Port of apps/android/.../logic/RoutineCheck.kt (itself apps/web/src/routineCheck.ts): STV «Weisungen Einzelgeräteturnen 2026», section numbers in brackets. Re-issued every year: edit the tables only.
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/RoutineCheck.kt (itself apps/web/src/routineCheck.ts). Rules: STV «Weisungen Einzelgeräteturnen 2026», cited as «STV Weisungen 2.11.1.5». Re-issued every year: edit the tables only.
+// Terms: Kür is the freely composed routine (K5 to K7, D/H); SW is the Schwierigkeitswert, the difficulty value (SW5 = 5); Abgang is the dismount.
 
 let CATS = ["K1", "K2", "K3", "K4", "K5", "K6", "K7", "DH"]
 
@@ -21,7 +22,7 @@ private struct Fixed { let n: Int; let sw: Int }
 private struct Range_ { let n: Int; let min: Int; let max: Int }
 private struct KuerRule { let fixed: Fixed?; let range: Range_; let dismountMin: Int }
 
-// [3.1.1] Kür: at least 6 different elements; fixed = exactly this SW, range = SW within min..max, dismountMin = SW of the Abgang.
+// STV Weisungen 3.1.1: a Kür has at least 6 different elements. `fixed` is n elements at exactly `sw`, `range` is n elements with SW from `min` to `max`, `dismountMin` is the lowest SW of the Abgang.
 private let KUER: [String: KuerRule] = [
     "K5": KuerRule(fixed: Fixed(n: 2, sw: 5), range: Range_(n: 4, min: 4, max: 7), dismountMin: 5),
     "K6": KuerRule(fixed: Fixed(n: 2, sw: 6), range: Range_(n: 4, min: 5, max: 7), dismountMin: 6),
@@ -30,13 +31,13 @@ private let KUER: [String: KuerRule] = [
 ]
 private let KUER_MIN_ELEMENTS = 6
 private let DISMOUNT_FREE: Set<String> = ["BO"]
-// ASSUMPTION as on the web: the Abgang is the last element and one of the 6 counted ones.
+// Assumption, as in apps/web/src/routineCheck.ts: the Abgang is the last element and one of the six counted elements.
 private let DISMOUNT_IS_ONE_OF_THE_SIX = true
 
-// [3.1.2] Sprung K5-K7, D/H: two different jumps, one per slot.
+// STV Weisungen 3.1.2: Sprung (vault) in K5 to K7 and D/H needs two different jumps, one per slot.
 private let SPRUNG: [String: [ClosedRange<Int>]] = ["K5": [5...5, 5...7], "K6": [6...6, 6...7], "K7": [7...7, 7...7], "DH": [5...7, 5...7]]
 
-// [3.1.1] Gerätespezifische Anforderungen: heuristics on the title, as on the web.
+// STV Weisungen 3.1.1, apparatus-specific requirements, guessed from the element titles as in apps/web/src/routineCheck.ts.
 private struct Req: Sendable { let label: String; var test: (@Sendable (CatElement) -> Bool)? = nil; var rotations: Int? = nil; var manual = false }
 private let APPARATUS_REQ: [String: [Req]] = [
     "BO": [
@@ -48,7 +49,7 @@ private let APPARATUS_REQ: [String: [Req]] = [
 ]
 private let ROTATION: [(String, String)] = [("sw", "seitwärts|\\bRad\\b"), ("rw", "rückwärts|Flick"), ("vw", "vorwärts")]
 
-// [2.11.1.5, 2.11.1.6] Leer- und Zwischenschwünge, only Reck, Barren, Schaukelringe: a reminder.
+// STV Weisungen 2.11.1.5 and 2.11.1.6: empty and in-between swings. Only Reck (high bar), Barren (parallel bars) and Schaukelringe (rings) get a reminder.
 func swingRule(_ cat: String, _ app: String) -> String? {
     if !["RE", "BA", "SR"].contains(app) { return nil }
     if ["K1", "K2", "K3"].contains(cat) { return "Leer- und Zwischenschwünge erlaubt." }
@@ -57,7 +58,7 @@ func swingRule(_ cat: String, _ app: String) -> String? {
     return "\(leer), keine Zwischenschwünge."
 }
 
-// [2.11.2.7, 2.11.2.8, 2.11.3.4] Deductions in points.
+// Deductions in points, STV Weisungen 2.11.2.7, 2.11.2.8 and 2.11.3.4.
 private let MISSING_ELEMENT = 1.20
 private let SW_STEP = 0.30
 private let BASIS_COUNTED = 1.20
@@ -73,7 +74,7 @@ struct RoutineCheck: Equatable { var format: String; var checks: [Check]; var to
 
 private func swOf(_ e: CatElement) -> Int { e.difficulty.flatMap { Int($0.dropFirst(2)) } ?? 0 }
 
-/// Kotlin's sortedBy is stable; Swift's sort is not documented to be.
+/// The sort must keep equal keys in order; Swift's `sort` does not promise that.
 private func stableSorted<T>(_ a: [T], by key: (T) -> Int, descending: Bool = false) -> [T] {
     a.enumerated().sorted { x, y in
         let (kx, ky) = (key(x.element), key(y.element))
@@ -81,7 +82,7 @@ private func stableSorted<T>(_ a: [T], by key: (T) -> Int, descending: Bool = fa
     }.map(\.element)
 }
 
-/// `ids` are the list's element ids in order; ids missing from `elements` are skipped (shortcut as on the web).
+/// `ids` are the list's element ids in order; ids missing from `elements` are skipped, as in apps/web/src/routineCheck.ts.
 func checkRoutine(_ app: String, _ cat: String, _ ids: [Int], _ elements: [Int: CatElement]) -> RoutineCheck {
     let list = ids.compactMap { elements[$0] }
     var checks: [Check] = []
@@ -91,7 +92,7 @@ func checkRoutine(_ app: String, _ cat: String, _ ids: [Int], _ elements: [Int: 
     func done(_ format: String) -> RoutineCheck { RoutineCheck(format: format, checks: checks, totalDeduction: (checks.reduce(0.0) { $0 + ($1.deduction ?? 0) } * 100).rounded() / 100) }
     let fmt = FORMAT[cat]?[app]
 
-    // Elements of another apparatus and repeated elements never count [2.11.1.3].
+    // Elements of another apparatus and repeated elements never count (STV Weisungen 2.11.1.3).
     var seen = Set<Int>()
     let own = list.filter { appCode($0) == app && seen.insert($0.id).inserted }
     let foreign = list.filter { appCode($0) != app }.count
@@ -110,7 +111,7 @@ func checkRoutine(_ app: String, _ cat: String, _ ids: [Int], _ elements: [Int: 
         return done("Pflichtübung")
     }
 
-    if case .pw(let p, let w) = fmt { // K1-4: «xP/yW»
+    if case .pw(let p, let w) = fmt { // K1 to K4: «xP/yW» means x Pflichtelemente and y Wahlelemente.
         let pCode = "\(cat)-P", wCode = "\(cat)-W"
         var nP = 0, nW = 0, off = 0
         for e in own { if e.levels.contains(pCode) { nP += 1 } else if e.levels.contains(wCode) { nW += 1 } else { off += 1 } }
@@ -122,7 +123,7 @@ func checkRoutine(_ app: String, _ cat: String, _ ids: [Int], _ elements: [Int: 
         return done("\(p) Pflicht- und \(w) Wahlelemente aus dem Wettkampfprogramm \(cat)")
     }
 
-    if case .sprung = fmt { // K5+: two different jumps
+    if case .sprung = fmt { // Sprung in K5 to K7 and D/H: two different jumps.
         let slots = SPRUNG[cat]!
         let jumps = list.filter { appCode($0) == "SP" }
         let desc = slots.map { $0.lowerBound == $0.upperBound ? "SW\($0.lowerBound)" : "SW\($0.lowerBound)–\($0.upperBound)" }.joined(separator: " + ")
@@ -172,7 +173,7 @@ func checkRoutine(_ app: String, _ cat: String, _ ids: [Int], _ elements: [Int: 
     if devR == 0 && rg.count == r.n { ok(lblR, "3.1.1") }
     else { bad(lblR + (devR > 0 ? ": zu leichte Elemente werden aufgestuft" : ": zu wenige Elemente"), "2.11.2.7", Double(devR) * SW_STEP) }
 
-    // Abgang = last element of the list.
+    // The Abgang (dismount) is the last element of the list.
     let last = list.last
     fmtParts.append("Abgang mind. SW\(rule.dismountMin)")
     if DISMOUNT_FREE.contains(app) { ok("Boden: letztes Element und Schlusspose frei", "3.1.1") }
@@ -181,17 +182,17 @@ func checkRoutine(_ app: String, _ cat: String, _ ids: [Int], _ elements: [Int: 
         else { ok("Abgang \(last.difficulty ?? "") (mind. SW\(rule.dismountMin))", "3.1.1") }
     } else { bad("Kein gültiger Abgang (letztes Element)", "2.11.2.8", NO_DISMOUNT) }
 
-    // Bewegungsvielfalt: we only have the Elementgruppe.
+    // Movement variety only counts the element groups (Elementgruppe) of the counted elements: two or more groups pass, anything less is left to a person to check.
     let groups = Set(counted.flatMap(\.groups))
     if groups.count >= 2 { ok("Elemente aus \(groups.count) verschiedenen Elementgruppen", "3.1.1") } else { ask("Elemente aus verschiedenen Strukturgruppen wählen (Bewegungsvielfalt)", "3.1.1") }
 
-    // Gerätespezifische Anforderungen, each element used at most once.
+    // Apparatus-specific requirements (STV Weisungen 3.1.1); each element counts for one requirement only.
     var used = Set<Int>()
     func rotOf(_ e: CatElement) -> String? { ROTATION.first { e.title.range(of: $0.1, options: [.regularExpression, .caseInsensitive]) != nil }?.0 }
     for req in APPARATUS_REQ[app] ?? [] {
         if req.manual { ask(req.label, "3.1.1"); continue }
         if let need = req.rotations {
-            var rot: [(String, CatElement)] = [] // insertion order, like Kotlin's LinkedHashMap
+            var rot: [(String, CatElement)] = [] // Keep the order in which the rotations are found.
             for e in counted {
                 let k = used.contains(e.id) ? nil : rotOf(e)
                 if let k, !rot.contains(where: { $0.0 == k }) { rot.append((k, e)) }

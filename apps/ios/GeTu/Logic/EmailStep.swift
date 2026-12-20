@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of apps/android/.../logic/EmailStep.kt (itself a port of apps/web/src/emailStep.ts). Change all sides together; the test cases are the same.
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/EmailStep.kt (itself a port of apps/web/src/emailStep.ts). Change all sides together; the test cases are the same.
 
 enum Dismissal: String { case later, sent }
 
@@ -21,7 +21,7 @@ func resendLeft(_ sentAt: Int64, _ now: Int64, cooldown: Int = RESEND_SECONDS) -
 
 func resendLabel(_ left: Int) -> String { left > 0 ? "Erneut senden in \(left) s" : "Erneut senden" }
 
-/// Calm text for the 429 of POST /me/email (one mail per minute).
+/// Calm text for a 429 (too many requests) from POST /me/email, which sends one mail per minute.
 func waitText(_ retryAfter: Int? = nil) -> String {
     "Der letzte Link ist eben erst unterwegs. Versuche es in \(max(1, retryAfter ?? RESEND_SECONDS)) Sekunden nochmals."
 }

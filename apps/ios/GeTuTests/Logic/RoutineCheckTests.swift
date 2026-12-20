@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// Same cases as apps/android/.../logic/RoutineCheckTest.kt; they need the real catalogue (seed/stv-elements/elements.json) and are skipped without it.
+// Same cases as apps/android/app/src/test/java/ch/getu/app/logic/RoutineCheckTest.kt; they need the real catalogue (seed/stv-elements/elements.json) and are skipped without it.
 final class RoutineCheckTests: XCTestCase {
     private let all = testCatalogue().map { Dictionary(uniqueKeysWithValues: $0.map { ($0.id, $0) }) }
     private func run(_ app: String, _ cat: String, _ ids: [Int]) throws -> RoutineCheck { try checkRoutine(app, cat, ids, XCTUnwrap(all, "seed/stv-elements/elements.json missing")) }
@@ -37,7 +37,7 @@ final class RoutineCheckTests: XCTestCase {
 
     func testSprungK6WithTheSameJumpTwice() throws {
         let r = try run("SP", "K6", [379, 379])
-        XCTAssertEqual(.miss, find(r, "doppelt").status) // repeated element [2.11.1.3]
+        XCTAssertEqual(.miss, find(r, "doppelt").status) // repeated element, STV Weisungen 2.11.1.3
         let g = find(r, "Beide Sprünge gleich")
         XCTAssertEqual(.miss, g.status); XCTAssertEqual(3.0, g.deduction!, accuracy: 1e-9)
         XCTAssertEqual(3.0, r.totalDeduction, accuracy: 1e-9)

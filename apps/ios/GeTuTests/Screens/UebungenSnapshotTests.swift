@@ -53,7 +53,7 @@ final class UebungenSnapshotTests: XCTestCase {
 
     private func item(_ e: CatElement, _ note: String? = nil) -> ElementListDoc.itemsPayloadPayload { .init(element: e, note: note) }
 
-    /// A Kür on Boden with a Basiselement, a weak Abgang-less order and a duplicate, so the check has misses.
+    /// A Kür on Boden (floor) with a Basiselement, no valid Abgang (dismount) and a duplicate, so the check has misses.
     private func routine() -> ElementListDoc {
         let els = [el(2, "Rad", "BO", "SW5", ["K5-P"], ["Rotation"]), el(16, "Flick-Flack", "BO", "SW5", [], ["Flugfiguren"]), el(38, "Handstand abrollen", "BO", "SW6", [], ["Walzen"]),
                    el(5, "Salto rückwärts gehockt", "BO", "SW6", [], ["Flugfiguren"]), el(12, "Rondat", "BO", "SW4", [], ["Rotation"]), el(70, "Salto vorwärts gestreckt", "BO", "SW7", [], ["Flugfiguren"]),

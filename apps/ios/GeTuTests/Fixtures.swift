@@ -1,7 +1,7 @@
 import Foundation
 @testable import GeTu
 
-// Builders for the plan models of the generated client; ids are the UUIDs of Android's tests (`UUID(0, n)`).
+// Builders for the plan models of the generated client; ids are `UUID(0, n)` as in apps/android/app/src/test/java/ch/getu/app/logic/PlanTableTest.kt.
 func u(_ n: Int) -> String { String(format: "00000000-0000-0000-0000-%012x", n) }
 
 func mkPerson(_ id: String, _ name: String) -> Schemas.PersonRef { .init(id: id, name: name) }

@@ -10,7 +10,7 @@ final class DateTranscoderTests: XCTestCase {
     func testRejectsNonsense() { XCTAssertThrowsError(try t.decode("gestern")) }
     func testEncodesMillisecondsLikeToISOString() { XCTAssertEqual(try t.encode(expected), "2026-11-18T11:06:40.125Z") }
 
-    /// The server compares `updatedAt` as a millisecond string (elementLists.ts), so a Date must encode back to the string it was decoded from.
+    /// The server compares `updatedAt` as a millisecond string (apps/web/src/ElementLists.tsx), so a Date must encode back to the string it was decoded from.
     func testRoundTripsMillisecondsExactly() throws {
         for s in ["2026-12-11T10:15:30.123Z", "2026-12-11T10:15:30.001Z", "2026-12-11T10:15:30.999Z"] { XCTAssertEqual(s, try t.encode(try t.decode(s))) }
     }

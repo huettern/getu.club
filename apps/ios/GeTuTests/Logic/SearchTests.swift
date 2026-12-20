@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// The cases of apps/android/.../logic/SearchTest.kt.
+// The cases of apps/android/app/src/test/java/ch/getu/app/logic/SearchTest.kt.
 final class SearchTests: XCTestCase {
     private func gym(_ name: String, _ sub: String) -> Item { Item(id: name, name: name, sub: sub) }
     private var people: [Item] {

@@ -20,7 +20,7 @@ final class PushDelegate: NSObject, UIApplicationDelegate, UNUserNotificationCen
         NSLog("Push registration failed: %@", error.localizedDescription)
     }
 
-    /// Foreground: show the banner, as the Android app does (apps/android/app/src/main/java/ch/getu/app/Push.kt).
+    /// Foreground: show the banner, as apps/android/app/src/main/java/ch/getu/app/Push.kt does.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) { done([.banner, .list, .sound]) }
 
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping () -> Void) {

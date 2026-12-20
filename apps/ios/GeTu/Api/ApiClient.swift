@@ -23,7 +23,7 @@ extension Notification.Name {
 
 /// The API's timestamps come from JS `toISOString()` (with milliseconds), but some date-times arrive without a fraction; reads both, writes milliseconds.
 struct ApiDateTranscoder: DateTranscoder {
-    // Whole milliseconds by hand: the server compares `updatedAt` as a millisecond string and the date formatter truncates (…123 would come back as …122).
+    // Whole milliseconds by hand: the server compares `updatedAt` as a millisecond string and the formatter truncates the fraction (`.123` came back as `.122`).
     func encode(_ date: Date) throws -> String {
         let ms = Int((date.timeIntervalSince1970 * 1000).rounded())
         let whole = Date(timeIntervalSince1970: Double(ms.floorDiv(1000))).formatted(.iso8601)
@@ -36,7 +36,7 @@ struct ApiDateTranscoder: DateTranscoder {
 }
 
 extension JSONDecoder {
-    /// For hand-written decodes (the logo and screenshot paths): the same date rule as the generated client.
+    /// For hand-written decodes (the logo and screenshot paths): the same date rule as `ApiDateTranscoder`.
     static var api: JSONDecoder {
         let d = JSONDecoder()
         d.dateDecodingStrategy = .custom { try ApiDateTranscoder().decode($0.singleValueContainer().decode(String.self)) }

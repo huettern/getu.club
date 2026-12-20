@@ -23,7 +23,7 @@ final class AddToModel {
 
     var sorted: [ListSummary] { (lists ?? []).filter { filter.isEmpty || norm($0.name).contains(norm(filter)) }.sorted { $0.updatedAt > $1.updatedAt } }
 
-    /// Appends to the picked list, or first creates the one called `create` (as the web's «Anlegen»); the toast text when it worked.
+    /// Appends to the picked list, or first creates the list called `create` («Anlegen»); the toast text when it worked.
     func add(_ ids: [Int], create: String? = nil) async -> String? {
         let l = lists?.first { $0.id == picked }
         if create == nil && l == nil { return nil }
@@ -45,7 +45,7 @@ final class AddToModel {
     }
 }
 
-/// Add elements to an existing Übung or Liste, or to a new one (the web picker). `onDone` gets the toast text.
+/// Add elements to an existing Übung or Liste, or to a new one (the picker of apps/web/src/AddToList.tsx). `onDone` gets the toast text.
 struct AddToSheet: View {
     let ids: [Int]
     let onClose: () -> Void

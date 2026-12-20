@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// One range for table, day list and navigator: two weeks from `from`, as the web; the UI state of the screen lives here too, so snapshots can set it.
+/// One range for table, day list and navigator: two weeks from `from`; the UI state of the screen lives here too, so snapshots can set it.
 @Observable @MainActor
 final class PlanModel {
     var from = mondayOf(today())
@@ -108,7 +108,7 @@ struct PlanView: View {
             Picker("Ansicht", selection: $m.table) { Text("Tage").tag(false); Text("Tabelle").tag(true) }.pickerStyle(.segmented)
             HStack(spacing: Tok.space2) {
                 GChip(label: "Nur meine", selected: m.mine) { m.mine.toggle() }
-                // The web's Tabelle has no training filter, only «Nur meine»; the board shows both. Web wins.
+                // On the web's Tabelle there is no training filter, only «Nur meine», so the training chip is hidden in the table view too.
                 if !m.table { GChip(label: trainings.first { $0.id == m.tid }?.name ?? "Alle Trainings", selected: m.tid != "all", dropdown: true) { m.pickTraining = true } }
                 Spacer(minLength: 0)
             }

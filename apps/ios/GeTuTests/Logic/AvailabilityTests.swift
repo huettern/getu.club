@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// The cases of apps/android/.../logic/AvailabilityTest.kt (same as apps/web/src/availability.test.ts).
+// The cases of apps/android/app/src/test/java/ch/getu/app/logic/AvailabilityTest.kt (same as apps/web/src/availability.test.ts).
 final class AvailabilityTests: XCTestCase {
     func testNextAnswerTappingTheSelectedOneClears() {
         XCTAssertNil(nextAnswer(V.A, V.A))

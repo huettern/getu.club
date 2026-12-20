@@ -2,7 +2,7 @@ import SwiftUI
 
 typealias BoardEntry = Components.Schemas.BoardEntry
 
-/// Plan of the next 14 days, open slots of the next 60 (the web Start's two queries); the UI state of the screen lives here too, so snapshots can set it.
+/// Plan of the next 14 days, open slots of the next 60 (the two queries of apps/web/src/Start.tsx); the UI state of the screen lives here too, so snapshots can set it.
 @Observable @MainActor
 final class StartModel {
     var days: [Day]?
@@ -144,7 +144,7 @@ struct StartView: View {
         @Bindable var m = model
         return GCard {
             VStack(alignment: .leading, spacing: Tok.space2) {
-                // The web Start says "Nächstes Training"; «Dein nächstes Training» is the Trainingsplan's phone card.
+                // The Start says «Nächstes Training»; «Dein nächstes Training» is the Trainingsplan's phone card.
                 Button { app.tab = .plan } label: {
                     VStack(alignment: .leading, spacing: Tok.space2) {
                         Text(nextLabel(phase, next?.day.date == now, attendance).uppercased()).tok("caption").foregroundStyle(Tok.inkMuted)

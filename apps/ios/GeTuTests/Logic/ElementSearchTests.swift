@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// The cases of apps/android/.../logic/ElementSearchTest.kt.
+// The cases of apps/android/app/src/test/java/ch/getu/app/logic/ElementSearchTest.kt.
 final class ElementSearchTests: XCTestCase {
     private func el(_ id: Int, _ title: String, _ apparatus: String, _ difficulty: String? = nil, _ levels: [String] = [], _ groups: [String] = []) -> CatElement {
         CatElement(id: id, title: title, apparatus: apparatus, difficulty: difficulty, levels: levels, groups: groups, criteria: [], pictogram: nil, withdrawn: false)

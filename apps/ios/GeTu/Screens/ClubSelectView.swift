@@ -77,7 +77,7 @@ struct ClubSelectView: View {
         let label = "\(c.name), \(roles)" + (suspended ? ", gesperrt" : "") + (ms.lastOpened ? ", zuletzt geöffnet" : "")
         return Button { model.choose(c, app) } label: {
             HStack(spacing: Tok.space4) {
-                // The logo route serves the current club only, so the other clubs keep their initials (as on Android).
+                // The logo route serves the current club only, so the other clubs show their initials.
                 if c.id == app.club?.id && c.hasLogo {
                     ClubMark(club: c, height: 48, rev: app.logoRev).padding(4).frame(width: 56, height: 56).background(Tok.surfaceRaised, in: RoundedRectangle(cornerRadius: Tok.radiusMd))
                 } else {

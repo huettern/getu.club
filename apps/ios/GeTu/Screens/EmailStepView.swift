@@ -66,7 +66,7 @@ struct EmailStepView: View {
     }
 }
 
-/// Shown on every logged-in screen while the address is unverified (EmailBanner in email.tsx).
+/// Shown on every logged-in screen while the address is unverified (`EmailBanner` in apps/web/src/email.tsx).
 struct EmailBanner: View {
     let app: AppModel
     let me: Components.Schemas.Me

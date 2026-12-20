@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// The cases of apps/android/.../logic/AttendanceTest.kt (ids are the names themselves instead of name-based UUIDs).
+// The cases of apps/android/app/src/test/java/ch/getu/app/logic/AttendanceTest.kt (ids are the names themselves instead of name-based UUIDs).
 final class AttendanceTests: XCTestCase {
     typealias Member = AttGroup.membersPayloadPayload
 

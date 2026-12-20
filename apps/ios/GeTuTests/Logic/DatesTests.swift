@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// Same cases as apps/android/.../logic/DatesTest.kt (apps/web/src/dates.test.ts), plus PeopleTest's lockMinutes.
+// Same cases as apps/android/app/src/test/java/ch/getu/app/logic/DatesTest.kt (apps/web/src/dates.test.ts), plus the lockMinutes cases of apps/web/src/people.test.ts.
 final class DatesTests: XCTestCase {
     func testDateHelpers() {
         XCTAssertEqual("2026-10-26", addDays("2026-10-25", 1)) // across the DST change
@@ -51,7 +51,7 @@ final class DatesTests: XCTestCase {
         XCTAssertEqual(15, lockMinutes(900))
     }
 
-    // The clock helpers have no Kotlin case (java.time does the work there): Zurich wall time across the summer-time change.
+    // Checks Zurich wall time after the summer-time change.
     func testZurichClock() {
         let t = Date(timeIntervalSince1970: 1_793_000_000) // 2026-10-26T07:33:20Z, after the change on 2026-10-25
         XCTAssertEqual("2026-10-26T08:33:20", nowLocal(t))

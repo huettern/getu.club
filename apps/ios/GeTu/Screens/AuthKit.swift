@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Filled or outlined 48 pt button of the boards (petrol primary, raised secondary); `pill` for the login button.
+/// Filled or outlined 48 pt button of the design in docs/wireframes (petrol primary, raised secondary); `pill` for the login button.
 struct GButtonStyle: ButtonStyle {
     var primary = false
     var pill = false
@@ -144,7 +144,7 @@ struct BrandHeader: View {
     }
 }
 
-/// The rings on their straps of the 96 unit brand symbol, scaled to 300.
+/// The rings of the brand symbol: its 96-unit artwork, scaled to 300.
 private struct Rings: View {
     var body: some View {
         Canvas { ctx, size in

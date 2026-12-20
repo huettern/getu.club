@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// The cases of apps/android/.../logic/MiniMarkdownTest.kt; `html` renders the tree to the markup React produced.
+// The cases of apps/android/app/src/test/java/ch/getu/app/logic/MiniMarkdownTest.kt; `html` renders the tree to the markup React produced.
 final class MiniMarkdownTests: XCTestCase {
     private func esc(_ s: String) -> String { s.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;") }
     private func spans(_ l: [Span]) -> String { l.map { $0.bold ? "<strong>\(esc($0.text))</strong>" : $0.italic ? "<em>\(esc($0.text))</em>" : esc($0.text) }.joined() }

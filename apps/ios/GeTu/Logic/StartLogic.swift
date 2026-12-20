@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of apps/android/.../logic/StartLogic.kt (apps/web/src/startLogic.ts).
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/StartLogic.kt (apps/web/src/startLogic.ts).
 enum Phase { case upcoming, running, over }
 
 /// Where a session stands at `nowDate` / `nowTime` (YYYY-MM-DD, HH:mm): the start is running, the end is over.
@@ -9,7 +9,7 @@ func phaseOf(_ date: String, _ start: String, _ end: String, _ nowDate: String, 
     return now < "\(date)T\(start)" ? .upcoming : now < "\(date)T\(end)" ? .running : .over
 }
 
-/// Label of the Start's training card; «Vorbei» asks for the attendance only when the club has it.
+/// Label of the Start's training card. «Vorbei» (over) asks for the attendance only when the club has Anwesenheit.
 func nextLabel(_ phase: Phase, _ isToday: Bool, _ attendance: Bool) -> String {
     switch phase {
     case .running: "Läuft gerade"
@@ -49,7 +49,7 @@ func canUndo(_ date: String, _ startTime: String, now: String = nowLocal()) -> B
     "\(date)T\(startTime):00" > plusHours(now, 48)
 }
 
-/// `now` ("YYYY-MM-DDTHH:mm:ss") plus whole hours on the wall clock, DST ignored like Kotlin's LocalDateTime.
+/// `now` ("YYYY-MM-DDTHH:mm:ss") plus whole hours on the wall clock; daylight saving time is ignored (see the shortcut in Dates.swift).
 private func plusHours(_ now: String, _ h: Int) -> String {
     var u = Calendar(identifier: .gregorian); u.timeZone = TimeZone(identifier: "UTC")!
     let f = DateFormatter(); f.calendar = u; f.timeZone = u.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"

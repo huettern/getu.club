@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of apps/android/.../logic/MiniMarkdown.kt (itself a port of apps/web/src/miniMarkdown.ts): the tree; the screen draws it.
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/MiniMarkdown.kt (itself a port of apps/web/src/miniMarkdown.ts): the tree; the screen draws it.
 struct Span: Equatable { var text: String; var bold = false; var italic = false }
 
 enum Block: Equatable {

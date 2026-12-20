@@ -14,7 +14,7 @@ enum Tok {
         "group-stone": 0x77726a, "group-wood": 0x7f4c2a,
     ]
     static let lengths: [String: CGFloat] = ["space-1": 4, "space-2": 8, "space-4": 16, "space-6": 24, "radius-sm": 4, "radius-md": 8, "radius-lg": 16]
-    /// size / line height / weight, from the text-styles comment.
+    /// Size, line height and weight, as the «text styles» comment of apps/web/src/tokens.css lists them.
     static let text: [String: (size: CGFloat, line: CGFloat, weight: Int)] = [
         "display": (32, 36, 700), "title": (22, 28, 600), "heading": (17, 24, 600), "body": (16, 24, 400), "label": (14, 20, 500), "caption": (12, 16, 500),
     ]

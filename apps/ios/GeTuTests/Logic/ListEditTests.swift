@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// Same cases as apps/android/.../logic/ListEditTest.kt.
+// Same cases as apps/android/app/src/test/java/ch/getu/app/logic/ListEditTest.kt.
 final class ListEditTests: XCTestCase {
     private func it(_ id: Int) -> ListItem { ListItem(element: CatElement(id: id, title: "", apparatus: nil, difficulty: nil, levels: [], groups: [], criteria: [], pictogram: nil, withdrawn: false)) }
     private func at(_ d: Int, _ h: Int, _ m: Int) -> Date {
@@ -12,7 +12,7 @@ final class ListEditTests: XCTestCase {
     func testMovesAndStaysPutAtTheEdges() {
         XCTAssertEqual([2, 1, 3], move([1, 2, 3], 1, -1))
         XCTAssertEqual([1, 3, 2], move([1, 2, 3], 1, 1))
-        // Kotlin asserts the same instance; arrays are values here, so equality is the check
+        // Arrays are values in Swift, so the check compares contents, not instances.
         XCTAssertEqual([1, 2], move([1, 2], 0, -1))
         XCTAssertEqual([1, 2], move([1, 2], 1, 1))
     }

@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// Same cases as apps/android/.../logic/FeaturesTest.kt.
+// Same cases as apps/android/app/src/test/java/ch/getu/app/logic/FeaturesTest.kt.
 final class FeaturesTests: XCTestCase {
     private typealias F = String
     private let all = ["trainingsplan", "attendance", "elements", "lists"]

@@ -32,7 +32,7 @@ final class NotificationsModel {
     }
 }
 
-/// The web's Mehr › Benachrichtigungen. The permission is asked when a setting is turned on.
+/// The Benachrichtigungen page under Mehr. The permission is asked when a setting is turned on.
 struct NotificationsView: View {
     let app: AppModel
     let manager: Bool

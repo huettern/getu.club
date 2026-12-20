@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// Cases of Android's LoginScreenTest (texts) and the web's mailError.
+// Cases of apps/android/app/src/test/java/ch/getu/app/screens/LoginScreenTest.kt (texts) and `mailError` in apps/web/src/email.tsx.
 final class ErrorTextsTests: XCTestCase {
     func testWrongPasswordShowsGermanText() {
         XCTAssertEqual("Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmt nicht.", loginError(ApiError(status: 401, code: "invalid_credentials")))
@@ -21,7 +21,7 @@ final class ErrorTextsTests: XCTestCase {
         XCTAssertEqual(GENERIC_ERROR, mailError(ApiError(status: 500, code: "internal")))
     }
 
-    // Android's Act.kt texts: the API's code picks the German text.
+    // Texts of apps/android/app/src/main/java/ch/getu/app/Act.kt: the API's code picks the German text.
     func testActTexts() {
         XCTAssertEqual("Schon vergeben", errText(ApiError(status: 409, code: "slot_taken")))
         XCTAssertEqual("Du leitest an diesem Tag schon eine Gruppe", errText(ApiError(status: 409, code: "already_coaching")))

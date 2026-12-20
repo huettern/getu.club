@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of apps/android/.../logic/ListEdit.kt (itself a port of apps/web/src/listEdit.ts).
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/ListEdit.kt (itself a port of apps/web/src/listEdit.ts).
 let MAX_ITEMS = 60
 
 /// `key` identifies a row while it is moved (the same element may appear twice).

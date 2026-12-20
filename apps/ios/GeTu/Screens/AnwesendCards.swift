@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Wrapping button of the Leitung rows: the boards' secondary button at its text width.
+/// Wrapping button of the Leitung rows: the secondary button from AuthKit.swift at its text width.
 private struct FlowButton: View {
     let title: String
     var primary = false
@@ -44,7 +44,7 @@ private struct OpenChip: View {
     }
 }
 
-/// Selected = petrol-soft with a green check (not filled ink, as the web); a moved member is greyed and cannot be changed.
+/// Selected = petrol-soft with a green check, not filled ink; a moved member is greyed and cannot be changed.
 private struct NameToggle: View {
     let name: String
     let on: Bool

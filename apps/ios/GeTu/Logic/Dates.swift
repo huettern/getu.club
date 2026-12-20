@@ -1,6 +1,6 @@
 import Foundation
 
-// Port of apps/android/.../logic/Dates.kt. Dates are plain YYYY-MM-DD strings in Europe/Zurich.
+// Port of apps/android/app/src/main/java/ch/getu/app/logic/Dates.kt. Dates are plain YYYY-MM-DD strings in Europe/Zurich.
 private let utc: Calendar = { var c = Calendar(identifier: .gregorian); c.timeZone = TimeZone(identifier: "UTC")!; return c }()
 private let isoCal: Calendar = { var c = Calendar(identifier: .iso8601); c.timeZone = TimeZone(identifier: "UTC")!; return c }()
 private let DAYS = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"]
@@ -55,7 +55,7 @@ func trainingDates(_ days: [Components.Schemas.Day], _ count: Int) -> [String] {
     Array(days.filter { d in d.sessions.contains { $0.value1.status == V.planned } }.map(\.date).prefix(count))
 }
 
-/// Groups in order of first appearance, like Kotlin's `groupBy`.
+/// Groups in order of first appearance.
 func groupByDate<T>(_ items: [T], _ date: (T) -> String) -> [(String, [T])] {
     var out: [(String, [T])] = []
     for x in items {
@@ -78,7 +78,7 @@ func formatWeek(_ monday: String) -> String {
 
 func weekdayShort(_ n: Int) -> String { DAYS[n % 7] } // 1 = Monday ... 7 = Sunday
 
-/// The local date-time in Europe/Zurich as "YYYY-MM-DDTHH:mm:ss" (compares as text, like Kotlin's LocalDateTime).
+/// The local date-time in Europe/Zurich as "YYYY-MM-DDTHH:mm:ss" (compares as text).
 func nowLocal(_ now: Date = currentDate()) -> String {
     var z = Calendar(identifier: .gregorian); z.timeZone = TimeZone(identifier: "Europe/Zurich")!
     let c = z.dateComponents([.year, .month, .day, .hour, .minute, .second], from: now)
@@ -91,12 +91,12 @@ func nowTime(_ now: Date = currentDate()) -> String { String(nowLocal(now).dropF
 /// Last moment to give a slot back: 48 h before the session starts, as "Mi, 11. Nov., 18:00".
 func releaseDeadline(_ date: String, _ start: String) -> String { "\(formatDay(addDays(date, -2))), \(start)" }
 
-/// shortcut: DST is ignored (48 h = 2 calendar days), the API stays the authority; upgrade if a session ever starts within a DST night.
+/// shortcut: daylight saving time (DST) is ignored (48 h counted as 2 calendar days; the API stays the authority), upgrade if a session ever starts within a DST night.
 func canRelease(_ date: String, _ start: String, now: String = nowLocal()) -> Bool { "\(addDays(date, -2))T\(start):00" > now }
 
 struct Folded: Equatable { var open: [String]; var next: [String]; var later: [String] }
 
-/// Leiterplanung folding: days 1-7 from `now` open, days 8-14 under "Nächste Woche", the rest later.
+/// Leiterplanung (taking over and handing on leader slots) folds days: 1 to 7 from `now` are open, 8 to 14 sit under "Nächste Woche", the rest under "Spätere Termine".
 func foldDates(_ dates: [String], _ now: String) -> Folded {
     let (a, b) = (addDays(now, 7), addDays(now, 14))
     return Folded(open: dates.filter { $0 < a }, next: dates.filter { $0 >= a && $0 < b }, later: dates.filter { $0 >= b })

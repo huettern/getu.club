@@ -2,7 +2,7 @@ import SwiftUI
 
 typealias HeadCoach = Operations.listHeadCoaches.Output.Ok.Body.jsonPayloadPayload
 
-/// The web Mine page: the next 60 days of plan (two queries, the API allows 62 days) and the absences of its first 8 training days.
+/// The page of apps/web/src/MeineEinsaetze.tsx: the next 60 days of plan (two queries, the API allows 62 days) and the absences of its first 8 training days.
 @Observable @MainActor
 final class MeineModel {
     var days: [Day]?

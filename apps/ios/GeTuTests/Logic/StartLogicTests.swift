@@ -1,7 +1,7 @@
 import XCTest
 @testable import GeTu
 
-// Same cases as apps/android/.../logic/StartLogicTest.kt (apps/web/src/startLogic.test.ts).
+// Same cases as apps/android/app/src/test/java/ch/getu/app/logic/StartLogicTest.kt (apps/web/src/startLogic.test.ts).
 final class StartLogicTests: XCTestCase {
     private let me = u(99)
     private func slot(_ p: String? = nil) -> CoachSlot { mkSlot(1, 2, person: p.map { mkPerson($0, $0 == me ? "me" : "Marco") }) }
