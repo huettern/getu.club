@@ -7,6 +7,11 @@ export type Draft = { kind: FeedbackKind; text: string; withPage: boolean }
 export type Client = { version: string; userAgent: string; viewportWidth: number }
 
 export const emptyDraft = (): Draft => ({ kind: 'bug', text: '', withPage: true })
+// Module-level so the draft survives the switch between the club app and /plattform; another account never sees it.
+let kept: { id: string; draft: Draft } | undefined
+export const keepDraft = (id: string, draft: Draft) => { kept = { id, draft } }
+export const keptDraft = (id?: string): Draft => (id && kept?.id === id ? kept.draft : emptyDraft())
+
 export const KINDS: { value: FeedbackKind; label: string }[] = [
   { value: 'bug', label: 'Fehler' },
   { value: 'idea', label: 'Verbesserung' },

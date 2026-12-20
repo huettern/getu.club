@@ -7,7 +7,7 @@ import { Icon } from './icons'
 import { Live } from './act'
 import { Sheet } from './Sheet'
 import { FeedbackForm } from './FeedbackForm'
-import { capturePage, Draft, emptyDraft, Page, THANKS } from './feedback'
+import { capturePage, Draft, emptyDraft, keepDraft, keptDraft, Page, THANKS } from './feedback'
 import { usePhone } from './phone'
 
 // The rail, shared by the club app (App.tsx) and the platform area (PlatformShell.tsx).
@@ -39,8 +39,8 @@ const capture = (): Page | null => capturePage(location, document.querySelector(
 /** The feedback dialog and its thanks line; render `dialog` once, call `open` from the button. */
 export function useFeedback(me: Me | undefined) {
   const phone = usePhone()
-  // The draft lives above the routes, so it survives closing the dialog; logout unmounts it.
-  const [draft, setDraft] = useState<Draft>(emptyDraft)
+  const [draft, setLocal] = useState<Draft>(() => keptDraft(me?.id))
+  const setDraft = (d: Draft) => (me && keepDraft(me.id, d), setLocal(d))
   const [fb, setFb] = useState<{ page: Page | null } | null>(null)
   const [thanks, setThanks] = useState('')
   useEffect(() => {

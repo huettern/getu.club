@@ -40,10 +40,10 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 export const countsLine = (c: ExportPreview['counts']) =>
   [plural(c.days, 'Tag', 'Tage'), plural(c.groups, 'Gruppe', 'Gruppen'), plural(c.participants, 'Turner:in', 'Turner:innen'), plural(c.leaders, 'Leitung', 'Leitungen')].join(' · ')
 
-/** The tiles of the preview: only the kinds that occurred. */
+/** The tiles of the preview: only the kinds that occurred; the NDS file holds only Trainings. */
 export const kindTiles = (c: ExportPreview['counts']) =>
-  ([[c.trainings, 'Trainings'], [c.competitions, 'Wettkämpfe'], [c.trainingDays, 'Trainingstage'], [c.camps, c.camps === 1 ? 'Lagertag' : 'Lagertage']] as const)
-    .filter(([n]) => n > 0).map(([n, label]) => ({ n, label }))
+  ([[c.trainings, 'Trainings', false], [c.competitions, 'Wettkämpfe', true], [c.trainingDays, 'Trainingstage', true], [c.camps, c.camps === 1 ? 'Lagertag' : 'Lagertage', true]] as const)
+    .filter(([n]) => n > 0).map(([n, label, skipped]) => ({ n, label, ...(skipped ? { note: 'nicht im Export' } : {}) }))
 
 /** "Mi, 18. Nov. 2026", "Di, 3. Nov. und Fr, 6. Nov. 2026": the year once at the end, or on every date when they differ. */
 export const dateList = (dates: string[]) => {

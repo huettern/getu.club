@@ -22,8 +22,8 @@ describe('J+S course logic', () => {
     const c = { days: 34, groups: 6, participants: 36, leaders: 5, trainings: 28, competitions: 3, trainingDays: 2, camps: 1 }
     expect(countsLine(c)).toBe('34 Tage · 6 Gruppen · 36 Turner:innen · 5 Leitungen')
     expect(countsLine({ ...c, days: 1, groups: 1, participants: 1, leaders: 1 })).toBe('1 Tag · 1 Gruppe · 1 Turner:in · 1 Leitung')
-    expect(kindTiles(c)).toEqual([{ n: 28, label: 'Trainings' }, { n: 3, label: 'Wettkämpfe' }, { n: 2, label: 'Trainingstage' }, { n: 1, label: 'Lagertag' }])
-    expect(kindTiles({ ...c, trainings: 0, competitions: 0, trainingDays: 0, camps: 2 })).toEqual([{ n: 2, label: 'Lagertage' }])
+    expect(kindTiles(c)).toEqual([{ n: 28, label: 'Trainings' }, { n: 3, label: 'Wettkämpfe', note: 'nicht im Export' }, { n: 2, label: 'Trainingstage', note: 'nicht im Export' }, { n: 1, label: 'Lagertag', note: 'nicht im Export' }])
+    expect(kindTiles({ ...c, trainings: 0, competitions: 0, trainingDays: 0, camps: 2 })).toEqual([{ n: 2, label: 'Lagertage', note: 'nicht im Export' }])
   })
   it('lists dates with the year once, or on each date across a year change', () => {
     expect(dateList(['2026-11-18'])).toBe('Mi, 18. Nov. 2026')

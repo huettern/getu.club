@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError } from './api'
-import { buildBody, capturePage, emptyDraft, sendError, textError, validPath } from './feedback'
+import { buildBody, capturePage, emptyDraft, keepDraft, keptDraft, sendError, textError, validPath } from './feedback'
 
 const client = { version: 'dev', userAgent: 'UA', viewportWidth: 390.4 }
 
@@ -42,4 +42,16 @@ describe('buildBody', () => {
 describe('sendError', () => {
   it('429 is calm and rounds up to minutes', () => expect(sendError(new ApiError(429, 'rate_limited', 90))).toContain('2 Min.'))
   it('other errors keep the draft', () => expect(sendError(new Error('x'))).toContain('bleibt erhalten'))
+})
+
+describe('kept draft', () => {
+  it('returns for the same account, not another, and a reset replaces it', () => {
+    const d = { ...emptyDraft(), text: 'Hallo Welt' }
+    keepDraft('a', d)
+    expect(keptDraft('a')).toEqual(d)
+    expect(keptDraft('b')).toEqual(emptyDraft())
+    expect(keptDraft(undefined)).toEqual(emptyDraft())
+    keepDraft('a', emptyDraft())
+    expect(keptDraft('a')).toEqual(emptyDraft())
+  })
 })

@@ -231,7 +231,7 @@ function CourseExport({ course }: { course: JsCourse }) {
         <div className="stack" role="status">
           <h3>Vorschau · {formatLong(pv.from)} – {formatLong(pv.to)}</h3>
           <p>{countsLine(pv.counts)}</p>
-          <div className="tiles">{kindTiles(pv.counts).map((k) => <div key={k.label} className="card"><span className="big">{k.n}</span><span>{k.label}</span></div>)}</div>
+          <div className="tiles">{kindTiles(pv.counts).map((k) => <div key={k.label} className="card"><span className="big">{k.n}</span><span>{k.label}</span>{k.note && <span className="muted small">{k.note}</span>}</div>)}</div>
           {warn.length > 0 && <h3>{warn.length === 1 ? '1 Warnung' : `${warn.length} Warnungen`}</h3>}
           <ul className="stack">
             {warn.map((w, i) => {
