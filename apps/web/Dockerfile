@@ -16,8 +16,8 @@ RUN pnpm install --frozen-lockfile --filter @getu/web...
 COPY apps/web/index.html apps/web/tsconfig.json apps/web/vite.config.ts apps/web/
 COPY apps/web/public apps/web/public
 COPY apps/web/src apps/web/src
-# resource codes and names, shared with the API
-COPY packets/getu/manifest.json packets/getu/
+# resource codes and names, and the rotation rule, shared with the API
+COPY packets/getu/manifest.json packets/getu/plan.ts packets/getu/
 RUN pnpm --filter @getu/web build
 
 FROM caddy:2-alpine
