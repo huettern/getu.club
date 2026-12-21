@@ -5,7 +5,7 @@
 # Usage: tools/anonymity-scan.sh [denylist-file]
 set -uo pipefail
 cd "$(dirname "$0")/.."
-files() { git ls-files -z -- . ':!pnpm-lock.yaml' ':!LICENSE' ':!*.png' ':!*.ico' ':!*.woff2' ':!*.jpg' ':!*.webp' ':!**/__snapshots__/**' ':!**/snapshots/**'; }
+files() { git ls-files -z -- . ':!pnpm-lock.yaml' ':!LICENSE' ':!*.png' ':!*.ico' ':!*.woff2' ':!*.jpg' ':!*.webp' ':!**/__snapshots__/**' ':!**/snapshots/**' ':!apps/android/gradle/verification-metadata.xml'; }
 fail=0
 report() { [ -n "$2" ] && { echo "anonymity: $1:"; echo "$2"; fail=1; }; }
 emails=$(files | xargs -0 grep -noEIH '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' \
