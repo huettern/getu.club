@@ -55,6 +55,10 @@ apps/ios/
 - `ios:smoke`: `GETU_SMOKE=1` UI test against `pnpm stack:dev`
 - `ios:staging "<notes>"`: release script (outside this repository): archive Staging, export with `destination: upload` (ExportOptions.plist, `-allowProvisioningUpdates -authenticationKeyPath/-ID/-IssuerID`), set the TestFlight «What to test» text to the notes via the App Store Connect API. Refuses with a clear message while the account files below are missing.
 
+## Package pins
+
+`apps/ios/Package.resolved` is committed and `gen.sh` copies it into the generated project, where Xcode reads it. swift-sodium is pinned by commit in `project.yml` (`revision:`), so a moved tag cannot change the crypto code (ADR 0018, gate 2). To update it: check the new commit against the release tag on GitHub, put the hash into `project.yml`, run `pnpm ios:build` and copy `apps/ios/GeTu.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` over `apps/ios/Package.resolved`. Other packages: change the version in `project.yml` and copy the file the same way.
+
 ## Prerequisites
 
 1. Install Xcode from the App Store (about 20 GB) and open it once.

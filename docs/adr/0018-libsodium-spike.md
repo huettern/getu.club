@@ -117,8 +117,8 @@ An agent cannot measure a phone; Noah does, with two small harnesses that ship i
 ## Gates before the real crypto code (M6.3)
 
 1. **libsodium version.** ionspin 0.9.6 ships libsodium 1.0.20 in its Android `.so` (all ABIs); spec §2 asks for the current stable release, pinned. 1.0.21 fixed CVE-2025-69277 (`crypto_core_ed25519_is_valid_point`, not used by suite `0x01`). Before M6.3, either this record accepts an explicit minimum version per platform with its reason, or M6.3 requires an ionspin build with 1.0.22. Open for Noah and `security`.
-2. **Dependency integrity.** There is no Gradle dependency verification and no committed iOS `Package.resolved` or xcframework checksum. M6.3 adds `apps/android/gradle/verification-metadata.xml` for ionspin, JNA and resource-loader, and pins swift-sodium 0.12.0 at revision `19d6edbb70bce36891993518cd399a043153007a` with a committed `Package.resolved`. SHA-256 recorded at enforcement time.
-3. **Password normalisation.** §4.2 does not normalise Unicode before Argon2id (the server password rule uses NFKC), so the NFC and NFD forms of one password give different roots. To be settled in the design step, with a vector.
+2. **Dependency integrity.** Settled: `apps/android/gradle/verification-metadata.xml` verifies every dependency and its metadata by SHA-256 (ionspin, JNA and resource-loader match the review values and Maven Central); swift-sodium 0.12.0 is pinned at revision `19d6edbb70bce36891993518cd399a043153007a` (the tag's commit), which also fixes its in-tree `Clibsodium.xcframework`, and `apps/ios/Package.resolved` is committed.
+3. **Password normalisation.** Settled: crypto spec §4.2 normalises the password to NFKC (UTF-8) before Argon2id; vector `pwhash_nfkc` in `crypto/vectors/v1/primitives.json`.
 
 ## Data classes
 
