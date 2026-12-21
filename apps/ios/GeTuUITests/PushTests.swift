@@ -1,6 +1,6 @@
 import XCTest
 
-/// Banner and tap routing on the simulator. Needs GETU_PUSH=1 and the dev stack; run `xcrun simctl push booted club.getu.app.dev apps/ios/tools/push-sample.apns` from a shell once the test prints PUSH-WAITING (a UI test cannot run simctl itself).
+/// Banner and tap routing on the simulator. Needs GETU_PUSH=1 and the dev stack; run `xcrun simctl push booted "$(sed -n 's/GETU_BUNDLE_ID = //p' apps/ios/Version.xcconfig).dev" apps/ios/tools/push-sample.apns` from a shell (the id is the build's) once the test prints PUSH-WAITING (a UI test cannot run simctl itself).
 final class PushTests: XCTestCase {
     func testBannerOpensAnwesenheit() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["GETU_PUSH"] == "1", "set GETU_PUSH=1")
