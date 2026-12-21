@@ -6,7 +6,8 @@ Shared test vectors for the crypto spec (`docs/security/crypto-spec.md`, §12). 
 
 `v1/primitives.json` holds the suite `0x01` primitives of spec §2:
 
-- Top level: `suite`, `libsodium` (the `sodium_version_string()` of the generator), `generator`, then one array of cases per primitive (`aead_xchacha20poly1305_ietf`, `box_seal`, `sign_ed25519`, `pwhash_argon2id13`, `kdf_blake2b`, `generichash_blake2b`, `pad_iso7816`).
+- Top level: `suite`, `libsodium` (the `sodium_version_string()` of the generator), `generator`, then one array of cases per primitive (`aead_xchacha20poly1305_ietf`, `box_seal`, `sign_ed25519`, `pwhash_argon2id13`, `kdf_blake2b`, `generichash_blake2b`, `pad_iso7816`), plus `pwhash_nfkc` for the password normalisation of spec §4.2.
+- `pwhash_nfkc`: `password` is the text as typed, `password_utf8` its bytes, `normalised_utf8` the UTF-8 of its NFKC form. The client checks both byte strings, then runs Argon2id on `normalised_utf8`; all cases give the same `hash`.
 - Each case has a `name`. All bytes are lowercase hex. Passwords and the KDF `context` are also JSON strings; nothing else is text.
 - A case with `"fails": true` must be rejected by the client (wrong AD, invalid padding).
 - `ad` and `key` are `null` where the case has none.

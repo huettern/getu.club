@@ -82,6 +82,27 @@ const pwhash = [];
   }
 }
 
+// Spec §4.2: Argon2id gets the UTF-8 bytes of the NFKC form; NFC, NFD and compatibility forms of one password give one root.
+const pwhashNfkc = [];
+{
+  const salt = d(16, "pwhash", "salt");
+  const nfkc = "Grüezi Turnhalle \u{1F938}";
+  for (const [name, password] of [
+    ["nfkc_nfc", nfkc],
+    ["nfkc_nfd", "Gru\u0308ezi Turnhalle \u{1F938}"],
+    ["nfkc_compat", "Grüezi\u00A0\uFF34\uFF55\uFF52\uFF4E\uFF48\uFF41\uFF4C\uFF4C\uFF45 \u{1F938}"],
+  ]) {
+    const normalised = utf8(password.normalize("NFKC"));
+    assert.deepEqual(normalised, utf8(nfkc));
+    const hash = hex(sodium.crypto_pwhash(32, normalised, salt, 3, 64 * 1024 * 1024, sodium.crypto_pwhash_ALG_ARGON2ID13));
+    assert.equal(hash, pwhash.find((c) => c.name === "pwhash_umlaut_emoji_64").hash);
+    pwhashNfkc.push({ name, password, password_utf8: hex(utf8(password)), normalised_utf8: hex(normalised), salt: hex(salt), ops: 3, mem: 64 * 1024 * 1024, hash });
+  }
+  // The three inputs differ as bytes and NFC alone does not merge the compatibility case.
+  assert.equal(new Set(pwhashNfkc.map((c) => c.password_utf8)).size, 3);
+  assert.notEqual(pwhashNfkc[2].password.normalize("NFC"), nfkc);
+}
+
 const kdf = [];
 {
   const key = d(32, "kdf", "key");
@@ -127,6 +148,7 @@ const out =
       box_seal: boxSeal,
       sign_ed25519: sign,
       pwhash_argon2id13: pwhash,
+      pwhash_nfkc: pwhashNfkc,
       kdf_blake2b: kdf,
       generichash_blake2b: generichash,
       pad_iso7816: pad,

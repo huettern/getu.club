@@ -108,6 +108,38 @@
       "hash": "6a5c87deb008090702b3bc5e3fab4b16c123622bb7c1bdf0e7813fe5df001338"
     }
   ],
+  "pwhash_nfkc": [
+    {
+      "name": "nfkc_nfc",
+      "password": "Grüezi Turnhalle 🤸",
+      "password_utf8": "4772c3bc657a69205475726e68616c6c6520f09fa4b8",
+      "normalised_utf8": "4772c3bc657a69205475726e68616c6c6520f09fa4b8",
+      "salt": "0b9aa19dba899eb2afba99c327eb815b",
+      "ops": 3,
+      "mem": 67108864,
+      "hash": "c3c5f9f724a55d83212f0b08262ee307b834040c13bf0ab366a9b41a2661a98e"
+    },
+    {
+      "name": "nfkc_nfd",
+      "password": "Grüezi Turnhalle 🤸",
+      "password_utf8": "477275cc88657a69205475726e68616c6c6520f09fa4b8",
+      "normalised_utf8": "4772c3bc657a69205475726e68616c6c6520f09fa4b8",
+      "salt": "0b9aa19dba899eb2afba99c327eb815b",
+      "ops": 3,
+      "mem": 67108864,
+      "hash": "c3c5f9f724a55d83212f0b08262ee307b834040c13bf0ab366a9b41a2661a98e"
+    },
+    {
+      "name": "nfkc_compat",
+      "password": "Grüezi Ｔｕｒｎｈａｌｌｅ 🤸",
+      "password_utf8": "4772c3bc657a69c2a0efbcb4efbd95efbd92efbd8eefbd88efbd81efbd8cefbd8cefbd8520f09fa4b8",
+      "normalised_utf8": "4772c3bc657a69205475726e68616c6c6520f09fa4b8",
+      "salt": "0b9aa19dba899eb2afba99c327eb815b",
+      "ops": 3,
+      "mem": 67108864,
+      "hash": "c3c5f9f724a55d83212f0b08262ee307b834040c13bf0ab366a9b41a2661a98e"
+    }
+  ],
   "kdf_blake2b": [
     {
       "name": "kdf_auth",
