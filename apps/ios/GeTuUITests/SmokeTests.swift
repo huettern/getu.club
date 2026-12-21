@@ -21,11 +21,14 @@ final class SmokeTests: XCTestCase {
         if app.buttons["email.later"].waitForExistence(timeout: 5) { app.buttons["email.later"].tap() }
         XCTAssertTrue(tab(app, "Start").waitForExistence(timeout: 10))
 
-        // The seed plans trainings in the next two weeks: Tage lists them, Tabelle shows them as cells.
+        // Tage lists the next two weeks' trainings, Tabelle shows them as cells; over the seed's holiday breaks both show their empty text.
         tab(app, "Plan").tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "plan.group").firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "plan.group").firstMatch.waitForExistence(timeout: 15)
+            || app.staticTexts["In diesen zwei Wochen gibt es keine Trainings."].waitForExistence(timeout: 5)
+            || app.staticTexts.matching(NSPredicate(format: "label MATCHES '[A-Za-zäöü]+, [0-9]+\\. .*'")).firstMatch.waitForExistence(timeout: 5)) // a day with only a calendar entry
         app.segmentedControls.buttons["Tabelle"].tap()
-        XCTAssertTrue(app.buttons.matching(identifier: "plan.cell").firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons.matching(identifier: "plan.cell").firstMatch.waitForExistence(timeout: 10)
+            || app.staticTexts["Keine Trainings."].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["Zelle antippen öffnet die Gruppe."].exists)
 
         // Leitung: open slots or the empty state (nothing is claimed here, the dev stack stays as it is).
@@ -42,8 +45,7 @@ final class SmokeTests: XCTestCase {
         app.staticTexts["Meine Einsätze"].tap()
         XCTAssertTrue(app.staticTexts["Meine Verfügbarkeit"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Du hast in den nächsten' OR label BEGINSWITH 'Keine Trainingstage' OR label == 'Zeitraum abwesend (von–bis)'")).firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Statistik und Verlauf"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label ENDSWITH 'als Leitung'")).firstMatch.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["Meine nächsten Trainings"].exists)
         app.navigationBars.buttons.element(boundBy: 0).tap()
 
         // Elemente from Mehr: search, open one element and see its title; the dev stack may lack the STV catalogue, then the empty state is the check. Nothing is written.
