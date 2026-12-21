@@ -1,6 +1,6 @@
 # ADR 0015: J+S course scope, place and leader function
 
-Status: proposed · Date: 2026-12-08 · Deciders: the maintainers (approve migrations) · Requirement: [J+S courses: scope, place and leader function](../nds/course-scope.md), reviewed with the J+S coach on 2026-12-07
+Status: accepted (2026-12-21) · Date: 2026-12-08 · Deciders: the maintainers (approve migrations) · Requirement: [J+S courses: scope, place and leader function](../nds/course-scope.md), reviewed with the J+S coach on 2026-12-07
 
 ## Context
 
@@ -101,7 +101,9 @@ In this order, after the production release of the move. Every migration pull re
 
 Outside the code repository: `reliability` adds to `tools/migration-drill.sh` a read-only query, run on the production host before the release, that lists the courses cut by group (decision 9: a course covering a group of a training but not another non-archived group of that training with a group session in the course period; ids only), and runs the drill for this release as for the move (expected v1 diffs: none in attendance, `js-course` answers only for the courses that query lists or that `<n+1>` names). `docs` adds this ADR to the `mkdocs.yml` nav, drops «(draft)» from the course-scope entry, and changes ORT in `docs/nds/reference.md` to the course's place.
 
-## Decisions for Noah
+## Decisions
+
+Noah accepted all four on 2026-12-21, as written.
 
 1. **Pay.** A leader who leads a second session of the same group at another start time on one date gains an Einsatz (today one row per group and date allows only one). The Einsatz key (person, date, start time) does not change, and migrated data pays the same.
 2. **v1 behaviour change.** v1 keeps its shapes, but its content changes: a person can be present in two groups of one day, and the «present once per date» text of `PUT /attendance/{date}` is rewritten. ADR 0014 decision 11 allows v1 fixes only. The risk: a released Android build may assume one group per person per day and show or count such a person wrongly; a v1 save cannot delete the other row, because it only removes what it sends. Keeping the old rule in v1 instead would let an old app's save delete a presence recorded in v2 in a session that does not overlap: data loss.

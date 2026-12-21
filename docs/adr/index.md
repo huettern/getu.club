@@ -18,8 +18,8 @@ One record per component or cross-cutting decision. A record is proposed, accept
 | [0012](0012-server-written-text.md) | Text the server writes |
 | [0013](0013-sport-packets.md) | Sport packets |
 | [0014](0014-core-packet-move.md) | Moving to the core and packet model |
-| [0015](0015-js-course-scope.md) | J+S course scope, place and leader function |
+| [0015](0015-js-course-scope.md) | J+S course scope, place and leader function (accepted) |
 | [0016](0016-walk-follow-ups.md) | Platform users, password rule, names, «nicht erfasst», catch-up list |
 | [0017](0017-group-colour.md) | Colour per group |
 | [0018](0018-libsodium-spike.md) | libsodium spike: primitive vectors and Argon2id timing (accepted) |
-| [0019](0019-contests.md) | Contests and Jahresrangliste (proposed) |
+| [0019](0019-contests.md) | Contests and Jahresrangliste (accepted) |

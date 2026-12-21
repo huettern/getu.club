@@ -1,6 +1,6 @@
 # ADR 0019: Contests and Jahresrangliste
 
-Status: proposed · Date: 2026-12-20 · Deciders: the maintainers · Reviewed by: architect (privacy, security, reliability to follow on the contract and the migration)
+Status: accepted (2026-12-21) · Date: 2026-12-20 · Deciders: the maintainers · Reviewed by: architect (privacy, security, reliability to follow on the contract and the migration)
 
 ## Context
 
@@ -177,7 +177,9 @@ Expand only: three new tables and the `club.features` CHECK widened by `contests
 - Websocket or server-sent events for live: a new channel and proxy setup for a 15 s refresh. Rejected.
 - Link to the calendar or to the attendance kind «Wettkampf», awards (Auszeichnungen), locations, scores per apparatus judge: not asked for. Skipped.
 
-## Decisions for Noah
+## Decisions
+
+Noah accepted every recommendation on 2026-12-21: K1 to K7, KD and KH; coaches enter grades only while `live`; the season ranking takes the best total; grade entry in the native apps; equal totals share a rank; built after M6.
 
 1. **Categories**: K1 to K7, KD (Damen), KH (Herren)? Recommended: yes, as the STV GeTu categories; a club that needs more asks.
 2. **Plain coaches enter grades while a contest is live?** At the venue the coach at the apparatus is often not a head coach. Recommended: yes, only in state `live`; 409 `contest_not_live` otherwise.
