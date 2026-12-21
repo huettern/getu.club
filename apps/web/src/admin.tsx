@@ -1,11 +1,11 @@
 import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query'
-import { Affected, api, Feature, ApiError, CalendarBody, CalendarEntry, CalendarKind, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Training } from './api'
+import { Affected, api, Day, Feature, ApiError, CalendarBody, CalendarEntry, CalendarKind, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Training } from './api'
 import { defaultNoTraining, filterEntries, KINDS, Period, scopeBody, scopeValue } from './calendar'
 import { errText, Live, Run, useAct } from './act'
 import { addDays, formatDate, formatDay, mondayOf, seasonEnd, today, weekdayShort } from './dates'
-import { abbr, DNAME, hallSummary, nextInRotation, previewOccurrences, RESOURCE_CODES } from './planTable'
+import { abbr, DNAME, hallSummary, lastHeld, nextClashes, nextSet, previewOccurrences, RESOURCE_CODES } from './planTable'
 import { buildPreview, STATUS, subCells } from './previewTable'
 import { trainingSummary } from './rules'
 import { neighbourId, selectedTraining, tabTarget } from './trainingTabs'
@@ -134,15 +134,16 @@ const Table = ({ children, wide, cards }: { children: ReactNode; wide?: boolean;
 
 // Edits the trainings.
 
-function RotationCell({ g, times, plans }: { g: Group; times: Training['times']; plans: UseQueryResult<GroupPlan[]> }) {
+function RotationCell({ g, times, plans, last }: { g: Group; times: Training['times']; plans: UseQueryResult<GroupPlan[]>; last?: string[] }) {
   const { err, go } = useGuard()
   const [open, setOpen] = useState(false)
   const p = plans.data?.find((x) => x.groupId === g.id) ?? { rotation: [] as string[], perSession: 0 }
   const [rot, setRot] = useState(p.rotation)
   const [n, setN] = useState(p.perSession)
   const move = (i: number, d: number) => setRot((r) => { const c = [...r]; [c[i], c[i + d]] = [c[i + d], c[i]]; return c })
-  const nextN = nextInRotation(p.rotation, p.perSession).length
+  const nextCodes = nextSet(p.rotation, p.perSession, last)
   const per = rot.length ? Math.min(Math.max(n, 1), rot.length) : 0 // Between 1 and the rotation length, and 0 only for an empty rotation.
+  const nextEdit = nextSet(rot, per, last)
   const name = (c: string) => DNAME.get(c as ResourceCode) ?? c
   const save = async () => {
     if (await go(() => api.setGroupPlan(g.id, { rotation: rot, perSession: per }))) setOpen(false)
@@ -151,20 +152,20 @@ function RotationCell({ g, times, plans }: { g: Group; times: Training['times'];
   if (!plans.data) return <span className="muted">…</span>
   return (
     <div>
-      <button className="rotbtn" aria-haspopup="dialog" aria-label={`Geräte-Rotation von ${g.name}: ${p.rotation.map((c) => DNAME.get(c as ResourceCode) ?? c).join(', ') || 'leer'}, ${p.perSession} pro Training, ändern`} onClick={() => (setRot(p.rotation), setN(p.perSession), setOpen(true))}>
+      <button className="rotbtn" aria-haspopup="dialog" aria-label={`Geräte-Rotation von ${g.name}: ${p.rotation.map((c) => DNAME.get(c as ResourceCode) ?? c).join(', ') || 'leer'}, ${p.perSession} pro Training${p.perSession > 0 && p.rotation.length ? `, nächstes: ${nextCodes.map((c) => DNAME.get(c as ResourceCode) ?? c).join(', ')}` : ''}, ändern`} onClick={() => (setRot(p.rotation), setN(p.perSession), setOpen(true))}>
         <span className="strip" aria-hidden="true">
-          {p.rotation.length ? p.rotation.map((c, i) => <span key={c} title={DNAME.get(c as ResourceCode) ?? c} className={i < nextN ? 'on' : ''}>{abbr(c as ResourceCode)}</span>) : '–'}
+          {p.rotation.length ? p.rotation.map((c, i) => <span key={c} title={DNAME.get(c as ResourceCode) ?? c} className={nextCodes.includes(c) ? 'on' : ''}>{abbr(c as ResourceCode)}</span>) : '–'}
         </span>
-        <small className="muted" aria-hidden="true">{p.perSession} pro Training{p.perSession > 0 && ` · zuerst: ${nextInRotation(p.rotation, p.perSession).map((c) => abbr(c as ResourceCode)).join(' ')}`}</small>
+        <small className="muted" aria-hidden="true">{p.perSession} pro Training{p.perSession > 0 && p.rotation.length > 0 && ` · nächstes: ${nextCodes.map((c) => abbr(c as ResourceCode)).join(' ')}`}</small>
       </button>
       {open && (
         <Sheet modal label={`Geräte-Rotation, ${g.name}`} head={<><h2>Geräte-Rotation, {g.name}</h2><p className="muted">Reihenfolge, in der die Gruppe die Geräte durchläuft.</p></>} onClose={() => setOpen(false)}>
           <ol className="rot">
             {rot.map((c, i) => (
-              <li key={c} className={i < per ? 'next' : ''}>
+              <li key={c} className={nextEdit.includes(c) ? 'next' : ''}>
                 <span className="idx">{i + 1}</span>
                 <span className="code" title={name(c)}>{abbr(c as ResourceCode)}</span>
-                <span className="rname">{name(c)}{i < per && <small className="muted"> · zuerst</small>}</span>
+                <span className="rname">{name(c)}{nextEdit.includes(c) && <small className="muted"> · nächstes Training</small>}</span>
                 <button className="ib" aria-label={`${name(c)} nach oben`} disabled={i === 0} onClick={() => move(i, -1)}>{'\u2191'}</button>
                 <button className="ib" aria-label={`${name(c)} nach unten`} disabled={i === rot.length - 1} onClick={() => move(i, 1)}>{'\u2193'}</button>
                 <button className="ib rm" aria-label={`${name(c)} entfernen`} onClick={() => setRot(rot.filter((x) => x !== c))}>{'\u2715'}</button>
@@ -181,8 +182,8 @@ function RotationCell({ g, times, plans }: { g: Group; times: Training['times'];
             </div>
           </div>
           <div className="gprev rprev">
-            <strong>Vorschau ab Beginn der Rotation</strong>
-            {previewOccurrences(times, rot, per, today()).map((o, k) => <div key={k}><span className="muted">{formatDay(o.date)} {o.startTime}</span><span className="disc">{o.codes.map((c) => <Abbr key={c} c={c} />).reduce<ReactNode[]>((r, x) => (r.length ? [...r, ' ', x] : [x]), [])}</span></div>)}
+            <strong>Vorschau ab dem letzten gehaltenen Training</strong>
+            {previewOccurrences(times, rot, per, today(), last).map((o, k) => <div key={k}><span className="muted">{formatDay(o.date)} {o.startTime}</span><span className="disc">{o.codes.map((c) => <Abbr key={c} c={c} />).reduce<ReactNode[]>((r, x) => (r.length ? [...r, ' ', x] : [x]), [])}</span></div>)}
           </div>
           <div className="row"><button className="btn" onClick={() => setOpen(false)}>Abbrechen</button><button className="btn primary" onClick={save}>Rotation speichern</button></div>
           <Err err={err} />
@@ -319,9 +320,11 @@ function RowMenu({ g, run, onArchive }: { g: Group; run: Run; onArchive: (req: (
   )
 }
 
-function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: Facility[]; plans: UseQueryResult<GroupPlan[]>; people: { id: string; name: string }[]; run: Run }) {
+function TrainingEditor({ t, halls, people, plans, days, planFailed, run }: { t: Training; days: Day[]; planFailed: boolean; halls: Facility[]; plans: UseQueryResult<GroupPlan[]>; people: { id: string; name: string }[]; run: Run }) {
   const times = [...t.times].sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime))
   const groups = t.groups.filter((g) => !g.archived)
+  const held = useMemo(() => lastHeld(days, today()), [days])
+  const clashes = nextClashes(days, today(), t.id, t.name)
   const hallOptions = (cur: string): [string, string][] => halls.filter((h) => !h.archived || h.id === cur).map((h) => [h.id, h.name])
   const addTime = () => run(() => api.createTime(t.id, { weekday: 1, startTime: '18:00', endTime: '20:00', facilityId: halls.find((h) => !h.archived)?.id ?? '' }))
   const [editing, setEditing] = useState<string | null>(null)
@@ -368,7 +371,7 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
     </div>
     <section className="card gcard">
       <div className="ghead">
-        <div><h2 ref={head} tabIndex={-1}>Gruppen</h2><p className="muted">Felder speichern beim Verlassen. Die Rotation läuft ab dem letzten gehaltenen Training weiter.</p></div>
+        <div><h2 ref={head} tabIndex={-1}>Gruppen</h2><p className="muted">Felder speichern beim Verlassen. Die Rotation läuft ab dem letzten gehaltenen Training weiter.</p>{planFailed && <p role="alert" className="error">Plan konnte nicht geladen werden.</p>}{clashes !== null && <p role="status" className={clashes ? 'error' : 'muted'}>{clashes === 0 ? 'Keine Gerätekonflikte' : `${clashes} ${clashes === 1 ? 'Gerätekonflikt' : 'Gerätekonflikte'}`}</p>}</div>
         <button className="btn" onClick={() => run(() => api.createGroup(t.id, { name: `Gruppe ${groups.length + 1}`, level: '', coachesNeeded: 1 }))}>+ Gruppe</button>
       </div>
       <div className="gscroll">
@@ -387,7 +390,7 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
                 <td><Auto bare label={`Name von ${g.name}`} value={g.name} save={(name) => api.patchGroup(g.id, { name })} /></td>
                 <td><Auto bare label={`Stufe von ${g.name}`} value={g.level} save={(level) => api.patchGroup(g.id, { level })} /></td>
                 <td><Stepper g={g} run={run} /></td>
-                <td><RotationCell g={g} times={times} plans={plans} /></td>
+                <td><RotationCell g={g} times={times} plans={plans} last={held.get(g.id)} /></td>
                 {times.map((x) => <td key={x.id}><CoachCell g={g} timeId={x.id} people={people} /></td>)}
                 <td><RowMenu g={g} run={run} onArchive={async (req) => {
                   lost.current = { gone: g.id, to: neighbourId(groups.map((y) => y.id), g.id) ?? null }
@@ -399,7 +402,7 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
         </table>
       </div>
       <div className="gfoot">
-        <span><span className="key on" aria-hidden="true" /> zuerst</span>
+        <span><span className="key on" aria-hidden="true" /> nächstes Training</span>
         <span><span className="key" aria-hidden="true" /> danach</span>
         <span>Pro Trainingszeit eine Stamm-Spalte.</span>
       </div>
@@ -412,6 +415,10 @@ function TrainingEditor({ t, halls, people, plans, run }: { t: Training; halls: 
 function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Facility[]; run: Run }) {
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
   const plans = useQuery({ queryKey: ['group-plans'], queryFn: api.groupPlans })
+  // shortcut: last held looks back 48 days, a longer break restarts at the ring start; upgrade when clubs report it.
+  // The window is 62 days, the most that GET /plan accepts: 48 days back find the last held training, 14 days ahead the next one.
+  const [from, to] = [addDays(today(), -48), addDays(today(), 14)]
+  const plan = useQuery({ queryKey: ['plan', from, to], queryFn: () => api.plan(from, to) })
   const coaches = (people.data ?? []).filter((p) => p.roles.includes('coach'))
   const [params, setParams] = useSearchParams()
   const live = trainings.filter((t) => !t.archived)
@@ -442,7 +449,7 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Fa
         ))}
       </div>
       <div id="tpanel" role="tabpanel" aria-labelledby={t && `ttab-${t.id}`}>
-        {t && <TrainingEditor key={t.id} t={t} halls={halls} people={coaches} plans={plans} run={run} />}
+        {t && <TrainingEditor key={t.id} t={t} halls={halls} people={coaches} plans={plans} days={plan.data ?? []} planFailed={plan.isError} run={run} />}
       </div>
     </section>
   )

@@ -1,3 +1,4 @@
+import { next } from '../../../packets/getu/plan'
 import manifest from '../../../packets/getu/manifest.json'
 import { Day, ResourceCode, GroupSession, Session } from './api'
 import { addDays, formatDay, formatWeek, isoWeek, mondayOf } from './dates'
@@ -144,20 +145,35 @@ export const canTake = (day: Day, s: Session, g: GroupSession, meId: string) =>
   s.status === 'planned' && g.status === 'planned' && g.slots.some((x) => !x.person) &&
   !day.sessions.some((x) => x.startTime < s.endTime && x.endTime > s.startTime && x.groups.some((y) => y.slots.some((z) => z.person?.id === meId)))
 
-/** The rotation entries used by a group's k-th training from now (k = 0 is the next one): `n` entries, clamped to the rotation length and wrapping around. The API gives no rotation position, so counting starts at the beginning of the rotation. */
-export const nextInRotation = <T,>(rotation: T[], n: number, k = 0) => {
-  const m = Math.min(Math.max(0, n), rotation.length)
-  return Array.from({ length: m }, (_, j) => rotation[(k * m + j) % rotation.length])
+/** The set a group gets after `last` (its previous set): `perSession` entries of the ring after the last code held, clamped to the ring length; the ring start when `last` is unknown or not in the ring. Same rule as the API generator. */
+export const nextSet = (rotation: string[], perSession: number, last?: string[]) => next({ rotation, perSession: Math.min(Math.max(0, perSession), rotation.length) }, last)
+
+/** Returns each group's apparatus set at its last held training, which is a planned session and group dated before `now`. */
+// shortcut: held means a date before today, so a training earlier today does not count; upgrade when the API reports held sessions.
+export function lastHeld(days: Day[], now: string) {
+  const out = new Map<string, string[]>()
+  for (const d of [...days].filter((d) => d.date < now).sort((a, b) => a.date.localeCompare(b.date)))
+    for (const s of [...d.sessions].sort((a, b) => a.startTime.localeCompare(b.startTime)))
+      for (const g of s.groups) if (s.status === 'planned' && g.status === 'planned' && g.resources.length) out.set(g.group.id, g.resources)
+  return out
 }
 
-/** The next `count` trainings on or after `from` (by date, then start time) with the apparatus each would get. */
-export function previewOccurrences(times: { weekday: number; startTime: string }[], rotation: string[], perSession: number, from: string, count = 4) {
+/** Returns the number of equipment clashes on the first date from `now` where the training has a planned session, or null when it has none. */
+// shortcut: a training that already ended today still counts as the next one; upgrade together with the held rule above.
+export function nextClashes(days: Day[], now: string, trainingId: string, trainingName: string) {
+  const d = [...days].sort((a, b) => a.date.localeCompare(b.date)).find((x) => x.date >= now && x.sessions.some((s) => s.training.id === trainingId && s.status === 'planned'))
+  return d ? d.clashes.filter((c) => c.groups.some((g) => g.training === trainingName)).length : null
+}
+
+/** The next `count` trainings on or after `from` (by date, then start time) with the apparatus each would get, continuing after the set `last`. */
+export function previewOccurrences(times: { weekday: number; startTime: string }[], rotation: string[], perSession: number, from: string, last?: string[], count = 4) {
+  let prev = last
   const out: { date: string; startTime: string; codes: string[] }[] = []
   for (let d = 0; times.length && out.length < count; d++) {
     const date = addDays(from, d)
     const weekday = ((new Date(date + 'T00:00:00Z').getUTCDay() + 6) % 7) + 1
     for (const t of times.filter((x) => x.weekday === weekday).sort((a, b) => a.startTime.localeCompare(b.startTime)))
-      if (out.length < count) out.push({ date, startTime: t.startTime, codes: nextInRotation(rotation, perSession, out.length) })
+      if (out.length < count) out.push({ date, startTime: t.startTime, codes: (prev = nextSet(rotation, perSession, prev)) })
   }
   return out
 }

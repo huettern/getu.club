@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest'
 import type { Day, Session } from './api'
-import { apparatusName, buildRotated, buildTable, canTake, filterDays, hallSummary, myUpcoming, nextInRotation, nextTraining, previewOccurrences, nextTrainingDay, tableRange } from './planTable'
+import { apparatusName, buildRotated, buildTable, canTake, filterDays, hallSummary, myUpcoming, nextSet, lastHeld, nextClashes, nextTraining, previewOccurrences, nextTrainingDay, tableRange } from './planTable'
 
 const g = (id: string, resources: ('BO' | 'SR')[], slotPerson?: string, status: 'planned' | 'cancelled' = 'planned') =>
   ({ id: 'gs' + id, group: { id, name: 'Tu ' + id, level: 'L' }, resources, status, slots: [{ id: 's' + id, groupSessionId: 'gs' + id, person: slotPerson ? { id: slotPerson, name: slotPerson } : null, origin: null }] })
@@ -109,16 +109,27 @@ test('apparatusName knows the six codes in any case and nothing else', () => {
   expect(apparatusName('K1-P')).toBeUndefined()
 })
 
-test('nextInRotation: first n, clamped', () => {
-  expect(nextInRotation(['bo', 'sr', 'sp', 'ba'], 3)).toEqual(['bo', 'sr', 'sp'])
-  expect(nextInRotation(['bo', 'sr'], 5)).toEqual(['bo', 'sr'])
-  expect(nextInRotation(['bo', 'sr'], 0)).toEqual([])
-  expect(nextInRotation([], 3)).toEqual([])
+test('nextSet continues after the last set, clamped', () => {
+  expect(nextSet(['a', 'b', 'c', 'd', 'e'], 3)).toEqual(['a', 'b', 'c'])
+  expect(nextSet(['a', 'b', 'c', 'd', 'e'], 3, ['a', 'b', 'c'])).toEqual(['d', 'e', 'a'])
+  expect(nextSet(['a', 'b', 'c'], 2, ['x'])).toEqual(['a', 'b'])
+  expect(nextSet(['a', 'b'], 5)).toEqual(['a', 'b'])
+  expect(nextSet([], 3)).toEqual([])
 })
 
-test('nextInRotation: k-th training wraps around', () => {
-  expect(nextInRotation(['a', 'b', 'c', 'd', 'e'], 3, 1)).toEqual(['d', 'e', 'a'])
-  expect(nextInRotation(['a', 'b'], 5, 1)).toEqual(['a', 'b'])
+describe('lastHeld and nextClashes', () => {
+  const dd = (date: string, status: 'planned' | 'cancelled', res: ('BO' | 'SR')[], clashes: Day['clashes'] = []) => ({ ...day(date, [sess('1', [g('1', res, undefined, status)])]), clashes })
+  const clash = { date: '', facility: { id: 'h', name: 'H' }, resource: 'bo', from: '18:00', to: '20:00', capacity: 1, groups: [{ training: 'T1', group: 'a' }] } as unknown as Day['clashes'][number]
+  const all = [dd('2026-11-02', 'planned', ['BO']), dd('2026-11-09', 'planned', ['SR']), dd('2026-11-16', 'cancelled', ['BO']), dd('2026-11-23', 'planned', ['BO'], [clash, clash])]
+  it('takes the latest planned set before today', () => expect(lastHeld(all, '2026-11-20').get('1')).toEqual(['SR']))
+  it('skips a cancelled session', () => expect(lastHeld([dd('2026-11-02', 'planned', ['BO']), day('2026-11-09', [sess('1', [g('1', ['SR'])], 'cancelled')])], '2026-11-20').get('1')).toEqual(['BO']))
+  it('skips a cancelled group', () => expect(lastHeld([dd('2026-11-02', 'planned', ['BO']), dd('2026-11-09', 'cancelled', ['SR'])], '2026-11-20').get('1')).toEqual(['BO']))
+  it('ignores today and later', () => expect(lastHeld(all, '2026-11-09').get('1')).toEqual(['BO']))
+  it('counts clashes of the next training', () => {
+    expect(nextClashes(all, '2026-11-20', '1', 'T1')).toBe(2)
+    expect(nextClashes(all, '2026-11-20', '1', 'Other')).toBe(0)
+    expect(nextClashes(all, '2026-12-01', '1', 'T1')).toBeNull()
+  })
 })
 
 describe('previewOccurrences', () => {
@@ -130,12 +141,17 @@ describe('previewOccurrences', () => {
     expect(r.map((x) => x.codes.join(''))).toEqual(['bosrsp', 'bare' + 'bo', 'srspba', 'rebosr'])
   })
   it('includes today and orders same-day times by start', () => {
-    const r = previewOccurrences([{ weekday: 1, startTime: '19:00' }, { weekday: 1, startTime: '17:00' }], rot, 1, '2026-01-12', 2)
+    const r = previewOccurrences([{ weekday: 1, startTime: '19:00' }, { weekday: 1, startTime: '17:00' }], rot, 1, '2026-01-12', undefined, 2)
     expect(r.map((x) => x.startTime)).toEqual(['17:00', '19:00'])
   })
+  it('continues after the last held set, and restarts when it is not in the ring', () => {
+    const t = [{ weekday: 1, startTime: '18:00' }]
+    expect(previewOccurrences(t, rot, 3, '2026-01-12', ['bo', 'sr', 'sp'], 1)[0].codes).toEqual(['ba', 're', 'bo'])
+    expect(previewOccurrences(t, rot, 3, '2026-01-12', ['zz'], 1)[0].codes).toEqual(['bo', 'sr', 'sp'])
+  })
   it('clamps perSession to the rotation length and handles no rotation or no times', () => {
-    expect(previewOccurrences([{ weekday: 1, startTime: '18:00' }], ['bo', 'sr'], 5, '2026-01-12', 1)[0].codes).toEqual(['bo', 'sr'])
-    expect(previewOccurrences([{ weekday: 1, startTime: '18:00' }], [], 3, '2026-01-12', 1)[0].codes).toEqual([])
+    expect(previewOccurrences([{ weekday: 1, startTime: '18:00' }], ['bo', 'sr'], 5, '2026-01-12', undefined, 1)[0].codes).toEqual(['bo', 'sr'])
+    expect(previewOccurrences([{ weekday: 1, startTime: '18:00' }], [], 3, '2026-01-12', undefined, 1)[0].codes).toEqual([])
     expect(previewOccurrences([], rot, 3, '2026-01-12')).toEqual([])
   })
 })
