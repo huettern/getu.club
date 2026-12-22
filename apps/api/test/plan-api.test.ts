@@ -291,3 +291,34 @@ describe("group settings in the packet table", () => {
     expect(await read(bare)).toMatchObject({ rotation: ["Sp", "Ba"], perSession: 0 });
   });
 });
+
+describe("rebuild keeps sessions with attendance (ADR 0015 decision 1)", () => {
+  it("reports them as conflicts and deletes nothing; a session whose time was removed stays too", async () => {
+    const t = (await lea("POST", "/trainings", { name: "Att Test" })).json();
+    const own = await newHall("Att Halle"); // no discipline clash with the other tests
+    const time = (await lea("POST", `/trainings/${t.id}/times`, { weekday: 1, startTime: "18:00", endTime: "19:00", hallId: own.id })).json();
+    const g = (await lea("POST", `/trainings/${t.id}/groups`, { name: "AT 1", level: "x", coachesNeeded: 0, rotation: ["Ba"], perSession: 1 })).json();
+    const r = { from: "2032-03-01", to: "2032-03-15" }; // three Mondays
+    const gen = (mode?: string) => lea("POST", "/plan/preview", { ...r, mode }).then(async (p) => lea("POST", "/plan/generate", { ...r, mode, token: p.json().token }));
+    expect((await gen()).statusCode).toBe(200);
+    const sessions = (await s.db.query("SELECT id, date::text AS date FROM session WHERE training_id = $1 ORDER BY date", [t.id])).rows;
+    expect(sessions).toHaveLength(3);
+    const person = (await s.db.query("SELECT id FROM person LIMIT 1")).rows[0].id;
+    const rows = [
+      "INSERT INTO attendance (date, session_id, person_id, group_id) VALUES ($1, $2, $3, $4)",
+      "INSERT INTO attendance_group (date, session_id, group_id, recorded_at) SELECT $1, $2, $3, now()",
+      "INSERT INTO attendance_leader (date, session_id, person_id, group_id) VALUES ($1, $2, $3, $4)",
+    ];
+    for (const [i, sql] of rows.entries()) await s.db.query(sql, i === 1 ? [sessions[i].date, sessions[i].id, g.id] : [sessions[i].date, sessions[i].id, person, g.id]);
+
+    await lea("PATCH", `/training-times/${time.id}`, { weekday: 2 }); // no session of the old weekday is expected any more
+    const p = (await lea("POST", "/plan/preview", { ...r, mode: "rebuild" })).json();
+    expect(p.summary).toMatchObject({ conflicts: 3, remove: 0 });
+    expect((await gen("rebuild")).statusCode).toBe(200);
+    expect((await s.db.query("SELECT count(*)::int AS n FROM session WHERE id = ANY($1)", [sessions.map((x) => x.id)])).rows[0].n).toBe(3);
+
+    expect((await lea("DELETE", `/training-times/${time.id}`)).statusCode).toBe(204);
+    expect((await gen("rebuild")).statusCode).toBe(200);
+    expect((await s.db.query("SELECT count(*)::int AS n FROM session WHERE id = ANY($1)", [sessions.map((x) => x.id)])).rows[0].n).toBe(3);
+  });
+});

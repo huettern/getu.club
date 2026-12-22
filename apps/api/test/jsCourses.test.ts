@@ -131,3 +131,35 @@ describe("J+S courses", () => {
     expect(log[0].detail).toMatchObject({ courseId: course.id, format: "nds", lines: 2 });
   });
 });
+
+describe("J+S preview per session (ADR 0015 decision 1)", () => {
+  const D = "2019-10-07";
+  /** A group with two planned sessions on D (17:00 and 19:00). */
+  const two = async () => {
+    const t = await makeTraining(s.db, D, "17:00", [], "18:00");
+    const gid = await gidOf(t);
+    const x = (await s.db.query("SELECT training_id, facility_id FROM session WHERE id = $1", [t.sessionId])).rows[0];
+    const s2 = (await s.db.query("INSERT INTO session (training_id, date, start_time, end_time, facility_id) VALUES ($1, $2, '19:00', '20:00', $3) RETURNING id", [x.training_id, D, x.facility_id])).rows[0].id as string;
+    await s.db.query("INSERT INTO group_session (session_id, group_id) VALUES ($1, $2)", [s2, gid]);
+    return { gid, s1: t.sessionId, s2 };
+  };
+  const record = async (sessionId: string, gid: string, person: string) => {
+    await s.db.query("INSERT INTO attendance (date, session_id, person_id, group_id) VALUES ($1, $2, $3, $4)", [D, sessionId, person, gid]);
+    await s.db.query("INSERT INTO attendance_group (date, session_id, group_id, recorded_at) VALUES ($1, $2, $3, now())", [D, sessionId, gid]);
+  };
+
+  it("misses a group by its v1 session only, once per date, and counts only people of planned sessions", async () => {
+    const [recorded, open, cancelled] = [await two(), await two(), await two()];
+    await record(recorded.s2, recorded.gid, noel); // only the later session has a record: it is the v1 session
+    await record(cancelled.s1, cancelled.gid, moritz);
+    await s.db.query("UPDATE session SET status = 'cancelled' WHERE id = $1", [cancelled.s1]);
+    const c = (await lea("POST", "/js/courses", body({ name: "Oktober", from: "2019-10-01", to: "2019-10-31", groupIds: [recorded.gid, open.gid, cancelled.gid] }))).json();
+    const p = (await lea("GET", `/js/courses/${c.id}/export?from=${D}&to=${D}`)).json();
+    const missed = p.warnings.filter((x: any) => x.kind === "not_recorded");
+    expect(missed.find((x: any) => x.groupId === open.gid).dates).toEqual([D]);
+    expect(p.warnings.some((x: any) => x.kind === "not_recorded" && x.groupId === recorded.gid)).toBe(false);
+    expect(p.counts.gymnasts).toBe(1); // Moritz's row is in a cancelled session
+    expect([p.counts.days, p.counts.groups, p.counts.trainings]).toEqual([1, 1, 1]); // the cancelled group's record counts for nothing
+    expect(p.warnings.filter((x: any) => x.kind === "no_leader").map((x: any) => x.groupId)).toEqual([recorded.gid]);
+  });
+});

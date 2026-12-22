@@ -46,10 +46,10 @@ Date: 2026-12-12 · Source: getu migrations `001`–`040` · Classes: `meta`, `s
 | regular_coach, coach_slot (person_id, origin, until_time) | who coaches when | structure | keep (linkable to coach e-mail, see threat model §7) |
 | absence (person_id, date, kind) | coach availability | structure | keep (same caveat) |
 | attendance_day.kind, duration_min, saved_by/at | day type | structure | kind moves to activity; keep |
-| attendance_group (date, group, recorded_by/at, empty) | recorded or not; `empty` = no training / nobody there | structure | keep (server needs it for reminders) |
+| attendance_group (date, group, session_id, recorded_by/at, empty) | recorded or not; `empty` = no training / nobody there | structure | keep (server needs it for reminders) |
 | attendance_group.skipped (`040`) | «nicht erfasst»: training took place, who was present not recorded; set only while the group has no attendance rows, cleared by `empty` | structure | keep (flag on date and group, like `empty`) |
-| attendance (date, person_id, group_id) | **who was present (M)** | personal | replace by one sealed list of member ids per group activity |
-| attendance_leader (date, group, person, function) | who led | personal / js | seal per group activity (pay and NDS need it client-side) |
+| attendance (date, person_id, group_id, session_id) | **who was present (M)** | personal | replace by one sealed list of member ids per group activity |
+| attendance_leader (date, group, session_id, person, function) | who led | personal / js | seal per group activity (pay and NDS need it client-side) |
 | attendance_driver (date, person) | who drove | personal | seal |
 | attendance_log.text, detail | change log with names | personal | structured ids only (ADR 0012) |
 | audit_log.actor, text, detail | change log with names | personal | structured ids only (ADR 0012) |

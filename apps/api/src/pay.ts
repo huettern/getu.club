@@ -77,7 +77,7 @@ export function buildPayCsv(es: Einsatz[], r: Rates, from: string, to: string, f
 
 export const getRates = async (q: Q): Promise<Rates> => ({ ...NO_RATES, ...(await q.query("SELECT value FROM setting WHERE key = 'payRates'")).rows[0]?.value });
 
-/** Leader rows and drivers of a period from the saved Leitung (row-level security limits them to the club); a group saved as «niemand da» gives none. */
+/** Leader rows and drivers of a period from the saved Leitung (row-level security limits them to the club); a group saved as «niemand da» gives none. The start time is that of the Leitung's own session when it is planned; a day row or a row of a cancelled session takes the group's earliest planned session of the date. */
 async function load(q: Q, from: string, to: string, personId?: string) {
   const leaders: LeaderRow[] = (await q.query(
     `SELECT to_char(l.date, 'YYYY-MM-DD') AS date, p.id AS "personId", p.name, g.id AS "groupId", g.name AS "groupName", l.function,
@@ -85,8 +85,8 @@ async function load(q: Q, from: string, to: string, personId?: string) {
        CASE WHEN COALESCE(d.kind, 'Training') = 'Training' THEN (extract(epoch FROM pl.end_time - pl.start_time) / 60)::int ELSE d.duration_min END AS "durationMin"
      FROM attendance_leader l JOIN person p ON p.id = l.person_id JOIN training_group g ON g.id = l.group_id
      LEFT JOIN attendance_day d ON d.date = l.date
-     LEFT JOIN attendance_group ag ON ag.date = l.date AND ag.group_id = l.group_id
-     LEFT JOIN LATERAL (SELECT x.start_time, x.end_time FROM group_session gs JOIN session x ON x.id = gs.session_id WHERE gs.group_id = l.group_id AND x.date = l.date AND x.status = 'planned' AND gs.status = 'planned' ORDER BY x.start_time LIMIT 1) pl ON true
+     LEFT JOIN attendance_group ag ON ag.date = l.date AND ag.group_id = l.group_id AND ag.session_id IS NOT DISTINCT FROM l.session_id
+     LEFT JOIN LATERAL (SELECT x.start_time, x.end_time FROM group_session gs JOIN session x ON x.id = gs.session_id WHERE gs.group_id = l.group_id AND x.date = l.date AND x.status = 'planned' AND gs.status = 'planned' ORDER BY COALESCE(x.id = l.session_id, false) DESC, x.start_time LIMIT 1) pl ON true
      WHERE l.date BETWEEN $1 AND $2 AND NOT COALESCE(ag.empty, false) AND ($3::uuid IS NULL OR l.person_id = $3)`,
     [from, to, personId ?? null],
   )).rows;

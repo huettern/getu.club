@@ -402,7 +402,7 @@ describe("the migration runner", () => {
   it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names).toEqual([...names].sort());
-    expect(names.slice(-5)).toEqual(["037_training_packet_getu.sql", "038_request_count_day.sql", "039_person_names.sql", "040_attendance_skipped.sql", "041_group_color.sql"]);
+    expect(names.slice(-5)).toEqual(["038_request_count_day.sql", "039_person_names.sql", "040_attendance_skipped.sql", "041_group_color.sql", "042_attendance_session.sql"]);
   });
 
   it("refuses a repeated number and a missing packet folder", () => {
@@ -754,6 +754,68 @@ describe("migration 041_group_color", () => {
   });
 });
 
+describe("migration 042_attendance_session", () => {
+  it("gives every row the group's earliest planned session of its date and keeps a day without one as a day row", async () => {
+    const ids: Record<string, string> = {};
+    await at030(async (q) => {
+      const hall = await one(q, "INSERT INTO hall (name) VALUES ('H') RETURNING id");
+      const tr = await one(q, "INSERT INTO training (name, pos) VALUES ('T', 0) RETURNING id");
+      const group = (name: string) => one(q, "INSERT INTO training_group (training_id, name, level, coaches_needed, pos) VALUES ($1, $2, 'x', 1, 0) RETURNING id", [tr, name]);
+      const [g1, g2, g3, g4] = [await group("G1"), await group("G2"), await group("G3"), await group("G4")];
+      const person = async (name: string) => one(q, "INSERT INTO person (name, roles, section) VALUES ($1, '{coach}', 'Tu') RETURNING id", [name]); // before the attendance key was (date, person)
+      const session = (date: string, start: string, status = "planned") => one(q, "INSERT INTO session (training_id, date, start_time, end_time, hall_id, status) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id", [tr, date, start, `${start.slice(0, 2)}:59`, hall, status]);
+      const gs = (x: string, g: string, status = "planned") => q.query("INSERT INTO group_session (session_id, group_id, status) VALUES ($1, $2, $3)", [x, g, status]);
+      const D = "2026-12-07", E = "2026-12-08", F = "2026-12-09";
+      // a group with two planned sessions on D, and G4 whose earlier group session is cancelled
+      ids.early = await session(D, "17:00"); ids.late = await session(D, "19:00");
+      for (const x of [ids.early, ids.late]) await gs(x, g1);
+      await gs(ids.early, g4, "cancelled"); await gs(ids.late, g4);
+      // a day with only a cancelled session, and a day without any session
+      ids.cancelled = await session(E, "17:00", "cancelled");
+      await gs(ids.cancelled, g2);
+      ids.person = await person("P3");
+      for (const [d, g, who] of [[D, g1, await person("P1")], [D, g4, await person("P4")], [E, g2, await person("P2")], [F, g3, ids.person]]) {
+        await q.query("INSERT INTO attendance_group (date, group_id) VALUES ($1, $2)", [d, g]);
+        await q.query("INSERT INTO attendance (date, person_id, group_id) VALUES ($1, $2, $3)", [d, who, g]);
+        await q.query("INSERT INTO attendance_leader (date, group_id, person_id) VALUES ($1, $2, $3)", [d, g, who]);
+      }
+      Object.assign(ids, { g1, g2, g3, g4 });
+      // a second club with a session of its own
+      const other = await one(q, "INSERT INTO club (slug, name) VALUES ('b', 'B') RETURNING id");
+      const trB = await one(q, "INSERT INTO training (club_id, name, pos) VALUES ($1, 'TB', 0) RETURNING id", [other]);
+      const hallB = await one(q, "INSERT INTO hall (club_id, name) VALUES ($1, 'HB') RETURNING id", [other]);
+      ids.gB = await one(q, "INSERT INTO training_group (club_id, training_id, name, level, coaches_needed, pos) VALUES ($1, $2, 'GB', 'x', 1, 0) RETURNING id", [other, trB]);
+      ids.sB = await one(q, "INSERT INTO session (club_id, training_id, date, start_time, end_time, hall_id) VALUES ($1, $2, $3, '17:00', '17:59', $4) RETURNING id", [other, trB, D, hallB]);
+      await q.query("INSERT INTO group_session (club_id, session_id, group_id) VALUES ($1, $2, $3)", [other, ids.sB, ids.gB]);
+    }, async (p, q) => {
+      // a second pool on the same schema, to hear the NOTICE
+      const notices: string[] = [];
+      const p2 = new pg.Pool({ connectionString: URL_, options: `-c search_path=${(await p.query("SELECT current_schema() AS s")).rows[0].s}` });
+      p2.on("connect", (c) => c.on("notice", (m) => notices.push(m.message)));
+      await migrate(p2);
+      await p2.end();
+      expect(notices).toContain("attendance per session: attendance_group: 2 day rows; attendance: 2 day rows; attendance_leader: 2 day rows;");
+      const want = [["G1", ids.early], ["G2", null], ["G3", null], ["G4", ids.late]];
+      for (const t of ["attendance_group", "attendance", "attendance_leader"])
+        expect(await rows(q, `SELECT g.name, r.session_id FROM ${t} r JOIN training_group g ON g.id = r.group_id ORDER BY g.name`), t).toEqual(want.map(([name, session_id]) => ({ name, session_id })));
+      // a person is in one row per session, and one day row per date; the keys compare nulls equal
+      await expect(q.query("INSERT INTO attendance (date, person_id, group_id) VALUES ('2026-12-09', $1, $2)", [ids.person, ids.g3])).rejects.toThrow(/attendance_session_key/);
+      await expect(q.query("INSERT INTO attendance_group (date, group_id) VALUES ('2026-12-09', $1)", [ids.g3])).rejects.toThrow(/attendance_group_session_key/);
+      await expect(q.query("INSERT INTO attendance_leader (date, group_id, person_id) VALUES ('2026-12-09', $1, $2)", [ids.g3, ids.person])).rejects.toThrow(/attendance_leader_session_key/);
+      // a row's group is in its session and its date is the session's
+      await expect(q.query("INSERT INTO attendance (date, session_id, person_id, group_id) VALUES ('2026-12-07', $1, $2, $3)", [ids.late, ids.person, ids.g2])).rejects.toThrow(/attendance_session_fkey/);
+      await expect(q.query("INSERT INTO attendance_group (date, session_id, group_id) VALUES ('2026-12-10', $1, $2)", [ids.late, ids.g1])).rejects.toThrow(/attendance_group_session_date_fkey/);
+      // a row cannot name a session or group of another club
+      await expect(q.query("INSERT INTO attendance (date, session_id, person_id, group_id) VALUES ('2026-12-07', $1, $2, $3)", [ids.sB, ids.person, ids.g1])).rejects.toThrow(/attendance_session_(date_)?fkey/);
+      await expect(q.query("INSERT INTO attendance_group (date, session_id, group_id) VALUES ('2026-12-07', $1, $2)", [ids.sB, ids.g1])).rejects.toThrow(/attendance_group_session_(date_)?fkey/);
+      await expect(q.query("INSERT INTO attendance_leader (date, session_id, group_id, person_id) VALUES ('2026-12-07', $1, $2, $3)", [ids.sB, ids.g1, ids.person])).rejects.toThrow(/attendance_leader_session_(date_)?fkey/);
+      // no cascade: a session with attendance is never deleted
+      await expect(q.query("DELETE FROM session WHERE id = $1", [ids.early])).rejects.toThrow(/violates foreign key constraint/);
+      expect(await rows(q, "SELECT col_description('attendance'::regclass, a.attnum) AS c FROM pg_attribute a WHERE a.attrelid = 'attendance'::regclass AND a.attname = 'session_id'")).toEqual([{ c: "class: structure" }]);
+    });
+  });
+});
+
 describe("a full migrate", () => {
   it("gives every club table row security, the club_isolation policy and exactly the four data grants of the app role", async () => {
     const sc = `t_${randomUUID().replace(/-/g, "")}`;
@@ -799,7 +861,7 @@ describe("a full migrate", () => {
     try {
       await migrate(p);
       await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
-      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 041_group_color.sql is already applied/);
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 042_attendance_session.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);

@@ -33,31 +33,31 @@ export type Warning = { personId: string; name: string; issue: "missing" | "inva
 /** Lines and warnings for recorded, non-empty, non-cancelled group sessions of kind Training between `from` and `to` (a group filter is optional). */
 export async function buildAwk(q: Q, from: string, to: string, group?: string, only?: string[]) {
   const acts = (await q.query(
-    `SELECT DISTINCT ON (ag.date, ag.group_id) to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, to_char(x.start_time, 'HH24:MI') AS start,
+    `SELECT to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, ag.session_id AS sid, to_char(x.start_time, 'HH24:MI') AS start,
        (extract(epoch FROM x.end_time - x.start_time) / 60)::int AS minutes, h.name AS hall
-     FROM attendance_group ag JOIN group_session gs ON gs.group_id = ag.group_id JOIN session x ON x.id = gs.session_id AND x.date = ag.date JOIN facility h ON h.id = x.facility_id
+     FROM attendance_group ag JOIN group_session gs ON gs.group_id = ag.group_id AND gs.session_id = ag.session_id JOIN session x ON x.id = gs.session_id JOIN facility h ON h.id = x.facility_id
      WHERE ag.date BETWEEN $1 AND $2 AND NOT ag.empty AND NOT ${SKIPPED()} AND x.status = 'planned' AND gs.status = 'planned'
        AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = ag.date), 'Training') = 'Training' AND ($3::uuid[] IS NULL OR ag.group_id = ANY($3))
-     ORDER BY ag.date, ag.group_id, x.start_time`,
+     ORDER BY ag.date, x.start_time, ag.group_id`,
     [from, to, only ?? null],
-  )).rows as { date: string; gid: string; start: string; minutes: number; hall: string }[];
-  const present = (await q.query(`SELECT to_char(a.date, 'YYYY-MM-DD') AS date, a.group_id AS gid, p.id, p.name, p.js_number AS js FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2`, [from, to])).rows;
-  const leaders = (await q.query(`SELECT to_char(l.date, 'YYYY-MM-DD') AS date, l.group_id AS gid, p.id, p.name, p.js_number AS js FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date BETWEEN $1 AND $2`, [from, to])).rows;
+  )).rows as { date: string; gid: string; sid: string; start: string; minutes: number; hall: string }[];
+  const present = (await q.query(`SELECT to_char(a.date, 'YYYY-MM-DD') AS date, a.group_id AS gid, a.session_id AS sid, p.id, p.name, p.js_number AS js FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2`, [from, to])).rows;
+  const leaders = (await q.query(`SELECT to_char(l.date, 'YYYY-MM-DD') AS date, l.group_id AS gid, l.session_id AS sid, p.id, p.name, p.js_number AS js FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date BETWEEN $1 AND $2`, [from, to])).rows;
 
-  // One activity per date, start time and hall, whatever the number of groups in it.
+  // One activity per date, start time and hall, whatever the number of groups in it. `groups` holds `session|group` of its recorded group sessions.
   const byKey = new Map<string, { date: string; start: string; minutes: number; hall: string; groups: Set<string> }>();
   for (const a of acts) {
     const k = `${a.date}|${a.start}|${a.hall}`;
     byKey.set(k, byKey.get(k) ?? { ...a, groups: new Set() });
-    byKey.get(k)!.groups.add(a.gid);
+    byKey.get(k)!.groups.add(`${a.sid}|${a.gid}`);
   }
   const byName = (a: P, b: P) => a.name.localeCompare(b.name, "de") || a.id.localeCompare(b.id);
   const used = new Map<string, P>();
   const out: { a: { date: string; start: string; minutes: number; hall: string }; role: Line["role"]; p: P }[] = [];
-  const acts2 = [...byKey.keys()].sort().map((k) => byKey.get(k)!).map((a) => ({ a, guests: new Map<string, P>(present.filter((r) => r.date === a.date && a.groups.has(r.gid)).map((r) => [r.id, r])) })).filter((x) => x.guests.size); // An activity with nobody there is dropped.
+  const acts2 = [...byKey.keys()].sort().map((k) => byKey.get(k)!).map((a) => ({ a, guests: new Map<string, P>(present.filter((r) => r.date === a.date && a.groups.has(`${r.sid}|${r.gid}`)).map((r) => [r.id, r])) })).filter((x) => x.guests.size); // An activity with nobody there is dropped.
   for (const { a, guests } of acts2) {
-    if (group && !a.groups.has(group)) continue;
-    const lead = new Map<string, P>(leaders.filter((r) => r.date === a.date && a.groups.has(r.gid)).map((r) => [r.id, r]));
+    if (group && ![...a.groups].some((k) => k.endsWith(`|${group}`))) continue;
+    const lead = new Map<string, P>(leaders.filter((r) => r.date === a.date && a.groups.has(`${r.sid}|${r.gid}`)).map((r) => [r.id, r]));
     for (const id of lead.keys()) guests.delete(id); // A coach gets one line, as Leiter:in (leader).
     for (const [role, m] of [["Leiter/in", lead], ["Teilnehmer/in", guests]] as const)
       for (const p of [...m.values()].map((r) => ({ id: r.id, name: r.name, js: r.js }) as P).sort(byName)) { out.push({ a, role, p }); used.set(p.id, p); }
@@ -78,23 +78,25 @@ export const field = (s: string) => { const v = /^[=+\-@]/.test(s) ? `'${s}` : s
 /** UTF-8 with BOM, CRLF after every line including the last; a field is quoted only when it needs it. */
 export const formatSheet = (rows: string[][]) => "﻿" + [SHEET_HEADER.split(";"), ...rows].map((r) => r.map(field).join(";")).join("\r\n") + "\r\n";
 
-type SheetGroup = { date: string; gid: string; empty: boolean; skipped: boolean; gname: string; tname: string; start: string | null; end: string | null; hall: string | null; gsid: string | null; cancelled: boolean };
+type SheetGroup = { date: string; gid: string; sid: string | null; empty: boolean; skipped: boolean; gname: string; tname: string; start: string | null; end: string | null; hall: string | null; gsid: string | null; cancelled: boolean };
 
-/** One row per person per recorded group session (days with saved attendance), leaders first; see GET /attendance/export in the contract. */
+/** One row per person per recorded group session (days with saved attendance), leaders first; see GET /attendance/export in the contract. A day row (no session) is listed only when its group has no planned session that date, and as «kein Training» when it has a cancelled one. */
 export async function buildSheet(q: Q, from: string, to: string, group?: string, only?: string[]) {
   const groups = (await q.query(
-    `SELECT DISTINCT ON (ag.date, ag.group_id) to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, ag.empty, ${SKIPPED()} AS skipped, g.name AS gname, t.name AS tname,
+    `SELECT DISTINCT ON (ag.date, ag.group_id, ag.session_id) to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, ag.session_id AS sid, ag.empty, ${SKIPPED()} AS skipped, g.name AS gname, t.name AS tname,
        to_char(x.start_time, 'HH24:MI') AS start, to_char(x.end_time, 'HH24:MI') AS "end", h.name AS hall, gs.id AS gsid, (gs.id IS NOT NULL AND NOT (x.status = 'planned' AND gs.status = 'planned')) AS cancelled
      FROM attendance_group ag JOIN training_group g ON g.id = ag.group_id JOIN training t ON t.id = g.training_id
-     LEFT JOIN (group_session gs JOIN session x ON x.id = gs.session_id JOIN facility h ON h.id = x.facility_id) ON gs.group_id = ag.group_id AND x.date = ag.date
+     LEFT JOIN (group_session gs JOIN session x ON x.id = gs.session_id JOIN facility h ON h.id = x.facility_id) ON gs.group_id = ag.group_id AND x.date = ag.date AND (ag.session_id IS NULL OR gs.session_id = ag.session_id)
      WHERE ag.date BETWEEN $1 AND $2 AND ($3::uuid[] IS NULL OR ag.group_id = ANY($3))
-     ORDER BY ag.date, ag.group_id, (x.status = 'planned' AND gs.status = 'planned') DESC NULLS LAST, x.start_time`,
+       AND (ag.session_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM group_session g2 JOIN session x2 ON x2.id = g2.session_id WHERE g2.group_id = ag.group_id AND x2.date = ag.date AND x2.status = 'planned' AND g2.status = 'planned'))
+     ORDER BY ag.date, ag.group_id, ag.session_id, x.start_time`,
     [from, to, only ?? null],
   )).rows as SheetGroup[];
-  const present = (await q.query("SELECT to_char(a.date, 'YYYY-MM-DD') AS date, a.group_id AS gid, p.id, p.first_name AS first, p.last_name AS last FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2", [from, to])).rows as { date: string; gid: string; id: string; first: string; last: string }[];
+  type Row = { date: string; gid: string; sid: string | null; id: string; first: string; last: string };
+  const present = (await q.query("SELECT to_char(a.date, 'YYYY-MM-DD') AS date, a.group_id AS gid, a.session_id AS sid, p.id, p.first_name AS first, p.last_name AS last FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2", [from, to])).rows as Row[];
   // shortcut: the roster is the active gymnasts of each group as they are now, with no history of moves or archiving, upgrade when the roster needs a history.
   const members = (await q.query("SELECT p.id, p.first_name AS first, p.last_name AS last, x.group_id AS gid FROM person p JOIN participation x ON x.person_id = p.id WHERE 'participant' = ANY(p.roles) AND NOT p.participant_archived")).rows as { id: string; first: string; last: string; gid: string }[];
-  const leaders = (await q.query("SELECT to_char(l.date, 'YYYY-MM-DD') AS date, l.group_id AS gid, p.id, p.first_name AS first, p.last_name AS last FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date BETWEEN $1 AND $2", [from, to])).rows as { date: string; gid: string; id: string; first: string; last: string }[];
+  const leaders = (await q.query("SELECT to_char(l.date, 'YYYY-MM-DD') AS date, l.group_id AS gid, l.session_id AS sid, p.id, p.first_name AS first, p.last_name AS last FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date BETWEEN $1 AND $2", [from, to])).rows as Row[];
 
   type R = { gid: string; date: string; start: string; gname: string; role: number; last: string; first: string; id: string; cells: string[] };
   const out: R[] = [];
@@ -107,18 +109,19 @@ export async function buildSheet(q: Q, from: string, to: string, group?: string,
   for (const d of new Set(groups.map((g) => g.date))) {
     const day = groups.filter((g) => g.date === d);
     const real = day.filter((g) => !g.empty && !g.cancelled);
+    // A person present in any group that date is not absent from their own group, because a session may be recorded in another group.
     const dayLeaders = leaders.filter((l) => l.date === d);
     const attended = new Set(present.filter((r) => r.date === d).map((r) => r.id));
     for (const g of day) {
       if (g.empty || g.cancelled) { add(g, d, 2, "", none, "kein Training"); continue; }
       if (g.skipped) { add(g, d, 2, "", none, "nicht erfasst"); continue; } // The saved Leitung rows below still appear.
-      const here = new Map(present.filter((r) => r.date === d && r.gid === g.gid).map((r) => [r.id, r]));
+      const here = new Map(present.filter((r) => r.date === d && r.gid === g.gid && r.sid === g.sid).map((r) => [r.id, r]));
       const absent = members.filter((m) => m.gid === g.gid && !attended.has(m.id));
       for (const [id, n] of here) if (!dayLeaders.some((l) => l.id === id)) add(g, d, 1, "Turner:in", n, "anwesend", id); // A leader gets one row, as Leiter:in (leader), not as Turner:in.
       for (const m of absent) if (!dayLeaders.some((l) => l.id === m.id)) add(g, d, 1, "Turner:in", m, "abwesend", m.id);
     }
-    // A leader has a row in each recorded group they lead (none for a cancelled or empty group).
-    for (const g of real) for (const l of dayLeaders.filter((x) => x.gid === g.gid)) add(g, d, 0, "Leiter:in", l, "anwesend", l.id);
+    // A leader has a row in each recorded group session they lead (none for a cancelled or empty group).
+    for (const g of real) for (const l of leaders.filter((x) => x.date === d && x.gid === g.gid && x.sid === g.sid)) add(g, d, 0, "Leiter:in", l, "anwesend", l.id);
   }
   const cmp = (a: string, b: string) => a.localeCompare(b, "de");
   return out

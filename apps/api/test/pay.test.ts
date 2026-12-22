@@ -161,3 +161,44 @@ describe("pay and «nicht erfasst»", () => {
     expect(pay.rows.map((r: any) => [r.person.name, r.leiter])).toEqual([["Marco", 1]]);
   });
 });
+
+describe("pay per session (ADR 0015 decision 1)", () => {
+  /** One group with two planned sessions on `d` (17:00 and 19:00); the Leitung rows are written by the test. */
+  const twoSessions = async (d: string) => {
+    const t = await makeTraining(s.db, d, "17:00", [], "18:00");
+    const x = (await s.db.query("SELECT training_id, facility_id FROM session WHERE id = $1", [t.sessionId])).rows[0];
+    const gid = (await s.db.query("SELECT group_id FROM group_session WHERE id = $1", [t.groupSessionId])).rows[0].group_id as string;
+    const s2 = (await s.db.query("INSERT INTO session (training_id, date, start_time, end_time, facility_id) VALUES ($1, $2, '19:00', '20:00', $3) RETURNING id", [x.training_id, d, x.facility_id])).rows[0].id as string;
+    await s.db.query("INSERT INTO group_session (session_id, group_id) VALUES ($1, $2)", [s2, gid]);
+    return { gid, s1: t.sessionId, s2 };
+  };
+  const leadIn = (d: string, sessionId: string | null, gid: string, person: string) => s.db.query("INSERT INTO attendance_leader (date, session_id, group_id, person_id) VALUES ($1, $2, $3, $4)", [d, sessionId, gid, person]);
+  const mine = async (d: string) => (await marco("GET", `/me/einsaetze?from=${d}&to=${d}`)).json();
+
+  it("a leader of two sessions of one group at different start times has two Einsätze", async () => {
+    const [m, d] = [await pid("Marco"), "2019-09-02"];
+    const a = await twoSessions(d);
+    await leadIn(d, a.s1, a.gid, m); await leadIn(d, a.s2, a.gid, m);
+    const r = await mine(d);
+    expect([r.counts.leiter, r.rows.map((x: any) => x.time)]).toEqual([2, ["17:00", "19:00"]]);
+  });
+
+  it("a Leitung row of a cancelled session counts as a day row: the group's earliest planned start time", async () => {
+    const [m, d] = [await pid("Marco"), "2019-09-03"];
+    const a = await twoSessions(d);
+    await leadIn(d, a.s1, a.gid, m); await leadIn(d, a.s2, a.gid, m);
+    await s.db.query("UPDATE session SET status = 'cancelled' WHERE id = $1", [a.s2]);
+    const r = await mine(d);
+    expect([r.counts.leiter, r.rows.map((x: any) => x.time)]).toEqual([1, ["17:00"]]);
+  });
+
+  it("migrated rows (the earliest planned session) give the same Einsätze as day rows did before", async () => {
+    const [m, d] = [await pid("Marco"), "2019-09-04"];
+    const a = await twoSessions(d);
+    await leadIn(d, null, a.gid, m);
+    const before = await mine(d);
+    await s.db.query("UPDATE attendance_leader SET session_id = $1 WHERE date = $2", [a.s1, d]);
+    expect(await mine(d)).toEqual(before);
+    expect(before.rows.map((x: any) => x.time)).toEqual(["17:00"]);
+  });
+});

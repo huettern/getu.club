@@ -2,7 +2,7 @@ import { zurichToday } from "./clock.js";
 import type { FastifyInstance } from "fastify";
 import { audit, dmy } from "./audit.js";
 import { auth } from "./auth.js";
-import { SKIPPED } from "./attendance.js";
+import { SKIPPED, V1 } from "./attendance.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { buildAwk, buildSheet, formatAwk, formatSheet } from "./nds.js";
@@ -65,26 +65,29 @@ async function preview(q: Q, c: Course, from: string, to: string) {
   const { lines, warnings } = await buildAwk(q, from, to, undefined, only);
   const rec = (await q.query(
     `SELECT to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, g.name AS gname, COALESCE(d.kind, 'Training') AS kind,
-       EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = ag.date AND l.group_id = ag.group_id) AS led
+       EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = ag.date AND l.group_id = ag.group_id AND l.session_id IS NOT DISTINCT FROM ag.session_id) AS led
      FROM attendance_group ag JOIN training_group g ON g.id = ag.group_id LEFT JOIN attendance_day d ON d.date = ag.date
+     JOIN group_session gs ON gs.session_id = ag.session_id AND gs.group_id = ag.group_id JOIN session sx ON sx.id = gs.session_id AND sx.status = 'planned' AND gs.status = 'planned'
      WHERE ag.date BETWEEN $1 AND $2 AND ag.group_id = ANY($3) AND NOT ag.empty AND NOT ${SKIPPED()} ORDER BY ag.date, g.name`,
     [from, to, only],
   )).rows as { date: string; gid: string; gname: string; kind: string; led: boolean }[];
-  const leaders = (await q.query("SELECT count(DISTINCT person_id)::int AS n FROM attendance_leader x WHERE date BETWEEN $1 AND $2 AND group_id = ANY($3) AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = x.date), 'Training') = 'Training'", [from, to, only])).rows[0].n as number;
+  const leaders = (await q.query("SELECT count(DISTINCT person_id)::int AS n FROM attendance_leader x WHERE date BETWEEN $1 AND $2 AND group_id = ANY($3) AND EXISTS (SELECT 1 FROM group_session gs JOIN session sx ON sx.id = gs.session_id WHERE gs.session_id = x.session_id AND gs.group_id = x.group_id AND sx.status = 'planned' AND gs.status = 'planned') AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = x.date), 'Training') = 'Training'", [from, to, only])).rows[0].n as number;
   const gymnasts = (await q.query(
-    "SELECT count(DISTINCT person_id)::int AS n FROM attendance a WHERE a.date BETWEEN $1 AND $2 AND a.group_id = ANY($3) AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = a.date), 'Training') = 'Training' AND NOT EXISTS (SELECT 1 FROM attendance_leader l WHERE l.person_id = a.person_id AND l.date BETWEEN $1 AND $2 AND l.group_id = ANY($3))",
+    "SELECT count(DISTINCT person_id)::int AS n FROM attendance a WHERE a.date BETWEEN $1 AND $2 AND a.group_id = ANY($3) AND EXISTS (SELECT 1 FROM group_session gs JOIN session sx ON sx.id = gs.session_id WHERE gs.session_id = a.session_id AND gs.group_id = a.group_id AND sx.status = 'planned' AND gs.status = 'planned') AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = a.date), 'Training') = 'Training' AND NOT EXISTS (SELECT 1 FROM attendance_leader l WHERE l.person_id = a.person_id AND l.date BETWEEN $1 AND $2 AND l.group_id = ANY($3))",
     [from, to, only],
   )).rows[0].n as number;
+  // A planned session is missed when the group's v1 session of that date (attendance.ts) has no record.
   const missed = (await q.query(
-    `SELECT to_char(x.date, 'YYYY-MM-DD') AS date, g.id AS gid, g.name AS gname FROM group_session gs JOIN session x ON x.id = gs.session_id JOIN training_group g ON g.id = gs.group_id
-     WHERE x.date BETWEEN $1 AND $2 AND x.date < $4::date AND x.status = 'planned' AND gs.status = 'planned' AND gs.group_id = ANY($3)
-       AND NOT EXISTS (SELECT 1 FROM attendance_group ag WHERE ag.date = x.date AND ag.group_id = gs.group_id AND NOT ${SKIPPED()}) ORDER BY g.name, x.date`,
+    `WITH v AS (${V1("$1", "LEAST($2::date, $4::date - 1)")})
+     SELECT to_char(v.date, 'YYYY-MM-DD') AS date, g.id AS gid, g.name AS gname FROM v JOIN training_group g ON g.id = v.group_id
+     WHERE v.group_id = ANY($3)
+       AND NOT EXISTS (SELECT 1 FROM attendance_group ag WHERE ag.date = v.date AND ag.group_id = v.group_id AND ag.session_id = v.session_id AND NOT ${SKIPPED()}) ORDER BY g.name, v.date`,
     [from, to, only, zurichToday()],
   )).rows as { date: string; gid: string; gname: string }[];
   const days = (kind?: string) => new Set(rec.filter((r) => kind ? r.kind === kind : r.kind === "Training").map((r) => r.date)).size;
   const grouped = (rows: { date: string; gid: string; gname: string }[]) => {
     const m = new Map<string, { groupId: string; groupName: string; dates: string[] }>();
-    for (const r of rows) m.set(r.gid, m.get(r.gid) ?? { groupId: r.gid, groupName: r.gname, dates: [] }), m.get(r.gid)!.dates.push(r.date);
+    for (const r of rows) { m.set(r.gid, m.get(r.gid) ?? { groupId: r.gid, groupName: r.gname, dates: [] }); if (!m.get(r.gid)!.dates.includes(r.date)) m.get(r.gid)!.dates.push(r.date); }
     return [...m.values()].sort((a, b) => a.groupName.localeCompare(b.groupName, "de"));
   };
   return {

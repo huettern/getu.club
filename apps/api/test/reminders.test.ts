@@ -202,7 +202,7 @@ describe("reminder worker", () => {
     await pref(true, 8, 1);
     await run("2020-04-30T20:00:00+02:00"); // no gap left in the last 14 days
     expect(sent).toEqual([]);
-    await s.db.query("INSERT INTO attendance_group (date, group_id, empty) VALUES ($1, $2, true)", [D, groupId]);
+    await s.db.query("INSERT INTO attendance_group (date, session_id, group_id, empty) SELECT x.date, x.id, $2, true FROM session x JOIN group_session gs ON gs.session_id = x.id WHERE x.date = $1 AND gs.group_id = $2", [D, groupId]);
     await run("2020-04-07T20:00:00+02:00");
     expect(sent).toEqual([]);
     await s.db.query("DELETE FROM attendance_group WHERE date = $1", [D]);

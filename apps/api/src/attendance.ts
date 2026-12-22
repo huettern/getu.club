@@ -13,13 +13,20 @@ const date = { type: "string", format: "date" };
 const ids = { type: "array", items: uuid };
 const dayParams = { type: "object", properties: { date } };
 
-/** Planned group sessions of a date, one row per group (its earliest session). */
-const PLANNED = `SELECT DISTINCT ON (gs.group_id) gs.group_id, gs.id AS gsid, x.id AS session_id, x.start_time, x.end_time FROM group_session gs JOIN session x ON x.id = gs.session_id WHERE x.date = $1 AND x.status = 'planned' AND gs.status = 'planned' ORDER BY gs.group_id, x.start_time`;
+/** v1 session per group and date in `lo`..`hi` (SQL expressions): the earliest planned group session with any attendance row, else the earliest planned one (ADR 0015 decision 6). */
+export const V1 = (lo: string, hi: string) => `SELECT DISTINCT ON (x.date, gs.group_id) x.date, gs.group_id, gs.id AS gsid, x.id AS session_id, x.start_time, x.end_time
+  FROM group_session gs JOIN session x ON x.id = gs.session_id
+  WHERE x.date BETWEEN ${lo} AND ${hi} AND x.status = 'planned' AND gs.status = 'planned'
+  ORDER BY x.date, gs.group_id,
+    (EXISTS (SELECT 1 FROM attendance_group r WHERE r.date = x.date AND r.session_id = x.id AND r.group_id = gs.group_id)
+     OR EXISTS (SELECT 1 FROM attendance r WHERE r.date = x.date AND r.session_id = x.id AND r.group_id = gs.group_id)
+     OR EXISTS (SELECT 1 FROM attendance_leader r WHERE r.date = x.date AND r.session_id = x.id AND r.group_id = gs.group_id)) DESC, x.start_time`;
+const PLANNED = V1("$1", "$1");
 
 /** Durations (minutes) a day may carry, by kind: Training and Lagertag (camp day) none, Trainingstag (training day) required, Wettkampf (competition) optional from the BASPO (Federal Office of Sport) list. */
 const DURATIONS: Record<string, number[]> = { Training: [], Lagertag: [], Trainingstag: [240, 300], Wettkampf: [60, 75, 90, 120, 150, 180, 210, 240, 270, 300] };
 /** «nicht erfasst» (not recorded) as shown and exported: `skipped` is set and nobody is present. Names beat the flag, so a save from the previous release cannot leave a group both skipped and with names. `ag` is the alias of attendance_group. */
-export const SKIPPED = (ag = "ag") => `(${ag}.skipped AND NOT EXISTS (SELECT 1 FROM attendance sk WHERE sk.date = ${ag}.date AND sk.group_id = ${ag}.group_id))`;
+export const SKIPPED = (ag = "ag") => `(${ag}.skipped AND NOT EXISTS (SELECT 1 FROM attendance sk WHERE sk.date = ${ag}.date AND sk.group_id = ${ag}.group_id AND sk.session_id IS NOT DISTINCT FROM ${ag}.session_id))`;
 const byName = (a: { name: string }, b: { name: string }) => a.name.localeCompare(b.name, "de");
 
 async function loadDay(q: Q, d: string, meId: string) {
@@ -27,28 +34,26 @@ async function loadDay(q: Q, d: string, meId: string) {
   const drivers = (await q.query("SELECT p.id, p.name FROM attendance_driver v JOIN person p ON p.id = v.person_id WHERE v.date = $1", [d])).rows.sort(byName);
   const groups = (await q.query(
     `WITH planned AS (${PLANNED}),
-     mine AS (SELECT DISTINCT gs.group_id FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id WHERE s.person_id = $2 AND x.date = $1 AND x.status = 'planned' AND gs.status = 'planned')
-     SELECT g.id, g.name, g.level, g.color, t.id AS tid, t.name AS tname,
+     mine AS (SELECT DISTINCT pl.group_id FROM coach_slot s JOIN planned pl ON pl.gsid = s.group_session_id WHERE s.person_id = $2)
+     SELECT g.id, g.name, g.level, g.color, t.id AS tid, t.name AS tname, pl.session_id AS sid,
        to_char(pl.start_time, 'HH24:MI') AS "startTime", to_char(pl.end_time, 'HH24:MI') AS "endTime",
        CASE WHEN EXISTS (SELECT 1 FROM mine) THEN g.id IN (SELECT group_id FROM mine) ELSE EXISTS (SELECT 1 FROM participation x JOIN person p ON p.id = x.person_id WHERE x.person_id = $2 AND x.group_id = g.id AND 'participant' = ANY(p.roles)) END AS mine,
        ag.recorded_at AS "recordedAt", COALESCE(ag.empty, false) AS empty, COALESCE(${SKIPPED()}, false) AS skipped, r.id AS rid, r.name AS rname, pl.gsid
      FROM training_group g JOIN training t ON t.id = g.training_id
      LEFT JOIN planned pl ON pl.group_id = g.id
-     LEFT JOIN attendance_group ag ON ag.date = $1 AND ag.group_id = g.id LEFT JOIN person r ON r.id = ag.recorded_by
+     LEFT JOIN LATERAL (SELECT * FROM attendance_group x WHERE x.date = $1 AND x.group_id = g.id AND (pl.session_id IS NULL OR x.session_id = pl.session_id) ORDER BY x.recorded_at DESC NULLS LAST LIMIT 1) ag ON true LEFT JOIN person r ON r.id = ag.recorded_by
      WHERE NOT g.archived AND (pl.group_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM planned))
      ORDER BY mine DESC, pl.start_time NULLS LAST, t.pos, g.pos`,
     [d, meId],
   )).rows;
   // Leitung per group: the saved list, else the plan's filled coach slots; open slots are only counted.
-  const saved = (await q.query("SELECT l.group_id AS gid, p.id, p.name, l.function FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date = $1", [d])).rows;
+  const saved = (await q.query("SELECT l.group_id AS gid, l.session_id AS sid, p.id, p.name, l.function FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date = $1", [d])).rows;
   const slots = (await q.query(`SELECT s.group_session_id AS gsid, p.id, p.name, p.coach_function AS function, to_char(s.until_time, 'HH24:MI') AS until FROM coach_slot s LEFT JOIN person p ON p.id = s.person_id WHERE s.group_session_id = ANY($1)`, [groups.map((g) => g.gsid).filter(Boolean)])).rows;
   // A person is listed in their active home group, and (greyed) also where their row is when that differs from home or home is archived.
   const people = (await q.query(
-    `SELECT p.id, p.name, x.group_id AS home, (x.group_id IS NOT NULL AND NOT p.participant_archived AND 'participant' = ANY(p.roles)) AS active, a.group_id AS at
-     FROM person p LEFT JOIN participation x ON x.person_id = p.id LEFT JOIN attendance a ON a.person_id = p.id AND a.date = $1
-     WHERE (x.group_id IS NOT NULL AND NOT p.participant_archived AND 'participant' = ANY(p.roles)) OR a.person_id IS NOT NULL`,
-    [d],
+    `SELECT p.id, p.name, x.group_id AS home FROM person p JOIN participation x ON x.person_id = p.id WHERE NOT p.participant_archived AND 'participant' = ANY(p.roles)`,
   )).rows;
+  const rows = (await q.query("SELECT a.person_id AS id, p.name, a.group_id AS gid, a.session_id AS sid FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date = $1", [d])).rows;
   const log = (await q.query(
     `SELECT l.at, p.id AS pid, p.name AS pname, g.id AS gid, g.name AS gname, l.text, l.detail FROM attendance_log l JOIN person p ON p.id = l.person_id LEFT JOIN training_group g ON g.id = l.group_id WHERE l.date = $1 ORDER BY l.at DESC, l.id`,
     [d],
@@ -64,11 +69,11 @@ async function loadDay(q: Q, d: string, meId: string) {
     drivers,
     groups: groups.map((g) => {
       const members: { id: string; name: string; present: boolean; moved?: boolean }[] = [];
-      for (const p of people) {
-        if (p.active && p.home === g.id) members.push({ id: p.id, name: p.name, present: p.at === g.id });
-        else if (p.at === g.id) members.push({ id: p.id, name: p.name, present: true, moved: true });
-      }
-      const own = saved.filter((l) => l.gid === g.id);
+      // v1 shows the rows of the group's v1 session (all rows of the group when it has no planned session).
+      const here = new Set(rows.filter((r) => r.gid === g.id && (!g.sid || r.sid === g.sid)).map((r) => r.id as string));
+      for (const p of people) if (p.home === g.id) members.push({ id: p.id, name: p.name, present: here.has(p.id) });
+      for (const r of rows) if (here.has(r.id) && r.gid === g.id && !members.some((m) => m.id === r.id)) members.push({ id: r.id, name: r.name, present: true, moved: true });
+      const own = saved.filter((l) => l.gid === g.id && (!g.sid || l.sid === g.sid));
       const plan = own.length ? [] : slots.filter((s) => s.gsid === g.gsid);
       const leaders = (own.length ? own : plan.filter((s) => s.id)).map((l) => ({ id: l.id, name: l.name, function: l.function, until: slots.find((s) => s.gsid === g.gsid && s.id === l.id)?.until ?? null })).sort(byName);
       return {
@@ -95,27 +100,28 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
     const { from, to } = req.query as { from: string; to: string };
     if ((await db.query("SELECT $2::date - $1::date AS n", [from, to])).rows[0].n > 61 || from > to) throw new HttpError(400, "validation");
     const rows = (await db.query(
-      `WITH p AS (
-         SELECT x.date, count(DISTINCT gs.group_id)::int AS planned,
-           count(DISTINCT gs.group_id) FILTER (WHERE NOT EXISTS (SELECT 1 FROM attendance_group ag WHERE ag.date = x.date AND ag.group_id = gs.group_id))::int AS open
-         FROM group_session gs JOIN session x ON x.id = gs.session_id JOIN training_group g ON g.id = gs.group_id
-         WHERE x.date BETWEEN $1 AND $2 AND x.status = 'planned' AND gs.status = 'planned' AND NOT g.archived GROUP BY x.date),
+      `WITH v AS (${V1("$1", "$2")}),
+       p AS (
+         SELECT v.date, count(DISTINCT v.group_id)::int AS planned,
+           count(DISTINCT v.group_id) FILTER (WHERE NOT EXISTS (SELECT 1 FROM attendance_group ag WHERE ag.date = v.date AND ag.group_id = v.group_id AND ag.session_id = v.session_id))::int AS open
+         FROM v JOIN training_group g ON g.id = v.group_id
+         WHERE NOT g.archived GROUP BY v.date),
        m AS (
-         SELECT x.date, count(DISTINCT gs.group_id)::int AS open_mine
-         FROM group_session gs JOIN session x ON x.id = gs.session_id JOIN training_group g ON g.id = gs.group_id
-         WHERE x.date BETWEEN $1 AND $2 AND x.status = 'planned' AND gs.status = 'planned' AND NOT g.archived
-           AND NOT EXISTS (SELECT 1 FROM attendance_group ag WHERE ag.date = x.date AND ag.group_id = gs.group_id)
-           AND (EXISTS (SELECT 1 FROM coach_slot s WHERE s.group_session_id = gs.id AND s.person_id = $3)
-             OR EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = x.date AND l.group_id = gs.group_id AND l.person_id = $3)) GROUP BY x.date),
+         SELECT v.date, count(DISTINCT v.group_id)::int AS open_mine
+         FROM v JOIN training_group g ON g.id = v.group_id
+         WHERE NOT g.archived
+           AND NOT EXISTS (SELECT 1 FROM attendance_group ag WHERE ag.date = v.date AND ag.group_id = v.group_id AND ag.session_id = v.session_id)
+           AND (EXISTS (SELECT 1 FROM coach_slot s WHERE s.group_session_id = v.gsid AND s.person_id = $3)
+             OR EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = v.date AND l.group_id = v.group_id AND l.session_id = v.session_id AND l.person_id = $3)) GROUP BY v.date),
        pm AS (
-         SELECT x.date, count(DISTINCT gs.group_id)::int AS planned_mine
-         FROM group_session gs JOIN session x ON x.id = gs.session_id JOIN training_group g ON g.id = gs.group_id
-         WHERE x.date BETWEEN $1 AND $2 AND x.status = 'planned' AND gs.status = 'planned' AND NOT g.archived
-           AND (EXISTS (SELECT 1 FROM coach_slot s WHERE s.group_session_id = gs.id AND s.person_id = $3)
-             OR EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = x.date AND l.group_id = gs.group_id AND l.person_id = $3)) GROUP BY x.date),
+         SELECT v.date, count(DISTINCT v.group_id)::int AS planned_mine
+         FROM v JOIN training_group g ON g.id = v.group_id
+         WHERE NOT g.archived
+           AND (EXISTS (SELECT 1 FROM coach_slot s WHERE s.group_session_id = v.gsid AND s.person_id = $3)
+             OR EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = v.date AND l.group_id = v.group_id AND l.session_id = v.session_id AND l.person_id = $3)) GROUP BY v.date),
        r AS (
-         SELECT ag.date, count(*)::int AS recorded FROM attendance_group ag JOIN training_group g ON g.id = ag.group_id
-         WHERE ag.date BETWEEN $1 AND $2 AND NOT g.archived GROUP BY ag.date)
+         SELECT ag.date, count(DISTINCT ag.group_id)::int AS recorded FROM attendance_group ag JOIN training_group g ON g.id = ag.group_id LEFT JOIN v ON v.date = ag.date AND v.group_id = ag.group_id
+         WHERE ag.date BETWEEN $1 AND $2 AND NOT g.archived AND (v.session_id IS NULL OR v.session_id = ag.session_id) GROUP BY ag.date)
        SELECT to_char(COALESCE(p.date, r.date), 'YYYY-MM-DD') AS date, COALESCE(p.planned, 0) AS planned, COALESCE(p.open, 0) AS open, COALESCE(r.recorded, 0) AS recorded, COALESCE(m.open_mine, 0) AS "openMine", COALESCE(pm.planned_mine, 0) AS "plannedMine"
        FROM p FULL JOIN r ON r.date = p.date LEFT JOIN m ON m.date = COALESCE(p.date, r.date) LEFT JOIN pm ON pm.date = COALESCE(p.date, r.date) ORDER BY 1`, [from, to, req.user!.id])).rows;
     return { days: rows };
@@ -150,55 +156,77 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
 
       const names = new Map((await c.query("SELECT id, name FROM person WHERE id = ANY($1)", [uniq([...everyone, ...leaderIds, ...drivers])])).rows.map((r) => [r.id, r.name as string]));
       const gnames = new Map((await c.query("SELECT id, name FROM training_group")).rows.map((r) => [r.id, r.name as string]));
+      // A v1 save writes to the group's v1 session, or to the day rows (null) when it has none.
+      const v1 = new Map((await c.query(`SELECT group_id, session_id FROM (${PLANNED}) v`, [d])).rows.map((r) => [r.group_id as string, r.session_id as string]));
+      const sid = (g: string) => v1.get(g) ?? null;
+      // `K` names a recorded row (group and session) and remembers its parts for the loop below.
+      const tgt = new Map<string, { gid: string; sid: string | null }>();
+      const K = (g: string, s: string | null = sid(g)) => { const k = `${g}|${s ?? ""}`; tgt.set(k, { gid: g, sid: s }); return k; };
       const plus = new Map<string, string[]>(), minus = new Map<string, string[]>();
-      const note = (m: Map<string, string[]>, g: string, p: string, label: string) => m.set(g, [...(m.get(g) ?? []), `${names.get(p)}${label}`].sort((a, b) => a.localeCompare(b, "de")));
+      const note = (m: Map<string, string[]>, k: string, p: string, label: string) => m.set(k, [...(m.get(k) ?? []), `${names.get(p)}${label}`].sort((a, b) => a.localeCompare(b, "de")));
       const detail = new Map<string, { added: string[]; removed: string[] }>();
-      const track = (g: string, k: "added" | "removed", p: string) => { const e = detail.get(g) ?? { added: [], removed: [] }; e[k].push(p); detail.set(g, e); };
+      const track = (k: string, w: "added" | "removed", p: string) => { const e = detail.get(k) ?? { added: [], removed: [] }; e[w].push(p); detail.set(k, e); };
+      const here = (g: string) => count("SELECT count(*)::int AS n FROM attendance WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g, sid(g)]);
 
       // Removes come first, so a move (a remove and an add) logs both sides plainly.
       for (const g of b.groups) for (const p of uniq(g.removed))
-        if ((await c.query("DELETE FROM attendance WHERE date = $1 AND person_id = $2 AND group_id = $3", [d, p, g.groupId])).rowCount) { note(minus, g.groupId, p, ""); track(g.groupId, "removed", p); }
+        if ((await c.query("DELETE FROM attendance WHERE date = $1 AND person_id = $2 AND group_id = $3 AND session_id IS NOT DISTINCT FROM $4::uuid", [d, p, g.groupId, sid(g.groupId)])).rowCount) { note(minus, K(g.groupId), p, ""); track(K(g.groupId), "removed", p); }
       for (const g of b.groups) for (const p of uniq(g.added)) {
-        const old = (await c.query("SELECT group_id FROM attendance WHERE date = $1 AND person_id = $2", [d, p])).rows[0]?.group_id as string | undefined;
-        if (old === g.groupId) continue;
-        await c.query("INSERT INTO attendance (date, person_id, group_id) VALUES ($1, $2, $3) ON CONFLICT (date, person_id) DO UPDATE SET group_id = EXCLUDED.group_id", [d, p, g.groupId]);
-        note(plus, g.groupId, p, old ? ` von ${gnames.get(old)}` : "");
-        track(g.groupId, "added", p);
-        if (old) { note(minus, old, p, ` nach ${gnames.get(g.groupId)}`); track(old, "removed", p); }
+        const s = sid(g.groupId);
+        if ((await c.query("SELECT 1 FROM attendance WHERE date = $1 AND person_id = $2 AND group_id = $3 AND session_id IS NOT DISTINCT FROM $4::uuid", [d, p, g.groupId, s])).rowCount) continue;
+        // Move rule: rows of the date that overlap this session in time lose the person; touching sessions and cancelled ones stay.
+        // Adding a day row removes the person from every planned session of the date; adding to a session removes their day rows.
+        const old = (await c.query(
+          `SELECT a.group_id AS gid, a.session_id AS sid FROM attendance a
+           LEFT JOIN session x ON x.id = a.session_id LEFT JOIN group_session gs ON gs.session_id = a.session_id AND gs.group_id = a.group_id LEFT JOIN session t ON t.id = $4::uuid
+           WHERE a.date = $1 AND a.person_id = $2 AND NOT (a.group_id = $3 AND a.session_id IS NOT DISTINCT FROM $4::uuid)
+             AND (a.session_id IS NULL OR a.session_id = $4::uuid OR (x.status = 'planned' AND gs.status = 'planned' AND ($4::uuid IS NULL OR (x.start_time < t.end_time AND x.end_time > t.start_time))))`,
+          [d, p, g.groupId, s],
+        )).rows as { gid: string; sid: string | null }[];
+        for (const o of old) {
+          await c.query("DELETE FROM attendance WHERE date = $1 AND person_id = $2 AND group_id = $3 AND session_id IS NOT DISTINCT FROM $4::uuid", [d, p, o.gid, o.sid]);
+          note(minus, K(o.gid, o.sid), p, ` nach ${gnames.get(g.groupId)}`);
+          track(K(o.gid, o.sid), "removed", p);
+        }
+        await c.query("INSERT INTO attendance (date, session_id, person_id, group_id) VALUES ($1, $2, $3, $4)", [d, s, p, g.groupId]);
+        note(plus, K(g.groupId), p, old.length ? ` von ${[...new Set(old.map((o) => gnames.get(o.gid)))].join(", ")}` : "");
+        track(K(g.groupId), "added", p);
       }
       // «Kein Training / niemand da» (no training, nobody there): nobody may be present in the group afterwards.
-      const wasEmpty = new Set((await c.query("SELECT group_id FROM attendance_group WHERE date = $1 AND empty", [d])).rows.map((r) => r.group_id as string));
-      const nowEmpty = new Set(b.groups.filter((g) => g.empty).map((g) => g.groupId));
-      if (await count("SELECT count(*)::int AS n FROM attendance WHERE date = $1 AND group_id = ANY($2)", [d, [...nowEmpty]])) throw new HttpError(400, "validation");
-      for (const g of nowEmpty) if (!wasEmpty.has(g) && !detail.has(g)) detail.set(g, { added: [], removed: [] });
+      const flagged = async (flag: "empty" | "skipped") => new Set((await c.query(`SELECT group_id, session_id FROM attendance_group WHERE date = $1 AND ${flag}`, [d])).rows.map((r) => K(r.group_id, r.session_id)));
+      const wasEmpty = await flagged("empty");
+      const nowEmpty = new Set(b.groups.filter((g) => g.empty).map((g) => K(g.groupId)));
+      for (const g of b.groups) if (g.empty && await here(g.groupId)) throw new HttpError(400, "validation");
+      for (const k of nowEmpty) if (!wasEmpty.has(k) && !detail.has(k)) detail.set(k, { added: [], removed: [] });
 
       // «Nicht erfasst» (not recorded): the flag as stored, and what this save makes of it. Adding names, or sending `empty: true` or `skipped: false`, clears it. Emptying the group makes it open again. Anything else leaves it, and groups outside the save are not touched.
-      const wasSkipped = new Set((await c.query("SELECT group_id FROM attendance_group WHERE date = $1 AND skipped", [d])).rows.map((r) => r.group_id as string));
+      const wasSkipped = await flagged("skipped");
       if (b.groups.some((g) => g.skipped && g.empty)) throw new HttpError(400, "validation");
-      const nowSkipped = new Set(b.groups.filter((g) => g.skipped ?? (!g.empty && !detail.get(g.groupId)?.added.length && !detail.get(g.groupId)?.removed.length && wasSkipped.has(g.groupId))).map((g) => g.groupId));
-      if (await count("SELECT count(*)::int AS n FROM attendance WHERE date = $1 AND group_id = ANY($2)", [d, b.groups.filter((g) => g.skipped).map((g) => g.groupId)])) throw new HttpError(400, "validation");
-      for (const g of new Set(b.groups.filter((g) => g.skipped !== undefined).map((g) => g.groupId))) if (wasSkipped.has(g) !== nowSkipped.has(g) && !detail.has(g)) detail.set(g, { added: [], removed: [] });
+      const nowSkipped = new Set(b.groups.filter((g) => g.skipped ?? (!g.empty && !detail.get(K(g.groupId))?.added.length && !detail.get(K(g.groupId))?.removed.length && wasSkipped.has(K(g.groupId)))).map((g) => K(g.groupId)));
+      for (const g of b.groups) if (g.skipped && await here(g.groupId)) throw new HttpError(400, "validation");
+      for (const g of b.groups) if (g.skipped !== undefined && wasSkipped.has(K(g.groupId)) !== nowSkipped.has(K(g.groupId)) && !detail.has(K(g.groupId))) detail.set(K(g.groupId), { added: [], removed: [] });
 
       // Leitung per group: a sent list replaces the group's saved one; a person already saved keeps their stored function, the snapshot of the day they were saved.
       const leaderLog = new Map<string, string[]>();
       for (const g of b.groups) {
         if (!g.leaders) continue;
-        const want = uniq(g.leaders);
-        const have = (await c.query("SELECT person_id FROM attendance_leader WHERE date = $1 AND group_id = $2", [d, g.groupId])).rows.map((r) => r.person_id as string);
+        const want = uniq(g.leaders), s = sid(g.groupId);
+        const have = (await c.query("SELECT person_id FROM attendance_leader WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g.groupId, s])).rows.map((r) => r.person_id as string);
         const gone = have.filter((p) => !want.includes(p)), fresh = want.filter((p) => !have.includes(p));
         if (!gone.length && !fresh.length) continue;
-        await c.query("DELETE FROM attendance_leader WHERE date = $1 AND group_id = $2 AND person_id = ANY($3)", [d, g.groupId, gone]);
-        await c.query("INSERT INTO attendance_leader (date, group_id, person_id, function) SELECT $1, $2, id, coach_function FROM person WHERE id = ANY($3)", [d, g.groupId, fresh]);
-        leaderLog.set(g.groupId, want.map((p) => names.get(p)!).sort((x, y) => x.localeCompare(y, "de")));
+        await c.query("DELETE FROM attendance_leader WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $4::uuid AND person_id = ANY($3)", [d, g.groupId, gone, s]);
+        await c.query("INSERT INTO attendance_leader (date, session_id, group_id, person_id, function) SELECT $1, $2, $3, id, coach_function FROM person WHERE id = ANY($4)", [d, s, g.groupId, fresh]);
+        leaderLog.set(K(g.groupId), want.map((p) => names.get(p)!).sort((x, y) => x.localeCompare(y, "de")));
       }
-      for (const g of new Set([...detail.keys(), ...leaderLog.keys()])) {
-        const lead = leaderLog.get(g);
-        const parts = [plus.get(g) && `+${plus.get(g)!.length} (${plus.get(g)!.join(", ")})`, minus.get(g) && `−${minus.get(g)!.length} (${minus.get(g)!.join(", ")})`, nowEmpty.has(g) && "Kein Training / niemand da", nowSkipped.has(g) && "nicht erfasst", lead && (lead.length ? `Leitung ${lead.join(", ")}` : "Leitung entfernt")].filter(Boolean);
+      for (const k of new Set([...detail.keys(), ...leaderLog.keys()])) {
+        const { gid: g, sid: s } = tgt.get(k)!;
+        const lead = leaderLog.get(k);
+        const parts = [plus.get(k) && `+${plus.get(k)!.length} (${plus.get(k)!.join(", ")})`, minus.get(k) && `−${minus.get(k)!.length} (${minus.get(k)!.join(", ")})`, nowEmpty.has(k) && "Kein Training / niemand da", nowSkipped.has(k) && "nicht erfasst", lead && (lead.length ? `Leitung ${lead.join(", ")}` : "Leitung entfernt")].filter(Boolean);
         if (!parts.length) parts.push("nicht erfasst aufgehoben"); // skipped: false on a skipped group, with nothing else changed.
         // A group left with nobody and not marked «Kein Training» or «nicht erfasst» is not recorded. A Leitung lives in attendance_leader, so it stays.
-        if (detail.has(g) && !nowEmpty.has(g) && !nowSkipped.has(g) && !(await count("SELECT count(*)::int AS n FROM attendance WHERE date = $1 AND group_id = $2", [d, g]))) await c.query("DELETE FROM attendance_group WHERE date = $1 AND group_id = $2", [d, g]);
-        else if (detail.has(g)) await c.query("INSERT INTO attendance_group (date, group_id, recorded_by, recorded_at, empty, skipped) VALUES ($1, $2, $3, now(), $4, $5) ON CONFLICT (date, group_id) DO UPDATE SET recorded_by = EXCLUDED.recorded_by, recorded_at = EXCLUDED.recorded_at, empty = EXCLUDED.empty, skipped = EXCLUDED.skipped", [d, g, me.id, nowEmpty.has(g), nowSkipped.has(g)]);
-        await c.query("INSERT INTO attendance_log (date, person_id, group_id, text, detail) VALUES ($1, $2, $3, $4, $5)", [d, me.id, g, `${me.name} · ${gnames.get(g)}: ${parts.join(", ")}`, { ...(detail.get(g) ?? { added: [], removed: [] }), empty: nowEmpty.has(g), skipped: nowSkipped.has(g), ...(lead && { leaders: lead }) }]);
+        if (detail.has(k) && !nowEmpty.has(k) && !nowSkipped.has(k) && !(await count("SELECT count(*)::int AS n FROM attendance WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g, s]))) await c.query("DELETE FROM attendance_group WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g, s]);
+        else if (detail.has(k)) await c.query("INSERT INTO attendance_group (date, session_id, group_id, recorded_by, recorded_at, empty, skipped) VALUES ($1, $2, $3, $4, now(), $5, $6) ON CONFLICT (club_id, date, session_id, group_id) DO UPDATE SET recorded_by = EXCLUDED.recorded_by, recorded_at = EXCLUDED.recorded_at, empty = EXCLUDED.empty, skipped = EXCLUDED.skipped", [d, s, g, me.id, nowEmpty.has(k), nowSkipped.has(k)]);
+        await c.query("INSERT INTO attendance_log (date, person_id, group_id, text, detail) VALUES ($1, $2, $3, $4, $5)", [d, me.id, g, `${me.name} · ${gnames.get(g)}: ${parts.join(", ")}`, { ...(detail.get(k) ?? { added: [], removed: [] }), empty: nowEmpty.has(k), skipped: nowSkipped.has(k), ...(lead && { leaders: lead }) }]);
       }
 
       // Fahrt (a trip with a driver): only people who lead a group that day; written as a whole, so the last write wins.
@@ -206,7 +234,7 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
       const lead = new Set((await c.query(
         `SELECT person_id FROM attendance_leader WHERE date = $1
          UNION SELECT s.person_id FROM coach_slot s JOIN (${PLANNED}) pl ON pl.gsid = s.group_session_id
-           WHERE s.person_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = $1 AND l.group_id = pl.group_id)`, [d])).rows.map((r) => r.person_id as string));
+           WHERE s.person_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = $1 AND l.group_id = pl.group_id AND l.session_id = pl.session_id)`, [d])).rows.map((r) => r.person_id as string));
       if (drivers.some((p) => !lead.has(p))) throw new HttpError(400, "validation");
       const drove = (await c.query("SELECT person_id FROM attendance_driver WHERE date = $1", [d])).rows.map((r) => r.person_id as string);
       const driversChanged = drove.length !== drivers.length || drove.some((p) => !drivers.includes(p));
@@ -228,17 +256,17 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
 /** Days back that count as a gap, 14 by default. A club setting is not worth a screen yet. */
 export const GAP_DAYS = 14;
 
-/** Open attendance gaps: planned (not cancelled) sessions of unarchived groups from `from` (default GAP_DAYS days back) to now, already ended at `now`, with no attendance_group row (neither names nor «Kein Training» nor «nicht erfasst»). Newest first. Shared by Tasks and the reminders. */
+/** Open attendance gaps: the v1 session of each unarchived group and date (planned, not cancelled) from `from` (default GAP_DAYS days back) to now, already ended at `now`, with no attendance_group row for it (neither names nor «Kein Training» nor «nicht erfasst»). Newest first. Shared by Tasks and the reminders. */
 export async function gaps(q: Q, now: Date, meId: string | null = null, from: string | null = null) {
   return (await q.query(
-    `WITH z AS (SELECT ($1::timestamptz AT TIME ZONE 'Europe/Zurich') AS t)
-     SELECT to_char(x.date, 'YYYY-MM-DD') AS date, g.id AS gid, g.name AS gname, t.id AS tid, t.name AS tname,
-       (bool_or(COALESCE(EXISTS (SELECT 1 FROM coach_slot s WHERE s.group_session_id = gs.id AND s.person_id = $3::uuid), false)) OR EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = x.date AND l.group_id = g.id AND l.person_id = $3::uuid)) AS mine
-     FROM group_session gs JOIN session x ON x.id = gs.session_id JOIN training_group g ON g.id = gs.group_id JOIN training t ON t.id = g.training_id, z
-     WHERE x.status = 'planned' AND gs.status = 'planned' AND NOT g.archived
-       AND x.date >= COALESCE($2::date, z.t::date - $4::int) AND x.date + x.end_time <= z.t
-       AND NOT EXISTS (SELECT 1 FROM attendance_group ag WHERE ag.date = x.date AND ag.group_id = g.id)
-     GROUP BY x.date, g.id, t.id ORDER BY x.date DESC, t.pos, g.pos`,
+    `WITH z AS (SELECT ($1::timestamptz AT TIME ZONE 'Europe/Zurich') AS t),
+     v AS (${V1("COALESCE($2::date, (SELECT t::date FROM z) - $4::int)", "(SELECT t::date FROM z)")})
+     SELECT to_char(v.date, 'YYYY-MM-DD') AS date, g.id AS gid, g.name AS gname, t.id AS tid, t.name AS tname,
+       (COALESCE(EXISTS (SELECT 1 FROM coach_slot s WHERE s.group_session_id = v.gsid AND s.person_id = $3::uuid), false) OR EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = v.date AND l.group_id = g.id AND l.session_id = v.session_id AND l.person_id = $3::uuid)) AS mine
+     FROM v JOIN training_group g ON g.id = v.group_id JOIN training t ON t.id = g.training_id, z
+     WHERE NOT g.archived AND v.date + v.end_time <= z.t
+       AND NOT EXISTS (SELECT 1 FROM attendance_group ag WHERE ag.date = v.date AND ag.group_id = g.id AND ag.session_id = v.session_id)
+     ORDER BY v.date DESC, t.pos, g.pos`,
     [now.toISOString(), from, meId, GAP_DAYS],
   )).rows.map((r) => ({ date: r.date as string, group: { id: r.gid as string, name: r.gname as string }, training: { id: r.tid as string, name: r.tname as string }, mine: r.mine as boolean }));
 }

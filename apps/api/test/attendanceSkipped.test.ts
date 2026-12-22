@@ -105,8 +105,8 @@ describe("skipped in the day, the AWK file, the sheet, the J+S preview", () => {
     [skippedGroup, oldWay] = [await group(D, "10:00"), await group(D, "11:00")];
     expect((await put(marco2, D, [{ groupId: skippedGroup.id, added: [], removed: [], skipped: true, leaders: [await marcoId()] }])).statusCode).toBe(200);
     // a row written the previous way: names added, the flag left set
-    await s.db.query("INSERT INTO attendance_group (date, group_id, skipped, recorded_by, recorded_at) VALUES ($1, $2, true, $3, now())", [D, oldWay.id, await marcoId()]);
-    await s.db.query("INSERT INTO attendance (date, person_id, group_id) VALUES ($1, $2, $3)", [D, await gym(), oldWay.id]);
+    await s.db.query("INSERT INTO attendance_group (date, session_id, group_id, skipped, recorded_by, recorded_at) SELECT $1, session_id, group_id, true, $3, now() FROM group_session WHERE id = $2", [D, oldWay.groupSessionId, await marcoId()]);
+    await s.db.query("INSERT INTO attendance (date, session_id, person_id, group_id) SELECT $1, session_id, $2, group_id FROM group_session WHERE id = $3", [D, await gym(), oldWay.groupSessionId]);
   });
 
   it("names beat the flag in the day view", async () => {
