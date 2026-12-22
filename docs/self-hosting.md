@@ -75,6 +75,26 @@ Migrations 017 and 018 (composite club keys; `inviteDays` and `webmasterEmail` b
 
 Rollback = restore the backup from step 1 (see Restoring); the old image reads the old schema only. A restore into a different database cluster needs the role first: start the api once against the empty database (it creates `getu_app`), stop it, then restore.
 
+## Verifying the web build
+
+The web build is reproducible: the same commit, `APP_ENV`, `APP_VERSION` and `PUBLIC_URL` give a byte-identical `dist/` (CI builds twice and compares). The build writes `build.json` into `dist/` (served at `/build.json`): the sha256 of every file and a digest over them (sha256 of the lines `<file sha256>  <path>`, sorted by path, `build.json` excluded). `index.html` carries Subresource Integrity (sha384) for every script and stylesheet, and a `modulepreload` with integrity for every chunk the entry only imports dynamically (browsers need modulepreload: Chrome 66, Firefox 115, Safari 17). The proxy's CSP allows scripts from the same origin only, no inline script, and `wasm-unsafe-eval` for libsodium (crypto spec §10). The page `/build-pruefen` («Build prüfen», linked from the account menu) hashes the files the server delivers, in the browser, and shows the result next to the digest in `build.json`.
+
+On a release tag (`2027.1.0`, set on a green `main`) CI builds the `build` stage of `apps/web/Dockerfile` with `APP_ENV=prod`, `APP_VERSION=<tag>` and the repository variable `PUBLIC_URL`, the recipe production uses, and attaches its `build.json` to the GitHub release; the digest is in the notes. To get the published value, deploy with `export APP_VERSION=<tag>` instead of the commit hash.
+
+The page `/build-pruefen` runs inside the code it checks and comes from the same server and edge, so a manipulated build can show any value there, including the published one. It only finds accidental or partial changes. The check that holds is a digest computed outside the browser, from the file list of the release, not of the server. In an empty directory, with your host name and the release tag:
+
+```sh
+H=https://<hostname>; T=<tag>
+curl -sSL "https://github.com/huettern/getu.club/releases/download/$T/build.json" -o ../build.json   # the list comes from the release, never from the server
+node -p "Object.keys(require('../build.json').files).join('\n')" | while IFS= read -r f; do
+  case "$f" in /*|*..*) echo "refused: $f" >&2; exit 1;; esac
+  mkdir -p "$(dirname "$f")" && curl -sS "$H/$f" -o "$f"
+done
+find . -type f | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r f; do printf '%s  %s\n' "$(shasum -a 256 "$f" | cut -d' ' -f1)" "$f"; done | shasum -a 256
+```
+
+Compare the last line with `digest` in the release's `build.json` (and the release notes). It covers only what the server sent to that request: a server or edge can serve different files to different visitors. Against the operator or a compromised CI only a rebuild of the public tag holds (`docker build --target build -f apps/web/Dockerfile` with the same arguments gives the same `dist/build.json`). The native apps are the safer way to use the app every day.
+
 ## Backups
 
 The api writes `getu-<timestamp>-<trigger>.dump` files (`pg_dump -Fc`) to `${BACKUP_DIR}` on the host (`/backups` in the container): on a schedule, before every plan generation and on "Jetzt sichern". Copy that folder off the machine regularly; a backup on the same disk does not survive the disk. If backups fail with a permission error, fix the owner (uid 1000, see above).
