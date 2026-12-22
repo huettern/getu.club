@@ -1,6 +1,6 @@
 # Data inventory: every stored field today, its class and its fate
 
-Date: 2026-12-12 · Source: getu migrations `001`–`043` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
+Date: 2026-12-12 · Source: getu migrations `001`–`045` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
 
 ## Platform (global, no club_id)
 
@@ -21,8 +21,10 @@ Date: 2026-12-12 · Source: getu migrations `001`–`043` · Classes: `meta`, `s
 | feedback_api_key.* | script keys | meta | keep |
 | app_environment, schema_migration | technical | — | keep |
 | *(new)* request_count_day (`038`) | `day`, `prefix` (`/api/v1`, `/api/v2`), `route` (matched pattern such as `GET /plan`, never a concrete path), `client` (`<platform>/<version>` from `X-Client`, or `unknown`), `count`; no person, club, session or address, so no row-level security (ADR 0014 decision 3) | meta | new; operation and capacity planning and the v1 retirement decision |
-| *(new)* privacy_acceptance | version, time, channel per account | meta | new |
-| *(new)* account_key, account_unlock | public keys, wrapped secrets | keys | new |
+| account.pw_salt, pw_ops, pw_mem (`045`) | random 16-byte salt and Argon2id cost of the account's password; public to anyone who asks `prelogin` (2b), not a secret | meta | new; kept while the account exists |
+| *(new)* account_key (`045`) | per account: `suite`, `x_pk`, `s_pk`, `sig` (public keys and their self-signature), `seal_amk` (account master key sealed under a key the server never holds), `created_at` | meta | new; deleted with the account (cascade) |
+| *(new)* account_unlock (`045`) | per unlock method (`password`, `passkey`, `recovery`; `device` never reaches the server): `method_id` (passkey credential id, public), `wrapped` (ciphertext of the account master key), `created_at` | meta | new; deleted with the account (cascade); one row per method, replaced on change |
+| *(new)* privacy_acceptance (`045`) | `account_id`, agreement `version`, `accepted_at`, `channel` (`web`, `android`, `ios`, `unknown`). No foreign key: after the account row is deleted the row holds an id no e-mail leads to (pseudonymous). The API role cannot update or delete it | meta | new; kept 3 years after account closure (proof of acceptance), then deleted by the owner-role job (to be written, M6 open point) |
 
 ## Club tables (row-level security)
 
@@ -65,6 +67,10 @@ Date: 2026-12-12 · Source: getu migrations `001`–`043` · Classes: `meta`, `s
 | packet_getu_element_abbreviation | search abbreviations | club_words | keep plaintext (generic terms) |
 | mail_outbox.to_addr, subject, bodies | outgoing mail | meta / personal | bodies minimised and deleted after 7 days (ADR 0012) |
 | feedback.text, page_title, client, screenshot | user feedback | personal | sealed to support key, opt-in screenshot (ADR 0012) |
+| club_scope (`045`) | per club and key scope (1, 2, 3, 131): current `epoch`, `rotate` flag. No content | meta | new; deleted with the club |
+| club_key_wrap (`045`) | per club, scope and epoch: `account_id` of the recipient (null: the club recovery key), `wrapped` (sealed box to the recipient's public key), `signer_account_id` (the club admin who signed; no foreign key, so the wrap stays verifiable), `sig`, `created_at` | meta | new; rows of a deleted recipient go with the account (cascade on `account_id`); deleted with the club. `signer_account_id` stays in other recipients' rows as a bare id |
+| club_roster (`045`, the «roster log») | signed, hash-chained, append-only log of the club's membership: `seq`, `account_id`, `kind` (member added, role changed, member removed, key changed, recovery key), `roles`, `x_pk`, the signed `entry`, `sig`, `signer_account_id`. No foreign key to `account`; the API role has no update or delete. It names members by account id and role, never by name or e-mail | meta | new; **kept while the club exists, deleted with the club** (60 days after contract end, contract 11.2): the chain needs every entry. After an account is deleted its `account_id` in the log links to no e-mail or name any more |
+| club_escrow (`045`) | only if the club opts in: `sealed_crk` (the club recovery key sealed to the platform escrow key), `signer_account_id`, `sig`, `created_at` | meta | new; deleted when the club switches escrow off (`DELETE /club/escrow`) and with the club. While it exists the platform can open the club's data with the escrow key; where the escrow private key is kept is an open point (not on the API host) |
 | push_device.token, platform | device push token | meta | keep; add device public key |
 | person_pref.* | notification settings | structure | keep |
 | push_sent.* | send log | structure | keep 90 days |
@@ -79,10 +85,9 @@ Date: 2026-12-12 · Source: getu migrations `001`–`043` · Classes: `meta`, `s
 | member contact (e-mail, phone, parent contact) **(M)** | personal |
 | js_recognition (sport, level, valid_to) | js |
 | offer (sport, age band) and its name | structure / club_words |
-| roster log, grant log | meta (signed, hash-chained); grant log kept 2 years per entry |
+| grant log | meta (signed, hash-chained); kept 2 years per entry (the roster log is in the club tables, `045`) |
 | club_support_access_log (per request under a support grant: account id, time, grant, method, route pattern, object ids, query parameter names, status, row count; never content, headers or query values) | structure (hash-chained, append-only, club admins read it); kept 2 years per entry, then deleted by the owner-role job; part of the club export |
 | club_log_anchor (club, log, seq, hash of last pruned entry) | meta |
-| wrapped club keys | keys |
 
 ## Not stored, by rule
 
