@@ -25,8 +25,8 @@
 		X-Robots-Tag noindex
 		# the only HSTS: the Cloudflare edge HSTS setting must be off
 		Strict-Transport-Security "max-age=31536000"
-		# the app loads nothing from other origins; inline styles are used by the UI (colour keys), scripts are not inline
-		Content-Security-Policy "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		# the app loads nothing from other origins; inline styles are used by the UI (colour keys), scripts are not inline (wasm-unsafe-eval is for libsodium, no eval)
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 		-Server
 	}
 	handle /robots.txt {
