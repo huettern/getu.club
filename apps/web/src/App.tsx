@@ -1,10 +1,10 @@
 import { ReactNode, useEffect, useState } from 'react'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, CLIENT_OUTDATED, Feature, Me } from './api'
+import { api, CLIENT_OUTDATED, Feature, Me, MemberRole } from './api'
 import { Invite, Login } from './auth'
 import { ClubSelect } from './ClubSelect'
-import { hasFeature, logoUrl, needsClub } from './club'
+import { hasFeature, logoUrl, lowerRoles, needsClub, roleLabels } from './club'
 import { Icon } from './icons'
 import { EmailBanner, EmailStep, Forgot } from './email'
 import { needsEmailStep, readDismissal } from './emailStep'
@@ -26,6 +26,7 @@ import { ElementeLists, ElementListEditor } from './ElementLists'
 import { ElementPrint } from './ElementPrint'
 import { ElementPage } from './Element'
 import { Account, FeedbackLink, ICONS, RailLink, useFeedback, VersionLine } from './shell'
+import { errText } from './act'
 import { Sheet } from './Sheet'
 import { PlatformShell } from './PlatformShell'
 import { PlatformClubs, PlatformNewClub } from './PlatformClubs'
@@ -38,7 +39,7 @@ const MoreItem = ({ to, icon, label, close }: { to: string; icon: ReactNode; lab
 )
 
 /** Phone only: a grouped list (Navigation, Konto = account), with Abmelden (log out) apart at the bottom. */
-function More({ me, manager, switchClub, logout, feedback }: { me: Me; manager: boolean; switchClub: boolean; logout: () => void; feedback: () => void }) {
+function More({ me, manager, switchClub, logout, feedback, actAs }: { me: Me; manager: boolean; switchClub: boolean; logout: () => void; feedback: () => void; actAs: (r: MemberRole) => void }) {
   const [open, setOpen] = useState(false)
   const has = (f: Feature) => hasFeature(me, f)
   const path = useLocation().pathname
@@ -59,6 +60,7 @@ function More({ me, manager, switchClub, logout, feedback }: { me: Me; manager: 
           </section>
           <section className="more-group" aria-labelledby="more-acc">
             <p className="lab" id="more-acc">Konto</p>
+            {!me.actingRole && lowerRoles(me.roles).map((r) => <button key={r} type="button" className="more-row" onClick={() => (close(), actAs(r))}><span>Als {roleLabels([r])} ansehen</span><Icon name="chevron" size={18} /></button>)}
             {switchClub && <MoreItem to="/verein" icon={<Icon name="verein" />} label="Verein wechseln" close={close} />}
             {me.platformAdmin && <MoreItem to="/plattform" icon={<Icon name="verein" />} label="Plattform (alle Vereine)" close={close} />}
             <button type="button" className="more-row" onClick={() => (close(), feedback())}>{ICONS.fb}<span>Feedback senden</span><Icon name="chevron" size={18} /></button>
@@ -77,6 +79,7 @@ function Layout() {
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
   const clubs = useQuery({ queryKey: ['clubs'], queryFn: api.clubs, enabled: !!me.data?.club })
   const feedback = useFeedback(me.data)
+  const [actErr, setActErr] = useState('')
   if (me.isLoading) return null
   if (!me.data) return <Navigate to="/login" replace />
   if (needsClub(me.data) || me.data.club?.status === 'suspended') return <Navigate to="/verein" replace />
@@ -86,6 +89,10 @@ function Layout() {
     qc.clear()
     nav('/login')
   }
+  // The server now answers as the lowered role: every cached answer may differ.
+  const setMe = (next: Me) => (qc.clear(), qc.setQueryData(['me'], next), nav('/'))
+  const run = (p: Promise<Me>) => p.then((m) => (setActErr(''), setMe(m))).catch((e) => setActErr(errText(e)))
+  const actAs = (r: MemberRole) => run(api.setActingRole(r))
   const several = (clubs.data?.length ?? 0) > 1
   const has = (f: Feature) => hasFeature(me.data, f)
   const manager = me.data.roles.some((r) => r === 'head_coach' || r === 'club_admin')
@@ -102,11 +109,13 @@ function Layout() {
         {has('elements') && <RailLink to="/elemente" label="Elemente" icon={ICONS.el} ph />}
         <FeedbackLink open={feedback.open} ph />
         {(manager || me.data.roles.includes('js_coach')) && <RailLink to="/admin" label="Admin" icon={ICONS.admin} ph />}
-        <Account me={me.data} logout={logout} switchClub={several} />
-        <More me={me.data} manager={manager} switchClub={several} logout={logout} feedback={feedback.open} />
+        <Account me={me.data} logout={logout} switchClub={several} actAs={actAs} />
+        <More me={me.data} manager={manager} switchClub={several} logout={logout} feedback={feedback.open} actAs={actAs} />
       </nav>
       {feedback.dialog}
       <main>
+        {me.data.actingRole && <p className="actbar" role="status">Du siehst GeTu als {roleLabels([me.data.actingRole])}. <button type="button" className="btn" onClick={() => run(api.clearActingRole())}>Zurück</button></p>}
+        {actErr && <p className="error" role="alert">{actErr}</p>}
         {me.data.club && <p className="clubbar" title={me.data.club.name}>{me.data.club.hasLogo && <img src={logoUrl()} alt="" />}{me.data.club.name}</p>}
         {!me.data.emailVerified && <EmailBanner me={me.data} />}
         <Outlet context={me.data} />

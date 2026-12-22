@@ -1,8 +1,8 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { api, APP_VERSION, Me } from './api'
-import { hasFeature } from './club'
+import { api, APP_VERSION, Me, MemberRole } from './api'
+import { hasFeature, lowerRoles, roleLabels } from './club'
 import { Icon } from './icons'
 import { Live } from './act'
 import { Sheet } from './Sheet'
@@ -71,7 +71,7 @@ export function VersionLine() {
   return <p className="muted">App {APP_VERSION} · Server {server} · API v2</p>
 }
 
-export function Account({ me, switchClub, logout }: { me: Me; switchClub: boolean; logout: () => void }) {
+export function Account({ me, switchClub, logout, actAs }: { me: Me; switchClub: boolean; logout: () => void; actAs?: (r: MemberRole) => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const plat = useLocation().pathname.startsWith('/plattform')
@@ -91,6 +91,7 @@ export function Account({ me, switchClub, logout }: { me: Me; switchClub: boolea
         <div className="menu">
           <strong>{me.name}</strong>
           {hasFeature(me, 'trainingsplan') && <Link className="btn" to="/benachrichtigungen" onClick={() => setOpen(false)}>Benachrichtigungen</Link>}
+          {actAs && !me.actingRole && lowerRoles(me.roles).map((r) => <button key={r} type="button" className="btn" onClick={() => (setOpen(false), actAs(r))}>Als {roleLabels([r])} ansehen</button>)}
           {switchClub && <Link className="btn" to="/verein" onClick={() => setOpen(false)}>Verein wechseln</Link>}
           {me.platformAdmin && !plat && <Link className="btn" to="/plattform" onClick={() => setOpen(false)}>Plattform (alle Vereine)</Link>}
           <button className="btn" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>

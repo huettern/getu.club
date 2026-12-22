@@ -1,12 +1,18 @@
 import { describe, expect, it } from 'vitest'
 import { ApiError, Me } from './api'
-import { initials, isClubRequired, logoProblem, needsClub, roleLabels } from './club'
+import { initials, isClubRequired, logoProblem, needsClub, lowerRoles, roleLabels } from './club'
 
 describe('club', () => {
   it('labels roles in a fixed order', () => {
     expect(roleLabels(['club_admin', 'coach', 'head_coach'])).toBe('Leitung, Hauptleitung, Vereinsadmin')
     expect(roleLabels(['participant'])).toBe('Turner:in')
     expect(roleLabels(['js_coach', 'coach', 'club_admin'])).toBe('Leitung, Vereinsadmin, J+S-Coach')
+  })
+  it('offers the roles below the highest held one', () => {
+    expect(lowerRoles(['coach', 'club_admin'])).toEqual(['head_coach', 'coach'])
+    expect(lowerRoles(['head_coach'])).toEqual(['coach'])
+    expect(lowerRoles(['coach', 'js_coach'])).toEqual([])
+    expect(lowerRoles(['participant'])).toEqual([])
   })
   it('makes initials', () => {
     expect(initials('TV Musterdorf')).toBe('TM')

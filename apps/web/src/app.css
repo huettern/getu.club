@@ -954,3 +954,5 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
 }
 /* On the admin Trainingsplan, a plain-text cell lines up with the inputs in its neighbouring cells. */
 .edit-table td > .static { display: block; padding: var(--space-1) 0; }
+
+.actbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin: 0; padding: var(--space-2) var(--space-4); background: var(--surface-raised); color: var(--ink); font: 500 14px/20px var(--font-sans); }

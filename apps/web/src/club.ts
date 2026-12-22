@@ -1,8 +1,15 @@
-import { ApiError, Feature, Me, Role } from './api'
+import { ApiError, Feature, Me, MemberRole, Role } from './api'
 
 const LABEL: Record<Role, string> = { coach: 'Leitung', head_coach: 'Hauptleitung', club_admin: 'Vereinsadmin', js_coach: 'J+S-Coach', participant: 'Turner:in' }
 const ORDER: Role[] = ['coach', 'head_coach', 'club_admin', 'js_coach', 'participant']
 export const roleLabels = (roles: Role[]) => ORDER.filter((r) => roles.includes(r)).map((r) => LABEL[r]).join(', ')
+
+const RANK: Role[] = ['coach', 'head_coach', 'club_admin']
+/** The roles below the highest held one, highest first: what «Mehr» offers to act as (ADR 0022). */
+export const lowerRoles = (roles: Role[]): MemberRole[] => {
+  const top = Math.max(-1, ...roles.map((r) => RANK.indexOf(r)))
+  return RANK.slice(0, Math.max(top, 0)).reverse() as MemberRole[]
+}
 
 /** Up to two capital letters for a club tile without a logo, e.g. «TV Musterdorf» gives TM. */
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('')
