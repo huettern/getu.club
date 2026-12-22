@@ -283,6 +283,17 @@ const rosterVec = { entries: [] };
   // Entry 6 would extend the chain, but its signer is a coach.
   rosterVec.entry_6_by_coach = { ...mkEntry(6, sodium.from_hex(e[4].hash), "member_added", id16("newcomer"), ["coach"], "2026-01-05T09:00:00Z", member, xKeys("newcomer").publicKey, sKeys("newcomer").publicKey), fails: true };
   for (const x of e) assert.ok(sodium.crypto_sign_verify_detached(sodium.from_hex(x.sig), concat("getu/v1/roster|", club_id, sodium.from_hex(x.canonical)), sodium.from_hex(x.signer_pk)));
+  // Own-key cases, each its own chain from a founder: `own` lists keys a device may hold and whether the replayed roster lists them for the account now.
+  const fresh = (...a) => { const l = []; const add = (...b) => l.push(mkEntry(l.length + 1, l.length ? sodium.from_hex(l[l.length - 1].hash) : zero32, ...b)); a.forEach((x) => add(...x)); return l; };
+  const own = (who, k, is) => ({ account_id: uuid(who), x_pk: hex(k.x), s_pk: hex(k.s), own: is });
+  const mNew = { x: xKeys("member_new").publicKey, s: sKeys("member_new").publicKey };
+  const mOld = { x: member.x.publicKey, s: member.s.publicKey }, aKeys = { x: admin.x.publicKey, s: admin.s.publicKey };
+  const two = fresh(["member_added", admin.id, ["club_admin", "coach"], "2026-01-01T10:00:00Z", admin, aKeys.x, aKeys.s]);
+  const rc = fresh(["member_added", admin.id, ["club_admin"], "2026-01-01T10:00:00Z", admin, aKeys.x, aKeys.s], ["member_added", member.id, ["coach"], "2026-01-02T09:00:00Z", admin, mOld.x, mOld.s], ["role_changed", member.id, ["coach", "js_coach"], "2026-01-03T09:00:00Z", admin, mNew.x, mNew.s]);
+  rosterVec.cases = [
+    { name: "founder_two_roles", entries: two, head: two[0].hash, own: [own(admin.id, aKeys, true)] },
+    { name: "role_changed_new_keys", entries: rc, head: rc[2].hash, own: [own(member.id, mOld, false), own(member.id, mNew, true), own(admin.id, aKeys, true)] },
+  ];
   Object.assign(rosterVec, { club_id: hex(club_id), first_prev_hash: hex(zero32), head: e[4].hash, signers: { admin: hex(admin.s.publicKey), second: hex(second.s.publicKey) } });
 }
 

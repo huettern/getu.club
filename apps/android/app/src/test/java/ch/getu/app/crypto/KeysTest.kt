@@ -7,6 +7,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.boolean
 import kotlinx.serialization.json.long
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -130,6 +131,17 @@ class KeysTest {
         val now = cs[4].getValue("entry").jsonObject
         assertFalse(r.ownKeyMismatch(member, now.getValue("x_pk").jsonPrimitive.content.hexToByteArray(), now.getValue("s_pk").jsonPrimitive.content.hexToByteArray()))
         assertFalse(r.ownKeyMismatch("11111111-1111-1111-1111-111111111111", ByteArray(32), ByteArray(32)))
+    }
+
+    @Test fun rosterOwnKeyCases() {
+        for (c in roster.getValue("cases").jsonArray.map { it.jsonObject }) {
+            val es = c.getValue("entries").jsonArray.map { it.jsonObject }
+            val sg = es.associate { it.getValue("entry").jsonObject.let { e -> e.getValue("s_pk").jsonPrimitive.content to e.getValue("account_id").jsonPrimitive.content } }
+            val r = RosterCheck.verify(clubId, es.map { raw(it, sg) })
+            assertEquals(c.str("name"), c.str("head"), r.hashes.last().toHexString())
+            for (o in c.getValue("own").jsonArray.map { it.jsonObject })
+                assertEquals(c.str("name"), !o.getValue("own").jsonPrimitive.boolean, r.ownKeyMismatch(o.str("account_id"), o.hex("x_pk"), o.hex("s_pk")))
+        }
     }
 
     @Test fun rosterRefusals() {

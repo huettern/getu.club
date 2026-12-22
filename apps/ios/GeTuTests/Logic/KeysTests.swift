@@ -109,6 +109,18 @@ final class KeysTests: XCTestCase {
         XCTAssertTrue(r.extends(seq: 5, hash: hex(club, "head")))
     }
 
+    func testRosterOwnKeyCases() throws {
+        for c in club["cases"] as! [Case] {
+            let name = c["name"] as! String, es = c["entries"] as! [Case]
+            let r = try XCTUnwrap(Keys.Roster.verify(chain(es), clubId: clubId), name)
+            XCTAssertEqual(r.head, hex(c, "head"), name)
+            for o in c["own"] as! [Case] {
+                var mine = Keys.newAccountKeys(); mine.xPk = hex(o, "x_pk"); mine.sPk = hex(o, "s_pk")
+                XCTAssertEqual(r.isOwn(o["account_id"] as! String, mine), o["own"] as? Bool, name)
+            }
+        }
+    }
+
     func testRosterRefusesAForkAndAForeignSigner() throws {
         let fork = club["fork"] as! Case
         // The fork is a well-formed entry 5 on head 4, so only the head stored on this device exposes it.
