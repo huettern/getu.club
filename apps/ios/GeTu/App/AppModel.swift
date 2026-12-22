@@ -83,7 +83,7 @@ final class AppModel {
     }
 
     func setMe(_ s: Components.Schemas.Me?) {
-        if s?.id != me?.id || (s?.club != nil && club != nil && s?.club?.id != club?.id) { attendance = AnwesendModel() }
+        if s?.id != me?.id || s?.actingRole != me?.actingRole || (s?.club != nil && club != nil && s?.club?.id != club?.id) { attendance = AnwesendModel() }
         me = s; club = s?.club; switching = false
         // The start-up health call may fail (stack not up yet); retry once someone is logged in.
         if s != nil { syncPush() }

@@ -73,6 +73,7 @@ struct ShellView: View {
     var body: some View {
         VStack(spacing: 0) {
             if let me = app.me, !me.emailVerified { EmailBanner(app: app, me: me) }
+            if let r = app.me?.actingRole { ActingBar(app: app, role: r) }
             TabView(selection: $app.tab) {
                 StartView(app: app).tabItem { Label("Start", systemImage: "house") }.tag(AppTab.start)
                 if app.on(V.attendance) { AnwesendView(app: app).tabItem { Label("Anwesenheit", systemImage: "checklist") }.tag(AppTab.anwesend) }
@@ -83,12 +84,50 @@ struct ShellView: View {
                 MoreView(app: app).tabItem { Label("Mehr", systemImage: "ellipsis") }.tag(AppTab.mehr)
             }
             .tint(Tok.petrol)
+            .id(app.me?.actingRole ?? "") // a switch drops the loaded screen state, which was shaped for the other role
         }
+    }
+}
+
+extension AppModel {
+    /// PUT or DELETE /me/acting-role; the answer is the person as the session now sees them.
+    func setActing(_ role: String?) async {
+        do {
+            setMe(try await Api.call {
+                if let role { return try await Api.client.setActingRole(body: .json(.init(role: role))).ok.body.json }
+                return try await Api.client.clearActingRole().ok.body.json
+            })
+        }
+        catch { show(errText(error)) }
+    }
+}
+
+/// Shown while the session acts with a lower role; «Zurück» restores the held roles.
+struct ActingBar: View {
+    let app: AppModel
+    let role: String
+    var body: some View {
+        HStack(spacing: Tok.space4) {
+            Text("Du siehst GeTu als \(roleLabel(role)).").tok("label").foregroundStyle(Tok.ink)
+            Spacer()
+            Button("Zurück") { Task { await app.setActing(nil) } }
+                .tok("label").fontWeight(.semibold).foregroundStyle(Tok.petrol).accessibilityIdentifier("acting.back")
+        }
+        .padding(Tok.space4).background(Tok.surfaceRaised)
+        .overlay(alignment: .bottom) { Rectangle().fill(Tok.amber).frame(height: 2) }
     }
 }
 
 /// The Admin row of «Mehr» shows for managers (head_coach, club_admin) and J+S (Jugend+Sport) coaches, as in apps/web/src/App.tsx.
 func showsAdmin(_ roles: [String]) -> Bool { roles.contains(V.head_coach) || roles.contains(V.club_admin) || roles.contains(V.js_coach) }
+/// Roles one may act as in «Mehr» (ADR 0022): coach and head_coach ranked below the highest held role, highest first.
+func lowerRoles(_ roles: [String], acting: String? = nil) -> [String] {
+    if acting != nil { return [] } // «Zurück» comes first, as the held roles are not known while acting
+    let rank = [V.club_admin: 3, V.head_coach: 2, V.coach: 1]
+    let top = roles.compactMap { rank[$0] }.max() ?? 0
+    return [V.head_coach, V.coach].filter { rank[$0]! < top }
+}
+func roleLabel(_ r: String) -> String { r == V.club_admin ? "Admin" : r == V.head_coach ? "Hauptleitung" : "Leitung" }
 /// The admin page (apps/web/src/admin.tsx) lives under the API server's base URL.
 func adminURL(_ base: URL) -> URL { base.appendingPathComponent("admin") }
 
@@ -142,6 +181,14 @@ struct MoreView: View {
                             .accessibilityIdentifier("more.admin")
                     }
                 }
+                if let me, !lowerRoles(me.roles, acting: me.actingRole).isEmpty {
+                    Section {
+                        ForEach(lowerRoles(me.roles, acting: me.actingRole), id: \.self) { r in
+                            Button { act(r) } label: { rowLabel("Als \(roleLabel(r)) ansehen", "person.crop.circle") }.buttonStyle(.plain)
+                                .accessibilityIdentifier("more.act.\(r)")
+                        }
+                    }
+                }
                 Section {
                     if clubs > 1 { Button { app.leaveClub() } label: { rowLabel("Verein wechseln", "building.2", sub: app.club?.name) }.buttonStyle(.plain) }
                     Button { fbShot = captureScreen(); fbPage = capturePage("/mehr", "", PAGE_TITLES["/mehr"]); feedback = true } label: { rowLabel("Feedback senden", "bubble.left") }
@@ -161,6 +208,10 @@ struct MoreView: View {
             }
             .task(id: app.club?.id) { if let m = try? await Api.call({ try await Api.client.listMyClubs().ok.body.json }) { clubs = m.count } }
         }
+    }
+
+    private func act(_ r: String) {
+        Task { await app.setActing(r) }
     }
 
     private func rowLabel(_ title: String, _ icon: String, sub: String? = nil) -> some View {
