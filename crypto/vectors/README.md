@@ -29,10 +29,19 @@ Keys, wraps, roster and recovery (spec §4.1, §4.2, §6.2, §6.3, §7; [ADR 002
 
 The spec wins; a vector that disagrees with it is a bug in the generator.
 
+## `v1/fields.json` and `v1/fields-map.json`
+
+Sealed fields (spec §5, §5.1; [ADR 0020](../../docs/adr/0020-encryption-schema.md) decision 4). Same conventions as `keys.json`. `fields-map.json` is the fixed `table` and `column` of every sealed field (`fields[]`: `scope` 1 club, 2 people, 3 js; `table`, `column`, `sealed_column` = `column` + `_ct`, `value` kind, `bidx_column` for the J+S number, `only_key` for `setting`); its order and names are those of the spec §5 table, which the web test compares. `fields.json` sections:
+
+- `envelope` and `rename`: `envelope = suite(1) || scope || epoch(4, BE) || nonce(24) || XChaCha20-Poly1305(pad(value, block), ad)`, `ad = "getu/v1/field|" || club_id || table || "|" || row_id || "|" || column || "|" || scope (1 byte) || epoch (4 bytes, BE)`; `ad` is given as hex and is built from `club_id`, `table`, `row_id`, `column`, `ad_scope`, `ad_epoch`. `value` is the text, `block` 64 for a value over 200 UTF-8 bytes, else 32 (a reader picks it from the padded length: over 224 bytes, 64). Padding edges 0, 31, 32, 33 bytes at club and js scope, 200 and 201 bytes at the block switch, a people case with epoch 258, and `env_ad_*` cases with `"fails": true`: the envelope of `env_ad_ok` offered with another row, column, table, club, scope or epoch in its `ad`. `rename_fixed_names` opens, `rename_live_names` (the live names of a renamed table) fails.
+- `blind_index`: `bidx = BLAKE2b-256(key = bk_js, digits)`, `digits` = NFKC, then every character outside ASCII `0`-`9` removed, leading zeros kept. `bidx_empty` and `bidx_no_digits` fail (no index, value refused).
+- `list`: list fields as envelopes (`value` is the plaintext JSON). `list_present`, `list_present_empty`, `list_assignees` are canonical; `list_bad_*` open fine but break the rule (unsorted, duplicate, uppercase, no hyphens, whitespace, assignee keys in the wrong order) and have `"fails": true, "fails_after_open": true`: the client refuses them after opening.
+- `refuse`: every client refuses these. `refuse_suite_2` (suite byte 2) and `refuse_scope_not_field` (scope byte 3 in the people field `person.first_name`) have `"refuse_before_open": true`: refused from the header, before decrypting. `refuse_no_padding` opens (its raw `plaintext` is given) but `sodium_unpad` rejects it: `"fails_after_open": true`.
+
 ## Regenerate
 
 ```sh
-pnpm --filter @getu/crypto-vectors generate   # writes v1/primitives.json and v1/keys.json
+pnpm --filter @getu/crypto-vectors generate   # writes v1/primitives.json, keys.json, fields.json and fields-map.json
 pnpm --filter @getu/crypto-vectors test       # fails unless the committed files match the generator byte for byte
 ```
 

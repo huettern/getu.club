@@ -1,0 +1,146 @@
+{
+  "fields": [
+    {
+      "scope": 1,
+      "table": "training",
+      "column": "name",
+      "sealed_column": "name_ct",
+      "value": "text"
+    },
+    {
+      "scope": 1,
+      "table": "training_group",
+      "column": "name",
+      "sealed_column": "name_ct",
+      "value": "text"
+    },
+    {
+      "scope": 1,
+      "table": "training_group",
+      "column": "level",
+      "sealed_column": "level_ct",
+      "value": "text"
+    },
+    {
+      "scope": 1,
+      "table": "facility",
+      "column": "name",
+      "sealed_column": "name_ct",
+      "value": "text"
+    },
+    {
+      "scope": 1,
+      "table": "calendar_entry",
+      "column": "label",
+      "sealed_column": "label_ct",
+      "value": "text"
+    },
+    {
+      "scope": 1,
+      "table": "packet_getu_element_hint",
+      "column": "body",
+      "sealed_column": "body_ct",
+      "value": "text"
+    },
+    {
+      "scope": 1,
+      "table": "packet_getu_element_list",
+      "column": "name",
+      "sealed_column": "name_ct",
+      "value": "text"
+    },
+    {
+      "scope": 1,
+      "table": "packet_getu_element_list_item",
+      "column": "note",
+      "sealed_column": "note_ct",
+      "value": "text"
+    },
+    {
+      "scope": 2,
+      "table": "person",
+      "column": "first_name",
+      "sealed_column": "first_name_ct",
+      "value": "text"
+    },
+    {
+      "scope": 2,
+      "table": "person",
+      "column": "last_name",
+      "sealed_column": "last_name_ct",
+      "value": "text"
+    },
+    {
+      "scope": 2,
+      "table": "person",
+      "column": "coach_function",
+      "sealed_column": "coach_function_ct",
+      "value": "text"
+    },
+    {
+      "scope": 2,
+      "table": "attendance_group",
+      "column": "present",
+      "sealed_column": "present_ct",
+      "value": "id_list"
+    },
+    {
+      "scope": 2,
+      "table": "attendance_leader",
+      "column": "function",
+      "sealed_column": "function_ct",
+      "value": "text"
+    },
+    {
+      "scope": 2,
+      "table": "js_course_function",
+      "column": "function",
+      "sealed_column": "function_ct",
+      "value": "text"
+    },
+    {
+      "scope": 2,
+      "table": "packet_getu_element_list",
+      "column": "assignees",
+      "sealed_column": "assignees_ct",
+      "value": "assignees"
+    },
+    {
+      "scope": 3,
+      "table": "person",
+      "column": "js_number",
+      "sealed_column": "js_number_ct",
+      "value": "text_bidx",
+      "bidx_column": "js_number_bidx"
+    },
+    {
+      "scope": 3,
+      "table": "js_course",
+      "column": "name",
+      "sealed_column": "name_ct",
+      "value": "text"
+    },
+    {
+      "scope": 3,
+      "table": "js_course",
+      "column": "nds_number",
+      "sealed_column": "nds_number_ct",
+      "value": "text"
+    },
+    {
+      "scope": 3,
+      "table": "js_course",
+      "column": "place",
+      "sealed_column": "place_ct",
+      "value": "text"
+    },
+    {
+      "scope": 3,
+      "table": "setting",
+      "column": "value",
+      "sealed_column": "value_ct",
+      "value": "text",
+      "only_key": "payRates"
+    }
+  ]
+}

@@ -1,4 +1,4 @@
-// Reference generator for `v1/primitives.json` and `v1/keys.json`; see `docs/adr/0018-libsodium-spike.md`, run it with `pnpm --filter @getu/crypto-vectors generate` (`--check` compares byte for byte).
+// Reference generator for `v1/primitives.json`, `v1/keys.json`, `v1/fields.json` and `v1/fields-map.json`; see `docs/adr/0018-libsodium-spike.md`, run it with `pnpm --filter @getu/crypto-vectors generate` (`--check` compares byte for byte).
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import sodium from "libsodium-wrappers-sumo";
@@ -328,6 +328,132 @@ const escrow = [];
   escrow.push(c, { ...c, name: "escrow_wrong_club", club_id: hex(other), fails: true });
 }
 
+// ---- fields.json + fields-map.json: ADR 0020 pull request 6 (spec §5, §5.1, §12; decision 4 «fixed names»).
+// Scope 1 club, 2 people, 3 js; the value kinds are `text`, `id_list`, `assignees` and `text_bidx` (text plus a blind index).
+const fieldMap = [
+  [1, "training", "name", "text"], [1, "training_group", "name", "text"], [1, "training_group", "level", "text"], [1, "facility", "name", "text"],
+  [1, "calendar_entry", "label", "text"], [1, "packet_getu_element_hint", "body", "text"], [1, "packet_getu_element_list", "name", "text"], [1, "packet_getu_element_list_item", "note", "text"],
+  [2, "person", "first_name", "text"], [2, "person", "last_name", "text"], [2, "person", "coach_function", "text"], [2, "attendance_group", "present", "id_list"],
+  [2, "attendance_leader", "function", "text"], [2, "js_course_function", "function", "text"], [2, "packet_getu_element_list", "assignees", "assignees"],
+  [3, "person", "js_number", "text_bidx"], [3, "js_course", "name", "text"], [3, "js_course", "nds_number", "text"], [3, "js_course", "place", "text"], [3, "setting", "value", "text"],
+].map(([scope, table, column, value]) => ({ scope, table, column, sealed_column: `${column}_ct`, value, ...(value === "text_bidx" ? { bidx_column: `${column}_bidx` } : {}), ...(table === "setting" ? { only_key: "payRates" } : {}) }));
+
+const fieldAd = (club, table, row, column, scope, epoch) => concat("getu/v1/field|", club, table, "|", row, "|", column, "|", Uint8Array.of(scope), u32(epoch));
+const fieldCase = (name, { scope, table, column, epoch = 1, value, club = "club", row = name, adTable = table, adColumn = column, adClub = club, adRow = row, adScope = scope, adEpoch = epoch, sealedAs = name, fails = false, ...extra }) => {
+  const key = d(32, `field_key_${scope}_${epoch}`, "key");
+  const nonce = d(24, sealedAs, "nonce");
+  const rowId = id16(`row_${row}`);
+  const clubId = id16(`club_${club}`);
+  // §5: block 64 for any value over 200 UTF-8 bytes; the reader picks it from the padded length (over 224 bytes: 64).
+  const block = utf8(value).length > 200 ? 64 : 32;
+  const pt = sodium.pad(utf8(value), block);
+  assert.equal(block, pt.length > 224 ? 64 : 32);
+  const goodAd = fieldAd(clubId, table, rowId, column, scope, epoch);
+  const envelope = concat(Uint8Array.of(1, scope), u32(epoch), aeadSeal(key, nonce, pt, goodAd));
+  assert.equal(envelope.length, 30 + pt.length + 16);
+  assert.deepEqual(sodium.unpad(aeadOpen(key, envelope.subarray(6), goodAd), block), utf8(value));
+  const ad = fieldAd(id16(`club_${adClub}`), adTable, id16(`row_${adRow}`), adColumn, adScope, adEpoch);
+  if (fails) fails_(() => aeadOpen(key, envelope.subarray(6), ad));
+  else assert.deepEqual(ad, goodAd);
+  return { name, scope, epoch, club_id: hex(id16(`club_${adClub}`)), table: adTable, row_id: hex(id16(`row_${adRow}`)), column: adColumn, ad_scope: adScope, ad_epoch: adEpoch, value, value_utf8: hex(utf8(value)), block, key: hex(key), nonce: hex(nonce), ad: hex(ad), envelope: hex(envelope), ...(fails ? { fails: true } : {}), ...extra };
+};
+const fails_ = fails;
+const ascii = (n, c = "a") => c.repeat(n);
+const envelopes = [];
+// Padding edges (spec §5): 0, 31, 32, 33 bytes at block 32; 200 bytes is the last at block 32, 201 the first at block 64.
+for (const len of [0, 31, 32, 33]) envelopes.push(fieldCase(`env_club_${len}`, { scope: 1, table: "training", column: "name", value: ascii(len) }));
+envelopes.push(fieldCase("env_club_200_block32", { scope: 1, table: "packet_getu_element_hint", column: "body", value: ascii(200) }));
+envelopes.push(fieldCase("env_club_201_block64", { scope: 1, table: "packet_getu_element_hint", column: "body", value: ascii(201) }));
+envelopes.push(fieldCase("env_people_utf8", { scope: 2, table: "person", column: "first_name", value: "Zoë Müller \u{1F938}" }));
+envelopes.push(fieldCase("env_people_epoch_258", { scope: 2, table: "person", column: "last_name", epoch: 258, value: "Meier" }));
+envelopes.push(fieldCase("env_js_32", { scope: 3, table: "js_course", column: "name", value: ascii(32, "j") }));
+envelopes.push(fieldCase("env_js_33", { scope: 3, table: "js_course", column: "place", epoch: 2, value: ascii(33, "j") }));
+// Wrong ad: the ciphertext is moved to another row, column, table, club, scope or epoch.
+const base = { scope: 2, table: "person", column: "first_name", value: "Lea", row: "env_move" };
+envelopes.push(fieldCase("env_ad_ok", base));
+for (const [name, patch] of [["wrong_row", { adRow: "other" }], ["wrong_column", { adColumn: "last_name" }], ["wrong_table", { adTable: "attendance_leader" }], ["wrong_club", { adClub: "other" }], ["wrong_scope", { adScope: 3 }], ["wrong_epoch", { adEpoch: 2 }]]) {
+  envelopes.push(fieldCase(`env_ad_${name}`, { ...base, ...patch, sealedAs: "env_ad_ok", fails: true }));
+}
+// A rename after first sealing: the ad keeps the fixed names, so the envelope opens; the live names would not (spec §5, `table` and `column`).
+const rename = [
+  fieldCase("rename_fixed_names", { scope: 1, table: "training", column: "name", value: "Montagstraining", row: "rename", live_table: "session", live_column: "title" }),
+  fieldCase("rename_live_names", { scope: 1, table: "training", column: "name", value: "Montagstraining", row: "rename", adTable: "session", adColumn: "title", sealedAs: "rename_fixed_names", fails: true, live_table: "session", live_column: "title" }),
+];
+
+// §5.1: BLAKE2b-256(key = bk_js, digits), digits = NFKC, then ASCII 0-9 only, leading zeros kept; empty is refused.
+const bkJs = d(32, "bk_js_1", "key");
+const digits = (v) => v.normalize("NFKC").replace(/[^0-9]/g, "");
+const blind = [];
+for (const [name, input] of [
+  ["bidx_plain", "123456"], ["bidx_spaces_dashes", "12 34-56"], ["bidx_fullwidth", "\uFF11\uFF12\uFF13\uFF14\uFF15\uFF16"], ["bidx_superscript", "1\u00B22\u00B3"],
+  ["bidx_leading_zeros", "000123"], ["bidx_no_zeros", "123"], ["bidx_arabic_indic_dropped", "\u0661\u0662\u0663456"], ["bidx_letters_dropped", "J+S 12\u00A034"],
+]) {
+  const normalised = utf8(digits(input));
+  assert.ok(normalised.length > 0);
+  blind.push({ name, bk_js: hex(bkJs), input, input_utf8: hex(utf8(input)), normalised: hex(normalised), bidx: hex(sodium.crypto_generichash(32, normalised, bkJs)) });
+}
+const bidx = (n) => blind.find((c) => c.name === n).bidx;
+assert.equal(bidx("bidx_plain"), bidx("bidx_spaces_dashes"));
+assert.equal(bidx("bidx_plain"), bidx("bidx_fullwidth"));
+assert.notEqual(bidx("bidx_leading_zeros"), bidx("bidx_no_zeros"));
+assert.equal(blind.find((c) => c.name === "bidx_arabic_indic_dropped").normalised, hex(utf8("456")));
+// Empty after normalisation: no index, the client refuses the value.
+for (const [name, input] of [["bidx_empty", ""], ["bidx_no_digits", "abc \u0663"]]) {
+  assert.equal(digits(input), "");
+  blind.push({ name, bk_js: hex(bkJs), input, input_utf8: hex(utf8(input)), fails: true });
+}
+
+// §5 list fields: canonical JSON of lowercase hyphenated uuids, sorted, no duplicates; a client refuses anything else after opening and never writes it.
+const ids = [1, 2, 3].map((i) => uuid(id16(`person_${i}`))).sort();
+const groups = [1, 2].map((i) => uuid(id16(`group_${i}`))).sort();
+const lists = [];
+const listCase = (name, scope, table, column, plaintext, extra = {}) => lists.push({ ...fieldCase(`list_${name}`, { scope, table, column, value: plaintext }), canonical: plaintext, ...extra });
+listCase("present", 2, "attendance_group", "present", JSON.stringify(ids));
+listCase("present_empty", 2, "attendance_group", "present", "[]");
+listCase("assignees", 2, "packet_getu_element_list", "assignees", JSON.stringify({ groups, people: ids }));
+for (const [name, plaintext] of [
+  ["unsorted", JSON.stringify([...ids].reverse())],
+  ["duplicate", JSON.stringify([ids[0], ids[0], ids[1]])],
+  ["uppercase", JSON.stringify(ids.map((x) => x.toUpperCase()))],
+  ["no_hyphens", JSON.stringify(ids.map((x) => x.replaceAll("-", "")))],
+  ["whitespace", JSON.stringify(ids).replaceAll(",", ", ")],
+  ["assignees_key_order", `{"people":${JSON.stringify(ids)},"groups":${JSON.stringify(groups)}}`],
+]) {
+  const assignees = name === "assignees_key_order";
+  const l = fieldCase(`list_bad_${name}`, assignees ? { scope: 2, table: "packet_getu_element_list", column: "assignees", value: plaintext } : { scope: 2, table: "attendance_group", column: "present", value: plaintext });
+  lists.push({ ...l, fails: true, fails_after_open: true });
+}
+
+// Refused by every client (spec §5, opening): an unknown suite or a header scope other than the field's before opening; a plaintext sodium_unpad rejects after opening.
+const okCase = envelopes.find((c) => c.name === "env_ad_ok");
+const header = (name, i, b) => { const e = sodium.from_hex(okCase.envelope); e[i] = b; return { ...okCase, name, envelope: hex(e), fails: true, refuse_before_open: true }; };
+const refuse = [header("refuse_suite_2", 0, 2), header("refuse_scope_not_field", 1, 3)];
+{
+  const key = d(32, "field_key_2_1", "key");
+  const nonce = d(24, "refuse_no_padding", "nonce");
+  const clubId = id16("club_club");
+  const rowId = id16("row_refuse_no_padding");
+  const ad = fieldAd(clubId, "person", rowId, "first_name", 2, 1);
+  const raw = utf8(ascii(32));
+  const envelope = concat(Uint8Array.of(1, 2), u32(1), aeadSeal(key, nonce, raw, ad));
+  fails_(() => sodium.unpad(aeadOpen(key, envelope.subarray(6), ad), 32));
+  refuse.push({ name: "refuse_no_padding", scope: 2, epoch: 1, club_id: hex(clubId), table: "person", row_id: hex(rowId), column: "first_name", ad_scope: 2, ad_epoch: 1, plaintext: hex(raw), block: 32, key: hex(key), nonce: hex(nonce), ad: hex(ad), envelope: hex(envelope), fails: true, fails_after_open: true });
+}
+// No (key, nonce) pair seals two different plaintexts: under one key and nonce the ciphertext without its tag differs exactly when the plaintext does.
+{
+  const seen = new Map();
+  for (const c of [...envelopes, ...rename, ...lists, ...refuse]) {
+    const body = c.envelope.slice(60, -32);
+    assert.equal(seen.get(c.key + c.nonce) ?? body, body, c.name);
+    seen.set(c.key + c.nonce, body);
+  }
+}
+
+const fieldFiles = {
+  "v1/fields.json": { suite: 1, libsodium: sodium.sodium_version_string(), generator: "crypto/vectors/generate.mjs", envelope: envelopes, rename, blind_index: blind, list: lists, refuse },
+  "v1/fields-map.json": { fields: fieldMap },
+};
+
 const files = {
   "v1/primitives.json": {
     suite: 1,
@@ -357,7 +483,7 @@ const files = {
   },
 };
 let bad = false;
-for (const [path, value] of Object.entries(files)) {
+for (const [path, value] of Object.entries({ ...files, ...fieldFiles })) {
   const out = JSON.stringify(value, null, 2) + "\n";
   const file = new URL(path, import.meta.url);
   if (process.argv.includes("--check")) {

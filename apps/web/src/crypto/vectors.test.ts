@@ -7,6 +7,10 @@ const s = _sodium
 const v: Record<string, Record<string, any>[]> = JSON.parse(readFileSync(new URL('../../../../crypto/vectors/v1/primitives.json', import.meta.url), 'utf8'))
 const h = (x: string) => s.from_hex(x)
 const hex = (x: Uint8Array) => s.to_hex(x)
+const utf8 = (x: string) => new TextEncoder().encode(x)
+const cat = (...a: (Uint8Array | string)[]) => Uint8Array.from(a.flatMap((x) => [...(typeof x === 'string' ? utf8(x) : x)]))
+const u32 = (n: number) => Uint8Array.of(n >>> 24, n >>> 16, n >>> 8, n)
+const vf = (f: string) => JSON.parse(readFileSync(new URL(`../../../../crypto/vectors/v1/${f}`, import.meta.url), 'utf8'))
 
 describe('primitive vectors v1', () => {
   it.each(v.aead_xchacha20poly1305_ietf)('aead $name', (c) => {
@@ -61,5 +65,81 @@ describe('primitive vectors v1', () => {
     }
     expect(hex(s.pad(h(c.input), c.block))).toBe(c.padded)
     expect(hex(s.unpad(h(c.padded), c.block))).toBe(c.input)
+  })
+})
+
+const fields: Record<string, Record<string, any>[]> = vf('fields.json')
+const map: { fields: Record<string, any>[] } = vf('fields-map.json')
+
+// Spec §5: ad = "getu/v1/field|" || club_id || table || "|" || row_id || "|" || column || "|" || scope || epoch.
+const fieldAd = (c: Record<string, any>) => cat('getu/v1/field|', h(c.club_id), c.table, '|', h(c.row_id), '|', c.column, '|', Uint8Array.of(c.ad_scope), u32(c.ad_epoch))
+const unpadField = (b: Uint8Array) => s.unpad(b, b.length > 224 ? 64 : 32)
+const openField = (c: Record<string, any>) => {
+  const env = h(c.envelope)
+  return s.crypto_aead_xchacha20poly1305_ietf_decrypt(null, env.subarray(30), fieldAd(c), env.subarray(6, 30), h(c.key))
+}
+
+describe('field vectors v1', () => {
+  it.each([...fields.envelope, ...fields.rename])('envelope $name', (c) => {
+    expect(hex(fieldAd(c))).toBe(c.ad)
+    const env = h(c.envelope)
+    expect([env[0], env[1], (env[2] << 24) | (env[3] << 16) | (env[4] << 8) | env[5]]).toEqual([1, c.scope, c.epoch])
+    if (c.fails) {
+      expect(() => openField(c)).toThrow()
+      return
+    }
+    expect(hex(utf8(c.value))).toBe(c.value_utf8)
+    expect(hex(unpadField(openField(c)))).toBe(c.value_utf8)
+    // Sealing again with the vector's nonce gives the same bytes.
+    const ct = s.crypto_aead_xchacha20poly1305_ietf_encrypt(s.pad(utf8(c.value), c.block), fieldAd(c), null, h(c.nonce), h(c.key))
+    expect(hex(cat(Uint8Array.of(1, c.scope), u32(c.epoch), h(c.nonce), ct))).toBe(c.envelope)
+  })
+
+  // Spec §5 opening: the scope comes from the field map, and a bad header is refused before decrypting.
+  it.each(fields.refuse)('refuse $name', (c) => {
+    const f = map.fields.find((x) => x.table === c.table && x.column === c.column)!
+    const env = h(c.envelope)
+    const headerOk = env.length >= 78 && env[0] === 1 && env[1] === f.scope
+    expect(headerOk).toBe(!c.refuse_before_open)
+    if (!c.refuse_before_open) expect(() => unpadField(openField(c))).toThrow()
+  })
+
+  // §5.1: NFKC, then ASCII digits only, leading zeros kept, empty refused.
+  it.each(fields.blind_index)('blind index $name', (c) => {
+    expect(hex(utf8(c.input))).toBe(c.input_utf8)
+    const digits = c.input.normalize('NFKC').replace(/[^0-9]/g, '')
+    if (c.fails) {
+      expect(digits).toBe('')
+      return
+    }
+    expect(hex(utf8(digits))).toBe(c.normalised)
+    expect(hex(s.crypto_generichash(32, utf8(digits), h(c.bk_js)))).toBe(c.bidx)
+  })
+
+  // §5: a list opens, then must be canonical (lowercase hyphenated uuids, sorted, no duplicates; assignees: groups, then people).
+  const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+  const canonical = (text: string) => {
+    const list = (a: unknown) => Array.isArray(a) && a.every((x) => typeof x === 'string' && uuidRe.test(x)) && a.every((x, i) => i === 0 || a[i - 1] < x)
+    let v: any
+    try { v = JSON.parse(text) } catch { return false }
+    const ok = Array.isArray(v) ? list(v) : v && Object.keys(v).join() === 'groups,people' && list(v.groups) && list(v.people)
+    return !!ok && JSON.stringify(v) === text
+  }
+  it.each(fields.list)('list $name', (c) => {
+    const text = new TextDecoder().decode(unpadField(openField(c)))
+    expect(text).toBe(c.value)
+    expect(canonical(text)).toBe(!c.fails)
+  })
+
+  // The §5 table lists these names; a sealed column is its name plus `_ct`, a blind index `_bidx`.
+  it('fixed names match the spec table', () => {
+    const spec = readFileSync(new URL('../../../../docs/security/crypto-spec.md', import.meta.url), 'utf8')
+    const rows = [...spec.matchAll(/^\| (club|people|js)(?: `0x0\d`)? \| `(\w+)` \| `(\w+)` \| `(\w+)` \|/gm)]
+    expect(rows.length).toBe(map.fields.length)
+    for (const [i, r] of rows.entries()) {
+      const f = map.fields[i]
+      expect([f.scope, f.table, f.column, f.sealed_column]).toEqual([{ club: 1, people: 2, js: 3 }[r[1] as 'club'], r[2], r[3], r[4]])
+      expect(f.sealed_column).toBe(`${f.column}_ct`)
+    }
   })
 })
