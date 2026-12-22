@@ -1,7 +1,7 @@
 // Attendance logic for one day. The Android copy, apps/android/app/src/main/java/ch/getu/app/logic/Attendance.kt, has the same test cases.
 import type { AttendanceGroup, AttendanceKind, AttendanceLogEntry, CalendarDay, Tasks } from './api'
 
-export type GroupDiff = { groupId: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean }
+export type GroupDiff = { groupId: string; sessionId?: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean }
 
 /** The kinds of «Tätigkeit» (activity) a day can have, each with the hint shown under it in the list. */
 export const KINDS: { value: AttendanceKind; hint: string }[] = [
@@ -24,31 +24,39 @@ export const durationFor = (kind: AttendanceKind, current: number | null): numbe
 /** Label for a duration in minutes, e.g. «240 Min. · 4 Std.» (Min. = Minuten, Std. = Stunden). */
 export const durationLabel = (m: number) => `${m} Min. · ${String(m / 60).replace('.', ',')} Std.`
 
+/** Key of a card: its group, and its session unless it holds the group's rows of the day. The sets and records of the page are keyed by it. */
+export const entryKey = (g: Pick<AttendanceGroup, 'group' | 'sessionId'>) => (g.sessionId ? `${g.group.id}:${g.sessionId}` : g.group.id)
+
+/** Key of a person on a card, so the same person on two cards of one group is marked per card. */
+export const presentKey = (g: Pick<AttendanceGroup, 'group' | 'sessionId'>, id: string) => `${entryKey(g)}|${id}`
+
 const sameIds = (a: string[], b: string[]) => a.length === b.length && a.every((x) => b.includes(x))
 
 /**
- * The changes per group against what the server returned: the members toggled, and the group's Leitung (its leaders, `leaders`, keyed by group id). Groups without a change are left out.
+ * The changes per card (a group session, or a group's rows of the day) against what the server returned: the members toggled, and the group's Leitung (its leaders, `leaders`, keyed by `entryKey`). Cards without a change are left out; a `readOnly` card is never sent.
  * Moved members cannot be changed here. A group's Leitung is sent only once it is in `leaders` (edited, or the plan's list confirmed per group), so the plan's pre-fill is never sent by accident.
  */
 export const attendanceDiff = (loaded: AttendanceGroup[], present: Set<string>, empties: Set<string> = new Set(), leaders: Record<string, string[]> = {}, skips: Set<string> = new Set()): GroupDiff[] =>
   loaded.flatMap((g) => {
+    if (g.readOnly) return []
+    const key = entryKey(g)
     const ms = g.members.filter((m) => !m.moved)
-    const added = ms.filter((m) => !m.present && present.has(m.id)).map((m) => m.id)
-    const removed = ms.filter((m) => m.present && !present.has(m.id)).map((m) => m.id)
+    const added = ms.filter((m) => !m.present && present.has(presentKey(g, m.id))).map((m) => m.id)
+    const removed = ms.filter((m) => m.present && !present.has(presentKey(g, m.id))).map((m) => m.id)
     // The «Kein Training / niemand da» mark counts only while nobody in the group is marked present, and is not sent again once saved.
-    const empty = empties.has(g.group.id) && !g.empty && !ms.some((m) => present.has(m.id)) && !g.members.some((m) => m.moved && present.has(m.id))
+    const empty = empties.has(key) && !g.empty && !ms.some((m) => present.has(presentKey(g, m.id))) && !g.members.some((m) => m.moved && present.has(presentKey(g, m.id)))
     // «Nicht erfasst» follows the same rule.
-    const skipped = skips.has(g.group.id) && !g.skipped && !ms.some((m) => present.has(m.id)) && !g.members.some((m) => m.moved && present.has(m.id))
-    const now = leaders[g.group.id] ?? g.leaders.map((l) => l.id)
+    const skipped = skips.has(key) && !g.skipped && !ms.some((m) => present.has(presentKey(g, m.id))) && !g.members.some((m) => m.moved && present.has(presentKey(g, m.id)))
+    const now = leaders[key] ?? g.leaders.map((l) => l.id)
     const edited = !sameIds(now, g.leaders.map((l) => l.id))
-    const send = g.group.id in leaders && (edited || g.leadersPrefilled)
+    const send = key in leaders && (edited || g.leadersPrefilled)
     if (!added.length && !removed.length && !empty && !skipped && !send) return []
-    return [{ groupId: g.group.id, added, removed, ...(send && { leaders: now }), ...(empty && { empty }), ...(skipped && { skipped }) }]
+    return [{ groupId: g.group.id, ...(g.sessionId && { sessionId: g.sessionId }), added, removed, ...(send && { leaders: now }), ...(empty && { empty }), ...(skipped && { skipped }) }]
   })
 
 export const changeCount = (d: GroupDiff[]) => d.reduce((n, g) => n + g.added.length + g.removed.length + (g.empty ? 1 : 0) + (g.skipped ? 1 : 0) + (g.leaders ? 1 : 0), 0)
 
-export const presentIds = (groups: AttendanceGroup[]) => new Set(groups.flatMap((g) => g.members.filter((m) => m.present).map((m) => m.id)))
+export const presentIds = (groups: AttendanceGroup[]) => new Set(groups.flatMap((g) => g.members.filter((m) => m.present).map((m) => presentKey(g, m.id))))
 
 /** The status line under «Leitung» of a group, from the server data. Only «Leitung offen» (a leader slot is open) is a problem; a Leitung pre-filled from the plan is neutral. */
 export const leaderStatus = (g: Pick<AttendanceGroup, 'leaders' | 'leadersPrefilled' | 'openSlots' | 'startTime'>) => {
@@ -61,7 +69,7 @@ export const leaderStatus = (g: Pick<AttendanceGroup, 'leaders' | 'leadersPrefil
 /** Each person who leads a group today, once, with their groups: the rows of the Fahrten (rides) card, sorted by name. */
 export const fahrtRows = (groups: AttendanceGroup[], leaders: Record<string, string[]>, names: Map<string, string>) => {
   const by = new Map<string, string[]>()
-  for (const g of groups) for (const id of leaders[g.group.id] ?? g.leaders.map((l) => l.id)) by.set(id, [...(by.get(id) ?? []), g.group.name])
+  for (const g of groups) for (const id of leaders[entryKey(g)] ?? g.leaders.map((l) => l.id)) by.set(id, [...(by.get(id) ?? []), g.group.name])
   return [...by].map(([id, gs]) => ({ id, name: names.get(id) ?? '', groups: gs.join(', ') })).sort((a, b) => a.name.localeCompare(b.name, 'de'))
 }
 
@@ -111,7 +119,7 @@ export const saveSummary = (groups: AttendanceGroup[], diff: GroupDiff[], dayCha
   const lead = sum((d) => (d.leaders ? 1 : 0))
   const [added, removed, empty, skipped] = [sum((d) => d.added.length), sum((d) => d.removed.length), sum((d) => (d.empty ? 1 : 0)), sum((d) => (d.skipped ? 1 : 0))]
   const parts = [added && `${added} anwesend`, removed && `${removed} abwesend`, empty && 'Kein Training', skipped && 'Nicht erfasst', lead && `Leitung bei ${lead} ${lead === 1 ? 'Gruppe' : 'Gruppen'}`, dayChanged && 'Tätigkeit', driversChanged && 'Fahrten'].filter(Boolean)
-  const who = diff.length === 1 ? `${groups.find((g) => g.group.id === diff[0].groupId)!.group.name}: ` : ''
+  const who = diff.length === 1 ? `${groups.find((g) => g.group.id === diff[0].groupId && (g.sessionId ?? undefined) === diff[0].sessionId)!.group.name}: ` : ''
   return parts.length ? who + parts.join(' · ') : 'Keine Änderungen'
 }
 

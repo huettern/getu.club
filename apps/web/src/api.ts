@@ -1,4 +1,4 @@
-import type { CoursePerson, ExportPreview, JsCourse } from './jsCourse'
+import type { CoursePerson, ExportPreview, JsCourse, JsCourseTime } from './jsCourse'
 import type { JsImport } from './ndsExport'
 /** Resource code of an apparatus in the club's sport packet (`BA`, `RE`, …). The list is in `packets/getu/manifest.json`. */
 export type ResourceCode = string
@@ -146,7 +146,7 @@ export type AttendanceKind = 'Training' | 'Wettkampf' | 'Trainingstag' | 'Lagert
 export type PersonRef = { id: string; name: string }
 export type AttendanceGroup = {
   group: { id: string; name: string; level: string; color?: string | null; training: { id: string; name: string } }
-  startTime: string | null; endTime: string | null; mine: boolean
+  sessionId?: string | null; readOnly?: boolean; startTime: string | null; endTime: string | null; mine: boolean
   recordedBy: PersonRef | null; recordedAt: string | null; empty: boolean; skipped?: boolean
   leaders: { id: string; name: string; function: CoachFunction; until?: string | null }[]; leadersPrefilled: boolean; openSlots: number
   members: { id: string; name: string; present: boolean; moved?: boolean }[]
@@ -160,7 +160,7 @@ export type AttendanceDay = {
   date: string; kind: AttendanceKind; durationMin: number | null; recorded: boolean; drivers: PersonRef[]; groups: AttendanceGroup[]
   log: AttendanceLogEntry[]
 }
-export type AttendanceSave = { kind: AttendanceKind; durationMin: number | null; drivers: string[]; groups: { groupId: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean }[] }
+export type AttendanceSave = { kind: AttendanceKind; durationMin: number | null; drivers: string[]; groups: { groupId: string; sessionId?: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean }[] }
 export type Season = { startMonth: number; startDay: number }
 export type PayRates = { leiter: number; hilfsleiter: number; fahrt: number }
 export type PayCounts = { leiter: number; hilfsleiter: number; fahrten: number }
@@ -169,8 +169,8 @@ export type PayOverview = { from: string; to: string; rates: PayRates; rows: Pay
 export type Einsatz = { date: string; kind: AttendanceKind; time: string | null; durationMin: number | null; groups: PersonRef[]; function: CoachFunction; drove: boolean }
 export type PayPerson = { person: PersonRef; from: string; to: string; rates: PayRates; rows: Einsatz[]; counts: PayCounts; total: number }
 export type MyEinsaetze = { from: string; to: string; rows: Einsatz[]; counts: PayCounts }
-export type JsCourseInput = { name: string; ndsNumber: string | null; from: string; to: string; groupIds: string[] }
-export type Tasks = { count: number; attendance: { date: string; group: PersonRef; training: PersonRef; mine?: boolean }[] }
+export type JsCourseInput = { name: string; ndsNumber: string | null; place: string | null; from: string; to: string; times: JsCourseTime[] }
+export type Tasks = { count: number; attendance: { date: string; group: PersonRef; training: PersonRef; sessionId: string; startTime: string; mine?: boolean }[] }
 export type Preferences = { notifyAttendance: boolean; notifyHour: number; notifyEvery: 1 | 2 | 7; notifyOpenSlots?: boolean; notifyOpenHour?: number }
 
 export type Element = {
@@ -317,9 +317,9 @@ export const api = {
   setSlotUntil: (id: string, until: string | null) => req<CoachSlot>('PUT', `/coach-slots/${id}/until`, { until }),
   headCoaches: () => req<HeadCoach[]>('GET', '/head-coaches'),
   clearAbsence: (date: string) => req<void>('DELETE', `/me/absences/${date}`),
-  attendance: (date: string) => req<AttendanceDay>('GET', `/attendance?date=${date}`),
-  attendanceCalendar: (from: string, to: string) => req<{ days: CalendarDay[] }>('GET', `/attendance/calendar?from=${from}&to=${to}`),
-  saveAttendance: (date: string, body: AttendanceSave) => req<AttendanceDay>('PUT', `/attendance/${date}`, body),
+  attendance: (date: string) => req<AttendanceDay>('GET', `/attendance?date=${date}&perSession=true`),
+  attendanceCalendar: (from: string, to: string) => req<{ days: CalendarDay[] }>('GET', `/attendance/calendar?from=${from}&to=${to}&perSession=true`),
+  saveAttendance: (date: string, body: AttendanceSave) => req<AttendanceDay>('PUT', `/attendance/${date}?perSession=true`, body),
   importJsNumbers: (file: string, dryRun: boolean) => req<JsImport>('POST', '/people/js-numbers/import', { file, dryRun }),
   season: () => req<Season>('GET', '/settings/season'),
   setSeason: (body: Season) => req<Season>('PUT', '/settings/season', body),
@@ -333,9 +333,10 @@ export const api = {
   patchJsCourse: (id: string, body: Partial<JsCourseInput> & { archived?: boolean }) => req<JsCourse>('PATCH', `/js/courses/${id}`, body),
   jsCoursePeople: (id: string) => req<CoursePerson[]>('GET', `/js/courses/${id}/people`),
   jsExportPreview: (id: string, from: string, to: string) => req<ExportPreview>('GET', `/js/courses/${id}/export?from=${from}&to=${to}`),
+  setJsCourseFunction: (id: string, personId: string, fn: CoachFunction | null) => (fn ? req<void>('PUT', `/js/courses/${id}/functions/${personId}`, { function: fn }) : req<void>('DELETE', `/js/courses/${id}/functions/${personId}`)),
   setJsNumber: (personId: string, jsNumber: string | null) => req<{ personId: string; jsNumber: string | null }>('PUT', `/js/people/${personId}/number`, { jsNumber }),
   jsMissingNumbers: () => req<{ personIds: string[] }>('GET', '/js/missing-numbers'),
-  tasks: (catchUp?: boolean) => req<Tasks>('GET', `/me/tasks${catchUp ? '?catchUp=true' : ''}`),
+  tasks: (catchUp?: boolean) => req<Tasks>('GET', `/me/tasks?perSession=true${catchUp ? '&catchUp=true' : ''}`),
   preferences: () => req<Preferences>('GET', '/me/preferences'),
   setPreferences: (body: Preferences) => req<Preferences>('PUT', '/me/preferences', body),
   groups: () => req<Omit<Group, 'regularCoaches'>[]>('GET', '/groups'),

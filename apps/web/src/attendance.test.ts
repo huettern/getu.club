@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { AttendanceGroup } from './api'
-import { saveBar, dayFor, hasEdits, openLabel, saveSummary, groupStatus, relTime, logSentence, addMonths, attendanceDiff, changeCount, dayState, monthGrid, monthLabel, needsRecording, durationFor, durationLabel, fahrtRows, leaderStatus, presentIds, defaultDate, nearestTraining, openDays } from './attendance'
+import { entryKey, saveBar, dayFor, hasEdits, openLabel, saveSummary, groupStatus, relTime, logSentence, addMonths, attendanceDiff, changeCount, dayState, monthGrid, monthLabel, needsRecording, durationFor, durationLabel, fahrtRows, leaderStatus, presentIds, defaultDate, nearestTraining, openDays } from './attendance'
 
 const grp = (id: string, ms: [string, boolean, boolean?][], empty = false, leaders: string[] = [], prefilled = false, openSlots = 0, startTime: string | null = '18:00') =>
   ({ group: { id, name: id }, empty, startTime, leaders: leaders.map((l) => ({ id: l, name: l, function: 'leiter' })), leadersPrefilled: prefilled, openSlots, members: ms.map(([id, present, moved]) => ({ id, name: id, present, moved })) }) as AttendanceGroup
@@ -10,15 +10,15 @@ const loaded = [grp('g1', [['a', true], ['b', false], ['c', false]]), grp('g2', 
 test('diff per group, unchanged groups omitted', () => {
   const p = presentIds(loaded)
   expect(attendanceDiff(loaded, p)).toEqual([])
-  p.add('b')
-  p.delete('a')
+  p.add('g1|b')
+  p.delete('g1|a')
   expect(attendanceDiff(loaded, p)).toEqual([{ groupId: 'g1', added: ['b'], removed: ['a'] }])
   expect(changeCount(attendanceDiff(loaded, p))).toBe(2)
 })
 
 test('moved members are ignored', () => {
   const p = presentIds(loaded)
-  p.delete('m')
+  p.delete('g2|m')
   expect(attendanceDiff(loaded, p)).toEqual([])
 })
 
@@ -28,10 +28,10 @@ test('«Kein Training / niemand da» marks a group with nobody present, once', (
   const empties = new Set(['g1', 'g2', 'g3'])
   expect(attendanceDiff(l, p, empties)).toEqual([{ groupId: 'g1', added: [], removed: [], empty: true }]) // g2 is already saved as empty, and g3 has someone present, so only g1 gets the mark.
   expect(changeCount(attendanceDiff(l, p, empties))).toBe(1)
-  p.add('a')
+  p.add('g1|a')
   expect(attendanceDiff(l, p, empties)).toEqual([{ groupId: 'g1', added: ['a'], removed: [] }]) // Names win over the mark.
   const q = presentIds(l)
-  q.delete('e')
+  q.delete('g3|e')
   expect(attendanceDiff(l, q, empties)).toEqual([{ groupId: 'g1', added: [], removed: [], empty: true }, { groupId: 'g3', added: [], removed: ['e'], empty: true }])
 })
 
@@ -41,12 +41,12 @@ test('Leitung: only an edited list or a per-group confirmed plan is sent, the pl
   expect(attendanceDiff(l.slice(0, 1), p, new Set(), { g1: ['y', 'x'] })).toEqual([]) // The same people in another order is not a change.
   expect(attendanceDiff(l.slice(0, 1), p, new Set(), { g1: ['x'] })).toEqual([{ groupId: 'g1', added: [], removed: [], leaders: ['x'] }])
   expect(attendanceDiff(l.slice(0, 1), p, new Set(), { g1: [] })).toEqual([{ groupId: 'g1', added: [], removed: [], leaders: [] }]) // Clearing a saved Leitung list counts as a change.
-  p.add('d')
+  p.add('g2|d')
   expect(attendanceDiff(l, p, new Set(), {})).toEqual([{ groupId: 'g2', added: ['d'], removed: [] }]) // g2 is prefilled, so only its names are sent, not its Leitung. g3 has nothing to send.
   expect(attendanceDiff([l[2]], new Set())).toEqual([])
   expect(attendanceDiff([l[2]], new Set(), new Set(), { g3: ['q'] })).toEqual([{ groupId: 'g3', added: [], removed: [], leaders: ['q'] }]) // Confirming the plan's Leitung («Leitung bestätigen») sends it.
   expect(changeCount(attendanceDiff(l, p, new Set(), { g3: ['q'] }))).toBe(2)
-  expect(attendanceDiff([grp('g4', [['f', false]], false, [], true, 1)], new Set(['f']))).toEqual([{ groupId: 'g4', added: ['f'], removed: [] }]) // Only open leader slots, so there is nothing to confirm.
+  expect(attendanceDiff([grp('g4', [['f', false]], false, [], true, 1)], new Set(['g4|f']))).toEqual([{ groupId: 'g4', added: ['f'], removed: [] }]) // Only open leader slots, so there is nothing to confirm.
 })
 
 test('Dauer follows the Tätigkeit', () => {
@@ -96,15 +96,15 @@ test('save summary says what is written', () => {
   const p = presentIds(l)
   expect(saveSummary(l, attendanceDiff(l, p), false, false)).toBe('Keine Änderungen') // The plan alone is nothing to save.
   expect(saveSummary(l, attendanceDiff(l, p, new Set(), { 'Ti 4': ['x', 'y'] }), false, false)).toBe('Ti 4: Leitung bei 1 Gruppe')
-  p.add('a')
-  p.add('c')
+  p.add('Ti 4|a')
+  p.add('Tu 1|c')
   expect(saveSummary(l, attendanceDiff(l, p), false, false)).toBe('2 anwesend')
   expect(saveSummary(l.slice(1), attendanceDiff(l.slice(1), p, new Set(), { 'Tu 1': [] }), true, true)).toBe('Tu 1: 1 anwesend · Leitung bei 1 Gruppe · Tätigkeit · Fahrten')
   expect(saveSummary(l, [], false, false)).toBe('Keine Änderungen')
   const q = presentIds(l)
   expect(hasEdits(attendanceDiff(l, q), false, false)).toBe(false) // The plan alone is not an edit.
   expect([hasEdits(attendanceDiff(l, q), true, false), hasEdits(attendanceDiff(l, q), false, true)]).toEqual([true, true])
-  q.add('a')
+  q.add('Ti 4|a')
   expect(hasEdits(attendanceDiff(l, q), false, false)).toBe(true)
   expect(hasEdits(attendanceDiff(l.slice(1), presentIds(l), new Set(), { 'Tu 1': [] }), false, false)).toBe(true) // An edited Leitung counts as an edit.
   expect(hasEdits(attendanceDiff(l, q, new Set(), { 'Ti 4': ['x', 'y'] }), false, false)).toBe(true) // A confirmed plan Leitung is the user's action, so it counts as an edit.
@@ -173,7 +173,7 @@ test('«Nicht erfasst»: sent only with nobody present and not again once saved;
   const g = (o: object) => ({ group: { id: 'g1', name: 'Tu 1', level: '', training: { id: 't', name: 'T' } }, startTime: '18:00', endTime: '19:00', mine: true, recordedBy: null, recordedAt: null, empty: false, leaders: [], leadersPrefilled: false, openSlots: 0, members: [{ id: 'a', name: 'Anna', present: false }], ...o })
   const skip = new Set(['g1'])
   expect(attendanceDiff([g({})], new Set(), new Set(), {}, skip)).toEqual([{ groupId: 'g1', added: [], removed: [], skipped: true }])
-  expect(attendanceDiff([g({})], new Set(['a']), new Set(), {}, skip)).toEqual([{ groupId: 'g1', added: ['a'], removed: [] }])
+  expect(attendanceDiff([g({})], new Set(['g1|a']), new Set(), {}, skip)).toEqual([{ groupId: 'g1', added: ['a'], removed: [] }])
   expect(attendanceDiff([g({ skipped: true, recordedBy: { id: 'u', name: 'Lea' } })], new Set(), new Set(), {}, skip)).toEqual([])
   expect(changeCount([{ groupId: 'g1', added: [], removed: [], skipped: true }])).toBe(1)
   expect(saveSummary([g({})] as never, [{ groupId: 'g1', added: [], removed: [], skipped: true }], false, false)).toBe('Tu 1: Nicht erfasst')
@@ -183,7 +183,7 @@ test('«Nicht erfasst»: sent only with nobody present and not again once saved;
 })
 
 test('open list: per date in server order, «Nur meine Gruppen» keeps own groups', () => {
-  const e = (date: string, id: string, mine?: boolean) => ({ date, group: { id, name: id }, training: { id: 't', name: 'T' }, mine })
+  const e = (date: string, id: string, mine?: boolean) => ({ date, group: { id, name: id }, training: { id: 't', name: 'T' }, sessionId: id, startTime: '17:30', mine })
   const all = [e('2026-03-02', 'a', true), e('2026-03-02', 'b'), e('2026-02-27', 'c'), e('2026-02-20', 'd', true)]
   expect(openDays(all, false).map((d) => [d.date, d.items.map((i) => i.group.id)])).toEqual([['2026-03-02', ['a', 'b']], ['2026-02-27', ['c']], ['2026-02-20', ['d']]])
   expect(openDays(all, true).map((d) => [d.date, d.items.length])).toEqual([['2026-03-02', 1], ['2026-02-20', 1]])
@@ -198,3 +198,20 @@ test('shows saving and then saved', () => {
   expect(saveBar({ ...off, saved: true }, 's')).toEqual({ kind: 'status', text: '✓ Gespeichert', button: '' })
 })
 test('keeps the edits and offers a retry on failure', () => expect(saveBar({ ...off, edited: true, error: 'Offline.' }, 's')).toMatchObject({ kind: 'error', button: 'Erneut versuchen' }))
+
+test('per session: cards of one group are told apart, the diff names the session, a readOnly card is never sent', () => {
+  const m = (present: boolean) => ({ id: 'p', name: 'P', present })
+  const base = { group: { id: 'g', name: 'G', level: '1', training: { id: 't', name: 'T' } }, startTime: '17:30', endTime: '18:30', mine: true, recordedBy: null, recordedAt: null, empty: false, leaders: [], leadersPrefilled: false, openSlots: 0 }
+  const a = { ...base, sessionId: 's1', members: [m(false)] }
+  const b = { ...base, sessionId: 's2', startTime: '19:00', members: [m(false)] }
+  const day = { ...base, sessionId: null, startTime: null, endTime: null, members: [m(false)] }
+  expect([entryKey(a), entryKey(b), entryKey(day)]).toEqual(['g:s1', 'g:s2', 'g'])
+  expect(attendanceDiff([a, b], new Set(['g:s1|p', 'g:s2|p']), new Set(), {})).toEqual([{ groupId: 'g', sessionId: 's1', added: ['p'], removed: [] }, { groupId: 'g', sessionId: 's2', added: ['p'], removed: [] }])
+  expect(attendanceDiff([day], new Set(['g|p']))).toEqual([{ groupId: 'g', added: ['p'], removed: [] }])
+  expect(attendanceDiff([{ ...a, readOnly: true }], new Set(['g:s1|p']))).toEqual([])
+  expect(attendanceDiff([a, b], new Set(), new Set(['g:s2']))).toEqual([{ groupId: 'g', sessionId: 's2', added: [], removed: [], empty: true }])  // A person recorded only in the first session is not present in the second: no diff.
+  const rec = [{ ...a, members: [m(true)] }, b]
+  expect(presentIds(rec)).toEqual(new Set(['g:s1|p']))
+  expect(attendanceDiff(rec, presentIds(rec))).toEqual([])
+  expect(attendanceDiff(rec, new Set(['g:s1|p', 'g:s2|p']))).toEqual([{ groupId: 'g', sessionId: 's2', added: ['p'], removed: [] }])
+})

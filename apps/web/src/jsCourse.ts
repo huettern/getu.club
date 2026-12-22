@@ -2,11 +2,12 @@
 import { addDays, formatDay } from './dates'
 
 export type Season = { startMonth: number; startDay: number }
-export type JsCourse = { id: string; name: string; ndsNumber: string | null; from: string; to: string; groupIds: string[]; archived: boolean; people: number; missingNumbers: number }
-export type CoursePerson = { personId: string; name: string; inCourseAs: 'participant' | 'leiter' | 'hilfsleiter'; groups: { id: string; name: string }[]; jsNumber: string | null }
+export type JsCourseTime = { trainingId: string; weekday: number; startTime: string }
+export type JsCourse = { id: string; name: string; ndsNumber: string | null; place?: string; from: string; to: string; times: JsCourseTime[]; archived: boolean; people: number; missingNumbers: number }
+export type CoursePerson = { personId: string; name: string; inCourseAs: 'participant' | 'leiter' | 'hilfsleiter'; courseFunction?: 'leiter' | 'hilfsleiter'; groups: { id: string; name: string }[]; jsNumber: string | null }
 export type ExportWarning = { kind: 'no_number' | 'no_leader' | 'not_recorded'; dates: string[]; groupId: string | null; groupName: string | null; people: { id: string; name: string }[] }
 export type ExportPreview = {
-  from: string; to: string; rows: number; warnings: ExportWarning[]
+  from: string; to: string; rows: number; uncoveredSessions: number; warnings: ExportWarning[]
   counts: { days: number; groups: number; participants: number; leaders: number; trainings: number; competitions: number; trainingDays: number; camps: number }
 }
 
@@ -73,8 +74,32 @@ export const ROLE_IN_COURSE: Record<CoursePerson['inCourseAs'], string> = { part
 /** The error text, or '' when the text can be saved as a J+S number. An empty text clears the number. */
 export const numberError = (v: string) => (v.trim() === '' || /^\d{4,10}$/.test(v.trim()) ? '' : '4 bis 10 Ziffern.')
 
-/** Names of the course's groups in the order of the group list. */
-export const groupNames = (ids: string[], groups: { id: string; name: string }[]) => groups.filter((g) => ids.includes(g.id)).map((g) => g.name).join(', ')
+const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']
+export const timeKey = (t: JsCourseTime) => `${t.trainingId}|${t.weekday}|${t.startTime}`
+export const timeLabel = (t: Pick<JsCourseTime, 'weekday' | 'startTime'>) => `${WEEKDAYS[t.weekday - 1]} ${t.startTime}`
+
+/** Names of the trainings a course covers, in the order of the training list. */
+export const trainingNames = (times: JsCourseTime[], trainings: { id: string; name: string }[]) => trainings.filter((t) => times.some((x) => x.trainingId === t.id)).map((t) => t.name).join(', ')
+
+/** The current training times of a training (one per weekday and start time), plus selected ones that are no longer in the plan (`gone`), sorted by weekday and start time. */
+export const trainingTimeOptions = (training: { id: string; times: { weekday: number; startTime: string }[] }, selected: JsCourseTime[]) => {
+  const all = new Map<string, JsCourseTime & { gone: boolean }>()
+  for (const t of training.times) all.set(timeKey({ trainingId: training.id, ...t }), { trainingId: training.id, weekday: t.weekday, startTime: t.startTime, gone: false })
+  for (const t of selected) if (t.trainingId === training.id && !all.has(timeKey(t))) all.set(timeKey(t), { ...t, gone: true })
+  return [...all.values()].sort((a, b) => a.weekday - b.weekday || a.startTime.localeCompare(b.startTime))
+}
+
+/** Adds or removes one time, or all the given times at once when `on` is given (the «alle» action of a training). */
+export const toggleTimes = (selected: JsCourseTime[], these: JsCourseTime[], on: boolean) => {
+  const keys = new Set(these.map(timeKey))
+  return on ? [...selected, ...these.filter((t) => !selected.some((s) => timeKey(s) === timeKey(t)))] : selected.filter((s) => !keys.has(timeKey(s)))
+}
+
+/** The hint under the download buttons: the NDS file needs the place (ORT). */
+export const PLACE_HINT = 'Für die NDS-Datei fehlt der Ort. Trage ihn oben im Kurs ein.'
+
+/** The warning of the preview about planned sessions that no course covers, or ''. */
+export const uncoveredText = (n: number) => (n === 0 ? '' : n === 1 ? '1 geplantes Training liegt in keinem Kurs und fehlt im Export.' : `${n} geplante Trainings liegen in keinem Kurs und fehlen im Export.`)
 
 /** The default export period: from the course start to its end, or until today while the course is still running. */
 export const exportBounds = (c: Pick<JsCourse, 'from' | 'to'>, today: string) => ({ from: c.from, to: c.to < today ? c.to : today })

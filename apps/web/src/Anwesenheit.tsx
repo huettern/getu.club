@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useBlocker, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, AttendanceDay, AttendanceKind, Me } from './api'
-import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveBar, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
+import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, entryKey, presentKey, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveBar, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
 import { errText } from './act'
 import { untilWarning } from './availability'
 import { addDays, formatDate, formatDay, today } from './dates'
@@ -69,7 +69,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
 
   const coaches = (people.data ?? []).filter((p) => p.roles.some((r) => COACH_ROLES.includes(r)))
   const names = new Map([...coaches.map((p) => [p.id, p.name] as const), ...loaded.groups.flatMap((g) => g.leaders.map((l) => [l.id, l.name] as const))])
-  const leadersOf = (g: AttendanceDay['groups'][number]) => leaders[g.group.id] ?? g.leaders.map((l) => l.id)
+  const leadersOf = (g: AttendanceDay['groups'][number]) => leaders[entryKey(g)] ?? g.leaders.map((l) => l.id)
   const diff = attendanceDiff(loaded.groups, present, empties, leaders, skips)
   const driving = fahrtRows(loaded.groups, leaders, names).map((r) => r.id).filter((id) => drivers.has(id)) // A person who no longer leads a group cannot be a driver.
   const dayChanged = kind !== loaded.kind || duration !== loaded.durationMin
@@ -101,8 +101,9 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
     setEmpties(new Set([...empties].filter((x) => x !== id)))
   }
 
-  const toggle = (id: string) => {
+  const toggle = (g: AttendanceDay['groups'][number], id: string) => {
     edit()
+    id = presentKey(g, id)
     const n = new Set(present)
     n.has(id) ? n.delete(id) : n.add(id)
     setPresent(n)
@@ -110,10 +111,10 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   const setAll = (g: AttendanceDay['groups'][number], on: boolean) => {
     edit()
     const n = new Set(present)
-    g.members.filter((m) => !m.moved).forEach((m) => (on ? n.add(m.id) : n.delete(m.id)))
+    g.members.filter((m) => !m.moved).forEach((m) => (on ? n.add(presentKey(g, m.id)) : n.delete(presentKey(g, m.id))))
     setPresent(n)
   }
-  const setLead = (g: AttendanceDay['groups'][number], ids: string[]) => (edit(), setLeaders({ ...leaders, [g.group.id]: ids }))
+  const setLead = (g: AttendanceDay['groups'][number], ids: string[]) => (edit(), setLeaders({ ...leaders, [entryKey(g)]: ids }))
   const pickKind = (k: AttendanceKind) => {
     edit()
     setKind(k)
@@ -173,22 +174,24 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
         <h2>{title}</h2>
         {list.map((g) => {
           const ms = g.members.filter((m) => !m.moved)
-          const there = ms.filter((m) => present.has(m.id)).length
+          const there = ms.filter((m) => present.has(presentKey(g, m.id))).length
           const all = there === ms.length
-          const d = diff.find((x) => x.groupId === g.group.id)
+          const key = entryKey(g)
+          const ro = !!g.readOnly
+          const d = diff.find((x) => x.groupId === g.group.id && x.sessionId === (g.sessionId ?? undefined))
           const changed = !!d
           const ids = leadersOf(g)
           const plan = new Set(g.leadersPrefilled ? g.leaders.map((l) => l.id) : [])
           const status = leaderStatus(g)
           const gs = groupStatus(!!g.recordedBy, g.empty, there, ms.length, changed, needsRecording(g, changed), !!g.skipped)
           return (
-            <div className={'card' + (g.mine ? ' own' : '') + (needsRecording(g, changed) ? ' need' : '')} key={g.group.id} id={`g-${g.group.id}`}>
+            <div className={'card' + (g.mine ? ' own' : '') + (needsRecording(g, changed) ? ' need' : '')} key={key} id={loaded.groups.find((x) => x.group.id === g.group.id) === g ? `g-${g.group.id}` : undefined}>
               <div className="grp-head">
                 <div>
                   <h3><Gdot color={g.group.color} />{groupLabel(g.group)}</h3>
-                  <p className="muted">{g.startTime ? `${slot(g)} · ` : ''}{ms.length} Turner:innen</p>
+                  <p className="muted">{g.startTime ? `${slot(g)} · ` : g.sessionId === null && loaded.groups.some((x) => x !== g && x.group.id === g.group.id) ? 'Ohne Trainingszeit · ' : ''}{ms.length} Turner:innen</p>
                 </div>
-                <button type="button" className="btn" onClick={() => setAll(g, !all)} aria-label={`${all ? 'Keine' : 'Alle'}, ${g.group.name}`}>{all ? 'Keine' : 'Alle'}</button>
+                <button type="button" className="btn" disabled={ro} onClick={() => setAll(g, !all)} aria-label={`${all ? 'Keine' : 'Alle'}, ${g.group.name}`}>{all ? 'Keine' : 'Alle'}</button>
               </div>
               {gs.text && (
                 <p className={`gstat ${gs.tone}`} role="status">
@@ -197,14 +200,15 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
               )}
               <div className="names">
                 {g.members.map((m) => (
-                  <button key={m.id} type="button" className={'tog' + (m.moved ? ' moved' : '')} aria-label={m.name + (m.moved ? ', nicht mehr in der Gruppe' : '')} aria-pressed={present.has(m.id)} disabled={m.moved} onClick={() => toggle(m.id)}>
+                  <button key={m.id} type="button" className={'tog' + (m.moved ? ' moved' : '')} aria-label={m.name + (m.moved ? ', nicht mehr in der Gruppe' : '')} aria-pressed={present.has(presentKey(g, m.id))} disabled={m.moved || ro} onClick={() => toggle(g, m.id)}>
                     <span className="tn">{m.name}</span>{m.moved && <small> · nicht mehr in der Gruppe</small>}
                   </button>
                 ))}
               </div>
+              {ro && <p className="muted">Nur lesbar, hier lässt sich nichts ändern.</p>}
               <div className="nt">
-                {gs.action && <button type="button" className="link" aria-pressed={empties.has(g.group.id)} onClick={() => markEmpty(g.group.id)}>{gs.tone === 'need' && <Warn />}{empties.has(g.group.id) ? '✓ ' : ''}Kein Training / niemand da</button>}
-                {there === 0 && !(g.skipped && !changed) && <button type="button" className="link" aria-pressed={skips.has(g.group.id)} onClick={() => markSkipped(g.group.id)}>{skips.has(g.group.id) ? '✓ ' : ''}Nicht erfasst</button>}
+                {gs.action && !ro && <button type="button" className="link" aria-pressed={empties.has(key)} onClick={() => markEmpty(key)}>{gs.tone === 'need' && <Warn />}{empties.has(key) ? '✓ ' : ''}Kein Training / niemand da</button>}
+                {there === 0 && !ro && !(g.skipped && !changed) && <button type="button" className="link" aria-pressed={skips.has(key)} onClick={() => markSkipped(key)}>{skips.has(key) ? '✓ ' : ''}Nicht erfasst</button>}
               </div>
               <div className="lead" role="group" aria-label={`Leitung, ${g.group.name}`}>
                 <div className="lead-h">
@@ -215,15 +219,15 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
                   {ids.map((id) => {
                     const early = untilWarning(g.leaders.find((l) => l.id === id)?.until, g.endTime ?? '24:00')
                     return (
-                    <button key={id} type="button" className={'tg' + (plan.has(id) ? ' plan' : '')} aria-label={`${names.get(id) ?? ''}${plan.has(id) ? ', aus Plan,' : ''} entfernen`} onClick={() => setLead(g, ids.filter((x) => x !== id))}>
+                    <button key={id} type="button" className={'tg' + (plan.has(id) ? ' plan' : '')} aria-label={`${names.get(id) ?? ''}${plan.has(id) ? ', aus Plan,' : ''} entfernen`} disabled={ro} onClick={() => setLead(g, ids.filter((x) => x !== id))}>
                       <span className="tn">{names.get(id)}</span>{plan.has(id) && <small>aus Plan</small>}{early && <small>{early}</small>}<span aria-hidden="true" className="x">×</span>
                     </button>
                     )
                   })}
                   {Array.from({ length: g.openSlots }, (_, i) => <span key={i} className="tg open"><Warn />Offen</span>)}
-                  {g.leadersPrefilled && ids.length > 0 && !(g.group.id in leaders) && <button type="button" className="btn primary" onClick={() => setLead(g, ids)}>Leitung bestätigen</button>}
-                  <Select label={`Leitung hinzufügen, ${g.group.name}`} hideLabel value="" placeholder="+ Leitung" recent="leitung" search
-                    options={coaches.filter((p) => !ids.includes(p.id)).map((p) => ({ value: p.id, label: p.name }))} onChange={(v) => v && setLead(g, [...ids, v])} />
+                  {!ro && g.leadersPrefilled && ids.length > 0 && !(key in leaders) && <button type="button" className="btn primary" onClick={() => setLead(g, ids)}>Leitung bestätigen</button>}
+                  {!ro && <Select label={`Leitung hinzufügen, ${g.group.name}`} hideLabel value="" placeholder="+ Leitung" recent="leitung" search
+                    options={coaches.filter((p) => !ids.includes(p.id)).map((p) => ({ value: p.id, label: p.name }))} onChange={(v) => v && setLead(g, [...ids, v])} />}
                 </div>
               </div>
             </div>
@@ -392,7 +396,7 @@ function OpenList({ onPick }: { onPick: (date: string, groupId: string) => void 
       {days.map((d) => (
         <div className="card" key={d.date}>
           <h2>{formatDay(d.date)}</h2>
-          {d.items.map((e) => <button key={e.group.id} type="button" className="link" onClick={() => onPick(d.date, e.group.id)}>{e.group.name} · {e.training.name}</button>)}
+          {d.items.map((e) => <button key={e.sessionId} type="button" className="link" onClick={() => onPick(d.date, e.group.id)}>{e.group.name} · {e.training.name} · {e.startTime}</button>)}
         </div>
       ))}
     </section>

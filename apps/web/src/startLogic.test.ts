@@ -24,7 +24,7 @@ test('nextLabel by phase', () => {
 })
 
 test('groupGaps: mine first within a date, onlyMine filters, a missing flag counts as not mine', () => {
-  const t = (date: string, id: string, mine?: boolean) => ({ date, group: { id, name: id }, training: { id: 't', name: 't' }, ...(mine !== undefined && { mine }) })
+  const t = (date: string, id: string, mine?: boolean) => ({ date, group: { id, name: id }, training: { id: 't', name: 't' }, sessionId: `${date}${id}`, startTime: '17:30', ...(mine !== undefined && { mine }) })
   const gaps = [t('2026-11-17', '2', false), t('2026-11-17', '1', true), t('2026-11-16', '2'), t('2026-11-16', '3', false)]
   expect(groupGaps(gaps, false).map(([d, l]) => [d, l.map((x) => x.group.id)])).toEqual([['2026-11-17', ['1', '2']], ['2026-11-16', ['2', '3']]])
   expect(groupGaps(gaps, true).map(([d, l]) => [d, l.length])).toEqual([['2026-11-17', 1]])

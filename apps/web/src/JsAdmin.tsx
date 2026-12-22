@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, Me } from './api'
+import { api, ApiError, Me, Training } from './api'
 import { errText } from './act'
 import { today } from './dates'
-import { courseStatus, CoursePerson, countsLine, ExportPreview, exportBounds, exportRangeError, exportUrl, groupNames, JsCourse, kindTiles, newCourseDefaults, numberError, peopleHead, ROLE_IN_COURSE, Season, shownPeople, warningLink, warningText, formatLong } from './jsCourse'
+import { courseStatus, CoursePerson, countsLine, ExportPreview, exportBounds, exportRangeError, exportUrl, JsCourse, PLACE_HINT, timeLabel, toggleTimes, trainingNames, trainingTimeOptions, uncoveredText, JsCourseTime, timeKey, kindTiles, newCourseDefaults, numberError, peopleHead, ROLE_IN_COURSE, Season, shownPeople, warningLink, warningText, formatLong } from './jsCourse'
 import { NdsImport } from './NdsImport'
 import { SeasonCard } from './SeasonCard'
 import { Segmented } from './Segmented'
@@ -26,10 +26,10 @@ function JsPage() {
   const [importing, setImporting] = useState(false)
   const active = useQuery({ queryKey: ['js-courses', false], queryFn: () => api.jsCourses(false) })
   const old = useQuery({ queryKey: ['js-courses', true], queryFn: () => api.jsCourses(true) })
-  const groups = useQuery({ queryKey: ['groups'], queryFn: api.groups })
+  const trainings = useQuery({ queryKey: ['trainings'], queryFn: api.trainings })
   const season = useQuery({ queryKey: ['season'], queryFn: api.season })
   const shown = (archived ? old.data : active.data) ?? []
-  const names = (groups.data ?? []).map((g) => ({ id: g.id, name: g.name }))
+  const all = trainings.data ?? []
   const course = [...(active.data ?? []), ...(old.data ?? [])].find((c) => c.id === open)
   return (
     <>
@@ -37,19 +37,19 @@ function JsPage() {
       <SeasonCard elsewhere="Entschädigung" />
 
       <div className="seg"><h2>J+S-Kurse</h2><button type="button" className="btn" onClick={() => setImporting(true)}>J+S-Nummern aus NDS einlesen</button><button type="button" className="btn primary" disabled={open === 'new'} onClick={() => setOpen('new')}>+ Kurs</button></div>
-      <p className="muted">Ein Kurs bündelt Gruppen für einen Zeitraum, so wie er in der NDS angelegt ist. Die Kursnummer kommt aus der NDS.</p>
+      <p className="muted">Ein Kurs bündelt Trainingszeiten für einen Zeitraum, so wie er in der NDS angelegt ist. Die Kursnummer kommt aus der NDS.</p>
       <Segmented label="Kurse" hideLabel value={archived ? 'old' : 'active'} onChange={(v) => setArchived(v === 'old')} options={[{ value: 'active', label: `Aktiv (${active.data?.length ?? 0})` }, { value: 'old', label: `Archiviert (${old.data?.length ?? 0})` }]} />
       {(active.isError || old.isError) && <p role="alert" className="error">{errText(active.error ?? old.error)}</p>}
       <div className="scroll">
         <table className="plan edit-table mid">
-          <thead><tr>{['Kurs', 'NDS-Kursnummer', 'Zeitraum', 'Gruppen', 'Personen', 'J+S-Nummern', 'Aktion'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
+          <thead><tr>{['Kurs', 'NDS-Kursnummer', 'Zeitraum', 'Trainings', 'Personen', 'J+S-Nummern', 'Aktion'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>
             {shown.map((c) => (
               <tr key={c.id}>
                 <th scope="row">{c.name}</th>
                 <td>{c.ndsNumber ?? '–'}</td>
                 <td>{formatLong(c.from)} – {formatLong(c.to)}</td>
-                <td>{groupNames(c.groupIds, names) || '–'}</td>
+                <td>{trainingNames(c.times, all) || '–'}</td>
                 <td>{c.people}</td>
                 <td className={c.missingNumbers ? 'js-warn' : 'js-ok'}>{courseStatus(c)}</td>
                 <td><button type="button" className="link" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? 'Schliessen' : c.archived ? 'Ansehen' : 'Bearbeiten'}</button></td>
@@ -60,10 +60,10 @@ function JsPage() {
         </table>
       </div>
 
-      {open === 'new' && season.data && <CourseForm key="new" course={null} groups={names} season={season.data} close={() => setOpen(null)} />}
+      {open === 'new' && season.data && <CourseForm key="new" course={null} trainings={all} season={season.data} close={() => setOpen(null)} />}
       {course && open === course.id && (
         <div key={course.id}>
-          <CourseForm course={course} groups={names} season={season.data} close={() => setOpen(null)} />
+          <CourseForm course={course} trainings={all} season={season.data} close={() => setOpen(null)} />
           <CoursePeople course={course} />
           <CourseExport course={course} />
           <Archive course={course} close={() => setOpen(null)} />
@@ -74,20 +74,20 @@ function JsPage() {
   )
 }
 
-function CourseForm({ course, groups, season, close }: { course: JsCourse | null; groups: { id: string; name: string }[]; season?: Season; close: () => void }) {
+function CourseForm({ course, trainings, season, close }: { course: JsCourse | null; trainings: Training[]; season?: Season; close: () => void }) {
   const qc = useQueryClient()
   const dflt = season ? newCourseDefaults(season, today()) : { from: today(), to: today() }
   const [name, setName] = useState(course?.name ?? '')
   const [nds, setNds] = useState(course?.ndsNumber ?? '')
   const [from, setFrom] = useState(course?.from ?? dflt.from)
   const [to, setTo] = useState(course?.to ?? dflt.to)
-  const [ids, setIds] = useState(course?.groupIds ?? [])
+  const [place, setPlace] = useState(course?.place ?? '')
+  const [times, setTimes] = useState<JsCourseTime[]>(course?.times ?? [])
   const [err, setErr] = useState('')
   const [ok, setOk] = useState(false)
-  const rest = groups.filter((g) => !ids.includes(g.id))
   const save = async (e: React.FormEvent) => {
     e.preventDefault()
-    const body = { name: name.trim(), ndsNumber: nds.trim() || null, from, to, groupIds: ids }
+    const body = { name: name.trim(), ndsNumber: nds.trim() || null, place: place.trim() || null, from, to, times }
     try {
       if (course) await api.patchJsCourse(course.id, body)
       else await api.createJsCourse(body)
@@ -106,25 +106,32 @@ function CourseForm({ course, groups, season, close }: { course: JsCourse | null
       <div className="row fields">
         <label>Name<input value={name} onChange={(e) => (setName(e.target.value), setOk(false))} required maxLength={100} /></label>
         <label>NDS-Kursnummer<input value={nds} onChange={(e) => (setNds(e.target.value), setOk(false))} maxLength={50} /></label>
+        <label>Ort<input value={place} onChange={(e) => (setPlace(e.target.value), setOk(false))} maxLength={100} /></label>
         <label>Von<input type="date" value={from} onChange={(e) => (setFrom(e.target.value), setOk(false))} required /></label>
         <label>Bis<input type="date" value={to} onChange={(e) => (setTo(e.target.value), setOk(false))} required /></label>
       </div>
       <div className="stack">
-        <span className="sel-l">Gruppen</span>
-        <ul className="ue-pills">
-          {ids.map((id) => {
-            const n = groups.find((g) => g.id === id)?.name ?? '?'
-            return <li key={id} className="ue-pill">{n} <button type="button" aria-label={`${n} entfernen`} onClick={() => (setIds(ids.filter((x) => x !== id)), setOk(false))}>×</button></li>
-          })}
-          {!ids.length && <li className="muted">Keine Gruppe gewählt</li>}
-        </ul>
-        <Select label="Gruppe hinzufügen" value="" options={rest.map((g) => ({ value: g.id, label: g.name }))} placeholder="Gruppe wählen …" onChange={(v) => v && (setIds([...ids, v]), setOk(false))} />
-        <small className="muted">Eine Gruppe gehört im selben Zeitraum zu höchstens einem Kurs. Wer in diesen Gruppen turnt oder sie leitet, gehört zum Kurs.</small>
+        <span className="sel-l">Trainingszeiten</span>
+        {trainings.filter((t) => !t.archived || times.some((x) => x.trainingId === t.id)).map((t) => {
+          const opts = trainingTimeOptions(t, times)
+          const allOn = opts.length > 0 && opts.every((o) => times.some((x) => timeKey(x) === timeKey(o)))
+          return (
+            <div key={t.id} role="group" aria-label={t.name} className="row">
+              <b>{t.name}</b>
+              {opts.length > 0 && <button type="button" className="link" onClick={() => (setTimes(toggleTimes(times, opts.map(({ gone, ...o }) => o), !allOn)), setOk(false))}>{allOn ? 'Keine' : 'Alle Zeiten'}</button>}
+              {opts.map((o) => (
+                <label key={timeKey(o)} className="check"><input type="checkbox" checked={times.some((x) => timeKey(x) === timeKey(o))} onChange={(e) => (setTimes(toggleTimes(times, [{ trainingId: o.trainingId, weekday: o.weekday, startTime: o.startTime }], e.target.checked)), setOk(false))} />{timeLabel(o)}{o.gone && ' (nicht mehr im Plan)'}</label>
+              ))}
+              {!opts.length && <span className="muted">Keine Zeiten</span>}
+            </div>
+          )
+        })}
+        <small className="muted">Eine Trainingszeit gehört im selben Zeitraum zu höchstens einem Kurs. Wer dort turnt oder leitet, gehört zum Kurs.</small>
       </div>
       {err && <p role="alert" className="error">{err}</p>}
       {ok && <p role="status">Gespeichert.</p>}
       <div className="seg">
-        <button className="btn primary" disabled={!name.trim() || !from || !to || from > to}>Speichern</button>
+        <button className="btn primary" disabled={!name.trim() || !from || !to || from > to || !times.length}>Speichern</button>
         {!course && <button type="button" className="btn" onClick={close}>Abbrechen</button>}
       </div>
     </form>
@@ -148,7 +155,7 @@ function CoursePeople({ course }: { course: JsCourse }) {
         <table className="plan edit-table mid">
           <thead><tr>{['Name', 'Im Kurs als', 'Gruppe', 'J+S-Nummer', 'Status'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>
-            {shownPeople(all, onlyGaps, keep).map((p) => <PersonRow key={p.personId} p={p} saved={(id) => setKeep(new Set([...keep, id]))} />)}
+            {shownPeople(all, onlyGaps, keep).map((p) => <PersonRow key={p.personId} courseId={course.id} p={p} saved={(id) => setKeep(new Set([...keep, id]))} />)}
             {!shownPeople(all, onlyGaps, keep).length && <tr><td colSpan={5} className="muted">{all.length ? 'Alle haben eine J+S-Nummer.' : 'Noch niemand: Wähle Gruppen für den Kurs.'}</td></tr>}
           </tbody>
         </table>
@@ -158,7 +165,7 @@ function CoursePeople({ course }: { course: JsCourse }) {
   )
 }
 
-function PersonRow({ p, saved }: { p: CoursePerson; saved: (id: string) => void }) {
+function PersonRow({ courseId, p, saved }: { courseId: string; p: CoursePerson; saved: (id: string) => void }) {
   const qc = useQueryClient()
   const [v, setV] = useState(p.jsNumber ?? '')
   const [state, setState] = useState<'' | 'saved' | 'error'>('')
@@ -185,7 +192,7 @@ function PersonRow({ p, saved }: { p: CoursePerson; saved: (id: string) => void 
   return (
     <tr>
       <th scope="row">{p.name}</th>
-      <td>{ROLE_IN_COURSE[p.inCourseAs]}</td>
+      <td>{p.inCourseAs === 'participant' ? ROLE_IN_COURSE.participant : <FunctionPick courseId={courseId} p={p} />}</td>
       <td>{p.groups.map((g) => g.name).join(', ')}</td>
       <td>
         <input value={v} placeholder="J+S-Nummer" aria-label={`J+S-Nummer von ${p.name}`} inputMode="numeric" aria-invalid={state === 'error' ? true : undefined} onChange={(e) => setV(e.target.value)} onBlur={commit} />
@@ -193,6 +200,28 @@ function PersonRow({ p, saved }: { p: CoursePerson; saved: (id: string) => void 
       </td>
       <td>{state === 'error' ? <span className="js-bad">Nicht gespeichert</span> : state === 'saved' ? <span className="js-ok">Gespeichert</span> : !p.jsNumber ? <span className="js-warn">Fehlt</span> : '–'}</td>
     </tr>
+  )
+}
+
+/** The leader function of a person in this course; «Zurücksetzen» falls back to the person's own function. */
+function FunctionPick({ courseId, p }: { courseId: string; p: CoursePerson }) {
+  const qc = useQueryClient()
+  const [err, setErr] = useState('')
+  const set = async (fn: 'leiter' | 'hilfsleiter' | null) => {
+    try {
+      await api.setJsCourseFunction(courseId, p.personId, fn)
+      setErr('')
+      qc.invalidateQueries({ queryKey: ['js-people', courseId] })
+    } catch (e) {
+      setErr(errText(e))
+    }
+  }
+  return (
+    <>
+      <Select label={`Funktion von ${p.name}`} hideLabel value={p.courseFunction ?? p.inCourseAs} options={[{ value: 'leiter', label: ROLE_IN_COURSE.leiter }, { value: 'hilfsleiter', label: ROLE_IN_COURSE.hilfsleiter }]} onChange={(v) => v !== p.inCourseAs && set(v as 'leiter' | 'hilfsleiter')} />
+      {p.courseFunction && <button type="button" className="link" onClick={() => set(null)}>Zurücksetzen</button>}
+      {err && <small role="alert" className="error block">{err}</small>}
+    </>
   )
 }
 
@@ -216,6 +245,20 @@ function CourseExport({ course }: { course: JsCourse }) {
     }
   }
   const warn = pv?.warnings ?? []
+  const download = async (format: 'nds' | 'sheet') => {
+    try {
+      const res = await fetch(exportUrl(course.id, format, from, to), { credentials: 'same-origin' })
+      if (res.status === 409) throw new Error(`Für «${course.name}» fehlt der Ort. Trage ihn oben im Kurs ein.`)
+      if (!res.ok) throw new Error(errText(new ApiError(res.status, (await res.json().catch(() => null))?.code ?? 'unknown')))
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: `${course.name}-${format}.csv` })
+      a.click()
+      URL.revokeObjectURL(a.href)
+      setErr('')
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : errText(e))
+    }
+  }
+  const noPlace = !course.place
   return (
     <section className="card stack" ref={top} aria-labelledby="js-export">
       <h2 id="js-export">NDS-Export</h2>
@@ -232,6 +275,7 @@ function CourseExport({ course }: { course: JsCourse }) {
           <h3>Vorschau · {formatLong(pv.from)} – {formatLong(pv.to)}</h3>
           <p>{countsLine(pv.counts)}</p>
           <div className="tiles">{kindTiles(pv.counts).map((k) => <div key={k.label} className="card"><span className="big">{k.n}</span><span>{k.label}</span>{k.note && <span className="muted small">{k.note}</span>}</div>)}</div>
+          {pv.uncoveredSessions > 0 && <p><b className="js-warn">Warnung</b> · {uncoveredText(pv.uncoveredSessions)}</p>}
           {warn.length > 0 && <h3>{warn.length === 1 ? '1 Warnung' : `${warn.length} Warnungen`}</h3>}
           <ul className="stack">
             {warn.map((w, i) => {
@@ -245,9 +289,10 @@ function CourseExport({ course }: { course: JsCourse }) {
             })}
           </ul>
           <div className="seg">
-            <a className="btn primary" href={exportUrl(course.id, 'nds', from, to)} download>NDS-Datei herunterladen</a>
-            <a className="btn" href={exportUrl(course.id, 'sheet', from, to)} download>Als Tabelle herunterladen</a>
+            <button type="button" className="btn primary" disabled={noPlace} onClick={() => download('nds')}>NDS-Datei herunterladen</button>
+            <button type="button" className="btn" onClick={() => download('sheet')}>Als Tabelle herunterladen</button>
           </div>
+          {noPlace && <small role="status" className="muted">{PLACE_HINT}</small>}
           <small className="muted">Herunterladen geht auch mit Warnungen. Personen ohne J+S-Nummer fehlen dann in der Datei; nach dem Ergänzen einfach neu exportieren.</small>
         </div>
       )}

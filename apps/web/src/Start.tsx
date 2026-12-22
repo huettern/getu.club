@@ -78,8 +78,8 @@ export function Start() {
                   <h3 className="sdh">{formatDay(d)}</h3>
                   <div className="slist">
                     {list.map((t) => (
-                      <Link key={t.group.id} to={`/anwesenheit?date=${t.date}&group=${t.group.id}`}>
-                        <span><b>{t.group.name}{t.mine && <span className="tag">Deine</span>}</b><small className="open">{t.training.name} · nicht erfasst</small></span><Chev />
+                      <Link key={t.sessionId} to={`/anwesenheit?date=${t.date}&group=${t.group.id}`}>
+                        <span><b>{t.group.name}{t.mine && <span className="tag">Deine</span>}</b><small className="open">{t.training.name} · {t.startTime} · nicht erfasst</small></span><Chev />
                       </Link>
                     ))}
                   </div>

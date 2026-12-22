@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { errText } from './act'
 import { ApiError } from './api'
-import { countsLine, courseStatus, CoursePerson, dateList, exportBounds, exportRangeError, kindTiles, newCourseDefaults, numberError, peopleHead, seasonRange, seasonText, shownPeople, warningLink, warningText } from './jsCourse'
+import { toggleTimes, trainingNames, trainingTimeOptions, timeLabel, uncoveredText, countsLine, courseStatus, CoursePerson, dateList, exportBounds, exportRangeError, kindTiles, newCourseDefaults, numberError, peopleHead, seasonRange, seasonText, shownPeople, warningLink, warningText } from './jsCourse'
 
 const AUG = { startMonth: 8, startDay: 1 }
 const person = (id: string, jsNumber: string | null): CoursePerson => ({ personId: id, name: id, inCourseAs: 'participant', groups: [], jsNumber })
@@ -71,5 +71,24 @@ describe('J+S course logic', () => {
     expect(shownPeople(all, true, new Set()).map((p) => p.personId)).toEqual(['a'])
     expect(shownPeople(all, true, new Set(['c'])).map((p) => p.personId)).toEqual(['a', 'c'])
     expect(shownPeople(all, false, new Set())).toHaveLength(3)
+  })
+})
+
+describe('J+S course times', () => {
+  const t = { id: 'T', name: 'Tu', times: [{ weekday: 3, startTime: '18:00' }, { weekday: 1, startTime: '17:30' }, { weekday: 1, startTime: '17:30' }] }
+  const one = { trainingId: 'T', weekday: 1, startTime: '17:30' }
+  it('lists the current times once, plus selected ones that left the plan', () => {
+    expect(trainingTimeOptions(t, [{ trainingId: 'T', weekday: 2, startTime: '09:00' }, { trainingId: 'X', weekday: 1, startTime: '10:00' }]).map((o) => [timeLabel(o), o.gone]))
+      .toEqual([['Mo 17:30', false], ['Di 09:00', true], ['Mi 18:00', false]])
+  })
+  it('adds and removes times without duplicates', () => {
+    const all = trainingTimeOptions(t, []).map(({ gone, ...o }) => o)
+    expect(toggleTimes([one], all, true)).toHaveLength(2)
+    expect(toggleTimes(all, all, false)).toEqual([])
+    expect(toggleTimes([], [one], true)).toEqual([one])
+  })
+  it('names the trainings and words the uncovered sessions', () => {
+    expect(trainingNames([one], [{ id: 'T', name: 'Tu' }, { id: 'U', name: 'Ti' }])).toBe('Tu')
+    expect([uncoveredText(0), uncoveredText(1), uncoveredText(3)]).toEqual(['', '1 geplantes Training liegt in keinem Kurs und fehlt im Export.', '3 geplante Trainings liegen in keinem Kurs und fehlen im Export.'])
   })
 })
