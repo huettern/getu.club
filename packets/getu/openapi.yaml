@@ -199,6 +199,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ElementHint' }
         '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '409': { $ref: '../../api/v2/core.yaml#/components/responses/Conflict' }
         '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
         '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
         '404': { $ref: '../../api/v2/core.yaml#/components/responses/NotFound' }
@@ -223,6 +224,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ElementHint' }
         '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '409': { $ref: '../../api/v2/core.yaml#/components/responses/Conflict' }
         '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
         '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
         '404': { $ref: '../../api/v2/core.yaml#/components/responses/NotFound' }
@@ -321,6 +323,7 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ElementList' }
         '400': { $ref: '../../api/v2/core.yaml#/components/responses/Validation' }
+        '409': { $ref: '../../api/v2/core.yaml#/components/responses/Conflict' }
         '401': { $ref: '../../api/v2/core.yaml#/components/responses/Unauthenticated' }
         '403': { $ref: '../../api/v2/core.yaml#/components/responses/Forbidden' }
         "426": { $ref: '../../api/v2/core.yaml#/components/responses/ClientOutdated' }
@@ -572,7 +575,9 @@ components:
       additionalProperties: false
       required: [body]
       properties:
+        id: { type: string, format: uuid, description: 'Create only (400 `validation` on a change): client-chosen id of the new row; required with any `Ct` (core «Sealed fields»).', x-data-class: structure }
         body: { type: string, minLength: 1, maxLength: 4000 }
+        bodyCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/Sealed', x-data-class: club_words }
     ElementHint:
       type: object
       required: [id, elementId, body, author, createdAt, updatedAt, mine]
@@ -580,6 +585,7 @@ components:
         id: { type: string, format: uuid }
         elementId: { type: integer }
         body: { type: string }
+        bodyCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/NullableSealed', x-data-class: club_words }
         author: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' }
         createdAt: { type: string, format: date-time }
         updatedAt: { type: string, format: date-time }
@@ -612,8 +618,10 @@ components:
       additionalProperties: false
       required: [kind, name, items, people, groups]
       properties:
+        id: { type: string, format: uuid, description: 'Create only (400 `validation` on a change): client-chosen id of the new row; required with any `Ct` (core «Sealed fields»).', x-data-class: structure }
         kind: { type: string, x-extensible-enum: [routine, list] }
         name: { type: string, minLength: 1, maxLength: 120 }
+        nameCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/Sealed', x-data-class: club_words }
         apparatus: { $ref: '#/components/schemas/NullableApparatus', description: Required (not null) for a routine. }
         category: { $ref: '#/components/schemas/NullableCategory', description: Routine only; 400 with kind `list`. }
         items:
@@ -625,10 +633,13 @@ components:
             additionalProperties: false
             required: [elementId]
             properties:
+              id: { type: string, format: uuid, description: 'The item''s id as read, or a client-chosen id for a new item; required with `noteCt`. Without it the server picks one. An id of another list''s item is 409 `id_taken`.', x-data-class: structure }
               elementId: { type: integer, minimum: 1 }
               note: { $ref: '#/components/schemas/NullableItemNote' }
+              noteCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/Sealed', description: 'With a `note` that is not null.', x-data-class: club_words }
         people: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: Participants. }
         groups: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+        assigneesCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/Sealed', description: '`people` and `groups` as the canonical JSON `{"groups":[…],"people":[…]}` of sorted ids (crypto spec §5).', x-data-class: personal }
     ElementList:
       type: object
       required: [id, kind, name, items, people, groups, updatedAt, updatedBy]
@@ -636,6 +647,7 @@ components:
         id: { type: string, format: uuid }
         kind: { type: string, x-extensible-enum: [routine, list] }
         name: { type: string }
+        nameCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/NullableSealed', x-data-class: club_words }
         apparatus: { $ref: '#/components/schemas/NullableApparatus' }
         category: { $ref: '#/components/schemas/NullableCategory' }
         items:
@@ -646,8 +658,11 @@ components:
             properties:
               element: { $ref: '#/components/schemas/Element' }
               note: { type: [string, 'null'] }
+              id: { type: string, format: uuid, description: 'Optional, always sent by the server. The item''s id, which the `ad` of `noteCt` names.', x-data-class: structure }
+              noteCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/NullableSealed', description: 'Optional, always sent by the server.', x-data-class: club_words }
         people: { type: array, items: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' } }
         groups: { type: array, items: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' }, description: 'Group `id` and `name`.' }
+        assigneesCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/NullableSealed', description: '`people` and `groups` sealed, as in `ElementListInput`.', x-data-class: personal }
         updatedAt: { type: string, format: date-time }
         updatedBy: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' }
     ElementListSummary:
@@ -662,6 +677,8 @@ components:
         itemCount: { type: integer }
         people: { type: array, items: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' } }
         groups: { type: array, items: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' } }
+        nameCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/NullableSealed', x-data-class: club_words }
+        assigneesCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/NullableSealed', x-data-class: personal }
         updatedAt: { type: string, format: date-time }
         updatedBy: { $ref: '../../api/v2/core.yaml#/components/schemas/PersonRef' }
     GetuGroup:

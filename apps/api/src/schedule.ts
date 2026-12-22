@@ -7,6 +7,7 @@ import { findClashes, type Resources } from "./plan.js";
 import { isV2Api } from "./edge.js";
 import type { PacketId } from "./packets.js";
 import { fromV1, groupToWire, isV2, toV1, v1Disciplines } from "./codes.js";
+import { ctCols } from "./sealed.js";
 
 export const SLOT_SQL = `SELECT s.id, s.group_session_id AS "groupSessionId", s.origin, to_char(s.until_time, 'HH24:MI') AS until,
   CASE WHEN p.id IS NULL THEN NULL ELSE json_build_object('id', p.id, 'name', p.name) END AS person
@@ -95,7 +96,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
   const head = auth(db, "head_coach");
 
   api.get("/groups", coach, async () =>
-    (await db.query(`SELECT g.id, g.training_id AS "trainingId", g.name, g.level, g.coaches_needed AS "coachesNeeded", g.color, COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM participation x JOIN person y ON y.id = x.person_id WHERE x.group_id = g.id AND NOT y.participant_archived AND 'participant' = ANY(y.roles)) AS "gymnastCount"
+    (await db.query(`SELECT g.id, g.training_id AS "trainingId", g.name, g.level${ctCols("g.name_ct", "g.level_ct")}, g.coaches_needed AS "coachesNeeded", g.color, COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM participation x JOIN person y ON y.id = x.person_id WHERE x.group_id = g.id AND NOT y.participant_archived AND 'participant' = ANY(y.roles)) AS "gymnastCount"
       FROM training_group g JOIN training t ON t.id = g.training_id LEFT JOIN packet_getu_group p ON p.club_id = g.club_id AND p.group_id = g.id ORDER BY t.pos, t.name, g.pos, g.name`)).rows.map(groupToWire));
   if (!isV2Api(api)) api.get("/disciplines", coach, async () => v1Disciplines());
 

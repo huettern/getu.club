@@ -69,6 +69,7 @@ export function buildApp(db: Db, cfg: Config) {
       ({ status, code, extra } = err);
       if ("retryAfter" in extra) reply.header("Retry-After", String(extra.retryAfter));
     }
+    else if (err.statusCode === 413 && (req.routeOptions.config as { tooLarge?: boolean }).tooLarge) [status, code] = [413, "validation"]; // Fastify's body limit, where the contract names 413 (the logo route checks its own).
     else if (err.validation || err.statusCode === 400 || err.statusCode === 413 || err.statusCode === 415 || ["22007", "22008", "23514", "23503", "23505"].includes(err.code)) [status, code] = [400, "validation"];
     else if (err.code === "22P02") [status, code] = [404, "not_found"]; // A malformed UUID in a path means the resource does not exist.
     else req.log.error(err);

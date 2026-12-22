@@ -8,6 +8,7 @@ import { courseClash } from "./jsScope.js";
 import { patchRow } from "./schedule.js";
 import { isV2Api } from "./edge.js";
 import { fromV1, groupToWire, isV2, mapKeys, RESOURCES, toV1 } from "./codes.js";
+import { ctCols, ctProp, idTaken, sealedBody } from "./sealed.js";
 
 const date = { type: "string", format: "date" };
 const time = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" };
@@ -23,7 +24,7 @@ const body = (properties: object, required: string[] = []) => ({ body: { type: "
 /** Groups matching `where` (SQL over g), by position, each with its regular coaches. */
 async function loadGroups(q: Q, where: string, params: unknown[]) {
   const groups = (await q.query(
-    `SELECT g.id, g.training_id AS "trainingId", g.name, g.level, g.coaches_needed AS "coachesNeeded", g.color, COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM participation x JOIN person y ON y.id = x.person_id WHERE x.group_id = g.id AND NOT y.participant_archived AND 'participant' = ANY(y.roles)) AS "gymnastCount"
+    `SELECT g.id, g.training_id AS "trainingId", g.name, g.level${ctCols("g.name_ct", "g.level_ct")}, g.coaches_needed AS "coachesNeeded", g.color, COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived, (SELECT count(*)::int FROM participation x JOIN person y ON y.id = x.person_id WHERE x.group_id = g.id AND NOT y.participant_archived AND 'participant' = ANY(y.roles)) AS "gymnastCount"
      FROM training_group g LEFT JOIN packet_getu_group p ON p.club_id = g.club_id AND p.group_id = g.id WHERE ${where} ORDER BY g.pos, g.name`,
     params,
   )).rows;
@@ -45,7 +46,7 @@ const TIME_SQL = `SELECT t.id, t.training_id AS "trainingId", t.weekday, to_char
   json_build_object('id', h.id, 'name', h.name) AS hall FROM training_time t JOIN facility h ON h.id = t.facility_id`;
 
 async function loadTrainings(q: Q, where: string, params: unknown[]) {
-  const trainings = (await q.query(`SELECT id, name, ${isV2() ? "" : "color, "}pos, archived FROM training WHERE ${where} ORDER BY pos, name`, params)).rows;
+  const trainings = (await q.query(`SELECT id, name${ctCols("name_ct")}, ${isV2() ? "" : "color, "}pos, archived FROM training WHERE ${where} ORDER BY pos, name`, params)).rows;
   const ids = trainings.map((t) => t.id);
   const times = (await q.query(`${TIME_SQL} WHERE t.training_id = ANY($1) ORDER BY t.weekday, t.start_time`, [ids])).rows;
   const groups = await loadGroups(q, "g.training_id = ANY($1)", [ids]);
@@ -65,16 +66,16 @@ const timeById = async (q: Q, id: string) => {
 };
 
 const full = (r: object) => ({ Ba: 0, Re: 0, Bo: 0, SSB: 0, SR: 0, Sp: 0, ...r }); // A missing discipline counts as 0.
-const HALL_SQL = "SELECT id, name, resources, archived FROM facility";
+const hallSql = () => `SELECT id, name${ctCols("name_ct")}, resources, archived FROM facility`;
 const storedKeys = (o: object) => Object.fromEntries(Object.entries(o).map(([k, v]) => [fromV1(k), v]));
 const hallV1 = (h: { resources: Record<string, number> }) => ({ ...h, resources: mapKeys(h.resources, toV1) });
 const hallById = async (q: Q, id: string) => {
-  const h = (await q.query(`${HALL_SQL} WHERE id = $1`, [id])).rows[0];
+  const h = (await q.query(`${hallSql()} WHERE id = $1`, [id])).rows[0];
   if (!h) throw new HttpError(404, "not_found");
   return hallV1(h);
 };
 
-const CAL_SQL = `SELECT id, from_date::text AS "from", to_date::text AS "to", label, no_training AS "noTraining", training_id AS "trainingId", facility_id AS "hallId", kind FROM calendar_entry`;
+const calSql = () => `SELECT id, from_date::text AS "from", to_date::text AS "to", label${ctCols("label_ct")}, no_training AS "noTraining", training_id AS "trainingId", facility_id AS "hallId", kind FROM calendar_entry`;
 
 const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
 const timeTraining = async (q: Q, timeId: string) => (await q.query("SELECT t.name FROM training_time x JOIN training t ON t.id = x.training_id WHERE x.id = $1", [timeId])).rows[0]?.name ?? "?";
@@ -89,13 +90,14 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
   const HALLS = v2 ? "/facilities" : "/halls";
   const nextPos = "(SELECT COALESCE(max(pos), 0) + 1 FROM %)";
 
-  api.get(HALLS, { preValidation: auth(db) }, async () => (await db.query(`${HALL_SQL} ORDER BY name`)).rows.map(hallV1));
+  api.get(HALLS, { preValidation: auth(db) }, async () => (await db.query(`${hallSql()} ORDER BY name`)).rows.map(hallV1));
 
-  api.post(HALLS, { ...head, schema: body({ name: str, resources: v2 ? resourcesV2 : resources }, ["name"]) }, async (req, reply) => {
-    const b = req.body as { name: string; resources?: object };
+  api.post(HALLS, { ...head, schema: body({ name: str, resources: v2 ? resourcesV2 : resources, ...(v2 && { id: uuid, nameCt: ctProp }) }, ["name"]) }, async (req, reply) => {
+    const b = req.body as { id?: string; name: string; nameCt?: Buffer; resources?: object };
     // A duplicate name breaks a unique constraint, which surfaces as 400 validation.
     const id = await tx(db, async (c) => {
-      const id = (await c.query("INSERT INTO facility (name, resources) VALUES ($1, $2) RETURNING id", [b.name, v2 ? b.resources ?? Object.fromEntries(RESOURCES.map((r) => [r.code, r.default])) : storedKeys(full(b.resources ?? { Ba: 1, Re: 1, Bo: 1, SSB: 0, SR: 1, Sp: 1 }))])).rows[0].id;
+      await sealedBody(c, b, [["name", "nameCt", "facility.name"]], true);
+      const id = (await idTaken(() => c.query("INSERT INTO facility (id, name, name_ct, resources) VALUES (COALESCE($3::uuid, gen_random_uuid()), $1, $4, $2) RETURNING id", [b.name, v2 ? b.resources ?? Object.fromEntries(RESOURCES.map((r) => [r.code, r.default])) : storedKeys(full(b.resources ?? { Ba: 1, Re: 1, Bo: 1, SSB: 0, SR: 1, Sp: 1 })), b.id ?? null, b.nameCt ?? null]))).rows[0].id;
       // The audit action names stay v1: stored history and v1 are frozen.
       await audit(c, req.user!, "plan", "hall.create", `Halle «${b.name}» angelegt`);
       return id;
@@ -104,13 +106,14 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     return hallById(db, id);
   });
 
-  api.patch(`${HALLS}/:id`, { ...head, schema: body({ name: str, resources: v2 ? resourcesV2 : resources, archived: { type: "boolean" } }) }, async (req) => {
+  api.patch(`${HALLS}/:id`, { ...head, schema: body({ name: str, resources: v2 ? resourcesV2 : resources, archived: { type: "boolean" }, ...(v2 && { nameCt: ctProp }) }) }, async (req) => {
     const { id } = req.params as { id: string };
     const b = req.body as { resources?: object };
     await tx(db, async (c) => {
+      await sealedBody(c, b, [["name", "nameCt", "facility.name"]]);
       // Older clients, such as the Android app in apps/android, do not send SSB (Schulstufenbarren): keep the stored count instead of zeroing it.
       const old = b.resources && !v2 ? (await c.query("SELECT resources FROM facility WHERE id = $1", [id])).rows[0]?.resources : null;
-      await patchRow(c, "facility", id, b.resources && !v2 ? { ...b, resources: storedKeys({ ...full({}), SSB: old?.SSB ?? 0, ...b.resources }) } : b, { name: "name", resources: "resources", archived: "archived" });
+      await patchRow(c, "facility", id, b.resources && !v2 ? { ...b, resources: storedKeys({ ...full({}), SSB: old?.SSB ?? 0, ...b.resources }) } : b, { name: "name", nameCt: "name_ct", resources: "resources", archived: "archived" });
       await audit(c, req.user!, "plan", "hall.update", `Halle «${await nameOf(c, "facility", id)}» geändert: ${fields(b)}`, { hallId: id });
     });
     return hallById(db, id);
@@ -118,10 +121,11 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
 
   api.get("/trainings", head, async () => loadTrainings(db, "true", []));
 
-  api.post("/trainings", { ...head, schema: body({ name: str, pos: { type: "integer" }, ...(v2 ? {} : { color }) }, ["name"]) }, async (req, reply) => {
-    const b = req.body as { name: string; pos?: number; color?: string };
+  api.post("/trainings", { ...head, schema: body({ name: str, pos: { type: "integer" }, ...(v2 ? { id: uuid, nameCt: ctProp } : { color }) }, ["name"]) }, async (req, reply) => {
+    const b = req.body as { id?: string; name: string; nameCt?: Buffer; pos?: number; color?: string };
     const id = await tx(db, async (c) => {
-      const id = (await c.query(`INSERT INTO training (name, pos, color) VALUES ($1, COALESCE($2, ${nextPos.replace("%", "training")}), COALESCE($3, 'petrol')) RETURNING id`, [b.name, b.pos ?? null, b.color ?? null])).rows[0].id;
+      await sealedBody(c, b, [["name", "nameCt", "training.name"]], true);
+      const id = (await idTaken(() => c.query(`INSERT INTO training (id, name, name_ct, pos, color) VALUES (COALESCE($4::uuid, gen_random_uuid()), $1, $5, COALESCE($2, ${nextPos.replace("%", "training")}), COALESCE($3, 'petrol')) RETURNING id`, [b.name, b.pos ?? null, b.color ?? null, b.id ?? null, b.nameCt ?? null]))).rows[0].id;
       await audit(c, req.user!, "plan", "training.create", `Training «${b.name}» angelegt`);
       return id;
     });
@@ -129,10 +133,11 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     return trainingById(db, id);
   });
 
-  api.patch("/trainings/:id", { ...head, schema: body({ name: str, pos: { type: "integer" }, archived: { type: "boolean" }, ...(v2 ? {} : { color }) }) }, async (req) => {
+  api.patch("/trainings/:id", { ...head, schema: body({ name: str, pos: { type: "integer" }, archived: { type: "boolean" }, ...(v2 ? { nameCt: ctProp } : { color }) }) }, async (req) => {
     const { id } = req.params as { id: string };
     await tx(db, async (c) => {
-      await patchRow(c, "training", id, req.body as object, { name: "name", pos: "pos", archived: "archived", color: "color" });
+      await sealedBody(c, req.body as object, [["name", "nameCt", "training.name"]]);
+      await patchRow(c, "training", id, req.body as object, { name: "name", nameCt: "name_ct", pos: "pos", archived: "archived", color: "color" });
       await audit(c, req.user!, "plan", "training.update", `Training «${await nameOf(c, "training", id)}» geändert: ${fields(req.body as object)}`, { trainingId: id });
     });
     return trainingById(db, id);
@@ -183,20 +188,21 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     reply.status(204).send();
   });
 
-  const groupProps = { name: str, level: { type: "string" }, coachesNeeded: { type: "integer", minimum: 0 }, ...(v2 ? { color: groupColor } : { rotation, perSession: { type: "integer", minimum: 0 } }), pos: { type: "integer" } };
-  const groupCols = { name: "name", level: "level", coachesNeeded: "coaches_needed", pos: "pos", archived: "archived", trainingId: "training_id", color: "color" };
+  const groupProps = { name: str, level: { type: "string" }, ...(v2 && { nameCt: ctProp, levelCt: ctProp }), coachesNeeded: { type: "integer", minimum: 0 }, ...(v2 ? { color: groupColor } : { rotation, perSession: { type: "integer", minimum: 0 } }), pos: { type: "integer" } };
+  const groupCols = { name: "name", nameCt: "name_ct", level: "level", levelCt: "level_ct", coachesNeeded: "coaches_needed", pos: "pos", archived: "archived", trainingId: "training_id", color: "color" };
 
-  api.post("/trainings/:id/groups", { ...head, schema: body(groupProps, ["name", "level", "coachesNeeded"]) }, async (req, reply) => {
+  api.post("/trainings/:id/groups", { ...head, schema: body({ ...groupProps, ...(v2 && { id: uuid }) }, ["name", "level", "coachesNeeded"]) }, async (req, reply) => {
     const { id } = req.params as { id: string };
-    const b = req.body as { name: string; level: string; coachesNeeded: number; rotation?: string[]; perSession?: number; pos?: number; color?: string | null };
+    const b = req.body as { id?: string; nameCt?: Buffer; levelCt?: Buffer; name: string; level: string; coachesNeeded: number; rotation?: string[]; perSession?: number; pos?: number; color?: string | null };
     // A perSession count above the rotation length breaks a CHECK constraint, which surfaces as 400 validation.
     const gid = await tx(db, async (c) => {
       await exists(c, "training", id);
-      const gid = (await c.query(
-      `INSERT INTO training_group (training_id, name, level, coaches_needed, pos, color)
-       VALUES ($1, $2, $3, $4, COALESCE($5, ${nextPos.replace("%", "training_group")}), $6) RETURNING id`,
-      [id, b.name, b.level, b.coachesNeeded, b.pos ?? null, b.color ?? null],
-      )).rows[0].id;
+      await sealedBody(c, b, [["name", "nameCt", "training_group.name"], ["level", "levelCt", "training_group.level"]], true);
+      const gid = (await idTaken(() => c.query(
+      `INSERT INTO training_group (id, training_id, name, name_ct, level, level_ct, coaches_needed, pos, color)
+       VALUES (COALESCE($7::uuid, gen_random_uuid()), $1, $2, $8, $3, $9, $4, COALESCE($5, ${nextPos.replace("%", "training_group")}), $6) RETURNING id`,
+      [id, b.name, b.level, b.coachesNeeded, b.pos ?? null, b.color ?? null, b.id ?? null, b.nameCt ?? null, b.levelCt ?? null],
+      ))).rows[0].id;
       await c.query("INSERT INTO packet_getu_group (group_id, rotation, per_session) VALUES ($1, $2, $3)", [gid, (b.rotation ?? []).map(fromV1), b.perSession ?? 0]);
       await audit(c, req.user!, "plan", "group.create", `Gruppe «${b.name}» zu «${await nameOf(c, "training", id)}» hinzugefügt`, { groupId: gid });
       return gid;
@@ -209,6 +215,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     const { id } = req.params as { id: string };
     const { rotation, perSession, ...b } = req.body as { trainingId?: string; rotation?: string[]; perSession?: number };
     await tx(db, async (c) => {
+      await sealedBody(c, b, [["name", "nameCt", "training_group.name"], ["level", "levelCt", "training_group.level"]]);
       // Regular coaches point at times of the old training.
       if (b.trainingId) await c.query("DELETE FROM regular_coach r USING training_group g WHERE g.id = $1 AND r.group_id = g.id AND g.training_id <> $2", [id, b.trainingId]);
       await patchRow(c, "training_group", id, b, groupCols);
@@ -249,13 +256,13 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     return groupById(db, id);
   });
 
-  const calProps = { from: date, to: date, label: str, noTraining: { type: "boolean" }, trainingId: { type: ["string", "null"], format: "uuid" }, hallId: { type: ["string", "null"], format: "uuid" }, kind: { type: "string", enum: ["school_holidays", "public_holiday", "hall_closed", "competition", "event"] } };
-  const calCols = { from: "from_date", to: "to_date", label: "label", noTraining: "no_training", trainingId: "training_id", hallId: "facility_id", kind: "kind" };
-  const calById = async (id: string) => (await db.query(`${CAL_SQL} WHERE id = $1`, [id])).rows[0];
+  const calProps = { from: date, to: date, label: str, ...(v2 && { labelCt: ctProp }), noTraining: { type: "boolean" }, trainingId: { type: ["string", "null"], format: "uuid" }, hallId: { type: ["string", "null"], format: "uuid" }, kind: { type: "string", enum: ["school_holidays", "public_holiday", "hall_closed", "competition", "event"] } };
+  const calCols = { from: "from_date", to: "to_date", label: "label", labelCt: "label_ct", noTraining: "no_training", trainingId: "training_id", hallId: "facility_id", kind: "kind" };
+  const calById = async (id: string) => (await db.query(`${calSql()} WHERE id = $1`, [id])).rows[0];
 
   api.get("/calendar", { ...head, schema: { querystring: { type: "object", required: ["from", "to"], properties: { from: date, to: date } } } }, async (req) => {
     const q = req.query as { from: string; to: string };
-    return (await db.query(`${CAL_SQL} WHERE from_date <= $2 AND to_date >= $1 ORDER BY from_date, label`, [q.from, q.to])).rows;
+    return (await db.query(`${calSql()} WHERE from_date <= $2 AND to_date >= $1 ORDER BY from_date, label`, [q.from, q.to])).rows;
   });
 
   api.get("/calendar/affected", head, async () =>
@@ -269,10 +276,11 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
       [zurichToday()],
     )).rows);
 
-  api.post("/calendar", { ...head, schema: body(calProps, ["from", "to", "label"]) }, async (req, reply) => {
-    const b = req.body as { from: string; to: string; label: string; noTraining?: boolean; trainingId?: string | null; hallId?: string | null; kind?: string };
+  api.post("/calendar", { ...head, schema: body({ ...calProps, ...(v2 && { id: uuid }) }, ["from", "to", "label"]) }, async (req, reply) => {
+    const b = req.body as { id?: string; labelCt?: Buffer; from: string; to: string; label: string; noTraining?: boolean; trainingId?: string | null; hallId?: string | null; kind?: string };
     const id = await tx(db, async (c) => {
-      const id = (await c.query("INSERT INTO calendar_entry (from_date, to_date, label, no_training, training_id, facility_id, kind) VALUES ($1, $2, $3, $4, $5, $6, COALESCE($7, 'event')) RETURNING id", [b.from, b.to, b.label, b.noTraining ?? false, b.trainingId ?? null, b.hallId ?? null, b.kind ?? null])).rows[0].id;
+      await sealedBody(c, b, [["label", "labelCt", "calendar_entry.label"]], true);
+      const id = (await idTaken(() => c.query("INSERT INTO calendar_entry (id, from_date, to_date, label, label_ct, no_training, training_id, facility_id, kind) VALUES (COALESCE($8::uuid, gen_random_uuid()), $1, $2, $3, $9, $4, $5, $6, COALESCE($7, 'event')) RETURNING id", [b.from, b.to, b.label, b.noTraining ?? false, b.trainingId ?? null, b.hallId ?? null, b.kind ?? null, b.id ?? null, b.labelCt ?? null]))).rows[0].id;
       await audit(c, req.user!, "calendar", "calendar.create", `Kalendereintrag «${b.label}» (${dmy(b.from)} bis ${dmy(b.to)}) angelegt`, { entryId: id });
       return id;
     });
@@ -283,6 +291,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
   api.patch("/calendar/:id", { ...head, schema: body(calProps, ["trainingId", "hallId"]) }, async (req) => {
     const { id } = req.params as { id: string };
     await tx(db, async (c) => {
+      await sealedBody(c, req.body as object, [["label", "labelCt", "calendar_entry.label"]]);
       await patchRow(c, "calendar_entry", id, req.body as object, calCols);
       await audit(c, req.user!, "calendar", "calendar.update", `Kalendereintrag «${(await c.query("SELECT label FROM calendar_entry WHERE id = $1", [id])).rows[0].label}» geändert: ${fields(req.body as object)}`, { entryId: id });
     });

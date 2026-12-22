@@ -403,7 +403,7 @@ describe("the migration runner", () => {
   it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names).toEqual([...names].sort());
-    expect(names.slice(-5)).toEqual(["041_group_color.sql", "042_attendance_session.sql", "043_js_course_time.sql", "044_acting_role.sql", "045_account_keys.sql"]);
+    expect(names.slice(-5)).toEqual(["043_js_course_time.sql", "044_acting_role.sql", "045_account_keys.sql", "046_sealed_columns.sql", "047_getu_sealed.sql"]);
   });
 
   it("refuses a repeated number and a missing packet folder", () => {
@@ -729,7 +729,7 @@ describe("migration 039_person_names", () => {
           { other: false, name: "Lea Z.", first_name: "Lea", last_name: "Zimmermann" },
           { other: true, name: "Lea", first_name: "Lea", last_name: "Ruf" }, // the first club's Leas do not touch it
         ]);
-        expect((await p.query("SELECT tgname FROM pg_trigger WHERE tgrelid = 'person'::regclass AND NOT tgisinternal ORDER BY 1")).rows.map((x) => x.tgname)).toEqual(["person_names_lock", "person_names_sync", "person_split_name"]);
+        expect((await p.query("SELECT tgname FROM pg_trigger WHERE tgrelid = 'person'::regclass AND NOT tgisinternal ORDER BY 1")).rows.map((x) => x.tgname)).toEqual(["person_names_lock", "person_names_sync", "person_split_name", "person_split_name_seal"]);
         expect((await p.query("SELECT current_setting('getu.names_sync', true) AS f")).rows[0].f).not.toBe("on");
       },
       to038,
@@ -918,7 +918,7 @@ describe("a full migrate", () => {
     try {
       await migrate(p);
       await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
-      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 045_account_keys.sql is already applied/);
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 047_getu_sealed.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);

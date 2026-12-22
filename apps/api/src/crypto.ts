@@ -5,6 +5,7 @@ import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { getSodium, hashAuthKey, isAuthKeyHash, sha256, verifyAuthKey } from "./password.js";
 import { getSettings } from "./settings.js";
+import { checkCt, fixed32, keyedAdmins, SPECS, specOf } from "./sealed.js";
 
 // The routes of api/v2/crypto.yaml (ADR 0020; rules in docs/security/crypto-spec.md §4, §6, §7). The server never sees a password, the account master key (`amk`), a scope key or a private key: it stores public keys and ciphertext,
 // and checks at the trust boundary what keeps one buggy or hostile member from breaking the chain for everyone. Clients verify everything again.
@@ -57,6 +58,15 @@ const checkUnlock = (u: { method: string; methodId: string; wrapped: string }) =
   if (u.method === "passkey") { if (!u.methodId) throw bad(); dec(u.methodId); } else if (u.methodId) throw bad();
   return { method: u.method, methodId: u.methodId, wrapped };
 };
+/** An old epoch with no ciphertext left in any field has no use: its wraps go, the recovery key's too (spec §6.4). Call under the club's exclusive `club_keys` lock. */
+async function pruneOldEpochs(c: Q) {
+  for (const { scope, epoch } of (await c.query("SELECT w.scope, w.epoch FROM club_key_wrap w JOIN club_scope s ON s.scope = w.scope WHERE w.epoch < s.epoch AND w.scope < 100 GROUP BY w.scope, w.epoch")).rows as { scope: number; epoch: number }[]) {
+    let used = false;
+    for (const f of SPECS.filter((x) => x.scope === scope)) used ||= !!(await c.query(`SELECT 1 FROM ${f.from} WHERE t.${f.ct} IS NOT NULL AND sealed_epoch(t.${f.ct}) = $1 LIMIT 1`, [epoch])).rowCount;
+    if (!used) await c.query("DELETE FROM club_key_wrap WHERE scope = $1 AND epoch = $2", [scope, epoch]);
+  }
+}
+
 const upsertUnlock = (c: Q, accountId: string, u: { method: string; methodId: string; wrapped: Buffer }) =>
   c.query("INSERT INTO account_unlock (account_id, method, method_id, wrapped) VALUES ($1, $2, $3, $4) ON CONFLICT (account_id, method, method_id) DO UPDATE SET wrapped = EXCLUDED.wrapped, created_at = now() RETURNING id, method, method_id, wrapped, created_at", [accountId, u.method, u.methodId, u.wrapped]);
 const unlockOut = (r: any) => ({ id: r.id, method: r.method, methodId: r.method_id, wrapped: enc(r.wrapped), createdAt: r.created_at });
@@ -188,15 +198,11 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
       `SELECT scope, epoch, account_id, wrapped, signer_account_id, sig FROM club_key_wrap
         WHERE scope = ANY($1) AND (account_id = $2 OR ($3 AND account_id IS NULL)) ORDER BY scope, epoch, account_id NULLS LAST`,
       [[...entitled(u.roles)], u.accountId, u.roles.includes("club_admin")])).rows;
-    const keyedAdmins = (await db.query(
-      `SELECT count(DISTINCT p.account_id)::int AS n FROM person p JOIN account_key k ON k.account_id = p.account_id
-         JOIN club_scope s ON s.scope = 2 JOIN club_key_wrap w ON w.scope = 2 AND w.epoch = s.epoch AND w.account_id = p.account_id
-        WHERE 'club_admin' = ANY(p.roles)`)).rows[0].n;
     const esc = (await db.query("SELECT created_at, signer_account_id FROM club_escrow")).rows[0];
     return {
       scopes,
       wraps: wraps.map((w) => ({ scope: w.scope, epoch: w.epoch, accountId: w.account_id, wrapped: enc(w.wrapped), signerAccountId: w.signer_account_id, sig: enc(w.sig) })),
-      keyedAdmins, escrowAt: esc?.created_at ?? null, escrowBy: esc?.signer_account_id ?? null,
+      keyedAdmins: await keyedAdmins(db), escrowAt: esc?.created_at ?? null, escrowBy: esc?.signer_account_id ?? null,
     };
   });
 
@@ -254,6 +260,11 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
       return { scope: w.scope, epoch: w.epoch, accountId: w.accountId ?? null, wrapped, sig };
     });
     if (new Set(wraps.map((w) => `${w.scope}|${w.epoch}|${w.accountId}`)).size !== wraps.length) throw bad();
+    // The recovery wrap of an epoch outlives its last ciphertext when plaintext writes cleared it: prune first, in a transaction of its own, so the 409 below cannot undo it.
+    await tx(db, async (c) => {
+      await c.query("SELECT pg_advisory_xact_lock(hashtext('club_keys:' || current_setting('app.club_id')))");
+      await pruneOldEpochs(c);
+    });
     await tx(db, async (c) => {
       await c.query("SELECT pg_advisory_xact_lock(hashtext('club_keys:' || current_setting('app.club_id')))");
       const roster = await lockSigner(c, key, u.accountId);
@@ -268,6 +279,14 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
           await insertWraps(c, ws, u.accountId, true);
           continue;
         }
+        if (cur !== undefined && epoch < cur) {
+          // An older epoch, for members to open what is still sealed under it (reseal): never the recovery key, and only while the epoch's recovery-key wrap, which goes last, is stored.
+          if (ws.some((w) => !w.accountId)) throw bad();
+          if (!(await c.query("SELECT 1 FROM club_key_wrap WHERE scope = $1 AND epoch = $2 AND account_id IS NULL", [scope, epoch])).rowCount) throw new HttpError(409, "key_epoch_stale");
+          for (const w of ws) { const m = members.find((x) => x.id === w.accountId)!; if (roster.get(m.id)?.kind === "member_removed" || !roster.get(m.id)?.x_pk.equals(m.x_pk)) throw bad(); }
+          await insertWraps(c, ws, u.accountId, true);
+          continue;
+        }
         if (epoch !== (cur ?? 0) + 1) throw new HttpError(409, "key_epoch_stale");
         // A new epoch reaches everyone whose roster key is their account key now, and the recovery key; a key still waiting in `todo` does not block.
         const need = members.filter((m) => entitled(m.roles).has(scope) && roster.get(m.id)?.kind !== "member_removed" && roster.get(m.id)?.x_pk.equals(m.x_pk)).map((m) => m.id);
@@ -277,6 +296,65 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
       }
     });
     reply.status(204).send();
+  });
+
+  // --- reseal (ADR 0020 decision 4): the one-time encryption of plaintext values and the re-sealing of old epochs, by a club admin's client
+
+  const table = (f: { from: string }) => f.from.split(" ")[0];
+  /** Rows that need work: a plaintext value with no ciphertext, or a ciphertext of an epoch below the scope's current one. */
+  const need = (f: (typeof SPECS)[number]) => `((t.${f.ct} IS NULL AND ${f.plain} IS NOT NULL AND (${f.plain})::text <> '') OR (t.${f.ct} IS NOT NULL AND sealed_epoch(t.${f.ct}) < $1))`;
+  const todo = (f: (typeof SPECS)[number]) => `FROM ${f.from} WHERE ${f.where ?? "true"} AND ${need(f)}`;
+
+  // shortcut: support sessions don't exist yet; acting sessions get 403 via lowered roles, add an explicit support check with support grants (milestone M6.4)
+  api.get("/club/reseal", { ...admin, schema: { querystring: { type: "object", properties: { limit: { type: "string", pattern: "^[0-9]{1,3}$" } } } } }, async (req) => {
+    await needKey(req.user!.accountId);
+    let room = Number((req.query as { limit?: string }).limit ?? 100), remaining = 0;
+    if (room < 1 || room > 500) throw bad();
+    const items: object[] = [];
+    const epochs = new Map((await db.query("SELECT scope, epoch FROM club_scope")).rows.map((r) => [r.scope as number, r.epoch as number]));
+    for (const f of SPECS) {
+      const cur = epochs.get(f.scope);
+      if (cur === undefined) continue; // No keys for the scope yet: nothing can be sealed.
+      const n = (await db.query(`SELECT count(*)::int AS n ${todo(f)}`, [cur])).rows[0].n as number;
+      if (room > 0 && n) {
+        const rows = (await db.query(`SELECT t.id AS "rowId", t.xmin::text AS token, CASE WHEN t.${f.ct} IS NULL THEN ${f.plain} END AS plain, b64u(t.${f.ct}) AS ct ${todo(f)} ORDER BY t.id LIMIT ${room}`, [cur])).rows;
+        for (const r of rows) items.push({ field: f.field, rowId: r.rowId, token: r.token, plain: r.plain === null ? null : (f.fmt ? f.fmt(r.plain) : r.plain), ct: r.ct });
+        room -= rows.length;
+        remaining += n - rows.length;
+      } else remaining += n;
+    }
+    return { items, remaining };
+  });
+
+  // shortcut: support sessions don't exist yet; acting sessions get 403 via lowered roles, add an explicit support check with support grants (milestone M6.4)
+  api.put("/club/reseal", {
+    ...admin,
+    config: { tooLarge: true },
+    schema: { body: { type: "object", additionalProperties: false, required: ["items"], properties: { items: { type: "array", minItems: 1, maxItems: 500, items: {
+      type: "object", additionalProperties: false, required: ["field", "rowId", "token", "ct"],
+      properties: { field: { type: "string" }, rowId: { type: "string", format: "uuid" }, token: { type: "string", maxLength: 20 }, ct: { type: "string", minLength: 104, maxLength: 87382, pattern: "^[A-Za-z0-9_-]+$" }, bidx: bytesProp } } } } } },
+  }, async (req) => {
+    await needKey(req.user!.accountId);
+    const body = (req.body as { items: { field: string; rowId: string; token: string; ct: string; bidx?: string }[] }).items;
+    return tx(db, async (c) => {
+      await c.query("SELECT pg_advisory_xact_lock(hashtext('club_keys:' || current_setting('app.club_id')))");
+      // First pass: check and lock every row at its version; a row written below changes its own version, so a second item for it must not be judged after the first write.
+      const ok: { f: (typeof SPECS)[number]; id: string; ct: Buffer; bidx?: Buffer }[] = [];
+      for (const i of body) {
+        const f = specOf(i.field);
+        if (!f || (f.bidx ? i.bidx === undefined : i.bidx !== undefined)) throw bad();
+        const ct = await checkCt(c, i.field, i.ct);
+        const bidx = i.bidx === undefined ? undefined : fixed32(i.bidx);
+        // Only a row that still needs work: a guessed token cannot overwrite a value of the current epoch.
+        const r = (await c.query(`SELECT (${f.plain} IS NOT NULL AND (${f.plain})::text <> '') AS has FROM ${f.from} WHERE t.id = $2 AND ${f.where ?? "true"} AND t.xmin::text = $3 AND ${need(f)} FOR UPDATE OF t`, [ct.readUInt32BE(2), i.rowId, i.token])).rows[0];
+        if (!r) continue;
+        if (!r.has) throw bad(); // A ciphertext without its plaintext.
+        ok.push({ f, id: i.rowId, ct, bidx });
+      }
+      for (const w of ok) await c.query(`UPDATE ${table(w.f)} t SET ${w.f.ct} = $2${w.bidx ? `, ${w.f.bidx} = $3` : ""} WHERE t.id = $1`, [w.id, w.ct, ...(w.bidx ? [w.bidx] : [])]).catch((e) => { throw e.constraint === "person_club_js_number_bidx" ? new HttpError(409, "js_number_taken") : e; });
+      await pruneOldEpochs(c);
+      return { written: ok.length, skipped: body.length - ok.length };
+    });
   });
 
   // --- roster

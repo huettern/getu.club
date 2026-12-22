@@ -33,4 +33,4 @@ const FIELDS: Record<string, string> = {
   level: "Stufe", coachesNeeded: "Leiter benötigt", rotation: "Rotation", perSession: "Geräte pro Training", trainingId: "Training", from: "Von", to: "Bis", label: "Bezeichnung",
   noTraining: "Wirkung", kind: "Art", status: "Status", disciplines: "Geräte", email: "E-Mail", roles: "Rolle", loginLocked: "Login-Sperre",
 };
-export const fields = (b: object) => Object.keys(b).map((k) => FIELDS[k] ?? k).join(", ");
+export const fields = (b: object) => Object.keys(b).filter((k) => !/(Ct|Bidx)$/.test(k)).map((k) => FIELDS[k] ?? k).join(", ");

@@ -19,8 +19,8 @@ export const fullName = (first: string, last: string) => `${first} ${last}`.trim
 export const namePart = (v: string) => { const t = v.trim(); if (!t) throw new HttpError(400, "validation"); return t; };
 export const LEADER_ROLES = ["coach", "head_coach", "club_admin"];
 export const roleText = (r: string[]) => (r.includes("club_admin") ? "Admin" : r.includes("head_coach") ? "Hauptleiter" : r.includes("coach") ? "Leiter" : "ohne Login-Rolle");
-export const jsTaken = (e: any) => (e.code === "23505" && e.constraint === "person_club_js_number" ? new HttpError(409, "js_number_taken") : e);
-export const taken = (e: any) => (e.code === "23505" ? (e.constraint === "person_club_js_number" ? jsTaken(e) : new HttpError(409, "email_taken")) : e);
+export const jsTaken = (e: any) => (e.code === "23505" && /^person_club_js_number(_bidx)?$/.test(e.constraint) ? new HttpError(409, "js_number_taken") : e);
+export const taken = (e: any) => (e.code === "23505" ? (/^person_club_js_number(_bidx)?$/.test(e.constraint) ? jsTaken(e) : new HttpError(409, "email_taken")) : e);
 
 /** Locks all club admins (so concurrent changes cannot both pass) and refuses when `id` is the last unlocked one. */
 export const keepAnAdmin = async (c: Q, id: string) => {
@@ -30,7 +30,7 @@ export const keepAnAdmin = async (c: Q, id: string) => {
 };
 
 /** Name, e-mail (already cleaned), roles and login lock of a person; returns the German list of what changed ("" when nothing). `self` is the caller's own person, who cannot lock themselves. */
-export async function updatePerson(c: Q, id: string, b: { name?: string; firstName?: string; lastName?: string; email?: string; roles?: string[]; loginLocked?: boolean; jsNumber?: string | null; coachFunction?: string }, by: By, self?: string) {
+export async function updatePerson(c: Q, id: string, b: { name?: string; firstName?: string; lastName?: string; email?: string; roles?: string[]; loginLocked?: boolean; jsNumber?: string | null; coachFunction?: string; firstNameCt?: Buffer; lastNameCt?: Buffer; coachFunctionCt?: Buffer; jsNumberCt?: Buffer; jsNumberBidx?: Buffer }, by: By, self?: string) {
   await lockNames(c);
   const cur = (await c.query("SELECT p.name, p.first_name, p.last_name, p.roles, p.js_number, p.coach_function, p.account_id, a.email, COALESCE(a.email_verified_at IS NOT NULL, false) AS verified, COALESCE(a.login_locked, false) AS login_locked FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE p.id = $1 FOR UPDATE OF p", [id])).rows[0];
   if (!cur) throw new HttpError(404, "not_found");
@@ -47,7 +47,7 @@ export async function updatePerson(c: Q, id: string, b: { name?: string; firstNa
   const newEmail = b.email !== undefined && b.email !== cur.email?.toLowerCase();
   let acc: string | null = cur.account_id;
   try {
-    await c.query("UPDATE person SET name = COALESCE($2, name), first_name = COALESCE($7, first_name), last_name = COALESCE($8, last_name), roles = COALESCE($3, roles), js_number = CASE WHEN $4 THEN $5 ELSE js_number END, coach_function = COALESCE($6, coach_function) WHERE id = $1", [id, b.name ?? null, b.roles ?? null, b.jsNumber !== undefined, b.jsNumber ?? null, b.coachFunction ?? null, b.firstName ?? null, b.lastName ?? null]);
+    await c.query("UPDATE person SET name = COALESCE($2, name), first_name = COALESCE($7, first_name), last_name = COALESCE($8, last_name), roles = COALESCE($3, roles), js_number = CASE WHEN $4 THEN $5 ELSE js_number END, coach_function = COALESCE($6, coach_function), first_name_ct = COALESCE($9, first_name_ct), last_name_ct = COALESCE($10, last_name_ct), coach_function_ct = COALESCE($11, coach_function_ct), js_number_ct = COALESCE($12, js_number_ct), js_number_bidx = COALESCE($13, js_number_bidx) WHERE id = $1", [id, b.name ?? null, b.roles ?? null, b.jsNumber !== undefined, b.jsNumber ?? null, b.coachFunction ?? null, b.firstName ?? null, b.lastName ?? null, b.firstNameCt ?? null, b.lastNameCt ?? null, b.coachFunctionCt ?? null, b.jsNumberCt ?? null, b.jsNumberBidx ?? null]);
     if (acc && b.loginLocked !== undefined) await c.query("UPDATE account SET login_locked = $2 WHERE id = $1", [acc, b.loginLocked]);
     if (newEmail) {
       if (acc) await c.query("UPDATE account SET email = $2, email_verified_at = NULL WHERE id = $1", [acc, b.email]);

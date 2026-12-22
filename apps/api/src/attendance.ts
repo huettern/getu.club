@@ -8,6 +8,7 @@ import { HttpError } from "./errors.js";
 import { covers } from "./jsScope.js";
 import { LEADER_ROLES } from "./people.js";
 import { getSeason } from "./season.js";
+import { checkCt, ctProp, idTaken, sealedBody } from "./sealed.js";
 
 const uuid = { type: "string", format: "uuid" };
 const date = { type: "string", format: "date" };
@@ -35,7 +36,7 @@ async function loadDay(q: Q, d: string, meId: string, per: boolean) {
   const drivers = (await q.query("SELECT p.id, p.name FROM attendance_driver v JOIN person p ON p.id = v.person_id WHERE v.date = $1", [d])).rows.sort(byName);
   const partOf = "EXISTS (SELECT 1 FROM participation x JOIN person p ON p.id = x.person_id WHERE x.person_id = $2 AND x.group_id = g.id AND 'participant' = ANY(p.roles))";
   const cols = `g.id, g.name, g.level, g.color, t.id AS tid, t.name AS tname, pl.session_id AS sid, to_char(pl.start_time, 'HH24:MI') AS "startTime", to_char(pl.end_time, 'HH24:MI') AS "endTime",`;
-  const tail = `ag.recorded_at AS "recordedAt", COALESCE(ag.empty, false) AS empty, COALESCE(${SKIPPED()}, false) AS skipped, r.id AS rid, r.name AS rname, pl.gsid`;
+  const tail = `ag.recorded_at AS "recordedAt", ${isV2() ? `ag.id AS "rowId", b64u(ag.present_ct) AS "presentCt", COALESCE(ag.present_count, 0) AS "presentCount", ` : ""}COALESCE(ag.empty, false) AS empty, COALESCE(${SKIPPED()}, false) AS skipped, r.id AS rid, r.name AS rname, pl.gsid`;
   const join = `LEFT JOIN LATERAL (SELECT * FROM attendance_group x WHERE x.date = $1 AND x.group_id = g.id AND (:match) ORDER BY x.recorded_at DESC NULLS LAST LIMIT 1) ag ON true LEFT JOIN person r ON r.id = ag.recorded_by`;
   const groups = (await q.query(per
     // One entry per planned group session; a cancelled one only with rows, and a group's day entry when nothing is planned that date or the group has day rows. `ro`: a save may not name it.
@@ -65,7 +66,7 @@ async function loadDay(q: Q, d: string, meId: string, per: boolean) {
     [d, meId],
   )).rows;
   // Leitung per group: the saved list, else the plan's filled coach slots; open slots are only counted.
-  const saved = (await q.query("SELECT l.group_id AS gid, l.session_id AS sid, p.id, p.name, l.function FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date = $1", [d])).rows;
+  const saved = (await q.query("SELECT l.group_id AS gid, l.session_id AS sid, p.id, p.name, l.function, l.id AS rid, b64u(l.function_ct) AS fct FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date = $1", [d])).rows;
   const slots = (await q.query(`SELECT s.group_session_id AS gsid, p.id, p.name, p.coach_function AS function, to_char(s.until_time, 'HH24:MI') AS until FROM coach_slot s LEFT JOIN person p ON p.id = s.person_id WHERE s.group_session_id = ANY($1)`, [groups.map((g) => g.gsid).filter(Boolean)])).rows;
   // A person is listed in their active home group, and (greyed) also where their row is when that differs from home or home is archived.
   const people = (await q.query(
@@ -94,11 +95,11 @@ async function loadDay(q: Q, d: string, meId: string, per: boolean) {
       for (const r of rows) if (here.has(r.id) && r.gid === g.id && !members.some((m) => m.id === r.id)) members.push({ id: r.id, name: r.name, present: true, moved: true });
       const own = saved.filter((l) => l.gid === g.id && ofEntry(l.sid));
       const plan = own.length || g.ro ? [] : slots.filter((s) => s.gsid === g.gsid);
-      const leaders = (own.length ? own : plan.filter((s) => s.id)).map((l) => ({ id: l.id, name: l.name, function: l.function, until: slots.find((s) => s.gsid === g.gsid && s.id === l.id)?.until ?? null })).sort(byName);
+      const leaders = (own.length ? own : plan.filter((s) => s.id)).map((l) => ({ id: l.id, name: l.name, function: l.function, until: slots.find((s) => s.gsid === g.gsid && s.id === l.id)?.until ?? null, ...(isV2() && { rowId: l.rid ?? null, functionCt: l.fct ?? null }) })).sort(byName);
       return {
         group: { id: g.id, name: g.name, level: g.level, ...(isV2() && { color: g.color }), training: { id: g.tid, name: g.tname } },
         ...(isV2() && { sessionId: g.sid ?? null, readOnly: g.ro }), startTime: g.startTime, endTime: g.endTime, mine: g.mine,
-        recordedBy: g.rid ? { id: g.rid, name: g.rname } : null, recordedAt: g.recordedAt, empty: g.empty, ...(isV2() && { skipped: g.skipped }),
+        recordedBy: g.rid ? { id: g.rid, name: g.rname } : null, recordedAt: g.recordedAt, ...(isV2() && { rowId: g.rowId ?? null, presentCt: g.presentCt ?? null, presentCount: g.presentCount }), empty: g.empty, ...(isV2() && { skipped: g.skipped }),
         leaders, leadersPrefilled: !own.length && leaders.length > 0, openSlots: plan.filter((s) => !s.id).length,
         members: members.sort(byName),
       };
@@ -154,11 +155,11 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
     ...coach,
     schema: { params: dayParams, ...(isV2Api(api) && { querystring: { type: "object", properties: perQuery } }), body: { type: "object", additionalProperties: false, required: ["kind", "durationMin", "drivers", "groups"], properties: {
       kind: { type: "string", enum: ["Training", "Wettkampf", "Trainingstag", "Lagertag"] }, durationMin: { type: ["integer", "null"] }, drivers: ids,
-      groups: { type: "array", items: { type: "object", additionalProperties: false, required: ["groupId", "added", "removed"], properties: { groupId: uuid, added: ids, removed: ids, leaders: ids, empty: { type: "boolean" }, ...(isV2Api(api) && { skipped: { type: "boolean" }, sessionId: { type: ["string", "null"], format: "uuid" } }) } } },
+      groups: { type: "array", items: { type: "object", additionalProperties: false, required: ["groupId", "added", "removed"], properties: { groupId: uuid, added: ids, removed: ids, leaders: ids, empty: { type: "boolean" }, ...(isV2Api(api) && { skipped: { type: "boolean" }, sessionId: { type: ["string", "null"], format: "uuid" }, rowId: uuid, presentCt: ctProp, presentCount: { type: "integer", minimum: 0 }, recordedAt: { type: ["string", "null"], format: "date-time" }, leaderFunctions: { type: "array", items: { type: "object", additionalProperties: false, required: ["personId", "rowId", "functionCt"], properties: { personId: uuid, rowId: uuid, functionCt: ctProp } } } }) } } },
     } } },
   }, async (req) => {
     const d = (req.params as { date: string }).date;
-    const b = req.body as { kind: string; durationMin: number | null; drivers: string[]; groups: { groupId: string; sessionId?: string | null; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean }[] };
+    const b = req.body as { kind: string; durationMin: number | null; drivers: string[]; groups: { groupId: string; sessionId?: string | null; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean; rowId?: string; presentCt?: any; presentCount?: number; recordedAt?: string | null; leaderFunctions?: { personId: string; rowId: string; functionCt: any }[] }[] };
     const me = req.user!;
     const per = perOf(req);
     return tx(db, async (c) => {
@@ -178,6 +179,17 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
       if (await count("SELECT count(DISTINCT p.id)::int AS n FROM person p JOIN participation x ON x.person_id = p.id WHERE p.id = ANY($1) AND 'participant' = ANY(p.roles) AND NOT p.participant_archived", [adds]) !== adds.length) throw new HttpError(400, "validation");
       if (await count("SELECT count(*)::int AS n FROM person WHERE id = ANY($1) AND roles && $2", [leaderIds, LEADER_ROLES]) !== leaderIds.length) throw new HttpError(400, "validation");
 
+      // Sealed lists: the envelope check, and the entry's stored row as the client read it (`rowId`, `recordedAt`), before anything is written.
+      for (const g of b.groups) {
+        if ((g.presentCt !== undefined) !== (g.presentCount !== undefined) || (g.presentCt !== undefined && !g.rowId) || (g.leaderFunctions && !g.leaders)) throw new HttpError(400, "validation");
+        if (g.leaderFunctions && (new Set(g.leaderFunctions.map((f) => f.personId)).size !== g.leaderFunctions.length || g.leaderFunctions.some((f) => !g.leaders!.includes(f.personId)))) throw new HttpError(400, "validation");
+        if (g.presentCt === undefined) continue;
+        g.presentCt = await checkCt(c, "attendance_group.present", g.presentCt);
+        const sid0 = per ? g.sessionId ?? null : null;
+        const row = (await c.query(per ? "SELECT id, recorded_at FROM attendance_group WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid FOR UPDATE" : "SELECT id, recorded_at FROM attendance_group WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM (SELECT session_id FROM (" + PLANNED + ") v WHERE v.group_id = $2) FOR UPDATE", per ? [d, g.groupId, sid0] : [d, g.groupId])).rows[0];
+        const at = g.recordedAt ? new Date(g.recordedAt).getTime() : null;
+        if (row ? row.id !== g.rowId || row.recorded_at?.getTime() !== at : at !== null) throw new HttpError(409, "list_stale");
+      }
       const names = new Map((await c.query("SELECT id, name FROM person WHERE id = ANY($1)", [uniq([...everyone, ...leaderIds, ...drivers])])).rows.map((r) => [r.id, r.name as string]));
       const gnames = new Map((await c.query("SELECT id, name FROM training_group")).rows.map((r) => [r.id, r.name as string]));
       // A v1 save writes to the group's v1 session, or to the day rows (null) when it has none; per session, an entry names its session, or the day rows of a group with no planned session.
@@ -244,15 +256,33 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
       for (const g of b.groups) {
         if (!g.leaders) continue;
         const want = uniq(g.leaders), s = sid(g);
-        const have = (await c.query("SELECT person_id FROM attendance_leader WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g.groupId, s])).rows.map((r) => r.person_id as string);
+        const haveRows = (await c.query("SELECT person_id, id FROM attendance_leader WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g.groupId, s])).rows;
+        const have = haveRows.map((r) => r.person_id as string);
         const gone = have.filter((p) => !want.includes(p)), fresh = want.filter((p) => !have.includes(p));
-        if (!gone.length && !fresh.length) continue;
+        // `leaderFunctions`: a kept row is named by its stored id (else 409 `list_stale`), a new one gets the client's id; the sealed function goes next to the function the row has.
+        const fns = new Map<string, { rowId: string; functionCt: Buffer }>();
+        for (const f of g.leaderFunctions ?? []) {
+          const kept = haveRows.find((r) => r.person_id === f.personId);
+          if (kept && kept.id !== f.rowId) throw new HttpError(409, "list_stale");
+          fns.set(f.personId, { rowId: f.rowId, functionCt: await checkCt(c, "attendance_leader.function", f.functionCt) });
+        }
+        if (!gone.length && !fresh.length && !fns.size) continue;
         await c.query("DELETE FROM attendance_leader WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $4::uuid AND person_id = ANY($3)", [d, g.groupId, gone, s]);
-        await c.query(
-          `INSERT INTO attendance_leader (date, session_id, group_id, person_id, function) SELECT $1, $2, $3, p.id, COALESCE(
+        const ids = Object.fromEntries(fresh.flatMap((p) => (fns.has(p) ? [[p, fns.get(p)!.rowId]] : [])));
+        if (fresh.length) await idTaken(() => c.query(
+          `INSERT INTO attendance_leader (id, date, session_id, group_id, person_id, function) SELECT COALESCE(($5::jsonb ->> p.id::text)::uuid, gen_random_uuid()), $1, $2, $3, p.id, COALESCE(
              (SELECT f.function FROM js_course_function f JOIN js_course jc ON jc.id = f.course_id JOIN session jx ON jx.id = $2 WHERE f.person_id = p.id AND NOT jc.archived AND ${covers("jx", "jc")} ORDER BY jc.id LIMIT 1), p.coach_function)
-           FROM person p WHERE p.id = ANY($4)`, [d, s, g.groupId, fresh]);
+           FROM person p WHERE p.id = ANY($4)`, [d, s, g.groupId, fresh, ids]));
+        for (const [p, f] of fns) if (!(await c.query("UPDATE attendance_leader SET function_ct = $5 WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid AND person_id = $4 AND id = $6 AND function IS NOT NULL", [d, g.groupId, s, p, f.functionCt, f.rowId])).rowCount) throw new HttpError(400, "validation"); // A function sealed for a row without one.
+        if (!gone.length && !fresh.length) continue;
         leaderLog.set(K(g.groupId, sid(g)), want.map((p) => names.get(p)!).sort((x, y) => x.localeCompare(y, "de")));
+      }
+      // Sealed lists: the count the client sent is the rows' count after this save; an entry whose rows did not change only gets its list stored (the row must exist, 400 otherwise).
+      const entryOf = new Map(b.groups.map((g) => [K(g.groupId, sid(g)), g]));
+      for (const [k, g] of entryOf) {
+        if (g.presentCt === undefined) continue;
+        if (g.presentCount !== await here(g)) throw new HttpError(400, "validation");
+        if (!detail.has(k) && !(await c.query("UPDATE attendance_group SET present_ct = $4 WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g.groupId, sid(g), g.presentCt])).rowCount) throw new HttpError(400, "validation");
       }
       for (const k of new Set([...detail.keys(), ...leaderLog.keys()])) {
         const { gid: g, sid: s } = tgt.get(k)!;
@@ -260,8 +290,15 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
         const parts = [plus.get(k) && `+${plus.get(k)!.length} (${plus.get(k)!.join(", ")})`, minus.get(k) && `−${minus.get(k)!.length} (${minus.get(k)!.join(", ")})`, nowEmpty.has(k) && "Kein Training / niemand da", nowSkipped.has(k) && "nicht erfasst", lead && (lead.length ? `Leitung ${lead.join(", ")}` : "Leitung entfernt")].filter(Boolean);
         if (!parts.length) parts.push("nicht erfasst aufgehoben"); // skipped: false on a skipped group, with nothing else changed.
         // A group left with nobody and not marked «Kein Training» or «nicht erfasst» is not recorded. A Leitung lives in attendance_leader, so it stays.
-        if (detail.has(k) && !nowEmpty.has(k) && !nowSkipped.has(k) && !(await count("SELECT count(*)::int AS n FROM attendance WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g, s]))) await c.query("DELETE FROM attendance_group WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g, s]);
-        else if (detail.has(k)) await c.query("INSERT INTO attendance_group (date, session_id, group_id, recorded_by, recorded_at, empty, skipped) VALUES ($1, $2, $3, $4, now(), $5, $6) ON CONFLICT (club_id, date, session_id, group_id) DO UPDATE SET recorded_by = EXCLUDED.recorded_by, recorded_at = EXCLUDED.recorded_at, empty = EXCLUDED.empty, skipped = EXCLUDED.skipped", [d, s, g, me.id, nowEmpty.has(k), nowSkipped.has(k)]);
+        if (detail.has(k) && !nowEmpty.has(k) && !nowSkipped.has(k) && !(await count("SELECT count(*)::int AS n FROM attendance WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g, s]))) {
+          if (entryOf.get(k)?.presentCt) throw new HttpError(400, "validation"); // A list for a group that ends up not recorded.
+          await c.query("DELETE FROM attendance_group WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g, s]);
+        }
+        else if (detail.has(k)) {
+          // `present_count` is set by the INSERT trigger and follows the rows (the AFTER trigger on `attendance` clears `present_ct` when they change); a sent `presentCt` is stored after them.
+          const ct = entryOf.get(k)?.presentCt ?? null;
+          await idTaken(() => c.query("INSERT INTO attendance_group (id, date, session_id, group_id, recorded_by, recorded_at, empty, skipped, present_ct) VALUES (COALESCE($7::uuid, gen_random_uuid()), $1, $2, $3, $4, now(), $5, $6, $8) ON CONFLICT (club_id, date, session_id, group_id) DO UPDATE SET recorded_by = EXCLUDED.recorded_by, recorded_at = EXCLUDED.recorded_at, empty = EXCLUDED.empty, skipped = EXCLUDED.skipped, present_ct = COALESCE(EXCLUDED.present_ct, attendance_group.present_ct), present_count = EXCLUDED.present_count", [d, s, g, me.id, nowEmpty.has(k), nowSkipped.has(k), entryOf.get(k)?.rowId ?? null, ct]));
+        }
         await c.query("INSERT INTO attendance_log (date, person_id, group_id, text, detail) VALUES ($1, $2, $3, $4, $5)", [d, me.id, g, `${me.name} · ${gnames.get(g)}: ${parts.join(", ")}`, { ...(detail.get(k) ?? { added: [], removed: [] }), empty: nowEmpty.has(k), skipped: nowSkipped.has(k), ...(lead && { leaders: lead }) }]);
       }
 

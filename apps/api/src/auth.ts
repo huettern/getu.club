@@ -7,8 +7,9 @@ import { requestScope, tx, withAccount, withClub, type Db, type Q } from "./db.j
 import { HttpError } from "./errors.js";
 import { hashPassword, newToken, passwordProblem, sha256, verifyPassword } from "./password.js";
 import { accountName } from "./clubs.js";
-import { CLUB, fullName, invitePerson, LEADER_ROLES, namePart, removePerson, roleText, taken, updatePerson, when } from "./people.js";
+import { CLUB, fullName, invitePerson, LEADER_ROLES, lockNames, namePart, removePerson, roleText, taken, updatePerson, when } from "./people.js";
 import { isV2Api } from "./edge.js";
+import { bidxProp, ctCols, ctProp, idTaken, sealedBody, sealedPerson } from "./sealed.js";
 import { isV2, rolesFromV1, rolesToV1 } from "./codes.js";
 import { getSettings, type Settings } from "./settings.js";
 
@@ -306,15 +307,15 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   const isAdmin = (u: User) => u.roles.includes("club_admin");
   // Admin view of a person; `where` is SQL over p.
-  const ADMIN_SQL = (where: string) => `SELECT p.id, p.name, p.first_name AS "firstName", p.last_name AS "lastName", p.roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId", p.js_number AS "jsNumber", p.coach_function AS "coachFunction", a.email,
+  const ADMIN_SQL = (where: string) => `SELECT p.id, p.name, p.first_name AS "firstName", p.last_name AS "lastName", p.roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId", p.js_number AS "jsNumber", p.coach_function AS "coachFunction"${ctCols("p.first_name_ct", "p.last_name_ct", "p.js_number_ct", "p.coach_function_ct")}, a.email,
     CASE WHEN a.email IS NULL THEN 'missing' WHEN a.email_verified_at IS NOT NULL THEN 'verified' ELSE 'suggested' END AS "emailState",
     CASE WHEN a.login_locked THEN 'locked' WHEN a.password_hash IS NOT NULL THEN 'active' WHEN i.exp IS NOT NULL THEN 'invited' ELSE 'none' END AS "loginState",
     i.exp AS "inviteExpiresAt", a.last_login_at AS "lastLoginAt"
     FROM person p LEFT JOIN account a ON a.id = p.account_id LEFT JOIN (SELECT person_id, max(expires_at) AS exp FROM invite WHERE used_at IS NULL AND expires_at > now() AND purpose <> 'verify_email' GROUP BY person_id) i ON i.person_id = p.id WHERE ${where}`;
   // The J+S number is for J+S coaches only: null for everybody else. Roles are in their v1 spelling.
-  const wire = (u: User) => <T extends { jsNumber: string | null; roles: string[]; section: string; gymnastGroupId: string | null; firstName: string; lastName: string }>(r: T) => {
+  const wire = (u: User) => <T extends { jsNumber: string | null; jsNumberCt?: string | null; roles: string[]; section: string; gymnastGroupId: string | null; firstName: string; lastName: string }>(r: T) => {
     const { firstName, lastName, ...base } = r; // The name parts exist only in v2.
-    const w = { ...base, roles: rolesToV1(r.roles), ...(isJs(u) ? {} : { jsNumber: null }) };
+    const w = { ...base, roles: rolesToV1(r.roles), ...(isJs(u) ? {} : { jsNumber: null, ...(isV2() && { jsNumberCt: null }) }) };
     if (!isV2()) return w;
     const { section, gymnastGroupId, ...rest } = { ...w, firstName, lastName }; // v2 has no section and lists a participant's groups.
     return { ...rest, groupIds: gymnastGroupId ? [gymnastGroupId] : [] };
@@ -328,16 +329,17 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   const name = { type: "string", minLength: 1 };
   const v2 = isV2Api(api);
   const names = v2 ? { firstName: { type: "string", minLength: 1, maxLength: 100 }, lastName: { type: "string", minLength: 1, maxLength: 100 } } : { name };
+  const nameCts = v2 ? { firstNameCt: ctProp, lastNameCt: ctProp } : {};
   const email = { type: "string", minLength: 3, maxLength: 200 };
   const admin = { preValidation: auth(db, "club_admin") };
 
   api.get("/people", { preValidation: auth(db, "coach") }, async (req) =>
     // Sorted in JavaScript: the database collation may be bytewise, which misplaces umlauts.
-    (await db.query(isAdmin(req.user!) ? ADMIN_SQL("true") : `SELECT p.id, p.name, p.first_name AS "firstName", p.last_name AS "lastName", p.roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", p.js_number AS "jsNumber", p.coach_function AS "coachFunction", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId" FROM person p LEFT JOIN account a ON a.id = p.account_id`)).rows.map(wire(req.user!)).sort((a, b) => a.name.localeCompare(b.name, "de")),
+    (await db.query(isAdmin(req.user!) ? ADMIN_SQL("true") : `SELECT p.id, p.name, p.first_name AS "firstName", p.last_name AS "lastName", p.roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", p.js_number AS "jsNumber", p.coach_function AS "coachFunction"${ctCols("p.first_name_ct", "p.last_name_ct", "p.js_number_ct", "p.coach_function_ct")}, (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId" FROM person p LEFT JOIN account a ON a.id = p.account_id`)).rows.map(wire(req.user!)).sort((a, b) => a.name.localeCompare(b.name, "de")),
   );
 
-  api.post("/people", { ...admin, schema: { body: { type: "object", additionalProperties: false, required: [...(v2 ? ["firstName", "lastName"] : ["name"]), "roles"], properties: { ...names, roles, email } } } }, async (req, reply) => {
-    const b = req.body as { name?: string; firstName?: string; lastName?: string; roles: string[]; email?: string };
+  api.post("/people", { ...admin, schema: { body: { type: "object", additionalProperties: false, required: [...(v2 ? ["firstName", "lastName"] : ["name"]), "roles"], properties: { ...names, ...nameCts, ...(v2 && { id: { type: "string", format: "uuid" } }), roles, email } } } }, async (req, reply) => {
+    const b = req.body as { id?: string; firstNameCt?: Buffer; lastNameCt?: Buffer; name?: string; firstName?: string; lastName?: string; roles: string[]; email?: string };
     // v2 sends both name parts; v1 sends one name, which a database trigger splits.
     const [first, last] = v2 ? [namePart(b.firstName!), namePart(b.lastName!)] : [undefined, undefined];
     const shown = first ? fullName(first, last!) : b.name!;
@@ -346,9 +348,12 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     if (b.roles.includes("js_coach") && !b.roles.some((r) => LEADER_ROLES.includes(r))) throw new HttpError(400, "validation");
     try {
       const person = await tx(db, async (c) => {
+        await lockNames(c); // person_names before club_keys, the order removePerson takes them in.
         // The address belongs to the account: one account per address, shared by all clubs.
+        const o: typeof b = { ...b, firstName: first, lastName: last }; // The trimmed parts, so the check sees what is stored.
+        await sealedBody(c, o, [["firstName", "firstNameCt", "person.first_name"], ["lastName", "lastNameCt", "person.last_name"]], true);
         const acc = addr ? (await c.query("INSERT INTO account (email) VALUES ($1) RETURNING id", [addr])).rows[0].id : null;
-        const { rows } = await c.query("INSERT INTO person (name, first_name, last_name, roles, section, account_id) VALUES ($1, $2, $3, $4, 'Tu', $5) RETURNING id", [first ?? b.name, first ?? "", last ?? "", b.roles, acc]);
+        const { rows } = await idTaken(() => c.query("INSERT INTO person (id, name, first_name, first_name_ct, last_name, last_name_ct, roles, section, account_id) VALUES (COALESCE($6::uuid, gen_random_uuid()), $1, $2, $7, $3, $8, $4, 'Tu', $5) RETURNING id", [first ?? b.name, first ?? "", last ?? "", b.roles, acc, o.id ?? null, o.firstNameCt ?? null, o.lastNameCt ?? null]));
         await audit(c, req.user!, "people", "person.create", `Person «${shown}» angelegt (${roleText(b.roles)})`, { personId: rows[0].id });
         return adminPerson(c, rows[0].id, req.user!);
       });
@@ -359,7 +364,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     }
   });
 
-  api.patch("/people/:id", { ...admin, schema: { body: { type: "object", additionalProperties: false, properties: { ...names, email, roles, loginLocked: { type: "boolean" }, jsNumber: { type: ["string", "null"], pattern: "^\\d{4,10}$" }, coachFunction: { type: "string", enum: ["leiter", "hilfsleiter"] } } } } }, async (req) => {
+  api.patch("/people/:id", { ...admin, schema: { body: { type: "object", additionalProperties: false, properties: { ...names, ...nameCts, ...(v2 && { coachFunctionCt: ctProp, jsNumberCt: ctProp, jsNumberBidx: bidxProp }), email, roles, loginLocked: { type: "boolean" }, jsNumber: { type: ["string", "null"], pattern: "^\\d{4,10}$" }, coachFunction: { type: "string", enum: ["leiter", "hilfsleiter"] } } } } }, async (req) => {
     const id = (req.params as any).id;
     const b = req.body as { name?: string; firstName?: string; lastName?: string; email?: string; roles?: string[]; loginLocked?: boolean; jsNumber?: string | null; coachFunction?: string };
     if (b.firstName !== undefined) b.firstName = namePart(b.firstName);
@@ -368,6 +373,10 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     if (b.jsNumber !== undefined && !isJs(req.user!)) throw new HttpError(403, "forbidden");
     const addr = b.email === undefined ? undefined : cleanEmail(b.email);
     return tx(db, async (c) => {
+      // A role change may rotate scopes (exclusive lock, `dropLostScopes`): take it first, so the shared lock of a `Ct` check cannot upgrade into a deadlock.
+      if (b.roles) await lockNames(c);
+      if (b.roles) await c.query("SELECT pg_advisory_xact_lock(hashtext('club_keys:' || current_setting('app.club_id')))");
+      await sealedPerson(c, b);
       await updatePerson(c, id, { ...b, email: addr }, req.user!, req.user!.id);
       return adminPerson(c, id, req.user!);
     });

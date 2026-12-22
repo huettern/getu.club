@@ -8,7 +8,7 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 COPY packets/getu/package.json packets/getu/
 RUN pnpm install --frozen-lockfile --filter @getu/api...
-COPY packets/getu/tsconfig.json packets/getu/plan.ts packets/getu/
+COPY packets/getu/tsconfig.json packets/getu/plan.ts packets/getu/sealed.ts packets/getu/
 COPY apps/api/tsconfig.json apps/api/
 COPY apps/api/src apps/api/src
 # the packet builds first: the api imports its dist
@@ -32,6 +32,7 @@ COPY --from=build /repo/packets/getu/dist packets/getu/dist
 COPY packets/getu/manifest.json packets/getu/
 COPY packets/getu/migrations packets/getu/migrations
 COPY apps/api/migrations apps/api/migrations
+COPY crypto/vectors/v1/fields-map.json crypto/vectors/v1/
 COPY seed seed
 WORKDIR /repo/apps/api
 USER node

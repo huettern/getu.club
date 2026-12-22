@@ -9,7 +9,8 @@ import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { buildAwk, buildSheet, formatAwk, formatSheet } from "./nds.js";
 import { jsTaken } from "./people.js";
-import { rolesToV1 } from "./codes.js";
+import { bidxProp, ctCols, ctProp, idTaken, sealedBody, sealedPerson } from "./sealed.js";
+import { isV2, rolesToV1 } from "./codes.js";
 
 // A J+S (Jugend+Sport) course covers weekly training times for a period (ADR 0015); its people, numbers and NDS export are the club's attendance restricted to the sessions in those times.
 
@@ -19,36 +20,36 @@ const date = { type: "string", format: "date" };
 const MAX_DAYS = 366;
 
 type Time = { trainingId: string; weekday: number; startTime: string };
-type Course = { id: string; name: string; ndsNumber: string | null; from: string; to: string; archived: boolean; groupIds: string[]; place: string | null; times: Time[] };
+type Course = { id: string; name: string; ndsNumber: string | null; from: string; to: string; archived: boolean; groupIds: string[]; place: string | null; times: Time[]; nameCt?: any; ndsNumberCt?: any; placeCt?: any };
 
-const SELECT = `SELECT c.id, c.name, c.nds_number AS "ndsNumber", to_char(c.date_from, 'YYYY-MM-DD') AS "from", to_char(c.date_to, 'YYYY-MM-DD') AS "to", c.archived,
+const select = () => `SELECT c.id, c.name, c.nds_number AS "ndsNumber"${ctCols("c.name_ct", "c.nds_number_ct", "c.place_ct")}, to_char(c.date_from, 'YYYY-MM-DD') AS "from", to_char(c.date_to, 'YYYY-MM-DD') AS "to", c.archived,
   COALESCE((SELECT array_agg(g.id ORDER BY g.id) FROM training_group g WHERE NOT g.archived AND g.training_id IN (SELECT t.training_id FROM js_course_time t WHERE t.course_id = c.id)), '{}') AS "groupIds", c.place,
   COALESCE((SELECT json_agg(json_build_object('trainingId', t.training_id, 'weekday', t.weekday, 'startTime', to_char(t.start_time, 'HH24:MI')) ORDER BY t.weekday, t.start_time, t.training_id) FROM js_course_time t WHERE t.course_id = c.id), '[]') AS times FROM js_course c`;
 const loadCourse = async (q: Q, id: string): Promise<Course> => {
-  const c = (await q.query(`${SELECT} WHERE c.id = $1`, [id])).rows[0];
+  const c = (await q.query(`${select()} WHERE c.id = $1`, [id])).rows[0];
   if (!c) throw new HttpError(404, "not_found");
   return c;
 };
 
-type Member = { personId: string; name: string; inCourseAs: string; courseFunction?: string; groups: { id: string; name: string }[]; jsNumber: string | null };
+type Member = { personId: string; name: string; inCourseAs: string; courseFunction?: string; courseFunctionId: string | null; courseFunctionCt: string | null; groups: { id: string; name: string }[]; jsNumber: string | null };
 
 /** Who turns in or leads in the course in the period: the active participants of the groups of the covered trainings, the regular coaches of those groups at a covered time, and everyone recorded present or as Leitung in a covered session. A person who is both is a leader, with their function in the course, else their own. */
 export async function courseMembers(q: Q, c: Pick<Course, "id">, from: string, to: string): Promise<Member[]> {
   const rows = (await q.query(
     `WITH g AS (SELECT id, name FROM training_group WHERE NOT archived AND training_id IN (SELECT training_id FROM js_course_time WHERE course_id = $1)),
      s AS (SELECT x.id FROM session x WHERE x.date BETWEEN $2 AND $3 AND ${coveredBy("x", "$1")}),
-     fn AS (SELECT person_id, function FROM js_course_function WHERE course_id = $1)
-     SELECT p.id, p.name, p.js_number AS js, COALESCE(fn.function, p.coach_function) AS fn, g.id AS gid, g.name AS gname, false AS lead, fn.function AS cf
+     fn AS (SELECT person_id, function, id, b64u(function_ct) AS ct FROM js_course_function WHERE course_id = $1)
+     SELECT p.id, p.name, p.js_number AS js, COALESCE(fn.function, p.coach_function) AS fn, g.id AS gid, g.name AS gname, false AS lead, fn.function AS cf, fn.id AS cfid, fn.ct AS cfct
        FROM person p JOIN participation x ON x.person_id = p.id JOIN g ON g.id = x.group_id LEFT JOIN fn ON fn.person_id = p.id WHERE 'participant' = ANY(p.roles) AND NOT p.participant_archived
-     UNION SELECT p.id, p.name, p.js_number, COALESCE(fn.function, p.coach_function), g.id, g.name, false, fn.function FROM attendance a JOIN person p ON p.id = a.person_id JOIN training_group g ON g.id = a.group_id LEFT JOIN fn ON fn.person_id = p.id WHERE a.session_id IN (SELECT id FROM s)
-     UNION SELECT p.id, p.name, p.js_number, COALESCE(fn.function, p.coach_function), g.id, g.name, true, fn.function FROM regular_coach r JOIN training_time tt ON tt.id = r.training_time_id JOIN person p ON p.id = r.person_id JOIN g ON g.id = r.group_id LEFT JOIN fn ON fn.person_id = p.id
+     UNION SELECT p.id, p.name, p.js_number, COALESCE(fn.function, p.coach_function), g.id, g.name, false, fn.function, fn.id, fn.ct FROM attendance a JOIN person p ON p.id = a.person_id JOIN training_group g ON g.id = a.group_id LEFT JOIN fn ON fn.person_id = p.id WHERE a.session_id IN (SELECT id FROM s)
+     UNION SELECT p.id, p.name, p.js_number, COALESCE(fn.function, p.coach_function), g.id, g.name, true, fn.function, fn.id, fn.ct FROM regular_coach r JOIN training_time tt ON tt.id = r.training_time_id JOIN person p ON p.id = r.person_id JOIN g ON g.id = r.group_id LEFT JOIN fn ON fn.person_id = p.id
        WHERE EXISTS (SELECT 1 FROM js_course_time ct WHERE ct.course_id = $1 AND ct.training_id = tt.training_id AND ct.weekday = tt.weekday AND ct.start_time = tt.start_time)
-     UNION SELECT p.id, p.name, p.js_number, COALESCE(fn.function, p.coach_function), g.id, g.name, true, fn.function FROM attendance_leader l JOIN person p ON p.id = l.person_id JOIN training_group g ON g.id = l.group_id LEFT JOIN fn ON fn.person_id = p.id WHERE l.session_id IN (SELECT id FROM s)`,
+     UNION SELECT p.id, p.name, p.js_number, COALESCE(fn.function, p.coach_function), g.id, g.name, true, fn.function, fn.id, fn.ct FROM attendance_leader l JOIN person p ON p.id = l.person_id JOIN training_group g ON g.id = l.group_id LEFT JOIN fn ON fn.person_id = p.id WHERE l.session_id IN (SELECT id FROM s)`,
     [c.id, from, to],
-  )).rows as { id: string; name: string; js: string | null; fn: "leiter" | "hilfsleiter"; gid: string; gname: string; lead: boolean; cf: "leiter" | "hilfsleiter" | null }[];
+  )).rows as { id: string; name: string; js: string | null; fn: "leiter" | "hilfsleiter"; gid: string; gname: string; lead: boolean; cf: "leiter" | "hilfsleiter" | null; cfid: string | null; cfct: string | null }[];
   const by = new Map<string, Member & { lead: boolean }>();
   for (const r of rows) {
-    const m = by.get(r.id) ?? { personId: r.id, name: r.name, inCourseAs: rolesToV1(["participant"])[0], ...(r.cf && { courseFunction: r.cf }), groups: [], jsNumber: r.js, lead: false };
+    const m = by.get(r.id) ?? { personId: r.id, name: r.name, inCourseAs: rolesToV1(["participant"])[0], ...(r.cf && { courseFunction: r.cf }), courseFunctionId: r.cfid, courseFunctionCt: r.cfct, groups: [], jsNumber: r.js, lead: false };
     by.set(r.id, m);
     if (r.lead && !m.lead) { m.lead = true; m.inCourseAs = r.fn; m.groups = []; } // A leader is listed with the groups they lead.
     if (r.lead === m.lead && !m.groups.some((x) => x.id === r.gid)) m.groups.push({ id: r.gid, name: r.gname });
@@ -117,7 +118,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
   const v2 = isV2Api(api);
   const js = { preValidation: auth(db, "js_coach") };
   const time = { type: "object", additionalProperties: false, required: ["trainingId", "weekday", "startTime"], properties: { trainingId: uuid, weekday: { type: "integer", minimum: 1, maximum: 7 }, startTime: { type: "string", pattern: "^\\d{2}:\\d{2}$" } } };
-  const props = { name: { type: "string", minLength: 1, maxLength: 100 }, ndsNumber: { type: ["string", "null"], maxLength: 50 }, from: date, to: date,
+  const props = { name: { type: "string", minLength: 1, maxLength: 100 }, ndsNumber: { type: ["string", "null"], maxLength: 50 }, from: date, to: date, ...(v2 && { nameCt: ctProp, ndsNumberCt: ctProp, placeCt: ctProp }), 
     ...(v2 ? { place: { type: ["string", "null"], maxLength: 100 }, times: { type: "array", items: time } } : { groupIds: { type: "array", items: uuid, uniqueItems: true } }) };
 
   /** Counts for the list: everybody in the course for its whole period, and how many of them have no number. v1 shows `groupIds`, v2 the times and the place. */
@@ -140,7 +141,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
   };
   /** `set` is the v2 list of times, or true for a changed v1 `groupIds`: the course then covers every current training time of the groups' trainings (a training that is not archived). */
   const write = async (q: Q, c: Course, set: Time[] | boolean) => {
-    await q.query("UPDATE js_course SET name = $2, nds_number = $3, date_from = $4, date_to = $5, archived = $6, place = $7 WHERE id = $1", [c.id, c.name, c.ndsNumber, c.from, c.to, c.archived, c.place]);
+    await q.query("UPDATE js_course SET name = $2, nds_number = $3, date_from = $4, date_to = $5, archived = $6, place = $7, name_ct = COALESCE($8, name_ct), nds_number_ct = COALESCE($9, nds_number_ct), place_ct = COALESCE($10, place_ct) WHERE id = $1", [c.id, c.name, c.ndsNumber, c.from, c.to, c.archived, c.place, c.nameCt ?? null, c.ndsNumberCt ?? null, c.placeCt ?? null]);
     if (Array.isArray(set)) {
       await q.query("DELETE FROM js_course_time WHERE course_id = $1", [c.id]);
       for (const t of set) await q.query("INSERT INTO js_course_time (course_id, training_id, weekday, start_time) VALUES ($1, $2, $3, $4)", [c.id, t.trainingId, t.weekday, t.startTime]);
@@ -155,6 +156,12 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
     await check(q, c);
   };
   const clean = (s: string | null | undefined) => s?.trim() || null;
+  /** The `Ct` of a course write, checked against the values as the server stores them (trimmed, empty as none); returns their bytes. */
+  const sealedCourse = async (q: Q, b: { name?: string; ndsNumber?: string | null; place?: string | null; nameCt?: string; ndsNumberCt?: string; placeCt?: string }) => {
+    const o: Record<string, any> = { name: b.name?.trim(), ndsNumber: b.ndsNumber === undefined ? undefined : clean(b.ndsNumber), place: b.place === undefined ? undefined : clean(b.place), nameCt: b.nameCt, ndsNumberCt: b.ndsNumberCt, placeCt: b.placeCt };
+    await sealedBody(q, o, [["name", "nameCt", "js_course.name"], ["ndsNumber", "ndsNumberCt", "js_course.nds_number"], ["place", "placeCt", "js_course.place"]]);
+    return { nameCt: o.nameCt as Buffer | undefined, ndsNumberCt: o.ndsNumberCt as Buffer | undefined, placeCt: o.placeCt as Buffer | undefined };
+  };
   const key = (t: Time) => `${t.trainingId}|${t.weekday}|${t.startTime}`;
   /** 400 when a time the course does not have yet is not a current training time (a time of a training that is not archived). */
   const checkAdded = async (q: Q, times: Time[], have: Time[]) => {
@@ -164,17 +171,19 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
 
   api.get("/js/courses", { ...js, schema: { querystring: { type: "object", properties: { archived: { type: "string", enum: ["true", "false"] } } } } }, async (req) => { // Query values stay strings: no type coercion.
     const archived = (req.query as { archived?: string }).archived === "true";
-    const rows = (await db.query(`${SELECT} WHERE c.archived = $1 ORDER BY c.date_from DESC, c.name`, [archived])).rows as Course[];
+    const rows = (await db.query(`${select()} WHERE c.archived = $1 ORDER BY c.date_from DESC, c.name`, [archived])).rows as Course[];
     return Promise.all(rows.map((c) => out(db, c)));
   });
 
-  api.post("/js/courses", { ...js, schema: { body: { type: "object", additionalProperties: false, required: ["name", "from", "to", v2 ? "times" : "groupIds"], properties: props } } }, async (req, reply) => {
-    const b = req.body as { name: string; ndsNumber?: string | null; place?: string | null; from: string; to: string; groupIds: string[]; times: Time[] };
+  api.post("/js/courses", { ...js, schema: { body: { type: "object", additionalProperties: false, required: ["name", "from", "to", v2 ? "times" : "groupIds"], properties: { ...props, ...(v2 && { id: uuid }) } } } }, async (req, reply) => {
+    const b = req.body as { id?: string; name: string; ndsNumber?: string | null; place?: string | null; nameCt?: string; ndsNumberCt?: string; placeCt?: string; from: string; to: string; groupIds: string[]; times: Time[] };
     const times = v2 ? [...new Map(b.times.map((t) => [key(t), t])).values()] : [];
     const c = await tx(db, async (q) => {
+      const ct = await sealedCourse(q, b);
+      if ((ct.nameCt || ct.ndsNumberCt || ct.placeCt) && !b.id) throw new HttpError(400, "validation");
       await checkAdded(q, times, []);
-      const id = (await q.query("INSERT INTO js_course (name, date_from, date_to) VALUES ($1, $2, $3) RETURNING id", [b.name.trim(), b.from, b.to])).rows[0].id as string;
-      await write(q, { id, name: b.name.trim(), ndsNumber: clean(b.ndsNumber), place: clean(b.place), from: b.from, to: b.to, archived: false, groupIds: b.groupIds, times: [] }, v2 ? times : true);
+      const id = (await idTaken(() => q.query("INSERT INTO js_course (id, name, date_from, date_to) VALUES (COALESCE($4::uuid, gen_random_uuid()), $1, $2, $3) RETURNING id", [b.name.trim(), b.from, b.to, b.id ?? null]))).rows[0].id as string;
+      await write(q, { id, name: b.name.trim(), ndsNumber: clean(b.ndsNumber), place: clean(b.place), from: b.from, to: b.to, archived: false, groupIds: b.groupIds, times: [], ...ct }, v2 ? times : true);
       await audit(q, req.user!, "people", "js.course.create", `J+S-Kurs «${b.name.trim()}» angelegt`, { courseId: id });
       return out(q, await loadCourse(q, id));
     });
@@ -185,9 +194,10 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
   api.patch("/js/courses/:id", { ...js, schema: { body: { type: "object", additionalProperties: false, properties: { ...props, archived: { type: "boolean" } } } } }, async (req) => {
     const b = req.body as Partial<Course>;
     return tx(db, async (q) => {
-      const cur = (await q.query(`${SELECT} WHERE c.id = $1 FOR UPDATE OF c`, [(req.params as { id: string }).id])).rows[0] as Course | undefined;
+      const ct = await sealedCourse(q, b);
+      const cur = (await q.query(`${select()} WHERE c.id = $1 FOR UPDATE OF c`, [(req.params as { id: string }).id])).rows[0] as Course | undefined;
       if (!cur) throw new HttpError(404, "not_found");
-      const next: Course = { ...cur, ...b, name: b.name?.trim() ?? cur.name, ndsNumber: b.ndsNumber === undefined ? cur.ndsNumber : clean(b.ndsNumber), place: b.place === undefined ? cur.place : clean(b.place) };
+      const next: Course = { ...cur, ...b, name: b.name?.trim() ?? cur.name, ndsNumber: b.ndsNumber === undefined ? cur.ndsNumber : clean(b.ndsNumber), place: b.place === undefined ? cur.place : clean(b.place), ...ct };
       // v2: `times` replaces the times, and only added ones must be current; archiving checks none. v1: a `groupIds` equal to the derived list leaves the times as they are, so a rename from an old app keeps a selection made in version 2.
       const times = v2 && b.times ? [...new Map(b.times.map((t) => [key(t), t])).values()] : null;
       if (times && b.archived !== true) await checkAdded(q, times, cur.times);
@@ -199,24 +209,33 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
   });
 
   /** Sets (or, with null, removes) the function of a person in a course; an entry equal to the person's own function is no entry. Audited only when something changed. */
-  const setFunction = async (req: FastifyRequest, fn: string | null) => {
+  const setFunction = async (req: FastifyRequest, fn: string | null, seal?: { id?: string; functionCt?: string }) => {
     const { id, personId } = req.params as { id: string; personId: string };
     await tx(db, async (q) => {
       const c = await loadCourse(q, id);
       const p = (await q.query("SELECT name, coach_function AS fn FROM person WHERE id = $1", [personId])).rows[0];
       if (!p) throw new HttpError(404, "not_found");
-      const had = (await q.query("SELECT function FROM js_course_function WHERE course_id = $1 AND person_id = $2", [id, personId])).rows[0]?.function ?? null;
+      const row = (await q.query("SELECT id, function FROM js_course_function WHERE course_id = $1 AND person_id = $2 FOR UPDATE", [id, personId])).rows[0];
+      const had = row?.function ?? null;
       const want = fn === p.fn ? null : fn;
-      if (want === had) return;
-      if (want) await q.query("INSERT INTO js_course_function (course_id, person_id, function) VALUES ($1, $2, $3) ON CONFLICT (club_id, course_id, person_id) DO UPDATE SET function = EXCLUDED.function", [id, personId, want]);
+      const o: Record<string, any> = { function: want ?? undefined, functionCt: want ? seal?.functionCt : undefined, id: seal?.id };
+      if (seal?.functionCt && !want) throw new HttpError(400, "validation"); // A `Ct` for a function that is not stored (it equals the person's own).
+      await sealedBody(q, o, [["function", "functionCt", "js_course_function.function"]]);
+      // A stored row keeps its id: a different `id` is another row's (409 `list_stale`); a client id for no row is inserted as given.
+      if (o.id && row && o.id !== row.id) throw new HttpError(409, "list_stale");
+      if (o.functionCt && !o.id) throw new HttpError(400, "validation");
+      if (want === had && !o.functionCt) return;
+      // An upsert, so two first writes cannot fail on the key; on a conflict a `Ct` stays only if its id is the stored row's, else the stored one is cleared.
+      if (want) await idTaken(() => q.query("INSERT INTO js_course_function (id, course_id, person_id, function, function_ct) VALUES (COALESCE($4::uuid, gen_random_uuid()), $1, $2, $3, $5) ON CONFLICT (club_id, course_id, person_id) DO UPDATE SET function = EXCLUDED.function, function_ct = CASE WHEN EXCLUDED.function_ct IS NULL THEN js_course_function.function_ct WHEN js_course_function.id = EXCLUDED.id THEN EXCLUDED.function_ct END", [id, personId, want, o.id ?? null, o.functionCt ?? null]));
       else await q.query("DELETE FROM js_course_function WHERE course_id = $1 AND person_id = $2", [id, personId]);
       await audit(q, req.user!, "people", "js.course.function", `J+S-Kurs «${c.name}»: Funktion von «${p.name}» ${want ? `auf ${want === "leiter" ? "Leiter/in" : "Hilfsleiter/in"} gesetzt` : "zurückgesetzt"}`, { courseId: id, personId });
     });
   };
   if (v2) {
     const params = { type: "object", properties: { id: uuid, personId: uuid } };
-    api.put("/js/courses/:id/functions/:personId", { ...js, schema: { params, body: { type: "object", additionalProperties: false, required: ["function"], properties: { function: { type: "string", enum: ["leiter", "hilfsleiter"] } } } } }, async (req, reply) => {
-      await setFunction(req, (req.body as { function: string }).function);
+    api.put("/js/courses/:id/functions/:personId", { ...js, schema: { params, body: { type: "object", additionalProperties: false, required: ["function"], properties: { function: { type: "string", enum: ["leiter", "hilfsleiter"] }, id: uuid, functionCt: ctProp } } } }, async (req, reply) => {
+      const { function: fn, ...seal } = req.body as { function: string; id?: string; functionCt?: string };
+      await setFunction(req, fn, seal);
       return reply.status(204).send();
     });
     api.delete("/js/courses/:id/functions/:personId", { ...js, schema: { params } }, async (req, reply) => {
@@ -231,7 +250,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
     const c = await loadCourse(db, (req.params as { id: string }).id);
     const p = await period(db, c, req.query as { from?: string; to?: string }, false);
     const members = await courseMembers(db, c, p.from, p.to);
-    return v2 ? members : members.map(({ courseFunction: _f, ...m }) => m);
+    return v2 ? members : members.map(({ courseFunction: _f, courseFunctionId: _i, courseFunctionCt: _c, ...m }) => m);
   });
 
   api.get("/js/courses/:id/export", { ...js, schema: { querystring: range } }, async (req) => {
@@ -257,22 +276,24 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
 
   // Everybody in an active course without a J+S number, for the hint «J+S-Nr. fehlt» in Personen.
   api.get("/js/missing-numbers", js, async () => {
-    const courses = (await db.query(`${SELECT} WHERE NOT c.archived`)).rows as Course[];
+    const courses = (await db.query(`${select()} WHERE NOT c.archived`)).rows as Course[];
     const ids = new Set<string>();
     for (const c of courses) for (const m of await courseMembers(db, c, c.from, c.to)) if (!m.jsNumber) ids.add(m.personId);
     return { personIds: [...ids] };
   });
 
   // A J+S coach without an admin role sets numbers inline in the course table.
-  api.put("/js/people/:id/number", { ...js, schema: { body: { type: "object", additionalProperties: false, required: ["jsNumber"], properties: { jsNumber: { type: ["string", "null"], pattern: "^\\d{4,10}$" } } } } }, async (req) => {
+  api.put("/js/people/:id/number", { ...js, schema: { body: { type: "object", additionalProperties: false, required: ["jsNumber"], properties: { jsNumber: { type: ["string", "null"], pattern: "^\\d{4,10}$" }, ...(v2 && { jsNumberCt: ctProp, jsNumberBidx: bidxProp }) } } } }, async (req) => {
     const id = (req.params as { id: string }).id;
-    const jsNumber = (req.body as { jsNumber: string | null }).jsNumber;
+    const b = req.body as { jsNumber: string | null; jsNumberCt?: Buffer; jsNumberBidx?: Buffer };
+    const jsNumber = b.jsNumber;
     return tx(db, async (c) => {
+      await sealedPerson(c, b);
       const cur = (await c.query("SELECT name, js_number AS js FROM person WHERE id = $1 FOR UPDATE", [id])).rows[0];
       if (!cur) throw new HttpError(404, "not_found");
-      await c.query("UPDATE person SET js_number = $2 WHERE id = $1", [id, jsNumber]).catch((e) => { throw jsTaken(e); });
+      await c.query("UPDATE person SET js_number = $2, js_number_ct = COALESCE($3, js_number_ct), js_number_bidx = COALESCE($4, js_number_bidx) WHERE id = $1", [id, jsNumber, b.jsNumberCt ?? null, b.jsNumberBidx ?? null]).catch((e) => { throw jsTaken(e); });
       if (cur.js !== jsNumber) await audit(c, req.user!, "people", "person.update", `Person «${cur.name}» geändert: J+S-Nummer`, { personId: id });
-      return { personId: id, jsNumber };
+      return { personId: id, jsNumber, ...(v2 && { jsNumberCt: (await c.query("SELECT b64u(js_number_ct) AS ct FROM person WHERE id = $1", [id])).rows[0].ct }) };
     });
   });
 }

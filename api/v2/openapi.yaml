@@ -72,6 +72,60 @@ info:
     from the packet manifest (`packets/getu/manifest.json`), which each client
     bundles. Codes are upper case only, in requests, responses and import files;
     any other spelling (v1's `Ba`, `Re`, `Bo`, `Sp`) gets 400 `validation`.
+
+
+    **Sealed fields** (ADR 0020 decisions 5 and 6, crypto spec §5). A property
+    `<name>Ct` carries the envelope of the plaintext property `<name>` of the
+    same object, sealed under the scope its `x-data-class` names (`club_words`
+    club, `personal` people, `js` js). In requests it is optional (`Sealed` of
+    `crypto.yaml`); responses always write it (`NullableSealed`), null while the
+    value is not sealed. Until the contract release (R3):
+
+    - A write sends the plaintext alone or the plaintext and its `Ct`; a `Ct`
+    without its plaintext, or next to a plaintext that is null or an empty
+    string, is 400 `validation` unless the operation says otherwise (an empty
+    string counts as no value: `GET /club/reseal` never lists it, and the R3
+    precondition, that every non-empty plaintext has its `Ct`, accepts it
+    without one); a `Ct` sent as null counts as absent. Any change of a stored
+    plaintext value that does not store its `Ct` in the same write, by any
+    route, import or server computation (the attendance move rule, a deleted
+    person leaving a list), sets the stored ciphertext to null, and for the J+S
+    number also its blind index; a write with both stores both. The client seals
+    the value as the server stores it (trimmed where the operation trims).
+
+    - Every `Ct` is checked before it is stored: at least 78 bytes and at most
+    64 KiB, suite 1, the field's scope byte (400 `validation` otherwise), and
+    the scope's current epoch (409 `key_epoch_stale`: the client reloads `GET
+    /club/keys` and seals again). A `personal` or `js` value is 409
+    `key_setup_required` until two club_admins have a key and a wrap of the
+    current `people` epoch (`ClubKeys.keyedAdmins`, crypto spec §7); plaintext
+    keeps working.
+
+    - The `ad` of an envelope names its row by the row's id. A create that sends
+    any `Ct` also sends a client-chosen `id` (a random uuid; 400 `validation`
+    without one); a create may send an `id` without a `Ct`. 409 `id_taken` when
+    any row of that table already has that id, in this club or another, with the
+    same answer either way (a retried create: the client reloads, and chooses a
+    new id when the row is not there); the server never updates or moves a row
+    found by a client-chosen id. On a row that exists the id is the one read;
+    where a write may create or replace a row (a `rowId` or `id` named on the
+    operation), another id than the stored row's is 409 `list_stale`.
+
+    - Readers show the opened `Ct`, else the plaintext; a `Ct` that fails to
+    open is shown as an error, never replaced by the plaintext. The client opens
+    every `Ct` it built before it sends it (crypto spec §6.4). Client builds
+    made for the contract release show no plaintext property of a sealed field
+    even if a response carries one (crypto spec §5).
+
+    - Copies of a sealed value inside other objects (a person's, group's,
+    training's or facility's name in a slot, the plan, a log line or an export
+    preview) get no `Ct`: clients resolve the id against the owning list, which
+    carries it (`GET /people`, `/participants`, `/groups`, `/trainings`,
+    `/facilities`, `/calendar`, `/js/courses`, `/packets/getu/element-lists`).
+
+
+    The contract release removes the plaintext properties, their copies and the
+    server computations that read them (ADR 0020 «Expand, migrate, contract»).
 servers:
   - url: /api/v2
 tags:
@@ -674,6 +728,19 @@ paths:
                   minLength: 1
                   maxLength: 100
                   description: Trimmed.
+                id:
+                  type: string
+                  format: uuid
+                  description: >-
+                    Client-chosen id of the new row; required with any `Ct`
+                    (core «Sealed fields»).
+                  x-data-class: structure
+                firstNameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: personal
+                lastNameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: personal
                 roles:
                   type: array
                   minItems: 1
@@ -717,9 +784,12 @@ paths:
         person's sessions.
 
         `jsNumber` also needs the caller to hold the role `js_coach` (403
-        `forbidden` otherwise; `jsNumber` in responses is null for callers
-        without it); `roles` may carry `js_coach` next to a coach role (400
-        `validation` without one); `coachFunction` is `leiter` or `hilfsleiter`.
+        `forbidden` otherwise; `jsNumber` and `jsNumberCt` in responses are null
+        for callers without it); `jsNumberCt` comes with `jsNumberBidx`, whose
+        uniqueness in the club is checked like the number's (409
+        `js_number_taken`); `roles` may carry `js_coach` next to a coach role
+        (400 `validation` without one); `coachFunction` is `leiter` or
+        `hilfsleiter`.
 
         409 codes: `email_taken`; `js_number_taken` (another person of the club
         has that J+S number); `last_admin` (the last unlocked club_admin would
@@ -750,6 +820,12 @@ paths:
                   minLength: 1
                   maxLength: 100
                   description: Trimmed.
+                firstNameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: personal
+                lastNameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: personal
                 email:
                   type: string
                   minLength: 3
@@ -763,8 +839,23 @@ paths:
                   type: boolean
                 jsNumber:
                   $ref: '#/components/schemas/NullableJsNumber'
+                jsNumberCt:
+                  $ref: '#/components/schemas/Sealed'
+                  description: >-
+                    With a `jsNumber` that is not null; same role rule as
+                    `jsNumber`.
+                  x-data-class: js
+                jsNumberBidx:
+                  $ref: '#/components/schemas/Bytes'
+                  description: >-
+                    Blind index of the J+S number (crypto spec §5.1, 32 bytes);
+                    required together with `jsNumberCt`.
+                  x-data-class: structure
                 coachFunction:
                   $ref: '#/components/schemas/CoachFunction'
+                coachFunctionCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: personal
       responses:
         '200':
           description: Updated.
@@ -972,6 +1063,19 @@ paths:
                   minLength: 1
                   maxLength: 100
                   description: A new person, with `firstName`.
+                id:
+                  type: string
+                  format: uuid
+                  description: >-
+                    A new person: its client-chosen id; required with any `Ct`
+                    (core «Sealed fields»).
+                  x-data-class: structure
+                firstNameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: personal
+                lastNameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: personal
                 personId:
                   type: string
                   format: uuid
@@ -997,6 +1101,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -1043,6 +1149,12 @@ paths:
                   minLength: 1
                   maxLength: 100
                   description: Trimmed.
+                firstNameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: personal
+                lastNameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: personal
                 groupIds:
                   type: array
                   items:
@@ -1052,6 +1164,18 @@ paths:
                   type: boolean
                 jsNumber:
                   $ref: '#/components/schemas/NullableJsNumber'
+                jsNumberCt:
+                  $ref: '#/components/schemas/Sealed'
+                  description: >-
+                    With a `jsNumber` that is not null; same role rule as
+                    `jsNumber`.
+                  x-data-class: js
+                jsNumberBidx:
+                  $ref: '#/components/schemas/Bytes'
+                  description: >-
+                    Blind index of the J+S number (crypto spec §5.1, 32 bytes);
+                    required together with `jsNumberCt`.
+                  x-data-class: structure
       responses:
         '200':
           description: Updated.
@@ -1245,6 +1369,31 @@ paths:
         The log gets a line for a changed leader list («Marco · Tu 1: Leitung
         Marco, Lea») and for changed drivers («Marco · Fahrt: Marco»).
 
+        Sealed lists (ADR 0020 decision 6, core «Sealed fields»): an entry may
+        carry `presentCt`, the sealed list of everyone present in it after this
+        save (an empty list for `empty` and `skipped`), with `rowId`,
+        `presentCount` and `recordedAt` as read; `presentCt` needs no `added` or
+        `removed`. The client applies the move rule above to the lists of that
+        date itself and sends every entry whose list it changed. 409
+        `list_stale` when the entry's stored `recordedAt` or `rowId` differs
+        from the one sent (the client re-reads, re-applies its change and
+        retries). Until the contract release the server keeps applying `added`
+        and `removed` and the move rule to its plaintext rows and keeps
+        `presentCount` from them: a `presentCount` other than the number of
+        people present after the save is 400 `validation`, and an entry whose
+        plaintext rows change without a `presentCt` in this request (the move
+        rule included) gets `presentCt` null. A leader row kept by a save keeps
+        its `rowId`; `leaderFunctions` gives the `rowId` of new rows and the
+        sealed copy of each leader's function, which the server stores next to
+        the function it copies (400 `validation` for a person not in `leaders`).
+        400 `validation` too: a `presentCt` for an entry that ends up not
+        recorded (nobody present, neither `empty` nor `skipped`), a `presentCt`
+        for an entry whose rows did not change when no list is stored for it, a
+        `presentCount` without `presentCt`, a `presentCt` without `rowId`, the
+        same `personId` twice in `leaderFunctions`, and a `functionCt` for a
+        kept leader row that has no stored function. The `rowId` of a new entry
+        or leader row is chosen by the client.
+
         400 `validation`: date after today (Europe/Zurich), unknown group,
         unknown person or not an active participant, leader without a coaching
         role, `durationMin` not allowed for the kind, driver on a non-Wettkampf
@@ -1305,12 +1454,67 @@ paths:
                         items:
                           type: string
                           format: uuid
+                      rowId:
+                        type: string
+                        format: uuid
+                        description: >-
+                          With `presentCt`: the entry's `rowId` as read, or a
+                          client-chosen id when it was null.
+                        x-data-class: structure
+                      presentCt:
+                        $ref: '#/components/schemas/Sealed'
+                        description: >-
+                          The present list of this entry after the save (see the
+                          operation).
+                        x-data-class: personal
+                      presentCount:
+                        type: integer
+                        minimum: 0
+                        description: 'With `presentCt`: the number of ids in it.'
+                        x-data-class: structure
+                      recordedAt:
+                        type:
+                          - string
+                          - 'null'
+                        format: date-time
+                        description: >-
+                          With `presentCt`: the entry's `recordedAt` as read
+                          (null: not recorded).
+                        x-data-class: structure
                       leaders:
                         type: array
                         items:
                           type: string
                           format: uuid
                         description: Replaces the group saved leaders; omitted = unchanged.
+                      leaderFunctions:
+                        type: array
+                        description: >-
+                          Only with `leaders`: at most one item per person in
+                          `leaders`, carrying the function the client copied,
+                          sealed.
+                        items:
+                          type: object
+                          additionalProperties: false
+                          required:
+                            - personId
+                            - rowId
+                            - functionCt
+                          properties:
+                            personId:
+                              type: string
+                              format: uuid
+                              x-data-class: structure
+                            rowId:
+                              type: string
+                              format: uuid
+                              description: >-
+                                The leader's `rowId` as read, or a client-chosen
+                                id for a new or prefilled leader.
+                              x-data-class: structure
+                            functionCt:
+                              $ref: '#/components/schemas/Sealed'
+                              x-data-class: personal
                       empty:
                         type: boolean
                         description: >-
@@ -1346,6 +1550,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -1383,7 +1589,8 @@ paths:
         Role club_admin. All three values, each at least 0 with at most two
         decimals (400 `validation` otherwise). A change applies to every period,
         past ones included (one set, no history). Audit area `pay`, action
-        `pay.rates`.
+        `pay.rates`. `valueCt` (scope js) needs `id` (core «Sealed fields»); the
+        three plaintext values stay required until the contract release.
       requestBody:
         required: true
         content:
@@ -1403,6 +1610,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -2016,6 +2225,16 @@ paths:
                 name:
                   type: string
                   minLength: 1
+                id:
+                  type: string
+                  format: uuid
+                  description: >-
+                    Client-chosen id of the new row; required with any `Ct`
+                    (core «Sealed fields»).
+                  x-data-class: structure
+                nameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: club_words
                 resources:
                   $ref: '#/components/schemas/FacilityResources'
       responses:
@@ -2031,6 +2250,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -2057,6 +2278,9 @@ paths:
                 name:
                   type: string
                   minLength: 1
+                nameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: club_words
                 resources:
                   $ref: '#/components/schemas/FacilityResources'
                 archived:
@@ -2076,6 +2300,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -2127,6 +2353,16 @@ paths:
                 name:
                   type: string
                   minLength: 1
+                id:
+                  type: string
+                  format: uuid
+                  description: >-
+                    Client-chosen id of the new row; required with any `Ct`
+                    (core «Sealed fields»).
+                  x-data-class: structure
+                nameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: club_words
                 pos:
                   type: integer
       responses:
@@ -2142,6 +2378,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -2168,6 +2406,9 @@ paths:
                 name:
                   type: string
                   minLength: 1
+                nameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: club_words
                 pos:
                   type: integer
                 archived:
@@ -2187,6 +2428,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -2274,6 +2517,19 @@ paths:
                   minLength: 1
                 level:
                   type: string
+                id:
+                  type: string
+                  format: uuid
+                  description: >-
+                    Client-chosen id of the new row; required with any `Ct`
+                    (core «Sealed fields»).
+                  x-data-class: structure
+                nameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: club_words
+                levelCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: club_words
                 coachesNeeded:
                   type: integer
                   minimum: 0
@@ -2296,6 +2552,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -2396,6 +2654,12 @@ paths:
                   minLength: 1
                 level:
                   type: string
+                nameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: club_words
+                levelCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: club_words
                 coachesNeeded:
                   type: integer
                   minimum: 0
@@ -2423,6 +2687,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -2545,6 +2811,16 @@ paths:
                 label:
                   type: string
                   minLength: 1
+                id:
+                  type: string
+                  format: uuid
+                  description: >-
+                    Client-chosen id of the new row; required with any `Ct`
+                    (core «Sealed fields»).
+                  x-data-class: structure
+                labelCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: club_words
                 noTraining:
                   type: boolean
                 trainingId:
@@ -2575,6 +2851,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -2656,6 +2934,9 @@ paths:
                 label:
                   type: string
                   minLength: 1
+                labelCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: club_words
                 noTraining:
                   type: boolean
                 trainingId:
@@ -2679,6 +2960,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -4059,6 +4342,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -4109,6 +4394,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -4211,6 +4498,20 @@ paths:
                 function:
                   $ref: '#/components/schemas/CoachFunction'
                   x-data-class: js
+                id:
+                  type: string
+                  format: uuid
+                  description: >-
+                    With `functionCt`: the entry's `courseFunctionId` as read,
+                    or a client-chosen id when the course has no entry for the
+                    person (core «Sealed fields»).
+                  x-data-class: structure
+                functionCt:
+                  $ref: '#/components/schemas/Sealed'
+                  description: >-
+                    Sealed under people (ADR 0020 decision for Noah 1 (b)), so a
+                    coach's client can copy it into a Leitung.
+                  x-data-class: personal
       responses:
         '204':
           description: Saved.
@@ -4222,6 +4523,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -4421,8 +4724,8 @@ paths:
         Role js_coach, for any person of the club (a J+S-Coach without an admin
         role fills the gaps of a course with this). `null` clears. 400
         `validation` for a number that is not 4 to 10 digits; 409
-        `js_number_taken` when another person of the club has it. Audit area
-        `people`.
+        `js_number_taken` when another person of the club has it, or has the
+        same `jsNumberBidx`. Audit area `people`.
       parameters:
         - name: id
           in: path
@@ -4439,6 +4742,16 @@ paths:
               properties:
                 jsNumber:
                   $ref: '#/components/schemas/NullableJsNumber'
+                jsNumberCt:
+                  $ref: '#/components/schemas/Sealed'
+                  description: With a `jsNumber` that is not null (core «Sealed fields»).
+                  x-data-class: js
+                jsNumberBidx:
+                  $ref: '#/components/schemas/Bytes'
+                  description: >-
+                    Blind index of the J+S number (crypto spec §5.1, 32 bytes);
+                    required together with `jsNumberCt`.
+                  x-data-class: structure
       responses:
         '200':
           description: The number after the change.
@@ -4454,6 +4767,9 @@ paths:
                     format: uuid
                   jsNumber:
                     $ref: '#/components/schemas/NullableJsNumber'
+                  jsNumberCt:
+                    $ref: '#/components/schemas/NullableSealed'
+                    x-data-class: js
         '400':
           $ref: '#/components/responses/Validation'
         '401':
@@ -5792,7 +6108,19 @@ paths:
         recovery key (409 `wraps_incomplete` otherwise; a key still in `todo`
         does not block); it becomes current and clears the pending rotation.
 
-        - Any other epoch: 409 `key_epoch_stale`.
+        - Epoch below the current one (crypto spec §6.4, ADR 0020 pull request
+        7): adds wraps for member accounts entitled to the scope now that lack
+        one (never the club recovery key, whose wrap of that epoch is never
+        replaced), while that epoch still holds ciphertext, which the server
+        reads as: its wrap to the club recovery key is still stored (`PUT
+        /club/reseal` deletes an epoch's wraps once none of its ciphertext is
+        left). Otherwise the recipient and signer rules of the current epoch. So
+        a member who joins or gains the scope after a rotation reads what is not
+        yet re-sealed; the admin client wraps every older epoch it still holds
+        when it wraps the current one to that member.
+
+        - Any other epoch (above the current one plus one, or an older epoch
+        without ciphertext): 409 `key_epoch_stale`.
 
         Scope 131 has only epoch 1.
       requestBody:
@@ -5996,6 +6324,134 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '409':
           $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+  /club/reseal:
+    get:
+      operationId: listReseal
+      tags:
+        - keys
+      summary: Values to seal or to re-seal
+      description: >
+        Role club_admin with an account key, in the admin's own session (403
+        `forbidden` for a support session, although it is a `GET`). Up to
+        `limit` values of sealed fields (ADR 0020 decision 4) that need work: a
+        plaintext value whose ciphertext is null (the one-time encryption, M6.5;
+        `plain` set, `ct` null), or a ciphertext of an epoch below its scope's
+        current one (rotation, crypto spec §6.4; `ct` set, `plain` null). List
+        fields (`attendance_group.present`,
+        `packet_getu_element_list.assignees`) give `plain` as the canonical JSON
+        the client seals, and so does `setting.value` (the pay rates in integer
+        Rappen, crypto spec §5); the client checks the field's rule on `plain`
+        before it seals it. `remaining` counts what is left after this batch. No
+        side effects. Bodies are never logged.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 500
+            default: 100
+      responses:
+        '200':
+          description: The batch.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - items
+                  - remaining
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ResealItem'
+                  remaining:
+                    type: integer
+                    minimum: 0
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    put:
+      operationId: putReseal
+      tags:
+        - keys
+      summary: Write sealed values
+      description: >
+        Role club_admin with an account key. Each item writes `ct` (and `bidx`,
+        32 bytes, which `person.js_number` requires and every other field
+        refuses: 400 `validation`) only when the value still matches `token`
+        from `GET /club/reseal`; otherwise it is skipped and comes back in the
+        next batch. Every `ct` passes the envelope check of ADR 0020 decision 5
+        (409 `key_setup_required` for `people` and `js` values until two
+        club_admins have keys, crypto spec §7); the server cannot check the
+        `ad`, so the client opens each `ct` it built before it sends it. One
+        transaction; when it leaves no ciphertext of an old epoch of a scope in
+        any registered field, the server deletes every wrap of that epoch, the
+        club recovery key's included (crypto spec §6.4). 409 `js_number_taken`
+        when a `bidx` is used by another person of the club; nothing in the
+        batch is written then. The request body is at most 1 MiB (413
+        `validation`, as for the club logo): a client splits a batch by size as
+        well as by `maxItems`. Bodies are never logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - items
+              properties:
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 500
+                  items:
+                    $ref: '#/components/schemas/ResealWrite'
+      responses:
+        '200':
+          description: What was written.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - written
+                  - skipped
+                properties:
+                  written:
+                    type: integer
+                    minimum: 0
+                  skipped:
+                    type: integer
+                    minimum: 0
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          description: Body larger than 1 MiB (`validation`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -6385,6 +6841,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -6421,6 +6879,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -6571,6 +7031,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -6972,8 +7434,10 @@ components:
         `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`,
         `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`,
         `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`,
-        `already_member`, `last_platform_admin`, `club_suspended` or
-        `js_place_missing`, as described on the operation).
+        `already_member`, `last_platform_admin`, `club_suspended`,
+        `js_place_missing`, `id_taken`, `key_epoch_stale` or
+        `key_setup_required`, as described on the operation or in «Sealed
+        fields»).
       content:
         application/problem+json:
           schema:
@@ -7499,6 +7963,12 @@ components:
           description: >-
             Optional, always sent by the server. Empty for a person migrated
             from a single-word name until it is edited.
+        firstNameCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: personal
+        lastNameCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: personal
         roles:
           type: array
           items:
@@ -7513,8 +7983,15 @@ components:
           description: The groups when the person is a participant, else empty.
         jsNumber:
           $ref: '#/components/schemas/NullableJsNumber'
+        jsNumberCt:
+          $ref: '#/components/schemas/NullableSealed'
+          description: Null as `jsNumber` for callers without `js_coach`.
+          x-data-class: js
         coachFunction:
           $ref: '#/components/schemas/CoachFunction'
+        coachFunctionCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: personal
         email:
           type:
             - string
@@ -7576,6 +8053,12 @@ components:
           description: >-
             Optional, always sent by the server. Empty until edited for a
             migrated single-word name.
+        firstNameCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: personal
+        lastNameCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: personal
         roles:
           type: array
           items:
@@ -7591,6 +8074,10 @@ components:
           type: boolean
         jsNumber:
           $ref: '#/components/schemas/NullableJsNumber'
+        jsNumberCt:
+          $ref: '#/components/schemas/NullableSealed'
+          description: Null as `jsNumber` for callers without `js_coach`.
+          x-data-class: js
     PayRates:
       type: object
       additionalProperties: false
@@ -7617,6 +8104,23 @@ components:
           minimum: 0
           maximum: 100000
           description: CHF per Fahrt.
+        id:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: >-
+            Optional, always sent by the server: id of the stored rates (null
+            while the club has none). A write with `valueCt` names it as read,
+            or a client-chosen id when it was null (core «Sealed fields»).
+          x-data-class: structure
+        valueCt:
+          $ref: '#/components/schemas/NullableSealed'
+          description: >-
+            The three rates as integer Rappen in the canonical JSON of crypto
+            spec §5 (`{"fahrt":70,"hilfsleiter":4100,"leiter":5250}` for CHF
+            0.70, 41.00, 52.50), sealed as `setting.value`; optional on write.
+          x-data-class: js
     PayCounts:
       type: object
       required:
@@ -7812,6 +8316,21 @@ components:
           type: string
         function:
           $ref: '#/components/schemas/CoachFunction'
+        rowId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: >-
+            Optional, always sent by the server. Id of the saved Leitung row,
+            which the `ad` of `functionCt` names; null while prefilled.
+          x-data-class: structure
+        functionCt:
+          $ref: '#/components/schemas/NullableSealed'
+          description: >-
+            Optional, always sent by the server. `function` sealed (ADR 0020
+            decision for Noah 1 (b)).
+          x-data-class: personal
         until:
           type:
             - string
@@ -8046,6 +8565,30 @@ components:
                   - string
                   - 'null'
                 format: date-time
+              rowId:
+                type:
+                  - string
+                  - 'null'
+                format: uuid
+                description: >-
+                  Optional, always sent by the server. Id of the stored list of
+                  this entry, which the `ad` of `presentCt` names; null while
+                  nothing is stored.
+                x-data-class: structure
+              presentCt:
+                $ref: '#/components/schemas/NullableSealed'
+                description: >-
+                  Optional, always sent by the server. Who was present: the
+                  canonical JSON of the sorted person ids (crypto spec §5),
+                  sealed as `attendance_group.present`.
+                x-data-class: personal
+              presentCount:
+                type: integer
+                minimum: 0
+                description: >-
+                  Optional, always sent by the server. Number of people present
+                  (threat model §7).
+                x-data-class: structure
               empty:
                 type: boolean
                 description: >-
@@ -8171,6 +8714,12 @@ components:
           type: string
         level:
           type: string
+        nameCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: club_words
+        levelCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: club_words
         coachesNeeded:
           type: integer
           minimum: 0
@@ -8270,6 +8819,9 @@ components:
           format: uuid
         name:
           type: string
+        nameCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: club_words
         resources:
           $ref: '#/components/schemas/FacilityResources'
         archived:
@@ -8303,6 +8855,9 @@ components:
           format: uuid
         name:
           type: string
+        nameCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: club_words
         pos:
           type: integer
         archived:
@@ -8336,6 +8891,9 @@ components:
           format: date
         label:
           type: string
+        labelCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: club_words
         noTraining:
           type: boolean
         trainingId:
@@ -8860,6 +9418,7 @@ components:
             - training_cancelled
             - invite_invalid
             - email_taken
+            - js_number_taken
             - preview_stale
             - mass_withdrawal
             - list_stale
@@ -8887,6 +9446,8 @@ components:
             - roster_stale
             - wraps_incomplete
             - key_epoch_stale
+            - key_setup_required
+            - id_taken
             - password_upgrade_required
             - privacy_version_stale
     FacilityResources:
@@ -8898,6 +9459,29 @@ components:
       additionalProperties:
         type: integer
         minimum: 0
+    NullableSealed:
+      type:
+        - string
+        - 'null'
+      minLength: 104
+      maxLength: 87382
+      pattern: ^[A-Za-z0-9_-]+$
+      description: >-
+        `Sealed` in a response: null while the value is not sealed (ADR 0020
+        decision 6, `core.yaml` «Sealed fields»).
+    Sealed:
+      type: string
+      minLength: 104
+      maxLength: 87382
+      pattern: ^[A-Za-z0-9_-]+$
+      description: >-
+        A field envelope of crypto spec §5 (suite, scope, epoch, nonce,
+        ciphertext with tag), base64url without padding. Every module refers to
+        this schema for a sealed property (ADR 0002 decision 4).
+    Bytes:
+      type: string
+      pattern: ^[A-Za-z0-9_-]*$
+      description: Bytes, base64url without padding.
     Membership:
       type: object
       required:
@@ -9065,13 +9649,26 @@ components:
         - to
         - times
       properties:
+        id:
+          type: string
+          format: uuid
+          description: >-
+            Client-chosen id of the new course; required with any `Ct` (core
+            «Sealed fields»).
+          x-data-class: structure
         name:
           type: string
           minLength: 1
           maxLength: 100
+        nameCt:
+          $ref: '#/components/schemas/Sealed'
+          x-data-class: js
         ndsNumber:
           $ref: '#/components/schemas/NullableString'
           description: 'The course number from the NDS, shown only. Empty or null: none.'
+        ndsNumberCt:
+          $ref: '#/components/schemas/Sealed'
+          x-data-class: js
         place:
           type:
             - string
@@ -9080,6 +9677,9 @@ components:
           description: >-
             Locality of the course, written as ORT in its NDS file. Trimmed;
             empty or null: none.
+          x-data-class: js
+        placeCt:
+          $ref: '#/components/schemas/Sealed'
           x-data-class: js
         from:
           type: string
@@ -9098,14 +9698,23 @@ components:
           type: string
           minLength: 1
           maxLength: 100
+        nameCt:
+          $ref: '#/components/schemas/Sealed'
+          x-data-class: js
         ndsNumber:
           $ref: '#/components/schemas/NullableString'
+        ndsNumberCt:
+          $ref: '#/components/schemas/Sealed'
+          x-data-class: js
         place:
           type:
             - string
             - 'null'
           maxLength: 100
           description: Trimmed; null or empty clears.
+          x-data-class: js
+        placeCt:
+          $ref: '#/components/schemas/Sealed'
           x-data-class: js
         from:
           type: string
@@ -9137,11 +9746,20 @@ components:
           format: uuid
         name:
           type: string
+        nameCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: js
         ndsNumber:
           $ref: '#/components/schemas/NullableString'
+        ndsNumberCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: js
         place:
           type: string
           description: Absent when the course has none.
+          x-data-class: js
+        placeCt:
+          $ref: '#/components/schemas/NullableSealed'
           x-data-class: js
         from:
           type: string
@@ -9187,6 +9805,20 @@ components:
             Present only when the course sets a function for the person (`PUT
             /js/courses/{id}/functions/{personId}`).
           x-data-class: js
+        courseFunctionId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: >-
+            Optional, always sent by the server. Id of the course's entry for
+            the person, which the `ad` of `courseFunctionCt` names; null without
+            one.
+          x-data-class: structure
+        courseFunctionCt:
+          $ref: '#/components/schemas/NullableSealed'
+          description: Optional, always sent by the server.
+          x-data-class: personal
         groups:
           type: array
           items:
@@ -9797,17 +10429,6 @@ components:
         size:
           type: integer
           description: Bytes.
-    Bytes:
-      type: string
-      pattern: ^[A-Za-z0-9_-]*$
-      description: Bytes, base64url without padding.
-    Sealed:
-      type: string
-      pattern: ^[A-Za-z0-9_-]+$
-      description: >-
-        A field envelope of crypto spec §5 (suite, scope, epoch, nonce,
-        ciphertext with tag), base64url without padding. Every module refers to
-        this schema for a sealed property (ADR 0002 decision 4).
     PasswordVerifier:
       type: object
       additionalProperties: false
@@ -10166,6 +10787,92 @@ components:
             - 'null'
           description: The account key self-signature.
           x-data-class: meta
+    ResealItem:
+      type: object
+      required:
+        - field
+        - rowId
+        - token
+      properties:
+        field:
+          type: string
+          description: >-
+            Fixed name `table.column` of the sealed field (crypto spec §5), as
+            in the `ad`.
+          x-data-class: meta
+          x-extensible-enum:
+            - training.name
+            - training_group.name
+            - training_group.level
+            - facility.name
+            - calendar_entry.label
+            - person.first_name
+            - person.last_name
+            - person.coach_function
+            - person.js_number
+            - attendance_group.present
+            - attendance_leader.function
+            - js_course.name
+            - js_course.nds_number
+            - js_course.place
+            - js_course_function.function
+            - setting.value
+            - packet_getu_element_hint.body
+            - packet_getu_element_list.name
+            - packet_getu_element_list.assignees
+            - packet_getu_element_list_item.note
+        rowId:
+          type: string
+          format: uuid
+          x-data-class: structure
+        plain:
+          type:
+            - string
+            - 'null'
+          description: >-
+            Plaintext to seal (one-time encryption); null for a re-seal. Its
+            class is the field's class.
+          x-data-class: personal
+        ct:
+          type:
+            - string
+            - 'null'
+          description: >-
+            Envelope of an old epoch to open and re-seal; null for a first seal.
+            Its class is the field's class.
+          x-data-class: personal
+        token:
+          type: string
+          description: >-
+            Opaque row version as read, so a later change is not overwritten;
+            never a hash of the value.
+          x-data-class: meta
+    ResealWrite:
+      type: object
+      additionalProperties: false
+      required:
+        - field
+        - rowId
+        - token
+        - ct
+      properties:
+        field:
+          type: string
+          x-data-class: meta
+        rowId:
+          type: string
+          format: uuid
+          x-data-class: structure
+        token:
+          type: string
+          x-data-class: meta
+        ct:
+          $ref: '#/components/schemas/Sealed'
+          x-data-class: personal
+        bidx:
+          $ref: '#/components/schemas/Bytes'
+          description: 'Only for `person.js_number`: the blind index (crypto spec §5.1).'
+          x-data-class: structure
     NullableDifficulty:
       type:
         - string
@@ -10453,10 +11160,20 @@ components:
       required:
         - body
       properties:
+        id:
+          type: string
+          format: uuid
+          description: >-
+            Create only (400 `validation` on a change): client-chosen id of the
+            new row; required with any `Ct` (core «Sealed fields»).
+          x-data-class: structure
         body:
           type: string
           minLength: 1
           maxLength: 4000
+        bodyCt:
+          $ref: '#/components/schemas/Sealed'
+          x-data-class: club_words
     ElementHint:
       type: object
       required:
@@ -10475,6 +11192,9 @@ components:
           type: integer
         body:
           type: string
+        bodyCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: club_words
         author:
           $ref: '#/components/schemas/PersonRef'
         createdAt:
@@ -10550,6 +11270,13 @@ components:
         - people
         - groups
       properties:
+        id:
+          type: string
+          format: uuid
+          description: >-
+            Create only (400 `validation` on a change): client-chosen id of the
+            new row; required with any `Ct` (core «Sealed fields»).
+          x-data-class: structure
         kind:
           type: string
           x-extensible-enum:
@@ -10559,6 +11286,9 @@ components:
           type: string
           minLength: 1
           maxLength: 120
+        nameCt:
+          $ref: '#/components/schemas/Sealed'
+          x-data-class: club_words
         apparatus:
           $ref: '#/components/schemas/NullableApparatus'
           description: Required (not null) for a routine.
@@ -10575,11 +11305,23 @@ components:
             required:
               - elementId
             properties:
+              id:
+                type: string
+                format: uuid
+                description: >-
+                  The item's id as read, or a client-chosen id for a new item;
+                  required with `noteCt`. Without it the server picks one. An id
+                  of another list's item is 409 `id_taken`.
+                x-data-class: structure
               elementId:
                 type: integer
                 minimum: 1
               note:
                 $ref: '#/components/schemas/NullableItemNote'
+              noteCt:
+                $ref: '#/components/schemas/Sealed'
+                description: With a `note` that is not null.
+                x-data-class: club_words
         people:
           type: array
           maxItems: 50
@@ -10593,6 +11335,12 @@ components:
           items:
             type: string
             format: uuid
+        assigneesCt:
+          $ref: '#/components/schemas/Sealed'
+          description: >-
+            `people` and `groups` as the canonical JSON
+            `{"groups":[…],"people":[…]}` of sorted ids (crypto spec §5).
+          x-data-class: personal
     ElementList:
       type: object
       required:
@@ -10615,6 +11363,9 @@ components:
             - list
         name:
           type: string
+        nameCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: club_words
         apparatus:
           $ref: '#/components/schemas/NullableApparatus'
         category:
@@ -10632,6 +11383,17 @@ components:
                 type:
                   - string
                   - 'null'
+              id:
+                type: string
+                format: uuid
+                description: >-
+                  Optional, always sent by the server. The item's id, which the
+                  `ad` of `noteCt` names.
+                x-data-class: structure
+              noteCt:
+                $ref: '#/components/schemas/NullableSealed'
+                description: Optional, always sent by the server.
+                x-data-class: club_words
         people:
           type: array
           items:
@@ -10641,6 +11403,10 @@ components:
           items:
             $ref: '#/components/schemas/PersonRef'
           description: Group `id` and `name`.
+        assigneesCt:
+          $ref: '#/components/schemas/NullableSealed'
+          description: '`people` and `groups` sealed, as in `ElementListInput`.'
+          x-data-class: personal
         updatedAt:
           type: string
           format: date-time
@@ -10682,6 +11448,12 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/PersonRef'
+        nameCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: club_words
+        assigneesCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: personal
         updatedAt:
           type: string
           format: date-time

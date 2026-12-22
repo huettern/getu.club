@@ -1,5 +1,7 @@
 // Plan logic of the GeTu packet: pure functions on codes and times, no names, no I/O, no clock (ADR 0013 decision 3).
 
+export { sealedFields } from "./sealed.js";
+
 export type Settings = { rotation: string[]; perSession: number };
 
 /** The next `perSession` entries of the ring after the last resource held; start at the first entry when there is none. */

@@ -285,13 +285,22 @@ describe("roster and club keys in club A", () => {
     expect((await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE account_id = $1", [late.accountId])).rows[0].n).toBe(1);
     expect((await late.req("GET", "/club/keys")).json().wraps).toHaveLength(1);
     await s.db.query("UPDATE club_scope SET rotate = true WHERE scope = 2");
+    const old = fill(90); old[1] = 2; old.writeUInt32BE(1, 2); // a scope 2 value still sealed under epoch 1 keeps that epoch's wraps
+    await s.db.query("UPDATE person SET first_name_ct = $2 WHERE id = $1", [adm1.personId, old]);
     const next = (who: Who[]) => ({ wraps: [...who.map((x) => wrap(adm1, club, 2, 2, x.accountId)), wrap(adm1, club, 2, 2, null)] });
     expect((await adm1.req("PUT", "/club/keys", next([adm1, adm2, co1, js1]))).json()).toMatchObject({ code: "wraps_incomplete" }); // late1's key is in the roster
     expect((await adm1.req("PUT", "/club/keys", next([adm1, adm2, co1, js1, late]))).statusCode).toBe(204);
     const sc = (await adm1.req("GET", "/club/keys")).json().scopes.find((x: any) => x.scope === 2);
     expect(sc).toEqual({ scope: 2, epoch: 2, rotate: false });
     expect((await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE scope = 2 AND epoch = 1")).rows[0].n).toBe(6); // the old epoch's wraps stay until the reseal
-    expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 2, 1, late.accountId)] })).json()).toMatchObject({ code: "key_epoch_stale" });
+    expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 2, 1, late.accountId)] })).statusCode).toBe(204); // an older epoch takes a member's wrap while its recovery wrap is stored
+    expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 2, 1, null)] })).statusCode).toBe(400); // never the recovery key
+    const stray = await keyed("stray1", "{coach}"); // a key, no roster entry: its roster key is not its account key
+    expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 2, 1, stray.accountId)] })).statusCode).toBe(400);
+    // the last epoch-1 ciphertext goes by a plaintext write: the older-epoch wrap prunes the epoch first and finds no recovery wrap
+    await s.db.query("UPDATE person SET first_name_ct = NULL WHERE id = $1", [adm1.personId]);
+    expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 2, 1, co1.accountId)] })).json()).toMatchObject({ code: "key_epoch_stale" });
+    expect((await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE scope = 2 AND epoch = 1")).rows[0].n).toBe(0);
   });
 
   it("does not let a key still waiting in todo block a new epoch", async () => {

@@ -5,7 +5,7 @@ info:
   title: 'GeTu API, crypto'
   version: 2.0.0
   description: |
-    Module of the GeTu API version 2; the rules are in `api/v2/core.yaml`. ADR 0020: account keys, wrapped club keys, the roster, recovery and escrow state and the privacy agreement, as in the crypto spec (`docs/security/crypto-spec.md`). Routes that ship later (`/auth/prelogin`, `/club/reseal`) wait in `api/v2/crypto-later.yaml`, which is not joined.
+    Module of the GeTu API version 2; the rules are in `api/v2/core.yaml`. ADR 0020: account keys, wrapped club keys, the roster, recovery and escrow state and the privacy agreement, as in the crypto spec (`docs/security/crypto-spec.md`). `/auth/prelogin` ships later (ADR 0020 pull request 2b) and waits in `api/v2/crypto-later.yaml`, which is not joined.
 
     Every byte string (`Bytes`, `Sealed`) is base64url without padding. The server never receives a password, `amk`, `unlock_key`, a scope key or a private key. Scope ids: 1 `club`, 2 `people`, 3 `js`, 131 the blind index key `bk_js` (crypto spec §5.1, epoch always 1). Every `wrapped` and `sealedCrk` starts with the suite byte (crypto spec G5).
 
@@ -140,7 +140,8 @@ paths:
         Role club_admin with an account key. Each wrap is `crypto_box_seal(ck, recipient xPk)` with the signature of crypto spec §6.2, made by the caller (the server checks it against the caller's `sPk`; 400 `validation`). A recipient is an account with a person in this club entitled to the scope, or the club recovery key (`accountId` null).
         - Epoch equal to the current one: adds wraps for members that lack one (a new member, a changed key).
         - Epoch one above the current one, or 1 for a scope the club does not have yet: a new epoch. The request must carry a wrap for every entitled account whose current key is the one in the roster, and for the club recovery key (409 `wraps_incomplete` otherwise; a key still in `todo` does not block); it becomes current and clears the pending rotation.
-        - Any other epoch: 409 `key_epoch_stale`.
+        - Epoch below the current one (crypto spec §6.4, ADR 0020 pull request 7): adds wraps for member accounts entitled to the scope now that lack one (never the club recovery key, whose wrap of that epoch is never replaced), while that epoch still holds ciphertext, which the server reads as: its wrap to the club recovery key is still stored (`PUT /club/reseal` deletes an epoch's wraps once none of its ciphertext is left). Otherwise the recipient and signer rules of the current epoch. So a member who joins or gains the scope after a rotation reads what is not yet re-sealed; the admin client wraps every older epoch it still holds when it wraps the current one to that member.
+        - Any other epoch (above the current one plus one, or an older epoch without ciphertext): 409 `key_epoch_stale`.
         Scope 131 has only epoch 1.
       requestBody:
         required: true
@@ -247,6 +248,63 @@ paths:
         '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
         '409': { $ref: 'core.yaml#/components/responses/Conflict' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /club/reseal:
+    get:
+      operationId: listReseal
+      tags: [keys]
+      summary: Values to seal or to re-seal
+      description: |
+        Role club_admin with an account key, in the admin's own session (403 `forbidden` for a support session, although it is a `GET`). Up to `limit` values of sealed fields (ADR 0020 decision 4) that need work: a plaintext value whose ciphertext is null (the one-time encryption, M6.5; `plain` set, `ct` null), or a ciphertext of an epoch below its scope's current one (rotation, crypto spec §6.4; `ct` set, `plain` null). List fields (`attendance_group.present`, `packet_getu_element_list.assignees`) give `plain` as the canonical JSON the client seals, and so does `setting.value` (the pay rates in integer Rappen, crypto spec §5); the client checks the field's rule on `plain` before it seals it. `remaining` counts what is left after this batch. No side effects. Bodies are never logged.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: The batch.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, remaining]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ResealItem' } }
+                  remaining: { type: integer, minimum: 0 }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    put:
+      operationId: putReseal
+      tags: [keys]
+      summary: Write sealed values
+      description: |
+        Role club_admin with an account key. Each item writes `ct` (and `bidx`, 32 bytes, which `person.js_number` requires and every other field refuses: 400 `validation`) only when the value still matches `token` from `GET /club/reseal`; otherwise it is skipped and comes back in the next batch. Every `ct` passes the envelope check of ADR 0020 decision 5 (409 `key_setup_required` for `people` and `js` values until two club_admins have keys, crypto spec §7); the server cannot check the `ad`, so the client opens each `ct` it built before it sends it. One transaction; when it leaves no ciphertext of an old epoch of a scope in any registered field, the server deletes every wrap of that epoch, the club recovery key's included (crypto spec §6.4). 409 `js_number_taken` when a `bidx` is used by another person of the club; nothing in the batch is written then. The request body is at most 1 MiB (413 `validation`, as for the club logo): a client splits a batch by size as well as by `maxItems`. Bodies are never logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [items]
+              properties:
+                items: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/components/schemas/ResealWrite' } }
+      responses:
+        '200':
+          description: What was written.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [written, skipped]
+                properties:
+                  written: { type: integer, minimum: 0 }
+                  skipped: { type: integer, minimum: 0 }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        '413': { description: Body larger than 1 MiB (`validation`)., content: { application/problem+json: { schema: { $ref: 'core.yaml#/components/schemas/Problem' } } } }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /me/privacy:
     get:
       operationId: getPrivacyAcceptance
@@ -296,8 +354,16 @@ components:
       description: Bytes, base64url without padding.
     Sealed:
       type: string
+      minLength: 104
+      maxLength: 87382
       pattern: '^[A-Za-z0-9_-]+$'
       description: 'A field envelope of crypto spec §5 (suite, scope, epoch, nonce, ciphertext with tag), base64url without padding. Every module refers to this schema for a sealed property (ADR 0002 decision 4).'
+    NullableSealed:
+      type: [string, 'null']
+      minLength: 104
+      maxLength: 87382
+      pattern: '^[A-Za-z0-9_-]+$'
+      description: '`Sealed` in a response: null while the value is not sealed (ADR 0020 decision 6, `core.yaml` «Sealed fields»).'
     PasswordVerifier:
       type: object
       additionalProperties: false
@@ -404,3 +470,46 @@ components:
         xPk: { type: [string, 'null'], description: 'The account key to verify and add; null for `role` and `remove`.', x-data-class: meta }
         sPk: { type: [string, 'null'], x-data-class: meta }
         sig: { type: [string, 'null'], description: 'The account key self-signature.', x-data-class: meta }
+    ResealItem:
+      type: object
+      required: [field, rowId, token]
+      properties:
+        field:
+          type: string
+          description: 'Fixed name `table.column` of the sealed field (crypto spec §5), as in the `ad`.'
+          x-data-class: meta
+          x-extensible-enum:
+            - training.name
+            - training_group.name
+            - training_group.level
+            - facility.name
+            - calendar_entry.label
+            - person.first_name
+            - person.last_name
+            - person.coach_function
+            - person.js_number
+            - attendance_group.present
+            - attendance_leader.function
+            - js_course.name
+            - js_course.nds_number
+            - js_course.place
+            - js_course_function.function
+            - setting.value
+            - packet_getu_element_hint.body
+            - packet_getu_element_list.name
+            - packet_getu_element_list.assignees
+            - packet_getu_element_list_item.note
+        rowId: { type: string, format: uuid, x-data-class: structure }
+        plain: { type: [string, 'null'], description: 'Plaintext to seal (one-time encryption); null for a re-seal. Its class is the field''s class.', x-data-class: personal }
+        ct: { type: [string, 'null'], description: 'Envelope of an old epoch to open and re-seal; null for a first seal. Its class is the field''s class.', x-data-class: personal }
+        token: { type: string, description: 'Opaque row version as read, so a later change is not overwritten; never a hash of the value.', x-data-class: meta }
+    ResealWrite:
+      type: object
+      additionalProperties: false
+      required: [field, rowId, token, ct]
+      properties:
+        field: { type: string, x-data-class: meta }
+        rowId: { type: string, format: uuid, x-data-class: structure }
+        token: { type: string, x-data-class: meta }
+        ct: { $ref: '#/components/schemas/Sealed', x-data-class: personal }
+        bidx: { $ref: '#/components/schemas/Bytes', description: 'Only for `person.js_number`: the blind index (crypto spec §5.1).', x-data-class: structure }

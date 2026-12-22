@@ -4,6 +4,9 @@ import { auth } from "./auth.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { field } from "./nds.js";
+import { isV2 } from "./codes.js";
+import { isV2Api } from "./edge.js";
+import { ctProp, idTaken, sealedBody } from "./sealed.js";
 
 // Coach pay: each Einsatz (one person's assignment on one date) comes from the saved Leitung per group; the rates are one club setting.
 
@@ -104,18 +107,29 @@ export function payRoutes(api: FastifyInstance, db: Db) {
   };
   const rate = { type: "number", minimum: 0, maximum: MAX_RATE };
 
-  api.get("/pay/rates", admin, async () => getRates(db));
+  /** v2 adds the stored row's `id` (null while the club has none) and `valueCt`. */
+  const sealedRates = async (q: Q) => {
+    const r = (await q.query("SELECT id, b64u(value_ct) AS ct FROM setting WHERE key = 'payRates'")).rows[0];
+    return { ...(await getRates(q)), ...(isV2() && { id: r?.id ?? null, valueCt: r?.ct ?? null }) };
+  };
+  api.get("/pay/rates", admin, async () => sealedRates(db));
 
-  api.put("/pay/rates", { ...admin, schema: { body: { type: "object", additionalProperties: false, required: ["leiter", "hilfsleiter", "fahrt"], properties: { leiter: rate, hilfsleiter: rate, fahrt: rate } } } }, async (req) => {
-    const b = req.body as Rates;
+  api.put("/pay/rates", { ...admin, schema: { body: { type: "object", additionalProperties: false, required: ["leiter", "hilfsleiter", "fahrt"], properties: { leiter: rate, hilfsleiter: rate, fahrt: rate, ...(isV2Api(api) && { id: { type: ["string", "null"], format: "uuid" }, valueCt: { ...ctProp, type: ["string", "null"] } }) } } } }, async (req) => {
+    const { id: cid, valueCt, ...b } = req.body as Rates & { id?: string | null; valueCt?: string | null };
     if (Object.values(b).some((v) => Math.abs(v * 100 - Math.round(v * 100)) > 1e-6)) throw new HttpError(400, "validation"); // Amounts have at most two decimals.
     const r: Rates = { leiter: cents(b.leiter) / 100, hilfsleiter: cents(b.hilfsleiter) / 100, fahrt: cents(b.fahrt) / 100 };
     return tx(db, async (c) => {
       const old = await getRates(c);
-      await c.query("INSERT INTO setting (key, value) VALUES ('payRates', $1) ON CONFLICT (club_id, key) DO UPDATE SET value = EXCLUDED.value", [r]);
+      const ct: Record<string, any> = { id: cid, valueCt, value: r };
+      await sealedBody(c, ct, [["value", "valueCt", "setting.value"]], true);
+      const row = (await c.query("SELECT id FROM setting WHERE key = 'payRates' FOR UPDATE")).rows[0];
+      // A `Ct` names the stored row as read; a client id is for a club with no rates yet.
+      if (ct.valueCt && row && ct.id !== row.id) throw new HttpError(409, "list_stale");
+      // An upsert, so two first writes of a club cannot fail on the key; on a race the stored ciphertext is cleared when the `Ct`'s id is not the stored row's, so plaintext and ciphertext match.
+      await idTaken(() => c.query("INSERT INTO setting (id, key, value, value_ct) VALUES (COALESCE($3::uuid, gen_random_uuid()), 'payRates', $1, $2) ON CONFLICT (club_id, key) DO UPDATE SET value = EXCLUDED.value, value_ct = CASE WHEN EXCLUDED.value_ct IS NULL THEN setting.value_ct WHEN setting.id = EXCLUDED.id THEN EXCLUDED.value_ct END", [r, ct.valueCt ?? null, ct.id ?? null]));
       if (old.leiter !== r.leiter || old.hilfsleiter !== r.hilfsleiter || old.fahrt !== r.fahrt)
         await audit(c, req.user!, "pay", "pay.rates", `Ansätze geändert: Leiter/in ${chf(cents(r.leiter))}, Hilfsleiter/in ${chf(cents(r.hilfsleiter))}, Fahrt ${chf(cents(r.fahrt))} (vorher ${chf(cents(old.leiter))}, ${chf(cents(old.hilfsleiter))}, ${chf(cents(old.fahrt))})`, { from: old, to: r });
-      return r;
+      return sealedRates(c);
     });
   });
 
