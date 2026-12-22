@@ -301,3 +301,97 @@ describe("J+S course times (ADR 0015 decisions 2, 3, 5)", () => {
     expect((await lea("PATCH", `/training-times/${m.tt}`, { endTime: "20:00" })).statusCode).toBe(200);
   });
 });
+
+describe("J+S courses on v2 (ADR 0015 decisions 2, 3, 5, 6)", () => {
+  const P = { from: "2017-01-01", to: "2017-12-31" };
+  const MON = "2017-03-06", MON2 = "2017-03-13";
+  let v2: Awaited<ReturnType<typeof as>>;
+  beforeAll(async () => { v2 = await as(s.app, "lea", "v2"); });
+  /** A training with one group, one time (Monday 18:00) and a session on it. */
+  const mk = async (date = MON) => {
+    const t = await makeTraining(s.db, date, "18:00", [], "21:00");
+    const x = (await s.db.query("SELECT training_id, facility_id FROM session WHERE id = $1", [t.sessionId])).rows[0];
+    return { ...t, gid: await gidOf(t), training: x.training_id as string, hall: x.facility_id as string, tt: await addTime(s.db, t.sessionId) };
+  };
+  const time = (m: { training: string }, startTime = "18:00", weekday = 1) => ({ trainingId: m.training, weekday, startTime });
+  const create = async (times: object[], over: object = {}) => v2("POST", "/js/courses", { name: "V2", ...P, times, ...over });
+
+  it("takes and shows times and the place, hides groupIds, and trims or clears the place", async () => {
+    const m = await mk();
+    const r = await create([time(m), time(m)], { place: "  Rüti " });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ place: "Rüti", times: [time(m)], people: expect.any(Number) });
+    expect(r.json()).not.toHaveProperty("groupIds");
+    const id = r.json().id as string;
+    expect((await v2("PATCH", `/js/courses/${id}`, { place: null })).json()).not.toHaveProperty("place");
+    expect((await v2("PATCH", `/js/courses/${id}`, { place: "Wald", name: "Neu" })).json()).toMatchObject({ place: "Wald", name: "Neu", times: [time(m)] });
+    expect((await lea("GET", "/js/courses")).json().find((c: any) => c.id === id)).toMatchObject({ groupIds: [m.gid] }); // v1 derives the groups
+  });
+
+  it("a time the course adds must be a current training time; kept times pass, archiving checks none, and another active course may not cover it", async () => {
+    const m = await mk(), other = await mk();
+    expect((await create([time(m, "19:00")])).statusCode).toBe(400); // no such time
+    await s.db.query("UPDATE training SET archived = true WHERE id = $1", [other.training]);
+    expect((await create([time(other)])).statusCode).toBe(400); // a time of an archived training is not current
+    const c = (await create([time(m)])).json();
+    expect((await create([time(m)], { name: "Doppelt" })).statusCode).toBe(400);
+    await s.db.query("DELETE FROM training_time WHERE id = $1", [m.tt]);
+    expect((await v2("PATCH", `/js/courses/${c.id}`, { times: [time(m)], name: "Gleich" })).statusCode).toBe(200); // kept, though no longer current
+    expect((await v2("PATCH", `/js/courses/${c.id}`, { times: [time(m), time(m, "20:00")] })).statusCode).toBe(400);
+    expect((await v2("PATCH", `/js/courses/${c.id}`, { times: [time(m), time(m, "20:00")], archived: true })).statusCode).toBe(200);
+    expect((await v2("PATCH", `/js/courses/${c.id}`, { times: [] })).json().times).toEqual([]);
+  });
+
+  it("sets and resets the function of a person: an entry equal to their own is none; members show it on v2 only; audited", async () => {
+    const m = await mk(), c = (await create([time(m)])).json();
+    await s.db.query("UPDATE person SET coach_function = 'leiter' WHERE id = $1", [marcoId]);
+    await s.db.query("INSERT INTO attendance_leader (date, session_id, group_id, person_id, function) VALUES ($1, $2, $3, $4, 'leiter')", [MON, m.sessionId, m.gid, marcoId]);
+    const fn = (path = "") => `/js/courses/${c.id}/functions/${marcoId}${path}`;
+    const member = async (call: typeof v2) => (await call("GET", `/js/courses/${c.id}/people`)).json().find((p: any) => p.personId === marcoId);
+    expect((await v2("PUT", fn(), { function: "hilfsleiter" })).statusCode).toBe(204);
+    expect(await member(v2)).toMatchObject({ inCourseAs: "hilfsleiter", courseFunction: "hilfsleiter" });
+    expect(await member(lea)).not.toHaveProperty("courseFunction");
+    expect((await v2("PUT", fn(), { function: "leiter" })).statusCode).toBe(204); // the own function
+    expect(await member(v2)).not.toHaveProperty("courseFunction");
+    expect((await v2("PUT", fn(), { function: "hilfsleiter" })).statusCode).toBe(204);
+    expect((await v2("DELETE", fn())).statusCode).toBe(204);
+    expect((await v2("DELETE", fn())).statusCode).toBe(204);
+    expect((await v2("PUT", fn(), { function: "chef" })).statusCode).toBe(400);
+    expect((await v2("PUT", `/js/courses/${c.id}/functions/${c.id}`, { function: "leiter" })).statusCode).toBe(404);
+    expect((await marco("PUT", fn(), { function: "leiter" })).statusCode).toBe(404); // v1 has no such route
+    const audited = (await s.db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'js.course.function' AND detail->>'courseId' = $1", [c.id])).rows[0].n;
+    expect(audited).toBe(4); // set, set to own (removes), set, delete; the second delete changed nothing
+  });
+
+  it("the function routes need the J+S role: 403 for others, 401 without a session", async () => {
+    const m = await mk(), c = (await create([time(m)])).json();
+    const path = `/js/courses/${c.id}/functions/${marcoId}`;
+    const marco2 = await as(s.app, "marco", "v2");
+    expect([(await marco2("PUT", path, { function: "leiter" })).statusCode, (await marco2("DELETE", path)).statusCode]).toEqual([403, 403]);
+    for (const method of ["PUT", "DELETE"] as const) expect((await s.app.inject({ method, url: `/api/v2${path}`, payload: method === "PUT" ? { function: "leiter" } : undefined })).statusCode).toBe(401);
+  });
+
+  it("refuses the NDS file of a course without a place (409 js_place_missing) on v2, not the sheet; v1 writes the facility name", async () => {
+    const m = await mk(), c = (await create([time(m)], { to: "2017-06-30" })).json();
+    const csv = (call: typeof v2, q = "") => call("GET", `/js/courses/${c.id}/export.csv?from=2017-03-01&to=2017-03-31${q}`);
+    const r = await csv(v2);
+    expect([r.statusCode, r.json().code]).toEqual([409, "js_place_missing"]);
+    expect((await csv(v2, "&format=sheet")).statusCode).toBe(200);
+    expect((await csv(lea)).statusCode).toBe(200);
+    await v2("PATCH", `/js/courses/${c.id}`, { place: "Rüti" });
+    expect((await csv(v2)).statusCode).toBe(200);
+  });
+
+  it("counts planned sessions no active course covers, only of trainings a course has covered", async () => {
+    const m = await mk();
+    await mk(MON2); // another training, never covered
+    const c = (await create([time(m)])).json();
+    const count = async (id: string) => (await v2("GET", `/js/courses/${id}/export?from=2017-03-01&to=2017-03-31`)).json().uncoveredSessions as number;
+    expect(await count(c.id)).toBe(0);
+    await s.db.query("INSERT INTO session (training_id, date, start_time, end_time, facility_id) VALUES ($1, $2, '19:00', '21:00', $3)", [m.training, MON2, m.hall]);
+    expect(await count(c.id)).toBe(1); // `never` has a planned session too, but no course ever covered its training
+    await v2("PATCH", `/js/courses/${c.id}`, { archived: true });
+    expect(await count(c.id)).toBe(2); // an archived course covers nothing, its training still counts as covered
+    expect((await lea("GET", `/js/courses/${c.id}/export?from=2017-03-01&to=2017-03-31`)).json()).not.toHaveProperty("uncoveredSessions");
+  });
+});

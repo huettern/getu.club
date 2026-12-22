@@ -108,7 +108,7 @@ paths:
       tags: [js]
       summary: Create a J+S course
       description: |
-        Role js_coach. A course covers weekly training times for a period, as the course is set up in the NDS (ADR 0015); version 1 sets them from `groupIds`: every training time of the trainings of those groups. 400 `validation`: `to` before `from`, an unknown group, or a training time that another active (not archived) course already covers in an overlapping period. Audit area `people`, action `js.course.create`.
+        Role js_coach. A course covers weekly training times for a period, as the course is set up in the NDS (ADR 0015): a session is in the course when its date is in the period and its training, weekday and start time (those of its training time, else its own) are one of `times`. 400 `validation`: `to` before `from`; a time that is not a current training time (no training time of a non-archived training has that training, weekday and start time); a time that another active (not archived) course already covers in an overlapping period. A `place` that is empty after trimming means none. Duplicate times count once. Audit area `people`, action `js.course.create`.
       requestBody:
         required: true
         content:
@@ -130,7 +130,7 @@ paths:
       tags: [js]
       summary: Change or archive a J+S course
       description: |
-        Role js_coach. Any of the fields of the create body, plus `archived`. Courses are archived, never deleted; an archived course stays readable and exportable and its training times are free for a new course. A `groupIds` equal to the course's current list leaves its training times as they are; a different one sets them as on create. The same 400 `validation` rules as on create apply to the resulting course (not the overlap rule for an archived one). Audit area `people`, action `js.course.update` or `js.course.archive`.
+        Role js_coach. Any of the fields of the create body, plus `archived`. Courses are archived, never deleted; an archived course stays readable and exportable and its training times are free for a new course. `times` replaces the course's times: only the times it adds must be current training times (times the course already has pass, also when their training time was deleted or changed since), and a patch that sets `archived: true` checks no time. `place: null` (or an empty string) clears the place. The overlap rule of the create applies to the resulting course unless it is archived; the other 400 `validation` rules as on create. Audit area `people`, action `js.course.update` or `js.course.archive`.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
       requestBody:
@@ -155,7 +155,7 @@ paths:
       tags: [js]
       summary: People in a course
       description: |
-        Role js_coach. Everybody who turns in or leads in the course's sessions in the period (ADR 0015: a session is in the course when its date is in the period and its training, weekday and start time are one of the course's training times): the active participants of the groups of the covered trainings and everyone with attendance in a covered session; the regular coaches of those groups at a covered time and everyone recorded as Leitung in a covered session. A person who is both is listed once, as a leader, with the groups they lead; `inCourseAs` of a leader is their function in the course, else their coach function. `from` and `to` default to the course period and must lie inside it (400 `validation`). Sorted by name.
+        Role js_coach. Everybody who turns in or leads in the course's sessions in the period (ADR 0015: a session is in the course when its date is in the period and its training, weekday and start time are one of the course's training times): the active participants of the groups of the covered trainings and everyone with attendance in a covered session; the regular coaches of those groups at a covered time and everyone recorded as Leitung in a covered session. A person who is both is listed once, as a leader, with the groups they lead; `inCourseAs` of a leader is their function in the course (`courseFunction`), else their coach function. `from` and `to` default to the course period and must lie inside it (400 `validation`). Sorted by name.
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: from, in: query, required: false, schema: { type: string, format: date } }
@@ -171,13 +171,51 @@ paths:
         '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
         '404': { $ref: 'core.yaml#/components/responses/NotFound' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /js/courses/{id}/functions/{personId}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: personId, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      operationId: setJsCourseFunction
+      tags: [js]
+      summary: Set the leader function of a person in a course
+      description: |
+        Role js_coach. The person's function in this course (ADR 0015 decision 5): a Leitung saved afterwards in a session the course covers copies it; Leitungen saved before keep theirs. A `function` equal to the person's own coach function removes the course's entry (as `DELETE`). Any person of the club; archived courses too. 400 `validation` for an unknown function; 404 for an unknown course or person. Audit area `people`, action `js.course.function`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [function]
+              properties:
+                function: { $ref: 'core.yaml#/components/schemas/CoachFunction', x-data-class: js }
+      responses:
+        '204': { description: Saved. }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    delete:
+      operationId: deleteJsCourseFunction
+      tags: [js]
+      summary: Fall back to the person's own function in a course
+      description: Role js_coach. Removes the course's entry for the person; Leitungen saved afterwards copy the person's own coach function. 204 also when there was none. 404 for an unknown course or person. Audit area `people`, action `js.course.function` (only when an entry was removed).
+      responses:
+        '204': { description: Removed or not there. }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /js/courses/{id}/export:
     get:
       operationId: previewJsCourseExport
       tags: [js]
       summary: Preview of the export of a course
       description: |
-        Role js_coach. What `GET /js/courses/{id}/export.csv` would contain for the course's sessions, with the counts of the recorded days and the warnings: `no_number` (people on an activity without a valid J+S number, left out of the NDS file), `no_leader` (recorded group without any Leitung, one entry per group with its dates), `not_recorded` (planned group session before today without attendance, one entry per group with its dates). The download is allowed with warnings. `from` defaults to the course start, `to` to the course end or today, whichever is earlier; the period lies inside the course, `to` is not after today and the range spans at most 366 days (400 `validation`).
+        Role js_coach. What `GET /js/courses/{id}/export.csv` would contain for the course's sessions, with the counts of the recorded days and the warnings: `no_number` (people on an activity without a valid J+S number, left out of the NDS file), `no_leader` (recorded group without any Leitung, one entry per group with its dates), `not_recorded` (planned group session before today without attendance, one entry per group with its dates). `uncoveredSessions` counts the planned sessions of the period that no active course covers, only of trainings that some course of the club covers or ever covered (archived courses too): a warning only, those sessions are in no course export. The download is allowed with warnings. `from` defaults to the course start, `to` to the course end or today, whichever is earlier; the period lies inside the course, `to` is not after today and the range spans at most 366 days (400 `validation`).
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: from, in: query, required: false, schema: { type: string, format: date } }
@@ -199,7 +237,7 @@ paths:
       tags: [js]
       summary: The NDS file or the spreadsheet of a course
       description: |
-        Role js_coach. The same file as `GET /attendance/export` (same format rules), restricted to the course's sessions (every covered session, not a group's earliest of the date), with the period rules of the preview. ORT is the course's place when it has one (set in version 2), else the facility name as in `GET /attendance/export`. `format` is `nds` (default) or `sheet`. Sent as an attachment named `nds-awk-<course>-<from>-<to>.csv` or `anwesenheit-<course>-<from>-<to>.csv`. Audit area `people`, action `js.export` (course, period, lines).
+        Role js_coach. The same file as `GET /attendance/export` (same format rules), restricted to the course's sessions (every covered session, not a group's earliest of the date), with the period rules of the preview. ORT is the course's `place`; `format=nds` for a course without a place is 409 `js_place_missing` (the client names the course and asks for the place). `format` is `nds` (default) or `sheet`; the sheet does not need a place. Sent as an attachment named `nds-awk-<course>-<from>-<to>.csv` or `anwesenheit-<course>-<from>-<to>.csv`. Audit area `people`, action `js.export` (course, period, lines).
       parameters:
         - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
         - { name: format, in: query, required: false, schema: { type: string, x-extensible-enum: [nds, sheet], default: nds } }
@@ -216,6 +254,7 @@ paths:
         '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
         '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
         '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /js/missing-numbers:
     get:
@@ -302,34 +341,45 @@ components:
               personName: { $ref: 'core.yaml#/components/schemas/NullableString' }
               current: { $ref: 'core.yaml#/components/schemas/NullableJsNumber' }
               result: { type: string, x-extensible-enum: [set, same, conflict, taken, unmatched, ambiguous] }
+    JsCourseTime:
+      type: object
+      description: A weekly training time a course covers, stored as values (ADR 0015 decision 2), so it outlives a deleted or changed training time.
+      required: [trainingId, weekday, startTime]
+      properties:
+        trainingId: { type: string, format: uuid, x-data-class: structure }
+        weekday: { type: integer, minimum: 1, maximum: 7, description: '1 is Monday.', x-data-class: structure }
+        startTime: { $ref: 'core.yaml#/components/schemas/Time', x-data-class: structure }
     JsCourseInput:
       type: object
-      required: [name, from, to, groupIds]
+      required: [name, from, to, times]
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
         ndsNumber: { $ref: 'core.yaml#/components/schemas/NullableString', description: 'The course number from the NDS, shown only. Empty or null: none.' }
+        place: { type: [string, 'null'], maxLength: 100, description: 'Locality of the course, written as ORT in its NDS file. Trimmed; empty or null: none.', x-data-class: js }
         from: { type: string, format: date }
         to: { type: string, format: date }
-        groupIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+        times: { type: array, items: { $ref: '#/components/schemas/JsCourseTime' } }
     JsCoursePatch:
       type: object
       properties:
         name: { type: string, minLength: 1, maxLength: 100 }
         ndsNumber: { $ref: 'core.yaml#/components/schemas/NullableString' }
+        place: { type: [string, 'null'], maxLength: 100, description: 'Trimmed; null or empty clears.', x-data-class: js }
         from: { type: string, format: date }
         to: { type: string, format: date }
-        groupIds: { type: array, uniqueItems: true, items: { type: string, format: uuid } }
+        times: { type: array, items: { $ref: '#/components/schemas/JsCourseTime' }, description: 'Replaces the course''s times.' }
         archived: { type: boolean }
     JsCourse:
       type: object
-      required: [id, name, from, to, groupIds, archived, people, missingNumbers]
+      required: [id, name, from, to, times, archived, people, missingNumbers]
       properties:
         id: { type: string, format: uuid }
         name: { type: string }
         ndsNumber: { $ref: 'core.yaml#/components/schemas/NullableString' }
+        place: { type: string, description: 'Absent when the course has none.', x-data-class: js }
         from: { type: string, format: date }
         to: { type: string, format: date }
-        groupIds: { type: array, items: { type: string, format: uuid }, description: 'Derived (ADR 0015): the non-archived groups of the trainings of the training times the course covers.' }
+        times: { type: array, items: { $ref: '#/components/schemas/JsCourseTime' }, description: 'Ordered by weekday, start time, training id.' }
         archived: { type: boolean }
         people: { type: integer, minimum: 0 }
         missingNumbers: { type: integer, minimum: 0 }
@@ -340,6 +390,7 @@ components:
         personId: { type: string, format: uuid }
         name: { type: string }
         inCourseAs: { type: string, x-extensible-enum: [participant, leiter, hilfsleiter] }
+        courseFunction: { $ref: 'core.yaml#/components/schemas/CoachFunction', description: 'Present only when the course sets a function for the person (`PUT /js/courses/{id}/functions/{personId}`).', x-data-class: js }
         groups:
           type: array
           items:
@@ -351,11 +402,12 @@ components:
         jsNumber: { $ref: 'core.yaml#/components/schemas/NullableJsNumber' }
     JsExportPreview:
       type: object
-      required: [from, to, rows, counts, warnings]
+      required: [from, to, rows, uncoveredSessions, counts, warnings]
       properties:
         from: { type: string, format: date }
         to: { type: string, format: date }
         rows: { type: integer, minimum: 0, description: 'Lines the NDS file would have (without the header).' }
+        uncoveredSessions: { type: integer, minimum: 0, description: 'Planned sessions of the period that no active course covers (see the operation).', x-data-class: structure }
         counts:
           type: object
           required: [days, groups, participants, leaders, trainings, competitions, trainingDays, camps]

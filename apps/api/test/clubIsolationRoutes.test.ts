@@ -120,7 +120,8 @@ const V2_BODY: Record<string, (i: Record<string, string | number>) => unknown> =
   "POST /packets/getu/element-lists/{id}/items": (i) => ({ elementIds: [i.element] }),
   "POST /packets/getu/elements/{id}/hints": () => ({ body: `${MARK} hacked` }),
   "PATCH /packets/getu/element-hints/{id}": () => ({ body: `${MARK} hacked` }),
-  "POST /js/courses": (i) => ({ name: "x2", from: "2027-08-01", to: "2028-07-31", groupIds: [i.group] }),
+  "POST /js/courses": (i) => ({ name: "x2", from: "2027-08-01", to: "2028-07-31", times: [{ trainingId: i.training, weekday: 3, startTime: "17:00" }] }),
+  "PUT /js/courses/{id}/functions/{personId}": () => ({ function: "leiter" }),
   "PUT /packets/getu/groups/{id}": () => ({ rotation: ["SP"], perSession: 1 }),
 };
 /** A v1 route key as v2 names it, for the tables above that are keyed in v1 spelling. */
@@ -180,6 +181,7 @@ beforeAll(async () => {
   aIds.person = await one("SELECT p.id FROM person p JOIN account a ON a.id = p.account_id WHERE a.username = 'marco'");
   aIds.hall = await one("INSERT INTO facility (name) VALUES ('A Halle') RETURNING id");
   aIds.training = await one("INSERT INTO training (name, pos) VALUES ('A Training', 0) RETURNING id");
+  await s.db.query("INSERT INTO training_time (training_id, weekday, start_time, end_time, facility_id) VALUES ($1, 3, '17:00', '18:00', $2)", [aIds.training, aIds.hall]);
   aIds.group = await one(`INSERT INTO training_group (name, level, coaches_needed, training_id, pos) VALUES ('A Gruppe', 'x', 1, '${aIds.training}', 0) RETURNING id`);
   aIds.gymnast = await one(`INSERT INTO person (name, roles, section) VALUES ('A Gym', '{participant}', 'Tu') RETURNING id`);
   await s.db.query("INSERT INTO participation (club_id, person_id, group_id) SELECT club_id, id, $2 FROM person WHERE id = $1", [aIds.gymnast, aIds.group]);

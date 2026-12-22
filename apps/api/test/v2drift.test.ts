@@ -33,7 +33,7 @@ describe("v2 contract and served schemas", () => {
         const ra = required(bundleBody).sort().join(","), rb = [...(body?.required ?? [])].sort().join(",");
         if (ra !== rb) diffs.push(`${key} body required: bundle ${ra} | served ${rb}`);
       }
-      const q = (op.parameters ?? []).map(res).filter((p: any) => p.in === "query").map((p: any) => p.name + (p.required === "true" ? "!" : "")).sort().join(",");
+      const q = [...(item.parameters ?? []), ...(op.parameters ?? [])].map(res).filter((p: any) => p.in === "query").map((p: any) => p.name + (p.required === "true" ? "!" : "")).sort().join(",");
       const sq = Object.keys(r.schema?.querystring?.properties ?? {}).map((k) => k + ((r.schema.querystring.required ?? []).includes(k) ? "!" : "")).sort().join(",");
       if (q !== sq) diffs.push(`${key} query: bundle ${q} | served ${sq}`);
     }

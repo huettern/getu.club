@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { gaps } from "../src/attendance.js";
 import { withClub } from "../src/db.js";
 import { processReminders, setPushTransport } from "../src/reminders.js";
-import { as, makeTraining, setup } from "./helpers.js";
+import { as, makeTraining, setup, ymd } from "./helpers.js";
 
 // Attendance per session (ADR 0015 decision 1 and 6): v1 sees one session per group and date. Every date is fixed and far from the others, the clock is injected.
 let s: Awaited<ReturnType<typeof setup>>;
@@ -257,5 +257,74 @@ describe("v1 writes", () => {
     await s.db.query("INSERT INTO group_session (session_id, group_id) VALUES ($1, $2)", [x, gid]);
     expect(presentIn(await view(D, gid))).toEqual([]);
     expect(await rowsOf(D, gid)).toEqual([{ session_id: null, person_id: p0 }]);
+  });
+});
+
+describe("perSession on v2 (ADR 0015 decision 6, amendment)", () => {
+  let m2: Awaited<ReturnType<typeof as>>, l1: Awaited<ReturnType<typeof as>>;
+  beforeAll(async () => {
+    m2 = await as(s.app, "marco", "v2");
+    l1 = await as(s.app, "lea", "v1");
+  });
+  const day = async (date: string, per: boolean) => (await m2("GET", `/attendance?date=${date}${per ? "&perSession=true" : ""}`)).json().groups as any[];
+  const entries = async (date: string, gid: string, per = true) => (await day(date, per)).filter((g) => g.group.id === gid);
+  const save = (date: string, groups: object[], per = true) => m2("PUT", `/attendance/${date}${per ? "?perSession=true" : ""}`, { kind: "Training", durationMin: null, drivers: [], groups });
+
+  it("lists one entry per planned session; without it the v1 projection plus the session id as information; v1 shows neither", async () => {
+    const D = "2019-09-02", p0 = await gym(0);
+    const a = await twoSessions(D, ["17:00", "18:00"], ["19:00", "20:00"]);
+    await record(D, a.s2, a.gid, p0);
+    expect((await entries(D, a.gid)).map((g) => [g.sessionId, g.startTime, g.readOnly, presentIn(g)])).toEqual([[a.s1, "17:00", false, []], [a.s2, "19:00", false, [p0]]]);
+    expect((await entries(D, a.gid, false)).map((g) => [g.sessionId, g.startTime, g.readOnly])).toEqual([[a.s2, "19:00", false]]);
+    expect(await view(D, a.gid)).not.toHaveProperty("sessionId");
+    const v1 = async (q: string) => (await l1("GET", `/attendance?date=${D}${q}`)).json();
+    expect(await v1("&perSession=true")).toEqual(await v1("")); // v1 ignores the parameter and keeps the projection
+  });
+
+  it("saves to the named session; a person present at 17:00 and 19:00 is in both; the same session twice, a foreign or cancelled session and a sessionId without perSession are 400", async () => {
+    const D = "2019-09-09", [p0, p1] = [await gym(0), await gym(1)];
+    const a = await twoSessions(D, ["17:00", "18:00"], ["19:00", "20:00"]);
+    const other = await twoSessions(D, ["21:00", "22:00"], ["22:30", "23:00"]);
+    expect((await save(D, [{ groupId: a.gid, sessionId: a.s1, added: [p0], removed: [] }, { groupId: a.gid, sessionId: a.s2, added: [p0, p1], removed: [] }])).statusCode).toBe(200);
+    expect(await rowsOf(D, a.gid)).toEqual([{ session_id: a.s1, person_id: p0 }, { session_id: a.s2, person_id: p0 }, { session_id: a.s2, person_id: p1 }].sort((x, y) => String(x.session_id).localeCompare(String(y.session_id)) || x.person_id.localeCompare(y.person_id)));
+    const bad = async (g: object, per = true) => (await save(D, [g], per)).statusCode;
+    expect(await bad({ groupId: a.gid, sessionId: a.s1, added: [], removed: [] }, false)).toBe(400); // without perSession
+    expect(await bad({ groupId: a.gid, sessionId: other.s1, added: [], removed: [] })).toBe(400); // another group's session
+    expect(await bad({ groupId: a.gid, added: [], removed: [] })).toBe(400); // day rows beside a planned session
+    expect((await save(D, [{ groupId: a.gid, sessionId: a.s1, added: [], removed: [] }, { groupId: a.gid, sessionId: a.s1, added: [], removed: [] }])).statusCode).toBe(400);
+    await cancel(a.s1);
+    expect(await bad({ groupId: a.gid, sessionId: a.s1, added: [], removed: [] })).toBe(400);
+    expect(await bad({ groupId: a.gid, added: [], removed: [] }, false)).toBe(200); // the v1 projection still writes (to the later planned session)
+  });
+
+  it("lists a cancelled session with rows and a day entry beside a planned session as readOnly, and a day entry for every group when nothing is planned", async () => {
+    const D = "2019-09-16", E = "2019-09-23", p0 = await gym(0);
+    const a = await twoSessions(D, ["17:00", "18:00"], ["19:00", "20:00"]);
+    await record(D, a.s1, a.gid, p0);
+    await cancel(a.s1);
+    await s.db.query("INSERT INTO attendance (date, person_id, group_id) VALUES ($1, $2, $3)", [D, (await gym(1)), a.gid]);
+    expect((await entries(D, a.gid)).map((g) => [g.sessionId, g.startTime, g.readOnly])).toEqual([[a.s2, "19:00", false], [a.s1, "17:00", true], [null, null, true]].sort((x, y) => (x[1] === null ? 1 : y[1] === null ? -1 : String(x[1]).localeCompare(String(y[1])))));
+    const none = await day(E, true);
+    expect(none.length).toBeGreaterThan(0);
+    expect(none.every((g) => g.sessionId === null && g.readOnly === false)).toBe(true);
+    expect((await save(E, [{ groupId: none[0].group.id, added: [p0], removed: [] }])).statusCode).toBe(200);
+    expect((await entries(E, none[0].group.id)).map((g) => presentIn(g))).toEqual([[p0]]);
+  });
+
+  it("Tasks and the calendar count per session with it, per group without; Tasks carry the session and its start time on v2 only", async () => {
+    const now = at("2019-10-07T21:00:00+02:00"), D2 = "2019-10-07";
+    const a = await twoSessions(D2, ["17:00", "18:00"], ["19:00", "20:00"]);
+    const per = await withClub(s.appDb, s.clubId, async (q) => (await gaps(q, now, null, null, { v2: true, perSession: true })).filter((g) => g.date === D2));
+    expect(per.map((g) => [g.sessionId, g.startTime])).toEqual([[a.s1, "17:00"], [a.s2, "19:00"]]);
+    const plain = await withClub(s.appDb, s.clubId, async (q) => (await gaps(q, now, null, null, { v2: true })).filter((g) => g.date === D2));
+    expect(plain.map((g) => [g.sessionId, g.startTime])).toEqual([[a.s1, "17:00"]]);
+    expect(await withClub(s.appDb, s.clubId, async (q) => (await gaps(q, now)).filter((g) => g.date === D2).map((g) => Object.keys(g)))).toEqual([["date", "group", "training", "mine"]]);
+    await record(D2, a.s2, a.gid, await gym(0));
+    const cal = async (q: string) => (await m2("GET", `/attendance/calendar?from=${D2}&to=${D2}${q}`)).json().days[0];
+    expect(await cal("&perSession=true")).toMatchObject({ open: 1, recorded: 1 });
+    expect(await cal("")).toMatchObject({ open: 0, recorded: 1 });
+    const T = ymd(-3), b = await twoSessions(T, ["17:00", "18:00"], ["19:00", "20:00"]);
+    const tasks = async (q: string) => ((await m2("GET", `/me/tasks${q}`)).json().attendance as any[]).filter((g) => g.group.id === b.gid).map((g) => [g.sessionId, g.startTime]);
+    expect([await tasks("?perSession=true"), await tasks("")]).toEqual([[[b.s1, "17:00"], [b.s2, "19:00"]], [[b.s1, "17:00"]]]);
   });
 });

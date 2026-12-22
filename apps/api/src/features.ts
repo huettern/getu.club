@@ -59,6 +59,7 @@ export const FEATURE_OF_V2: Record<string, Feature | "core"> = {
     Object.entries(FEATURE_OF).filter(([k]) => k !== "GET /disciplines")
       .map(([k, f]) => [k.replace(" /gymnasts", " /participants").replace(" /halls", " /facilities").replace(" /element", " /packets/getu/element"), f]),
   ),
+  "PUT /js/courses/{id}/functions/{personId}": "attendance", "DELETE /js/courses/{id}/functions/{personId}": "attendance",
   "GET /platform/users": "core", "GET /packets/getu/groups": "core", "PUT /packets/getu/groups/{id}": "core",
 };
 

@@ -570,12 +570,14 @@ paths:
       tags: [attendance]
       summary: Attendance of one day
       description: |
-        Role coach. Groups: every non-archived group with a planned group session that date, else all non-archived groups.
-        Attendance is stored per session (ADR 0015). Version 1 shows, and `PUT` writes, per group the rows of its version 1 session that date (`startTime`, `endTime`): the earliest planned session of the group that has any attendance, recorded or Leitung row; else its earliest planned session. Rows of a cancelled session are not shown while the group has a planned session that date. When it has none, all of the group's rows of that date are shown (the rows of the day and those of cancelled sessions), and `PUT` adds to the rows of the day. A later session of the same group is not shown here. `/attendance/calendar`, `/me/tasks` and the attendance reminders count a group by the same session.
-        Order: `mine`, start time, training position, group position. `mine`: the caller holds a coach slot in the group's session that date; with no slot that day, the group they belong to as a participant.
-        Members: active participants of the group plus anyone with an attendance row there who was archived or moved since (`moved: true`). Each group carries its `leaders`: the saved Leitung, or (`leadersPrefilled`) the filled coach slots of the group's planned session while the group has none saved; `openSlots` counts its open slots then.
+        Role coach. Attendance is stored per session (ADR 0015); a row without a session is a row of the day (Wettkampf, Trainingstag, Lagertag, or a day without a planned session).
+        `perSession=true`: one entry per group session of a non-archived group that date whose session and group session are planned (`sessionId`, `startTime`, `endTime` of that session), plus one entry without `sessionId` for a group's rows of the day. When the date has no planned group session, every non-archived group has a day entry; otherwise a group has one only when it has rows of the day. A group session that was cancelled after recording keeps its rows and is listed with them. `readOnly` marks the entries a save may not name: a cancelled session's, and a group's day entry while the group has a planned session that date (adding the person in a session removes their rows of the day). A client keys entries by `group.id` and `sessionId`.
+        Without `perSession`: one entry per group, as in version 1: every non-archived group with a planned group session that date, else all non-archived groups, each showing the rows of its version 1 session (`sessionId`, `startTime`, `endTime`): the earliest planned session of the group that has any attendance, recorded or Leitung row; else its earliest planned session. Rows of a cancelled session are not shown while the group has a planned session that date. When it has none, all of the group's rows of that date are shown (the rows of the day and those of cancelled sessions; `sessionId` null), and `PUT` adds to the rows of the day. A later session of the same group is not shown. `readOnly` is false.
+        Order: `mine`, start time (day entries last), training position, group position. `mine`: the caller holds a coach slot in the entry's session; for a day entry, or with no slot that day, the group they belong to as a participant.
+        Members: active participants of the group plus anyone with an attendance row in the entry who was archived or moved since (`moved: true`). Each entry carries its `leaders`: the saved Leitung, or (`leadersPrefilled`) the filled coach slots of the entry's planned group session while none is saved; `openSlots` counts its open slots then.
       parameters:
         - { name: date, in: query, required: true, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/PerSession' }
       responses:
         '200':
           description: The day.
@@ -592,10 +594,11 @@ paths:
       tags: [attendance]
       summary: Days with a training or recorded attendance
       description: |
-        Role coach. One entry per date in `from`..`to` (inclusive, at most 62 days, else 400 `validation`) that has a planned, not cancelled group session of an unarchived group or a recorded group. `planned` counts those groups, `open` the planned groups with no attendance row yet (neither names nor «Kein Training / niemand da»), `recorded` all unarchived groups saved that date; a group's attendance row is that of its version 1 session (see `GET /attendance`, ADR 0015). Dates without either are left out. Ascending by date.
+        Role coach. One entry per date in `from`..`to` (inclusive, at most 62 days, else 400 `validation`) that has a planned, not cancelled group session of an unarchived group or a recorded group. `planned` counts those groups, `open` the planned groups with no attendance row yet (neither names nor «Kein Training / niemand da»), `recorded` all unarchived groups saved that date. With `perSession=true` every count is per entry of `GET /attendance?perSession=true` (a planned group session, or a group's rows of the day); without it per group, by its version 1 session (ADR 0015). Dates without either are left out. Ascending by date.
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { $ref: '#/components/parameters/PerSession' }
       responses:
         '200':
           description: The days.
@@ -612,17 +615,19 @@ paths:
         in: path
         required: true
         schema: { type: string, format: date }
+      - { $ref: '#/components/parameters/PerSession' }
     put:
       operationId: saveAttendance
       tags: [attendance]
       summary: Record attendance (delta)
       description: |
-        Role coach. Per group only `added` and `removed` person ids relative to what the client loaded; no-ops are ignored, so concurrent saves merge.
-        Adding someone moves them out of every other row of that date whose session overlaps the group's session in time (touching sessions do not overlap) and out of the rows of the day; a person present in sessions that do not overlap is present in each of those groups. Rows of cancelled sessions take no part in this rule. A group's rows here are those of its version 1 session, as in `GET /attendance`. A group with an effective change gets recordedBy/At and one log row. A group left with nobody present and marked neither `empty` nor `skipped` is not recorded afterwards (recordedBy/At null, counted in the calendar's `open`, listed as a gap); its log row stays, and its saved Leitung is unaffected.
+        Role coach. Per entry only `added` and `removed` person ids relative to what the client loaded; no-ops are ignored, so concurrent saves merge.
+        `perSession=true`: an entry names a group session by `sessionId` (a planned session with a planned group session of `groupId` that date), or, without `sessionId`, the group's rows of the day, which only a group without a planned group session that date may write. One entry per group and session. Without `perSession`: an entry writes the group's version 1 session, as `GET /attendance` shows it, and `sessionId` is not allowed.
+        Adding someone to a session moves them out of every other row of that date whose session overlaps it in time (touching sessions do not overlap) and out of the rows of the day; adding someone to the rows of the day moves them out of every planned session of the date. A person present in sessions that do not overlap is present in each of those groups. Rows of cancelled sessions take no part in this rule. An entry with an effective change gets recordedBy/At and its group one log row. A group left with nobody present and marked neither `empty` nor `skipped` is not recorded afterwards (recordedBy/At null, counted in the calendar's `open`, listed as a gap); its log row stays, and its saved Leitung is unaffected.
         `kind`, `durationMin` and `drivers` are last write wins. A group's `leaders`, when present, replace that group's saved list (sending the prefilled list saves it; the person's function in the active J+S course covering the session, else their own current function, is copied onto the row); omitted = unchanged. Leaders need role coach, head_coach or club_admin; a person may lead several groups. One transaction; returns the fresh day.
         `durationMin`: Training and Lagertag `null`; Trainingstag 240 or 300 (required); Wettkampf `null` or 60, 75, 90, 120, 150, 180, 210, 240, 270, 300. `drivers` (Fahrt, once per person and day): only on a Wettkampf day (an empty list otherwise, which also clears earlier drivers) and only people who lead a group that day after this save.
         The log gets a line for a changed leader list («Marco · Tu 1: Leitung Marco, Lea») and for changed drivers («Marco · Fahrt: Marco»).
-        400 `validation`: date after today (Europe/Zurich), unknown group, unknown person or not an active participant, leader without a coaching role, `durationMin` not allowed for the kind, driver on a non-Wettkampf day or not a leader.
+        400 `validation`: date after today (Europe/Zurich), unknown group, unknown person or not an active participant, leader without a coaching role, `durationMin` not allowed for the kind, driver on a non-Wettkampf day or not a leader; with `perSession=true` a `sessionId` that is not a planned group session of the group that date, rows of the day for a group with a planned group session that date, or two entries for one group and session; without it, any `sessionId`.
       requestBody:
         required: true
         content:
@@ -643,6 +648,7 @@ paths:
                     required: [groupId, added, removed]
                     properties:
                       groupId: { type: string, format: uuid }
+                      sessionId: { type: [string, 'null'], format: uuid, description: 'Only with `perSession=true`: the session; absent or null: the group''s rows of the day.', x-data-class: structure }
                       added: { type: array, items: { type: string, format: uuid } }
                       removed: { type: array, items: { type: string, format: uuid } }
                       leaders: { type: array, items: { type: string, format: uuid }, description: 'Replaces the group saved leaders; omitted = unchanged.' }
@@ -650,7 +656,7 @@ paths:
                       skipped: { type: boolean, description: 'true records the group as «nicht erfasst»: the training took place but who was present is not known. Nobody may be present afterwards, and not together with `empty: true` (400 `validation` otherwise); a Leitung may be saved. The group is no longer a gap, is left out of the NDS file, stays in the J+S preview''s `not_recorded`, and its saved Leitung counts for pay. Cleared by names added to the group, `empty: true` or `skipped: false`; kept by a save without it, a Leitung-only save and `empty: false`. A group with anyone present never counts as skipped (ADR 0016 decision 4).' }
       responses:
         '200':
-          description: The day as saved.
+          description: The day as saved, per session when `perSession=true`.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/AttendanceDay' }
@@ -1616,10 +1622,11 @@ paths:
       operationId: getMyTasks
       tags: [attendance]
       parameters:
+        - { $ref: '#/components/parameters/PerSession' }
         - { name: catchUp, in: query, required: false, description: 'true: the catch-up list on Anwesenheit, from the start of the current J+S course (the earliest start of the club''s non-archived courses whose period contains today), else from the start of the current season (`GET /settings/season`); never earlier than today minus 400 days. Absent or false: the last 14 days, which the count badge and the reminders use (ADR 0016 decision 5).', schema: { type: boolean } }
       summary: Open tasks of the caller
       description: |
-        Role coach (version 1: head_coach). Clients show the count as a badge to head coaches only. Today the only kind is an attendance gap: a planned, not cancelled group session of an unarchived group in the window of `catchUp` (default the last 14 days; Europe/Zurich; today counts once the session has ended) for which no attendance row exists for that date and group, neither names nor «Kein Training / niemand da» nor «nicht erfasst»; one entry per date and group, judged by the group's version 1 session (see `GET /attendance`, ADR 0015). Newest date first, then training and group position. `count` is the length of `attendance`.
+        Role coach (version 1: head_coach). Clients show the count as a badge to head coaches only. Today the only kind is an attendance gap: a planned, not cancelled group session of an unarchived group in the window of `catchUp` (default the last 14 days; Europe/Zurich; today counts once the session has ended) for which no attendance row exists for that date and group, neither names nor «Kein Training / niemand da» nor «nicht erfasst»; with `perSession=true` one entry per group session (rows of that session), without it one entry per date and group, judged by the group's version 1 session (see `GET /attendance`, ADR 0015). Newest date first, then start time, training and group position. `count` is the length of `attendance`.
       responses:
         '200':
           description: The open tasks.
@@ -1817,6 +1824,7 @@ components:
     ExportFrom: { name: from, in: query, required: true, schema: { type: string, format: date } }
     ExportTo: { name: to, in: query, required: true, schema: { type: string, format: date } }
     ExportGroup: { name: group, in: query, description: 'Only this group''s sessions.', schema: { type: string, format: uuid } }
+    PerSession: { name: perSession, in: query, required: false, description: 'true: attendance per session (ADR 0015). Absent or false: per group, by the group''s version 1 session, for Android and iOS builds released before attendance per session; ignored (always per session) once the platform minimums exclude those builds.', schema: { type: boolean } }
     PersonId:
       name: personId
       in: path
@@ -1889,7 +1897,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: Conflict (`slot_taken`, `already_coaching`, `too_late`, `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`, `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`, `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`, `already_member`, `last_platform_admin` or `club_suspended`, as described on the operation).
+      description: Conflict (`slot_taken`, `already_coaching`, `too_late`, `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`, `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`, `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`, `already_member`, `last_platform_admin`, `club_suspended` or `js_place_missing`, as described on the operation).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2191,6 +2199,8 @@ components:
             properties:
               mine: { type: boolean, description: 'Optional, always sent by the server. The caller holds a coach slot of this group that day or is saved as its Leitung.' }
               date: { type: string, format: date }
+              sessionId: { type: string, format: uuid, description: 'Optional, always sent by the server. The session of the gap (without `perSession`: the group''s version 1 session).', x-data-class: structure }
+              startTime: { $ref: '#/components/schemas/Time', description: 'Optional, always sent by the server.', x-data-class: structure }
               group: { $ref: '#/components/schemas/PersonRef' }
               training: { $ref: '#/components/schemas/PersonRef' }
     Preferences:
@@ -2246,7 +2256,9 @@ components:
                   level: { type: string }
                   color: { $ref: '#/components/schemas/GroupColor' }
                   training: { $ref: '#/components/schemas/TrainingRef' }
-              startTime: { type: [string, 'null'], pattern: '^\d{2}:\d{2}$', description: Null when the group has no session that date. }
+              sessionId: { type: [string, 'null'], format: uuid, description: 'Optional, always sent by the server. The entry''s session; null for the rows of the day.', x-data-class: structure }
+              readOnly: { type: boolean, description: 'Optional, always sent by the server. A save may not name this entry (see the operation).', x-data-class: structure }
+              startTime: { type: [string, 'null'], pattern: '^\d{2}:\d{2}$', description: Null for the rows of the day. }
               endTime: { type: [string, 'null'], pattern: '^\d{2}:\d{2}$' }
               mine: { type: boolean, description: 'The caller coaches this group that day, or (without any slot that day) belongs to it as a participant.' }
               recordedBy: { $ref: '#/components/schemas/PersonRef', description: Null when nothing is recorded. }
@@ -2637,6 +2649,7 @@ components:
             - internal
             - client_outdated
             - password_weak
+            - js_place_missing
     FacilityResources:
       type: object
       description: Count per resource type code of the club's packets; a missing code counts as 0. On write the whole map is replaced, and an unknown code is 400 `validation`.

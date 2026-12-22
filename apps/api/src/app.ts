@@ -32,7 +32,7 @@ export type Config = {
   mailEnabled: boolean; smtpHost: string; smtpPort: number; smtpUser: string; smtpPassword: string; mailFrom: string;
 };
 
-const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", password_weak: "Password too weak" };
+const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", password_weak: "Password too weak", js_place_missing: "Course has no place" };
 
 /** Request log fields as Fastify's default, but with the route pattern instead of the URL, because invite, reset and device tokens sit in paths. */
 export const logReq = (req: any) => ({

@@ -21,9 +21,10 @@ export function reminderRoutes(api: FastifyInstance, db: Db) {
   // v1 notices go to head coaches for the last 14 days; v2 notices go to every coach, and `catchUp` reaches back to the start of the current J+S (Jugend+Sport) course or season.
   const v2 = isV2Api(api);
   // A string enum, not a boolean: the app runs the Ajv JSON schema validator with coerceTypes: false, so "true" would fail a boolean.
-  api.get("/me/tasks", { preValidation: v2 ? coach.preValidation : head.preValidation, schema: v2 ? { querystring: { type: "object", properties: { catchUp: { type: "string", enum: ["true", "false"] } } } } : undefined }, async (req) => {
+  api.get("/me/tasks", { preValidation: v2 ? coach.preValidation : head.preValidation, schema: v2 ? { querystring: { type: "object", properties: { catchUp: { type: "string", enum: ["true", "false"] }, perSession: { type: "string", enum: ["true", "false"] } } } } : undefined }, async (req) => {
     const now = clockNow();
-    const attendance = await gaps(db, now, req.user!.id, v2 && (req.query as { catchUp?: string }).catchUp === "true" ? await catchUpStart(db, now) : null);
+    const query = (req.query ?? {}) as { catchUp?: string; perSession?: string };
+    const attendance = await gaps(db, now, req.user!.id, v2 && query.catchUp === "true" ? await catchUpStart(db, now) : null, { v2, perSession: v2 && query.perSession === "true" });
     return { count: attendance.length, attendance };
   });
 
