@@ -191,7 +191,7 @@ class AnwesendViewModel : ViewModel() {
         state.update { it.copy(busy = true, error = "") }
         return try {
             val diff = s.diff
-            val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), diff.map { SaveAttendanceRequestGroupsInner(it.groupId, it.added, it.removed, it.leaders, if (it.empty) true else null, if (it.skipped) true else null) }, s.duration)
+            val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), diff.map { SaveAttendanceRequestGroupsInner(groupId = it.groupId, added = it.added, removed = it.removed, leaders = it.leaders, empty = if (it.empty) true else null, skipped = if (it.skipped) true else null) }, s.duration)
             val a = api.call { api.attendance.saveAttendance(l.date, body) }
             val seen = l.log.map(::logKey).toSet()
             val others = a.log.filter { logKey(it) !in seen && it.by.id != meId }
