@@ -1,6 +1,6 @@
 # ADR 0020: Encryption schema, keys and the crypto contract module
 
-Status: accepted (2026-12-22) · Date: 2026-12-21 · Deciders: the maintainers (approve crypto, auth and migrations) · Source of truth: [crypto spec](../security/crypto-spec.md) draft 0.1 · Reviews needed: security, privacy, reliability
+Status: accepted (2026-12-22) · Date: 2026-12-21 · Deciders: the maintainers (approve crypto, auth and migrations) · Source of truth: [crypto spec](../security/crypto-spec.md) draft 0.2 · Reviews needed: security, privacy, reliability
 
 ## Context
 
