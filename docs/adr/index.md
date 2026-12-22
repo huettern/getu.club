@@ -23,3 +23,4 @@ One record per component or cross-cutting decision. A record is proposed, accept
 | [0017](0017-group-colour.md) | Colour per group |
 | [0018](0018-libsodium-spike.md) | libsodium spike: primitive vectors and Argon2id timing (accepted) |
 | [0019](0019-contests.md) | Contests and Jahresrangliste (accepted) |
+| [0020](0020-encryption-schema.md) | Encryption schema, keys and the crypto contract module (accepted) |

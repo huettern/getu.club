@@ -115,7 +115,7 @@ Noah accepted all four on 2026-12-21, as written.
 From the requirement, not settled by the review:
 
 - Question 1: the source for ORT matching the course's locality, and whether a course is ever held in two localities.
-- Question 2: is the cut always by time of day, or sometimes by group, and does the 18:30 course take in every member who trains then? Needed before the release (decision for Noah 3).
+- Question 2: settled 2026-12-22: the J+S coach approved the course scope by training time as decided here (decision 2, decision for Noah 3).
 - Question 3: the J+S coach's use case behind «Trainings instead of participant lists». The web offers all times of a training in one action; nothing else depends on it.
 - Question 4: a session no course covers: export, warn or ignore. Until answered: counted as a warning in the preview, not exported.
 - Question 5: where the 90-minute limit comes from and whether it applies to every course (R3, no change).

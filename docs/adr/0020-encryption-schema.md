@@ -1,0 +1,250 @@
+# ADR 0020: Encryption schema, keys and the crypto contract module
+
+Status: accepted (2026-12-22) · Date: 2026-12-21 · Deciders: the maintainers (approve crypto, auth and migrations) · Source of truth: [crypto spec](../security/crypto-spec.md) draft 0.1 · Reviews needed: security, privacy, reliability
+
+## Context
+
+- The crypto spec fixes keys, the field envelope, club keys, the roster, recovery and support grants; ADR 0018 settled libsodium on every client (Android 1.0.20, web and iOS 1.0.22), the Argon2id parameters (64 MiB stays) and NFKC before Argon2id (§4.2). This record turns the spec into tables, columns and routes for M6.2 (keys), M6.3 (field encryption), M6.5 (one-time encryption, plaintext dropped).
+- M6 starts after M5: `/api/v1` is retired, so only v2 clients exist, and they follow the minimum client version (ADR 0002 decision 5). ADR 0014's migration freeze ended with the production release of the move; ADR 0015's migrations (M4) are applied before any file here.
+- Migrations: one image, one instance, all pending files in one transaction (ADR 0014 decisions 2 and 5). Club tables keep the club pattern (`club_id` default, `ENABLE` and `FORCE ROW LEVEL SECURITY`, `club_isolation`, composite keys, explicit grants); log tables are append-only for `getu_app` (ADR 0003 S1, S2). Every column carries `COMMENT ON COLUMN … IS 'class: <class>'` (ADR 0001 decision 4); the five classes are the only values the test accepts, so key material is `meta`.
+- The server keeps every rule on ids, codes and times (ADR 0003 decision 2); NDS export and pay move to the web (ADR 0003 decision 3, ADR 0004 decision 5).
+- `features.test.ts` fails for any route of `api/v2/openapi.yaml` that `FEATURE_OF_V2` does not classify, so the crypto module stays out of the bundle until the server pull request adds its routes.
+
+## Decision
+
+### 1. Contract module `api/v2/crypto.yaml`
+
+Drafted with this record, not yet joined. Pull request 2 adds it to `pnpm api:bundle` with the routes. All routes are `core`.
+
+| Route | Who | What |
+|---|---|---|
+| `POST /auth/prelogin` | public | `pw_salt` and Argon2id parameters; for an unknown e-mail a keyed BLAKE2b-128 salt (§4.2) |
+| `GET`, `PUT /account/key` | account | own key and unlock rows; first setup, or replacement after a reset; the write re-checks the password (`currentAuthKey`) |
+| `PUT /account/password` | account | password change: verifier and `password` unlock row in one transaction (§4.4) |
+| `PUT /account/unlocks`, `DELETE /account/unlocks/{id}` | account | passkey and recovery rows; the recovery row's `createdAt` is the recovery sheet state; the last `password` or `recovery` row cannot go |
+| `GET`, `PUT /club/keys` | coach / club_admin | scope epochs, pending rotation, own wraps (admins also the club recovery key's), `keyedAdmins`, escrow state; storing wraps and new epochs |
+| `GET`, `POST /club/roster` | coach / club_admin | the log and, for admins, `todo` (members whose state differs from the roster); appending one signed entry |
+| `PUT`, `DELETE /club/escrow` | club_admin | opt-in platform escrow of `crk.sk` (decision for Noah 2) |
+| `GET`, `PUT /club/reseal` | club_admin | values to seal (M6.5) or re-seal after rotation (§6.4), written back with a compare token |
+| `GET`, `PUT /me/privacy` | account | current agreement version, the caller's acceptance; accepting it |
+
+- Server checks at the trust boundary: account key sizes and self-signature; roster entries canonical, `seq` = head + 1, `prev_hash` = the head's hash, signed by the calling club_admin; wraps signed by the calling club_admin, to an entitled member or the club recovery key; a new epoch only complete (every entitled account whose current key is the one in the roster, and the recovery key; a key still waiting in `todo` cannot block a rotation). Clients still verify everything; the server checks keep a buggy or hostile member from breaking the chain for everyone.
+- Entitlements (§3) are computed from `person.roles`: coach and head_coach get `club` and `people`; club_admin all; js_coach `js` and the blind index key (scope 131).
+- A role change or removal that takes a scope from a member deletes the member's wraps of that scope and sets `club_scope.rotate`; the next club_admin client creates the next epoch (§6.4). An admin client may publish a new epoch at any time, so no separate rotate route.
+- `GET /club/reseal` serves both the one-time encryption (plaintext without ciphertext) and rotation (ciphertext of an old epoch); when a `PUT` leaves no ciphertext of an old epoch, the server deletes that epoch's wraps (never on a `GET`, which support sessions may make). Plaintext goes only to a club_admin's own session with a key, never to a support session; bodies are never logged; `token` is a row version, never a hash of the value. The client opens every ciphertext it built before it writes it, because the server cannot check the `ad` and `<m+3>` drops the plaintext on a non-null check only.
+- `privacy_acceptance_required` is enforced only while the platform setting `privacyVersion` is set; ADR 0008 decision 4.
+- New problem codes, added to `Problem` in `core.yaml` by the pull request that first answers them: `key_missing`, `key_exists`, `unlock_exists`, `last_fallback`, `roster_stale`, `wraps_incomplete`, `key_epoch_stale`, `key_setup_required`, `password_upgrade_required` (only on `PUT /account/key`, to a logged-in caller), `privacy_acceptance_required`, `privacy_version_stale`. Stale attendance lists reuse `list_stale`.
+
+### 2. Changes to `api/v2/auth.yaml` (pull request 2, contract first)
+
+- `login`: `authKey` (base64url) replaces `password`. From R1 no client sends a password anywhere: a client that sent one whenever the server asked could be told so by a server that wants it, and the password gives `unlock_key`. Account with an Argon2id verifier: `authKey` is checked. Account with a scrypt hash: 401 `invalid_credentials`, the same answer and time as a wrong key, and the server sends the `reset` mail as `requestPasswordReset` does (same limits); the account upgrades through the link (`acceptInvite` with a verifier, the old password may be chosen again). Until R3 the clients' text for `invalid_credentials` names that mail. `PUT /account/key` answers 409 `password_upgrade_required` to a session of a scrypt account (a session from before R1) and the client asks for the mail.
+- From R1 the e-mail is the only login identifier, so `login` and `prelogin` take the same one: R1 ships only after the setting `usernameLoginUntil` has passed and removes the username branch of `login` (ADR 0008 decision 6). An account whose person has no verified e-mail cannot get the `reset` mail either; an admin invite sets its e-mail and upgrades it in one step.
+- `acceptInvite` (`invite`, `reset`): takes `password: PasswordVerifier` (salt, parameters, `authKey`) instead of the password; `reset` also deletes the `password` unlock row (§4.4). The password rule of ADR 0016 decision 2 moves into the clients, which run it before deriving.
+- One stored hash: `account.password_hash` holds the scrypt string or the `$argon2id$` verifier of `auth_key`; the prefix tells them apart.
+- Clients refuse `prelogin` parameters below `opsLimit` 3 and `memLimit` 64 MiB: a server that lowered them would receive an `authKey` that is cheaper to guess offline.
+
+### 3. Key tables
+
+All columns are listed with their class in «Data classes».
+
+- `account` gains `pw_salt bytea` (16 bytes, filled at random for every existing account by `<m>`), `pw_ops int`, `pw_mem int` (defaults 3 and 67108864).
+- `account_key (account_id PK → account ON DELETE CASCADE, suite, x_pk, s_pk, sig, seal_amk, created_at)`. Global like `account`: no `club_id`, no row-level security.
+- `account_unlock (id, account_id → account ON DELETE CASCADE, method, method_id, wrapped, created_at)`, unique `(account_id, method, method_id)`, `method` in `password`, `passkey`, `recovery` (`device` never reaches the server). Global.
+- `privacy_acceptance (account_id → account ON DELETE CASCADE, version, accepted_at, channel)`, primary key `(account_id, version)`. Global; `getu_app` gets `SELECT, INSERT`.
+- `club_scope (club_id, scope, epoch, rotate)`, primary key `(club_id, scope)`, `scope` in 1, 2, 3, 131. The current epoch per scope, so every ciphertext write checks it with one lookup. Club pattern.
+- `club_key_wrap (club_id, scope, epoch, account_id, wrapped, signer_account_id, sig, created_at)`, unique `NULLS NOT DISTINCT (club_id, scope, epoch, account_id)`; `account_id` null is the club recovery key; foreign key `(club_id, scope)` to `club_scope`. `signer_account_id` has no foreign key, so deleting an account keeps the wraps it signed verifiable. Club pattern.
+- `club_roster (club_id, seq, account_id, kind, roles, x_pk, entry, sig, signer_account_id, created_at)`, primary key `(club_id, seq)`. `entry` holds the signed canonical JSON; the server fills `account_id`, `kind`, `roles` and `x_pk` from it to compute `todo` and refuses an entry whose JSON is not canonical. No foreign key to `account`: the log outlives accounts. Club pattern; `getu_app` gets `SELECT, INSERT` only.
+- `club_escrow (club_id PK, sealed_crk, signer_account_id, sig, created_at)`. Club pattern.
+- The club recovery key's public half is a roster entry of kind `recovery_key`, so a client accepts it only from the verified chain; a key the server could swap would receive every later epoch.
+- Every `club_key_wrap.wrapped`, `account_unlock.wrapped` and `club_escrow.sealed_crk` starts with the suite byte (spec G5); `seal_amk` is named by `account_key.suite`.
+
+### 4. Sealed columns per data class
+
+Each sealed value is a `bytea` column `<column>_ct` holding the §5 envelope (ADR 0001 decision 5). The §5 fixed names are `<table>` and `<column>` as below (final names after ADR 0014 and 0015); the reseal route and `crypto/vectors/v1/` use the same list.
+
+| Scope | Table | Plaintext today | Sealed column | Notes |
+|---|---|---|---|---|
+| club (1) | `training` | `name` | `name_ct` | |
+| club | `training_group` | `name`, `level` | `name_ct`, `level_ct` | |
+| club | `facility` | `name` | `name_ct` | |
+| club | `calendar_entry` | `label` | `label_ct` | |
+| club | `packet_getu_element_hint` | `body` | `body_ct` | packet migration |
+| club | `packet_getu_element_list` | `name` | `name_ct` | packet migration |
+| club | `packet_getu_element_list_item` | `note` | `note_ct` | new `id` (below) |
+| people (2) | `person` | `first_name`, `last_name` | `first_name_ct`, `last_name_ct` | `name` (derived «Lea Z.») gets no `_ct`; clients derive display names from the opened list, and the trigger and functions of `039` go in the contract |
+| people | `person` | `coach_function` | `coach_function_ct` | decision for Noah 1 |
+| people | `attendance_group` | rows of `attendance` (who was present) | `present_ct`: canonical JSON of the sorted person ids | plus `present_count int` (structure, threat model §7 «attendance counts per group activity»), so the server keeps recorded, gap and `empty`/`skipped` rules; `attendance` goes in the contract |
+| people | `attendance_leader` | `function` | `function_ct` | decision for Noah 1; `person_id` stays plaintext |
+| people | `js_course_function` | `function` | `function_ct` | decision for Noah 1; `person_id` stays plaintext |
+| people | `packet_getu_element_list` | rows of `packet_getu_element_list_assignee` | `assignees_ct`: canonical JSON `{"groups":[…],"people":[…]}`, sorted | the assignee table goes in the contract; replace-all semantics already |
+| js (3) | `person` | `js_number` | `js_number_ct`, `js_number_bidx` | blind index (§5.1) over the digits, unique `(club_id, js_number_bidx)`, replaces the plaintext unique index of `022` |
+| js | `js_course` | `name`, `nds_number`, `place` | `name_ct`, `nds_number_ct`, `place_ct` | |
+| js | `setting` | `value` of key `payRates` | `value_ct` | `CHECK (value_ct IS NULL OR key = 'payRates')`; other settings stay plaintext |
+
+- The `ad` names the row by a 16-byte id (§5). Tables with a sealed column and no `id` get `id uuid NOT NULL DEFAULT gen_random_uuid()`, unique per club: `attendance_group`, `attendance_leader` and `js_course_function` (only with decision for Noah 1 (b)), `setting`, `packet_getu_element_list_item`. The `ad` binds the id, not the row's plaintext columns: the server can still relabel a row (an attendance list to another date), as it can edit any structure.
+- Each `_ct` column has `CHECK (get_byte(<col>, 1) = <scope>)`: a second wall against a ciphertext in the wrong scope.
+- Stay plaintext, with their reason: ids, dates, times, codes, flags and counts (`structure`); `person.roles`, `club.name`, `account.email` (`meta`); `participation` (ADR 0001 decision 4); `coach_slot`, `regular_coach`, `absence` by member id (threat model §7); `attendance_leader.person_id` and `attendance_driver.person_id` (who led and who drove: coaches, like the slot they held; decision for Noah 1); the licensed catalogue columns of `packet_getu_element*` and `packet_getu_element_abbreviation` (data inventory note, served with caching), whose class comment `<m+2>` corrects from `club_words` to `structure`.
+- Not sealed here, by other records: `audit_log.text, actor, detail` and `attendance_log.text, detail` become structured ids (ADR 0012 decision 1); `mail_outbox` bodies lose third-party names (ADR 0012 decision 3); `feedback.text, screenshot` are sealed to the support key with the support grants (ADR 0012 decision 5, M6.4). The contract release waits for the first two.
+
+### 5. Ciphertext rules on the server
+
+- Every `Ct` property and reseal write is checked before storage: base64url, at least 78 bytes (header 30, padded minimum 32, tag 16), at most 64 KiB, suite 1, the field's scope, and the scope's current epoch (409 `key_epoch_stale`: the client reloads its keys).
+- `people` and `js` ciphertexts are refused with 409 `key_setup_required` until two club_admins have a key and a wrap of the current `people` epoch (§7); plaintext keeps working until then.
+- Until the contract: a write that changes a plaintext column without its `Ct` sets the `_ct` (and `js_number_bidx`) to null; a write with both stores both. Readers prefer the opened `_ct`, else the plaintext; a `_ct` that fails to open is shown as an error, never replaced by the plaintext. So a build that cannot seal never leaves a stale ciphertext, and `GET /club/reseal` finds every value still to seal.
+
+### 6. Wire rules for M6.3 (core, js and packet modules)
+
+- The schema that owns a sealed column gains `<property>Ct`: `Sealed` in requests (optional), `type: [string, 'null']` in responses (null while not sealed). `Person` gains `firstNameCt` and `lastNameCt`; `name` keeps being sent until the contract.
+- A create of a row with a sealed column accepts a client-chosen `id` (uuid), required together with any `Ct`, because the `ad` names the row before the server has seen it; 409 on a duplicate.
+- Copies of a sealed field inside other schemas (a person's name in a slot, a group's name in the plan, the course name in a preview) get no `Ct`; they go in the contract, and clients resolve the id from the owning list they already load and open.
+- Attendance (`PUT /attendance/{date}`): each group item gains `presentCt`, `presentCount` and `recordedAt` as read (409 `list_stale` when it changed; the client re-reads, re-applies its change, retries). The client applies ADR 0015's move rule to the lists of that date and sends every list it changed. Until the contract the deltas stay and the server keeps its rule on the plaintext rows.
+- Server computations that read a sealed column move into the web in M6.3 and leave the server in the contract: the AWK and sheet export and its check, the J+S number import, J+S course people, `people` and `missingNumbers` counts and `GET /js/missing-numbers`, pay overview, per person and CSV (rates are `js`), the display-name disambiguation of `039`, every sort by name, and the password rule. `GET /me/einsaetze` keeps its counts on plaintext ids; a split by function moves to the client.
+
+## Data classes
+
+Every new column, with `COMMENT ON COLUMN … IS 'class: <class>'`:
+
+| Column | Class | Why |
+|---|---|---|
+| `account.pw_salt`, `pw_ops`, `pw_mem` | meta | login parameters of an account |
+| `account_key.account_id`, `suite`, `x_pk`, `s_pk`, `sig`, `created_at` | meta | public keys and their signature |
+| `account_key.seal_amk` | meta | ciphertext under `amk`, which the server never holds |
+| `account_unlock.id`, `account_id`, `method`, `method_id`, `created_at` | meta | which unlock methods an account has (a passkey credential id is public) |
+| `account_unlock.wrapped` | meta | ciphertext of `amk` |
+| `privacy_acceptance.account_id`, `version`, `accepted_at`, `channel` | meta | data inventory row «privacy_acceptance» |
+| `club_scope.club_id`, `scope`, `epoch`, `rotate` | meta | key bookkeeping, no content |
+| `club_key_wrap.club_id`, `scope`, `epoch`, `account_id`, `signer_account_id`, `sig`, `created_at` | meta | who holds which key epoch (membership is meta) |
+| `club_key_wrap.wrapped` | meta | sealed box to the recipient's key |
+| `club_roster.*` (all ten) | meta | signed membership log (data inventory «roster log») |
+| `club_escrow.club_id`, `sealed_crk`, `signer_account_id`, `sig`, `created_at` | meta | escrow decision and the sealed box to the platform escrow key |
+| `training.name_ct`, `training_group.name_ct`, `level_ct`, `facility.name_ct`, `calendar_entry.label_ct`, `packet_getu_element_hint.body_ct`, `packet_getu_element_list.name_ct`, `packet_getu_element_list_item.note_ct` | club_words | as their plaintext columns |
+| `person.first_name_ct`, `last_name_ct`, `attendance_group.present_ct`, `packet_getu_element_list.assignees_ct` | personal | as their plaintext columns or rows **(M)** |
+| `person.coach_function_ct`, `attendance_leader.function_ct`, `js_course_function.function_ct` | personal | decision for Noah 1 (today `js`) |
+| `person.js_number_ct`, `js_course.name_ct`, `nds_number_ct`, `place_ct`, `setting.value_ct` | js | as their plaintext columns |
+| `person.js_number_bidx` | structure | keyed hash: equality within the club only (§5.1), never decrypts |
+| `attendance_group.present_count` | structure | a count per group activity (threat model §7) |
+| `attendance_group.id`, `setting.id`, `packet_getu_element_list_item.id`; with decision for Noah 1 (b) also `attendance_leader.id`, `js_course_function.id` | structure | row ids for the `ad` |
+
+Reclassified (privacy updates `docs/privacy/data-inventory.md` in the pull requests): `js_course_function.person_id` js → structure and `attendance_leader.person_id`, `attendance_driver.person_id` personal → structure (decision for Noah 1); the catalogue columns of decision 4 club_words → structure. API properties carry the same class in `x-data-class` (ADR 0002 decision 4); `crypto.yaml` has it on every property.
+
+## Migrations
+
+Numbering: placeholders `<m>` to `<m+4>`. At merge each gets the highest applied number plus one (never filling a gap), above ADR 0015's. Core files in `apps/api/migrations/`, packet files in `packets/getu/migrations/` (ADR 0001 decision 3).
+
+1. **`<m>_account_keys.sql`** (core, R1): the `account` columns (salt filled with `uuid_send(gen_random_uuid())`, then `NOT NULL`), `account_key`, `account_unlock`, `privacy_acceptance`, `club_scope`, `club_key_wrap`, `club_roster` (`REVOKE UPDATE, DELETE` from `getu_app`), `club_escrow`, comments, grants.
+2. **`<m+1>_sealed_columns.sql`** (core, R2): the core `_ct` columns, their scope CHECKs, `js_number_bidx` and its unique index, the new `id` columns, `attendance_group.present_count` filled from `attendance`.
+3. **`<m+2>_getu_sealed.sql`** (packet, R2): the packet `_ct` columns, `packet_getu_element_list_item.id`, the catalogue class comments.
+4. **`<m+3>_drop_plaintext.sql`** (core, R3): first a precondition that raises, naming table, column and row count, for any plaintext value without its ciphertext (and any `attendance` row whose group activity has no `present_ct`); then `NOT NULL` on the `_ct` columns whose plaintext was `NOT NULL`, and the drops: the plaintext columns of decision 4, `person.name` with the trigger and functions of `039`, the `022` index, `attendance`, `setting.value` for `payRates` (the column becomes nullable), and scrypt hashes still left (those accounts log in after a reset).
+5. **`<m+4>_getu_drop_plaintext.sql`** (packet, R3): the same precondition and drops for the packet columns and `packet_getu_element_list_assignee`.
+
+### Expand, migrate, contract
+
+| Step | Ships in | Schema | Wire | Released apps see |
+|---|---|---|---|---|
+| Keys, expand | R1, the first server release of M6, only after `usernameLoginUntil` has passed; it raises `minAndroidVersion` and `minIosVersion` to the M6.2 builds | `<m>` | crypto module; `login` with the e-mail and `authKey` only; `acceptInvite` with a verifier | builds before M6.2: 426 `client_outdated` (they send the password, which R1 no longer accepts) |
+| Keys, migrate | M6.2 store builds, released before R1 (they keep the old password flow until they have once seen `prelogin` answer, remembered per device); the web with R1; then key builds without the old flow, and the minimums are raised to them (a setting) | none | each client sets up its account key at the next login, a scrypt account after the mailed link; the first club_admin creates the club keys, the roster and the club recovery sheet; a second club_admin completes key setup | after the second raise, M6.2 builds: 426 |
+| Fields, expand | R2 | `<m+1>`, `<m+2>` | `Ct` siblings, client ids, `/club/reseal`, decision 5 | key builds keep working; their plaintext writes null the ciphertext |
+| Fields, migrate | the web with R2; M6.3 store builds (write plaintext and ciphertext); then the minimums are raised to them; then a club_admin runs the reseal in the web until `remaining` is 0 (M6.5) | none | none | after the third raise, key builds: 426 |
+| Contract | R3, after the reseal is done and ADR 0012 decisions 1 and 3 are in | `<m+3>`, `<m+4>` | plaintext properties, embedded copies, the scrypt branch of `login`, `password_upgrade_required` and the server computations of decision 6 removed | below the minimum: 426 |
+
+- Rollback. R1 and R2 only add; the previous tag runs on their schema, except that accounts upgraded under R1, and devices that have seen `prelogin` answer, cannot log in on a pre-R1 tag until it rolls forward. R3 drops columns: once it has run, the rollback is the dump restore of ADR 0014 decision 9, allowed only until the next club write. A failing precondition stops the start, leaves the schema intact, and the previous tag runs.
+- After R3: the fresh baseline for new installations (ADR 0001 decision 1, ADR 0014 decision 10).
+
+## Pull requests
+
+In this order. Every migration, crypto or auth pull request gets `security` and Noah's approval before the push; migrations also `reliability`; schema and contract `privacy` (data inventory rows named in each). Checks always include the CLAUDE.md set for the touched areas.
+
+0. **Spec 0.2** (`security`, Opus, docs only). The «Spec changes» below into `docs/security/crypto-spec.md`, the §5 fixed-name table from decision 4, the residual risks below into `docs/security/threat-model.md`. Check: `zensical build --strict`.
+1. **Key vectors** (coder-web, Sonnet). Owns `crypto/vectors/generate.mjs`, new `crypto/vectors/v1/keys.json`, `crypto/vectors/README.md`. Cases: §4.1 `seal_amk` and one wrap per unlock method; §4.2 derivations for three passwords and the NFKC case; §6.2 a wrap with signature, also to the recovery key; §6.3 a five-entry roster with a `recovery_key` entry and a fork; §7 recovery sheet encoding and checksum; the escrow signature. Check: generate twice without `git diff`; `pnpm test`; one changed hex digit fails it.
+2. **Keys on the server** (coder-api, Sonnet). Owns `<m>_account_keys.sql`, new `apps/api/src/crypto.ts`, `auth.ts` (prelogin, `authKey`, the reset mail for scrypt accounts, the username branch removed, invite verifier, reset deletes the `password` row, privacy gate), `password.ts` (`crypto_pwhash_str` via `libsodium-wrappers-sumo` 0.8.4 as a dependency of `@getu/api`), `features.ts`, `people.ts` and `platform.ts` (role loss and removal: wraps deleted, `rotate` set), `package.json` (`api:bundle` joins `api/v2/crypto.yaml`), `api/v2/openapi.yaml`, `api/v2/auth.yaml` and the `Problem` codes in `core.yaml` (the architect writes both deltas first), `compose.yaml` (`PRELOGIN_SECRET`), tests. Check: `pnpm stack:test-db && pnpm test`; `redocly lint` of both contracts; `node tools/contract-subset.mjs`; `pnpm api:bundle` leaves no diff; tests for: prelogin of an unknown e-mail stable and shaped like a known one; `authKey` login on a scrypt account is 401 `invalid_credentials` and sends the reset mail; `PUT /account/key` without the right `currentAuthKey` is 401; a username in `login` is 401 `invalid_credentials`; roster race 409 `roster_stale`; an entry with another `prev_hash` refused; roster entry signed by a non-admin refused; incomplete new epoch 409; wrap to a non-member 400; `club_roster` has no `UPDATE` or `DELETE` grant; the last fallback row cannot be deleted.
+3. **Keys in the web** (coder-web, Sonnet; `swiss`). Owns `apps/web/src/crypto/` and the screens: unlock, setup at login, the scrypt upgrade by the mailed link, `prelogin` parameters below the floor refused, recovery sheet (PDF with QR), club setup with the club recovery sheet, roster check (with the own-key check of spec change 7) and admin `todo`, wraps and rotation prompt, escrow switch, the password rule in the client; libsodium becomes a lazy-loaded dependency; deletes the Argon2 page of ADR 0018 once the iPhone number is in. Check: `pnpm test` (with `keys.json`), `pnpm build`.
+4. **Keys on Android** (coder-android, Sonnet; `swiss`) and 5. **on iOS** (coder-ios, Sonnet; `swiss`). Setup at login, the scrypt upgrade by the mailed link, `prelogin` parameters below the floor refused, unlock (password, passkey PRF where offered, device key), recovery sheet, wraps and roster check with the own-key check; no admin functions (web only). These M6.2 builds keep the old password flow until a device has once seen `prelogin` answer; a follow-up key build removes it, and the second minimum raise points at that build. Android deletes the Argon2 staging screen. Check: `pnpm android:test`, `pnpm ios:test`, each with `keys.json`.
+6. **Field vectors** (coder-web, Sonnet). `crypto/vectors/v1/fields.json` and `fields-map.json` (the fixed names of decision 4): envelopes per scope with padding edges 0, 31, 32, 33 and a wrong `ad`, the blind index with the J+S normalisation of spec change 9, a list field, an envelope still valid after a rename. Check as 1.
+7. **Fields on the server** (coder-api, Sonnet). Owns `<m+1>`, `<m+2>`, decision 5 (envelope check, two-admin gate, null rule), client ids on create, `/club/reseal` with a field registry (the GeTu packet registers its fields through its plugin), the contract deltas of decision 6 in `core.yaml`, `js.yaml`, `packets/getu/openapi.yaml` (architect first), tests. Check: as 2, plus: a plaintext write nulls the ciphertext; a ciphertext of the wrong scope or an old epoch is refused; a reseal item changed in between is skipped.
+8. **Fields in the web** (coder-web, Sonnet; `swiss`). Opens and seals every field, opening each ciphertext it built before writing it (spec change 10), writes both; the server computations of decision 6 with the server's golden files; the reseal page for club_admins. Check: `pnpm test`, `pnpm build`.
+9. **Fields on Android** and 10. **on iOS** (Sonnet). The daily-task fields (plan, calendar, attendance with lists and the move rule, elements), writing both, each ciphertext opened before it is written. Check: `pnpm android:test`, `pnpm ios:test` with `fields.json`.
+11. **Contract** (coder-api, Sonnet). Owns `<m+3>`, `<m+4>`, the plaintext removed from contract and server code, the migration test (one unsealed value per field makes the start fail and leaves the schema intact). Check: as 2.
+12. **Baseline** (coder-api, Sonnet). ADR 0001 decision 1 with its CI comparison.
+
+Privacy items per pull request (privacy review; each names what the pull request must carry, `code/docs/privacy/data-inventory.md` = «inventory», `docs/legal/06-bearbeitungsverzeichnis.md` = «record», metadata list = `code/docs/legal/05` §2 table):
+
+- 0. Spec 0.2: none. The residual risks stay in the threat model; the record's A0 text follows with PR 2.
+- 2. Keys on the server: inventory: replace the class «keys» (not one of the five; ADR 0001 decision 4) by `meta` for `account_key`, `account_unlock`, «wrapped club keys» and `club_escrow`; add rows for `account.pw_salt, pw_ops, pw_mem`, `club_scope`, `club_key_wrap`, `club_roster` (fate: `account_id`, `roles`, keys outlive the account, see below), `club_escrow`; `account.password_hash` row: Argon2id verifier of `auth_key`, password rule moves to the clients. Record: A1 (verifier of `auth_key`, public keys, wrapped keys, roster), A0 (after R1 the edge sees `authKey`, not the password; `authKey` is login-equivalent but gives no `unlock_key`), A2 unchanged only if the cascade conflict below is settled, new activity for the club roster and escrow (opt-in; the platform then holds a sealed `crk.sk` and can open the club's data with its escrow key, say so in the record, `02` 4.4 and `05` §3). Legal texts: `05` §2 table (verifier, public keys, roster entries, retention), `05` §3 (what we see: roster of members by account id and role; wrapped keys). Logs: `prelogin` and `login` write no e-mail or `authKey` to server logs, and the limiter stores no more than `login_attempt` does today (1 day).
+- 3 to 5. Clients: no data change; `swiss` covers the unlock, recovery sheet and escrow texts (the club recovery sheet is the club's, the platform keeps no copy unless escrow is on).
+- 7. Fields on the server: inventory rows for every `_ct` column and `id`, `present_count`, `js_number_bidx` as in «Data classes»; the reclassifications of «Reclassified» (`attendance_leader.person_id`, `attendance_driver.person_id`, `js_course_function.person_id`, catalogue columns, and with decision 1 (a) `coach_function` and the function columns); the fates of `attendance`, `person.name`, `person.section`, `setting.value` change to «sealed in `<col>_ct`». Record: B1 (names sealed, `person.name` dropped at R3), B2 (add: who led and who drove by member id, plaintext), B3 (add: number of people present per group activity, plaintext), B4, B5, B6 (assignee lists sealed). Legal texts: `02` 4.2 and Anhang 3 and `04` template (the plaintext list gains «wer Leitung hatte, wer fuhr (Mitglieds-Nummer), Anzahl Anwesende je Gruppe und Datum»), `05` §3, `code/docs/transparency.md` (plaintext the platform still sees).
+- 8 to 10. Clients: none beyond PR 7. `swiss` covers the reseal page text.
+- 11. Contract: inventory fates final (plaintext columns dropped; `attendance` table gone). Record and `05` §3: the sentence «bis dahin sehen wir diese Daten» and A0's «Vereinsinhalte erst mit Ende-zu-Ende-Verschlüsselung» change to the present tense; B1 drops the «vorläufig noch im Klartext» clause; A1 drops the server-side name check of the password rule.
+- 12. Baseline: none.
+
+Open points the privacy review found (decisions 4 and 5 settle the first two; PR 2 takes the third by keeping stored parameters equal to the defaults):
+
+- `privacy_acceptance.account_id ... ON DELETE CASCADE` deletes the proof when the account goes, but record A2 and `05` §2 promise 3 years after closure. Either the row keeps its `account_id` without a foreign key (pseudonymous after the account row is gone) or the retention text drops to «bis Kontoschliessung».
+- `club_roster` and `signer_account_id` outlive accounts (decision 3), with `account_id`, roles and public keys. Needs a stated retention in the record and `05` §2: kept while the club exists, deleted with the club (`02` 11.2, 60 days after contract end); after account deletion the `account_id` is no longer linked to any e-mail. `club_key_wrap` rows of a deleted recipient must go (cascade by `account_id` is not stated in decision 3).
+- `prelogin` for a known account answers its stored parameters, an unknown e-mail the defaults; once an account's parameters are raised (decision 2 last line of «Not in this record») the answer tells that the account exists. Keep stored parameters equal to the defaults until a raise route exists, or answer unknown e-mails with a derived value from a small fixed set.
+
+Outside the code repository: `reliability` writes the R1 to R3 runbook steps (`usernameLoginUntil` passed and store builds live before R1, the three minimum raises, the reseal run on production) and decides with Noah whether R3 gets the production drill; the precondition already refuses to drop unsealed data. `PRELOGIN_SECRET` goes to the hosts.
+
+## Spec changes for security (pull request 0)
+
+1. Roster kind `recovery_key` carrying `crk.pk` (decision 3); roster entry signature over `"getu/v1/roster|" || club_id || canonical(entry)`.
+2. A wrap to the club recovery key signs 16 zero bytes as `account_id` (§6.2).
+3. Standard invites carry no MAC: the server keeps only the token's hash, so no admin client could check one; standard mode is trust on first use (§6.3). Existing members set up keys without an invite, the same way.
+4. Escrow signature over `"getu/v1/escrow|" || club_id || BLAKE2b-256(sealed_crk)`; the escrow public key is built into the web client (§7).
+5. List fields are canonical JSON of lowercase hyphenated uuids, sorted, without duplicates (§5).
+6. Migration from getu (§4.2): by the mailed `reset` link, never by sending the password at login; clients refuse Argon2id parameters below ops 3 and 64 MiB.
+7. Each client checks that the roster's current key for its own account is its own key and warns otherwise (§6.3): the only check that catches a key the server put in for a member in standard mode, for an existing member, or as a `key` change.
+8. Every wrapped key (`club_key_wrap`, `account_unlock`, the escrow box) starts with the suite byte (§4.1, §6.2, §7; G5).
+9. The J+S number is normalised before the blind index as NFKC, then ASCII digits only, leading zeros kept, empty refused (§5.1); `bk_js` is never wrapped to the support key (§9).
+10. A client opens each ciphertext it built before it writes it, during the reseal above all (§6.4).
+
+## Decisions for Noah
+
+Noah accepted all five recommendations on 2026-12-22.
+
+1. **Leader functions.** A coach records Leitung, and the saved row copies the leader's function (ADR 0015 decision 4); a coach holds `club` and `people` only. Options: (a) `coach_function` and the function columns stay plaintext `structure`, nothing changes on the server; (b) seal them under `people`, the coach's client copies the function; (c) keep them `js` as the inventory says, coaches cannot copy it, so the snapshot of ADR 0015 decision 4 goes. The spec's `js` list (§3) does not name the function. **Recommended: (b).** Security review: (a) and (b) are both sound. The value is one of `leiter` and `hilfsleiter`, a code like `person.roles` (meta) and the absence kind (structure), so (b) hides one bit at the cost of three sealed columns, two new row ids and the server's `CHECK`; with (a) threat model §7 lists the function. (c) is not needed for confidentiality. With every option the ids of leaders and drivers stay plaintext, like the slots they held.
+2. **Escrow and log pruning** (spec §13 question 5, Human todo 2a). **Recommended: escrow state outside the log** (`club_escrow`), so escrow ships with the keys in M6.2 and does not wait for M6.4's grant log. The other answer moves escrow to M6.4.
+3. **Default paths only in M6.2.** The printed club recovery sheet without the Shamir option (spec §13 question 4), and standard invites without the verified mode (§13 question 3); both can come with M7 onboarding. **Recommended: yes.** Security review: acceptable only with spec change 7; until verified invites, every key, the second club_admin's included, is trust on first use, and a server that shows each admin a different roster from the start is caught only when admins compare key fingerprints in person.
+
+4. **Proof of acceptance after account deletion.** Keep `privacy_acceptance` without a foreign key for 3 years after closure (record A2 as written), or delete it with the account. **Recommended: no foreign key**, the row holds only an account id, a version and a time.
+5. **Roster retention after account deletion.** Keep the club's roster log intact while the club exists (its chain needs every entry) and delete it with the club. **Recommended: yes**, stated in record and `05` §2.
+
+Spec §13 question 1 is settled by ADR 0018; question 2 (split `js`) can wait, since a fourth scope is additive.
+
+## Not in this record
+
+- Support grants, their logs, the anchor, support sessions and feedback sealing: their own record with M6.4.
+- Device keys and sealed push (§8): no push needs content.
+- Passkey login (ADR 0008 A1): its own auth change; the PRF unlock rows work with any passkey for `getu.club`.
+- Verified invites and Shamir: decision for Noah 3.
+- A route to raise Argon2id parameters: they are stored per account and raised at the next password change.
+
+## Residual risks (for the threat model)
+
+- Before R1 every login sent the password; a server or edge that kept one can derive `unlock_key` of an account that chooses the same password again at the link, and with it `amk` and the account's club keys, for good.
+- M6.2 store builds keep the old password flow on a device that has not yet seen `prelogin` answer, until the second minimum raise: a server can withhold `prelogin` from a fresh install and receive the password. Builds below the minimum are safe only if their first request, before the login screen, meets the 426.
+- The edge and the server see the mailed link; whoever uses it first sets the password of a scrypt account and can set up a key, which spec change 7 shows to the member.
+- Standard invites and existing members are trust on first use (spec change 3); verified invites wait for M7.
+- Between a member's removal and the next club_admin client, writes still use the epoch the member holds.
+- The `ad` binds the row id, not the row's plaintext columns.
+- A deleted person's id stays inside sealed attendance and assignee lists until a client rewrites them.
+- Anyone holding `bk_js` (current and removed js_coaches and admins, the club recovery key, escrow) can recover every J+S number from its index by trying all numbers.
+- Plaintext for the platform (threat model §7): who led and who drove each group activity by member id; with decision 1 (a) the leader function; `present_count`.
+- Until R3 plaintext is still served: a support grant's scopes and the two-admin gate bind only after R3.
+- A session alone can replace or delete passkey and recovery rows (`/account/unlocks` asks no password), so a stolen session can silently retire a recovery sheet.
+
+## Consequences
+
+- The server keeps every rule on ids, codes, times and counts; names, free text, J+S data and who was present become ciphertext. NDS, pay and J+S course people run in the web only.
+- Three server releases; old builds meet 426 three times (R1, the key build without the old flow, after M6.3), each time once a newer build is in the stores.
+- One generic reseal route serves the one-time encryption and every later rotation.
+
+## Alternatives
+
+- One row per present person with a sealed `person_id`: no uniqueness, and the row count says as much as the list. Rejected for one list per group activity.
+- Plaintext `attendance.person_id` like `participation`: contradicts threat model §7 («not who»). Rejected.
+- A client-side `name_ct` next to first and last name: a third copy to keep in step. Rejected; clients derive it.
+- Re-sealing the existing data through every v2 write route: dozens of routes and history only reachable by date. Rejected for `/club/reseal`.
+- A table for the club recovery key: the server could swap the key outside the chain. Rejected for the roster entry.
+- Separate API names (`sealed.name`) or a v3: ADR 0014 decision 11 says expand and contract inside v2.
+- Keeping the scrypt hash until R3 so old builds log in: every such login would hand the server the password. Rejected for the minimum raise at R1.
+- Upgrading a scrypt account with its password at login (`password_upgrade_required`, then `password`): a server that gives that answer for an upgraded account receives the password, hence `unlock_key`, `amk` and every club key of the account, and the code tells a prober which e-mails are not yet upgraded. Rejected for the mailed link.
