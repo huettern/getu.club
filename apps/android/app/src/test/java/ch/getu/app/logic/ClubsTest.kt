@@ -16,3 +16,12 @@ class ClubsTest {
         assertEquals("B", clubInitials("Beispielberg"))
     }
 }
+
+class LowerRolesTest {
+    @Test fun offersTheRolesBelowTheHighest() {
+        assertEquals(listOf(Role.head_coach, Role.coach), lowerRoles(listOf(Role.coach, Role.club_admin)))
+        assertEquals(listOf(Role.coach), lowerRoles(listOf(Role.head_coach)))
+        assertEquals(emptyList<String>(), lowerRoles(listOf(Role.coach, Role.js_coach)))
+        assertEquals(emptyList<String>(), lowerRoles(emptyList()))
+    }
+}

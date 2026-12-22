@@ -56,8 +56,12 @@ import ch.getu.app.logic.isOn
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.navigation.NavBackStackEntry
 import ch.getu.api.models.FeedbackPage
+import ch.getu.api.models.Me
+import ch.getu.api.models.SetActingRoleRequest
 import ch.getu.app.logic.FeedbackDraft
 import ch.getu.app.logic.THANKS
+import ch.getu.app.logic.lowerRoles
+import ch.getu.app.logic.roleLabels
 import ch.getu.app.logic.capturePage
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -100,6 +104,9 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
     var off by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { GetuApp.api.featureOff.collect { off = true; app.refreshMe() } }
     LaunchedEffect(route) { off = false }
+    // A role switch changes what the server answers: drop every screen (and its loaded data) and start over, as web clears its query cache.
+    var seenRole by remember { mutableStateOf(me.actingRole) }
+    LaunchedEffect(me.actingRole) { if (seenRole != me.actingRole) { seenRole = me.actingRole; nav.navigate("start") { popUpTo(nav.graph.id) { inclusive = true } } } }
     val manager = me.roles.any { it == Role.head_coach || it == Role.club_admin }
     // A link with arguments (task, notification) must not restore the tab's old state, or it would ignore them.
     val goNow = { to: String -> more = false; nav.navigate(to) { launchSingleTop = true; popUpTo(nav.graph.findStartDestination().id) { saveState = true }; restoreState = '?' !in to } }
@@ -116,6 +123,7 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
     var fbShot by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val view = androidx.compose.ui.platform.LocalView.current
     val scope = rememberCoroutineScope()
+    val act = { call: suspend () -> retrofit2.Response<Me> -> scope.launch { runCatching { GetuApp.api.call(call) }.onSuccess(app::setMe).onFailure { snack.showSnackbar(errText(it)) } }; Unit }
     // Design wireframes (`docs/wireframes`): petrol icon on a petrol-soft pill, ink label.
     val colors = NavigationBarItemDefaults.colors(unselectedIconColor = Tok.inkMuted, unselectedTextColor = Tok.inkMuted, selectedIconColor = Tok.petrol, selectedTextColor = Tok.ink, indicatorColor = Tok.petrolSoft)
 
@@ -139,6 +147,12 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
     ) { pad ->
         Column(Modifier.padding(pad)) {
         if (!me.emailVerified) EmailBanner(me, snack, onSetEmail, app)
+        me.actingRole?.let { r ->
+            Row(Modifier.fillMaxWidth().background(Tok.petrolSoft).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                Text("Du siehst GeTu als ${roleLabels(listOf(r))}.", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
+                androidx.compose.material3.TextButton({ act { GetuApp.api.auth.clearActingRole() } }) { Text("Zurück") }
+            }
+        }
         // No animations: tab switches and back are instant, the leaving screen vanishes at once (the default is a 700 ms crossfade, predictive back zooms out).
         if (off) FeatureOff { off = false; go("start") }
         else NavHost(nav, "start", Modifier.weight(1f), enterTransition = { EnterTransition.None }, exitTransition = { exitNow }, popEnterTransition = { EnterTransition.None }, popExitTransition = { exitNow }, predictivePopEnterTransition = { EnterTransition.None }, predictivePopExitTransition = { ExitTransition.None }) {
@@ -181,6 +195,9 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
             if (on(Feature.trainingsplan)) MoreRow(Icons.person, "Meine Einsätze", "Deine Tage als Leitung und deine Fahrten") { go("meine") }
             if (on(Feature.trainingsplan)) MoreRow(Icons.chat, "Benachrichtigungen", "Leitung gesucht und Anwesenheit") { go("benachrichtigungen") }
             if (manager || Role.js_coach in me.roles) MoreRow(Icons.admin, "Admin", "Im Browser öffnen") { more = false; GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/admin") }
+            if (me.actingRole == null) lowerRoles(me.roles).forEach { r ->
+                MoreRow(Icons.person, "Als ${roleLabels(listOf(r))} ansehen") { more = false; act { GetuApp.api.auth.setActingRole(SetActingRoleRequest(r)) } }
+            }
             MoreGroup("Konto")
             if (clubs > 1) MoreRow(Icons.board, "Verein wechseln", me.club?.name) { more = false; app.leaveClub() }
             MoreRow(Icons.chat, "Feedback senden") { fbShot = captureScreen(view); more = false; fbPage = capturePage(nav.currentBackStackEntry); feedback = true }
