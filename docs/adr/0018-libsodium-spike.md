@@ -76,7 +76,7 @@ Smallest footprint: no release build of any client carries libsodium after this 
 | Reference | `crypto/vectors/generate.mjs --check` | devDependency of `@getu/crypto-vectors` | `pnpm test` | the file is exactly what the pinned reference produces |
 | Web | `apps/web/src/crypto/vectors.test.ts` (vitest, Node), reads the file with `node:fs` | devDependency of `@getu/web`; not imported by the app, so the production bundle is unchanged | `pnpm test` | the test harness, round trip and failure cases with the same JS/WASM build the browser loads. It is the same library as the reference, so it cannot catch a libsodium.js bug; the native clients can |
 | Android, JVM | `apps/android/app/src/test/java/ch/getu/app/crypto/VectorsTest.kt`, plain JUnit 4 (no Robolectric), file on the test classpath via `sourceSets["test"].resources.directories.add(".../crypto/vectors/v1")` | `testImplementation` of the `-jvm` artifact and JNA 5.18.1 (needed at compile time) | `pnpm android:test` | the ionspin Kotlin/JNA API and our use of it, over desktop libsodium 1.0.22. Not the Android `.so` |
-| Android, device | the staging-only Argon2id screen (§4) also runs the `pwhash_argon2id13` cases and shows pass or fail | `stagingImplementation` of the root coordinate (resolves to the Android artifact) and the JNA 5.18.1 `aar` | Noah's phone via `pnpm android:staging` | the Android `.so` loads on a real arm64 phone and computes Argon2id (and its BLAKE2b) correctly. The other primitives run the same `.so` through the same classes as the JVM test |
+| Android, device | the staging-only Argon2id screen (§4) also ran the `pwhash_argon2id13` cases and showed pass or fail | `stagingImplementation` of the root coordinate (resolves to the Android artifact) and the JNA 5.18.1 `aar` | Noah's phone, with the staging screen (§4), which ran it and was removed in M6.2 | the Android `.so` loads on a real arm64 phone and computes Argon2id (and its BLAKE2b) correctly. The other primitives run the same `.so` through the same classes as the JVM test |
 | iOS | `apps/ios/GeTuTests/Logic/CryptoVectorsTests.swift`, file as a test-bundle resource (`{ path: ../../crypto/vectors/v1/primitives.json, buildPhase: resources }`) | package `swift-sodium` on the `GeTuTests` target only | `pnpm ios:test` | swift-sodium and the simulator slice of `Clibsodium` 1.0.22. The device slice is the same source built for another architecture |
 
 - swift-sodium's XChaCha20 encrypt always draws its own nonce, so the iOS test calls `crypto_aead_xchacha20poly1305_ietf_encrypt` from `Clibsodium` for the fixed-nonce case and uses `Sodium` for everything else.
@@ -85,16 +85,12 @@ Smallest footprint: no release build of any client carries libsodium after this 
 
 ### 4. Argon2id timing on a phone
 
-An agent cannot measure a phone; Noah does, with two small harnesses that ship in no user build.
+An agent cannot measure a phone; Noah did, with two small harnesses that shipped in no user build, removed after the measurement.
 
 - **Android, staging-only screen.**
-    - `apps/android/app/src/staging/AndroidManifest.xml` declares `Argon2Activity` with its own launcher entry «Argon2 messen», so it appears only in the «GeTu Test» app.
-    - `apps/android/app/src/staging/java/ch/getu/app/Argon2Activity.kt` (Compose, one screen) runs on `Dispatchers.Default` after a «Messen» button, reads the vectors from assets (`sourceSets["staging"].assets.directories.add(".../crypto/vectors/v1")`).
-    - Noah installs it with `pnpm android:staging "Argon2 messen: Icon «Argon2 messen» öffnen, Messen tippen, Ergebnis kopieren und schicken"`.
-- **Web, dev-server-only page** (covers the WebAssembly path, which bounds the parameters, and Safari on an iPhone, so iOS gets a number now).
-    - `apps/web/argon2.html` with `apps/web/argon2Bench.ts` next to it, outside `src/` (the web Docker image copies only `src/`). Vite builds only `index.html`, so the page is served by the dev server and never lands in `dist/`.
-    - Noah runs `pnpm --filter @getu/web dev --host` and opens `http://<Mac on the LAN>:5173/argon2.html` on the phone, in Chrome (Android) and in Safari (iPhone). `--host` exposes the dev server (source, `/@fs`, the `/api` proxy) to the LAN: trusted network only, stop it afterwards.
-- **Both run the same protocol**: Argon2id `ops 3`, 32 bytes out, fixed salt, at 64 MiB and at 32 MiB, each one cold run (the first Argon2id after start, timed before anything else) and five warm runs, then the `pwhash_argon2id13` vectors (pass or fail). Both show the result as one text block with a «Kopieren» button.
+    - Removed with the M6.2 Android key build (ADR 0020, task 4): the screen, its staging manifest entry and its staging-only libsodium and JNA dependencies are gone. Its numbers are in the table of `crypto/vectors/README.md`.
+- **Web**: the dev-server timing page was used for the measurement and has been removed; the web row of the table is taken from that run.
+- **The Android screen and the web page ran the same protocol**: Argon2id `ops 3`, 32 bytes out, fixed salt, at 64 MiB and at 32 MiB, each one cold run (the first Argon2id after start, timed before anything else) and five warm runs, then the `pwhash_argon2id13` vectors (pass or fail). Both show the result as one text block with a «Kopieren» button.
 - **What is recorded**, per device and client:
     - device: maker, model, SoC (`Build.SOC_MODEL` on Android 12+), OS version, total RAM (`ActivityManager.MemoryInfo.totalMem`; `navigator.deviceMemory` on the web where present), CPU cores;
     - build: app version name (with the commit), libsodium version, or the browser user agent;
@@ -105,7 +101,7 @@ An agent cannot measure a phone; Noah does, with two small harnesses that ship i
     - if not but 32 MiB is, `security` proposes the spec change (32 MiB with more passes, or 32 MiB alone);
     - if 32 MiB is too slow too, it goes back to Noah and `security`, since 32 MiB is the floor.
 - The native iOS number waits for `pnpm ios:staging` (Apple account). The browser on the same iPhone is the slower path, so it is the bound that matters.
-- Both harnesses are spike code: the first M6.3 change deletes them (or turns the Android screen into the real unlock code).
+- Both harnesses were spike code and were removed after the measurement, with the M6.2 key work.
 
 ## Spike results (2026-12-19)
 
@@ -154,12 +150,12 @@ No expand, migrate or contract. Release builds of web, Android and iOS are uncha
     - Owns `crypto/package.json`, `crypto/vectors/generate.mjs`, `crypto/vectors/v1/primitives.json` (generated), `crypto/vectors/README.md` (format, regenerate, empty timing table), `pnpm-workspace.yaml` (adds `crypto`), `pnpm-lock.yaml`, the `android` and `ios` path filters in `.github/workflows/ci.yml` (add `crypto/`), and the nav line for this ADR in `mkdocs.yml`.
     - Implements decision 1 exactly; the cases and keys of the table, no more.
     - Check: `pnpm --filter @getu/crypto-vectors generate` twice gives no `git diff`; `pnpm test` passes; editing one hex digit in the file makes `pnpm test` fail; `node tools/licence-check.mjs`; `zensical build --strict`.
-2. **Web vector test and timing page** (coder-web, Sonnet), after task 1.
-    - Owns `apps/web/package.json` (devDependency `libsodium-wrappers-sumo` exactly `0.8.4`), `apps/web/src/crypto/vectors.test.ts`, `apps/web/argon2.html`, `apps/web/argon2Bench.ts`.
+2. **Web vector test** (coder-web, Sonnet), after task 1.
+    - Owns `apps/web/package.json` (devDependency `libsodium-wrappers-sumo` exactly `0.8.4`), `apps/web/src/crypto/vectors.test.ts`.
     - Implements decisions 3 (web row) and 4 (web page, protocol, recorded fields).
-    - Check: `pnpm test`, `pnpm build`, then `grep -rl sodium apps/web/dist` finds nothing; the page opens on `pnpm --filter @getu/web dev` and shows a result block.
+    - Check: `pnpm test`, `pnpm build`, then `grep -rl sodium apps/web/dist` finds nothing.
 3. **Android vector test and staging screen** (coder-android, Sonnet), after task 1.
-    - Owns `apps/android/gradle/libs.versions.toml` (ionspin 0.9.6, root and `-jvm` coordinates), `apps/android/app/build.gradle.kts` (`testImplementation` `-jvm`, `stagingImplementation` root, the two `directories.add` lines), `app/src/test/java/ch/getu/app/crypto/VectorsTest.kt`, `app/src/staging/AndroidManifest.xml`, `app/src/staging/java/ch/getu/app/Argon2Activity.kt`.
+    - Owns `apps/android/gradle/libs.versions.toml` (ionspin 0.9.6, root and `-jvm` coordinates), `apps/android/app/build.gradle.kts` (`testImplementation` `-jvm`, `stagingImplementation` root, the two `directories.add` lines), `app/src/test/java/ch/getu/app/crypto/VectorsTest.kt`, `app/src/staging/AndroidManifest.xml` (removed in M6.2), `app/src/staging/java/ch/getu/app/Argon2Activity.kt` (removed in M6.2).
     - Implements decisions 2, 3 (Android rows) and 4 (Android screen).
     - Check: `pnpm android:test`; `./gradlew assembleStaging -Pgetu.applicationId=club.getu.app -Pgetu.stagingApiUrl=https://staging.invalid` builds; `./gradlew :app:dependencies --configuration releaseRuntimeClasspath` and `--configuration debugRuntimeClasspath` show no `ionspin` and no `jna`. Then the coordinator runs `pnpm android:staging` for Noah.
 4. **iOS vector test** (coder-ios, Sonnet), after task 1.
@@ -171,6 +167,6 @@ No expand, migrate or contract. Release builds of web, Android and iOS are uncha
 ## Decisions by Noah (2026-12-19)
 
 1. The Pixel 6 counts as the reference phone; with five times the headroom to 1 s, no second, slower phone is measured.
-2. The launcher icon «Argon2 messen» stays in the GeTu Test app until M6.3 removes it.
+2. The launcher icon «Argon2 messen» was in the GeTu Test app until it was removed in M6.2.
 3. The `PasswordHash` length bug is not reported upstream; our code calls `crypto_pwhash` directly.
 4. Gate 1: accepted minimum libsodium per platform: 1.0.20 on Android (ionspin 0.9.6), 1.0.22 on web and iOS. Reason: CVE-2025-69277 lies in `crypto_core_ed25519_is_valid_point`, which suite `0x01` does not use. Gates 2 and 3 stay open for M6.3.
