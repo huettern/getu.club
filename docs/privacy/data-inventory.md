@@ -1,19 +1,21 @@
 # Data inventory: every stored field today, its class and its fate
 
-Date: 2026-12-12 · Source: getu migrations `001`–`047` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
+Date: 2026-12-22 · Source: getu migrations `001`–`047`, plus the on-device storage of the phone key work (section «On the device») · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
 
 ## Platform (global, no club_id)
 
 | Table.column | Content | Class | Fate |
 |---|---|---|---|
 | account.email | login e-mail | meta | keep |
+| *(new)* `Me.accountId` (API v2, `GET /me`, `POST /auth/session`, `POST /auth/invites/{token}`) | the account's own id (`account.id`), in the response to that account's session only; no column of its own | meta | new API field, no new storage; v1 unchanged |
+| *(new, R1, not yet in force)* `LoginInput.authKey` (`api/v2/crypto-later.yaml`) | `auth_key` derived on the client from the password and the account's salt (crypto spec §4.2), sent with `login` in place of the password. A password-equivalent credential: it must never be stored (the server keeps only an Argon2id verifier, replacing `account.password_hash`) or logged | meta (credential; the contract marks it `meta`, see open questions) | new at R1 |
 | account.username | legacy login | meta | drop (ADR 0008) |
 | account.password_hash | scrypt | meta | replace by Argon2id verifier of `auth_key`. Password rule (ADR 0016): the server compares the password with the plaintext e-mail and names and refuses it if little remains. This name check is a pre-phase-4 shortcut: once names are sealed and the server no longer sees the password (ADR 0008 decision 2), the rule and its list move into the clients |
 | *(new)* platform users read (`GET /platform/users`, v2) | per account: `email`, `platformAdmin`, login status (`login`), and per club `clubId`, `personId`, `clubName`, highest role. No name, no last login, no created-at (Noah, 2026-12-12). Platform admins only; every opening writes one `platform_audit` line `users.list` with actor and time, no content | meta | new; read of existing columns, no new storage |
 | account.email_verified_at, last_login_at, login_locked, platform_admin, last_club_id, created_at | login state | meta | keep |
 | login_session.* | hashed token, account, club, expiry, acting role (a lower role the session acts with, ADR 0022) | meta | keep |
 | invite.* | hashed token, purpose, e-mail, expiry | meta | keep; add invite MAC fields (crypto spec §6.3) |
-| login_attempt.login | tried login string (may be any text) | meta | keep 1 day, as today |
+| login_attempt.login | tried login string (may be any text); from R1 the e-mail only (`LoginInput.login`) | meta | keep 1 day, as today |
 | club.slug, name, status, features, packets, created_at | club identity | meta | keep; `name` stays plaintext (needed for login and club list) — say so in the processing agreement |
 | club.logo, logo_type | club logo | meta | keep (public-facing) |
 | platform_setting.* | login rules, backup state, privacy URL; `minAndroidVersion`, `minIosVersion` (lowest app version the server answers, ADR 0002 decision 5) | meta | keep; the two version keys are new |
@@ -25,6 +27,20 @@ Date: 2026-12-12 · Source: getu migrations `001`–`047` · Classes: `meta`, `s
 | *(new)* account_key (`045`) | per account: `suite`, `x_pk`, `s_pk`, `sig` (public keys and their self-signature), `seal_amk` (account master key sealed under a key the server never holds), `created_at` | meta | new; deleted with the account (cascade) |
 | *(new)* account_unlock (`045`) | per unlock method (`password`, `passkey`, `recovery`; `device` never reaches the server): `method_id` (passkey credential id, public), `wrapped` (ciphertext of the account master key), `created_at` | meta | new; deleted with the account (cascade); one row per method, replaced on change |
 | *(new)* privacy_acceptance (`045`) | `account_id`, agreement `version`, `accepted_at`, `channel` (`web`, `android`, `ios`, `unknown`). No foreign key: after the account row is deleted the row holds an id no e-mail leads to (pseudonymous). The API role cannot update or delete it | meta | new; kept 3 years after account closure (proof of acceptance), then deleted by the owner-role job (to be written, M6 open point) |
+
+## On the device (never sent to the server)
+
+Written by the app on the person's own phone. The platform does not read or store these; they are listed so the inventory shows every copy of a personal field. Neither the Android backup (`allowBackup="false"`) nor the Keychain items (`ThisDeviceOnly`) leave the device.
+
+| Store and key | Content | Class | Fate |
+|---|---|---|---|
+| Android app prefs `getu`, `deviceAmk.<accountId>` | `amk` (account master key) wrapped under the AndroidKeyStore AES key (`KeystoreDeviceKey`, non-exportable); the account id in the key name is `meta` | personal (ciphertext) | new; removed by `lock(forget = true)` and when app data is cleared |
+| iOS Keychain, service `device-unlock`, account `key` | random 32-byte wrap key, access control `userPresence`, `WhenPasscodeSetThisDeviceOnly` (key material) | personal (key material) | new; removed by `DeviceKey.clear()` (a failed save, or the forget path if it calls it; not checked). The Keychain survives an app deletion, so a reinstall finds it (see open questions) |
+| iOS Keychain, service `device-unlock`, account `wrapped` | 16-byte account id, then `amk` wrapped under the wrap key (ciphertext; the id prefix is `meta`), `WhenUnlockedThisDeviceOnly` | personal (ciphertext) | new; as the `key` item |
+| Android prefs `preloginSeen`; iOS UserDefaults `getu.preloginSeen` | one flag: this device has seen `prelogin` answer (no personal data) | meta | new; kept until app data is cleared |
+| Android prefs `rosterHead.<clubId>`; iOS UserDefaults `getu.rosterHead.<clubId>` | `seq:hash` of the last club roster entry this device checked (a copy of the head of `club_roster`, `meta`) | meta | new; never removed by logout, so fork detection survives a new session; kept until app data is cleared |
+
+The club keys the person holds (`clubKeys`, Android; `KeyModel`, iOS) stay in memory only and are not written to disk.
 
 ## Club tables (row-level security)
 

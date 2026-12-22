@@ -11,3 +11,4 @@ Every review of the crypto specification and of crypto, auth, permission and mig
 | 2026-12-22 | [Web client integrity (crypto spec §10)](2026-12-22-web-integrity.md) | pass after fixes (verify recipe takes its file list from the release) |
 | 2026-12-22 | [Fields on the server, contract (ADR 0020, PR 7)](2026-12-22-fields-contract.md) | pass after fixes; §6.4 older epochs accepted, pay rates in Rappen |
 | 2026-12-22 | [Fields on the server, implementation (ADR 0020, PR 7)](2026-12-22-fields-server.md) | pass after fixes; two minor open (person lock order, reseal 409 text) |
+| 2026-12-22 | [Keys on Android and iOS (ADR 0020, PRs 4 and 5)](2026-12-22-keys-clients.md) | pass; Android has no device method yet (T9); open, test only: refill tests do not check the wrapped row, no screen test for the Android password-without-row text, shared vectors; spec §4.1, §4.2, §6.2, §6.3, §7 amended |

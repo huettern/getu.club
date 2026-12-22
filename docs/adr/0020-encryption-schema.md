@@ -14,7 +14,7 @@ Status: accepted (2026-12-22) · Date: 2026-12-21 · Deciders: the maintainers (
 
 ### 1. Contract module `api/v2/crypto.yaml`
 
-Pull request 2a adds it to `pnpm api:bundle` with its routes. `/auth/prelogin` (2b) waits in `api/v2/crypto-later.yaml`, which is not joined, until its pull request moves it in; `/club/reseal` moved into `crypto.yaml` with the contract of pull request 7. All routes are `core`.
+Pull request 2a adds it to `pnpm api:bundle` with its routes. `/auth/prelogin` and the new `login` body `LoginInput` (2b) wait in `api/v2/crypto-later.yaml`, which is not joined, until its pull request moves it in; `/club/reseal` moved into `crypto.yaml` with the contract of pull request 7. All routes are `core`.
 
 | Route | Who | What |
 |---|---|---|
@@ -33,6 +33,7 @@ Pull request 2a adds it to `pnpm api:bundle` with its routes. `/auth/prelogin` (
 - A role change or removal that takes a scope from a member deletes the member's wraps of that scope and sets `club_scope.rotate`; the next club_admin client creates the next epoch (§6.4). An admin client may publish a new epoch at any time, so no separate rotate route.
 - `GET /club/reseal` serves both the one-time encryption (plaintext without ciphertext) and rotation (ciphertext of an old epoch); when a `PUT` leaves no ciphertext of an old epoch, the server deletes that epoch's wraps (never on a `GET`, which support sessions may make). Plaintext goes only to a club_admin's own session with a key, never to a support session; bodies are never logged; `token` is a row version, never a hash of the value. The client opens every ciphertext it built before it writes it, because the server cannot check the `ad` and `<m+3>` drops the plaintext on a non-null check only.
 - `privacy_acceptance_required` is enforced only while the platform setting `privacyVersion` is set; ADR 0008 decision 4. The setting and the gate come with 2b, the agreement screen with pull requests 3 to 5, and the setting is set only once every client at the minimum version shows that screen.
+- `Me` (v2) carries `accountId`, required, always the account id (a follow-up to 2a, found in pull request 5): `Me.id` is the person id once a club is chosen, and key setup and unlock bind `account_id` (§4.1, §6.2). `Me` comes with every login, so clients need no extra call. v1 is unchanged.
 - New problem codes, added to `Problem` in `core.yaml` by the pull request that first answers them: `key_missing`, `key_exists`, `unlock_exists`, `last_fallback`, `roster_stale`, `wraps_incomplete`, `key_epoch_stale`, `key_setup_required`, `id_taken` (a client-chosen id already used, decision 6), `password_upgrade_required` (only on `PUT /account/key`, to a logged-in caller), `privacy_acceptance_required`, `privacy_version_stale`. Stale attendance lists reuse `list_stale`.
 
 ### 2. Changes to `api/v2/auth.yaml` (pull request 2b, contract first)
@@ -124,6 +125,7 @@ Every new column, with `COMMENT ON COLUMN … IS 'class: <class>'`:
 | `person.js_number_bidx` | structure | keyed hash: equality within the club only (§5.1), never decrypts |
 | `attendance_group.present_count` | structure | a count per group activity (threat model §7) |
 | `attendance_group.id`, `setting.id`, `packet_getu_element_list_item.id`; with decision for Noah 1 (b) also `attendance_leader.id`, `js_course_function.id` | structure | row ids for the `ad` |
+| API only: `Me.accountId` | meta | the account id, as `account_key.account_id` |
 | API only (pull request 7): client-chosen `id` on creates, `rowId`, `courseFunctionId`, `leaderFunctions[].personId`, `presentCount`, `jsNumberBidx` | structure | the row ids, count and blind index above under API names |
 
 Reclassified (privacy updates `docs/privacy/data-inventory.md` in the pull requests): `js_course_function.person_id` js → structure and `attendance_leader.person_id`, `attendance_driver.person_id` personal → structure (decision for Noah 1); the catalogue columns of decision 4 club_words → structure. API properties carry the same class in `x-data-class` (ADR 0002 decision 4); `crypto.yaml` has it on every property.
