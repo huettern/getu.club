@@ -1,4 +1,4 @@
-// Reference generator for `v1/primitives.json`; see `docs/adr/0018-libsodium-spike.md`, run it with `pnpm --filter @getu/crypto-vectors generate` (`--check` compares byte for byte).
+// Reference generator for `v1/primitives.json` and `v1/keys.json`; see `docs/adr/0018-libsodium-spike.md`, run it with `pnpm --filter @getu/crypto-vectors generate` (`--check` compares byte for byte).
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import sodium from "libsodium-wrappers-sumo";
@@ -138,30 +138,233 @@ const pad = [];
   pad.push({ name: "pad_invalid", block: 32, padded: hex(invalid), fails: true });
 }
 
-const out =
-  JSON.stringify(
-    {
-      suite: 1,
-      libsodium: sodium.sodium_version_string(),
-      generator: "crypto/vectors/generate.mjs",
-      aead_xchacha20poly1305_ietf: aead,
-      box_seal: boxSeal,
-      sign_ed25519: sign,
-      pwhash_argon2id13: pwhash,
-      pwhash_nfkc: pwhashNfkc,
-      kdf_blake2b: kdf,
-      generichash_blake2b: generichash,
-      pad_iso7816: pad,
-    },
-    null,
-    2,
-  ) + "\n";
+// ---- keys.json: ADR 0020 pull request 1 (spec §4.1, §4.2, §6.2, §6.3, §7); byte layouts are in README.md.
+const id16 = (name) => d(16, name, "id");
+const uuid = (b) => { const h = hex(b); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
+const u32 = (n) => Uint8Array.of(n >>> 24, n >>> 16, n >>> 8, n);
+const b2b = (...a) => sodium.crypto_generichash(32, cat(...a.map((x) => (typeof x === "string" ? utf8(x) : x))));
+const SUITE = Uint8Array.of(1);
+const concat = (...a) => cat(...a.map((x) => (typeof x === "string" ? utf8(x) : x)));
+const xKeys = (name) => sodium.crypto_box_seed_keypair(d(32, name, "x_seed"));
+const sKeys = (name) => sodium.crypto_sign_seed_keypair(d(32, name, "s_seed"));
+const aeadSeal = (key, nonce, pt, ad) => concat(nonce, sodium.crypto_aead_xchacha20poly1305_ietf_encrypt(pt, ad, null, nonce, key));
+const aeadOpen = (key, blob, ad) => sodium.crypto_aead_xchacha20poly1305_ietf_decrypt(null, blob.subarray(24), ad, blob.subarray(0, 24), key);
+// `crypto_box_seal` by its definition with a fixed ephemeral key (as in primitives.json).
+const sealTo = (name, pk, msg) => {
+  const eph = sodium.crypto_box_seed_keypair(d(32, name, "eph_seed"));
+  const nonce = sodium.crypto_generichash(sodium.crypto_box_NONCEBYTES, cat(eph.publicKey, pk));
+  return cat(eph.publicKey, sodium.crypto_box_easy(msg, nonce, pk, eph.privateKey));
+};
 
-const file = new URL("v1/primitives.json", import.meta.url);
-if (process.argv.includes("--check")) {
-  if (readFileSync(file, "utf8") !== out) {
-    console.error("crypto/vectors/v1/primitives.json differs from the generator output; run `pnpm --filter @getu/crypto-vectors generate` and review the diff");
-    process.exit(1);
-  }
-  console.log("primitives.json matches the generator");
-} else writeFileSync(file, out);
+// §4.2: three passwords through Argon2id (64 MiB), then both subkeys; the NFD form of the second must give the same keys.
+const MiB = 1024 * 1024;
+const derivations = [];
+const roots = {};
+{
+  const salt = d(16, "keys_pw", "salt");
+  const derive = (name, password) => {
+    const root = sodium.crypto_pwhash(32, utf8(password.normalize("NFKC")), salt, 3, 64 * MiB, sodium.crypto_pwhash_ALG_ARGON2ID13);
+    const auth_key = sodium.crypto_kdf_derive_from_key(32, 1, "getuAUTH", root);
+    const unlock_key = sodium.crypto_kdf_derive_from_key(32, 2, "getuUNLK", root);
+    roots[name] = unlock_key;
+    return { name, password, password_utf8: hex(utf8(password)), normalised_utf8: hex(utf8(password.normalize("NFKC"))), pw_salt: hex(salt), ops: 3, mem: 64 * MiB, root: hex(root), auth_key: hex(auth_key), unlock_key: hex(unlock_key) };
+  };
+  derivations.push(derive("pw_ascii", "correct horse battery staple"), derive("pw_umlaut_emoji", "Grüezi Turnhalle \u{1F938}"), derive("pw_long", "x".repeat(120)));
+  derivations.push({ ...derive("pw_umlaut_emoji_nfd", "Gru\u0308ezi Turnhalle \u{1F938}"), same_as: "pw_umlaut_emoji" });
+  derivations.push({ ...derive("pw_umlaut_emoji_compat", "Grüezi\u00A0\uFF34\uFF55\uFF52\uFF4E\uFF48\uFF41\uFF4C\uFF4C\uFF45 \u{1F938}"), same_as: "pw_umlaut_emoji" });
+  assert.equal(derivations[3].unlock_key, derivations[1].unlock_key);
+  assert.equal(derivations[4].unlock_key, derivations[1].unlock_key);
+}
+
+// §4.1: one account with keys, seal_amk, and one amk wrap per unlock method.
+const account_id = id16("account");
+const ikx = xKeys("account");
+const iks = sKeys("account");
+const amk = d(32, "account", "amk");
+const seal_amk = [];
+const account_key = {};
+{
+  const secrets = concat(SUITE, ikx.privateKey, iks.privateKey.subarray(0, 32));
+  const nonce = d(24, "seal_amk", "nonce");
+  const ad = concat("getu/v1/account|", account_id);
+  const blob = aeadSeal(amk, nonce, secrets, ad);
+  assert.deepEqual(aeadOpen(amk, blob, ad), secrets);
+  const wrongAd = concat("getu/v1/account|", id16("other"));
+  fails(() => aeadOpen(amk, blob, wrongAd));
+  const sig = sodium.crypto_sign_detached(concat("getu/v1/pk|", account_id, ikx.publicKey, iks.publicKey), iks.privateKey);
+  Object.assign(account_key, { suite: 1, account_id: hex(account_id), ik_x_sk: hex(ikx.privateKey), ik_x_seed: hex(d(32, "account", "x_seed")), ik_s_seed: hex(d(32, "account", "s_seed")), ik_x_pk: hex(ikx.publicKey), ik_s_pk: hex(iks.publicKey), sig: hex(sig) });
+  const base = { amk: hex(amk), account_secrets: hex(secrets), nonce: hex(nonce), ad: hex(ad), seal_amk: hex(blob) };
+  seal_amk.push({ name: "seal_amk", ...base }, { name: "seal_amk_wrong_ad", ...base, ad: hex(wrongAd), fails: true });
+}
+const recoverySecret = d(32, "recovery", "secret");
+const unlockWraps = [];
+for (const [method, method_id, wrapKey, extra] of [
+  ["password", new Uint8Array(0), roots.pw_umlaut_emoji, { password: "pw_umlaut_emoji" }],
+  ["passkey", d(32, "passkey", "credential_id"), sodium.crypto_kdf_derive_from_key(32, 1, "getuPRF_", d(32, "passkey", "prf_output")), { prf_output: hex(d(32, "passkey", "prf_output")) }],
+  ["recovery", new Uint8Array(0), sodium.crypto_kdf_derive_from_key(32, 1, "getuREC_", recoverySecret), { recovery_secret: hex(recoverySecret) }],
+]) {
+  const nonce = d(24, `unlock_${method}`, "nonce");
+  const ad = concat("getu/v1/amk|", account_id, method, method_id);
+  const wrapped = concat(SUITE, aeadSeal(wrapKey, nonce, amk, ad));
+  assert.deepEqual(aeadOpen(wrapKey, wrapped.subarray(1), ad), amk);
+  fails(() => aeadOpen(wrapKey, wrapped.subarray(1), concat("getu/v1/amk|", account_id, "device", method_id)));
+  unlockWraps.push({ name: `unlock_${method}`, method, method_id: hex(method_id), ...extra, wrap_key: hex(wrapKey), nonce: hex(nonce), ad: hex(ad), wrapped: hex(wrapped) });
+}
+{
+  const [pw, , rec] = unlockWraps;
+  // The password wrap offered as a recovery wrap: the ad binds the method, so it must not open.
+  const adRec = concat("getu/v1/amk|", account_id, "recovery");
+  fails(() => aeadOpen(sodium.from_hex(pw.wrap_key), sodium.from_hex(pw.wrapped).subarray(1), adRec));
+  unlockWraps.push({ name: "unlock_password_as_recovery", method: "recovery", method_id: "", wrap_key: pw.wrap_key, ad: hex(adRec), wrapped: pw.wrapped, fails: true });
+  // Suite byte 0x02 is unknown: refused although the rest is a valid wrap.
+  unlockWraps.push({ ...rec, name: "unlock_recovery_suite_2", wrapped: hex(concat(Uint8Array.of(2), sodium.from_hex(rec.wrapped).subarray(1))), fails: true });
+}
+
+// §6.2: club key wraps, signed by the admin; the club recovery key gets one with 16 zero bytes as account_id (spec change 2).
+const club_id = id16("club");
+const admin = { id: id16("admin"), x: xKeys("admin"), s: sKeys("admin") };
+const member = { id: id16("member"), x: xKeys("member"), s: sKeys("member") };
+const crk = xKeys("crk");
+const rotated = xKeys("member_rotated");
+const second = { id: id16("second"), x: xKeys("second"), s: sKeys("second") };
+// `recipientId` null is the club recovery key: its row has no account_id and the signature takes 16 zero bytes.
+const wrapOf = (name, scope, epoch, recipientId, recipient, recipientSeedName, ck, { signer = admin, suite = 1 } = {}) => {
+  const wrapped = concat(Uint8Array.of(suite), sealTo(name, recipient.publicKey, ck));
+  const sigMsg = concat("getu/v1/wrap|", club_id, Uint8Array.of(scope), u32(epoch), recipientId ?? new Uint8Array(16), b2b(wrapped));
+  const sig = sodium.crypto_sign_detached(sigMsg, signer.s.privateKey);
+  assert.ok(sodium.crypto_sign_verify_detached(sig, sigMsg, signer.s.publicKey));
+  return { name, club_id: hex(club_id), scope, epoch, account_id: recipientId && hex(recipientId), recipient_x_seed: hex(d(32, recipientSeedName, "x_seed")), recipient_pk: hex(recipient.publicKey), eph_seed: hex(d(32, name, "eph_seed")), ck: hex(ck), wrapped: hex(wrapped), signer_pk: hex(signer.s.publicKey), sig: hex(sig) };
+};
+const ckPeople = d(32, "ck_people_1", "key");
+const clubKeyWraps = [
+  // Sealed to the member's current key (entry 5 of the roster below), not the one of entry 4.
+  wrapOf("wrap_member", 0x02, 1, member.id, rotated, "member_rotated", ckPeople),
+  wrapOf("wrap_recovery_key", 0x02, 1, null, crk, "crk", ckPeople),
+  wrapOf("wrap_bk_js", 0x83, 1, admin.id, admin.x, "admin", d(32, "bk_js_1", "key")),
+  wrapOf("wrap_epoch_258", 0x02, 258, member.id, rotated, "member_rotated", d(32, "ck_people_258", "key")),
+];
+{
+  const w = clubKeyWraps[0];
+  assert.equal(hex(sodium.crypto_box_seal_open(sodium.from_hex(w.wrapped).subarray(1), rotated.publicKey, rotated.privateKey)), w.ck);
+  // Same signature with one signed field changed, a signer that is no admin, and an unknown suite byte: all refused.
+  const fail = (name, patch) => clubKeyWraps.push({ ...w, ...patch, name, fails: true });
+  fail("wrap_wrong_epoch", { epoch: 2 });
+  fail("wrap_wrong_scope", { scope: 0x01 });
+  fail("wrap_wrong_account_id", { account_id: hex(id16("other")) });
+  clubKeyWraps.push({ ...wrapOf("wrap_signed_by_member", 0x02, 1, member.id, rotated, "member_rotated", ckPeople, { signer: member }), fails: true, note: "valid signature, but the signer is a coach in the roster, not a club_admin" });
+  clubKeyWraps.push({ ...wrapOf("wrap_suite_2", 0x02, 1, member.id, rotated, "member_rotated", ckPeople, { suite: 2 }), fails: true });
+}
+
+// §6.3: canonical JSON (sorted keys, no spaces; every value here is ASCII, so JSON.stringify matches), a five-entry chain and a fork.
+const canon = (o) => JSON.stringify(Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])));
+const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
+const rosterVec = { entries: [] };
+{
+  const mkEntry = (seq, prev_hash, kind, who, roles, at, signer, xpk, spk) => {
+    const entry = { seq, prev_hash: hex(prev_hash), kind, account_id: uuid(who), roles, at, x_pk: hex(xpk), ...(spk ? { s_pk: hex(spk) } : {}) };
+    const canonical = utf8(canon(entry));
+    const sig = sodium.crypto_sign_detached(concat("getu/v1/roster|", club_id, canonical), signer.s.privateKey);
+    const hash = sodium.crypto_generichash(32, cat(prev_hash, canonical));
+    return { entry, canonical: hex(canonical), sig: hex(sig), signer_pk: hex(signer.s.publicKey), hash: hex(hash) };
+  };
+  const zero32 = new Uint8Array(32);
+  const e = rosterVec.entries;
+  const add = (...a) => e.push(mkEntry(e.length + 1, e.length ? sodium.from_hex(e[e.length - 1].hash) : zero32, ...a));
+  add("member_added", admin.id, ["club_admin"], "2026-01-01T10:00:00Z", admin, admin.x.publicKey, admin.s.publicKey);
+  add("recovery_key", new Uint8Array(16), [], "2026-01-01T10:01:00Z", admin, crk.publicKey);
+  add("member_added", second.id, ["club_admin"], "2026-01-02T09:00:00Z", admin, second.x.publicKey, second.s.publicKey);
+  add("member_added", member.id, ["coach"], "2026-01-03T09:00:00Z", second, member.x.publicKey, member.s.publicKey);
+  add("key_changed", member.id, ["coach"], "2026-01-04T09:00:00Z", second, rotated.publicKey, member.s.publicKey);
+  assert.equal(e[1].entry.account_id, ZERO_UUID);
+  // Fork: a second entry 5 on the same head 4; a client that stored head 5 must refuse it.
+  const alt = mkEntry(5, sodium.from_hex(e[3].hash), "role_changed", member.id, ["coach", "js_coach"], "2026-01-04T09:00:00Z", admin, member.x.publicKey, member.s.publicKey);
+  assert.notEqual(alt.hash, e[4].hash);
+  rosterVec.fork = { ...alt, fails: true };
+  // Entry 6 would extend the chain, but its signer is a coach.
+  rosterVec.entry_6_by_coach = { ...mkEntry(6, sodium.from_hex(e[4].hash), "member_added", id16("newcomer"), ["coach"], "2026-01-05T09:00:00Z", member, xKeys("newcomer").publicKey, sKeys("newcomer").publicKey), fails: true };
+  for (const x of e) assert.ok(sodium.crypto_sign_verify_detached(sodium.from_hex(x.sig), concat("getu/v1/roster|", club_id, sodium.from_hex(x.canonical)), sodium.from_hex(x.signer_pk)));
+  Object.assign(rosterVec, { club_id: hex(club_id), first_prev_hash: hex(zero32), head: e[4].hash, signers: { admin: hex(admin.s.publicKey), second: hex(second.s.publicKey) } });
+}
+
+// §7: recovery sheet = 52 Crockford base32 characters of the 32 bytes (4 zero pad bits) + 2 checksum characters (first 10 bits of BLAKE2b-256("getu/v1/recovery-sheet|" || secret)).
+const CROCKFORD = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
+const b32 = (bits) => { let s = ""; for (let i = 0; i < bits.length; i += 5) s += CROCKFORD[parseInt(bits.slice(i, i + 5).padEnd(5, "0"), 2)]; return s; };
+const bitsOf = (b) => [...b].map((x) => x.toString(2).padStart(8, "0")).join("");
+const sheetOf = (secret) => {
+  const body = b32(bitsOf(secret));
+  const check = b32(bitsOf(b2b("getu/v1/recovery-sheet|", secret)).slice(0, 10));
+  assert.equal(body.length, 52);
+  return { body, check, text: `${body.match(/.{4}/g).join("-")}-${check}` };
+};
+const sheets = [];
+for (const [name, secret] of [["sheet_random", recoverySecret], ["sheet_zero", new Uint8Array(32)]]) {
+  const s = sheetOf(secret);
+  sheets.push({ name, recovery_secret: hex(secret), body: s.body, checksum: s.check, text: s.text });
+}
+// Decoding accepts lower case and I, L, O as 1, 1, 0 (the first 1 is typed as i), ignores hyphens and spaces; a wrong checksum is rejected.
+assert.ok(sheets[0].text.includes("1"));
+sheets.push({ name: "sheet_typed", text: sheets[0].text.toLowerCase().replaceAll("-", " ").replace("1", "i").replace(/1/g, "l").replace(/0/g, "o"), normalised: sheets[0].text, recovery_secret: sheets[0].recovery_secret });
+sheets.push({ name: "sheet_bad_checksum", text: sheets[0].text.slice(0, -1) + CROCKFORD[(CROCKFORD.indexOf(sheets[0].text.at(-1)) + 1) % 32], fails: true });
+{
+  // The last body character holds 1 data bit and 4 pad bits; a sheet with a pad bit set is refused although its checksum is that of the secret.
+  const body = sheets[0].body;
+  const bad = body.slice(0, -1) + CROCKFORD[CROCKFORD.indexOf(body.at(-1)) | 1];
+  assert.notEqual(bad, body);
+  sheets.push({ name: "sheet_nonzero_pad", text: `${bad.match(/.{4}/g).join("-")}-${sheets[0].checksum}`, fails: true });
+}
+
+// §7 + spec change 4: platform escrow of crk.sk and its signature by the club admin.
+const escrow = [];
+{
+  const escrowKp = sodium.crypto_box_seed_keypair(d(32, "escrow", "x_seed"));
+  const sealed = concat(SUITE, sealTo("escrow", escrowKp.publicKey, crk.privateKey));
+  const msg = (club) => concat("getu/v1/escrow|", club, b2b(sealed));
+  const sig = sodium.crypto_sign_detached(msg(club_id), admin.s.privateKey);
+  assert.equal(hex(sodium.crypto_box_seal_open(sealed.subarray(1), escrowKp.publicKey, escrowKp.privateKey)), hex(crk.privateKey));
+  assert.ok(sodium.crypto_sign_verify_detached(sig, msg(club_id), admin.s.publicKey));
+  const other = id16("other_club");
+  assert.ok(!sodium.crypto_sign_verify_detached(sig, msg(other), admin.s.publicKey));
+  const c = { name: "escrow", club_id: hex(club_id), test_escrow_x_seed: hex(d(32, "escrow", "x_seed")), test_escrow_pk: hex(escrowKp.publicKey), crk_seed: hex(d(32, "crk", "x_seed")), crk_sk: hex(crk.privateKey), eph_seed: hex(d(32, "escrow", "eph_seed")), sealed_crk: hex(sealed), signer_pk: hex(admin.s.publicKey), sig: hex(sig) };
+  escrow.push(c, { ...c, name: "escrow_wrong_club", club_id: hex(other), fails: true });
+}
+
+const files = {
+  "v1/primitives.json": {
+    suite: 1,
+    libsodium: sodium.sodium_version_string(),
+    generator: "crypto/vectors/generate.mjs",
+    aead_xchacha20poly1305_ietf: aead,
+    box_seal: boxSeal,
+    sign_ed25519: sign,
+    pwhash_argon2id13: pwhash,
+    pwhash_nfkc: pwhashNfkc,
+    kdf_blake2b: kdf,
+    generichash_blake2b: generichash,
+    pad_iso7816: pad,
+  },
+  "v1/keys.json": {
+    suite: 1,
+    libsodium: sodium.sodium_version_string(),
+    generator: "crypto/vectors/generate.mjs",
+    password_derivation: derivations,
+    account_key: account_key,
+    seal_amk: seal_amk,
+    account_unlock: unlockWraps,
+    club_key_wrap: clubKeyWraps,
+    club_roster: rosterVec,
+    recovery_sheet: sheets,
+    escrow,
+  },
+};
+let bad = false;
+for (const [path, value] of Object.entries(files)) {
+  const out = JSON.stringify(value, null, 2) + "\n";
+  const file = new URL(path, import.meta.url);
+  if (process.argv.includes("--check")) {
+    if (readFileSync(file, "utf8") !== out) {
+      console.error(`crypto/vectors/${path} differs from the generator output; run \`pnpm --filter @getu/crypto-vectors generate\` and review the diff`);
+      bad = true;
+    } else console.log(`${path} matches the generator`);
+  } else writeFileSync(file, out);
+}
+if (bad) process.exit(1);

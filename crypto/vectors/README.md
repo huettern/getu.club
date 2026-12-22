@@ -14,11 +14,26 @@ Shared test vectors for the crypto spec (`docs/security/crypto-spec.md`, §12). 
 - Every input is derived from the case name with BLAKE2b (`getu/vectors/v1|<case>|<field>`); the file holds no randomness.
 - A sealed box is built from its definition with a fixed ephemeral key pair, so the file is reproducible; each client also seals a box itself and opens it again.
 
+## `v1/keys.json`
+
+Keys, wraps, roster and recovery (spec §4.1, §4.2, §6.2, §6.3, §7; [ADR 0020](../../docs/adr/0020-encryption-schema.md)). Same conventions as above: hex everywhere, inputs derived from case names, no randomness and no date; a `"fails": true` case must be rejected. Every key here is public and test-only; no build may contain one. Sections:
+
+- `password_derivation`: three passwords (and the NFD and compatibility forms of the second, `same_as`) to `root`, `auth_key`, `unlock_key` (Argon2id ops 3, 64 MiB, input the NFKC UTF-8 bytes).
+- `account_key`, `seal_amk`: key pairs from seeds; `ik_s` secret is the 32-byte seed. `account_secrets = suite || ik_x.sk || ik_s seed` (65 bytes), `seal_amk = nonce(24) || XChaCha20-Poly1305(amk, account_secrets, ad)`, `ad = "getu/v1/account|" || account_id`. `sig` signs `"getu/v1/pk|" || account_id || ik_x.pk || ik_s.pk`.
+- `account_unlock`: one `amk` wrap per method (`password`, `passkey`, `recovery`); `wrapped = suite || nonce || ciphertext`, `ad = "getu/v1/amk|" || account_id || method || method_id` (`method` ASCII, `method_id` the credential id for `passkey`, empty for `password` and `recovery`).
+- `club_key_wrap`: `wrapped = suite || crypto_box_seal(ck)`, `sig` over `"getu/v1/wrap|" || club_id || scope (1 byte, stored as an integer: 0x02 people, 0x83 bk_js) || epoch (u32 big endian) || account_id || BLAKE2b-256(wrapped)`; `wrap_recovery_key` has `account_id: null` and the signature takes 16 zero bytes; `wrap_member` is sealed to the member's key of roster entry 5.
+- `club_roster`: five entries, each `entry` (the object), `canonical` (sorted keys, no spaces, UTF-8), `sig` over `"getu/v1/roster|" || club_id || canonical`, `hash = BLAKE2b-256(prev_hash || canonical)`; `prev_hash` of entry 1 is 32 zero bytes. Entry 2 is kind `recovery_key` (`x_pk` = `crk.pk`, zero uuid). `fork` is a second entry 5 on head 4 (flat entry, `fails`); a client holding `head` must refuse it.
+- `recovery_sheet`: 52 Crockford base32 characters of the 32-byte secret (4 zero pad bits) in groups of 4, then 2 checksum characters (first 10 bits of BLAKE2b-256(`"getu/v1/recovery-sheet|" || secret`)). `sheet_typed` decodes (lower case, spaces, `l`, `o`) to `normalised`; `sheet_bad_checksum` fails.
+- Negative cases (`"fails": true`): a `club_key_wrap` with `epoch`, `scope` or `account_id` changed under the same `sig`; one signed by a coach (valid signature, signer not a club_admin); one with suite byte 0x02; an `account_unlock` with suite byte 0x02 and the password wrap offered as `recovery`; `seal_amk` opened with another account's `ad`; roster `fork` and `entry_6_by_coach`; `escrow_wrong_club`; `sheet_bad_checksum` and `sheet_nonzero_pad` (the last character holds 1 data bit and 4 pad bits, which must be zero).
+- `escrow` (`test_escrow_pk` is a test key): `sealed_crk = suite || crypto_box_seal(crk.sk)` to the escrow key, `sig` over `"getu/v1/escrow|" || club_id || BLAKE2b-256(sealed_crk)`.
+
+The spec wins; a vector that disagrees with it is a bug in the generator.
+
 ## Regenerate
 
 ```sh
-pnpm --filter @getu/crypto-vectors generate   # writes v1/primitives.json
-pnpm --filter @getu/crypto-vectors test       # fails unless the committed file matches the generator byte for byte
+pnpm --filter @getu/crypto-vectors generate   # writes v1/primitives.json and v1/keys.json
+pnpm --filter @getu/crypto-vectors test       # fails unless the committed files match the generator byte for byte
 ```
 
 The generator is `generate.mjs` (`libsodium-wrappers-sumo`, pinned exactly). It checks every case back with `node:assert`.
