@@ -24,3 +24,4 @@ One record per component or cross-cutting decision. A record is proposed, accept
 | [0018](0018-libsodium-spike.md) | libsodium spike: primitive vectors and Argon2id timing (accepted) |
 | [0019](0019-contests.md) | Contests and Jahresrangliste (accepted) |
 | [0020](0020-encryption-schema.md) | Encryption schema, keys and the crypto contract module (accepted) |
+| [0022](0022-acting-role.md) | Acting with a lower role (accepted) |
