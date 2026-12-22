@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useState } from 'react'
+import { VerifyBuild } from './VerifyBuild'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, CLIENT_OUTDATED, Feature, Me, MemberRole } from './api'
@@ -157,6 +158,7 @@ export function App() {
         <Route path="/email-hinterlegen" element={<EmailStep />} />
         <Route path="/einladung/:token" element={<Invite />} />
         <Route path="/verein" element={<ClubSelect />} />
+        <Route path="/build-pruefen" element={<VerifyBuild />} />
         <Route path="/elemente/uebungen/:id/drucken" element={<ElementPrint />} />
         <Route element={<Layout />}>
           <Route path="/" element={<Start />} />

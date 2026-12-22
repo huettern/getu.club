@@ -68,7 +68,8 @@ export const FeedbackLink = ({ open, ph }: { open: () => void; ph?: boolean }) =
 /** App, server and API version. The server's version comes from `GET /healthz` and shows `–` until it answers. */
 export function VersionLine() {
   const server = useQuery({ queryKey: ['env'], queryFn: api.health, staleTime: Infinity }).data?.version ?? '–'
-  return <p className="muted">App {APP_VERSION} · Server {server} · API v2</p>
+  // plain <a>, not <Link>: this component is rendered without a router in tests
+  return <p className="muted">App {APP_VERSION} · Server {server} · API v2 · <a href="/build-pruefen">Prüfsumme prüfen</a></p>
 }
 
 export function Account({ me, switchClub, logout, actAs }: { me: Me; switchClub: boolean; logout: () => void; actAs?: (r: MemberRole) => void }) {

@@ -13,7 +13,7 @@ COPY apps/web/package.json apps/web/
 # the lockfile lists every workspace project, so its manifest must be present
 COPY apps/api/package.json apps/api/
 RUN pnpm install --frozen-lockfile --filter @getu/web...
-COPY apps/web/index.html apps/web/tsconfig.json apps/web/vite.config.ts apps/web/
+COPY apps/web/index.html apps/web/tsconfig.json apps/web/vite.config.ts apps/web/integrity.ts apps/web/
 COPY apps/web/public apps/web/public
 COPY apps/web/src apps/web/src
 # resource codes and names, and the rotation rule, shared with the API
