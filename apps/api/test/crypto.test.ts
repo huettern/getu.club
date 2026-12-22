@@ -393,6 +393,16 @@ describe("roster and club keys in club A", () => {
     [seq, head] = [seq + 1, hash32(cat(Buffer.from(head, "hex"), Buffer.from(ok.entry, "base64url"))).toString("hex")];
   });
 
+  it("refuses role_changed, key_changed and member_removed for an account the roster has not seen, until member_added", async () => {
+    const stranger = await keyed("strg1", "{coach}");
+    for (const kind of ["role_changed", "key_changed", "member_removed"]) {
+      const r = await post(adm1, { seq: seq + 1, prev: head, kind, account: stranger.accountId, roles: kind === "member_removed" ? [] : ["coach"], x: stranger.x.publicKey, s: stranger.s.publicKey });
+      expect(r.res.statusCode, kind).toBe(400);
+    }
+    await append(adm1, stranger, { kind: "member_added" });
+    await append(adm1, stranger, { kind: "role_changed" }, ["coach", "js_coach"]);
+  });
+
   it("answers key_missing on the admin routes for an admin without a key", async () => {
     const nokey = await person("nokey1", "{coach,club_admin}");
     const sealed = fill(81);

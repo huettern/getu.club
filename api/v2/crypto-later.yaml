@@ -5,7 +5,7 @@ info:
   title: 'GeTu API, crypto (later)'
   version: 2.0.0
   description: |
-    Routes of the crypto module (`api/v2/crypto.yaml`, rules there and in `api/v2/core.yaml`) that ship after it, kept here so they stay reviewed and linted. Not joined into `api/v2/openapi.yaml`: `/auth/prelogin` ships with ADR 0020 pull request 2b (release R1), which moves the route and `KdfParams` into `crypto.yaml` and deletes this file.
+    Routes of the crypto module (`api/v2/crypto.yaml`, rules there and in `api/v2/core.yaml`) that ship after it, kept here so they stay reviewed and linted. Not joined into `api/v2/openapi.yaml`: `/auth/prelogin` ships with ADR 0020 pull request 2b (release R1), which moves the route and `KdfParams` into `crypto.yaml`, puts `LoginInput` in place of the inline `login` request body in `auth.yaml` (responses unchanged) and deletes this file.
 tags: [{ name: keys }]
 paths:
   /auth/prelogin:
@@ -44,3 +44,11 @@ components:
         salt: { $ref: 'crypto.yaml#/components/schemas/Bytes', description: '16 bytes.', x-data-class: meta }
         opsLimit: { type: integer, minimum: 3, description: 'Clients refuse a lower value (ADR 0020 decision 2).', x-data-class: meta }
         memLimit: { type: integer, minimum: 67108864, description: 'Bytes; 64 MiB, the default and the floor (ADR 0018); clients refuse a lower value.', x-data-class: meta }
+    LoginInput:
+      type: object
+      additionalProperties: false
+      required: [login, authKey]
+      description: 'The `login` request body from R1 (ADR 0020 decision 2): `authKey` in place of `password`, the e-mail as the only identifier. An account with a scrypt hash answers 401 `invalid_credentials` and gets the `reset` mail.'
+      properties:
+        login: { type: string, minLength: 3, maxLength: 254, description: 'The e-mail address, as sent to `prelogin`.', x-data-class: meta }
+        authKey: { $ref: 'crypto.yaml#/components/schemas/Bytes', description: '`auth_key` derived with the `prelogin` answer (crypto spec §4.2).', x-data-class: meta }

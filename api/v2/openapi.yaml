@@ -9501,6 +9501,7 @@ components:
       type: object
       required:
         - id
+        - accountId
         - name
         - roles
         - emailVerified
@@ -9509,6 +9510,17 @@ components:
         id:
           type: string
           format: uuid
+          description: >-
+            The person id in the chosen club; the account id while no club is
+            chosen.
+        accountId:
+          type: string
+          format: uuid
+          description: >-
+            The account id, with or without a chosen club: the `account_id` the
+            key setup, unlock wraps and signatures bind (crypto spec §4.1,
+            §6.2).
+          x-data-class: meta
         name:
           type: string
         username:

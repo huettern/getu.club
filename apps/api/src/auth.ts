@@ -31,7 +31,7 @@ export const COOKIE = "getu_session";
 const CLUB_SQL = 'SELECT id, slug, name, logo IS NOT NULL AS "hasLogo", features, status FROM club WHERE id = $1';
 const me = async (q: Q, u: User) => ({
   id: u.id, name: u.name, username: u.username, email: u.email, emailVerified: u.emailVerified, usernameLoginUntil: (await getSettings(q)).usernameLoginUntil,
-  roles: rolesToV1(u.roles), ...(isV2() ? { actingRole: u.actingRole ?? null } : { section: u.section }), platformAdmin: u.platformAdmin, club: u.clubId ? (await q.query(CLUB_SQL, [u.clubId])).rows[0] : null,
+  roles: rolesToV1(u.roles), ...(isV2() ? { accountId: u.accountId, actingRole: u.actingRole ?? null } : { section: u.section }), platformAdmin: u.platformAdmin, club: u.clubId ? (await q.query(CLUB_SQL, [u.clubId])).rows[0] : null,
 });
 const ACCOUNT = 'a.id AS "accountId", a.username, a.email, a.email_verified_at IS NOT NULL AS "emailVerified", a.platform_admin AS "platformAdmin"';
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;

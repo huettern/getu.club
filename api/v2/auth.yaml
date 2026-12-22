@@ -325,9 +325,10 @@ components:
         lastOpened: { type: boolean }
     Me:
       type: object
-      required: [id, name, roles, emailVerified, platformAdmin]
+      required: [id, accountId, name, roles, emailVerified, platformAdmin]
       properties:
-        id: { type: string, format: uuid }
+        id: { type: string, format: uuid, description: 'The person id in the chosen club; the account id while no club is chosen.' }
+        accountId: { type: string, format: uuid, description: 'The account id, with or without a chosen club: the `account_id` the key setup, unlock wraps and signatures bind (crypto spec §4.1, §6.2).', x-data-class: meta }
         name: { type: string }
         username: { type: [string, 'null'], description: Null once the e-mail is verified. }
         email: { type: [string, 'null'], description: 'Verified or suggested address; see `emailVerified`.' }

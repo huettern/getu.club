@@ -397,7 +397,11 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
       if (e.seq === 1) {
         // The founding entry is the caller's own, as club_admin, with the caller's keys (the same rule clients apply to the chain).
         if (e.kind !== "member_added" || e.account_id !== u.accountId || !e.roles.includes("club_admin") || e.x_pk !== key.x_pk.toString("hex") || e.s_pk !== sPk.toString("hex")) throw bad();
-      } else await lockSigner(c, key, u.accountId);
+      } else {
+        await lockSigner(c, key, u.accountId);
+        // Clients refuse for good a chain with such an entry for an account the roster has not seen (it is append-only), so one buggy client must not write it.
+        if (["role_changed", "key_changed", "member_removed"].includes(e.kind) && !(await c.query("SELECT 1 FROM club_roster WHERE account_id = $1 LIMIT 1", [e.account_id])).rowCount) throw bad();
+      }
       const r = (await c.query("INSERT INTO club_roster (seq, account_id, kind, roles, x_pk, entry, sig, signer_account_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING created_at", [e.seq, e.account_id, e.kind, e.roles, Buffer.from(e.x_pk, "hex"), raw, sig, u.accountId])).rows[0];
       reply.status(201);
       return { seq: e.seq, entry: b.entry, sig: b.sig, signerAccountId: u.accountId, createdAt: r.created_at };
