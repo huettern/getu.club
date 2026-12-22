@@ -97,9 +97,8 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    // Shared crypto vectors: JVM tests read them as resources, the staging Argon2 screen as assets.
+    // Shared crypto vectors: the JVM tests read them as resources.
     sourceSets.getByName("test").resources.directories.add("../../../crypto/vectors/v1")
-    sourceSets.getByName("staging").assets.directories.add("../../../crypto/vectors/v1")
     testOptions {
         unitTests { isReturnDefaultValues = true; isIncludeAndroidResources = true }
     }
@@ -177,7 +176,5 @@ dependencies {
     testImplementation(libs.roborazzi.junit)
     testImplementation(libs.ionspin.sodium.jvm)
     testImplementation(libs.jna) // compile-time only: ionspin declares JNA runtime-scoped, and the vectors call JnaLibsodiumInterface directly
-    "stagingImplementation"(libs.ionspin.sodium)
-    "stagingImplementation"("${libs.jna.get()}@aar") // compile-time only, see testImplementation(libs.jna)
     debugImplementation(libs.compose.ui.test.manifest)
 }
