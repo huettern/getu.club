@@ -3,6 +3,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ['[0-9]*.[0-9]*.[0-9]*']
 permissions:
   contents: read
 concurrency:
@@ -23,6 +24,7 @@ jobs:
 
   # Platform jobs run only when their files (or the contract, or CI itself) change; a skipped job counts as passed.
   changes:
+    if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
     outputs:
       api-web: ${{ steps.diff.outputs.api-web }}
@@ -74,6 +76,58 @@ jobs:
       - run: docker compose -f compose.test.yaml up -d --wait
       - run: pnpm test
       - run: pnpm build
+      # reproducible build (crypto spec §10): the same commit gives the same bundle digest
+      - name: web build is byte-identical
+        run: |
+          d1=$(node -p "require('./apps/web/dist/build.json').digest")
+          pnpm --filter @getu/web build
+          d2=$(node -p "require('./apps/web/dist/build.json').digest")
+          echo "$d1 $d2"; test "$d1" = "$d2"
+      - name: index.html has no inline script and integrity on every script and stylesheet
+        run: |
+          node -e "
+          const h = require('fs').readFileSync('apps/web/dist/index.html', 'utf8')
+          const tags = h.match(/<(script|link)\\b[^>]*>/g) ?? []
+          const bad = tags.filter((t) => (t.startsWith('<script') && !/\\bsrc=/.test(t)) || (/^<script|rel=\"(stylesheet|modulepreload)\"/.test(t) && !/\\bintegrity=/.test(t)))
+          if (bad.length) { console.error(bad); process.exit(1) }"
+
+  # Release tags go on a green main. The digest comes from the production Dockerfile recipe (crypto spec §10); the deploy must build
+  # with the same APP_ENV=prod, APP_VERSION=<tag> and PUBLIC_URL. No token and no cache here: this job runs dependency code.
+  web-digest:
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: test -n "$PUBLIC_URL"
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - env:
+          PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+        run: |
+          docker build --target build -f apps/web/Dockerfile -t web-build \
+            --build-arg APP_ENV=prod --build-arg "APP_VERSION=$GITHUB_REF_NAME" --build-arg "PUBLIC_URL=$PUBLIC_URL" .
+          docker create --name web-build web-build
+          docker cp web-build:/repo/apps/web/dist/build.json build.json
+      - uses: actions/upload-artifact@v4
+        with: { name: build-json, path: build.json }
+
+  release:
+    needs: web-digest
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: build-json }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d=$(node -p "require('./build.json').digest")
+          gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || gh release create "$GITHUB_REF_NAME" build.json --repo "$GITHUB_REPOSITORY" --title "$GITHUB_REF_NAME" \
+            --notes "Web bundle digest (sha256): \`$d\`. Compare it with a digest you compute outside the browser (docs: self-hosting, «Verifying the web build»); the app's own check page only compares the server with itself. The attached build.json is the authority."
 
   android:
     needs: changes
