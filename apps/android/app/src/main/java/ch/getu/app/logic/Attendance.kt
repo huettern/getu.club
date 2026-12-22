@@ -6,7 +6,7 @@ import ch.getu.api.models.AttendanceCalendarDaysInner
 import java.util.UUID
 
 // Port of apps/web/src/attendance.ts.
-data class GroupDiff(val groupId: UUID, val added: List<UUID>, val removed: List<UUID>, val leaders: List<UUID>? = null, val empty: Boolean = false, val skipped: Boolean = false)
+data class GroupDiff(val groupId: UUID, val added: List<UUID>, val removed: List<UUID>, val leaders: List<UUID>? = null, val empty: Boolean = false, val skipped: Boolean = false, val sessionId: UUID? = null)
 
 /** Tätigkeit (activity kind) with the line each option carries in the list. */
 val ATTENDANCE_KINDS = listOf(
@@ -30,26 +30,35 @@ fun durationLabel(m: Int) = "$m Min. · ${(m / 60.0).toString().removeSuffix(".0
 
 private fun sameIds(a: List<UUID>, b: List<UUID>) = a.size == b.size && a.all { it in b }
 
+/** Key of a card: its group, and its session unless it holds the group's rows of the day. The sets and maps of the screen are keyed by it. */
+fun entryKey(g: AttendanceDayGroupsInner) = if (g.sessionId != null) "${g.group.id}:${g.sessionId}" else g.group.id.toString()
+
+/** Key of a person on a card, so the same person on two cards of one group is marked per card. */
+fun presentKey(g: AttendanceDayGroupsInner, id: UUID) = "${entryKey(g)}|$id"
+
 /**
- * For each group: the members toggled against what the server returned, and its Leitung (`leaders`: the ids now shown for the group). Groups without a change are left out.
- * A `moved` member cannot be changed. A group's Leitung is sent only once it is in `leaders`, after an edit or a confirmation of the plan's list per group: the plan's pre-fill is never sent implicitly.
+ * For each card (a group session, or a group's rows of the day): the members toggled against what the server returned, and its Leitung (`leaders`: the ids now shown, keyed by `entryKey`). Cards without a change are left out; a `readOnly` card is never sent.
+ * A `moved` member cannot be changed. A card's Leitung is sent only once it is in `leaders`, after an edit or a confirmation of the plan's list: the plan's pre-fill is never sent implicitly.
  */
-fun attendanceDiff(loaded: List<AttendanceDayGroupsInner>, present: Set<UUID>, empties: Set<UUID> = emptySet(), leaders: Map<UUID, List<UUID>> = emptyMap(), skips: Set<UUID> = emptySet()): List<GroupDiff> =
+fun attendanceDiff(loaded: List<AttendanceDayGroupsInner>, present: Set<String>, empties: Set<String> = emptySet(), leaders: Map<String, List<UUID>> = emptyMap(), skips: Set<String> = emptySet()): List<GroupDiff> =
     loaded.mapNotNull { g ->
+        if (g.readOnly == true) return@mapNotNull null
+        val key = entryKey(g)
+        val on = { id: UUID -> presentKey(g, id) in present }
         val ms = g.members.filter { it.moved != true }
-        val added = ms.filter { !it.present && it.id in present }.map { it.id }
-        val removed = ms.filter { it.present && it.id !in present }.map { it.id }
-        // Same rule as `apps/web/src/attendance.ts`: «Kein Training / niemand da» (no training, nobody there) counts only while nobody of the group is marked present, and is not sent again once saved.
-        val empty = g.group.id in empties && !g.empty && g.members.none { it.id in present }
-        val skipped = g.group.id in skips && g.skipped != true && g.members.none { it.id in present }
-        val now = leaders[g.group.id] ?: g.leaders.map { it.id }
+        val added = ms.filter { !it.present && on(it.id) }.map { it.id }
+        val removed = ms.filter { it.present && !on(it.id) }.map { it.id }
+        // Same rule as `apps/web/src/attendance.ts`: «Kein Training / niemand da» (no training, nobody there) counts only while nobody of the card is marked present, and is not sent again once saved.
+        val empty = key in empties && !g.empty && g.members.none { on(it.id) }
+        val skipped = key in skips && g.skipped != true && g.members.none { on(it.id) }
+        val now = leaders[key] ?: g.leaders.map { it.id }
         val edited = !sameIds(now, g.leaders.map { it.id })
-        val send = g.group.id in leaders && (edited || g.leadersPrefilled)
+        val send = key in leaders && (edited || g.leadersPrefilled)
         if (added.isEmpty() && removed.isEmpty() && !empty && !skipped && !send) null
-        else GroupDiff(g.group.id, added, removed, now.takeIf { send }, empty, skipped)
+        else GroupDiff(g.group.id, added, removed, now.takeIf { send }, empty, skipped, g.sessionId)
     }
 
-fun presentIds(groups: List<AttendanceDayGroupsInner>): Set<UUID> = groups.flatMap { g -> g.members.filter { it.present }.map { it.id } }.toSet()
+fun presentIds(groups: List<AttendanceDayGroupsInner>): Set<String> = groups.flatMap { g -> g.members.filter { it.present }.map { presentKey(g, it.id) } }.toSet()
 
 /** The line under «Leitung» of a group, from what the server returned. Only «Leitung offen» is a problem; the plan's Leitung is a neutral pre-fill. */
 fun leaderStatus(g: AttendanceDayGroupsInner): String = when {
@@ -62,9 +71,9 @@ fun leaderStatus(g: AttendanceDayGroupsInner): String = when {
 data class FahrtRow(val id: UUID, val name: String, val groups: String)
 
 /** Everybody who leads a group today, once, with the groups: the rows of the Fahrten (paid trips) card, sorted by name. */
-fun fahrtRows(groups: List<AttendanceDayGroupsInner>, leaders: Map<UUID, List<UUID>>, names: Map<UUID, String>): List<FahrtRow> {
+fun fahrtRows(groups: List<AttendanceDayGroupsInner>, leaders: Map<String, List<UUID>>, names: Map<UUID, String>): List<FahrtRow> {
     val by = LinkedHashMap<UUID, List<String>>()
-    for (g in groups) for (id in leaders[g.group.id] ?: g.leaders.map { it.id }) by[id] = (by[id] ?: emptyList()) + g.group.name
+    for (g in groups) for (id in leaders[entryKey(g)] ?: g.leaders.map { it.id }) by[id] = (by[id] ?: emptyList()) + g.group.name
     return by.map { (id, gs) -> FahrtRow(id, names[id].orEmpty(), gs.joinToString(", ")) }.sortedWith { a, b -> java.text.Collator.getInstance(java.util.Locale.GERMAN).compare(a.name, b.name) }
 }
 
@@ -127,7 +136,7 @@ fun saveSummary(groups: List<AttendanceDayGroupsInner>, diff: List<GroupDiff>, d
         "Leitung bei $lead ${if (lead == 1) "Gruppe" else "Gruppen"}".takeIf { lead > 0 },
         "Tätigkeit".takeIf { dayChanged }, "Fahrten".takeIf { driversChanged },
     )
-    val who = if (diff.size == 1) groups.first { it.group.id == diff[0].groupId }.group.name + ": " else ""
+    val who = if (diff.size == 1) groups.first { it.group.id == diff[0].groupId && it.sessionId == diff[0].sessionId }.group.name + ": " else ""
     return if (parts.isEmpty()) "Keine Änderungen" else who + parts.joinToString(" · ")
 }
 

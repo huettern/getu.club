@@ -15,13 +15,15 @@ import java.util.UUID
 // Same cases as apps/web/src/attendance.test.ts (the Leitung line follows the wording of apps/android/app/src/main/java/ch/getu/app/AnwesendScreen.kt).
 class AttendanceTest {
     private fun u(s: String) = UUID.nameUUIDFromBytes(s.toByteArray())
+    private fun k(g: String) = u(g).toString() // the key of a day-row card
+    private fun pk(g: String, person: String) = "${k(g)}|${u(person)}"
 
     private fun grp(
-        id: String, vararg ms: Triple<String, Boolean, Boolean>, empty: Boolean = false, leaders: List<String> = emptyList(), prefilled: Boolean = false, openSlots: Int = 0, startTime: String? = "18:00",
+        id: String, vararg ms: Triple<String, Boolean, Boolean>, empty: Boolean = false, leaders: List<String> = emptyList(), prefilled: Boolean = false, openSlots: Int = 0, startTime: String? = "18:00", sessionId: UUID? = null, readOnly: Boolean = false,
     ) = AttendanceDayGroupsInner(
         leaders = leaders.map { AttendanceLeader(u(it), it, CoachFunction.leiter) }, leadersPrefilled = prefilled, openSlots = openSlots,
         group = AttendanceDayGroupsInnerGroup(u(id), id, "", TrainingRef(u("t"), "T")), mine = false, empty = empty,
-        members = ms.map { (n, present, moved) -> AttendanceDayGroupsInnerMembersInner(u(n), n, present, moved) }, startTime = startTime,
+        members = ms.map { (n, present, moved) -> AttendanceDayGroupsInnerMembersInner(u(n), n, present, moved) }, startTime = startTime, sessionId = sessionId, readOnly = readOnly,
     )
 
     private fun m(id: String, present: Boolean, moved: Boolean = false) = Triple(id, present, moved)
@@ -31,40 +33,40 @@ class AttendanceTest {
     @Test fun diffPerGroupUnchangedGroupsOmitted() {
         val p = presentIds(loaded).toMutableSet()
         assertEquals(emptyList<GroupDiff>(), attendanceDiff(loaded, p))
-        p.add(u("b"))
-        p.remove(u("a"))
+        p.add(pk("g1", "b"))
+        p.remove(pk("g1", "a"))
         assertEquals(listOf(GroupDiff(u("g1"), listOf(u("b")), listOf(u("a")))), attendanceDiff(loaded, p))
     }
 
     @Test fun movedMembersAreIgnored() {
         val p = presentIds(loaded).toMutableSet()
-        p.remove(u("m"))
+        p.remove(pk("g2", "m"))
         assertEquals(emptyList<GroupDiff>(), attendanceDiff(loaded, p))
     }
 
     @Test fun noTrainingMarksAGroupWithNobodyPresentOnce() {
         val l = listOf(grp("g1", m("a", false), m("b", false)), grp("g2", m("d", false), empty = true), grp("g3", m("e", true)))
         val p = presentIds(l).toMutableSet()
-        val empties = setOf(u("g1"), u("g2"), u("g3"))
+        val empties = setOf(k("g1"), k("g2"), k("g3"))
         assertEquals(listOf(GroupDiff(u("g1"), emptyList(), emptyList(), empty = true)), attendanceDiff(l, p, empties)) // g2 already saved empty, g3 has someone present
-        p.add(u("a"))
+        p.add(pk("g1", "a"))
         assertEquals(listOf(GroupDiff(u("g1"), listOf(u("a")), emptyList())), attendanceDiff(l, p, empties)) // names win over the mark
         val q = presentIds(l).toMutableSet()
-        q.remove(u("e"))
+        q.remove(pk("g3", "e"))
         assertEquals(listOf(GroupDiff(u("g1"), emptyList(), emptyList(), empty = true), GroupDiff(u("g3"), emptyList(), listOf(u("e")), empty = true)), attendanceDiff(l, q, empties))
     }
 
     @Test fun leitungOnlyAnEditedListOrAPerGroupConfirmedPlanIsSentThePlanAloneNever() {
         val l = listOf(grp("g1", m("a", false), leaders = listOf("x", "y")), grp("g2", m("d", false), leaders = listOf("p"), prefilled = true), grp("g3", m("e", false), leaders = listOf("q"), prefilled = true))
         val p = presentIds(l).toMutableSet()
-        assertEquals(emptyList<GroupDiff>(), attendanceDiff(l.take(1), p, emptySet(), mapOf(u("g1") to listOf(u("y"), u("x"))))) // same people, other order: no change
-        assertEquals(listOf(GroupDiff(u("g1"), emptyList(), emptyList(), listOf(u("x")))), attendanceDiff(l.take(1), p, emptySet(), mapOf(u("g1") to listOf(u("x")))))
-        assertEquals(listOf(GroupDiff(u("g1"), emptyList(), emptyList(), emptyList())), attendanceDiff(l.take(1), p, emptySet(), mapOf(u("g1") to emptyList()))) // clearing a saved list
-        p.add(u("d"))
+        assertEquals(emptyList<GroupDiff>(), attendanceDiff(l.take(1), p, emptySet(), mapOf(k("g1") to listOf(u("y"), u("x"))))) // same people, other order: no change
+        assertEquals(listOf(GroupDiff(u("g1"), emptyList(), emptyList(), listOf(u("x")))), attendanceDiff(l.take(1), p, emptySet(), mapOf(k("g1") to listOf(u("x")))))
+        assertEquals(listOf(GroupDiff(u("g1"), emptyList(), emptyList(), emptyList())), attendanceDiff(l.take(1), p, emptySet(), mapOf(k("g1") to emptyList()))) // clearing a saved list
+        p.add(pk("g2", "d"))
         assertEquals(listOf(GroupDiff(u("g2"), listOf(u("d")), emptyList())), attendanceDiff(l, p)) // g2 prefilled: names only, no Leitung; g3 nothing
         assertEquals(emptyList<GroupDiff>(), attendanceDiff(l.takeLast(1), emptySet()))
-        assertEquals(listOf(GroupDiff(u("g3"), emptyList(), emptyList(), listOf(u("q")))), attendanceDiff(l.takeLast(1), emptySet(), emptySet(), mapOf(u("g3") to listOf(u("q"))))) // «Leitung bestätigen»
-        assertEquals(listOf(GroupDiff(u("g4"), listOf(u("f")), emptyList())), attendanceDiff(listOf(grp("g4", m("f", false), prefilled = true, openSlots = 1)), setOf(u("f")))) // only open slots: nothing to confirm
+        assertEquals(listOf(GroupDiff(u("g3"), emptyList(), emptyList(), listOf(u("q")))), attendanceDiff(l.takeLast(1), emptySet(), emptySet(), mapOf(k("g3") to listOf(u("q"))))) // «Leitung bestätigen»
+        assertEquals(listOf(GroupDiff(u("g4"), listOf(u("f")), emptyList())), attendanceDiff(listOf(grp("g4", m("f", false), prefilled = true, openSlots = 1)), setOf(pk("g4", "f")))) // only open slots: nothing to confirm
     }
 
     @Test fun dauerFollowsTheTaetigkeit() {
@@ -88,7 +90,7 @@ class AttendanceTest {
         val names = mapOf(u("marco") to "Marco", u("timo") to "Timo", u("reto") to "Reto")
         assertEquals(
             listOf(FahrtRow(u("marco"), "Marco", "Tu 3, Ti 3"), FahrtRow(u("reto"), "Reto", "Ti 3"), FahrtRow(u("timo"), "Timo", "Tu 3")),
-            fahrtRows(gs, mapOf(u("Tu 3") to listOf(u("timo"), u("marco")), u("Ti 3") to listOf(u("reto"), u("marco"))), names),
+            fahrtRows(gs, mapOf(k("Tu 3") to listOf(u("timo"), u("marco")), k("Ti 3") to listOf(u("reto"), u("marco"))), names),
         )
         assertEquals(listOf(u("reto")), fahrtRows(gs, emptyMap(), names).map { it.id }) // saved leaders when nothing was edited
     }
@@ -114,19 +116,19 @@ class AttendanceTest {
         val l = listOf(grp("Ti 4", m("a", false), m("b", true), leaders = listOf("x", "y"), prefilled = true), grp("Tu 1", m("c", false), leaders = listOf("z")))
         val p = presentIds(l).toMutableSet()
         assertEquals("Keine Änderungen", saveSummary(l, attendanceDiff(l, p), false, false)) // the plan alone is nothing to save
-        assertEquals("Ti 4: Leitung bei 1 Gruppe", saveSummary(l, attendanceDiff(l, p, emptySet(), mapOf(u("Ti 4") to listOf(u("x"), u("y")))), false, false))
-        p.add(u("a"))
-        p.add(u("c"))
+        assertEquals("Ti 4: Leitung bei 1 Gruppe", saveSummary(l, attendanceDiff(l, p, emptySet(), mapOf(k("Ti 4") to listOf(u("x"), u("y")))), false, false))
+        p.add(pk("Ti 4", "a"))
+        p.add(pk("Tu 1", "c"))
         assertEquals("2 anwesend", saveSummary(l, attendanceDiff(l, p), false, false))
-        assertEquals("Tu 1: 1 anwesend · Leitung bei 1 Gruppe · Tätigkeit · Fahrten", saveSummary(l.drop(1), attendanceDiff(l.drop(1), p, emptySet(), mapOf(u("Tu 1") to emptyList())), true, true))
+        assertEquals("Tu 1: 1 anwesend · Leitung bei 1 Gruppe · Tätigkeit · Fahrten", saveSummary(l.drop(1), attendanceDiff(l.drop(1), p, emptySet(), mapOf(k("Tu 1") to emptyList())), true, true))
         assertEquals("Keine Änderungen", saveSummary(l, emptyList(), false, false))
         val q = presentIds(l).toMutableSet()
         assertEquals(false, hasEdits(attendanceDiff(l, q), false, false)) // the plan alone is no edit
         assertEquals(listOf(true, true), listOf(hasEdits(attendanceDiff(l, q), true, false), hasEdits(attendanceDiff(l, q), false, true)))
-        q.add(u("a"))
+        q.add(pk("Ti 4", "a"))
         assertEquals(true, hasEdits(attendanceDiff(l, q), false, false))
-        assertEquals(true, hasEdits(attendanceDiff(l.drop(1), presentIds(l), emptySet(), mapOf(u("Tu 1") to emptyList())), false, false)) // an edited Leitung
-        assertEquals(true, hasEdits(attendanceDiff(l, q, emptySet(), mapOf(u("Ti 4") to listOf(u("x"), u("y")))), false, false)) // a confirmed plan Leitung is the user's action
+        assertEquals(true, hasEdits(attendanceDiff(l.drop(1), presentIds(l), emptySet(), mapOf(k("Tu 1") to emptyList())), false, false)) // an edited Leitung
+        assertEquals(true, hasEdits(attendanceDiff(l, q, emptySet(), mapOf(k("Ti 4") to listOf(u("x"), u("y")))), false, false)) // a confirmed plan Leitung is the user's action
     }
 
     @Test fun groupStatusOneLineNeverNextToTheKeinTrainingAction() {
@@ -142,7 +144,7 @@ class AttendanceTest {
     @Test fun nichtErfasstIsSentOnceForAGroupWithNobodyPresentAndShowsAsOwnStatus() {
         val l = listOf(grp("g1", m("a", false)), grp("g2", m("d", false)).copy(skipped = true), grp("g3", m("e", true)))
         val p = presentIds(l)
-        val skips = setOf(u("g1"), u("g2"), u("g3"))
+        val skips = setOf(k("g1"), k("g2"), k("g3"))
         assertEquals(listOf(GroupDiff(u("g1"), emptyList(), emptyList(), skipped = true)), attendanceDiff(l, p, skips = skips)) // g2 already saved, g3 has someone present
         assertEquals("Nicht erfasst", saveSummary(l, attendanceDiff(l, p, skips = skips), false, false).substringAfter(": "))
         assertEquals(GroupStatus(GroupTone.Skipped, "Nicht erfasst: Training fand statt", false), groupStatus(true, false, 0, 8, false, false, skipped = true))
@@ -191,5 +193,20 @@ class AttendanceTest {
         assertEquals("2026-11-26", nearestTraining(listOf(cd("2026-11-26"), cd("2026-11-30")), "2026-11-28", "2026-11-28"))
         assertEquals("2026-11-24", nearestTraining(listOf(cd("2026-11-24"), cd("2026-11-28", 0), cd("2026-11-30")), "2026-11-28", "2026-11-29"))
         assertEquals(null, nearestTraining(emptyList(), "2026-11-28", "2026-11-28"))
+    }
+
+    @Test fun twoSessionsOfOneGroupToggleIndependentlyAndTheSaveNamesTheSession() {
+        val l = listOf(grp("g1", m("a", false), sessionId = u("s1"), startTime = "17:00"), grp("g1", m("a", false), sessionId = u("s2"), startTime = "19:00"))
+        val p = setOf("${entryKey(l[1])}|${u("a")}") // present in the second session only
+        assertEquals(listOf(GroupDiff(u("g1"), listOf(u("a")), emptyList(), sessionId = u("s2"))), attendanceDiff(l, p))
+        assertEquals(setOf(presentKey(l[1], u("a"))), presentIds(listOf(l[0], grp("g1", m("a", true), sessionId = u("s2")))))
+        val e = setOf(entryKey(l[0]))
+        assertEquals(listOf(GroupDiff(u("g1"), emptyList(), emptyList(), empty = true, sessionId = u("s1"))), attendanceDiff(l, emptySet(), e)) // the mark of one session leaves the other alone
+    }
+
+    @Test fun readOnlyEntriesNeverEnterTheDiff() {
+        val l = listOf(grp("g1", m("a", true), readOnly = true), grp("g2", m("b", false), readOnly = true, leaders = listOf("x"), prefilled = true))
+        assertEquals(emptyList<GroupDiff>(), attendanceDiff(l, emptySet(), setOf(k("g1")), mapOf(k("g2") to emptyList()), setOf(k("g2"))))
+        assertEquals(emptyList<GroupDiff>(), attendanceDiff(l, setOf(pk("g2", "b"))))
     }
 }

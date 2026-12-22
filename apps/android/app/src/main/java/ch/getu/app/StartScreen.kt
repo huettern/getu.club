@@ -92,7 +92,7 @@ class StartViewModel : ViewModel() {
             // The open-slot board only decorates; its failure must not hide the plan.
             val open = try { api.call { api.board.listBoard("open", now, now.plusDays(60)) } } catch (e: ApiError) { null }
             // Like the open-slot board, the tasks only decorate.
-            val gaps = if (withTasks) try { api.call { api.attendance.getMyTasks() }.attendance } catch (e: ApiError) { emptyList() } else emptyList()
+            val gaps = if (withTasks) try { api.call { api.attendance.getMyTasks(perSession = true) }.attendance } catch (e: ApiError) { emptyList() } else emptyList()
             state.update { State(days, open, gaps) }
         } catch (e: ApiError) {
             state.update { it.copy(error = true, refreshing = false) }
@@ -152,7 +152,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                                     Text(t.group.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
                                     if (t.mine == true) Text("Deine", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
                                 }
-                                Text("${t.training.name} · nicht erfasst", color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                                Text("${t.training.name}${t.startTime?.let { " · $it" }.orEmpty()} · nicht erfasst", color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
                             }
                         }
                     }

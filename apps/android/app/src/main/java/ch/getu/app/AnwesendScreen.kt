@@ -90,6 +90,8 @@ import ch.getu.app.logic.openLabel
 import ch.getu.app.logic.relTime
 import ch.getu.app.logic.saveSummary
 import ch.getu.app.logic.attendanceDiff
+import ch.getu.app.logic.entryKey
+import ch.getu.app.logic.presentKey
 import ch.getu.app.logic.dayState
 import ch.getu.app.logic.dayFor
 import ch.getu.app.logic.durationFor
@@ -126,10 +128,10 @@ class AnwesendViewModel : ViewModel() {
     private val api = GetuApp.api
 
     data class State(
-        val loaded: AttendanceDay? = null, val present: Set<UUID> = emptySet(), val kind: String = AttendanceKind.Training, val duration: Int? = null,
-        val leaders: Map<UUID, List<UUID>> = emptyMap(), // only the groups whose Leitung was edited here
+        val loaded: AttendanceDay? = null, val present: Set<String> = emptySet(), val kind: String = AttendanceKind.Training, val duration: Int? = null,
+        val leaders: Map<String, List<UUID>> = emptyMap(), // only the groups whose Leitung was edited here
         val drivers: Set<UUID> = emptySet(),
-        val coaches: List<Person> = emptyList(), val empties: Set<UUID> = emptySet(), val skips: Set<UUID> = emptySet(), val loading: Boolean = true, val loadError: Boolean = false, val busy: Boolean = false, val error: String = "", val notice: String = "",
+        val coaches: List<Person> = emptyList(), val empties: Set<String> = emptySet(), val skips: Set<String> = emptySet(), val loading: Boolean = true, val loadError: Boolean = false, val busy: Boolean = false, val error: String = "", val notice: String = "",
     ) {
         val names get() = coaches.associate { it.id to it.name } + loaded?.groups.orEmpty().flatMap { g -> g.leaders.map { it.id to it.name } }
         val diff get() = loaded?.let { attendanceDiff(it.groups, present, empties, leaders, skips) }.orEmpty()
@@ -139,7 +141,7 @@ class AnwesendViewModel : ViewModel() {
         val edits get() = loaded?.let { hasEdits(diff, kind != it.kind || duration != it.durationMin, driving.toSet() != it.drivers.map { d -> d.id }.toSet()) } ?: false
         val dayChanged get() = loaded?.let { kind != it.kind || duration != it.durationMin } ?: false
         val driversChanged get() = loaded?.let { driving.toSet() != it.drivers.map { d -> d.id }.toSet() } ?: false
-        fun leadersOf(g: AttendanceDayGroupsInner) = leaders[g.group.id] ?: g.leaders.map { it.id }
+        fun leadersOf(g: AttendanceDayGroupsInner) = leaders[entryKey(g)] ?: g.leaders.map { it.id }
     }
 
     val state = MutableStateFlow(State())
@@ -156,7 +158,7 @@ class AnwesendViewModel : ViewModel() {
         loadJob?.cancel() // A slow answer for the previously picked day must not overwrite the current one.
         loadJob = viewModelScope.launch {
             try {
-                val a = api.call { api.attendance.getAttendance(LocalDate.parse(date)) }
+                val a = api.call { api.attendance.getAttendance(LocalDate.parse(date), perSession = true) }
                 // The leaders list only decorates; a failure must not hide the day.
                 val coaches = try { api.call { api.people.listPeople() }.filter { p -> p.roles.any { it in COACH_ROLES } } } catch (e: ApiError) { state.value.coaches }
                 ensureActive() // A replaced load can swallow its wrapped IOException in the inner catch, so check before writing.
@@ -170,15 +172,15 @@ class AnwesendViewModel : ViewModel() {
     }
 
     private fun edit(f: (State) -> State) = state.update { f(it).copy(error = "") }
-    fun toggle(id: UUID) = edit { it.copy(present = if (id in it.present) it.present - id else it.present + id) }
+    fun toggle(g: AttendanceDayGroupsInner, id: UUID) = edit { val k = presentKey(g, id); it.copy(present = if (k in it.present) it.present - k else it.present + k) }
     fun setAll(g: AttendanceDayGroupsInner, on: Boolean) = edit { s ->
-        val ids = g.members.filter { it.moved != true }.map { it.id }
+        val ids = g.members.filter { it.moved != true }.map { presentKey(g, it.id) }
         s.copy(present = if (on) s.present + ids else s.present - ids.toSet())
     }
     // «Kein Training» and «Nicht erfasst» exclude each other (the server refuses both together).
-    fun markEmpty(id: UUID) = edit { it.copy(empties = if (id in it.empties) it.empties - id else it.empties + id, skips = it.skips - id) }
-    fun markSkipped(id: UUID) = edit { it.copy(skips = if (id in it.skips) it.skips - id else it.skips + id, empties = it.empties - id) }
-    fun setLeaders(g: AttendanceDayGroupsInner, ids: List<UUID>) = edit { it.copy(leaders = it.leaders + (g.group.id to ids)) }
+    fun markEmpty(id: String) = edit { it.copy(empties = if (id in it.empties) it.empties - id else it.empties + id, skips = it.skips - id) }
+    fun markSkipped(id: String) = edit { it.copy(skips = if (id in it.skips) it.skips - id else it.skips + id, empties = it.empties - id) }
+    fun setLeaders(g: AttendanceDayGroupsInner, ids: List<UUID>) = edit { it.copy(leaders = it.leaders + (entryKey(g) to ids)) }
     fun flipDriver(id: UUID) = edit { it.copy(drivers = if (id in it.drivers) it.drivers - id else it.drivers + id) }
     fun setDuration(m: Int?) = edit { it.copy(duration = m) }
     /** A Fahrt (trip) belongs to a Wettkampf (competition): another Tätigkeit (activity) clears it. */
@@ -191,14 +193,14 @@ class AnwesendViewModel : ViewModel() {
         state.update { it.copy(busy = true, error = "") }
         return try {
             val diff = s.diff
-            val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), diff.map { SaveAttendanceRequestGroupsInner(groupId = it.groupId, added = it.added, removed = it.removed, leaders = it.leaders, empty = if (it.empty) true else null, skipped = if (it.skipped) true else null) }, s.duration)
-            val a = api.call { api.attendance.saveAttendance(l.date, body) }
+            val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), diff.map { SaveAttendanceRequestGroupsInner(groupId = it.groupId, sessionId = it.sessionId, added = it.added, removed = it.removed, leaders = it.leaders, empty = if (it.empty) true else null, skipped = if (it.skipped) true else null) }, s.duration)
+            val a = api.call { api.attendance.saveAttendance(l.date, body, perSession = true) }
             val seen = l.log.map(::logKey).toSet()
             val others = a.log.filter { logKey(it) !in seen && it.by.id != meId }
             val notice = if (others.isEmpty()) "" else "Seit dem Laden geändert: ${others.joinToString("; ") { "${logSentence(it)} (${time(it.at)})" }}"
             // The picked day changed while saving: the answer is for another day.
             state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else fresh(a, cur).copy(notice = notice) }
-            "Gespeichert · " + diff.mapNotNull { d -> l.groups.find { it.group.id == d.groupId }?.group?.name }.ifEmpty { listOf(a.kind) }.joinToString(", ")
+            "Gespeichert · " + diff.mapNotNull { d -> l.groups.find { it.group.id == d.groupId }?.group?.name }.distinct().ifEmpty { listOf(a.kind) }.joinToString(", ")
         } catch (e: ApiError) {
             // Same guard as the success path: an answer for another day must not show its error here.
             state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else cur.copy(busy = false, error = errText(e)) }
@@ -224,7 +226,7 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
     // The last weeks also feed the jump link of an empty day.
     var recent by remember { mutableStateOf<List<AttendanceCalendarDaysInner>>(emptyList()) }
     LaunchedEffect(Unit) {
-        recent = try { GetuApp.api.call { GetuApp.api.attendance.getAttendanceCalendar(LocalDate.parse(addDays(max, -61)), LocalDate.parse(max)) }.days } catch (e: ApiError) { emptyList() }
+        recent = try { GetuApp.api.call { GetuApp.api.attendance.getAttendanceCalendar(LocalDate.parse(addDays(max, -61)), LocalDate.parse(max), perSession = true) }.days } catch (e: ApiError) { emptyList() }
         if (date.isEmpty()) date = defaultDate(recent, max)
     }
     LaunchedEffect(date) { if (date.isNotEmpty() && st.loaded == null && !st.loadError) vm.load(date) }
@@ -305,7 +307,7 @@ private fun OpenList(modifier: Modifier, onPick: (String, UUID) -> Unit) {
     var failed by remember { mutableStateOf(false) }
     var picked by rememberSaveable { mutableStateOf<Boolean?>(null) } // null means «Nur meine Gruppen» (only my groups), the default when any entry is mine.
     LaunchedEffect(Unit) {
-        try { gaps = GetuApp.api.call { GetuApp.api.attendance.getMyTasks(catchUp = true) }.attendance } catch (e: ApiError) { failed = true }
+        try { gaps = GetuApp.api.call { GetuApp.api.attendance.getMyTasks(perSession = true, catchUp = true) }.attendance } catch (e: ApiError) { failed = true }
     }
     Column(modifier.verticalScroll(rememberScrollState()).padding(Tok.space4), Arrangement.spacedBy(Tok.space2)) {
         val all = gaps
@@ -327,7 +329,7 @@ private fun OpenList(modifier: Modifier, onPick: (String, UUID) -> Unit) {
                                 Text(t.group.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
                                 if (t.mine == true) Text("Deine", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
                             }
-                            Text("${t.training.name} · nicht erfasst", color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                            Text("${t.training.name}${t.startTime?.let { " · $it" }.orEmpty()} · nicht erfasst", color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
                         }
                     }
                 }
@@ -379,12 +381,12 @@ private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: Anwes
         }
 
         val (mine, others) = shown.partition { it.mine }
-        mine.forEach { GroupCard(it, st, vm, "Deine Gruppe", it.group.id == wantedGroup) }
+        mine.forEach { GroupCard(it, st, vm, "Deine Gruppe", it === l.groups.firstOrNull { x -> x.group.id == wantedGroup }, l.groups.any { x -> x !== it && x.group.id == it.group.id }) }
         if (others.isNotEmpty()) {
             HorizontalDivider(color = Tok.line, thickness = 2.dp)
             Text("Weitere Gruppen", color = Tok.inkMuted, style = MaterialTheme.typography.titleMedium)
         }
-        others.forEach { GroupCard(it, st, vm, null, it.group.id == wantedGroup) }
+        others.forEach { GroupCard(it, st, vm, null, it === l.groups.firstOrNull { x -> x.group.id == wantedGroup }, l.groups.any { x -> x !== it && x.group.id == it.group.id }) }
 
         PickerField("Tätigkeit", st.kind) { pickKind = true }
         Muted((ATTENDANCE_KINDS.find { it.first == st.kind }?.second?.plus(". ") ?: "") + "Die Tätigkeit gilt für den ganzen Tag und alle Gruppen.")
@@ -446,7 +448,7 @@ private fun MonthCard(date: String, loaded: AttendanceDay, onlyMine: Boolean, on
     var days by remember { mutableStateOf<Map<String, AttendanceCalendarDaysInner>>(emptyMap()) }
     // The marks are decorative: when their load fails, the month shows none.
     LaunchedEffect(month, loaded) {
-        days = try { api.call { api.attendance.getAttendanceCalendar(LocalDate.parse("$month-01"), LocalDate.parse(cells.last()!!)) }.days.associateBy { it.date.toString() } } catch (e: ApiError) { emptyMap() }
+        days = try { api.call { api.attendance.getAttendanceCalendar(LocalDate.parse("$month-01"), LocalDate.parse(cells.last()!!), perSession = true) }.days.associateBy { it.date.toString() } } catch (e: ApiError) { emptyMap() }
     }
     GCard {
         Column(Modifier.padding(Tok.space4), Arrangement.spacedBy(Tok.space2)) {
@@ -492,20 +494,22 @@ private fun CalendarDay(c: String, st: DayState, open: String, selected: Boolean
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, vm: AnwesendViewModel, overline: String?, wanted: Boolean) {
+private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, vm: AnwesendViewModel, overline: String?, wanted: Boolean, sibling: Boolean) {
     val ms = g.members.filter { it.moved != true }
-    val here = ms.count { it.id in st.present }
+    val here = ms.count { presentKey(g, it.id) in st.present }
+    val ro = g.readOnly == true
+    val key = entryKey(g)
     val all = here == ms.size
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(wanted) { if (wanted) bring.bringIntoView() }
     val ids = st.leadersOf(g)
     val plan = if (g.leadersPrefilled) g.leaders.map { it.id }.toSet() else emptySet()
     val status = leaderStatus(g)
-    var adding by rememberSaveable(g.group.id.toString()) { mutableStateOf(false) }
-    val changed = st.diff.any { it.groupId == g.group.id }
+    var adding by rememberSaveable(key) { mutableStateOf(false) }
+    val changed = st.diff.any { it.groupId == g.group.id && it.sessionId == g.sessionId }
     val need = needsRecording(g, changed)
     val gs = groupStatus(g.recordedBy != null, g.empty, here, ms.size, changed, need, g.skipped == true)
-    GCard(Modifier.bringIntoViewRequester(bring), color = if (g.mine) Tok.petrolSoft else Tok.surfaceRaised, edge = if (need) Tok.amber else Tok.line, edgeWidth = if (need) 2.dp else 1.dp) {
+    GCard(Modifier.bringIntoViewRequester(bring).alpha(if (ro) 0.5f else 1f), color = if (g.mine) Tok.petrolSoft else Tok.surfaceRaised, edge = if (need) Tok.amber else Tok.line, edgeWidth = if (need) 2.dp else 1.dp) {
         Column(Modifier.padding(Tok.space4), Arrangement.spacedBy(12.dp)) {
             if (overline != null) Text(overline.uppercase(), color = Tok.petrol, style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold))
             Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) {
@@ -514,14 +518,14 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
                         GroupDot(g.group.color)
                         Text(groupLabel(g.group.name, g.group.level), style = MaterialTheme.typography.titleMedium)
                     }
-                    Muted((if (g.startTime != null) "${slot(g)} · " else "") + "${ms.size} Turner:innen")
+                    Muted((if (g.startTime != null) "${slot(g)} · " else if (g.sessionId == null && sibling) "Ohne Trainingszeit · " else "") + "${ms.size} Turner:innen")
                     if (gs.text.isNotEmpty()) Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
                         Text(gs.text, color = when (gs.tone) { GroupTone.Done -> Tok.present; GroupTone.Need -> Tok.amber; GroupTone.Empty, GroupTone.Skipped -> Tok.ink; else -> Tok.inkMuted }, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (gs.tone == GroupTone.Changed || gs.tone == GroupTone.None) FontWeight.Normal else FontWeight.Bold))
                     }
                     if (!changed) g.recordedBy?.let { Muted("Erfasst von ${it.name}, ${time(g.recordedAt!!)}") }
                 }
                 Box(Modifier.width(88.dp).semantics(mergeDescendants = true) { contentDescription = "${if (all) "Keine" else "Alle"}, ${g.group.name}" }) {
-                    GButton(if (all) "Keine" else "Alle", { vm.setAll(g, !all) })
+                    GButton(if (all) "Keine" else "Alle", { vm.setAll(g, !all) }, enabled = !ro)
                 }
             }
             // Cell = padding + check icon + the longest expected word (a first name or a hyphen-separated surname part), so a name breaks only at a space or hyphen; it grows with the font scale.
@@ -531,21 +535,22 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     g.members.chunked(cols).forEach { row ->
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap)) {
-                            row.forEach { m -> Box(Modifier.weight(1f)) { NameToggle(m.name, m.id in st.present, m.moved == true) { vm.toggle(m.id) } } }
+                            row.forEach { m -> Box(Modifier.weight(1f)) { NameToggle(m.name, presentKey(g, m.id) in st.present, m.moved == true || ro) { vm.toggle(g, m.id) } } }
                             repeat(cols - row.size) { Box(Modifier.weight(1f)) }
                         }
                     }
                 }
             }
-            if (gs.action) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), Alignment.CenterStart) {
+            if (ro) Muted("Nur lesbar, hier lässt sich nichts ändern.")
+            if (gs.action && !ro) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), Alignment.CenterStart) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
                     if (gs.tone == GroupTone.Need) Icon(Icons.warn, null, Modifier.size(16.dp), tint = Tok.amber)
-                    GTextButton((if (g.group.id in st.empties) "✓ " else "") + "Kein Training / niemand da", { vm.markEmpty(g.group.id) })
+                    GTextButton((if (key in st.empties) "✓ " else "") + "Kein Training / niemand da", { vm.markEmpty(key) })
                 }
             }
-            if (gs.action) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), Alignment.CenterStart) {
+            if (gs.action && !ro) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), Alignment.CenterStart) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
-                    GTextButton((if (g.group.id in st.skips) "✓ " else "") + "Nicht erfasst", { vm.markSkipped(g.group.id) })
+                    GTextButton((if (key in st.skips) "✓ " else "") + "Nicht erfasst", { vm.markSkipped(key) })
                 }
             }
             HorizontalDivider(color = Tok.line)
@@ -554,10 +559,10 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
                 if (status.isNotEmpty()) Text(status, color = if (status.contains("offen")) Tok.amber else Tok.inkMuted, style = MaterialTheme.typography.labelLarge)
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
-                ids.forEach { id -> LeaderChip(st.names[id].orEmpty(), id in plan) { vm.setLeaders(g, ids - id) } }
+                ids.forEach { id -> LeaderChip(st.names[id].orEmpty(), id in plan) { if (!ro) vm.setLeaders(g, ids - id) } }
                 repeat(g.openSlots) { OpenChip() }
-                if (g.leadersPrefilled && ids.isNotEmpty() && g.group.id !in st.leaders) GButton("Leitung bestätigen", { vm.setLeaders(g, ids) })
-                Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Leitung hinzufügen, ${g.group.name}" }) { GButton("+ Leitung", { adding = true }) }
+                if (g.leadersPrefilled && ids.isNotEmpty() && key !in st.leaders) GButton("Leitung bestätigen", { vm.setLeaders(g, ids) }, enabled = !ro)
+                Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Leitung hinzufügen, ${g.group.name}" }) { GButton("+ Leitung", { adding = true }, enabled = !ro) }
             }
             g.endTime?.let { end -> g.leaders.filter { it.id in ids }.mapNotNull { untilWarning(it.until, end) }.distinct() }.orEmpty()
                 .forEach { Text(it, color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)) }

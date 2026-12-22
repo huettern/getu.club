@@ -29,7 +29,14 @@ class AnwesendTest : ScreenTest() {
             server.onFixture("GET", "/attendance", "GET_attendance")
             server.problem("PUT", "/attendance/${dates("__TODAY__")}", 500, "internal")
         } else if (testName == "loadErrorShowsGermanText") server.problem("GET", "/attendance", 500, "internal")
-        else if (testName == "longNamesStayOnOneLine") server.on("GET", "/attendance", dates(javaClass.classLoader!!.getResource("api/GET_attendance.json")!!.readText()).replace("Jasmin Probe", LONG))
+        else if (testName.startsWith("sessions")) {
+            val raw = dates(javaClass.classLoader!!.getResource("api/GET_attendance.json")!!.readText())
+            val g = raw.substringAfter("\"groups\": [").substringBeforeLast("],\n \"log\"")
+            val one = g.replace("\"startTime\": \"18:00\"", "\"sessionId\": \"00000000-0000-4000-8000-0000000000a1\", \"startTime\": \"17:00\"")
+            val two = g.replace("\"startTime\": \"18:00\"", "\"sessionId\": \"00000000-0000-4000-8000-0000000000a2\", \"readOnly\": true, \"startTime\": \"19:00\"")
+            server.on("GET", "/attendance", raw.replace(g, "$one,$two"))
+            server.onFixture("PUT", "/attendance/${dates("__TODAY__")}", "GET_attendance")
+        } else if (testName == "longNamesStayOnOneLine") server.on("GET", "/attendance", dates(javaClass.classLoader!!.getResource("api/GET_attendance.json")!!.readText()).replace("Jasmin Probe", LONG))
         else server.onFixture("PUT", "/attendance/${dates("__TODAY__")}", "GET_attendance")
     }
 
@@ -82,6 +89,20 @@ class AnwesendTest : ScreenTest() {
         compose.waitUntil(10_000) { server.sent("PUT", "/attendance/${LocalDate.now()}").isNotEmpty() }
         val g = bodyOf(server.sent("PUT", "/attendance/${LocalDate.now()}").single())["groups"].toString()
         assertEquals(true, g.contains("00000000-0000-4000-8000-000000000003") && g.contains("\"removed\":[]"))
+    }
+
+    @Test fun sessionsOfOneGroupShowTheirTimeReadOnlyIsGreyedAndTheSaveNamesTheSession() {
+        tab("Anwesenheit")
+        waitFor("17:00", substring = true)
+        waitFor("19:00", substring = true)
+        waitFor("Nur lesbar, hier lässt sich nichts ändern.")
+        compose.onAllNodes(hasText("Jasmin Probe"))[1].assertIsNotEnabled() // the read-only card
+        compose.onAllNodes(hasText("Jasmin Probe"))[0].performScrollTo().performClick()
+        tap("Speichern")
+        awaitSent("PUT", "/attendance/${LocalDate.now()}")
+        assertEquals("true", server.sent("GET", "/attendance").first().url.queryParameter("perSession"))
+        val g = bodyOf(server.sent("PUT", "/attendance/${LocalDate.now()}").single())["groups"].toString()
+        assertEquals(true, g.contains("00000000-0000-4000-8000-0000000000a1") && !g.contains("00000000-0000-4000-8000-0000000000a2"))
     }
 
     @Test fun noTrainingSavesTheGroupAsEmpty() {
