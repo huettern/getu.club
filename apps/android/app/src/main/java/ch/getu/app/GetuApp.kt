@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import ch.getu.api.infrastructure.Serializer
+import ch.getu.app.crypto.KeyFlow
 import ch.getu.app.logic.Dismissal
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -42,6 +43,7 @@ class GetuApp : Application() {
         configureSerializer()
         prefs = getSharedPreferences("getu", Context.MODE_PRIVATE)
         api = Api(this)
+        keys = KeyFlow(api, prefs)
         Push.createChannel(this)
         SingletonImageLoader.setSafe { ImageLoader.Builder(it).components { add(OkHttpNetworkFetcherFactory({ api.http })); add(SvgDecoder.Factory()) }.build() }
     }
@@ -50,6 +52,7 @@ class GetuApp : Application() {
         // No dependency-injection framework: one Api and one preferences file, built here.
         lateinit var api: Api
         lateinit var prefs: android.content.SharedPreferences
+        lateinit var keys: KeyFlow
 
         // Tests replace this to capture the URL instead of opening a browser.
         // shortcut: plain ACTION_VIEW, not a Custom Tab (androidx.browser is not a dependency), upgrade if the admin should open in-app.

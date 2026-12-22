@@ -29,6 +29,10 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.getu.api.models.LoginRequest
 import ch.getu.api.models.Me
 import ch.getu.api.models.RequestPasswordResetRequest
+import ch.getu.app.crypto.DOWNGRADE_TEXT
+import ch.getu.app.crypto.Downgrade
+import ch.getu.app.crypto.PARAMS_REFUSED_TEXT
+import ch.getu.app.crypto.ParamsRefused
 import ch.getu.app.logic.lockMinutes
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -57,11 +61,15 @@ class LoginViewModel : ViewModel() {
         if (state.value.busy) return
         state.value = FormState(busy = true)
         viewModelScope.launch {
-            runCatching { api.call { api.auth.login(LoginRequest(login.trim(), password)) } }
+            // The key login once this device has seen `prelogin` answer (ADR 0020), else the old password flow.
+            runCatching { GetuApp.keys.login(login.trim(), password) ?: api.call { api.auth.login(LoginRequest(login.trim(), password)) } }
                 .onSuccess { state.value = FormState(); onMe(it) }
                 .onFailure { e ->
                     state.value = FormState(error = tooMany(e).ifEmpty {
-                        if (e is ApiError && e.code == "invalid_credentials") "Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmt nicht."
+                        if (e is ParamsRefused) PARAMS_REFUSED_TEXT
+                        else if (e is Downgrade) DOWNGRADE_TEXT
+                        else if (e is ApiError && e.code == "invalid_credentials")
+                            "Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmt nicht." + if (GetuApp.keys.newFlow) " Falls dein Konto noch das alte Passwort hat, haben wir dir einen Link zum Setzen eines neuen Passworts per E-Mail geschickt." else ""
                         else "Anmelden hat nicht geklappt. Versuche es nochmals."
                     })
                 }

@@ -1,14 +1,12 @@
 package ch.getu.app.crypto
 
-import com.ionspin.kotlin.crypto.LibsodiumInitializer
 import com.ionspin.kotlin.crypto.aead.AuthenticatedEncryptionWithAssociatedData as Aead
 import com.ionspin.kotlin.crypto.box.Box
 import com.ionspin.kotlin.crypto.generichash.GenericHash
 import com.ionspin.kotlin.crypto.kdf.Kdf
-import com.ionspin.kotlin.crypto.pwhash.crypto_pwhash_argon2id_ALG_ARGON2ID13
 import com.ionspin.kotlin.crypto.signature.Signature
-import com.sun.jna.Native
 import com.ionspin.kotlin.crypto.util.LibsodiumUtil
+import ch.getu.app.crypto.Sodium
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -31,10 +29,7 @@ class VectorsTest {
         private lateinit var root: JsonObject
 
         @BeforeClass @JvmStatic fun load() {
-            // JNA (the Java native access library) encodes String arguments with jna.encoding (the locale by default); it must be set before JNA loads, and the length passed below is a UTF-8 byte count.
-            System.setProperty("jna.encoding", "UTF-8")
-            runBlocking { LibsodiumInitializer.initialize() }
-            check(Native.getDefaultStringEncoding() == "UTF-8") { "JNA string encoding is not UTF-8" }
+            runBlocking { Sodium.init() }
             val text = VectorsTest::class.java.getResource("/primitives.json")!!.readText()
             root = Json.parseToJsonElement(text).jsonObject
         }
@@ -99,14 +94,7 @@ class VectorsTest {
         for (c in cs) {
             val password = c.str("password")
             assertEquals(c.str("password_utf8"), password.toByteArray(Charsets.UTF_8).toHexString())
-            // PasswordHash.pwhash passes password.length (UTF-16 units) as the byte length, wrong for non-ASCII: call libsodium directly (ADR 0018).
-            val out = ByteArray(32)
-            val rc = LibsodiumInitializer.sodiumJna.crypto_pwhash(
-                out, 32, password, password.toByteArray(Charsets.UTF_8).size.toLong(), c.hex("salt").toByteArray(),
-                c.getValue("ops").jsonPrimitive.long, c.getValue("mem").jsonPrimitive.long, crypto_pwhash_argon2id_ALG_ARGON2ID13,
-            )
-            assertEquals(0, rc)
-            val hash = out.toUByteArray()
+            val hash = Sodium.argon2id(password.toByteArray(Charsets.UTF_8), c.hex("salt").toByteArray(), c.getValue("ops").jsonPrimitive.long, c.getValue("mem").jsonPrimitive.long).toUByteArray()
             same(c.hex("hash"), hash)
         }
     }

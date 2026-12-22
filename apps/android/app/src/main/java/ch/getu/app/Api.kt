@@ -4,6 +4,8 @@ import android.content.Context
 import ch.getu.api.apis.AbsencesApi
 import ch.getu.api.apis.AttendanceApi
 import ch.getu.api.apis.AuthApi
+import ch.getu.api.apis.KeysApi
+import ch.getu.app.crypto.LaterApi
 import ch.getu.api.apis.ClubsApi
 import ch.getu.api.apis.BoardApi
 import ch.getu.api.apis.ParticipantsApi
@@ -44,6 +46,8 @@ class Api(context: Context, val baseUrl: String = BuildConfig.API_URL) {
     private val client = ApiClient("$baseUrl/api/v2", http.newBuilder())
     fun pictogram(sha: String, thumb: Boolean = false) = "$baseUrl/api/v2/packets/getu/elements/pictograms/$sha" + if (thumb) "?size=thumb" else ""
     val auth: AuthApi = client.createService(AuthApi::class.java)
+    val keys: KeysApi = client.createService(KeysApi::class.java)
+    val later: LaterApi = client.createService(LaterApi::class.java)
     val clubs: ClubsApi = client.createService(ClubsApi::class.java)
     val clubLogoUrl = "$baseUrl/api/v2/club/logo"
     val system: SystemApi = client.createService(SystemApi::class.java)

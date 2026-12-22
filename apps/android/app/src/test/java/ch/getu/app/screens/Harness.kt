@@ -23,6 +23,7 @@ import ch.getu.app.Api
 import ch.getu.app.GetuApp
 import ch.getu.app.MainActivity
 import ch.getu.app.configureSerializer
+import ch.getu.app.crypto.KeyFlow
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -122,6 +123,7 @@ abstract class ScreenTest {
         override fun before() {
             val app = ApplicationProvider.getApplicationContext<Application>()
             GetuApp.api = Api(app, server.url).also { it.forgetSession() }
+            GetuApp.keys = KeyFlow(GetuApp.api, GetuApp.prefs)
             stubs()
         }
     }

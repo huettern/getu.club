@@ -4,7 +4,11 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ch.getu.api.models.GetLoginPage200Response
 import ch.getu.api.models.Me
+import ch.getu.app.crypto.KeyPhase
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -19,6 +23,8 @@ data class AppState(
     val switching: Boolean = false,
     /** Changes whenever the shown logo may differ (other club, upload, removal); see `LocalLogoRev`. */
     val logoRev: Int = 0,
+    /** Account keys (ADR 0020); `Off` until this device has seen `prelogin` answer. */
+    val keyPhase: KeyPhase = KeyPhase.Off,
 ) {
     val needsClub get() = me != null && (me.club == null || switching)
 }
@@ -28,8 +34,16 @@ class AppViewModel : ViewModel() {
     private val api = GetuApp.api
     val state = MutableStateFlow(AppState())
 
+    val keys = GetuApp.keys
+
     init {
-        viewModelScope.launch { api.unauthorized.collect { state.update { it.copy(me = null, switching = false) } } }
+        viewModelScope.launch { keys.phase.collect { p -> state.update { it.copy(keyPhase = p) } } }
+        // Once the keys are open and a club is chosen: roster check, own-key check and the club keys.
+        viewModelScope.launch {
+            combine(keys.phase, state.map { it.me?.club?.id }.distinctUntilChanged()) { p, club -> if (p == KeyPhase.Ready) club else null }
+                .distinctUntilChanged().collect { club -> if (club != null) keys.loadClub(club.toString()) }
+        }
+        viewModelScope.launch { api.unauthorized.collect { keys.lock(); state.update { it.copy(me = null, switching = false) } } }
         // 409 club_required or club_suspended anywhere (session lost its club): back to the club selection.
         viewModelScope.launch { api.clubRequired.collect { state.update { it.copy(me = it.me?.copy(club = null), switching = false) } } }
         viewModelScope.launch {
@@ -38,6 +52,7 @@ class AppViewModel : ViewModel() {
             // A network failure here shows the login screen; the stored cookie is kept for the next start.
             val me = runCatching { api.call { api.auth.getMe() } }.getOrNull()
             state.update { it.copy(ready = true, env = health?.env, version = health?.version, page = page, me = me) }
+            if (me != null) keys.restore(me)
         }
     }
 
@@ -63,6 +78,7 @@ class AppViewModel : ViewModel() {
             Push.unregister() // Must run while the session is still valid.
             runCatching { api.call { api.auth.logout() } }
             api.forgetSession()
+            keys.lock()
             GetuApp.writeDismissal(null)
             setMe(null)
         }

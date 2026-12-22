@@ -70,6 +70,7 @@ private fun Root(app: AppViewModel = viewModel()) {
         }
         val outdated by GetuApp.api.outdated.collectAsStateWithLifecycle()
         if (outdated) UpdateNotice()
+        KeyWarning(GetuApp.keys.warning.collectAsStateWithLifecycle().value)
         if (!st.ready) Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Tok.petrol) }
         else Box(Modifier.weight(1f)) { Screens(app, st) }
     }
@@ -86,7 +87,7 @@ private fun UpdateNotice() {
     }
 }
 
-private fun home(st: AppState) = if (st.needsClub) "club" else if (st.me != null && needsEmailStep(st.me.emailVerified, st.me.usernameLoginUntil?.toString(), GetuApp.readDismissal(), today())) "email" else "main"
+private fun home(st: AppState) = if (st.keyPhase.blocks) "keys" else if (st.needsClub) "club" else if (st.me != null && needsEmailStep(st.me.emailVerified, st.me.usernameLoginUntil?.toString(), GetuApp.readDismissal(), today())) "email" else "main"
 
 @Composable
 private fun Screens(app: AppViewModel, st: AppState) {
@@ -95,16 +96,18 @@ private fun Screens(app: AppViewModel, st: AppState) {
     NavHost(nav, if (st.me == null) "login" else home(st), enterTransition = { EnterTransition.None }, exitTransition = { exitNow }, popEnterTransition = { EnterTransition.None }, popExitTransition = { exitNow }, predictivePopEnterTransition = { EnterTransition.None }, predictivePopExitTransition = { ExitTransition.None }) {
         composable("login") { LoginScreen(app, onForgot = { nav.navigate("forgot") }) }
         composable("forgot") { ForgotScreen(app, onBack = { nav.popBackStack() }) }
+        composable("keys") { KeyScreen(app) }
         composable("club") { ClubSelectScreen(app) }
         composable("email") { EmailStepScreen(app, onDone = { nav.navigate("main") { popUpTo("email") { inclusive = true }; launchSingleTop = true } }) }
         composable("main") { Layout(app, onSetEmail = { nav.navigate("email") }) }
     }
     // Login, logout and a 401 anywhere all just change `me`; the route follows.
     // The club selection follows `needsClub` the same way (after login, «Verein wechseln», 409 club_required).
-    LaunchedEffect(st.me == null, st.needsClub) {
+    LaunchedEffect(st.me == null, st.needsClub, st.keyPhase.blocks) {
         val route = nav.currentDestination?.route
         if (st.me == null && route != "login" && route != "forgot") nav.navigate("login") { popUpTo(0) }
-        else if (st.needsClub && route != "club") nav.navigate("club") { popUpTo(0) }
-        else if (st.me != null && !st.needsClub && (route == "login" || route == "forgot" || route == "club")) nav.navigate(home(st)) { popUpTo(0) }
+        else if (st.me != null && st.keyPhase.blocks && route != "keys") nav.navigate("keys") { popUpTo(0) }
+        else if (st.needsClub && !st.keyPhase.blocks && route != "club") nav.navigate("club") { popUpTo(0) }
+        else if (st.me != null && !st.needsClub && !st.keyPhase.blocks && (route == "login" || route == "forgot" || route == "club" || route == "keys")) nav.navigate(home(st)) { popUpTo(0) }
     }
 }

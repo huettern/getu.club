@@ -167,6 +167,8 @@ dependencies {
     implementation(libs.coil.svg)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.messaging)
+    implementation(libs.ionspin.sodium)
+    implementation("${libs.jna.get()}@aar") // compile-time and runtime: ionspin declares JNA runtime-scoped, and the app calls JnaLibsodiumInterface directly
     testImplementation(libs.junit)
     testImplementation(libs.robolectric)
     testImplementation(libs.compose.ui.test.junit4)

@@ -1,0 +1,78 @@
+package ch.getu.app.crypto
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+
+/** A member as the verified roster lists it (crypto spec §6.3). */
+class RosterMember(val xPk: ByteArray, val sPk: ByteArray, val roles: Set<String>, val removed: Boolean)
+
+/** `entry` is the canonical JSON as the server stored it, `signerAccountId` the account the server says signed it. */
+class RawEntry(val seq: Int, val entry: ByteArray, val sig: ByteArray, val signerAccountId: String)
+
+/** The chain verified end to end: members by account id, the club recovery key, and the hash after each entry. */
+class Roster(val members: Map<String, RosterMember>, val crk: ByteArray?, val hashes: List<ByteArray>) {
+    val seq get() = hashes.size
+
+    fun isAdmin(accountId: String) = members[accountId]?.let { !it.removed && "club_admin" in it.roles } == true
+
+    /** Own-key check (spec §6.3): the roster's key for this account must be ours. A member not in the roster yet is not a mismatch. */
+    fun ownKeyMismatch(accountId: String, xPk: ByteArray, sPk: ByteArray) =
+        members[accountId]?.let { !it.removed && !(it.xPk.contentEquals(xPk) && it.sPk.contentEquals(sPk)) } == true
+}
+
+object RosterCheck {
+    private val KINDS = setOf("member_added", "role_changed", "member_removed", "key_changed", "recovery_key")
+    private const val NIL = "00000000-0000-0000-0000-000000000000"
+
+    private fun canonical(e: JsonElement): String = when (e) {
+        is JsonObject -> e.keys.sorted().joinToString(",", "{", "}") { JsonPrimitive(it).toString() + ":" + canonical(e.getValue(it)) }
+        is JsonArray -> e.joinToString(",", "[", "]") { canonical(it) }
+        else -> e.toString()
+    }
+
+    /** Verifies the whole chain from seq 1; throws [CryptoRefused] on anything a client must refuse (spec §6.3). */
+    fun verify(clubId: ByteArray, entries: List<RawEntry>): Roster {
+        if (entries.isEmpty()) throw CryptoRefused("empty roster")
+        val members = HashMap<String, RosterMember>()
+        var crk: ByteArray? = null
+        val hashes = ArrayList<ByteArray>()
+        for ((i, raw) in entries.withIndex()) try {
+            if (raw.seq != i + 1) throw CryptoRefused("roster seq ${raw.seq} after $i")
+            val o = runCatching { Json.parseToJsonElement(raw.entry.decodeToString()).jsonObject }.getOrNull() ?: throw CryptoRefused("roster entry is not JSON")
+            if (!canonical(o).toByteArray().contentEquals(raw.entry)) throw CryptoRefused("roster entry not canonical")
+            val prev = if (i == 0) ByteArray(32) else hashes[i - 1]
+            val kind = o["kind"]?.jsonPrimitive?.content
+            val id = o["account_id"]?.jsonPrimitive?.content
+            val roles = o["roles"]?.jsonArray?.map { it.jsonPrimitive.content }?.toSet()
+            val x = o["x_pk"]?.jsonPrimitive?.content?.hexToByteArray()
+            val s = o["s_pk"]?.jsonPrimitive?.content?.hexToByteArray()
+            if (o["seq"]?.jsonPrimitive?.int != raw.seq || o["prev_hash"]?.jsonPrimitive?.content != prev.toHexString() || kind !in KINDS || id == null || roles == null || x?.size != 32 || (s != null && s.size != 32)) throw CryptoRefused("roster entry malformed")
+            // The first entry is the founding admin's own, signed with the key it lists; every later one by an admin of the roster so far.
+            val signerKey = if (i == 0) s else members[raw.signerAccountId]?.takeIf { raw.signerAccountId.isNotEmpty() && !it.removed && "club_admin" in it.roles }?.sPk
+            if (i == 0 && (kind != "member_added" || "club_admin" !in roles || id != raw.signerAccountId)) throw CryptoRefused("first roster entry")
+            if (signerKey == null || !Sodium.verify(raw.sig, "getu/v1/roster|".toByteArray() + clubId + raw.entry, signerKey)) throw CryptoRefused("roster signer")
+            when (kind) {
+                "recovery_key" -> { if (id != NIL || roles.isNotEmpty() || s != null) throw CryptoRefused("recovery_key entry"); crk = x }
+                "member_removed" -> members[id] = (members[id] ?: throw CryptoRefused("removing an unknown member")).let { RosterMember(it.xPk, it.sPk, it.roles, true) }
+                else -> {
+                    if (s == null) throw CryptoRefused("entry without s_pk")
+                    if (kind != "member_added" && id !in members) throw CryptoRefused("$kind for an unknown member")
+                    members[id] = RosterMember(x, s, roles, false)
+                }
+            }
+            hashes += Sodium.hash(32, prev + raw.entry)
+        } catch (e: CryptoRefused) { throw e } catch (e: Exception) { throw CryptoRefused("roster entry unreadable") }
+        return Roster(members, crk, hashes)
+    }
+
+    /** A chain that does not contain the head this device stored last time is a fork or a truncation. */
+    fun extends(roster: Roster, storedSeq: Int, storedHash: ByteArray) =
+        storedSeq == 0 || (storedSeq <= roster.seq && roster.hashes[storedSeq - 1].contentEquals(storedHash))
+}

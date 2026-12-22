@@ -1,0 +1,262 @@
+package ch.getu.app.screens
+
+import androidx.compose.ui.test.performTextClearance
+import androidx.compose.ui.test.performTextInput
+import ch.getu.app.GetuApp
+import ch.getu.app.crypto.AccountSecrets
+import ch.getu.app.crypto.Keys
+import ch.getu.app.crypto.MIN_MEM
+import ch.getu.app.crypto.Sodium
+import ch.getu.app.crypto.b64
+import ch.getu.app.crypto.bytesUuid
+import ch.getu.app.crypto.uuidBytes
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.put
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/** ADR 0020: keys at login, unlock and the roster check, against the fake server (the key routes are in `api/v2/crypto.yaml`, `prelogin` in `crypto-later.yaml`). */
+@OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+class KeysScreenTest : ScreenTest() {
+    private val me = Json.parseToJsonElement(GET_ME).jsonObject
+    private val accountId = me.getValue("accountId").jsonPrimitive.content
+    private val salt = ByteArray(16) { it.toByte() }
+    private val amk = ByteArray(32) { (it + 1).toByte() }
+    private val secrets by lazy { AccountSecrets(Sodium.boxKeypair(ByteArray(32) { 7 }).second, ByteArray(32) { 9 }) }
+    private val recovery = ByteArray(32) { (it + 40).toByte() }
+
+    // The test itself builds keys (accountKeyJson) before the app starts, so it needs libsodium first; the app inits its own in the flow.
+    init { runBlocking { Sodium.init() } }
+
+    override fun stubs() {
+        GetuApp.prefs.edit().putBoolean("preloginSeen", testName != "oldFlowStaysUntilPreloginAnswers").apply()
+        if (testName == "oldFlowStaysUntilPreloginAnswers") return server.problem("GET", "/me", 401, "unauthenticated")
+        restoreStubs()
+        if (testName.startsWith("login") || testName.startsWith("prelogin") || testName == "aKeyErrorAfterLoginDoesNotBlockTheApp") server.problem("GET", "/me", 401, "unauthenticated")
+        prelogin(3)
+        if (testName.startsWith("login") || testName == "aKeyErrorAfterLoginDoesNotBlockTheApp") server.on("POST", "/auth/session", GET_ME)
+    }
+
+
+    // The app reads these at start-up, so they exist before the activity does (see `ScreenTest.stubs`).
+    private fun restoreStubs() = when (testName) {
+        "unlockWithThePassword", "coldStartUnlocksWithThePassword" -> server.on("GET", "/account/key", accountKeyJson())
+        "unlockWithTheRecoverySheet" -> server.on("GET", "/account/key", accountKeyJson(withPassword = false))
+        "accountWithoutKeyIsAskedForThePasswordOnce" -> {
+            server.problem("GET", "/account/key", 404, "key_missing")
+            server.on("PUT", "/account/key", accountKeyJson())
+        }
+        "rosterWarnsAboutAKeyThatIsNotOurs", "rosterWithAMalformedEntryWarns", "emptyRosterWarns" -> {
+            // The member of the vectors: roster entry 5 lists another key than the one this device holds, but the wrap to the rotated key is ours.
+            val v = Json.parseToJsonElement(javaClass.classLoader!!.getResource("keys.json")!!.readText()).jsonObject
+            val ros = v.getValue("club_roster").jsonObject
+            val entries = ros.getValue("entries").jsonArray.map { it.jsonObject }
+            val ids = entries.associate { it.getValue("entry").jsonObject.let { e -> e["s_pk"]?.jsonPrimitive?.content to e.getValue("account_id").jsonPrimitive.content } }
+            val member = entries[3].getValue("entry").jsonObject.getValue("account_id").jsonPrimitive.content
+            val club = bytesUuid(ros.getValue("club_id").jsonPrimitive.content.hexToByteArray())
+            val wrap = v.getValue("club_key_wrap").jsonArray.map { it.jsonObject }.first { it.getValue("name").jsonPrimitive.content == "wrap_member" }
+            val rotated = Sodium.boxKeypair(wrap.getValue("recipient_x_seed").jsonPrimitive.content.hexToByteArray()).second
+            val mine = AccountSecrets(rotated, ByteArray(32) { 9 })
+            val myMe = GET_ME.replace(accountId, member).replace("00000000-0000-4000-8000-0000000000c1", club)
+            server.on("GET", "/me", myMe)
+            server.on("GET", "/account/key", accountKeyJson(id = member, sec = mine))
+            server.on("GET", "/club/keys", buildJsonObject {
+                put("keyedAdmins", 2)
+                put("scopes", buildJsonArray { add(buildJsonObject { put("scope", 2); put("epoch", 1); put("rotate", false) }) })
+                put("wraps", buildJsonArray { add(buildJsonObject {
+                    put("scope", 2); put("epoch", 1); put("accountId", member); put("wrapped", b64(wrap.getValue("wrapped").jsonPrimitive.content.hexToByteArray()))
+                    put("signerAccountId", ids.getValue(wrap.getValue("signer_pk").jsonPrimitive.content)); put("sig", b64(wrap.getValue("sig").jsonPrimitive.content.hexToByteArray()))
+                }) })
+            }.toString())
+            server.on("GET", "/club/roster", buildJsonObject {
+                put("todo", buildJsonArray { })
+                put("entries", buildJsonArray { entries.take(if (testName == "emptyRosterWarns") 0 else 5).forEachIndexed { i, c -> add(buildJsonObject {
+                    val entry = c.getValue("canonical").jsonPrimitive.content.hexToByteArray()
+                    put("seq", i + 1); put("entry", b64(if (testName == "rosterWithAMalformedEntryWarns" && i == 1) """{"seq":1e0,"kind":["x"]}""".toByteArray() else entry)); put("sig", b64(c.getValue("sig").jsonPrimitive.content.hexToByteArray()))
+                    put("signerAccountId", ids.getValue(c.getValue("signer_pk").jsonPrimitive.content)); put("createdAt", "2026-01-01T10:00:00Z")
+                }) } })
+            }.toString())
+        }
+        else -> Unit
+    }
+
+    private fun prelogin(ops: Long) = server.on("POST", "/auth/prelogin", """{"salt":"${b64(salt)}","opsLimit":$ops,"memLimit":$MIN_MEM}""")
+
+    private fun accountKeyJson(withPassword: Boolean = true, id: String = accountId, sec: AccountSecrets = secrets) = buildJsonObject {
+        val idBytes = uuidBytes(id)
+        put("suite", 1)
+        put("xPk", b64(sec.xPk)); put("sPk", b64(sec.sPk)); put("sig", "x")
+        put("sealAmk", b64(Keys.sealAmk(amk, sec, idBytes)))
+        put("createdAt", "2026-01-01T00:00:00Z")
+        put("unlocks", buildJsonArray {
+            val d = Keys.derive("geheim", salt, 3, MIN_MEM)
+            if (withPassword) add(unlock("password", Keys.wrapAmk(d.unlockKey, amk, idBytes, "password")))
+            add(unlock("recovery", Keys.wrapAmk(Keys.recoveryWrapKey(recovery), amk, idBytes, "recovery")))
+        })
+    }.toString()
+
+    private fun unlock(method: String, wrapped: ByteArray) = buildJsonObject {
+        put("id", "00000000-0000-4000-8000-0000000000a1"); put("method", method); put("methodId", ""); put("wrapped", b64(wrapped)); put("createdAt", "2026-01-01T00:00:00Z")
+    }
+
+    private fun login() { text("E-Mail").performTextInput("lea@example.org"); text("Passwort").performTextInput("geheim"); tap("Anmelden") }
+
+    @Test fun oldFlowStaysUntilPreloginAnswers() {
+        server.on("POST", "/auth/session", GET_ME)
+        waitFor("Anmelden")
+        login()
+        waitFor("Hoi Lea")
+        assertEquals(1, server.sent("POST", "/auth/prelogin").size)
+        assertFalse(GetuApp.keys.newFlow)
+        assertEquals("geheim", bodyOf(server.sent("POST", "/auth/session")[0]).getValue("password").jsonPrimitive.content)
+    }
+
+    @Test fun loginSetsTheKeyUpAndShowsTheSheetOnce() {
+        server.problem("GET", "/account/key", 404, "key_missing")
+        server.on("PUT", "/account/key", accountKeyJson())
+        waitFor("Anmelden")
+        login()
+        waitFor("Bewahre dieses Blatt sicher auf")
+        assertEquals(1, server.sent("POST", "/auth/prelogin").size)
+        val login = bodyOf(server.sent("POST", "/auth/session")[0])
+        assertEquals(setOf("login", "authKey"), login.keys)
+        val put = bodyOf(server.sent("PUT", "/account/key")[0])
+        assertEquals(listOf("password", "recovery"), put.getValue("unlocks").jsonArray.map { it.jsonObject.getValue("method").jsonPrimitive.content })
+        assertEquals(login.getValue("authKey").jsonPrimitive.content, put.getValue("currentAuthKey").jsonPrimitive.content)
+        tap("Ich habe das Blatt aufbewahrt")
+        waitFor("Hoi Lea")
+    }
+
+    @Test fun loginUnlocksWithThePasswordRow() {
+        server.on("GET", "/account/key", accountKeyJson())
+        waitFor("Anmelden")
+        login()
+        waitFor("Hoi Lea")
+        assertTrue(server.sent("PUT", "/account/key").isEmpty())
+        assertEquals(1, server.sent("POST", "/auth/prelogin").size)
+    }
+
+    @Test fun preloginBelowTheFloorIsRefusedAndNothingIsSent() {
+        prelogin(2)
+        waitFor("Anmelden")
+        login()
+        waitFor("Der Server verlangt schwächere Schutzeinstellungen", substring = true)
+        assertTrue(server.sent("POST", "/auth/session").isEmpty())
+    }
+
+    @Test fun preloginAboveTheCapIsRefused() {
+        prelogin(13)
+        waitFor("Anmelden")
+        login()
+        waitFor("Der Server verlangt schwächere Schutzeinstellungen", substring = true)
+        assertTrue(server.sent("POST", "/auth/session").isEmpty())
+    }
+
+    @Test fun coldStartUnlocksWithThePassword() {
+        waitFor("Entsperren")
+        type("Passwort", "geheim")
+        tap("Mit Passwort entsperren")
+        waitFor("Hoi Lea")
+        assertEquals(1, server.sent("POST", "/auth/prelogin").size)
+    }
+
+    @Test fun unlockWithThePassword() {
+        waitFor("Entsperren")
+        type("Passwort", "falsch")
+        tap("Mit Passwort entsperren")
+        waitFor("Das Passwort stimmt nicht.", substring = true)
+    }
+
+    @Test fun unlockWithTheRecoverySheet() {
+        waitFor("Entsperren")
+        // A password that no server checked must not become the password row (the account has none after a reset).
+        type("Passwort", "falsch")
+        tap("Mit Passwort entsperren")
+        type("Wiederherstellungsblatt", "KEINCODE")
+        // The password attempt above is still deriving while the button is disabled.
+        compose.waitUntilAtLeastOneExists(androidx.compose.ui.test.hasText("Mit Wiederherstellungsblatt entsperren") and androidx.compose.ui.test.isEnabled(), 20_000)
+        tap("Mit Wiederherstellungsblatt entsperren")
+        waitFor("Das Wiederherstellungsblatt stimmt nicht.", substring = true)
+        compose.onNode(androidx.compose.ui.test.hasContentDescription("Wiederherstellungsblatt")).performTextClearance()
+        type("Wiederherstellungsblatt", Keys.sheetText(recovery).lowercase())
+        tap("Mit Wiederherstellungsblatt entsperren")
+        waitFor("Hoi Lea")
+        assertTrue(server.sent("PUT", "/account/unlocks").isEmpty())
+    }
+
+    @Test fun preloginGoneAfterSeenSendsNoPassword() {
+        server.problem("POST", "/auth/prelogin", 404, "not_found")
+        waitFor("Anmelden")
+        login()
+        waitFor("Der Server bietet die sichere Anmeldung nicht mehr an.", substring = true)
+        assertTrue(server.sent("POST", "/auth/session").isEmpty())
+    }
+
+    @Test fun loginWithAnOldPasswordAccountAsksForTheResetMail() {
+        server.problem("GET", "/account/key", 404, "key_missing")
+        server.problem("PUT", "/account/key", 409, "password_upgrade_required")
+        server.on("POST", "/auth/password-reset", "{}", 204)
+        waitFor("Anmelden")
+        login()
+        waitFor("Dein Konto braucht ein neues Passwort.", substring = true)
+        waitFor("Hoi Lea")
+        assertEquals(1, server.sent("POST", "/auth/password-reset").size)
+    }
+
+    @Test fun aKeyErrorAfterLoginDoesNotBlockTheApp() {
+        server.problem("GET", "/account/key", 500, "internal")
+        waitFor("Anmelden")
+        login()
+        waitFor("Hoi Lea")
+        waitFor("Die Verschlüsselung deines Kontos ist nicht bereit.", substring = true)
+    }
+
+    @Test fun accountWithoutKeyIsAskedForThePasswordOnce() {
+        waitFor("Schlüssel einrichten")
+        type("Passwort", "geheim")
+        tap("Einrichten")
+        waitFor("Bewahre dieses Blatt sicher auf")
+        assertEquals(1, server.sent("PUT", "/account/key").size)
+    }
+
+    @Test fun loginWithoutPasswordRowThenSheetPutsThePasswordRowOnce() {
+        server.on("GET", "/account/key", accountKeyJson(withPassword = false))
+        server.on("PUT", "/account/unlocks", unlock("password", ByteArray(1)).toString())
+        waitFor("Anmelden")
+        login()
+        waitFor("Entsperren")
+        type("Wiederherstellungsblatt", Keys.sheetText(recovery))
+        tap("Mit Wiederherstellungsblatt entsperren")
+        waitFor("Hoi Lea")
+        assertEquals(1, server.sent("PUT", "/account/unlocks").size)
+    }
+
+    private fun unlockAtStart() { waitFor("Entsperren"); type("Passwort", "geheim"); tap("Mit Passwort entsperren") }
+
+    @Test fun rosterWarnsAboutAKeyThatIsNotOurs() {
+        unlockAtStart()
+        waitFor("In der Mitgliederliste steht ein Schlüssel für dich", substring = true)
+        val ck = Json.parseToJsonElement(javaClass.classLoader!!.getResource("keys.json")!!.readText()).jsonObject.getValue("club_key_wrap").jsonArray.map { it.jsonObject }
+            .first { it.getValue("name").jsonPrimitive.content == "wrap_member" }.getValue("ck").jsonPrimitive.content
+        assertArrayEquals(ck.hexToByteArray(), GetuApp.keys.clubKeys[2 to 1])
+    }
+
+    @Test fun rosterWithAMalformedEntryWarns() {
+        unlockAtStart()
+        waitFor("Die Mitgliederliste deines Vereins ist ungültig.", substring = true)
+    }
+
+    @Test fun emptyRosterWarns() {
+        unlockAtStart()
+        waitFor("Die Mitgliederliste deines Vereins ist ungültig.", substring = true)
+    }
+}

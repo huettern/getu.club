@@ -51,7 +51,7 @@ class SerializerTest {
     }
 
     @Test fun meAndParticipantsUseGroupIds() {
-        val me = json.decodeFromString<Me>("""{"id":"$id","name":"A","emailVerified":true,"roles":["coach","zukunft"],"platformAdmin":false}""")
+        val me = json.decodeFromString<Me>("""{"id":"$id","accountId":"$id","name":"A","emailVerified":true,"roles":["coach","zukunft"],"platformAdmin":false}""")
         assertEquals(listOf("coach", "zukunft"), me.roles)
         val p = json.decodeFromString<List<Participant>>("""[{"id":"$id","name":"P","roles":["participant"],"groupIds":["$id"],"archived":false,"hasLogin":false}]""").single()
         assertEquals(1, p.groupIds.size)
