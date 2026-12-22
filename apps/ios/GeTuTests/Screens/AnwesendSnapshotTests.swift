@@ -13,7 +13,7 @@ final class AnwesendSnapshotTests: XCTestCase {
     private let lea = Schemas.PersonRef(id: u(99), name: "Lea Muster"), marco = Schemas.PersonRef(id: u(5), name: "Marco Muster")
 
     private func app() -> AppModel {
-        let me = Schemas.Me(id: lea.id, name: lea.name, email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [V.coach], platformAdmin: false)
+        let me = Schemas.Me(id: lea.id, accountId: u(900), name: lea.name, email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [V.coach], platformAdmin: false)
         let club = Schemas.Club(id: "c1", slug: "c1", name: "TV Musterdorf", hasLogo: false, features: ["trainingsplan", "attendance", "elements", "lists"], status: "active")
         return AppModel(ready: true, me: me, club: club)
     }

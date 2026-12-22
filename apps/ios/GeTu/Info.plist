@@ -13,6 +13,7 @@
 	<key>API_URL</key><string>$(API_URL)</string>
 	<key>PROD_API_URL</key><string>$(PROD_API_URL)</string>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
+	<key>NSFaceIDUsageDescription</key><string>Damit du GeTu.club mit Face ID entsperren kannst.</string>
 	<key>UIUserInterfaceStyle</key><string>Light</string>
 	<key>UILaunchScreen</key><dict/>
 	<key>UISupportedInterfaceOrientations</key>

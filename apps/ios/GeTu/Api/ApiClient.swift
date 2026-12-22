@@ -84,7 +84,8 @@ enum Api {
     static var baseURL: URL { pick(api: info("API_URL"), prod: info("PROD_API_URL"), useProd: UserDefaults.standard.bool(forKey: prodKey)) }
     static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     static let clientHeader = "ios/" + appVersion
-    static let session: URLSession = {
+    /// A `var` so tests can put a stubbed `URLSession` in its place.
+    nonisolated(unsafe) static var session: URLSession = {
         let c = URLSessionConfiguration.default
         c.httpCookieStorage = .shared
         c.httpCookieAcceptPolicy = .always
@@ -122,6 +123,11 @@ enum Api {
     static func me() async throws -> Components.Schemas.Me { try await call { try await client.getMe().ok.body.json } }
     static func login(_ login: String, _ password: String) async throws -> Components.Schemas.Me {
         try await call { try await client.login(body: .json(.init(login: login, password: password))).ok.body.json }
+    }
+    /// The key login of ADR 0020 decision 2: `authKey` replaces the password (the generated `login` still takes `password`; this waits for the contract's login to take `authKey`, and is hand-written like the logo calls until then).
+    static func loginKeyed(_ login: String, _ authKey: [UInt8]) async throws -> Components.Schemas.Me {
+        let body = try JSONSerialization.data(withJSONObject: ["login": login, "authKey": authKey.b64u])
+        return try JSONDecoder.api.decode(Components.Schemas.Me.self, from: try await sendRaw("POST", "auth/session", body: body, type: "application/json").0)
     }
     static func chooseClub(_ id: String) async throws -> Components.Schemas.Me {
         try await call { try await client.chooseClub(body: .json(.init(clubId: id))).ok.body.json }

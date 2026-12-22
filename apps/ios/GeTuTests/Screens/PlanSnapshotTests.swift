@@ -13,7 +13,7 @@ final class PlanSnapshotTests: XCTestCase {
     private func slot(_ n: Int, _ gs: Int, _ p: Schemas.PersonRef? = nil, until: String? = nil) -> CoachSlot { mkSlot(n, gs, person: p, until: until) }
 
     private func me(_ roles: [Schemas.Role] = [V.coach, V.head_coach]) -> Schemas.Me {
-        .init(id: lea, name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: roles, platformAdmin: false)
+        .init(id: lea, accountId: u(900), name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: roles, platformAdmin: false)
     }
     private func app(_ roles: [Schemas.Role] = [V.coach, V.head_coach]) -> AppModel {
         let club = Schemas.Club(id: "c1", slug: "c1", name: "TV Musterdorf", hasLogo: false, features: ["trainingsplan", "attendance", "elements", "lists"], status: "active")

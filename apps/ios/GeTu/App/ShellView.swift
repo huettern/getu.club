@@ -14,8 +14,11 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, minHeight: 20).background(Tok.ink.ignoresSafeArea(edges: .top)).zIndex(1)
             }
             if app.outdated { OutdatedBanner() }
+            if !app.keys.warning.isEmpty || !app.keys.clubWarning.isEmpty { KeyWarningBanner(text: [app.keys.warning, app.keys.clubWarning].filter { !$0.isEmpty }.joined(separator: " ")) }
             if !app.ready { ProgressView().tint(Tok.petrol).frame(maxWidth: .infinity, maxHeight: .infinity) }
             else if app.me == nil { LoginFlow(app: app) }
+            else if let sheet = app.keys.sheet { RecoverySheetView(app: app, text: sheet) }
+            else if app.keys.locked { UnlockView(app: app) }
             else if app.needsClub { ClubSelectView(app: app) }
             else if app.needsEmailStep { EmailStepView(app: app) }
             else { ShellView(app: app) }
@@ -34,8 +37,12 @@ struct RootView: View {
         }
         .animation(.default, value: app.toast)
         .task { await app.start() }
+        .task(id: KeySync(me: app.me?.id, club: app.club?.id, unlocked: app.keys.unlocked)) { await app.keys.syncClub(me: app.me, club: app.club) }
     }
 }
+
+/// What the roster check of the club in view depends on.
+private struct KeySync: Equatable { var me: String?; var club: String?; var unlocked: Bool }
 
 /// Shown above the current screen once the server answers 426, so an unsaved draft stays visible.
 /// shortcut: text only, no store link because there is no App Store id yet, add the link once the app is listed.

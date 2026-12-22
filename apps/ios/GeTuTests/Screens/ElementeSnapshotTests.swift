@@ -21,7 +21,7 @@ final class ElementeSnapshotTests: XCTestCase {
     }
 
     private func app(admin: Bool = false) -> AppModel {
-        let me = Schemas.Me(id: lea.id, name: lea.name, email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: admin ? [V.coach, V.club_admin] : [V.coach], platformAdmin: false)
+        let me = Schemas.Me(id: lea.id, accountId: u(900), name: lea.name, email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: admin ? [V.coach, V.club_admin] : [V.coach], platformAdmin: false)
         let club = Schemas.Club(id: "c1", slug: "c1", name: "TV Musterdorf", hasLogo: false, features: ["trainingsplan", "attendance", "elements", "lists"], status: "active")
         return AppModel(ready: true, me: me, club: club)
     }

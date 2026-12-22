@@ -12,7 +12,7 @@ final class LoginModel {
         busy = true; error = ""
         let (l, p) = (login.trimmingCharacters(in: .whitespacesAndNewlines), password)
         Task {
-            do { app.setMe(try await Api.login(l, p)); password = "" } catch { self.error = loginError(error) }
+            do { app.setMe(try await app.keys.login(l, p)); password = "" } catch { self.error = loginError(error, keyed: app.keys.keyed) }
             busy = false
         }
     }

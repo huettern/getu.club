@@ -8,6 +8,12 @@ final class ErrorTextsTests: XCTestCase {
         XCTAssertEqual("Anmelden hat nicht geklappt. Versuche es nochmals.", loginError(ApiError(status: 0, code: "network")))
     }
 
+    func testKeyLoginNamesTheMailForTheOldPassword() {
+        XCTAssertTrue(loginError(ApiError(status: 401, code: "invalid_credentials"), keyed: true).hasSuffix("Link zum Setzen eines neuen Passworts per E-Mail geschickt."))
+        XCTAssertEqual("Der Server verlangt schwächere Schutzeinstellungen, als die App zulässt.", loginError(KeyFailure.weakParams))
+        XCTAssertEqual(GENERIC_ERROR, keyError(ApiError(status: 500, code: "internal")))
+    }
+
     func testRateLimitShowsMinutes() {
         XCTAssertEqual("Zu viele Fehlversuche. Versuche es in 10 Minuten wieder.", loginError(ApiError(status: 429, code: "login_locked", retryAfter: 600)))
         XCTAssertEqual("Zu viele Anfragen. Versuche es in 1 Minuten wieder.", tooMany(ApiError(status: 429, code: "rate_limited", retryAfter: 5)))

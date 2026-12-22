@@ -14,12 +14,26 @@ func tooMany(_ e: Error) -> String {
     }
 }
 
-func loginError(_ e: Error) -> String {
+/// `keyed`: the key login (crypto spec §4.2, ADR 0020 decision 2); an account that still has the old password hash (scrypt) gets the same 401 as a wrong key and a mail with the link for a new password.
+func loginError(_ e: Error, keyed: Bool = false) -> String {
+    if let k = e as? KeyFailure { return keyError(k) }
     let t = tooMany(e)
     if !t.isEmpty { return t }
     return (e as? ApiError)?.code == "invalid_credentials"
-        ? "Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmt nicht."
+        ? "Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmt nicht." + (keyed ? " Falls dein Konto noch das alte Passwort hat, haben wir dir einen Link zum Setzen eines neuen Passworts per E-Mail geschickt." : "")
         : "Anmelden hat nicht geklappt. Versuche es nochmals."
+}
+
+func keyError(_ e: Error) -> String {
+    switch e as? KeyFailure {
+    case .weakParams: "Der Server verlangt schwächere Schutzeinstellungen, als die App zulässt."
+    case .downgrade: "Der Server bietet die sichere Anmeldung nicht mehr an. Aus Sicherheitsgründen melden wir dich nicht an."
+    case .wrongPassword: "Das Passwort stimmt nicht. Falls du es neu gesetzt hast, nimm das Wiederherstellungsblatt."
+    case .wrongSheet: "Das Wiederherstellungsblatt stimmt nicht. Prüfe die Zeichen, auch die letzten zwei."
+    case .derive, .noAccount: GENERIC_ERROR
+    case .noDevice: "Das Entsperren mit diesem Gerät hat nicht geklappt. Gib dein Passwort ein."
+    case nil: { let t = tooMany(e); return t.isEmpty ? GENERIC_ERROR : t }()
+    }
 }
 
 /// Error text for POST /me/email (`mailError` in apps/web/src/email.tsx).

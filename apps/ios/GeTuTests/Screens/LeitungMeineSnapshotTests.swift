@@ -10,7 +10,7 @@ final class LeitungMeineSnapshotTests: XCTestCase {
 
     private let lea = u(99)
     private func me() -> Schemas.Me {
-        .init(id: lea, name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [V.coach], platformAdmin: false)
+        .init(id: lea, accountId: u(900), name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [V.coach], platformAdmin: false)
     }
     private func app() -> AppModel {
         let club = Schemas.Club(id: "c1", slug: "c1", name: "TV Musterdorf", hasLogo: false, features: ["trainingsplan", "attendance", "elements", "lists"], status: "active")

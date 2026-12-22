@@ -1,0 +1,197 @@
+import Foundation
+import Observation
+
+/// Failures of the key flows that carry their own German text (`keyError`).
+enum KeyFailure: Error, Equatable {
+    /// `prelogin` named parameters below the floor (crypto spec §4.2); nothing was derived or sent.
+    case weakParams
+    /// `prelogin` is gone for a device that has seen it answer: the old password flow never comes back.
+    case downgrade
+    case wrongPassword, wrongSheet, noDevice
+    /// Argon2id failed on this device (memory), or the session names no account id.
+    case derive, noAccount
+}
+
+/// Salt and parameters, or the old flow.
+enum Prelogin: Equatable { case old, params(KdfParams) }
+
+private let SEEN = "getu.preloginSeen", HEAD = "getu.rosterHead."
+
+/// The account's keys on this device (crypto spec §4 and §6): setup at login, unlock, the roster check and the club keys the person holds. Memory only; nothing here is written to disk but the device method's Keychain items.
+@Observable @MainActor
+final class KeyModel {
+    private(set) var account: AccountKeys?
+    private(set) var amk: Bytes?
+    /// `unlock_key` of a password the server accepted in this session's login; only it may refill a missing `password` row.
+    private var checkedUnlockKey: Bytes?
+    /// The account has a key that is not open yet: the unlock screen shows.
+    var locked = false
+    /// The recovery sheet of a key set up just now, shown once.
+    var sheet: String?
+    var warning = ""
+    /// What the roster check of the club in view found (`syncClub`).
+    var clubWarning = ""
+    /// `ck[scope][epoch]` of the club in view.
+    private(set) var scopeKeys: [Int: [Int: Bytes]] = [:]
+    var unlocked: Bool { account != nil }
+
+    /// Once a device has seen `prelogin` answer it never takes the old password flow again (ADR 0020 decision 2, a server cannot talk it back into sending the password).
+    var keyed: Bool { UserDefaults.standard.bool(forKey: SEEN) }
+    var deviceOffered: Bool { DeviceKey.exists }
+
+    func lock() { account = nil; amk = nil; locked = false; scopeKeys = [:]; warning = ""; clubWarning = ""; checkedUnlockKey = nil; sheet = nil }
+
+    // MARK: Login
+
+    /// The salt and parameters: `.old` while `prelogin` answers 404 on a device that has never seen it answer; a parameter set below the floor is refused.
+    func prelogin(_ email: String) async throws -> Prelogin {
+        do {
+            let (data, _) = try await Api.sendRaw("POST", "auth/prelogin", body: try JSONSerialization.data(withJSONObject: ["email": email]), type: "application/json")
+            UserDefaults.standard.set(true, forKey: SEEN)
+            let o = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            guard let p = Keys.checkParams(salt: (o?["salt"] as? String).flatMap { Bytes(b64u: $0) } ?? [], ops: o?["opsLimit"] as? Int ?? 0, mem: o?["memLimit"] as? Int ?? 0) else { throw KeyFailure.weakParams }
+            return .params(p)
+        } catch let e as ApiError where e.status == 404 {
+            if keyed { throw KeyFailure.downgrade }
+            return .old
+        }
+    }
+
+    /// Argon2id of 64 MiB takes a fraction of a second, so it runs off the main actor.
+    private func derive(_ password: String, _ p: KdfParams) async throws -> (authKey: Bytes, unlockKey: Bytes) {
+        guard let k = await Task.detached(operation: { Keys.derive(password: password, p) }).value else { throw KeyFailure.derive }
+        return k
+    }
+
+    /// Today's password login while `prelogin` is not served; afterwards the key login: `authKey` to the server, then the account key is opened or, for an account without one, set up.
+    func login(_ email: String, _ password: String) async throws -> Components.Schemas.Me {
+        guard case .params(let p) = try await prelogin(email) else { return try await Api.login(email, password) }
+        let k = try await derive(password, p)
+        let me = try await Api.loginKeyed(email, k.authKey)
+        checkedUnlockKey = k.unlockKey
+        await openOrSetUp(me, authKey: k.authKey, unlockKey: k.unlockKey)
+        return me
+    }
+
+    private func accountId(_ me: Components.Schemas.Me?) -> (text: String, bytes: Bytes)? {
+        me.flatMap { m in uuidBytes(m.accountId).map { (m.accountId.lowercased(), $0) } }
+    }
+
+    private func openOrSetUp(_ me: Components.Schemas.Me, authKey: Bytes, unlockKey: Bytes) async {
+        do {
+            do { try open(try await fetch(), key: unlockKey, method: "password", me: me) }
+            catch let e as ApiError where e.status == 404 && e.code == "key_missing" { try await setUp(me, authKey: authKey, unlockKey: unlockKey) }
+        } catch let e as ApiError where e.code == "password_upgrade_required" {
+            let sent = (try? await Api.call { _ = try await Api.client.requestPasswordReset(body: .json(.init(email: me.email ?? ""))).accepted }) != nil
+            warning = sent ? UPGRADE_MAIL : UPGRADE_RETRY
+        } catch {
+            // The session stays: nothing is encrypted in this build yet, and the next login tries again.
+            locked = (error as? KeyFailure) == .wrongPassword
+            warning = NOT_READY
+        }
+    }
+
+    private func fetch() async throws -> Components.Schemas.AccountKey { try await Api.call { try await Api.client.getAccountKey().ok.body.json } }
+
+    private func setUp(_ me: Components.Schemas.Me, authKey: Bytes, unlockKey: Bytes) async throws {
+        guard let id = accountId(me)?.bytes else { throw KeyFailure.noAccount }
+        let k = Keys.newAccountKeys(), amk = Keys.random(32), recovery = Keys.random(32)
+        let input = Components.Schemas.AccountKeyInput(
+            suite: Int(Keys.suite), xPk: k.xPk.b64u, sPk: k.sPk.b64u, sig: Keys.selfSig(k, accountId: id).b64u, sealAmk: Keys.sealAmk(amk, k, accountId: id).b64u,
+            unlocks: [
+                .init(method: "password", methodId: "", wrapped: Keys.wrapAmk(amk, key: unlockKey, accountId: id, method: "password").b64u),
+                .init(method: "recovery", methodId: "", wrapped: Keys.wrapAmk(amk, key: Keys.recoveryWrapKey(secret: recovery), accountId: id, method: "recovery").b64u),
+            ],
+            currentAuthKey: authKey.b64u)
+        _ = try await Api.call { try await Api.client.putAccountKey(body: .json(input)).ok }
+        opened(k, amk, id)
+        sheet = Keys.Sheet.text(recovery)
+    }
+
+    /// Opens `seal_amk` with the `amk` that `key` unwraps from a row of `method`; the keys inside must be the ones published, or the account key is not this device's.
+    private func open(_ ak: Components.Schemas.AccountKey, key: Bytes, method: String, me: Components.Schemas.Me?) throws {
+        guard ak.suite == Int(Keys.suite), let id = accountId(me)?.bytes, let xPk = Bytes(b64u: ak.xPk), let sPk = Bytes(b64u: ak.sPk), let sig = Bytes(b64u: ak.sig), let sealed = Bytes(b64u: ak.sealAmk),
+              Keys.verifySelfSig(xPk: xPk, sPk: sPk, sig: sig, accountId: id) else { throw KeyFailure.wrongPassword }
+        for u in ak.unlocks where u.method == method {
+            guard let w = Bytes(b64u: u.wrapped), let amk = Keys.unwrapAmk(w, key: key, accountId: id, method: method), let k = Keys.openAmk(amk, sealAmk: sealed, accountId: id), k.xPk == xPk, k.sPk == sPk else { continue }
+            return opened(k, amk, id)
+        }
+        throw method == "recovery" ? KeyFailure.wrongSheet : KeyFailure.wrongPassword
+    }
+
+    private func opened(_ k: AccountKeys, _ amk: Bytes, _ id: Bytes, viaDevice: Bool = false) {
+        account = k; self.amk = amk; locked = false; warning = ""
+        // `save` replaces what is there: an item of another account or of an older `amk` would never open.
+        if !viaDevice { DeviceKey.save(amk: amk, accountId: id) }
+    }
+
+    // MARK: Unlock
+
+    /// After a restart the session cookie is still good but the keys are gone: asks whether the account has a key.
+    func restore(_ me: Components.Schemas.Me?) async {
+        guard keyed, me != nil, account == nil else { return }
+        // An account without a key cannot be set up here (no password at hand), and a failed call is no reason to stay silent.
+        do { _ = try await fetch(); locked = true } catch { warning = NOT_READY }
+    }
+
+    func unlock(password: String, me: Components.Schemas.Me?) async throws {
+        guard let email = me?.email, case .params(let p) = try await prelogin(email) else { throw KeyFailure.wrongPassword }
+        try open(try await fetch(), key: try await derive(password, p).unlockKey, method: "password", me: me)
+        checkedUnlockKey = nil // the password row exists, so there is nothing to refill
+    }
+
+    func unlock(sheet text: String, me: Components.Schemas.Me?) async throws {
+        guard let secret = Keys.Sheet.parse(text) else { throw KeyFailure.wrongSheet }
+        let ak = try await fetch()
+        try open(ak, key: Keys.recoveryWrapKey(secret: secret), method: "recovery", me: me)
+        // After a reset the account has no password row; this session's login checked the password, so the row can come back.
+        if let key = checkedUnlockKey, let amk, let id = accountId(me)?.bytes, !ak.unlocks.contains(where: { $0.method == "password" }) {
+            let row = Components.Schemas.UnlockInput(method: "password", methodId: "", wrapped: Keys.wrapAmk(amk, key: key, accountId: id, method: "password").b64u)
+            _ = try? await Api.call { try await Api.client.putUnlock(body: .json(row)).ok }
+        }
+        checkedUnlockKey = nil
+    }
+
+    /// Face ID, Touch ID or the passcode releases `amk`; the account key it opens must be the published one.
+    func unlockDevice(me: Components.Schemas.Me?) async throws {
+        guard let (amk, id) = DeviceKey.load() else { throw KeyFailure.noDevice }
+        let ak = try await fetch()
+        guard let sealed = Bytes(b64u: ak.sealAmk), let xPk = Bytes(b64u: ak.xPk), let sPk = Bytes(b64u: ak.sPk), let k = Keys.openAmk(amk, sealAmk: sealed, accountId: id), k.xPk == xPk, k.sPk == sPk else { throw KeyFailure.noDevice }
+        opened(k, amk, id, viaDevice: true)
+    }
+
+    /// Logout: the keys go and so does the device method, which is for a signed-in device.
+    func forget() { lock(); DeviceKey.clear() }
+
+    // MARK: Club
+
+    /// Checks the roster of the club in view (chain, the head stored here, the own-key check) and opens the scope keys wrapped to this account; both need an unlocked key.
+    func syncClub(me: Components.Schemas.Me?, club: Components.Schemas.Club?) async {
+        scopeKeys = [:]; clubWarning = ""
+        guard let k = account, let club, let clubId = uuidBytes(club.id), let me, let (mine, _) = accountId(me) else { return }
+        do {
+            let r = try await Api.call { try await Api.client.getRoster(query: .init(after: 0)).ok.body.json }
+            let chain = r.entries.compactMap { e in Bytes(b64u: e.entry).flatMap { raw in Bytes(b64u: e.sig).map { (raw: raw, sig: $0, signer: e.signerAccountId.lowercased()) } } }
+            guard chain.count == r.entries.count, let roster = Keys.Roster.verify(chain, clubId: clubId) else { clubWarning = ROSTER_BAD; return }
+            let key = HEAD + club.id, stored = UserDefaults.standard.string(forKey: key)?.split(separator: ":").map(String.init)
+            if let s = stored, s.count == 2, let seq = Int(s[0]), let h = Bytes(hex: s[1]), !roster.extends(seq: seq, hash: h) { clubWarning = ROSTER_FORK; return }
+            UserDefaults.standard.set("\(roster.seq):\(roster.head.hex)", forKey: key)
+            if roster.isOwn(mine, k) == false { clubWarning = OWN_KEY }
+            let wraps = try await Api.call { try await Api.client.getClubKeys().ok.body.json }.wraps.filter { $0.accountId?.lowercased() == mine }
+            for w in wraps {
+                guard let wrapped = Bytes(b64u: w.wrapped), let sig = Bytes(b64u: w.sig),
+                      let ck = Keys.openWrap(scope: w.scope, epoch: w.epoch, accountId: mine, wrapped: wrapped, signer: w.signerAccountId.lowercased(), sig: sig, clubId: clubId, mine: k, roster: roster) else { if clubWarning.isEmpty { clubWarning = WRAP_BAD }; continue }
+                scopeKeys[w.scope, default: [:]][w.epoch] = ck
+            }
+        } catch { /* offline, or the club has no keys yet (409): the next sync tries again */ }
+    }
+}
+
+let NOT_READY = "Die Verschlüsselung deines Kontos ist nicht bereit. Melde dich später nochmals an."
+let UPGRADE_MAIL = "Dein Konto braucht ein neues Passwort. Wir haben dir einen Link per E-Mail geschickt."
+let UPGRADE_RETRY = "Dein Konto braucht ein neues Passwort. Wir konnten dir den Link nicht schicken. Melde dich später nochmals an."
+// The texts and their split are those of apps/android/.../crypto/KeyFlow.kt.
+let ROSTER_BAD = "Die Mitgliederliste deines Vereins ist ungültig. Melde das bitte deinem Admin und gib keine Daten ein."
+let ROSTER_FORK = "Die Mitgliederliste deines Vereins passt nicht zu der, die du zuletzt gesehen hast. Melde das bitte deinem Admin."
+let OWN_KEY = "In der Mitgliederliste steht ein Schlüssel für dich, der nicht von diesem Gerät stammt. Melde das bitte deinem Admin."
+let WRAP_BAD = "Ein Vereinsschlüssel stammt nicht von einem Admin und wird nicht verwendet."

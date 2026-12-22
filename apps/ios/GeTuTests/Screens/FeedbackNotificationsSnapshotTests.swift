@@ -6,7 +6,7 @@ import XCTest
 @MainActor
 final class FeedbackNotificationsSnapshotTests: XCTestCase {
     private func me() -> Schemas.Me {
-        .init(id: u(99), name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [V.coach, V.club_admin], platformAdmin: false)
+        .init(id: u(99), accountId: u(900), name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [V.coach, V.club_admin], platformAdmin: false)
     }
     private func app() -> AppModel {
         let club = Schemas.Club(id: "c1", slug: "c1", name: "TV Musterdorf", hasLogo: false, features: ["trainingsplan", "attendance", "elements", "lists"], status: "active")
@@ -54,7 +54,7 @@ final class FeedbackNotificationsSnapshotTests: XCTestCase {
 
     func testMoreActing() {
         let a = app()
-        a.me = .init(id: u(99), name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [V.coach], actingRole: V.coach, platformAdmin: false)
+        a.me = .init(id: u(99), accountId: u(900), name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [V.coach], actingRole: V.coach, platformAdmin: false)
         a.tab = .mehr
         shoot(ShellView(app: a), "mehr-acting")
     }

@@ -32,6 +32,8 @@ final class AppModel {
     var tab: AppTab = .start
     /// Anwesenheit (attendance) of the day being recorded; it lives here so unsaved edits survive a tab switch. A new login or club starts a fresh one.
     var attendance = AnwesendModel()
+    /// The account's keys on this device (crypto spec §4); opened at login or by the unlock screen.
+    let keys = KeyModel()
     /// Set by `openAttendance`; the Anwesenheit screen takes it once.
     var attendanceWish: AttendanceWish?
     /// The server refused this build as too old (426): only the update notice shows.
@@ -59,7 +61,7 @@ final class AppModel {
         guard !started else { return }
         started = true
         dismissal = UserDefaults.standard.string(forKey: DISMISSAL).flatMap(Dismissal.init)
-        Task { for await _ in NotificationCenter.default.notifications(named: .apiUnauthorized) { me = nil; club = nil; attendance = AnwesendModel(); switching = false; emailRequested = false } }
+        Task { for await _ in NotificationCenter.default.notifications(named: .apiUnauthorized) { me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); switching = false; emailRequested = false } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiClubRequired) { club = nil; switching = false } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiFeatureOff) { refreshMe() } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiOutdated) { outdated = true } }
@@ -71,7 +73,7 @@ final class AppModel {
         await loadHealth()
         page = try? await Api.call { try await Api.client.getLoginPage().ok.body.json }
         // A network failure here shows the login screen; the stored cookie is kept for the next start.
-        if let s = try? await Api.me() { me = s; club = s.club }
+        if let s = try? await Api.me() { me = s; club = s.club; await keys.restore(s) }
     }
 
     /// Test app only: switches between the test and the production server (cookies are per host, so an existing session comes back).
@@ -161,6 +163,7 @@ final class AppModel {
             Api.forgetSession()
             writeDismissal(nil)
             emailRequested = false
+            keys.forget()
             setMe(nil)
         }
     }
