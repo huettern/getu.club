@@ -13,7 +13,7 @@ import { isV2, rolesFromV1, rolesToV1 } from "./codes.js";
 import { getSettings, type Settings } from "./settings.js";
 
 /** `id` is the person in the chosen club; while no club is chosen (`clubId` null) it is the account id and `roles` is empty. */
-export type User = { id: string; accountId: string; name: string; username: string | null; email: string | null; emailVerified: boolean; roles: string[]; section: string; platformAdmin: boolean; clubId: string | null };
+export type User = { id: string; accountId: string; name: string; username: string | null; email: string | null; emailVerified: boolean; roles: string[]; section: string; platformAdmin: boolean; clubId: string | null; /** The lower role this session acts with (ADR 0022); `roles` is then `[actingRole]`. */ actingRole?: string | null };
 declare module "fastify" {
   interface FastifyRequest {
     user?: User;
@@ -30,7 +30,7 @@ export const COOKIE = "getu_session";
 const CLUB_SQL = 'SELECT id, slug, name, logo IS NOT NULL AS "hasLogo", features, status FROM club WHERE id = $1';
 const me = async (q: Q, u: User) => ({
   id: u.id, name: u.name, username: u.username, email: u.email, emailVerified: u.emailVerified, usernameLoginUntil: (await getSettings(q)).usernameLoginUntil,
-  roles: rolesToV1(u.roles), ...(isV2() ? {} : { section: u.section }), platformAdmin: u.platformAdmin, club: u.clubId ? (await q.query(CLUB_SQL, [u.clubId])).rows[0] : null,
+  roles: rolesToV1(u.roles), ...(isV2() ? { actingRole: u.actingRole ?? null } : { section: u.section }), platformAdmin: u.platformAdmin, club: u.clubId ? (await q.query(CLUB_SQL, [u.clubId])).rows[0] : null,
 });
 const ACCOUNT = 'a.id AS "accountId", a.username, a.email, a.email_verified_at IS NOT NULL AS "emailVerified", a.platform_admin AS "platformAdmin"';
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -42,6 +42,7 @@ export const cleanEmail = (s: string) => {
 };
 /** The additional role that reads and writes J+S (Jugend+Sport) numbers, runs the NDS (Nationale Datenbank Sport) import and export and changes the season (no rank: it comes next to a coach role). */
 export const isJs = (u: { roles: string[] }) => u.roles.includes("js_coach");
+const top = (roles: string[]) => Math.max(0, ...roles.map((r) => RANK[r] ?? 0));
 const canLogin = (roles: string[]) => roles.some((r) => r in RANK);
 
 /** The person rows of one account in every club (needs the account scope), only those that may act (a coach role). */
@@ -51,7 +52,7 @@ type Membership = Awaited<ReturnType<typeof memberships>>[number];
 
 /** The account's user in club `m`, or without a club (the name of the last opened club's person, else the first). */
 const userOf = (a: Omit<User, "id" | "name" | "roles" | "section" | "clubId">, ms: Membership[], m?: Membership, last?: string | null): User =>
-  m ? { ...a, id: m.personId, name: m.name, roles: m.roles, section: m.section, clubId: m.clubId }
+  m ? { ...a, id: m.personId, name: m.name, roles: m.roles, section: m.section, clubId: m.clubId, actingRole: null }
     : { ...a, id: a.accountId, name: (ms.find((x) => x.clubId === last) ?? ms[0])?.name ?? a.email ?? a.username ?? "", roles: [], section: "Tu", clubId: null };
 
 /**
@@ -60,11 +61,11 @@ const userOf = (a: Omit<User, "id" | "name" | "roles" | "section" | "clubId">, m
  */
 export const auth = (db: Db, role?: string, club: boolean | "optional" = true) => async (req: FastifyRequest) => {
   const token = req.cookies[COOKIE];
-  const row = token ? (await db.query(`SELECT ${ACCOUNT}, s.club_id AS "clubId", c.status AS "clubStatus", c.features, c.packets FROM login_session s JOIN account a ON a.id = s.account_id LEFT JOIN club c ON c.id = s.club_id WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha256(token)])).rows[0] : undefined;
+  const row = token ? (await db.query(`SELECT ${ACCOUNT}, s.club_id AS "clubId", s.acting_role AS "actingRole", c.status AS "clubStatus", c.features, c.packets FROM login_session s JOIN account a ON a.id = s.account_id LEFT JOIN club c ON c.id = s.club_id WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha256(token)])).rows[0] : undefined;
   if (!row) throw new HttpError(401, "unauthenticated");
   const { clubStatus, features, packets, ...s } = row;
   if (club === false || (club === "optional" && !s.clubId)) {
-    req.user = { ...s, id: s.accountId, name: "", roles: [], section: "Tu" };
+    req.user = { ...s, id: s.accountId, name: "", roles: [], section: "Tu", actingRole: null };
     if (role === "platform" && !s.platformAdmin) throw new HttpError(403, "forbidden");
     return;
   }
@@ -75,8 +76,10 @@ export const auth = (db: Db, role?: string, club: boolean | "optional" = true) =
   req.packets = packets;
   const p = (await db.query("SELECT id, name, roles, section FROM person WHERE account_id = $1", [s.accountId])).rows[0];
   if (!p) throw new HttpError(401, "unauthenticated"); // The person was removed from the club after the session began.
-  req.user = { ...s, ...p };
-  if (role === "platform" ? !req.user!.platformAdmin : role === "js_coach" ? !isJs(req.user!) : role && Math.max(0, ...req.user!.roles.map((r) => RANK[r] ?? 0)) < RANK[role]) throw new HttpError(403, "forbidden");
+  // The acting role only lowers, never raises: a demoted person's value is ignored (ADR 0022).
+  const acting = s.actingRole && RANK[s.actingRole] < top(p.roles) ? s.actingRole : null;
+  req.user = { ...s, ...p, actingRole: acting, ...(acting ? { roles: [acting] } : {}) };
+  if (role === "platform" ? !req.user!.platformAdmin : role === "js_coach" ? !isJs(req.user!) : role && top(req.user!.roles) < RANK[role]) throw new HttpError(403, "forbidden");
 };
 
 /** `auth` for the platform's routes (platform admin, no club needed), with `user.name` filled in: an account has no name of its own, so it is that of its person in the club opened last. */
@@ -189,12 +192,26 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       const m = ms.find((x) => x.clubId === clubId);
       if (!m) throw new HttpError(404, "not_found");
       if (m.status === "suspended") throw new HttpError(409, "club_suspended");
-      await c.query("UPDATE login_session SET club_id = $2 WHERE token_hash = $1", [sha256(req.cookies[COOKIE]!), clubId]);
+      await c.query("UPDATE login_session SET club_id = $2, acting_role = NULL WHERE token_hash = $1", [sha256(req.cookies[COOKIE]!), clubId]);
       await c.query("UPDATE account SET last_club_id = $2 WHERE id = $1", [u.accountId, clubId]);
       return userOf(u, ms, m);
     });
     return me(db, user);
   });
+
+  if (isV2Api(api)) {
+    // Held roles are read from the person: `req.user.roles` is already lowered while acting.
+    const held = async (u: User) => ((await db.query("SELECT roles FROM person WHERE account_id = $1", [u.accountId])).rows[0]?.roles ?? []) as string[];
+    const setActing = async (req: FastifyRequest, role: string | null) => {
+      const u = req.user!;
+      const roles = await held(u);
+      if (role && RANK[role] >= top(roles)) throw new HttpError(403, "forbidden");
+      await db.query("UPDATE login_session SET acting_role = $2 WHERE token_hash = $1", [sha256(req.cookies[COOKIE]!), role]);
+      return me(db, { ...u, roles: role ? [role] : roles, actingRole: role });
+    };
+    api.put("/me/acting-role", { preValidation: auth(db), schema: { body: { type: "object", additionalProperties: false, required: ["role"], properties: { role: { type: "string", enum: ["coach", "head_coach"] } } } } }, (req) => setActing(req, (req.body as { role: string }).role));
+    api.delete("/me/acting-role", { preValidation: auth(db) }, (req) => setActing(req, null));
+  }
 
   // shortcut: in-memory like ipLimit (one API instance, reset on restart), upgrade to a shared store with more than one instance.
   const verifyMailAt = new Map<string, number>();

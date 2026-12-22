@@ -247,7 +247,7 @@ paths:
       operationId: chooseClub
       tags: [clubs]
       summary: Choose the club for this session
-      description: Any logged-in user; no club needs to be chosen yet. Stores the choice in the session and in `lastOpened`. 404 when the account has no membership in that club, 409 `club_suspended` when the club is suspended.
+      description: Any logged-in user; no club needs to be chosen yet. Stores the choice in the session and in `lastOpened` and clears the session's acting role. 404 when the account has no membership in that club, 409 `club_suspended` when the club is suspended.
       requestBody:
         required: true
         content:
@@ -266,6 +266,52 @@ paths:
         '400': { $ref: 'core.yaml#/components/responses/Validation' }
         '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /me/acting-role:
+    put:
+      operationId: setActingRole
+      tags: [auth]
+      summary: Act with a lower role in this session
+      description: |
+        Any logged-in user with a chosen club whose held roles include one ranked above `role` (ADR 0022). Stores `role` in the session; from then on every request of this session
+        is checked as if the person held only `role`: `Me.roles` is `[role]`, `js_coach` and the higher roles answer 403 `forbidden`, and answers carry what that role sees.
+        `role` is checked against the roles the person holds in the club, so a session already acting may switch to another lower role directly.
+        403 `forbidden` when `role` is not ranked below the person's highest held role (it never raises). Other sessions of the account, `GET /me/clubs`,
+        notifications and the platform admin flag are unaffected. `PUT /me/club` and a new login start without an acting role.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role]
+              properties:
+                role: { type: string, x-extensible-enum: [coach, head_coach] }
+      responses:
+        '200':
+          description: The person as this session now sees them (`actingRole` set, `roles` lowered).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    delete:
+      operationId: clearActingRole
+      tags: [auth]
+      summary: Back to the held roles
+      description: Any logged-in user with a chosen club. Clears the session's acting role; also 200 when none was set.
+      responses:
+        '200':
+          description: The person with their held roles (`actingRole` null).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
         '409': { $ref: 'core.yaml#/components/responses/Conflict' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
 components:
@@ -287,7 +333,11 @@ components:
         email: { type: [string, 'null'], description: 'Verified or suggested address; see `emailVerified`.' }
         emailVerified: { type: boolean }
         usernameLoginUntil: { type: [string, 'null'], format: date, description: 'Setting `usernameLoginUntil`, for the deadline banner.' }
-        roles: { type: array, items: { $ref: 'core.yaml#/components/schemas/Role' }, description: Roles in the chosen club; empty while none is chosen. }
+        roles: { type: array, items: { $ref: 'core.yaml#/components/schemas/Role' }, description: 'Roles in the chosen club, as this session is checked: `[actingRole]` while one is set; empty while no club is chosen.' }
+        actingRole:
+          type: [string, 'null']
+          x-extensible-enum: [coach, head_coach]
+          description: 'The lower role this session acts with (`PUT /me/acting-role`); null or absent when it uses the held roles. Clients show a «back» bar while it is set; the held roles are in `GET /me/clubs`.'
         platformAdmin: { type: boolean }
         club:
           description: The chosen club, always sent; null until `PUT /me/club`.

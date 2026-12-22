@@ -11,7 +11,7 @@ Date: 2026-12-12 · Source: getu migrations `001`–`043` · Classes: `meta`, `s
 | account.password_hash | scrypt | meta | replace by Argon2id verifier of `auth_key`. Password rule (ADR 0016): the server compares the password with the plaintext e-mail and names and refuses it if little remains. This name check is a pre-phase-4 shortcut: once names are sealed and the server no longer sees the password (ADR 0008 decision 2), the rule and its list move into the clients |
 | *(new)* platform users read (`GET /platform/users`, v2) | per account: `email`, `platformAdmin`, login status (`login`), and per club `clubId`, `personId`, `clubName`, highest role. No name, no last login, no created-at (Noah, 2026-12-12). Platform admins only; every opening writes one `platform_audit` line `users.list` with actor and time, no content | meta | new; read of existing columns, no new storage |
 | account.email_verified_at, last_login_at, login_locked, platform_admin, last_club_id, created_at | login state | meta | keep |
-| login_session.* | hashed token, account, club, expiry | meta | keep |
+| login_session.* | hashed token, account, club, expiry, acting role (a lower role the session acts with, ADR 0022) | meta | keep |
 | invite.* | hashed token, purpose, e-mail, expiry | meta | keep; add invite MAC fields (crypto spec §6.3) |
 | login_attempt.login | tried login string (may be any text) | meta | keep 1 day, as today |
 | club.slug, name, status, features, packets, created_at | club identity | meta | keep; `name` stays plaintext (needed for login and club list) — say so in the processing agreement |

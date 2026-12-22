@@ -60,6 +60,7 @@ export const FEATURE_OF_V2: Record<string, Feature | "core"> = {
       .map(([k, f]) => [k.replace(" /gymnasts", " /participants").replace(" /halls", " /facilities").replace(" /element", " /packets/getu/element"), f]),
   ),
   "PUT /js/courses/{id}/functions/{personId}": "attendance", "DELETE /js/courses/{id}/functions/{personId}": "attendance",
+  "PUT /me/acting-role": "core", "DELETE /me/acting-role": "core",
   "GET /platform/users": "core", "GET /packets/getu/groups": "core", "PUT /packets/getu/groups/{id}": "core",
 };
 
