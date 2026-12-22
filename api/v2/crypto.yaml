@@ -139,8 +139,9 @@ paths:
       description: |
         Role club_admin with an account key. Each wrap is `crypto_box_seal(ck, recipient xPk)` with the signature of crypto spec §6.2, made by the caller (the server checks it against the caller's `sPk`; 400 `validation`). A recipient is an account with a person in this club entitled to the scope, or the club recovery key (`accountId` null).
         - Epoch equal to the current one: adds wraps for members that lack one (a new member, a changed key).
+        - A wrap to the club recovery key (`accountId` null) of an epoch that already has one, the current one, an older one or scope 131, replaces it when the stored wrap is older than the latest `recovery_key` roster entry, and is dropped otherwise (204 either way, so a client can resend): after a new club recovery key the client wraps every epoch it holds to it (ADR 0021 decision 3, crypto spec §7).
         - Epoch one above the current one, or 1 for a scope the club does not have yet: a new epoch. The request must carry a wrap for every entitled account whose current key is the one in the roster, and for the club recovery key (409 `wraps_incomplete` otherwise; a key still in `todo` does not block); it becomes current and clears the pending rotation.
-        - Epoch below the current one (crypto spec §6.4, ADR 0020 pull request 7): adds wraps for member accounts entitled to the scope now that lack one (never the club recovery key, whose wrap of that epoch is never replaced), while that epoch still holds ciphertext, which the server reads as: its wrap to the club recovery key is still stored (`PUT /club/reseal` deletes an epoch's wraps once none of its ciphertext is left). Otherwise the recipient and signer rules of the current epoch. So a member who joins or gains the scope after a rotation reads what is not yet re-sealed; the admin client wraps every older epoch it still holds when it wraps the current one to that member.
+        - Epoch below the current one (crypto spec §6.4, ADR 0020 pull request 7): adds wraps for member accounts entitled to the scope now that lack one (the club recovery key only as the replacement above), while that epoch still holds ciphertext, which the server reads as: its wrap to the club recovery key is still stored (`PUT /club/reseal` deletes an epoch's wraps once none of its ciphertext is left). Otherwise the recipient and signer rules of the current epoch. So a member who joins or gains the scope after a rotation reads what is not yet re-sealed; the admin client wraps every older epoch it still holds when it wraps the current one to that member.
         - Any other epoch (above the current one plus one, or an older epoch without ciphertext): 409 `key_epoch_stale`.
         Scope 131 has only epoch 1.
       requestBody:
@@ -189,7 +190,7 @@ paths:
       tags: [keys]
       summary: Append one signed roster entry
       description: |
-        Role club_admin with an account key. `entry` is the canonical JSON (sorted keys, no spaces, UTF-8) of crypto spec §6.3 plus kind `recovery_key` (ADR 0020); the server checks that it is canonical, that its `seq` is the head plus one and its `prev_hash` the head's hash (409 `roster_stale` otherwise; the client re-reads and retries), that `sig` verifies with the caller's `sPk` over `"getu/v1/roster|" || club_id || entry`, and that the caller's latest roster entry lists `club_admin` and the caller's `sPk` (not `member_removed`; 403 `forbidden` otherwise). The first entry (`seq` 1) must be the caller's own `member_added` with `club_admin` and the caller's `xPk` and `sPk` (400). Wraps and the escrow box follow the same signer rule. Clients verify the whole chain; the server check only keeps a buggy client from forking it for everyone. Append-only: no update or delete exists.
+        Role club_admin with an account key. `entry` is the canonical JSON (sorted keys, no spaces, UTF-8) of crypto spec §6.3 plus kind `recovery_key` (ADR 0020); the server checks that it is canonical, that its `seq` is the head plus one and its `prev_hash` the head's hash (409 `roster_stale` otherwise; the client re-reads and retries), that `sig` verifies with the caller's `sPk` over `"getu/v1/roster|" || club_id || entry`, and that the caller's latest roster entry lists `club_admin` and the caller's `sPk` (not `member_removed`; 403 `forbidden` otherwise). The first entry (`seq` 1) must be the caller's own `member_added` with `club_admin` and the caller's `xPk` and `sPk` (400). Wraps and the escrow box follow the same signer rule. In the same transaction the server sets `rotate` for scopes 1, 2 and 3 when the entry ends a club admin's status (`member_removed`, or `role_changed` without `club_admin`, for an account whose latest entry lists `club_admin`), is `key_changed` for such an account, or is a `recovery_key` entry when the roster already has one (ADR 0021 decision 2). Clients verify the whole chain; the server check only keeps a buggy client from forking it for everyone. Append-only: no update or delete exists.
       requestBody:
         required: true
         content:
@@ -241,7 +242,8 @@ paths:
       operationId: deleteEscrow
       tags: [keys]
       summary: Switch platform escrow off
-      description: Role club_admin. Deletes the escrowed key (copies in platform backups age out with them) and writes an audit entry.
+      description: |
+        Role club_admin. Deletes the escrowed key (copies in platform backups age out with them) and writes an audit entry; nothing else. It is the last step of the switch-off (ADR 0021 decision 3, crypto spec §7): the platform may have kept the box, so the admin client first appends a new `recovery_key` roster entry, wraps every epoch it holds to the new key and creates the next epochs of scopes 1 to 3, and only then calls this. A row still there with a `recovery_key` entry newer than `escrowAt` marks an unfinished switch-off; any admin client continues it.
       responses:
         '204': { description: Escrow off. }
         '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
@@ -429,7 +431,7 @@ components:
         epoch: { type: integer, minimum: 1, x-data-class: meta }
         accountId: { type: [string, 'null'], format: uuid, description: 'Recipient; null for the club recovery key.', x-data-class: meta }
         wrapped: { $ref: '#/components/schemas/Bytes', x-data-class: meta }
-        signerAccountId: { type: string, format: uuid, x-data-class: meta }
+        signerAccountId: { type: string, format: uuid, description: 'Recipients open a wrap of the current epoch of scopes 1 to 3 only when this account is a club admin in the current roster, signing with its current key; an epoch below the current one or scope 131 also when it signs with a key a chain entry listing club_admin gave it (ADR 0021 decision 1).', x-data-class: meta }
         sig: { $ref: '#/components/schemas/Bytes', x-data-class: meta }
     ClubKeyWrapInput:
       type: object

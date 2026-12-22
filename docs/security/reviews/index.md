@@ -12,3 +12,5 @@ Every review of the crypto specification and of crypto, auth, permission and mig
 | 2026-12-22 | [Fields on the server, contract (ADR 0020, PR 7)](2026-12-22-fields-contract.md) | pass after fixes; §6.4 older epochs accepted, pay rates in Rappen |
 | 2026-12-22 | [Fields on the server, implementation (ADR 0020, PR 7)](2026-12-22-fields-server.md) | pass after fixes; two minor open (person lock order, reseal 409 text) |
 | 2026-12-22 | [Keys on Android and iOS (ADR 0020, PRs 4 and 5)](2026-12-22-keys-clients.md) | pass; Android has no device method yet (T9); open, test only: refill tests do not check the wrapped row, no screen test for the Android password-without-row text, shared vectors; spec §4.1, §4.2, §6.2, §6.3, §7 amended |
+| 2026-12-22 | [Keys in the web (ADR 0020, PR 3, on `work/keys`)](2026-12-22-keys-in-the-web.md) | approve; `wrapCrk` minor withdrawn by the next review |
+| 2026-12-22 | [Departing admin, escrow-off order (ADR 0021 on `main`)](2026-12-22-departing-admin.md) | pass with fixes; decision 3 replacement confirmed, current-admin rule for the reseal dropped, one server minor for PR 2 |

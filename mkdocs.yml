@@ -35,6 +35,7 @@ nav:
       - Colour per group: adr/0017-group-colour.md
       - libsodium spike, shared primitive vectors, Argon2id timing: adr/0018-libsodium-spike.md
       - Encryption schema, keys and the crypto contract module: adr/0020-encryption-schema.md
+      - Wraps of a departed admin, escrow-off order, club recovery sheet: adr/0021-departing-admin.md
       - Acting with a lower role: adr/0022-acting-role.md
       - Writing a sport packet: packets.md
   - Data model:
