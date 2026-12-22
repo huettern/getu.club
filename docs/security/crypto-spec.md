@@ -128,10 +128,12 @@ ad = "getu/v1/field|" || club_id (16) || table || "|" || row_id (16) || "|" || c
 | js | `js_course` | `name` | `name_ct` | text |
 | js | `js_course` | `nds_number` | `nds_number_ct` | text |
 | js | `js_course` | `place` | `place_ct` | text |
-| js | `setting` | `value` | `value_ct` | text, only the row with key `payRates` |
+| js | `setting` | `value` | `value_ct` | pay rates `{"fahrt":…,"hilfsleiter":…,"leiter":…}`, only the row with key `payRates` |
 
 - Base64url without padding in JSON (`Sealed` schema, ADR 0002); `bytea` in Postgres.
 - Structured values (lists, JSON) are serialised as canonical JSON before padding: RFC 8785, which for the ASCII keys, strings and integers used here means keys sorted, no whitespace. A list of ids is an array of lowercase hyphenated uuid strings, sorted, without duplicates; the assignee object holds two such arrays. The assignee object has exactly the keys `groups` and `people`. The client checks the rule after decrypting and unpadding and treats a list that breaks it as a failed open; it never writes one.
+- The pay rates are the object with exactly the keys `fahrt`, `hilfsleiter` and `leiter`, each a JSON integer: the rate in Rappen (CHF × 100), 0 to 10000000, in decimal digits without sign, fraction or exponent. CHF 0.70, 41 and 52.50 are `{"fahrt":70,"hilfsleiter":4100,"leiter":5250}`. Never a number with a fraction, whose JSON spelling differs between Kotlin, Swift and JavaScript; a client converts a two-decimal CHF value by rounding `CHF × 100` to the nearest integer. The client checks this rule like the list rule.
+- Until the contract release (ADR 0020 R3) a response carries both the plaintext and its envelope, and a client shows the plaintext where the envelope is null; until then the server can substitute any value. A client seals the value exactly as the server stores it (trimmed where the API trims). Client builds made for the contract release never show a plaintext property of a sealed field, even if a response carries one: a null envelope is no value, and an error where the field is required.
 
 ### 5.1 Equality lookups (blind index)
 
@@ -164,7 +166,9 @@ One random 32-byte key per club, scope and epoch: `ck[scope][epoch]`. Created by
 
 ### 6.4 Rotation
 
-A new epoch for a scope starts when: a member entitled to it is removed or loses the role; a support grant on it ends; an admin requests it; or a key compromise is suspected. The next admin client that comes online (prompted at login) creates `ck[scope][epoch+1]`, wraps it to every entitled member and the recovery key, and from then on all clients write with the new epoch. Old rows are re-encrypted by an admin client in batches through `/club/reseal`; when a write leaves no ciphertext of an old epoch, the server deletes that epoch's wraps.
+A new epoch for a scope starts when: a member entitled to it is removed or loses the role; a support grant on it ends; an admin requests it; or a key compromise is suspected. The next admin client that comes online (prompted at login) creates `ck[scope][epoch+1]`, wraps it to every entitled member and the recovery key, and from then on all clients write with the new epoch. Old rows are re-encrypted by an admin client in batches through `/club/reseal`; when a write leaves no ciphertext of an old epoch, the server deletes every wrap of that epoch, the club recovery key's included, in the same transaction.
+
+A member entitled to a scope receives wraps of every epoch of it that still holds ciphertext, not only the current one: an admin client that wraps the current epoch to a member also wraps every older epoch it holds whose wrap to the club recovery key is still stored. The server accepts a wrap of an epoch below the current one only while that epoch's wrap to the club recovery key is stored, only to a member account entitled to the scope now whose account key is the one in the roster (never to the club recovery key or the support key), and only under the signer rule of §6.3; recipients check it like any wrap (§6.2). An older epoch seals only values written before the rotation and not yet re-sealed, which the reseal would give the same member under the current epoch; a removed member is not entitled and gets none, so G3 holds.
 
 A client opens every ciphertext it built (same key, same `ad`) before it writes it, and writes nothing if that fails; above all in the reseal, which removes the plaintext or the old epoch: the server cannot check the `ad`.
 

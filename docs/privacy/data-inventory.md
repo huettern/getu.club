@@ -1,6 +1,6 @@
 # Data inventory: every stored field today, its class and its fate
 
-Date: 2026-12-12 · Source: getu migrations `001`–`045` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
+Date: 2026-12-12 · Source: getu migrations `001`–`047` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
 
 ## Platform (global, no club_id)
 
@@ -30,15 +30,15 @@ Date: 2026-12-12 · Source: getu migrations `001`–`045` · Classes: `meta`, `s
 
 | Table.column | Content | Class | Fate |
 |---|---|---|---|
-| person.first_name, person.last_name (`039`) | first and last name **(M)** for participants | personal | seal with `name` in phase 4 |
-| person.name | derived display name (e.g. «Lea Z.»), set by a database trigger from the two columns above; not editable **(M)** | personal | seal; every screen still reads `name` |
+| person.first_name, person.last_name (`039`) | first and last name **(M)** for participants | personal | sealed in `first_name_ct`, `last_name_ct` (`046`, scope people); the plaintext columns stay until the contract release (R3), then are dropped |
+| person.name | derived display name (e.g. «Lea Z.»), set by a database trigger from the two columns above; not editable **(M)** | personal | no `_ct` of its own: dropped at R3; clients derive the display name from the opened list (ADR 0020 decision 4); every screen still reads `name` until then |
 | person.roles | roles | meta | keep (needed for authorisation) |
-| person.section | Tu/Ti (gender section) **(M)** | personal | keep only while v1 is served (v2 responses omit it), then drop before phase 4 seals `person.name` (ADR 0001 decision 7) |
+| person.section | Tu/Ti (gender section) **(M)** | personal | no `_ct`: kept only while v1 is served (v2 responses omit it), then dropped before R3 (ADR 0001 decision 7) |
 | person.account_id | link to login | meta | keep |
 | participation (person_id, group_id), person.participant_archived | group membership by member id; archive flag | structure | keep; plaintext after phase 4 (ADR 0001 decision 4), listed in the threat model §7. The role `gymnast` is stored as `participant` |
-| person.js_number | J+S person number **(M)** | js | seal + blind index |
-| person.coach_function | Leiter/Hilfsleiter | js | seal (pay-relevant) |
-| training.name, group.name, group.level, facility.name (v2 `Facility.name`; `groupIds` is structure), calendar_entry.label | club words | club_words | seal |
+| person.js_number | J+S person number **(M)** | js | sealed in `js_number_ct` with blind index `js_number_bidx` (`046`); plaintext stays until R3 |
+| person.coach_function | Leiter/Hilfsleiter | js | sealed in `coach_function_ct` (`046`), reclassified personal (ADR 0020 decision for Noah 1); plaintext stays until R3 |
+| training.name, group.name, group.level, facility.name (v2 `Facility.name`; `groupIds` is structure), calendar_entry.label | club words | club_words | sealed in `training.name_ct`, `training_group.name_ct`, `level_ct`, `facility.name_ct`, `calendar_entry.label_ct` (`046`); plaintext stays until R3 |
 | training.pos, archived, packet | display, packet of the training | structure | keep |
 | training.color | retired display key (`TrainingColor`: petrol, slate, plum); no client shows it, removed from the v2 contract (ADR 0017), still served in v1 | structure | drop with the v1 retirement migration |
 | training_group.color (`041`) | colour of a group: a key (violet, olive, stone, wood) or `#rrggbb`, chosen by a head coach or admin; shown as a dot before the group name (ADR 0017). Not a club word: a fixed key or a hex value, no free text | structure | keep |
@@ -50,27 +50,32 @@ Date: 2026-12-12 · Source: getu migrations `001`–`045` · Classes: `meta`, `s
 | attendance_day.kind, duration_min, saved_by/at | day type | structure | kind moves to activity; keep |
 | attendance_group (date, group, session_id, recorded_by/at, empty) | recorded or not; `empty` = no training / nobody there | structure | keep (server needs it for reminders) |
 | attendance_group.skipped (`040`) | «nicht erfasst»: training took place, who was present not recorded; set only while the group has no attendance rows, cleared by `empty` | structure | keep (flag on date and group, like `empty`) |
-| attendance (date, person_id, group_id, session_id) | **who was present (M)** | personal | replace by one sealed list of member ids per group activity |
-| attendance_leader (date, group, session_id, person, function) | who led | personal / js | seal per group activity (pay and NDS need it client-side) |
-| attendance_driver (date, person) | who drove | personal | seal |
+| attendance (date, person_id, group_id, session_id) | **who was present (M)** | personal | sealed in `attendance_group.present_ct` (one list of member ids per group activity, `046`); the table stays until the contract release, then is dropped |
+| attendance_leader (date, group, session_id, person, function) | who led | personal / js | `function` sealed in `attendance_leader.function_ct` (`046`, personal); `person` by member id stays plaintext, now structure (like the coach slot, ADR 0020 decision for Noah 1) |
+| attendance_driver (date, person) | who drove | structure | by member id stays plaintext, reclassified personal → structure (ADR 0020 decision for Noah 1; `046`) |
 | attendance_log.text, detail | change log with names | personal | structured ids only (ADR 0012) |
 | audit_log.actor, text, detail | change log with names | personal | structured ids only (ADR 0012) |
-| setting.* (club) | season start, pay rates, texts | js (pay rates) / structure | seal pay rates; keep the rest |
-| js_course.name, nds_number, place | J+S course, its place (free text) | js | seal |
+| setting.* (club) | season start, pay rates, texts | js (pay rates) / structure | pay rates sealed in `value_ct` (`046`; only key `payRates` may carry it); the rest stays; plaintext `value` of pay rates stays until R3 |
+| js_course.name, nds_number, place | J+S course, its place (free text) | js | sealed in `name_ct`, `nds_number_ct`, `place_ct` (`046`); plaintext stays until R3 |
 | js_course.date_from, date_to, archived; js_course_time | period, covered training times (training, weekday, start) | structure | keep |
-| js_course_function.person_id, function | who leads in which course, and as what | js | seal per course |
-| packet_getu_element* (title, criteria, pictogram png) | STV catalogue copy | club_words (licensed content) | keep per club in plaintext (see note) |
-| packet_getu_element_hint.body | coach hints | club_words | seal |
-| packet_getu_element_list.name, packet_getu_element_list_item.note | lists, notes | club_words | seal |
-| packet_getu_element_list_assignee.person_id/group_id | who practises a list **(M)** | personal | seal |
+| js_course_function.person_id, function | who leads in which course, and as what | js | `function` sealed in `function_ct` (`046`, personal); `person_id` stays plaintext, reclassified js → structure (ADR 0020 decision for Noah 1) |
+| packet_getu_element* (title, criteria, pictogram png) | STV catalogue copy | structure (licensed content; was club_words, reclassified in `047`) | keep per club in plaintext (see note) |
+| packet_getu_element_hint.body | coach hints | club_words | sealed in `body_ct` (`047`); plaintext stays until R3 |
+| packet_getu_element_list.name, packet_getu_element_list_item.note | lists, notes | club_words | sealed in `packet_getu_element_list.name_ct` and `packet_getu_element_list_item.note_ct` (`047`); plaintext stays until R3 |
+| packet_getu_element_list_assignee.person_id/group_id | who practises a list **(M)** | personal | sealed in `packet_getu_element_list.assignees_ct` (`047`); the table stays until the contract release, then is dropped |
 | packet_getu_element_import.summary, file_sha256 | import record | structure | keep |
-| packet_getu_element_abbreviation | search abbreviations | club_words | keep plaintext (generic terms) |
+| packet_getu_element_abbreviation | search abbreviations | structure (generic terms; was club_words, reclassified in `047`) | keep plaintext |
 | mail_outbox.to_addr, subject, bodies | outgoing mail | meta / personal | bodies minimised and deleted after 7 days (ADR 0012) |
 | feedback.text, page_title, client, screenshot | user feedback | personal | sealed to support key, opt-in screenshot (ADR 0012) |
 | club_scope (`045`) | per club and key scope (1, 2, 3, 131): current `epoch`, `rotate` flag. No content | meta | new; deleted with the club |
 | club_key_wrap (`045`) | per club, scope and epoch: `account_id` of the recipient (null: the club recovery key), `wrapped` (sealed box to the recipient's public key), `signer_account_id` (the club admin who signed; no foreign key, so the wrap stays verifiable), `sig`, `created_at` | meta | new; rows of a deleted recipient go with the account (cascade on `account_id`); deleted with the club. `signer_account_id` stays in other recipients' rows as a bare id |
 | club_roster (`045`, the «roster log») | signed, hash-chained, append-only log of the club's membership: `seq`, `account_id`, `kind` (member added, role changed, member removed, key changed, recovery key), `roles`, `x_pk`, the signed `entry`, `sig`, `signer_account_id`. No foreign key to `account`; the API role has no update or delete. It names members by account id and role, never by name or e-mail | meta | new; **kept while the club exists, deleted with the club** (60 days after contract end, contract 11.2): the chain needs every entry. After an account is deleted its `account_id` in the log links to no e-mail or name any more |
 | club_escrow (`045`) | only if the club opts in: `sealed_crk` (the club recovery key sealed to the platform escrow key), `signer_account_id`, `sig`, `created_at` | meta | new; deleted when the club switches escrow off (`DELETE /club/escrow`) and with the club. While it exists the platform can open the club's data with the escrow key; where the escrow private key is kept is an open point (not on the API host) |
+| *(new)* `_ct` columns, core (`046`) | sealed envelopes (crypto spec §5) of the plaintext columns above. club_words: `training.name_ct`, `training_group.name_ct`, `training_group.level_ct`, `facility.name_ct`, `calendar_entry.label_ct`. personal: `person.first_name_ct`, `last_name_ct`, `coach_function_ct`, `attendance_group.present_ct`, `attendance_leader.function_ct`, `js_course_function.function_ct`. js: `person.js_number_ct`, `js_course.name_ct`, `nds_number_ct`, `place_ct`, `setting.value_ct`. A CHECK holds the envelope scope (1 club, 2 people, 3 js); a trigger nulls a ciphertext when its plaintext changes alone | as listed | new; the server cannot read them. Plaintext columns dropped at R3 |
+| *(new)* `_ct` columns, GeTu packet (`047`) | club_words: `packet_getu_element_hint.body_ct`, `packet_getu_element_list.name_ct`, `packet_getu_element_list_item.note_ct`. personal **(M)**: `packet_getu_element_list.assignees_ct` (sorted person and group ids a list is assigned to) | as listed | new; same scope CHECK and null-on-change trigger; assignee rows still read until the contract release |
+| *(new)* person.js_number_bidx (`046`) | keyed hash (32 bytes, crypto spec §5.1) of the J+S number: lets the server keep the number unique per club without reading it; never decrypts; exists with `js_number_ct` only | structure | new; the platform sees equality of two numbers within one club, nothing else |
+| *(new)* attendance_group.present_count (`046`) | number of people present per group activity (kept in step with the `attendance` rows by trigger until the contract release) | structure | new; keeps recorded, gap and `empty`/`skipped` rules on the server (threat model §7) |
+| *(new)* row ids (`046`, `047`) | `attendance_group.id`, `attendance_leader.id`, `js_course_function.id`, `setting.id`, `packet_getu_element_list_item.id`: random uuid, unique across clubs, bound into the envelope (`ad`) so a ciphertext cannot be moved to another row | structure | new; clients choose them on create (409 `id_taken` when any club uses it) |
 | push_device.token, platform | device push token | meta | keep; add device public key |
 | person_pref.* | notification settings | structure | keep |
 | push_sent.* | send log | structure | keep 90 days |

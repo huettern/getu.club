@@ -80,6 +80,10 @@ The threat model is updated in the same PR as any change to crypto, auth, permis
 - Anyone holding `bk_js` (current and removed js_coaches and admins, the club recovery key, escrow) can recover every J+S number from its index by trying all numbers.
 - Plaintext for the platform (§7): who led and who drove each group activity by member id; `present_count`.
 - Until R3 plaintext is still served: a support grant's scopes and the two-admin gate bind only after R3.
+- Until R3, and for client builds made before it, a null envelope makes the client show the plaintext, so the server can substitute any sealed value; from the R3 builds it can only delete one (crypto spec §5).
+- The `ad` carries no version: the server can roll a sealed value back to an earlier envelope of the same row and column, as it can withhold any write.
+- A client-chosen row id that already exists, in any club, answers 409 `id_taken`: a former member can test whether a row id they once read still exists.
+- Until the one-time encryption has run, `GET /club/reseal` gives every club_admin the plaintext of `js` fields (J+S numbers, course names, NDS numbers, places), club_admins without `js_coach` included, whom `GET /people` and the `/js` routes refuse it; they hold the `js` key and `bk_js` anyway (crypto spec §3).
 - A session alone can replace or delete passkey and recovery rows (`/account/unlocks` asks no password), so a stolen session can silently retire a recovery sheet.
 - `prelogin` tells that an account exists once its stored Argon2id parameters differ from the defaults (crypto spec §4.2); they stay at the defaults until a raise route keeps unknown e-mails indistinguishable.
 - Escrow, once on, gives the platform `crk.sk`: turning it off protects only data written after the new `crk` and the rotation (crypto spec §7); `bk_js` stays with the escrow key.
