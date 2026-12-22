@@ -19,6 +19,9 @@ importers:
       fastify:
         specifier: ^5.12.8
         version: 5.12.8
+      libsodium-wrappers-sumo:
+        specifier: 0.8.4
+        version: 0.8.4
       nodemailer:
         specifier: ^10.6.0
         version: 10.6.0

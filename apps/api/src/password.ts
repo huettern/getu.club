@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { randomBytes, scrypt, timingSafeEqual, createHash } from "node:crypto";
 import { promisify } from "node:util";
+import sodium from "libsodium-wrappers-sumo";
 
 const scryptAsync = promisify(scrypt) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
 
@@ -42,3 +43,12 @@ export function passwordProblem(pw: string, { minLength, words }: { minLength: n
   const tokens = [...new Set([...words, "getu"].flatMap((w) => norm(w).split(/[^\p{L}]+/u)).filter((t) => points(t) >= 3))].sort((x, y) => y.length - x.length);
   return points(tokens.reduce((s, t) => s.split(t).join(""), n)) < minLength ? "personal" : null;
 }
+
+/** libsodium, ready. The server only verifies and stores: it never derives a key from a password. */
+export const getSodium = async () => (await sodium.ready, sodium);
+/** The stored verifier of an `auth_key` (crypto spec §4.2): Argon2id with 2 passes and 19 MiB, since every offline guess already pays the client's Argon2id. The parameters are part of the string, so older verifiers keep verifying. */
+export const hashAuthKey = async (authKey: Uint8Array) => (await getSodium()).crypto_pwhash_str(authKey, 2, 19922944);
+/** True for an `$argon2id$` verifier; the other stored hash is the legacy scrypt string. */
+export const isAuthKeyHash = (stored: string) => stored.startsWith("$argon2id$");
+/** False for a scrypt hash and for a wrong key. */
+export const verifyAuthKey = async (stored: string, authKey: Uint8Array) => isAuthKeyHash(stored) && (await getSodium()).crypto_pwhash_str_verify(stored, authKey);

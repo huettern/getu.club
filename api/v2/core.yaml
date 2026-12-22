@@ -2650,6 +2650,15 @@ components:
             - client_outdated
             - password_weak
             - js_place_missing
+            - key_missing
+            - key_exists
+            - unlock_exists
+            - last_fallback
+            - roster_stale
+            - wraps_incomplete
+            - key_epoch_stale
+            - password_upgrade_required
+            - privacy_version_stale
     FacilityResources:
       type: object
       description: Count per resource type code of the club's packets; a missing code counts as 0. On write the whole map is replaced, and an unknown code is 400 `validation`.

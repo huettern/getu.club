@@ -1,0 +1,571 @@
+import { randomBytes, randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { withClub } from "../src/db.js";
+import { getSodium, hashAuthKey, sha256 } from "../src/password.js";
+import { addLogin, as, setup } from "./helpers.js";
+
+// ADR 0020 pull request 2a: keys. Real keys are made in the test; the roster and wrap signatures of crypto/vectors/v1/keys.json prove the formulas against the generator.
+type Sodium = Awaited<ReturnType<typeof getSodium>>;
+let s: Awaited<ReturnType<typeof setup>>;
+let sodium: Sodium;
+let HASH: string; // Argon2id verifier of AUTH, shared by every account of the test (one hash costs about 100 ms)
+const AUTH = randomBytes(32);
+const vectors = JSON.parse(readFileSync(new URL("../../../crypto/vectors/v1/keys.json", import.meta.url), "utf8"));
+
+beforeAll(async () => {
+  s = await setup();
+  sodium = await getSodium();
+  HASH = await hashAuthKey(AUTH);
+});
+afterAll(() => s.close());
+
+const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64url");
+const u16 = (id: string) => Buffer.from(id.replace(/-/g, ""), "hex");
+const cat = (...p: (string | Uint8Array)[]) => Buffer.concat(p.map((x) => (typeof x === "string" ? Buffer.from(x) : x)));
+const u32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };
+const hash32 = (b: Uint8Array) => Buffer.from(sodium.crypto_generichash(32, b));
+const canon = (o: object) => JSON.stringify(Object.fromEntries(Object.entries(o).sort(([a], [c]) => (a < c ? -1 : 1))));
+const fill = (n: number) => { const b = randomBytes(n); b[0] = 1; return b; };
+const unlock = () => ({ method: "password", methodId: "", wrapped: b64(fill(73)) });
+
+type Req = Awaited<ReturnType<typeof as>>;
+type Who = { name: string; accountId: string; personId: string; req: Req; x: { publicKey: Uint8Array }; s: { publicKey: Uint8Array; privateKey: Uint8Array } };
+
+/** A person with a login in club A whose verifier is an Argon2id one (the session is made while the seeded scrypt hash still works). */
+async function person(name: string, roles = "{coach}", headers: Record<string, string> = {}): Promise<Who> {
+  const { id, accountId } = await addLogin(s.db, { username: name, roles });
+  const req = await as(s.app, name, "v2", headers);
+  await s.db.query("UPDATE account SET password_hash = $2 WHERE id = $1", [accountId, HASH]);
+  return { name, accountId, personId: id, req, x: sodium.crypto_box_keypair(), s: sodium.crypto_sign_keypair() };
+}
+/** A second session of the person (the login itself no longer works once the verifier is an Argon2id one). */
+const otherSession = async (w: Who) => {
+  const t = randomBytes(32).toString("base64url");
+  await s.db.query("INSERT INTO login_session (token_hash, account_id, club_id, expires_at) VALUES ($1, $2, $3, now() + interval '1 day')", [sha256(t), w.accountId, s.clubId]);
+  return () => s.app.inject({ method: "GET", url: "/api/v2/me", cookies: { getu_session: t } });
+};
+const keyBody = (w: Who, o: Record<string, unknown> = {}) => ({
+  suite: 1, xPk: b64(w.x.publicKey), sPk: b64(w.s.publicKey), sealAmk: b64(randomBytes(105)), unlocks: [unlock()], currentAuthKey: b64(AUTH),
+  sig: b64(sodium.crypto_sign_detached(cat("getu/v1/pk|", u16(w.accountId), w.x.publicKey, w.s.publicKey), w.s.privateKey)), ...o,
+});
+const keyed = async (name: string, roles?: string) => { const w = await person(name, roles); expect((await w.req("PUT", "/account/key", keyBody(w))).statusCode).toBe(200); return w; };
+
+/** A wrap as an admin's client builds it (crypto spec §6.2); the content is random bytes, the server cannot open it anyway. */
+const wrap = (signer: Who, club: string, scope: number, epoch: number, accountId: string | null, o: { sig?: Uint8Array; wrapped?: Buffer } = {}) => {
+  const wrapped = o.wrapped ?? fill(81);
+  const sig = o.sig ?? sodium.crypto_sign_detached(cat("getu/v1/wrap|", u16(club), Buffer.from([scope]), u32(epoch), accountId ? u16(accountId) : Buffer.alloc(16), hash32(wrapped)), signer.s.privateKey);
+  return { scope, epoch, accountId, wrapped: b64(wrapped), sig: b64(sig) };
+};
+
+/** A roster entry in canonical JSON, signed (crypto spec §6.3). */
+const rosterEntry = (signer: Who, club: string, o: { seq: number; prev: string; kind?: string; account: string; roles?: string[]; x: Uint8Array; s?: Uint8Array | null }) => {
+  const e: Record<string, unknown> = { seq: o.seq, prev_hash: o.prev, kind: o.kind ?? "member_added", account_id: o.account, roles: o.roles ?? ["coach"], at: "2026-12-01T10:00:00Z", x_pk: Buffer.from(o.x).toString("hex") };
+  if (o.s !== null) e.s_pk = Buffer.from(o.s ?? new Uint8Array(32)).toString("hex");
+  const raw = Buffer.from(canon(e));
+  return { body: { entry: b64(raw), sig: b64(sodium.crypto_sign_detached(cat("getu/v1/roster|", u16(club), raw), signer.s.privateKey)) }, hash: hash32(cat(Buffer.from(o.prev, "hex"), raw)).toString("hex") };
+};
+const ZERO = "0".repeat(64);
+
+describe("account key", () => {
+  it("is 404 without a key, 409 password_upgrade_required for a scrypt account, 401 without the right currentAuthKey", async () => {
+    const w = await person("ak1");
+    expect((await w.req("GET", "/account/key")).json()).toMatchObject({ status: 404, code: "key_missing" });
+    expect((await w.req("PUT", "/account/key", keyBody(w, { currentAuthKey: b64(randomBytes(32)) }))).json()).toMatchObject({ status: 401, code: "invalid_credentials" });
+    expect((await w.req("PUT", "/account/key", keyBody(w, { currentAuthKey: b64(AUTH) }))).statusCode).toBe(200);
+    // a session of a scrypt account (one from before the upgrade) is told to ask for the reset mail
+    const old = await person("ak2");
+    await s.db.query("UPDATE account SET password_hash = '00:00' WHERE id = $1", [old.accountId]);
+    expect((await old.req("PUT", "/account/key", keyBody(old))).json()).toMatchObject({ status: 409, code: "password_upgrade_required" });
+  });
+
+  it("counts a wrong currentAuthKey for the lockout like a login", async () => {
+    const w = await person("ak3");
+    const max = 5; // the default maxFailedLogins
+    let last = 0;
+    for (let i = 0; i < max; i++) last = (await w.req("PUT", "/account/key", keyBody(w, { currentAuthKey: b64(randomBytes(32)) }))).statusCode;
+    expect(last).toBe(429);
+    expect((await w.req("PUT", "/account/key", keyBody(w))).statusCode).toBe(429); // even the right key, while locked
+  });
+
+  it("refuses a bad self-signature, a foreign suite, key sizes and a set without password or recovery row; stores a good one", async () => {
+    const w = await person("ak4");
+    const other = sodium.crypto_sign_keypair();
+    const bad = async (o: Record<string, unknown>) => expect((await w.req("PUT", "/account/key", keyBody(w, o))).statusCode, JSON.stringify(Object.keys(o))).toBe(400);
+    await bad({ sig: b64(sodium.crypto_sign_detached(cat("getu/v1/pk|", u16(w.accountId), w.x.publicKey, w.s.publicKey), other.privateKey)) });
+    await bad({ suite: 2 });
+    await bad({ xPk: b64(randomBytes(31)) });
+    await bad({ sealAmk: b64(randomBytes(104)) });
+    await bad({ unlocks: [{ method: "passkey", methodId: b64(randomBytes(16)), wrapped: b64(fill(73)) }] });
+    await bad({ unlocks: [{ ...unlock(), wrapped: b64(Buffer.concat([Buffer.from([2]), randomBytes(72)])) }] });
+    const ok = await w.req("PUT", "/account/key", keyBody(w, { unlocks: [unlock(), { method: "passkey", methodId: b64(randomBytes(16)), wrapped: b64(fill(73)) }] }));
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ suite: 1, xPk: b64(w.x.publicKey), sPk: b64(w.s.publicKey) });
+    expect(ok.json().unlocks.map((u: any) => u.method).sort()).toEqual(["passkey", "password"]);
+    expect((await w.req("GET", "/account/key")).json()).toEqual(ok.json());
+    expect((await w.req("PUT", "/account/key", keyBody(w))).json()).toMatchObject({ status: 409, code: "key_exists" });
+  });
+
+  it("after a reset (no password row) replaces the pair, the unlock rows and the club wraps in every club", async () => {
+    const w = await keyed("ak5");
+    await s.db.query("INSERT INTO club_scope (scope, epoch) VALUES (2, 1) ON CONFLICT DO NOTHING");
+    await s.db.query("INSERT INTO club_key_wrap (scope, epoch, account_id, wrapped, signer_account_id, sig) VALUES (2, 1, $1, '\\x01', $1, $2)", [w.accountId, randomBytes(64)]);
+    await s.db.query("DELETE FROM account_unlock WHERE account_id = $1 AND method = 'password'", [w.accountId]);
+    const fresh = { ...w, x: sodium.crypto_box_keypair(), s: sodium.crypto_sign_keypair() };
+    const r = await w.req("PUT", "/account/key", keyBody(fresh));
+    expect(r.statusCode).toBe(200);
+    expect(r.json().xPk).toBe(b64(fresh.x.publicKey));
+    expect((await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE account_id = $1", [w.accountId])).rows[0].n).toBe(0);
+    await s.db.query("DELETE FROM club_scope WHERE scope = 2");
+  });
+
+  it("after a reset deletes the wraps in every club of the account", async () => {
+    const w = await keyed("ak6");
+    const other = (await s.db.query("INSERT INTO club (slug, name) VALUES ('second', 'Zweiter') RETURNING id")).rows[0].id as string;
+    await s.db.query("INSERT INTO person (club_id, name, account_id, roles, section) VALUES ($1, 'ak6', $2, '{coach}', 'Tu')", [other, w.accountId]);
+    for (const c of [s.clubId, other]) {
+      await s.db.query("INSERT INTO club_scope (club_id, scope, epoch) VALUES ($1, 2, 1) ON CONFLICT DO NOTHING", [c]);
+      await s.db.query("INSERT INTO club_key_wrap (club_id, scope, epoch, account_id, wrapped, signer_account_id, sig) VALUES ($1, 2, 1, $2, '\\x01', $2, $3)", [c, w.accountId, randomBytes(64)]);
+    }
+    await s.db.query("DELETE FROM account_unlock WHERE account_id = $1 AND method = 'password'", [w.accountId]);
+    expect((await w.req("PUT", "/account/key", keyBody({ ...w, x: sodium.crypto_box_keypair(), s: sodium.crypto_sign_keypair() }))).statusCode).toBe(200);
+    expect((await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE account_id = $1", [w.accountId])).rows[0].n).toBe(0);
+    await s.db.query("DELETE FROM club_scope WHERE scope = 2");
+  });
+
+  it("fills pw_salt with a different random value for every account", async () => {
+    const r = (await s.db.query("SELECT count(*)::int AS n, count(DISTINCT pw_salt)::int AS d, min(octet_length(pw_salt)) AS len, min(pw_ops) AS ops, min(pw_mem) AS mem FROM account")).rows[0];
+    expect(r.n).toBeGreaterThan(5);
+    expect(r).toMatchObject({ d: r.n, len: 16, ops: 3, mem: 67108864 });
+    // a uuid would fix the high nibble of byte 6 to 4; with 16 random bytes it varies (all equal across >5 accounts: 16^-5)
+    expect((await s.db.query("SELECT count(DISTINCT get_byte(pw_salt, 6) >> 4)::int AS n FROM account")).rows[0].n).toBeGreaterThan(1);
+  });
+});
+
+describe("password and unlock rows", () => {
+  it("answers key_missing before it looks at currentAuthKey", async () => {
+    const w = await person("pw0");
+    const body = { currentAuthKey: b64(randomBytes(32)), password: { salt: b64(randomBytes(16)), opsLimit: 3, memLimit: 67108864, authKey: b64(randomBytes(32)) }, wrapped: b64(fill(73)) };
+    expect((await w.req("PUT", "/account/password", body)).json()).toMatchObject({ status: 409, code: "key_missing" });
+    expect((await w.req("PUT", "/account/unlocks", unlock())).json()).toMatchObject({ status: 409, code: "key_missing" });
+  });
+
+  it("changes the verifier, salt and password row, keeps other logins out and the same account in", async () => {
+    const w = await keyed("pw1");
+    const other = await otherSession(w);
+    const next = randomBytes(32), salt = randomBytes(16), wrapped = fill(73);
+    const body = (o: object = {}) => ({ currentAuthKey: b64(AUTH), password: { salt: b64(salt), opsLimit: 3, memLimit: 67108864, authKey: b64(next) }, wrapped: b64(wrapped), ...o });
+    expect((await w.req("PUT", "/account/password", body({ currentAuthKey: b64(randomBytes(32)) }))).statusCode).toBe(401);
+    for (const [opsLimit, memLimit] of [[2, 67108864], [4, 67108864], [3, 134217728]]) expect((await w.req("PUT", "/account/password", body({ password: { salt: b64(salt), opsLimit, memLimit, authKey: b64(next) } }))).statusCode, `${opsLimit}/${memLimit}`).toBe(400);
+    expect((await w.req("PUT", "/account/password", body())).statusCode).toBe(204);
+    expect((await w.req("GET", "/account/key")).statusCode).toBe(200); // the calling session stays
+    expect((await other()).statusCode).toBe(401); // the other one went
+    const a = (await s.db.query("SELECT password_hash, pw_salt, pw_ops, pw_mem FROM account WHERE id = $1", [w.accountId])).rows[0];
+    expect(a.pw_salt.equals(salt)).toBe(true);
+    expect(sodium.crypto_pwhash_str_verify(a.password_hash, next)).toBe(true);
+    expect((await s.db.query("SELECT wrapped FROM account_unlock WHERE account_id = $1 AND method = 'password'", [w.accountId])).rows[0].wrapped.equals(wrapped)).toBe(true);
+    expect((await w.req("PUT", "/account/password", body())).statusCode).toBe(401); // the old key no longer opens it
+  });
+
+  it("adds a passkey, replaces the recovery row, refuses a second password row, and keeps the last fallback", async () => {
+    const w = await keyed("ul1");
+    const rows = async () => (await w.req("GET", "/account/key")).json().unlocks as { id: string; method: string }[];
+    const pk = { method: "passkey", methodId: b64(randomBytes(20)), wrapped: b64(fill(73)) };
+    expect((await w.req("PUT", "/account/unlocks", pk)).statusCode).toBe(200);
+    expect((await w.req("PUT", "/account/unlocks", { ...pk, wrapped: b64(fill(73)) })).statusCode).toBe(200); // same pair: replaced
+    expect((await w.req("PUT", "/account/unlocks", { method: "passkey", methodId: "", wrapped: b64(fill(73)) })).statusCode).toBe(400);
+    expect((await w.req("PUT", "/account/unlocks", { method: "recovery", methodId: "x", wrapped: b64(fill(73)) })).statusCode).toBe(400);
+    expect((await w.req("PUT", "/account/unlocks", unlock())).json()).toMatchObject({ status: 409, code: "unlock_exists" });
+    const rec = { method: "recovery", methodId: "", wrapped: b64(fill(73)) };
+    const first = (await w.req("PUT", "/account/unlocks", rec)).json();
+    const second = (await w.req("PUT", "/account/unlocks", { ...rec, wrapped: b64(fill(73)) })).json();
+    expect(second.id).toBe(first.id); // a new sheet replaces the old one
+    expect((await rows()).map((r) => r.method).sort()).toEqual(["passkey", "password", "recovery"]);
+    const by = async (m: string) => (await rows()).find((r) => r.method === m)!.id;
+    expect((await w.req("DELETE", `/account/unlocks/${await by("passkey")}`)).statusCode).toBe(204);
+    expect((await w.req("DELETE", `/account/unlocks/${await by("password")}`)).json()).toMatchObject({ status: 409, code: "last_fallback" }); // only a reset deletes it, recovery row or not
+    expect((await w.req("DELETE", `/account/unlocks/${randomUUID()}`)).statusCode).toBe(404);
+    const stranger = await keyed("ul2");
+    expect((await stranger.req("DELETE", `/account/unlocks/${await by("recovery")}`)).statusCode).toBe(404); // not their row
+    expect((await w.req("DELETE", `/account/unlocks/${await by("recovery")}`)).statusCode).toBe(204); // the password row remains
+    await s.db.query("DELETE FROM account_unlock WHERE account_id = $1", [w.accountId]);
+    await w.req("PUT", "/account/unlocks", rec);
+    expect((await w.req("DELETE", `/account/unlocks/${await by("recovery")}`)).json()).toMatchObject({ status: 409, code: "last_fallback" }); // after a reset it is the last fallback
+  });
+});
+
+describe("roster and club keys in club A", () => {
+  let adm1: Who, adm2: Who, co1: Who, js1: Who, late: Who;
+  let club: string;
+  let head = ZERO;
+  let seq = 0;
+  beforeAll(async () => {
+    club = s.clubId;
+    [adm1, adm2, co1, js1] = [await keyed("adm1", "{coach,club_admin}"), await keyed("adm2", "{coach,club_admin}"), await keyed("co1", "{coach}"), await keyed("js1", "{coach,js_coach}")];
+  });
+  /** The todo of the members this test made (the other tests of the file leave keyed people without a roster entry). */
+  const todoOf = async (...ws: Who[]) => ((await adm1.req("GET", "/club/roster")).json().todo as any[]).filter((t) => ws.some((w) => w.accountId === t.accountId));
+  const post = async (w: Who, o: Parameters<typeof rosterEntry>[2]) => { const e = rosterEntry(w, club, o); return { res: await w.req("POST", "/club/roster", e.body), hash: e.hash }; };
+  /** Appends the next entry and moves the head the test holds. */
+  const append = async (w: Who, subject: Who, o: Partial<Parameters<typeof rosterEntry>[2]> = {}, roles = ["coach"]) => {
+    const r = await post(w, { seq: seq + 1, prev: head, account: subject.accountId, roles, x: subject.x.publicKey, s: subject.s.publicKey, ...o });
+    expect(r.res.statusCode, r.res.body).toBe(201);
+    [seq, head] = [seq + 1, r.hash];
+  };
+
+  it("keeps a chain: the first entry names the caller, a stale seq or prev_hash is roster_stale, other entries are refused", async () => {
+    expect((await post(adm1, { seq: 1, prev: ZERO, account: adm2.accountId, roles: ["club_admin"], x: adm2.x.publicKey, s: adm2.s.publicKey })).res.statusCode).toBe(400); // the first entry must be the caller's
+    await append(adm1, adm1, {}, ["club_admin", "coach"]);
+    expect((await post(adm1, { seq: 1, prev: ZERO, account: adm1.accountId, roles: ["club_admin"], x: adm1.x.publicKey, s: adm1.s.publicKey })).res.json()).toMatchObject({ status: 409, code: "roster_stale" });
+    expect((await post(adm1, { seq: 2, prev: randomBytes(32).toString("hex"), account: adm2.accountId, x: adm2.x.publicKey, s: adm2.s.publicKey })).res.json()).toMatchObject({ status: 409, code: "roster_stale" });
+    const ok = rosterEntry(adm1, club, { seq: 2, prev: head, kind: "recovery_key", account: "00000000-0000-0000-0000-000000000000", roles: [], x: randomBytes(32), s: null });
+    expect((await adm1.req("POST", "/club/roster", ok.body)).statusCode).toBe(201);
+    [seq, head] = [2, ok.hash];
+    const next = rosterEntry(adm1, club, { seq: 3, prev: head, account: adm2.accountId, roles: ["club_admin", "coach"], x: adm2.x.publicKey, s: adm2.s.publicKey });
+    // not canonical (spaces), signed by a key that is not the caller's, signed by a coach, a coach calling
+    const e = JSON.parse(Buffer.from(next.body.entry, "base64url").toString());
+    const spaced = Buffer.from(JSON.stringify(e, null, 1));
+    const sigOf = (w: Who, raw: Buffer) => b64(sodium.crypto_sign_detached(cat("getu/v1/roster|", u16(club), raw), w.s.privateKey));
+    expect((await adm1.req("POST", "/club/roster", { entry: b64(spaced), sig: sigOf(adm1, spaced) })).statusCode).toBe(400);
+    expect((await adm2.req("POST", "/club/roster", next.body)).statusCode).toBe(400); // adm1's signature, adm2 calling
+    expect((await co1.req("POST", "/club/roster", next.body)).statusCode).toBe(403);
+    expect((await adm1.req("POST", "/club/roster", { entry: next.body.entry, sig: b64(randomBytes(64)) })).statusCode).toBe(400);
+    expect((await adm1.req("POST", "/club/roster", { entry: b64(Buffer.from(canon({ ...e, extra: 1 }))), sig: sigOf(adm1, Buffer.from(canon({ ...e, extra: 1 }))) })).statusCode).toBe(400);
+    expect((await adm1.req("POST", "/club/roster", next.body)).statusCode).toBe(201);
+    [seq, head] = [3, next.hash];
+    await append(adm2, co1);
+    await append(adm2, js1, {}, ["coach", "js_coach"]);
+    const all = (await co1.req("GET", "/club/roster")).json();
+    expect(all.entries.map((x: any) => x.seq)).toEqual([1, 2, 3, 4, 5]);
+    expect(all.entries[3].signerAccountId).toBe(adm2.accountId);
+    expect(all.todo).toEqual([]); // only an admin sees what is missing
+    expect((await co1.req("GET", "/club/roster?after=3")).json().entries.map((x: any) => x.seq)).toEqual([4, 5]);
+    expect(await todoOf(adm1, adm2, co1, js1)).toEqual([]);
+  });
+
+  it("stores no update or delete on the roster for the API's connection", async () => {
+    const g = async (p: string) => (await s.appDb.query("SELECT has_table_privilege('getu_app', 'club_roster', $1) AS ok", [p])).rows[0].ok;
+    expect([await g("SELECT"), await g("INSERT"), await g("UPDATE"), await g("DELETE")]).toEqual([true, true, false, false]);
+    await expect(withClub(s.appDb, club, (c) => c.query("UPDATE club_roster SET kind = 'member_removed'"))).rejects.toThrow(/permission denied/);
+    await expect(withClub(s.appDb, club, (c) => c.query("DELETE FROM club_roster"))).rejects.toThrow(/permission denied/);
+  });
+
+  it("lets a club_admin start the keys: a new epoch needs a wrap for everyone with the roster key and for the recovery key", async () => {
+    expect((await adm1.req("GET", "/club/keys")).json()).toMatchObject({ scopes: [], wraps: [], keyedAdmins: 0, escrowAt: null });
+    const all = [adm1, adm2, co1, js1];
+    const set = (scope: number, epoch: number, who: Who[], signer = adm1) => ({ wraps: [...who.map((w) => wrap(signer, club, scope, epoch, w.accountId)), wrap(signer, club, scope, epoch, null)] });
+    const put = (w: Who, b: object) => w.req("PUT", "/club/keys", b);
+    expect((await put(co1, set(2, 1, all))).statusCode).toBe(403);
+    expect((await put(adm1, set(2, 1, [adm1, adm2, co1]))).json()).toMatchObject({ status: 409, code: "wraps_incomplete" }); // js1 missing
+    expect((await put(adm1, { wraps: set(2, 1, all).wraps.slice(0, 4) })).json()).toMatchObject({ code: "wraps_incomplete" }); // the recovery key missing
+    expect((await put(adm1, set(3, 1, [adm1, adm2, co1, js1]))).statusCode).toBe(400); // co1 may not hold the js scope
+    expect((await put(adm1, { wraps: [wrap(adm1, club, 2, 1, randomUUID()), wrap(adm1, club, 2, 1, null)] })).statusCode).toBe(400); // not a member
+    expect((await put(adm1, { wraps: [...set(2, 1, all).wraps, wrap(adm1, club, 2, 1, adm1.accountId)] })).statusCode).toBe(400); // twice
+    expect((await put(adm1, set(2, 1, all, adm2))).statusCode).toBe(400); // adm2's signature is not the caller's
+    expect((await put(adm1, { wraps: [wrap(adm1, club, 2, 1, adm1.accountId, { wrapped: randomBytes(80) })] })).statusCode).toBe(400); // too short, no suite byte
+    expect((await put(adm1, { wraps: [wrap(adm1, club, 2, 1, adm1.accountId, { wrapped: Buffer.concat([Buffer.from([2]), randomBytes(80)]) })] })).statusCode).toBe(400);
+    expect((await put(adm1, set(2, 3, all))).json()).toMatchObject({ status: 409, code: "key_epoch_stale" });
+    for (const [scope, who] of [[1, all], [2, all], [3, [adm1, adm2, js1]], [131, [adm1, adm2, js1]]] as const) expect((await put(adm1, set(scope, 1, who))).statusCode, `scope ${scope}`).toBe(204);
+    const co = (await co1.req("GET", "/club/keys")).json();
+    expect(co.scopes).toEqual([1, 2, 3, 131].map((scope) => ({ scope, epoch: 1, rotate: false })));
+    expect(co.wraps.map((w: any) => [w.scope, w.epoch, w.accountId])).toEqual([[1, 1, co1.accountId], [2, 1, co1.accountId]]);
+    const ad = (await adm1.req("GET", "/club/keys")).json();
+    expect(ad.wraps.filter((w: any) => w.scope === 2).map((w: any) => w.accountId).sort()).toEqual([adm1.accountId, null].sort());
+    expect(ad.wraps[0]).toMatchObject({ signerAccountId: adm1.accountId });
+    expect(ad.keyedAdmins).toBe(2);
+    expect((await js1.req("GET", "/club/keys")).json().wraps.map((w: any) => w.scope)).toEqual([1, 2, 3, 131]);
+  });
+
+  it("adds wraps in the current epoch for a member that lacks one, once, and moves to the next epoch only complete", async () => {
+    late = await keyed("late1", "{coach}");
+    await append(adm1, late);
+    const w = wrap(adm1, club, 2, 1, late.accountId);
+    expect((await adm1.req("PUT", "/club/keys", { wraps: [w] })).statusCode).toBe(204);
+    expect((await adm1.req("PUT", "/club/keys", { wraps: [w] })).statusCode).toBe(204); // nothing twice
+    expect((await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE account_id = $1", [late.accountId])).rows[0].n).toBe(1);
+    expect((await late.req("GET", "/club/keys")).json().wraps).toHaveLength(1);
+    await s.db.query("UPDATE club_scope SET rotate = true WHERE scope = 2");
+    const next = (who: Who[]) => ({ wraps: [...who.map((x) => wrap(adm1, club, 2, 2, x.accountId)), wrap(adm1, club, 2, 2, null)] });
+    expect((await adm1.req("PUT", "/club/keys", next([adm1, adm2, co1, js1]))).json()).toMatchObject({ code: "wraps_incomplete" }); // late1's key is in the roster
+    expect((await adm1.req("PUT", "/club/keys", next([adm1, adm2, co1, js1, late]))).statusCode).toBe(204);
+    const sc = (await adm1.req("GET", "/club/keys")).json().scopes.find((x: any) => x.scope === 2);
+    expect(sc).toEqual({ scope: 2, epoch: 2, rotate: false });
+    expect((await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE scope = 2 AND epoch = 1")).rows[0].n).toBe(6); // the old epoch's wraps stay until the reseal
+    expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 2, 1, late.accountId)] })).json()).toMatchObject({ code: "key_epoch_stale" });
+  });
+
+  it("does not let a key still waiting in todo block a new epoch", async () => {
+    const waiting = await keyed("wait1", "{coach}"); // a key, no roster entry
+    expect(await todoOf(waiting)).toEqual([{ personId: waiting.personId, accountId: waiting.accountId, action: "add", roles: ["coach"], xPk: b64(waiting.x.publicKey), sPk: b64(waiting.s.publicKey), sig: expect.any(String) }]);
+    const members = [adm1, adm2, co1, js1, late];
+    const b = { wraps: [...members.map((x) => wrap(adm1, club, 2, 3, x.accountId)), wrap(adm1, club, 2, 3, null)] };
+    expect((await adm1.req("PUT", "/club/keys", b)).statusCode).toBe(204);
+    await append(adm1, waiting);
+    expect(await todoOf(waiting)).toEqual([]);
+  });
+
+  it("lists role, key and remove todos for an admin", async () => {
+    await s.db.query("UPDATE person SET roles = '{coach,head_coach}' WHERE id = $1", [co1.personId]);
+    await s.db.query("UPDATE person SET roles = '{participant}' WHERE id = $1", [js1.personId]);
+    const orphan = await keyed("orph1", "{coach}"); // in the roster, no person any more
+    await append(adm1, orphan);
+    await s.db.query("DELETE FROM person WHERE id = $1", [orphan.personId]);
+    const second = { ...co1, x: sodium.crypto_box_keypair(), s: sodium.crypto_sign_keypair() };
+    const w = await keyed("key1", "{coach}");
+    await append(adm1, w);
+    await s.db.query("DELETE FROM account_unlock WHERE account_id = $1 AND method = 'password'", [w.accountId]);
+    expect((await w.req("PUT", "/account/key", keyBody({ ...w, x: second.x, s: second.s }))).statusCode).toBe(200);
+    const todo = await todoOf(adm1, adm2, co1, js1, late, w, orphan);
+    const by = (a: string) => todo.find((t) => t.action === a);
+    expect(by("role")).toMatchObject({ accountId: co1.accountId, roles: ["coach", "head_coach"], xPk: null });
+    expect(todo.find((t) => t.accountId === js1.accountId)).toMatchObject({ action: "remove", personId: js1.personId, roles: [] });
+    expect(by("key")).toMatchObject({ accountId: w.accountId, xPk: b64(second.x.publicKey) });
+    expect(todo.find((t) => t.accountId === orphan.accountId)).toMatchObject({ personId: null, action: "remove", roles: [] });
+    expect(todo).toHaveLength(4);
+  });
+
+  it("deletes a member's wraps of a scope they lose and asks for a new epoch; removal does the same", async () => {
+    const n = async (a: string, scope?: number) => (await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE account_id = $1 AND ($2::int IS NULL OR scope = $2)", [a, scope ?? null])).rows[0].n;
+    const rot = async () => Object.fromEntries((await s.db.query("SELECT scope, rotate FROM club_scope")).rows.map((r) => [r.scope, r.rotate]));
+    const j = await keyed("js2", "{coach,js_coach}");
+    await append(adm1, j, {}, ["coach", "js_coach"]);
+    expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 1, 1, j.accountId), wrap(adm1, club, 2, 3, j.accountId), wrap(adm1, club, 3, 1, j.accountId), wrap(adm1, club, 131, 1, j.accountId)] })).statusCode).toBe(204);
+    expect(await n(j.accountId)).toBe(4);
+    expect(Object.values(await rot())).toEqual([false, false, false, false]);
+    const patch = await adm1.req("PATCH", `/people/${j.personId}`, { roles: ["coach"] }); // loses js_coach: scopes 3 and 131
+    expect(patch.statusCode, patch.body).toBe(200);
+    expect(await n(j.accountId, 3)).toBe(0);
+    expect(await n(j.accountId, 131)).toBe(0);
+    expect(await n(j.accountId)).toBe(2);
+    expect(await rot()).toEqual({ 1: false, 2: false, 3: true, 131: false }); // bk_js is never rotated
+    const rm = await adm1.req("DELETE", `/people/${j.personId}`);
+    expect(rm.statusCode, rm.body).toBe(204);
+    expect(await n(j.accountId)).toBe(0);
+    expect(await rot()).toEqual({ 1: true, 2: true, 3: true, 131: false });
+  });
+
+  it("lets the database delete the wraps of an account that goes", async () => {
+    const x = await keyed("gone1", "{coach}");
+    await s.db.query("INSERT INTO club_key_wrap (scope, epoch, account_id, wrapped, signer_account_id, sig) VALUES (1, 1, $1, '\\x01', $1, $2)", [x.accountId, randomBytes(64)]);
+    await s.db.query("DELETE FROM person WHERE id = $1", [x.personId]);
+    await s.db.query("DELETE FROM account WHERE id = $1", [x.accountId]);
+    expect((await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE account_id = $1", [x.accountId])).rows[0].n).toBe(0);
+  });
+
+  it("switches escrow on and off, with a signature of the caller and an audit entry", async () => {
+    const sealed = fill(81);
+    const sigOf = (w: Who) => b64(sodium.crypto_sign_detached(cat("getu/v1/escrow|", u16(club), hash32(sealed)), w.s.privateKey));
+    expect((await adm1.req("PUT", "/club/escrow", { sealedCrk: b64(sealed), sig: sigOf(adm2) })).statusCode).toBe(400);
+    expect((await co1.req("PUT", "/club/escrow", { sealedCrk: b64(sealed), sig: sigOf(co1) })).statusCode).toBe(403);
+    expect((await adm1.req("PUT", "/club/escrow", { sealedCrk: b64(sealed), sig: sigOf(adm1) })).statusCode).toBe(204);
+    expect((await adm1.req("GET", "/club/keys")).json()).toMatchObject({ escrowBy: adm1.accountId, escrowAt: expect.any(String) });
+    expect((await adm1.req("DELETE", "/club/escrow")).statusCode).toBe(204);
+    expect((await adm1.req("GET", "/club/keys")).json()).toMatchObject({ escrowBy: null, escrowAt: null });
+    expect((await s.db.query("SELECT action FROM audit_log WHERE action LIKE 'escrow.%' ORDER BY at, id")).rows.map((r) => r.action)).toEqual(["escrow.on", "escrow.off"]);
+  });
+  it("keeps the shape rules of crypto spec §6.3 for entries with a valid signature", async () => {
+    const x = (w: Who) => Buffer.from(w.x.publicKey).toString("hex");
+    const base = () => ({ seq: seq + 1, prev_hash: head, kind: "role_changed", account_id: co1.accountId, roles: ["coach"], at: "2026-12-01T10:00:00Z", x_pk: x(co1), s_pk: Buffer.from(co1.s.publicKey).toString("hex") });
+    const body = (e: object) => { const raw = Buffer.from(canon(e)); return { entry: b64(raw), sig: b64(sodium.crypto_sign_detached(cat("getu/v1/roster|", u16(club), raw), adm1.s.privateKey)) }; };
+    const NILA = "00000000-0000-0000-0000-000000000000";
+    const { s_pk: _s, ...noS } = base();
+    const cases: Record<string, object> = {
+      "recovery_key with an account": { ...noS, kind: "recovery_key", roles: [] },
+      "recovery_key with roles": { ...noS, kind: "recovery_key", account_id: NILA, roles: ["coach"] },
+      "member_added with the nil account": { ...base(), account_id: NILA },
+      "member_removed with roles": { ...base(), kind: "member_removed" },
+      "at without time": { ...base(), at: "2026-12-01" },
+      "prev_hash too short": { ...base(), prev_hash: "abc" },
+      "unknown kind": { ...base(), kind: "member_banned" },
+    };
+    for (const [name, e] of Object.entries(cases)) expect((await adm1.req("POST", "/club/roster", body(e))).statusCode, name).toBe(400);
+    const ok = body(base());
+    expect((await adm1.req("POST", "/club/roster", ok)).statusCode).toBe(201); // the control: only the shape differed
+    [seq, head] = [seq + 1, hash32(cat(Buffer.from(head, "hex"), Buffer.from(ok.entry, "base64url"))).toString("hex")];
+  });
+
+  it("answers key_missing on the admin routes for an admin without a key", async () => {
+    const nokey = await person("nokey1", "{coach,club_admin}");
+    const sealed = fill(81);
+    const calls = [
+      nokey.req("POST", "/club/roster", { entry: b64(Buffer.from("{}")), sig: b64(randomBytes(64)) }),
+      nokey.req("PUT", "/club/keys", { wraps: [wrap(nokey, club, 2, 3, nokey.accountId)] }),
+      nokey.req("PUT", "/club/escrow", { sealedCrk: b64(sealed), sig: b64(randomBytes(64)) }),
+    ];
+    for (const r of await Promise.all(calls)) expect(r.json()).toMatchObject({ status: 409, code: "key_missing" });
+  });
+
+  it("refuses a club_admin who is not in the roster, or whose roster key is an older one", async () => {
+    const ghost = await keyed("ghost1", "{coach,club_admin}"); // keyed, never listed
+    const adm3 = await keyed("adm3", "{coach,club_admin}");
+    await append(adm1, adm3, {}, ["club_admin", "coach"]);
+    await s.db.query("DELETE FROM account_unlock WHERE account_id = $1 AND method = 'password'", [adm3.accountId]);
+    const reset = { ...adm3, x: sodium.crypto_box_keypair(), s: sodium.crypto_sign_keypair() }; // the roster still lists the old key
+    expect((await adm3.req("PUT", "/account/key", keyBody(reset))).statusCode).toBe(200);
+    const sealed = fill(81);
+    for (const [name, w] of [["not listed", ghost], ["older key", reset]] as const) {
+      const e = rosterEntry(w, club, { seq: seq + 1, prev: head, account: w.accountId, roles: ["coach"], x: w.x.publicKey, s: w.s.publicKey });
+      expect((await w.req("POST", "/club/roster", e.body)).statusCode, `entry, ${name}`).toBe(403);
+      expect((await w.req("PUT", "/club/keys", { wraps: [wrap(w, club, 2, 3, w.accountId)] })).statusCode, `wrap, ${name}`).toBe(403);
+      const sig = b64(sodium.crypto_sign_detached(cat("getu/v1/escrow|", u16(club), hash32(sealed)), w.s.privateKey));
+      expect((await w.req("PUT", "/club/escrow", { sealedCrk: b64(sealed), sig })).statusCode, `escrow, ${name}`).toBe(403);
+    }
+  });
+});
+
+describe("signer against the roster in a club of its own", () => {
+  let C: string, adm: Who, co: Who;
+  let seq = 0, head = ZERO;
+  const post = (w: Who, o: Parameters<typeof rosterEntry>[2]) => { const e = rosterEntry(w, C, o); return w.req("POST", "/club/roster", e.body).then((res) => ({ res, hash: e.hash })); };
+  const next = async (w: Who, o: Partial<Parameters<typeof rosterEntry>[2]> & { account: string; x: Uint8Array }) => {
+    const r = await post(w, { seq: seq + 1, prev: head, ...o });
+    expect(r.res.statusCode, r.res.body).toBe(201);
+    [seq, head] = [seq + 1, r.hash];
+  };
+  beforeAll(async () => {
+    C = (await s.db.query("INSERT INTO club (slug, name) VALUES ('fresh', 'Frisch') RETURNING id")).rows[0].id;
+    [adm, co] = [await keyed("cadm", "{coach,club_admin}"), await keyed("cco", "{coach}")];
+    for (const w of [adm, co]) {
+      await s.db.query("UPDATE person SET club_id = $1 WHERE id = $2", [C, w.personId]);
+      await s.db.query("UPDATE login_session SET club_id = $1 WHERE account_id = $2", [C, w.accountId]);
+    }
+  });
+
+  it("takes as the first entry only the caller's own member_added as club_admin with the caller's keys", async () => {
+    const mine = { seq: 1, prev: ZERO, account: adm.accountId, roles: ["club_admin"], x: adm.x.publicKey, s: adm.s.publicKey };
+    const other = sodium.crypto_sign_keypair().publicKey;
+    for (const [name, o] of [["roles", { roles: ["coach"] }], ["x_pk", { x: other }], ["s_pk", { s: other }], ["kind", { kind: "role_changed" }], ["account", { account: co.accountId }]] as const)
+      expect((await post(adm, { ...mine, ...o })).res.statusCode, name).toBe(400);
+    await next(adm, mine);
+  });
+
+  it("leaves a removed member out of the wraps a new epoch needs", async () => {
+    await next(adm, { account: co.accountId, roles: ["coach"], x: co.x.publicKey, s: co.s.publicKey });
+    const put = (who: Who[]) => adm.req("PUT", "/club/keys", { wraps: [...who.map((w) => wrap(adm, C, 1, 1, w.accountId)), wrap(adm, C, 1, 1, null)] });
+    expect((await put([adm])).json()).toMatchObject({ status: 409, code: "wraps_incomplete" });
+    await next(adm, { kind: "member_removed", account: co.accountId, roles: [], x: co.x.publicKey, s: co.s.publicKey });
+    expect((await put([adm])).statusCode).toBe(204); // co still has a person row, a key and the coach role
+  });
+
+  it("refuses the admin after a key reset until the roster lists the new key", async () => {
+    await s.db.query("DELETE FROM account_unlock WHERE account_id = $1 AND method = 'password'", [adm.accountId]);
+    const fresh = { ...adm, x: sodium.crypto_box_keypair(), s: sodium.crypto_sign_keypair() };
+    expect((await adm.req("PUT", "/account/key", keyBody(fresh))).statusCode).toBe(200);
+    expect((await post(fresh, { seq: seq + 1, prev: head, account: adm.accountId, kind: "key_changed", roles: ["club_admin"], x: fresh.x.publicKey, s: fresh.s.publicKey })).res.statusCode).toBe(403);
+  });
+});
+
+describe("signatures of the vectors", () => {
+  // The vector club: an admin who signed roster entries 1 to 3, a second admin (4 and 5) and a coach, with the keys of the roster.
+  const V = vectors.club_roster.club_id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5") as string;
+  const entries = vectors.club_roster.entries as { entry: any; canonical: string; sig: string }[];
+  let a1: Who, a2: Who, c1: Who;
+  const hexOf = (e: any) => ({ x: e.x_pk, s: e.s_pk });
+  beforeAll(async () => {
+    await s.db.query("INSERT INTO club (id, slug, name) VALUES ($1, 'vectors', 'Vektor') ON CONFLICT DO NOTHING", [V]);
+    const mk = async (name: string, id: string, roles: string, keys: { x: string; s: string }) => {
+      await s.db.query("INSERT INTO account (id, username, email, email_verified_at, password_hash) SELECT $1, $2, $2 || '@getu.test', now(), password_hash FROM account WHERE username = 'marco'", [id, name]);
+      await s.db.query("INSERT INTO person (club_id, name, account_id, roles, section) VALUES ($1, $2, $3, $4::text[], 'Tu')", [V, name, id, roles]);
+      await s.db.query("INSERT INTO account_key (account_id, suite, x_pk, s_pk, sig, seal_amk) VALUES ($1, 1, $2, $3, $4, '\\x00')", [id, Buffer.from(keys.x, "hex"), Buffer.from(keys.s, "hex"), randomBytes(64)]);
+      return { name, accountId: id, req: await as(s.app, name, "v2") } as Who;
+    };
+    a1 = await mk("va1", entries[0].entry.account_id, "{club_admin}", hexOf(entries[0].entry));
+    a2 = await mk("va2", entries[2].entry.account_id, "{club_admin}", hexOf(entries[2].entry));
+    c1 = await mk("vc1", entries[4].entry.account_id, "{coach}", hexOf(entries[4].entry));
+  });
+  const send = (w: Who, e: { canonical: string; sig: string }) => w.req("POST", "/club/roster", { entry: b64(Buffer.from(e.canonical, "hex")), sig: b64(Buffer.from(e.sig, "hex")) });
+
+  it("accepts the five roster entries, with their canonical bytes and hash chain, and refuses the fork and the coach's entry", async () => {
+    const who = [a1, a1, a1, a2, a2];
+    for (const [i, e] of entries.entries()) {
+      const r = await send(who[i], e);
+      expect(r.statusCode, `entry ${i + 1}: ${r.body}`).toBe(201);
+    }
+    expect((await send(a1, vectors.club_roster.fork)).json()).toMatchObject({ status: 409, code: "roster_stale" });
+    expect((await send(a1, vectors.club_roster.entry_6_by_coach)).statusCode).toBe(400); // a valid signature, but not by the caller
+    expect((await send(c1, vectors.club_roster.entry_6_by_coach)).statusCode).toBe(403); // the coach is no admin
+    expect((await a1.req("GET", "/club/roster")).json().entries).toHaveLength(5);
+  });
+
+  it("accepts the wraps signed in the vectors and refuses the ones that were tampered with", async () => {
+    const wraps = vectors.club_key_wrap as { name: string; scope: number; epoch: number; account_id: string | null; wrapped: string; sig: string }[];
+    const input = (n: string) => { const w = wraps.find((x) => x.name === n)!; return { scope: w.scope, epoch: w.epoch, accountId: w.account_id && w.account_id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5"), wrapped: b64(Buffer.from(w.wrapped, "hex")), sig: b64(Buffer.from(w.sig, "hex")) }; };
+    // epoch 1 of `people` does not exist yet and needs wraps for both admins: the vectors hold only one member and the recovery key
+    expect((await a1.req("PUT", "/club/keys", { wraps: [input("wrap_member"), input("wrap_recovery_key")] })).json()).toMatchObject({ status: 409, code: "wraps_incomplete" });
+    await s.db.query("INSERT INTO club_scope (club_id, scope, epoch) VALUES ($1, 2, 1)", [V]);
+    expect((await a1.req("PUT", "/club/keys", { wraps: [input("wrap_member"), input("wrap_recovery_key")] })).statusCode).toBe(204);
+    for (const n of ["wrap_wrong_scope", "wrap_wrong_account_id", "wrap_signed_by_member", "wrap_suite_2"]) expect((await a1.req("PUT", "/club/keys", { wraps: [input(n)] })).statusCode, n).toBe(400);
+    expect((await a1.req("PUT", "/club/keys", { wraps: [input("wrap_wrong_epoch")] })).statusCode).toBe(400); // epoch 2 under the signature of epoch 1
+    expect((await c1.req("GET", "/club/keys")).json().wraps).toHaveLength(1);
+  });
+
+  it("accepts the escrow signature of the vectors", async () => {
+    const e = vectors.escrow.find((x: any) => x.name === "escrow");
+    const body = { sealedCrk: b64(Buffer.from(e.sealed_crk, "hex")), sig: b64(Buffer.from(e.sig, "hex")) };
+    expect((await a1.req("PUT", "/club/escrow", body)).statusCode).toBe(204);
+  });
+
+  it("refuses the escrow signature of the vectors in a club other than the one it was made for", async () => {
+    const wrong = vectors.escrow.find((x: any) => x.name === "escrow_wrong_club");
+    const W = wrong.club_id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5") as string;
+    // a1 as club_admin of a second club, by a roster row carrying its keys (the rows are made as the superuser)
+    await s.db.query("INSERT INTO club (id, slug, name) VALUES ($1, 'wrongclub', 'Falsch') ON CONFLICT DO NOTHING", [W]);
+    await s.db.query("INSERT INTO person (club_id, name, account_id, roles, section) VALUES ($1, 'va1', $2, '{club_admin}', 'Tu')", [W, a1.accountId]);
+    const e = entries[0];
+    await s.db.query("INSERT INTO club_roster (club_id, seq, account_id, kind, roles, x_pk, entry, sig, signer_account_id) VALUES ($1, 1, $2, 'member_added', '{club_admin}', $3, $4, $5, $2)", [W, a1.accountId, Buffer.from(e.entry.x_pk, "hex"), Buffer.from(e.canonical, "hex"), Buffer.from(e.sig, "hex")]);
+    const t = randomBytes(32).toString("base64url");
+    await s.db.query("INSERT INTO login_session (token_hash, account_id, club_id, expires_at) VALUES ($1, $2, $3, now() + interval '1 day')", [sha256(t), a1.accountId, W]);
+    const body = { sealedCrk: b64(Buffer.from(wrong.sealed_crk, "hex")), sig: b64(Buffer.from(wrong.sig, "hex")) };
+    const r = await s.app.inject({ method: "PUT", url: "/api/v2/club/escrow", payload: body, cookies: { getu_session: t } });
+    expect(r.statusCode, r.body).toBe(400);
+  });
+
+  it("keeps the club's rows out of reach of other clubs and of a request without club", async () => {
+    const count = (t: string) => `SELECT count(*)::int AS n FROM ${t}`;
+    for (const t of ["club_roster", "club_key_wrap", "club_scope", "club_escrow"]) {
+      expect((await withClub(s.appDb, s.clubId, (c) => c.query(`${count(t)} WHERE club_id = $1`, [V]))).rows[0].n, t).toBe(0);
+      expect((await withClub(s.appDb, V, (c) => c.query(count(t)))).rows[0].n, t).toBeGreaterThan(0);
+      expect((await s.appDb.query(count(t))).rows[0].n, t).toBe(0);
+    }
+    await expect(withClub(s.appDb, s.clubId, (c) => c.query("INSERT INTO club_scope (club_id, scope, epoch) VALUES ($1, 3, 1)", [V]))).rejects.toThrow(/row-level security/);
+    const lea = await as(s.app, "lea", "v2");
+    const mine = (await lea("GET", "/club/roster")).json().entries as { signerAccountId: string }[];
+    expect(mine.length).toBe((await s.db.query("SELECT count(*)::int AS n FROM club_roster WHERE club_id = $1", [s.clubId])).rows[0].n);
+    expect(mine.some((e) => [a1.accountId, a2.accountId].includes(e.signerAccountId))).toBe(false);
+  });
+});
+
+describe("self-signature of the vector account key", () => {
+  it("accepts the keys of the vector for their account and refuses an altered one", async () => {
+    const k = vectors.account_key;
+    const id = k.account_id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5") as string;
+    await s.db.query("INSERT INTO account (id, username, email, email_verified_at, password_hash) SELECT $1, 'vak', 'vak@getu.test', now(), password_hash FROM account WHERE username = 'marco'", [id]);
+    await s.db.query("INSERT INTO person (name, account_id, roles, section) VALUES ('vak', $1, '{coach}', 'Tu')", [id]);
+    const req = await as(s.app, "vak", "v2");
+    await s.db.query("UPDATE account SET password_hash = $2 WHERE id = $1", [id, HASH]);
+    const body = (o: Record<string, unknown> = {}) => ({ suite: 1, xPk: b64(Buffer.from(k.ik_x_pk, "hex")), sPk: b64(Buffer.from(k.ik_s_pk, "hex")), sig: b64(Buffer.from(k.sig, "hex")), sealAmk: b64(randomBytes(105)), unlocks: [unlock()], currentAuthKey: b64(AUTH), ...o });
+    const flipped = Buffer.from(k.sig, "hex"); flipped[0] ^= 1;
+    expect((await req("PUT", "/account/key", body({ sig: b64(flipped) }))).statusCode).toBe(400);
+    expect((await req("PUT", "/account/key", body({ xPk: b64(randomBytes(32)) }))).statusCode).toBe(400);
+    expect((await req("PUT", "/account/key", body())).statusCode).toBe(200);
+  });
+});
+
+describe("privacy agreement", () => {
+  it("has no current version until the setting exists, then records the acceptance with the channel", async () => {
+    const w = await person("pr1", "{coach}", { "x-client": "web/1.0.0" });
+    expect((await w.req("GET", "/me/privacy")).json()).toEqual({ current: null, accepted: null, acceptedAt: null });
+    expect((await w.req("PUT", "/me/privacy", { version: "2026-12" })).json()).toMatchObject({ status: 409, code: "privacy_version_stale" });
+    await s.db.query("INSERT INTO platform_setting (key, value) VALUES ('privacyVersion', to_jsonb('2026-12'::text))");
+    expect((await w.req("GET", "/me/privacy")).json()).toMatchObject({ current: "2026-12", accepted: null });
+    expect((await w.req("PUT", "/me/privacy", { version: "2026-11" })).statusCode).toBe(409);
+    expect((await w.req("PUT", "/me/privacy", { version: "2026-12" })).statusCode).toBe(204);
+    expect((await w.req("PUT", "/me/privacy", { version: "2026-12" })).statusCode).toBe(204); // once more: nothing changes
+    expect((await w.req("GET", "/me/privacy")).json()).toMatchObject({ current: "2026-12", accepted: "2026-12", acceptedAt: expect.any(String) });
+    expect((await s.db.query("SELECT channel FROM privacy_acceptance WHERE account_id = $1", [w.accountId])).rows).toEqual([{ channel: "web" }]);
+    // append-only for the API's connection, and no foreign key: the proof outlives the account
+    const g = async (p: string) => (await s.appDb.query("SELECT has_table_privilege('getu_app', 'privacy_acceptance', $1) AS ok", [p])).rows[0].ok;
+    expect([await g("UPDATE"), await g("DELETE")]).toEqual([false, false]);
+    expect((await s.db.query("SELECT count(*)::int AS n FROM information_schema.table_constraints WHERE table_name = 'privacy_acceptance' AND constraint_type = 'FOREIGN KEY' AND table_schema = current_schema()")).rows[0].n).toBe(0);
+  });
+});

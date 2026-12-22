@@ -1,0 +1,145 @@
+openapi: 3.1.0
+security:
+  - cookieAuth: []
+info:
+  title: 'GeTu API, crypto (later)'
+  version: 2.0.0
+  description: |
+    Routes of the crypto module (`api/v2/crypto.yaml`, rules there and in `api/v2/core.yaml`) that ship after it, kept here so they stay reviewed and linted. Not joined into `api/v2/openapi.yaml`: `/auth/prelogin` ships with ADR 0020 pull request 2b (release R1), `/club/reseal` with pull request 7. Each of those pull requests moves its route and schemas into `crypto.yaml` and deletes them here; the file goes with the last.
+tags: [{ name: keys }]
+paths:
+  /auth/prelogin:
+    post:
+      operationId: prelogin
+      tags: [keys]
+      summary: Salt and Argon2id parameters for a password login
+      description: |
+        Public; shares the per-IP limit of `login`. For a known e-mail: the account's `pw_salt` and parameters (crypto spec §4.2). For an unknown e-mail: `salt` = BLAKE2b-128 keyed with the server's prelogin secret over the trimmed, lower-cased e-mail, and the default parameters, so the answer does not tell whether the account exists. Neither the e-mail nor the answer is written to a log. The client derives `root`, `auth_key` and `unlock_key` and sends `authKey` to `login`. The e-mail is the only login identifier: this route ships after the setting `usernameLoginUntil` has passed, with the username login removed (ADR 0020 decision 2).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, minLength: 3, maxLength: 254, x-data-class: meta }
+      responses:
+        '200':
+          description: Salt and parameters.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KdfParams' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '429': { $ref: 'core.yaml#/components/responses/TooMany' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /club/reseal:
+    get:
+      operationId: listReseal
+      tags: [keys]
+      summary: Values to seal or to re-seal
+      description: |
+        Role club_admin with an account key, in the admin's own session (never a support session). Up to `limit` values of sealed fields (ADR 0020 decision 4) that need work: a plaintext value whose ciphertext is null (the one-time encryption, M6.5; `plain` set, `ct` null), or a ciphertext of an epoch below its scope's current one (rotation, crypto spec §6.4; `ct` set, `plain` null). List fields (`attendance_group.present`, `packet_getu_element_list.assignees`) give `plain` as the canonical JSON the client seals. `remaining` counts what is left after this batch. No side effects. Bodies are never logged.
+      parameters:
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 500, default: 100 } }
+      responses:
+        '200':
+          description: The batch.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, remaining]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/ResealItem' } }
+                  remaining: { type: integer, minimum: 0 }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    put:
+      operationId: putReseal
+      tags: [keys]
+      summary: Write sealed values
+      description: |
+        Role club_admin with an account key. Each item writes `ct` (and `bidx` for `person.js_number`) only when the value still matches `token` from `GET /club/reseal`; otherwise it is skipped and comes back in the next batch. Every `ct` passes the envelope check of ADR 0020 decision 5; the server cannot check the `ad`, so the client opens each `ct` it built before it sends it. One transaction; when it leaves no ciphertext of an old epoch of a scope, the server deletes that epoch's wraps. Bodies are never logged.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [items]
+              properties:
+                items: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/components/schemas/ResealWrite' } }
+      responses:
+        '200':
+          description: What was written.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [written, skipped]
+                properties:
+                  written: { type: integer, minimum: 0 }
+                  skipped: { type: integer, minimum: 0 }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+components:
+  schemas:
+    KdfParams:
+      type: object
+      required: [salt, opsLimit, memLimit]
+      properties:
+        salt: { $ref: 'crypto.yaml#/components/schemas/Bytes', description: '16 bytes.', x-data-class: meta }
+        opsLimit: { type: integer, minimum: 3, description: 'Clients refuse a lower value (ADR 0020 decision 2).', x-data-class: meta }
+        memLimit: { type: integer, minimum: 67108864, description: 'Bytes; 64 MiB, the default and the floor (ADR 0018); clients refuse a lower value.', x-data-class: meta }
+    ResealItem:
+      type: object
+      required: [field, rowId, token]
+      properties:
+        field:
+          type: string
+          description: 'Fixed name `table.column` of the sealed field (crypto spec §5), as in the `ad`.'
+          x-data-class: meta
+          x-extensible-enum:
+            - training.name
+            - training_group.name
+            - training_group.level
+            - facility.name
+            - calendar_entry.label
+            - person.first_name
+            - person.last_name
+            - person.coach_function
+            - person.js_number
+            - attendance_group.present
+            - attendance_leader.function
+            - js_course.name
+            - js_course.nds_number
+            - js_course.place
+            - js_course_function.function
+            - setting.value
+            - packet_getu_element_hint.body
+            - packet_getu_element_list.name
+            - packet_getu_element_list.assignees
+            - packet_getu_element_list_item.note
+        rowId: { type: string, format: uuid, x-data-class: structure }
+        plain: { type: [string, 'null'], description: 'Plaintext to seal (one-time encryption); null for a re-seal. Its class is the field''s class.', x-data-class: personal }
+        ct: { type: [string, 'null'], description: 'Envelope of an old epoch to open and re-seal; null for a first seal. Its class is the field''s class.', x-data-class: personal }
+        token: { type: string, description: 'Opaque row version as read, so a later change is not overwritten; never a hash of the value.', x-data-class: meta }
+    ResealWrite:
+      type: object
+      additionalProperties: false
+      required: [field, rowId, token, ct]
+      properties:
+        field: { type: string, x-data-class: meta }
+        rowId: { type: string, format: uuid, x-data-class: structure }
+        token: { type: string, x-data-class: meta }
+        ct: { $ref: 'crypto.yaml#/components/schemas/Sealed', x-data-class: personal }
+        bidx: { $ref: 'crypto.yaml#/components/schemas/Bytes', description: 'Only for `person.js_number`: the blind index (crypto spec §5.1).', x-data-class: structure }

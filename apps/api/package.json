@@ -16,6 +16,7 @@
     "@fastify/cookie": "^11.1.5",
     "@getu/packet-getu": "workspace:*",
     "fastify": "^5.12.8",
+    "libsodium-wrappers-sumo": "0.8.4",
     "nodemailer": "^10.6.0",
     "pg": "^8.23.1"
   },

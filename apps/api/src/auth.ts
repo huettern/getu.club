@@ -94,7 +94,30 @@ let dummy: Promise<string> | undefined;
 const dummyHash = () => (dummy ??= hashPassword("not-a-password")); // An unknown username costs the same password-hash work as a wrong password.
 
 /** One locked-out answer; `retryAfter` is in seconds. */
-const lockedOut = (retryAfter: number) => new HttpError(429, "login_locked", undefined, { retryAfter });
+export const lockedOut = (retryAfter: number) => new HttpError(429, "login_locked", undefined, { retryAfter });
+
+const WINDOW_SQL = "make_interval(mins => $2)";
+/** Seconds that `login` stays locked, 0 when it is not. Shared with the key routes, which check `currentAuthKey` like a login. */
+export const lockLeft = async (q: Q, login: string, st: Settings): Promise<number> =>
+  (await q.query(`SELECT ceil(extract(epoch FROM since + ${WINDOW_SQL} - now()))::int AS left FROM login_attempt WHERE login = $1 AND failures >= $3 AND since > now() - ${WINDOW_SQL}`, [login, st.lockMinutes, st.maxFailedLogins])).rows[0]?.left ?? 0;
+/** Counts one failed attempt of `login` (inside the window) and returns the number of failures so far. */
+export const countFailure = async (c: Q, login: string, st: Settings): Promise<number> => {
+  await c.query("DELETE FROM login_attempt WHERE since < now() - interval '1 day'");
+  return (await c.query(
+    `INSERT INTO login_attempt (login, failures, since) VALUES ($1, 1, now())
+     ON CONFLICT (login) DO UPDATE SET
+       failures = CASE WHEN login_attempt.since <= now() - ${WINDOW_SQL} THEN 1 ELSE login_attempt.failures + 1 END,
+       since = CASE WHEN login_attempt.since <= now() - ${WINDOW_SQL} OR login_attempt.failures + 1 >= $3 THEN now() ELSE login_attempt.since END
+     RETURNING failures`,
+    [login, st.lockMinutes, st.maxFailedLogins],
+  )).rows[0].failures as number;
+};
+/** The lockout belongs to the clubs of the account (by e-mail or username, whatever its state); an unknown login has none. */
+export const auditLockout = async (db: Db, login: string, failures: number, st: Settings) => {
+  for (const acc of (await db.query("SELECT id FROM account WHERE lower(email) = $1 OR lower(username) = $1", [login])).rows)
+    for (const m of await withAccount(db, acc.id, (c) => c.query("SELECT DISTINCT club_id FROM person WHERE account_id = $1", [acc.id]).then((r) => r.rows)))
+      await withClub(db, m.club_id, (c) => audit(c, login, "auth", "auth.lockout", `Login «${login}» nach ${failures} Fehlversuchen für ${st.lockMinutes} Minuten gesperrt`, { failures, lockMinutes: st.lockMinutes }));
+};
 
 export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   // shortcut: per-IP counters live in this process (one API instance, reset on restart), upgrade to a shared store with more than one instance.
@@ -124,9 +147,8 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const b = req.body as { login: string; password: string };
     const id = b.login.trim().toLowerCase();
     const st = await getSettings(db);
-    const win = "make_interval(mins => $2)";
-    const locked = (await db.query(`SELECT ceil(extract(epoch FROM since + ${win} - now()))::int AS left FROM login_attempt WHERE login = $1 AND failures >= $3 AND since > now() - ${win}`, [id, st.lockMinutes, st.maxFailedLogins])).rows[0];
-    if (locked) throw lockedOut(locked.left);
+    const left = await lockLeft(db, id, st);
+    if (left) throw lockedOut(left);
     const cols = `${ACCOUNT}, a.last_club_id AS "lastClub", a.password_hash, a.login_locked AS "loginLocked"`;
     // Only a verified e-mail logs in; the old username works only until the deadline, and only while the e-mail is unverified.
     let a = (await db.query(`SELECT ${cols} FROM account a WHERE lower(a.email) = $1 AND a.email_verified_at IS NOT NULL`, [id])).rows[0];
@@ -144,22 +166,9 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
           return 0;
         }
       }
-      await c.query("DELETE FROM login_attempt WHERE since < now() - interval '1 day'");
-      return (await c.query(
-        `INSERT INTO login_attempt (login, failures, since) VALUES ($1, 1, now())
-         ON CONFLICT (login) DO UPDATE SET
-           failures = CASE WHEN login_attempt.since <= now() - ${win} THEN 1 ELSE login_attempt.failures + 1 END,
-           since = CASE WHEN login_attempt.since <= now() - ${win} OR login_attempt.failures + 1 >= $3 THEN now() ELSE login_attempt.since END
-         RETURNING failures`,
-        [id, st.lockMinutes, st.maxFailedLogins],
-      )).rows[0].failures as number;
+      return countFailure(c, id, st);
     }, a ? { accountId: a.accountId } : {});
-    if (failures === st.maxFailedLogins) {
-      // The lockout belongs to the clubs of the account (by e-mail or username, whatever its state); an unknown login has none.
-      for (const acc of (await db.query("SELECT id FROM account WHERE lower(email) = $1 OR lower(username) = $1", [id])).rows)
-        for (const m of await withAccount(db, acc.id, (c) => c.query("SELECT DISTINCT club_id FROM person WHERE account_id = $1", [acc.id]).then((r) => r.rows)))
-          await withClub(db, m.club_id, (c) => audit(c, id, "auth", "auth.lockout", `Login «${id}» nach ${failures} Fehlversuchen für ${st.lockMinutes} Minuten gesperrt`, { failures, lockMinutes: st.lockMinutes }));
-    }
+    if (failures === st.maxFailedLogins) await auditLockout(db, id, failures, st);
     if (failures >= st.maxFailedLogins) throw lockedOut(st.lockMinutes * 60);
     if (failures) throw new HttpError(401, "invalid_credentials");
     return me(db, user!);

@@ -5,6 +5,7 @@ import { reminderRoutes } from "./reminders.js";
 import { authRoutes } from "./auth.js";
 import { boardRoutes } from "./board.js";
 import { clientHook } from "./clients.js";
+import { cryptoRoutes } from "./crypto.js";
 import { isV2Api, v2Edge } from "./edge.js";
 import { getuGroupRoutes } from "./getuGroups.js";
 import { requestScope, scoped, type Db } from "./db.js";
@@ -32,7 +33,7 @@ export type Config = {
   mailEnabled: boolean; smtpHost: string; smtpPort: number; smtpUser: string; smtpPassword: string; mailFrom: string;
 };
 
-const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", password_weak: "Password too weak", js_place_missing: "Course has no place" };
+const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", password_weak: "Password too weak", key_missing: "No account key", key_exists: "Account key exists", password_upgrade_required: "Password upgrade required", unlock_exists: "Unlock method exists", last_fallback: "Last fallback unlock", roster_stale: "Roster changed meanwhile", wraps_incomplete: "Key wraps incomplete", key_epoch_stale: "Key epoch stale", privacy_version_stale: "Privacy version stale", js_place_missing: "Course has no place" };
 
 /** Request log fields as Fastify's default, but with the route pattern instead of the URL, because invite, reset and device tokens sit in paths. */
 export const logReq = (req: any) => ({
@@ -84,6 +85,7 @@ export function buildApp(db: Db, cfg: Config) {
         if (isV2Api(api)) v2Edge(api);
         api.get("/healthz", async () => ({ status: "ok", env: cfg.appEnv, version: cfg.version }));
         authRoutes(api, db, cfg);
+        if (isV2Api(api)) cryptoRoutes(api, db);
         systemRoutes(api, db, cfg);
         platformRoutes(api, db, cfg);
         scheduleRoutes(api, db);

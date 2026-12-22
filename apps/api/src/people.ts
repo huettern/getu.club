@@ -1,4 +1,5 @@
 import { audit } from "./audit.js";
+import { dropLostScopes } from "./crypto.js";
 import type { Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { linkMail, mailReady, queueMail } from "./mail.js";
@@ -58,6 +59,7 @@ export async function updatePerson(c: Q, id: string, b: { name?: string; firstNa
   } catch (e) {
     throw taken(e);
   }
+  if (b.roles) await dropLostScopes(c, acc, cur.roles, b.roles);
   if (newEmail) await c.query("DELETE FROM invite WHERE person_id = $1 AND used_at IS NULL", [id]); // The invite was made for the old address.
   if (acc && (locking || (newEmail && cur.verified))) await c.query("DELETE FROM login_session WHERE account_id = $1", [acc]);
   const what = [
@@ -84,6 +86,7 @@ export async function removePerson(c: Q, id: string, by: By, mode: "delete" | "u
   const cur = (await c.query("SELECT name, roles, account_id FROM person WHERE id = $1 FOR UPDATE", [id])).rows[0];
   if (!cur) throw new HttpError(404, "not_found");
   if (cur.roles.includes("club_admin")) await keepAnAdmin(c, id);
+  await dropLostScopes(c, cur.account_id, cur.roles, []);
   if ((await c.query("SELECT 1 FROM coach_slot WHERE person_id = $1 UNION ALL SELECT 1 FROM regular_coach WHERE person_id = $1 LIMIT 1", [id])).rowCount) throw new HttpError(409, "person_in_use");
   const keep = (roles: string[]) => c.query("UPDATE person SET account_id = NULL, roles = $2 WHERE id = $1", [id, roles]);
   if (mode === "delete") await c.query("DELETE FROM person WHERE id = $1", [id]);

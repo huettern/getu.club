@@ -41,11 +41,15 @@ const EXEMPT: Record<string, string> = {
   "GET /me/tasks": "the caller's own club's open gaps; no id in the request",
   "GET /head-coaches": "the caller's own club's head coaches; no id in the request",
   "PUT /me/absences": "the caller's own answers",
+  ...Object.fromEntries(["GET /account/key", "PUT /account/key", "PUT /account/password", "PUT /account/unlocks", "DELETE /account/unlocks/{id}", "GET /me/privacy", "PUT /me/privacy"].map((k) => [k, "the caller's own account (global tables, no club rows); crypto.test.ts"])),
   "GET /me/preferences": "the caller's own settings",
   "PUT /me/preferences": "the caller's own settings",
   "POST /me/devices": "the caller's own push token",
   "DELETE /me/devices/{token}": "removes only the caller's own token",
 };
+
+/** Exemptions of routes that exist in v2 only. */
+const V2_ONLY = /^(GET \/platform\/users|\w+ \/(account|me\/privacy))/;
 
 /** First path segment -> id of B's row. `{id}` is B's row of that resource; routes below it use the same id. */
 const RESOURCE: Record<string, string> = {
@@ -175,6 +179,10 @@ beforeAll(async () => {
   await ins("packet_getu_element_list_assignee", { list_id: ids.list, person_id: ids.person }, "list_id");
   await ins("setting", { key: "inviteDays", value: "99" }, "key");
   await ins("audit_log", { actor: "x", area: "system", action: "only.b", text: `${MARK} audit` });
+  await ins("club_scope", { scope: 2, epoch: 1 }, "scope");
+  await ins("club_key_wrap", { scope: 2, epoch: 1, account_id: acc, wrapped: Buffer.from("01", "hex"), signer_account_id: acc, sig: Buffer.alloc(64) }, "scope");
+  await ins("club_roster", { seq: 1, account_id: acc, kind: "member_added", roles: ["club_admin"], x_pk: Buffer.alloc(32), entry: Buffer.from(MARK), sig: Buffer.alloc(64), signer_account_id: acc }, "seq");
+  await ins("club_escrow", { sealed_crk: Buffer.from("01", "hex"), signer_account_id: acc, sig: Buffer.alloc(64) }, "club_id");
   await ins("mail_outbox", { kind: "invite", to_addr: "b@b.test", subject: `${MARK} mail`, text_body: "x", html_body: "x" });
   ids.feedback = await ins("feedback", { person_id: ids.person, kind: "bug", text: `${MARK} feedback`, env: "test", screenshot: Buffer.from("shot"), screenshot_type: "image/png" });
   const one = async (sql: string) => (await s.db.query(sql)).rows[0].id;
@@ -214,7 +222,7 @@ describe.each(VERSIONS)("club isolation over every route of the %s contract", (v
     const before = await snapshot();
     const everyB = [...Object.values(ids).map(String).filter((v) => v.length > 10), MARK, B];
     expect(calls.length).toBeGreaterThan(80);
-    for (const k of Object.keys(EXEMPT).filter((k) => v === "v2" || k !== "GET /platform/users")) expect(calls.some((c) => `${c.method} ${c.path}` === k), `stale exemption ${k}`).toBe(true);
+    for (const k of Object.keys(EXEMPT).filter((k) => v === "v2" || !V2_ONLY.test(k))) expect(calls.some((c) => `${c.method} ${c.path}` === k), `stale exemption ${k}`).toBe(true);
     let aimed = 0;
 
     for (const { method, path } of calls) {

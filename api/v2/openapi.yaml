@@ -105,6 +105,10 @@ tags:
     x-displayName: js
   - name: platform
     x-displayName: platform
+  - name: keys
+    x-displayName: keys
+  - name: privacy
+    x-displayName: privacy
   - name: elements
     x-displayName: elements
   - name: groups
@@ -5536,6 +5540,547 @@ paths:
           $ref: '#/components/responses/ClientOutdated'
       security:
         - cookieAuth: []
+  /account/key:
+    get:
+      operationId: getAccountKey
+      tags:
+        - keys
+      summary: The caller's account key and unlock wraps
+      description: >-
+        Any logged-in account, no club needed. Public keys, self-signature,
+        `seal_amk` and every unlock row (crypto spec §4.1), so a new device can
+        unlock. 404 `key_missing` when the account has no key yet; a client sets
+        one up then.
+      responses:
+        '200':
+          description: The account key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountKey'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    put:
+      operationId: putAccountKey
+      tags:
+        - keys
+      summary: Set up, or after a reset replace, the account key
+      description: >
+        Any logged-in account. `currentAuthKey` is checked like a login (401
+        `invalid_credentials`, counted for lockout), so a session alone cannot
+        set or replace a key. An account that still has a legacy (scrypt)
+        password hash gets 409 `password_upgrade_required`; its client asks for
+        the `reset` mail (`requestPasswordReset`) and never sends the password
+        (ADR 0020 decision 2). One transaction:
+
+        - No key yet: stores the key and the unlock rows.
+
+        - A key and no `password` unlock row (after a reset by e-mail, crypto
+        spec §4.4): replaces the key pair, deletes the account's unlock rows and
+        every club key wrap to the old key; each club's roster then lists the
+        account with `key` until an admin signs a `key_changed` entry and
+        re-wraps.
+
+        - Otherwise 409 `key_exists`.
+
+        400 `validation`: `suite` other than 1, a key not 32 bytes, `sig` not a
+        valid Ed25519 signature by `sPk` over `"getu/v1/pk|" || account_id ||
+        xPk || sPk`, or no `password` or `recovery` row among `unlocks`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AccountKeyInput'
+      responses:
+        '200':
+          description: The stored key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountKey'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+        '429':
+          $ref: '#/components/responses/TooMany'
+      security:
+        - cookieAuth: []
+  /account/password:
+    put:
+      operationId: changePassword
+      tags:
+        - keys
+      summary: Change the password and keep data readable
+      description: >
+        Any logged-in account with a key and an Argon2id verifier.
+        `currentAuthKey` is checked like a login (401 `invalid_credentials`,
+        counted for lockout). In one transaction the verifier, `pw_salt` and
+        parameters are replaced and the `password` unlock row is replaced by
+        `wrapped` (amk under the new `unlock_key`, crypto spec §4.4); the
+        account's other sessions are deleted. The password rule (ADR 0016
+        decision 2) runs in the client before it derives the keys. 409
+        `key_missing` without a key.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - currentAuthKey
+                - password
+                - wrapped
+              properties:
+                currentAuthKey:
+                  $ref: '#/components/schemas/Bytes'
+                  x-data-class: meta
+                password:
+                  $ref: '#/components/schemas/PasswordVerifier'
+                wrapped:
+                  $ref: '#/components/schemas/Bytes'
+                  x-data-class: meta
+      responses:
+        '204':
+          description: Changed.
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+        '429':
+          $ref: '#/components/responses/TooMany'
+      security:
+        - cookieAuth: []
+  /account/unlocks:
+    put:
+      operationId: putUnlock
+      tags:
+        - keys
+      summary: Add or replace an unlock row
+      description: >
+        Any logged-in account with a key. Stores `wrapped` (amk under the
+        method's wrap key, crypto spec §4.1) for (`method`, `methodId`),
+        replacing a row with the same pair. `passkey`: `methodId` is the
+        credential id (base64url), only for a passkey with PRF. `recovery`:
+        `methodId` empty; a new recovery sheet replaces the old one, so the old
+        sheet stops working. `password`: only when the account has no `password`
+        row (after a reset, once the client has unwrapped amk with another
+        method); a password change uses `PUT /account/password` (409
+        `unlock_exists` otherwise). The `device` method never reaches the
+        server.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UnlockInput'
+      responses:
+        '200':
+          description: The stored row.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Unlock'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+  /account/unlocks/{id}:
+    delete:
+      operationId: deleteUnlock
+      tags:
+        - keys
+      summary: Remove an unlock row
+      description: >-
+        Any logged-in account, its own rows only (404 otherwise). 409
+        `last_fallback` for the `password` row, which only a reset by e-mail
+        deletes (crypto spec §4.4), and for the last `recovery` row (ADR 0008
+        B).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '204':
+          description: Removed.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+  /club/keys:
+    get:
+      operationId: getClubKeys
+      tags:
+        - keys
+      summary: Scope epochs and the caller's wrapped club keys
+      description: >
+        Role coach. The current epoch of each scope the club has, whether a
+        rotation is pending (crypto spec §6.4), and the caller's wraps of every
+        epoch still stored, for the scopes the caller is entitled to (coach and
+        head_coach: `club`, `people`; club_admin: all; js_coach: `js` and 131).
+        A club_admin also gets the wraps to the club recovery key (`accountId`
+        null). `keyedAdmins` counts the club_admins whose account has a key and
+        a wrap of the current `people` epoch; `people` and `js` ciphertexts are
+        refused below 2 (crypto spec §7). An empty `scopes` means the club has
+        no keys yet; the first club_admin's client creates them.
+      responses:
+        '200':
+          description: Epochs and wraps.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ClubKeys'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    put:
+      operationId: putClubKeys
+      tags:
+        - keys
+      summary: Store wraps of a scope key
+      description: >
+        Role club_admin with an account key. Each wrap is `crypto_box_seal(ck,
+        recipient xPk)` with the signature of crypto spec §6.2, made by the
+        caller (the server checks it against the caller's `sPk`; 400
+        `validation`). A recipient is an account with a person in this club
+        entitled to the scope, or the club recovery key (`accountId` null).
+
+        - Epoch equal to the current one: adds wraps for members that lack one
+        (a new member, a changed key).
+
+        - Epoch one above the current one, or 1 for a scope the club does not
+        have yet: a new epoch. The request must carry a wrap for every entitled
+        account whose current key is the one in the roster, and for the club
+        recovery key (409 `wraps_incomplete` otherwise; a key still in `todo`
+        does not block); it becomes current and clears the pending rotation.
+
+        - Any other epoch: 409 `key_epoch_stale`.
+
+        Scope 131 has only epoch 1.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - wraps
+              properties:
+                wraps:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    $ref: '#/components/schemas/ClubKeyWrapInput'
+      responses:
+        '204':
+          description: Stored.
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+  /club/roster:
+    get:
+      operationId: getRoster
+      tags:
+        - keys
+      summary: The roster log and what it is missing
+      description: >
+        Role coach. Entries with `seq` above `after` (default 0), oldest first;
+        every client verifies the chain from the last head it stored (crypto
+        spec §6.3). `todo` is empty except for a club_admin: the members whose
+        state differs from the roster, which the admin's client turns into
+        signed entries after verifying each account key's self-signature (`add`:
+        a coach, head_coach, club_admin or js_coach with a key not in the
+        roster; `key`: in the roster with another key; `role`: roles differ;
+        `remove`: in the roster, no longer such a member).
+      parameters:
+        - name: after
+          in: query
+          required: false
+          schema:
+            type: integer
+            minimum: 0
+            default: 0
+      responses:
+        '200':
+          description: Entries and todo.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - entries
+                  - todo
+                properties:
+                  entries:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RosterEntry'
+                  todo:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/RosterTodo'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    post:
+      operationId: appendRoster
+      tags:
+        - keys
+      summary: Append one signed roster entry
+      description: >
+        Role club_admin with an account key. `entry` is the canonical JSON
+        (sorted keys, no spaces, UTF-8) of crypto spec §6.3 plus kind
+        `recovery_key` (ADR 0020); the server checks that it is canonical, that
+        its `seq` is the head plus one and its `prev_hash` the head's hash (409
+        `roster_stale` otherwise; the client re-reads and retries), that `sig`
+        verifies with the caller's `sPk` over `"getu/v1/roster|" || club_id ||
+        entry`, and that the caller's latest roster entry lists `club_admin` and
+        the caller's `sPk` (not `member_removed`; 403 `forbidden` otherwise).
+        The first entry (`seq` 1) must be the caller's own `member_added` with
+        `club_admin` and the caller's `xPk` and `sPk` (400). Wraps and the
+        escrow box follow the same signer rule. Clients verify the whole chain;
+        the server check only keeps a buggy client from forking it for everyone.
+        Append-only: no update or delete exists.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - entry
+                - sig
+              properties:
+                entry:
+                  $ref: '#/components/schemas/Bytes'
+                  x-data-class: meta
+                sig:
+                  $ref: '#/components/schemas/Bytes'
+                  x-data-class: meta
+      responses:
+        '201':
+          description: The stored entry.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RosterEntry'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+  /club/escrow:
+    put:
+      operationId: putEscrow
+      tags:
+        - keys
+      summary: Switch on platform escrow of the club recovery key
+      description: >
+        Role club_admin with an account key; opt-in, off by default (crypto spec
+        §7). `sealedCrk` is `crypto_box_seal(crk.sk, escrow public key)`; the
+        escrow public key is built into the web client, never fetched from the
+        server. `sig` is the caller's Ed25519 signature over `"getu/v1/escrow|"
+        || club_id || BLAKE2b-256(sealedCrk)`. Replaces an existing escrow.
+        Writes an audit entry; `GET /club/keys` shows who switched it on and
+        when.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - sealedCrk
+                - sig
+              properties:
+                sealedCrk:
+                  $ref: '#/components/schemas/Bytes'
+                  x-data-class: meta
+                sig:
+                  $ref: '#/components/schemas/Bytes'
+                  x-data-class: meta
+      responses:
+        '204':
+          description: Stored.
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    delete:
+      operationId: deleteEscrow
+      tags:
+        - keys
+      summary: Switch platform escrow off
+      description: >-
+        Role club_admin. Deletes the escrowed key (copies in platform backups
+        age out with them) and writes an audit entry.
+      responses:
+        '204':
+          description: Escrow off.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+  /me/privacy:
+    get:
+      operationId: getPrivacyAcceptance
+      tags:
+        - privacy
+      summary: Current privacy agreement version and the caller's acceptance
+      description: >-
+        Any logged-in account, no club needed. `current` is the platform setting
+        `privacyVersion` (null while none is set, then nothing is enforced);
+        `accepted` is the newest version this account accepted.
+      responses:
+        '200':
+          description: Versions.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  current:
+                    type:
+                      - string
+                      - 'null'
+                    x-data-class: meta
+                  accepted:
+                    type:
+                      - string
+                      - 'null'
+                    x-data-class: meta
+                  acceptedAt:
+                    type:
+                      - string
+                      - 'null'
+                    format: date-time
+                    x-data-class: meta
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    put:
+      operationId: acceptPrivacy
+      tags:
+        - privacy
+      summary: Accept the current privacy agreement
+      description: >
+        Any logged-in account. Stores version, time and channel (the platform of
+        `X-Client`: `web`, `android`, `ios` or `unknown`; ADR 0008 decision 4).
+        409 `privacy_version_stale` when `version` is not the current one. From
+        pull request 2b (login with keys): while `privacyVersion` is set and not
+        accepted, every other operation except `/auth/*`, `/me`, `/me/privacy`
+        and `/healthz` answers 403 `privacy_acceptance_required`. Until then
+        nothing is enforced.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - version
+              properties:
+                version:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                  x-data-class: meta
+      responses:
+        '204':
+          description: Accepted.
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
   /packets/getu/elements:
     get:
       operationId: listElements
@@ -8335,6 +8880,15 @@ components:
             - client_outdated
             - password_weak
             - js_place_missing
+            - key_missing
+            - key_exists
+            - unlock_exists
+            - last_fallback
+            - roster_stale
+            - wraps_incomplete
+            - key_epoch_stale
+            - password_upgrade_required
+            - privacy_version_stale
     FacilityResources:
       type: object
       description: >-
@@ -9243,6 +9797,375 @@ components:
         size:
           type: integer
           description: Bytes.
+    Bytes:
+      type: string
+      pattern: ^[A-Za-z0-9_-]*$
+      description: Bytes, base64url without padding.
+    Sealed:
+      type: string
+      pattern: ^[A-Za-z0-9_-]+$
+      description: >-
+        A field envelope of crypto spec §5 (suite, scope, epoch, nonce,
+        ciphertext with tag), base64url without padding. Every module refers to
+        this schema for a sealed property (ADR 0002 decision 4).
+    PasswordVerifier:
+      type: object
+      additionalProperties: false
+      required:
+        - salt
+        - opsLimit
+        - memLimit
+        - authKey
+      description: >-
+        A new `pw_salt`, the parameters and the `auth_key` derived with them;
+        the server stores `crypto_pwhash_str(authKey)`. The parameters are fixed
+        (3 passes, 64 MiB): no route raises them yet.
+      properties:
+        salt:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+        opsLimit:
+          type: integer
+          minimum: 3
+          maximum: 3
+          x-data-class: meta
+        memLimit:
+          type: integer
+          minimum: 67108864
+          maximum: 67108864
+          x-data-class: meta
+        authKey:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+    UnlockInput:
+      type: object
+      additionalProperties: false
+      required:
+        - method
+        - methodId
+        - wrapped
+      properties:
+        method:
+          type: string
+          x-extensible-enum:
+            - password
+            - passkey
+            - recovery
+          x-data-class: meta
+        methodId:
+          type: string
+          maxLength: 1400
+          description: >-
+            Passkey credential id (base64url); empty for `password` and
+            `recovery`.
+          x-data-class: meta
+        wrapped:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+    Unlock:
+      type: object
+      required:
+        - id
+        - method
+        - methodId
+        - wrapped
+        - createdAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          x-data-class: meta
+        method:
+          type: string
+          x-extensible-enum:
+            - password
+            - passkey
+            - recovery
+          x-data-class: meta
+        methodId:
+          type: string
+          x-data-class: meta
+        wrapped:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+        createdAt:
+          type: string
+          format: date-time
+          description: >-
+            For `recovery`: when the current recovery sheet was made (the
+            recovery sheet state).
+          x-data-class: meta
+    AccountKeyInput:
+      type: object
+      additionalProperties: false
+      required:
+        - suite
+        - xPk
+        - sPk
+        - sig
+        - sealAmk
+        - unlocks
+        - currentAuthKey
+      properties:
+        suite:
+          type: integer
+          minimum: 1
+          maximum: 255
+          x-data-class: meta
+        xPk:
+          $ref: '#/components/schemas/Bytes'
+          description: X25519 public key `ik_x.pk`.
+          x-data-class: meta
+        sPk:
+          $ref: '#/components/schemas/Bytes'
+          description: Ed25519 public key `ik_s.pk`.
+          x-data-class: meta
+        sig:
+          $ref: '#/components/schemas/Bytes'
+          description: Self-signature (crypto spec §4.1).
+          x-data-class: meta
+        sealAmk:
+          $ref: '#/components/schemas/Bytes'
+          description: '`account_secrets` sealed under amk (crypto spec §4.1).'
+          x-data-class: meta
+        unlocks:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items:
+            $ref: '#/components/schemas/UnlockInput'
+        currentAuthKey:
+          $ref: '#/components/schemas/Bytes'
+          description: '`auth_key` of the current password, re-checked.'
+          x-data-class: meta
+    AccountKey:
+      type: object
+      required:
+        - suite
+        - xPk
+        - sPk
+        - sig
+        - sealAmk
+        - unlocks
+        - createdAt
+      properties:
+        suite:
+          type: integer
+          x-data-class: meta
+        xPk:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+        sPk:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+        sig:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+        sealAmk:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+        unlocks:
+          type: array
+          items:
+            $ref: '#/components/schemas/Unlock'
+        createdAt:
+          type: string
+          format: date-time
+          x-data-class: meta
+    ClubScope:
+      type: object
+      required:
+        - scope
+        - epoch
+        - rotate
+      properties:
+        scope:
+          type: integer
+          x-data-class: meta
+        epoch:
+          type: integer
+          minimum: 1
+          x-data-class: meta
+        rotate:
+          type: boolean
+          description: >-
+            A rotation is pending (a member lost the scope, or an admin asked);
+            the next club_admin client creates the next epoch.
+          x-data-class: meta
+    ClubKeyWrap:
+      type: object
+      required:
+        - scope
+        - epoch
+        - wrapped
+        - signerAccountId
+        - sig
+      properties:
+        scope:
+          type: integer
+          x-data-class: meta
+        epoch:
+          type: integer
+          minimum: 1
+          x-data-class: meta
+        accountId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Recipient; null for the club recovery key.
+          x-data-class: meta
+        wrapped:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+        signerAccountId:
+          type: string
+          format: uuid
+          x-data-class: meta
+        sig:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+    ClubKeyWrapInput:
+      type: object
+      additionalProperties: false
+      required:
+        - scope
+        - epoch
+        - wrapped
+        - sig
+      properties:
+        scope:
+          type: integer
+          x-data-class: meta
+        epoch:
+          type: integer
+          minimum: 1
+          x-data-class: meta
+        accountId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Recipient; absent or null for the club recovery key.
+          x-data-class: meta
+        wrapped:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+        sig:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+    ClubKeys:
+      type: object
+      required:
+        - scopes
+        - wraps
+        - keyedAdmins
+      properties:
+        scopes:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClubScope'
+        wraps:
+          type: array
+          items:
+            $ref: '#/components/schemas/ClubKeyWrap'
+        keyedAdmins:
+          type: integer
+          minimum: 0
+          x-data-class: meta
+        escrowAt:
+          type:
+            - string
+            - 'null'
+          format: date-time
+          description: When platform escrow was switched on; null when off.
+          x-data-class: meta
+        escrowBy:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: Account that switched escrow on.
+          x-data-class: meta
+    RosterEntry:
+      type: object
+      required:
+        - seq
+        - entry
+        - sig
+        - signerAccountId
+        - createdAt
+      properties:
+        seq:
+          type: integer
+          minimum: 1
+          x-data-class: meta
+        entry:
+          $ref: '#/components/schemas/Bytes'
+          description: Canonical JSON as signed.
+          x-data-class: meta
+        sig:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+        signerAccountId:
+          type: string
+          format: uuid
+          x-data-class: meta
+        createdAt:
+          type: string
+          format: date-time
+          x-data-class: meta
+    RosterTodo:
+      type: object
+      required:
+        - accountId
+        - action
+        - roles
+      properties:
+        personId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: >-
+            The person in this club; null for `remove` when the club has no
+            person for that account any more.
+          x-data-class: structure
+        accountId:
+          type: string
+          format: uuid
+          x-data-class: meta
+        action:
+          type: string
+          x-extensible-enum:
+            - add
+            - key
+            - role
+            - remove
+          x-data-class: meta
+        roles:
+          type: array
+          items:
+            type: string
+          description: Current roles (empty for `remove`).
+          x-data-class: meta
+        xPk:
+          type:
+            - string
+            - 'null'
+          description: The account key to verify and add; null for `role` and `remove`.
+          x-data-class: meta
+        sPk:
+          type:
+            - string
+            - 'null'
+          x-data-class: meta
+        sig:
+          type:
+            - string
+            - 'null'
+          description: The account key self-signature.
+          x-data-class: meta
     NullableDifficulty:
       type:
         - string
