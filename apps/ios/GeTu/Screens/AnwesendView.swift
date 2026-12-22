@@ -73,7 +73,7 @@ final class AnwesendModel {
     var driversChanged: Bool { loaded.map { Set(driving) != Set($0.drivers.map(\.id)) } ?? false }
     /// Something unsaved: worth a warning when leaving the day.
     var edits: Bool { loaded != nil && hasEdits(diff, dayChanged, driversChanged) }
-    func leadersOf(_ g: AttGroup) -> [String] { leaders[g.group.id] ?? g.leaders.map(\.id) }
+    func leadersOf(_ g: AttGroup) -> [String] { leaders[entryKey(g)] ?? g.leaders.map(\.id) }
 
     private func fresh(_ a: AttendanceDay) {
         loaded = a; present = presentIds(a.groups); kind = a.kind; duration = a.durationMin; leaders = [:]; drivers = Set(a.drivers.map(\.id))
@@ -87,7 +87,7 @@ final class AnwesendModel {
         Task {
             defer { starting = false }
             let max = today()
-            recent = (try? await Api.call { try await Api.client.getAttendanceCalendar(query: .init(from: addDays(max, -61), to: max)).ok.body.json })?.days ?? []
+            recent = (try? await Api.call { try await Api.client.getAttendanceCalendar(query: .init(from: addDays(max, -61), to: max, perSession: true)).ok.body.json })?.days ?? []
             if date.isEmpty { date = defaultDate(recent, max) }
             if loaded == nil && !loading && !loadError { load(date) }
         }
@@ -106,7 +106,7 @@ final class AnwesendModel {
 
     private func fetch(_ d: String, keep: Bool = false) async {
         do {
-            let a = try await Api.call { try await Api.client.getAttendance(query: .init(date: d)).ok.body.json }
+            let a = try await Api.call { try await Api.client.getAttendance(query: .init(date: d, perSession: true)).ok.body.json }
             // The leaders list only decorates; a failure must not hide the day.
             let people = try? await Api.call { try await Api.client.listPeople().ok.body.json }
             guard d == date else { return } // another day was picked meanwhile
@@ -135,14 +135,14 @@ final class AnwesendModel {
         guard fetchCalendar, !month.isEmpty else { return }
         let from = month + "-01", to = monthGrid(month).last! ?? from
         // decorative: a failed load leaves the month without marks
-        let r = try? await Api.call { try await Api.client.getAttendanceCalendar(query: .init(from: from, to: to)).ok.body.json }
+        let r = try? await Api.call { try await Api.client.getAttendanceCalendar(query: .init(from: from, to: to, perSession: true)).ok.body.json }
         cal = Dictionary((r?.days ?? []).map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
     private func edit(_ f: () -> Void) { f(); error = "" }
-    func toggle(_ id: String) { edit { if present.contains(id) { present.remove(id) } else { present.insert(id) } } }
+    func toggle(_ g: AttGroup, _ id: String) { let k = presentKey(g, id); edit { if present.contains(k) { present.remove(k) } else { present.insert(k) } } }
     func setAll(_ g: AttGroup, _ on: Bool) {
-        let ids = g.members.filter { $0.moved != true }.map(\.id)
+        let ids = g.members.filter { $0.moved != true }.map { presentKey(g, $0.id) }
         edit { if on { present.formUnion(ids) } else { present.subtract(ids) } }
     }
     func markEmpty(_ id: String) { edit { if empties.contains(id) { empties.remove(id) } else { empties.insert(id); skips.remove(id) } } }
@@ -151,16 +151,16 @@ final class AnwesendModel {
     /// The open list; a failure keeps an older list and otherwise shows the error box with retry.
     func loadTasks() async {
         tasksError = false
-        if let r = try? await Api.call({ try await Api.client.getMyTasks(query: .init(catchUp: true)).ok.body.json }) { tasks = r.attendance } else { tasksError = tasks == nil }
+        if let r = try? await Api.call({ try await Api.client.getMyTasks(query: .init(perSession: true, catchUp: true)).ok.body.json }) { tasks = r.attendance } else { tasksError = tasks == nil }
     }
-    func setLeaders(_ g: AttGroup, _ ids: [String]) { edit { leaders[g.group.id] = ids } }
+    func setLeaders(_ g: AttGroup, _ ids: [String]) { edit { leaders[entryKey(g)] = ids } }
     func flipDriver(_ id: String) { edit { if drivers.contains(id) { drivers.remove(id) } else { drivers.insert(id) } } }
     func setDuration(_ m: Int?) { edit { duration = m } }
     /// A Fahrt (trip) belongs to a Wettkampf: another Tätigkeit (kind of day, such as Training) clears it.
     func setKind(_ k: AttendanceKind) { edit { kind = k; duration = durationFor(k, duration); if k != V.Wettkampf { drivers = [] } } }
 
     func body(_ diff: [GroupDiff], _ sent: [String]) -> Operations.saveAttendance.Input.Body.jsonPayload {
-        .init(kind: kind, durationMin: duration, drivers: sent, groups: diff.map { .init(groupId: $0.groupId, added: $0.added, removed: $0.removed, leaders: $0.leaders, empty: $0.empty ? true : nil, skipped: $0.skipped ? true : nil) })
+        .init(kind: kind, durationMin: duration, drivers: sent, groups: diff.map { .init(groupId: $0.groupId, sessionId: $0.sessionId, added: $0.added, removed: $0.removed, leaders: $0.leaders, empty: $0.empty ? true : nil, skipped: $0.skipped ? true : nil) })
     }
 
     /// Saves everything in one request: the toast text, or nil when the save failed (the reason is in `error`, the edits stay).
@@ -170,12 +170,12 @@ final class AnwesendModel {
         do {
             let diff = self.diff
             let b = body(diff, kind == V.Wettkampf ? driving : [])
-            let a = try await Api.call { try await Api.client.saveAttendance(path: .init(date: l.date), body: .json(b)).ok.body.json }
+            let a = try await Api.call { try await Api.client.saveAttendance(path: .init(date: l.date), query: .init(perSession: true), body: .json(b)).ok.body.json }
             let seen = Set(l.log.map(logKey))
             let others = a.log.filter { !seen.contains(logKey($0)) && $0.by.id != meId }
             fresh(a)
             notice = others.isEmpty ? "" : "Seit dem Laden geändert: " + others.map { "\(logSentence($0)) (\(nowTime($0.at)))" }.joined(separator: "; ")
-            let names = diff.compactMap { d in l.groups.first { $0.group.id == d.groupId }?.group.name }
+            let names = diff.compactMap { d in l.groups.first { entryKey($0) == d.key }?.group.name }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
             return "Gespeichert · " + (names.isEmpty ? [a.kind] : names).joined(separator: ", ")
         } catch {
             busy = false; self.error = errText(error)
@@ -234,7 +234,7 @@ struct AnwesendView: View {
             PickerSheet(title: "Zeige Gruppen", options: ([""] + slots).map { Opt(id: $0, label: $0.isEmpty ? "Alle" : $0) }, selected: m.slotFilter, onPick: { m.slotFilter = $0; m.pickSlot = false }, onClose: { m.pickSlot = false })
         }
         .sheet(isPresented: Binding(get: { m.adding != nil }, set: { if !$0 { m.adding = nil } })) {
-            if let gid = m.adding, let g = m.loaded?.groups.first(where: { $0.group.id == gid }) {
+            if let gid = m.adding, let g = m.loaded?.groups.first(where: { entryKey($0) == gid }) {
                 let ids = m.leadersOf(g)
                 PickerSheet(title: "Leitung hinzufügen", options: m.coaches.filter { !ids.contains($0.id) }.map { Opt(id: $0.id, label: $0.name) }, selected: "", search: true,
                             onPick: { m.setLeaders(g, ids + [$0]); m.adding = nil }, onClose: { m.adding = nil })
@@ -243,9 +243,9 @@ struct AnwesendView: View {
     }
 
     private func scroll(_ proxy: ScrollViewProxy) {
-        guard let g = model.scrollTarget, model.loaded?.groups.contains(where: { $0.group.id == g }) == true else { return }
+        guard let g = model.scrollTarget, let card = model.loaded?.groups.first(where: { $0.group.id == g }) else { return }
         model.scrollTarget = nil
-        Task { proxy.scrollTo(g, anchor: .top) }
+        Task { proxy.scrollTo(entryKey(card), anchor: .top) }
     }
 
     /// A task or notification opens its day (never a later one than today) with the group in view; without a date the day stays.
@@ -327,12 +327,12 @@ struct AnwesendView: View {
         }
 
         let mine = shown.filter(\.mine), others = shown.filter { !$0.mine }
-        ForEach(mine, id: \.group.id) { groupCard($0, model, overline: "Deine Gruppe", names: names) }
+        ForEach(mine, id: \.entryKey) { groupCard($0, model, overline: "Deine Gruppe", names: names) }
         if !others.isEmpty {
             Divider().overlay(Tok.line).frame(height: 2)
             Text("Weitere Gruppen").tok("heading").foregroundStyle(Tok.inkMuted).accessibilityAddTraits(.isHeader)
         }
-        ForEach(others, id: \.group.id) { groupCard($0, model, overline: nil, names: names) }
+        ForEach(others, id: \.entryKey) { groupCard($0, model, overline: nil, names: names) }
 
         PickerField(label: "Tätigkeit", value: m.kind) { m.pickKind = true }
         Muted(ATTENDANCE_KINDS.first { $0.0 == m.kind }!.1 + ". Die Tätigkeit gilt für den ganzen Tag und alle Gruppen.")
@@ -407,11 +407,11 @@ struct AnwesendView: View {
                                     Text(t.group.name).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
                                     if t.mine == true { Text("Deine").tok("caption").foregroundStyle(Tok.inkMuted) }
                                 }
-                                Text("\(t.training.name) · nicht erfasst").tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber)
+                                Text(gapLine(t)).tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber)
                             }
                             .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).padding(.horizontal, Tok.space4).padding(.vertical, Tok.space2).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).accessibilityLabel("Anwesenheit \(formatDay(d)) · \(t.group.name)")
+                        .buttonStyle(.plain).accessibilityLabel("Anwesenheit \(formatDay(d)) · \(t.group.name)\(t.startTime.map { " · " + $0 } ?? "")")
                     }
                 }
             }
@@ -422,7 +422,7 @@ struct AnwesendView: View {
     }
 
     private func groupCard(_ g: AttGroup, _ model: AnwesendModel, overline: String?, names: [String: String]) -> some View {
-        GroupCard(model: model, g: g, overline: overline, names: names).id(g.group.id)
+        GroupCard(model: model, g: g, overline: overline, names: names).id(entryKey(g))
     }
 }
 

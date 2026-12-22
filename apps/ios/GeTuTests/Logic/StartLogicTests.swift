@@ -35,6 +35,11 @@ final class StartLogicTests: XCTestCase {
         XCTAssertEqual(["2026-11-17"], groupGaps(gaps, true).map(\.0))
     }
 
+    func testGapLineShowsTheStartTime() {
+        let t = Gap(mine: nil, date: "2026-11-17", sessionId: u(9), startTime: "18:30", group: mkPerson(u(1), "G"), training: mkPerson(u(7), "Do"))
+        XCTAssertEqual("Do · 18:30 · nicht erfasst", gapLine(t))
+    }
+
     func testCoachPartsDuNamesOpenCountNone() {
         XCTAssertEqual(CoachParts(names: ["Du", "Marco"], open: 1), coachParts(g(1, slot(me), slot(u(5)), slot()), me))
         XCTAssertEqual(CoachParts(names: [], open: 0), coachParts(g(1), me))

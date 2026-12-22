@@ -20,6 +20,9 @@ func nextLabel(_ phase: Phase, _ isToday: Bool, _ attendance: Bool) -> String {
 
 typealias Gap = Components.Schemas.Tasks.attendancePayloadPayload
 
+/// «Training · 18:00 · nicht erfasst»: the line of a gap; the time tells apart two sessions of one group.
+func gapLine(_ t: Gap) -> String { [t.training.name, t.startTime, "nicht erfasst"].compactMap { $0 }.joined(separator: " · ") }
+
 /// Open attendances by date (API order), your groups (`mine`) first within a day; `onlyMine` keeps only your groups.
 func groupGaps(_ gaps: [Gap], _ onlyMine: Bool) -> [(String, [Gap])] {
     groupByDate(onlyMine ? gaps.filter { $0.mine == true } : gaps) { $0.date }

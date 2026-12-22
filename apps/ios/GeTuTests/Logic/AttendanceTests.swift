@@ -5,12 +5,13 @@ import XCTest
 final class AttendanceTests: XCTestCase {
     typealias Member = AttGroup.membersPayloadPayload
 
-    private func grp(_ id: String, _ ms: [Member] = [], empty: Bool = false, skipped: Bool = false, leaders: [String] = [], prefilled: Bool = false, openSlots: Int = 0, startTime: String? = "18:00") -> AttGroup {
+    private func grp(_ id: String, _ ms: [Member] = [], empty: Bool = false, skipped: Bool = false, leaders: [String] = [], prefilled: Bool = false, openSlots: Int = 0, startTime: String? = "18:00", sessionId: String? = nil, readOnly: Bool = false) -> AttGroup {
         AttGroup(
             leaders: leaders.map { .init(id: $0, name: $0, function: "leiter") }, leadersPrefilled: prefilled, openSlots: openSlots,
-            group: .init(id: id, name: id, level: "", training: .init(id: "t", name: "T")), startTime: startTime, endTime: nil, mine: false, recordedBy: nil, recordedAt: nil, empty: empty, skipped: skipped, members: ms
+            group: .init(id: id, name: id, level: "", training: .init(id: "t", name: "T")), sessionId: sessionId, readOnly: readOnly, startTime: startTime, endTime: nil, mine: false, recordedBy: nil, recordedAt: nil, empty: empty, skipped: skipped, members: ms
         )
     }
+    private func pk(_ g: String, _ id: String) -> String { "\(g)|\(id)" }
     private func m(_ id: String, _ present: Bool, _ moved: Bool = false) -> Member { .init(id: id, name: id, present: present, moved: moved) }
 
     private lazy var loaded = [grp("g1", [m("a", true), m("b", false), m("c", false)]), grp("g2", [m("d", true), m("e", false), m("m", true, true)])]
@@ -18,14 +19,14 @@ final class AttendanceTests: XCTestCase {
     func testDiffPerGroupUnchangedGroupsOmitted() {
         var p = presentIds(loaded)
         XCTAssertEqual([], attendanceDiff(loaded, p))
-        p.insert("b"); p.remove("a")
+        p.insert(pk("g1", "b")); p.remove(pk("g1", "a"))
         XCTAssertEqual([GroupDiff(groupId: "g1", added: ["b"], removed: ["a"])], attendanceDiff(loaded, p))
         XCTAssertEqual(2, changeCount(attendanceDiff(loaded, p)))
     }
 
     func testMovedMembersAreIgnored() {
         var p = presentIds(loaded)
-        p.remove("m")
+        p.remove(pk("g2", "m"))
         XCTAssertEqual([], attendanceDiff(loaded, p))
     }
 
@@ -35,10 +36,10 @@ final class AttendanceTests: XCTestCase {
         let empties: Set = ["g1", "g2", "g3"]
         XCTAssertEqual([GroupDiff(groupId: "g1", added: [], removed: [], empty: true)], attendanceDiff(l, p, empties)) // g2 already saved empty, g3 has someone present
         XCTAssertEqual(1, changeCount(attendanceDiff(l, p, empties)))
-        p.insert("a")
+        p.insert(pk("g1", "a"))
         XCTAssertEqual([GroupDiff(groupId: "g1", added: ["a"], removed: [])], attendanceDiff(l, p, empties)) // names win over the mark
         var q = presentIds(l)
-        q.remove("e")
+        q.remove(pk("g3", "e"))
         XCTAssertEqual([GroupDiff(groupId: "g1", added: [], removed: [], empty: true), GroupDiff(groupId: "g3", added: [], removed: ["e"], empty: true)], attendanceDiff(l, q, empties))
     }
 
@@ -48,12 +49,27 @@ final class AttendanceTests: XCTestCase {
         XCTAssertEqual([], attendanceDiff(Array(l.prefix(1)), p, [], ["g1": ["y", "x"]])) // same people, other order: no change
         XCTAssertEqual([GroupDiff(groupId: "g1", added: [], removed: [], leaders: ["x"])], attendanceDiff(Array(l.prefix(1)), p, [], ["g1": ["x"]]))
         XCTAssertEqual([GroupDiff(groupId: "g1", added: [], removed: [], leaders: [])], attendanceDiff(Array(l.prefix(1)), p, [], ["g1": []])) // clearing a saved list
-        p.insert("d")
+        p.insert(pk("g2", "d"))
         XCTAssertEqual([GroupDiff(groupId: "g2", added: ["d"], removed: [])], attendanceDiff(l, p)) // g2 prefilled: names only, no Leitung; g3 nothing
         XCTAssertEqual([], attendanceDiff(Array(l.suffix(1)), []))
         XCTAssertEqual([GroupDiff(groupId: "g3", added: [], removed: [], leaders: ["q"])], attendanceDiff(Array(l.suffix(1)), [], [], ["g3": ["q"]])) // «Leitung bestätigen»
         XCTAssertEqual(2, changeCount(attendanceDiff(l, p, [], ["g3": ["q"]])))
-        XCTAssertEqual([GroupDiff(groupId: "g4", added: ["f"], removed: [])], attendanceDiff([grp("g4", [m("f", false)], prefilled: true, openSlots: 1)], ["f"])) // only open slots: nothing to confirm
+        XCTAssertEqual([GroupDiff(groupId: "g4", added: ["f"], removed: [])], attendanceDiff([grp("g4", [m("f", false)], prefilled: true, openSlots: 1)], [pk("g4", "f")])) // only open slots: nothing to confirm
+    }
+
+    func testTwoSessionsOfOneGroupToggleIndependentlyAndTheSaveNamesTheSession() {
+        let l = [grp("g1", [m("a", false)], startTime: "17:00", sessionId: "s1"), grp("g1", [m("a", false)], startTime: "19:00", sessionId: "s2")]
+        var p = presentIds(l)
+        p.insert(presentKey(l[1], "a"))
+        XCTAssertEqual([GroupDiff(groupId: "g1", sessionId: "s2", added: ["a"], removed: [])], attendanceDiff(l, p))
+        XCTAssertEqual(["g1:s1", "g1:s2"], l.map(\.entryKey))
+        // «Kein Training» is per card, too
+        XCTAssertEqual([GroupDiff(groupId: "g1", sessionId: "s1", added: [], removed: [], empty: true)], attendanceDiff(l, presentIds(l), ["g1:s1"]))
+    }
+
+    func testReadOnlyCardsAreNeverInTheDiff() {
+        let l = [grp("g1", [m("a", false)], startTime: nil, readOnly: true)]
+        XCTAssertEqual([], attendanceDiff(l, [pk("g1", "a")], ["g1"], ["g1": ["x"]], ["g1"]))
     }
 
     func testDauerFollowsTheTaetigkeit() {
@@ -107,14 +123,14 @@ final class AttendanceTests: XCTestCase {
         var p = presentIds(l)
         XCTAssertEqual("Keine Änderungen", saveSummary(l, attendanceDiff(l, p), false, false)) // the plan alone is nothing to save
         XCTAssertEqual("Ti 4: Leitung bei 1 Gruppe", saveSummary(l, attendanceDiff(l, p, [], ["Ti 4": ["x", "y"]]), false, false))
-        p.insert("a"); p.insert("c")
+        p.insert(pk("Ti 4", "a")); p.insert(pk("Tu 1", "c"))
         XCTAssertEqual("2 anwesend", saveSummary(l, attendanceDiff(l, p), false, false))
         XCTAssertEqual("Tu 1: 1 anwesend · Leitung bei 1 Gruppe · Tätigkeit · Fahrten", saveSummary(Array(l.dropFirst()), attendanceDiff(Array(l.dropFirst()), p, [], ["Tu 1": []]), true, true))
         XCTAssertEqual("Keine Änderungen", saveSummary(l, [], false, false))
         var q = presentIds(l)
         XCTAssertFalse(hasEdits(attendanceDiff(l, q), false, false)) // the plan alone is no edit
         XCTAssertEqual([true, true], [hasEdits(attendanceDiff(l, q), true, false), hasEdits(attendanceDiff(l, q), false, true)])
-        q.insert("a")
+        q.insert(pk("Ti 4", "a"))
         XCTAssertTrue(hasEdits(attendanceDiff(l, q), false, false))
         XCTAssertTrue(hasEdits(attendanceDiff(Array(l.dropFirst()), presentIds(l), [], ["Tu 1": []]), false, false)) // an edited Leitung
         XCTAssertTrue(hasEdits(attendanceDiff(l, q, [], ["Ti 4": ["x", "y"]]), false, false)) // a confirmed plan Leitung is the user's action
@@ -190,10 +206,10 @@ final class AttendanceTests: XCTestCase {
 
     @MainActor func testRefreshKeepsPendingEdits() async {
         let model = AnwesendModel(loaded: AttendanceDay(date: "2026-11-25", kind: V.Training, recorded: false, drivers: [], groups: [grp("g1", [m("a", false)])], log: []))
-        model.toggle("a")
+        model.toggle(model.loaded!.groups[0], "a")
         XCTAssertTrue(model.edits)
         await model.refresh() // returns before any request while edits are pending
-        XCTAssertTrue(model.present.contains("a"))
+        XCTAssertTrue(model.present.contains(pk("g1", "a")))
         XCTAssertFalse(model.loading)
     }
 }

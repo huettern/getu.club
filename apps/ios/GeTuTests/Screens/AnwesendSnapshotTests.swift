@@ -65,8 +65,8 @@ final class AnwesendSnapshotTests: XCTestCase {
 
     func testUnsaved() {
         let m = model(); m.onlyMine = false
-        m.toggle(u(1000)); m.toggle(u(1001)); m.setLeaders(m.loaded!.groups[0], [lea.id])
-        m.toggle(u(2003)) // Gruppe B: one more
+        m.toggle(m.loaded!.groups[0], u(1000)); m.toggle(m.loaded!.groups[0], u(1001)); m.setLeaders(m.loaded!.groups[0], [lea.id])
+        m.toggle(m.loaded!.groups[1], u(2003)) // Gruppe B: one more
         m.setKind(V.Trainingstag)
         shoot(AnwesendView(app: app(), model: m), "anwesend-ungespeichert", tall: 2500)
     }

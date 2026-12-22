@@ -26,7 +26,7 @@ final class StartModel {
             let d = try await Api.call { try await Api.client.getPlan(query: .init(from: now, to: addDays(now, 14))).ok.body.json }
             // The board only decorates; its failure must not hide the plan. Neither do the tasks.
             let o = try? await Api.call { try await Api.client.listBoard(query: .init(state: "open", from: now, to: addDays(now, 60))).ok.body.json }
-            let g = withTasks ? ((try? await Api.call { try await Api.client.getMyTasks().ok.body.json })?.attendance ?? []) : []
+            let g = withTasks ? ((try? await Api.call { try await Api.client.getMyTasks(query: .init(perSession: true)).ok.body.json })?.attendance ?? []) : []
             days = d; open = o; gaps = g; error = false
         } catch {
             self.error = true
@@ -128,11 +128,11 @@ struct StartView: View {
                                     Text(t.group.name).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
                                     if t.mine == true { Text("Deine").tok("caption").foregroundStyle(Tok.inkMuted) }
                                 }
-                                Text("\(t.training.name) · nicht erfasst").tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber)
+                                Text(gapLine(t)).tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber)
                             }
                             .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).padding(.horizontal, Tok.space4).padding(.vertical, Tok.space2).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain).accessibilityLabel("Anwesenheit \(formatDay(d)) · \(t.group.name)")
+                        .buttonStyle(.plain).accessibilityLabel("Anwesenheit \(formatDay(d)) · \(t.group.name)\(t.startTime.map { " · " + $0 } ?? "")")
                     }
                 }
             }

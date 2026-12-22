@@ -9,6 +9,7 @@ typealias CalDay = Components.Schemas.AttendanceCalendar.daysPayloadPayload
 
 struct GroupDiff: Equatable {
     var groupId: String
+    var sessionId: String? = nil
     var added: [String]
     var removed: [String]
     var leaders: [String]? = nil
@@ -42,29 +43,39 @@ func durationLabel(_ m: Int) -> String {
     return "\(m) Min. · \(h.replacingOccurrences(of: ".", with: ",")) Std."
 }
 
+/// Key of a card: its group, and its session unless it holds the group's rows of the day. Mirrors `entryKey` in apps/web/src/attendance.ts.
+func entryKey(_ groupId: String, _ sessionId: String?) -> String { sessionId.map { "\(groupId):\($0)" } ?? groupId }
+func entryKey(_ g: AttGroup) -> String { entryKey(g.group.id, g.sessionId) }
+extension AttGroup { var entryKey: String { GeTu.entryKey(group.id, sessionId) } } // a key path for `ForEach`
+/// Key of a person on a card, so the same person on two cards of one group is marked per card.
+func presentKey(_ g: AttGroup, _ id: String) -> String { "\(entryKey(g))|\(id)" }
+extension GroupDiff { var key: String { entryKey(groupId, sessionId) } }
+
 private func sameIds(_ a: [String], _ b: [String]) -> Bool { a.count == b.count && a.allSatisfy(b.contains) }
 
-/// Per group: the members toggled against what the server returned, and the Leitung (`leaders`: the ids now shown, per group id). Groups without a change are left out.
+/// Per card (a group session, or a group's rows of the day): the members toggled against what the server returned, and the Leitung (`leaders`: the ids now shown, per group id). Cards without a change are left out; a `readOnly` card is never sent.
 /// Members marked `moved` cannot be changed. A group's Leitung is sent only once it is in `leaders` (edited, or confirmed as the plan's list); the plan's pre-fill is never sent on its own.
 func attendanceDiff(_ loaded: [AttGroup], _ present: Set<String>, _ empties: Set<String> = [], _ leaders: [String: [String]] = [:], _ skips: Set<String> = []) -> [GroupDiff] {
     loaded.compactMap { g in
+        if g.readOnly == true { return nil }
+        let key = entryKey(g)
         let ms = g.members.filter { $0.moved != true }
-        let added = ms.filter { !$0.present && present.contains($0.id) }.map(\.id)
-        let removed = ms.filter { $0.present && !present.contains($0.id) }.map(\.id)
-        // The «Kein Training / niemand da» mark counts only while nobody of the group is marked present, and not when it is already saved.
-        let empty = empties.contains(g.group.id) && !g.empty && !g.members.contains { present.contains($0.id) }
-        let skipped = skips.contains(g.group.id) && g.skipped != true && !g.members.contains { present.contains($0.id) }
-        let now = leaders[g.group.id] ?? g.leaders.map(\.id)
+        let added = ms.filter { !$0.present && present.contains(presentKey(g, $0.id)) }.map(\.id)
+        let removed = ms.filter { $0.present && !present.contains(presentKey(g, $0.id)) }.map(\.id)
+        // The «Kein Training / niemand da» mark counts only while nobody of the card is marked present, and not when it is already saved.
+        let empty = empties.contains(key) && !g.empty && !g.members.contains { present.contains(presentKey(g, $0.id)) }
+        let skipped = skips.contains(key) && g.skipped != true && !g.members.contains { present.contains(presentKey(g, $0.id)) }
+        let now = leaders[key] ?? g.leaders.map(\.id)
         let edited = !sameIds(now, g.leaders.map(\.id))
-        let send = leaders[g.group.id] != nil && (edited || g.leadersPrefilled)
+        let send = leaders[key] != nil && (edited || g.leadersPrefilled)
         if added.isEmpty && removed.isEmpty && !empty && !skipped && !send { return nil }
-        return GroupDiff(groupId: g.group.id, added: added, removed: removed, leaders: send ? now : nil, empty: empty, skipped: skipped)
+        return GroupDiff(groupId: g.group.id, sessionId: g.sessionId, added: added, removed: removed, leaders: send ? now : nil, empty: empty, skipped: skipped)
     }
 }
 
 func changeCount(_ d: [GroupDiff]) -> Int { d.reduce(0) { $0 + $1.added.count + $1.removed.count + ($1.empty ? 1 : 0) + ($1.skipped ? 1 : 0) + ($1.leaders != nil ? 1 : 0) } }
 
-func presentIds(_ groups: [AttGroup]) -> Set<String> { Set(groups.flatMap { $0.members.filter(\.present).map(\.id) }) }
+func presentIds(_ groups: [AttGroup]) -> Set<String> { Set(groups.flatMap { g in g.members.filter(\.present).map { presentKey(g, $0.id) } }) }
 
 /// The line under «Leitung» of a group, from what the server returned. Only «Leitung offen» is a problem; the plan's Leitung is a neutral pre-fill.
 func leaderStatus(_ g: AttGroup) -> String {
@@ -78,7 +89,7 @@ struct FahrtRow: Equatable { var id: String; var name: String; var groups: Strin
 /// Everybody who leads a group today, once, with the groups: the rows of the Fahrten card (sorted by name).
 func fahrtRows(_ groups: [AttGroup], _ leaders: [String: [String]], _ names: [String: String]) -> [FahrtRow] {
     var order: [String] = [], by: [String: [String]] = [:]
-    for g in groups { for id in leaders[g.group.id] ?? g.leaders.map(\.id) { if by[id] == nil { order.append(id) }; by[id, default: []].append(g.group.name) } }
+    for g in groups { for id in leaders[entryKey(g)] ?? g.leaders.map(\.id) { if by[id] == nil { order.append(id) }; by[id, default: []].append(g.group.name) } }
     let de = Locale(identifier: "de")
     return order.map { FahrtRow(id: $0, name: names[$0] ?? "", groups: by[$0]!.joined(separator: ", ")) }
         .sorted { $0.name.compare($1.name, locale: de) == .orderedAscending }
@@ -149,7 +160,7 @@ func saveSummary(_ groups: [AttGroup], _ diff: [GroupDiff], _ dayChanged: Bool, 
         lead > 0 ? "Leitung bei \(lead) \(lead == 1 ? "Gruppe" : "Gruppen")" : nil,
         dayChanged ? "Tätigkeit" : nil, driversChanged ? "Fahrten" : nil,
     ].compactMap { $0 }
-    let who = diff.count == 1 ? groups.first { $0.group.id == diff[0].groupId }!.group.name + ": " : ""
+    let who = diff.count == 1 ? groups.first { entryKey($0) == diff[0].key }!.group.name + ": " : ""
     return parts.isEmpty ? "Keine Änderungen" : who + parts.joined(separator: " · ")
 }
 

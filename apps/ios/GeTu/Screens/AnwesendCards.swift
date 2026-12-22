@@ -100,12 +100,13 @@ struct GroupCard: View {
     var body: some View {
         let m = model
         let ms = g.members.filter { $0.moved != true }
-        let here = ms.filter { m.present.contains($0.id) }.count
+        let here = ms.filter { m.present.contains(presentKey(g, $0.id)) }.count
         let all = here == ms.count
         let ids = m.leadersOf(g)
         let plan = g.leadersPrefilled ? Set(g.leaders.map(\.id)) : []
         let status = leaderStatus(g)
-        let changed = m.diff.contains { $0.groupId == g.group.id }
+        let key = entryKey(g), ro = g.readOnly == true
+        let changed = m.diff.contains { $0.key == key }
         let need = needsRecording(g, changed)
         let gs = groupStatus(g.recordedBy != nil, g.empty, here, ms.count, changed, need, g.skipped == true)
         let header = dts.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tok.space2)) : AnyLayout(HStackLayout(alignment: .top, spacing: Tok.space2))
@@ -115,7 +116,7 @@ struct GroupCard: View {
                 header {
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: Tok.space1) { GroupDot(color: g.group.color); Text(groupLabel(g.group.name, g.group.level)).tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader) }
-                        Muted((g.startTime != nil ? "\(slotLabel(g)) · " : "") + "\(ms.count) Turner:innen")
+                        Muted((g.startTime != nil ? "\(slotLabel(g)) · " : g.sessionId == nil && (m.loaded?.groups.contains { $0.group.id == g.group.id && $0.sessionId != nil } ?? false) ? "Ohne Trainingszeit · " : "") + "\(ms.count) Turner:innen")
                         if !gs.text.isEmpty {
                             Text(gs.text).tok("label").fontWeight(gs.tone == .changed || gs.tone == .none ? .regular : .bold)
                                 .foregroundStyle(gs.tone == .done ? Tok.present : gs.tone == .need ? Tok.amber : gs.tone == .empty ? Tok.ink : Tok.inkMuted)
@@ -127,14 +128,15 @@ struct GroupCard: View {
                         .accessibilityLabel("\(all ? "Keine" : "Alle"), \(g.group.name)")
                 }
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: column), spacing: Tok.space2)], spacing: Tok.space2) {
-                    ForEach(g.members, id: \.id) { mem in NameToggle(name: mem.name, on: m.present.contains(mem.id), moved: mem.moved == true) { m.toggle(mem.id) } }
+                    ForEach(g.members, id: \.id) { mem in NameToggle(name: mem.name, on: m.present.contains(presentKey(g, mem.id)), moved: mem.moved == true) { m.toggle(g, mem.id) } }
                 }
                 if gs.action {
                     FlowLayout(hSpacing: Tok.space4, vSpacing: 0) {
-                        MarkButton(title: "Kein Training / niemand da", on: m.empties.contains(g.group.id), warn: gs.tone == .need) { m.markEmpty(g.group.id) }
-                        MarkButton(title: "Nicht erfasst", on: m.skips.contains(g.group.id), warn: false) { m.markSkipped(g.group.id) }
+                        MarkButton(title: "Kein Training / niemand da", on: m.empties.contains(key), warn: gs.tone == .need) { m.markEmpty(key) }
+                        MarkButton(title: "Nicht erfasst", on: m.skips.contains(key), warn: false) { m.markSkipped(key) }
                     }
                 }
+                if ro { Muted("Nur lesbar, hier lässt sich nichts ändern.") }
                 Divider().overlay(Tok.line)
                 HStack {
                     Text("Leitung").tok("caption").foregroundStyle(Tok.inkMuted)
@@ -144,8 +146,8 @@ struct GroupCard: View {
                 FlowLayout(hSpacing: Tok.space2, vSpacing: Tok.space2) {
                     ForEach(ids, id: \.self) { id in LeaderChip(name: names[id] ?? "", plan: plan.contains(id)) { m.setLeaders(g, ids.filter { $0 != id }) } }
                     ForEach(0..<g.openSlots, id: \.self) { _ in OpenChip() }
-                    if g.leadersPrefilled && !ids.isEmpty && m.leaders[g.group.id] == nil { FlowButton(title: "Leitung bestätigen") { m.setLeaders(g, ids) } }
-                    FlowButton(title: "+ Leitung") { m.adding = g.group.id }.accessibilityLabel("Leitung hinzufügen, \(g.group.name)")
+                    if g.leadersPrefilled && !ids.isEmpty && m.leaders[key] == nil { FlowButton(title: "Leitung bestätigen") { m.setLeaders(g, ids) } }
+                    FlowButton(title: "+ Leitung") { m.adding = key }.accessibilityLabel("Leitung hinzufügen, \(g.group.name)")
                 }
                 if let end = g.endTime {
                     ForEach(Array(Set(g.leaders.filter { ids.contains($0.id) }.compactMap { untilWarning($0.until, end) })).sorted(), id: \.self) {
@@ -154,6 +156,7 @@ struct GroupCard: View {
                 }
             }
             .padding(Tok.space4)
+            .disabled(ro).opacity(ro ? 0.6 : 1)
         }
         .accessibilityIdentifier("anwesend.group")
     }
