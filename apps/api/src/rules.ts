@@ -4,6 +4,7 @@ import { auth } from "./auth.js";
 import { audit, dmy, fields, nameOf } from "./audit.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
+import { courseClash } from "./jsScope.js";
 import { patchRow } from "./schedule.js";
 import { isV2Api } from "./edge.js";
 import { fromV1, groupToWire, isV2, mapKeys, RESOURCES, toV1 } from "./codes.js";
@@ -156,7 +157,16 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
   api.patch("/training-times/:id", { ...head, schema: body(timeProps) }, async (req) => {
     const { id } = req.params as { id: string };
     await tx(db, async (c) => {
+      const old = (await c.query("SELECT training_id, weekday, start_time FROM training_time WHERE id = $1", [id])).rows[0];
       await patchRow(c, "training_time", id, req.body as object, timeCols);
+      // A J+S course holds the time as values: it follows a change of weekday or start, unless another time of the training still has the old values.
+      const moved = old && await c.query(
+        `WITH moved AS (DELETE FROM js_course_time ct WHERE ct.training_id = $1 AND ct.weekday = $2 AND ct.start_time = $3
+           AND NOT EXISTS (SELECT 1 FROM training_time t WHERE t.training_id = $1 AND t.weekday = $2 AND t.start_time = $3) RETURNING ct.club_id, ct.course_id)
+         INSERT INTO js_course_time (club_id, course_id, training_id, weekday, start_time) SELECT m.club_id, m.course_id, $1, t.weekday, t.start_time FROM moved m, training_time t WHERE t.id = $4 ON CONFLICT DO NOTHING RETURNING weekday, start_time`,
+        [old.training_id, old.weekday, old.start_time, id]);
+      // Only moved rows can clash, and only at their new values: a patch of the hall or end time stays possible on a training with an older clash.
+      for (const r of moved?.rows ?? []) if (await courseClash(c, old.training_id, r.weekday, r.start_time)) throw new HttpError(400, "validation");
       await audit(c, req.user!, "plan", "training_time.update", `Trainingszeit von «${await timeTraining(c, id)}» geändert: ${fields(req.body as object)}`, { timeId: id });
     });
     return timeById(db, id);

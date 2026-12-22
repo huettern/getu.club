@@ -1,83 +1,59 @@
 [
   {
     "personId": "<id 0>",
-    "name": "Golden O.",
+    "name": "Andreas",
     "inCourseAs": "gymnast",
     "groups": [
       {
         "id": "<id 1>",
-        "name": "Tu 3"
+        "name": "Tu 2"
       }
     ],
     "jsNumber": null
   },
   {
     "personId": "<id 2>",
-    "name": "Joel",
+    "name": "Beat",
     "inCourseAs": "gymnast",
     "groups": [
       {
         "id": "<id 1>",
-        "name": "Tu 3"
+        "name": "Tu 2"
       }
     ],
     "jsNumber": null
   },
   {
     "personId": "<id 3>",
-    "name": "Luca",
-    "inCourseAs": "leiter",
+    "name": "Gabriel",
+    "inCourseAs": "gymnast",
     "groups": [
       {
         "id": "<id 1>",
-        "name": "Tu 3"
+        "name": "Tu 2"
       }
     ],
     "jsNumber": null
   },
   {
     "personId": "<id 4>",
-    "name": "Patrick",
+    "name": "Golden H.",
     "inCourseAs": "gymnast",
     "groups": [
       {
-        "id": "<id 1>",
-        "name": "Tu 3"
-      }
-    ],
-    "jsNumber": null
-  },
-  {
-    "personId": "<id 5>",
-    "name": "Rafael",
-    "inCourseAs": "gymnast",
-    "groups": [
-      {
-        "id": "<id 1>",
-        "name": "Tu 3"
+        "id": "<id 5>",
+        "name": "Tu 1"
       }
     ],
     "jsNumber": null
   },
   {
     "personId": "<id 6>",
-    "name": "Reto",
-    "inCourseAs": "leiter",
-    "groups": [
-      {
-        "id": "<id 1>",
-        "name": "Tu 3"
-      }
-    ],
-    "jsNumber": null
-  },
-  {
-    "personId": "<id 7>",
-    "name": "Silas",
+    "name": "Golden O.",
     "inCourseAs": "gymnast",
     "groups": [
       {
-        "id": "<id 1>",
+        "id": "<id 7>",
         "name": "Tu 3"
       }
     ],
@@ -85,12 +61,264 @@
   },
   {
     "personId": "<id 8>",
-    "name": "Tobias",
+    "name": "Joel",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 7>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 9>",
+    "name": "Kevin",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 5>",
+        "name": "Tu 1"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 10>",
+    "name": "Livio",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 5>",
+        "name": "Tu 1"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 11>",
+    "name": "Luca",
+    "inCourseAs": "leiter",
+    "groups": [
+      {
+        "id": "<id 7>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 12>",
+    "name": "Marcel",
     "inCourseAs": "gymnast",
     "groups": [
       {
         "id": "<id 1>",
+        "name": "Tu 2"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 13>",
+    "name": "Marco",
+    "inCourseAs": "leiter",
+    "groups": [
+      {
+        "id": "<id 5>",
+        "name": "Tu 1"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 14>",
+    "name": "Max",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 5>",
+        "name": "Tu 1"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 15>",
+    "name": "Moritz",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 5>",
+        "name": "Tu 1"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 16>",
+    "name": "Nils",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 1>",
+        "name": "Tu 2"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 17>",
+    "name": "Noel",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 5>",
+        "name": "Tu 1"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 18>",
+    "name": "Pascal",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 5>",
+        "name": "Tu 1"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 19>",
+    "name": "Patrick",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 7>",
         "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 20>",
+    "name": "Rafael",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 7>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 21>",
+    "name": "Reto",
+    "inCourseAs": "leiter",
+    "groups": [
+      {
+        "id": "<id 7>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 22>",
+    "name": "Samuel",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 5>",
+        "name": "Tu 1"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 23>",
+    "name": "Silas",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 7>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 24>",
+    "name": "Simon",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 1>",
+        "name": "Tu 2"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 25>",
+    "name": "Sven",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 5>",
+        "name": "Tu 1"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 26>",
+    "name": "Timo",
+    "inCourseAs": "leiter",
+    "groups": [
+      {
+        "id": "<id 1>",
+        "name": "Tu 2"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 27>",
+    "name": "Tobias",
+    "inCourseAs": "gymnast",
+    "groups": [
+      {
+        "id": "<id 7>",
+        "name": "Tu 3"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 28>",
+    "name": "Ueli",
+    "inCourseAs": "leiter",
+    "groups": [
+      {
+        "id": "<id 1>",
+        "name": "Tu 2"
+      }
+    ],
+    "jsNumber": null
+  },
+  {
+    "personId": "<id 29>",
+    "name": "Urs",
+    "inCourseAs": "leiter",
+    "groups": [
+      {
+        "id": "<id 5>",
+        "name": "Tu 1"
       }
     ],
     "jsNumber": null

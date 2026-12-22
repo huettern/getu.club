@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addLogin, as, joinGroup, makeTraining, setup, ymd } from "./helpers.js";
+import { coveredBy } from "../src/jsScope.js";
+import { addLogin, addTime, as, joinGroup, makeTraining, setup, ymd } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let lea: Awaited<ReturnType<typeof as>>, marco: Awaited<ReturnType<typeof as>>, jsOnly: Awaited<ReturnType<typeof as>>;
@@ -26,6 +27,11 @@ beforeAll(async () => {
   [ga, gb, gc] = [await gidOf(a), await gidOf(b), await gidOf(c)];
   await s.db.query("UPDATE group_session SET group_id = $1 WHERE id = $2", [ga, a2.groupSessionId]); // same group, a second day
   await s.db.query("UPDATE group_session SET group_id = $1 WHERE id = $2", [ga, missed.groupSessionId]);
+  // Each training has one time. A's other two sessions are linked to A's time, so they are covered whatever their weekday.
+  const ta = await addTime(s.db, a.sessionId);
+  await addTime(s.db, b.sessionId);
+  await addTime(s.db, c.sessionId);
+  await s.db.query("UPDATE session SET training_id = (SELECT training_id FROM session WHERE id = $1), training_time_id = $2 WHERE id = ANY($3)", [a.sessionId, ta, [a2.sessionId, missed.sessionId]]);
   await joinGroup(s.db, noel, ga);
   await joinGroup(s.db, moritz, gb);
   const save = (date: string, kind: string, durationMin: number | null, groups: object[]) => lea("PUT", `/attendance/${date}`, { kind, durationMin, drivers: [], groups });
@@ -141,6 +147,8 @@ describe("J+S preview per session (ADR 0015 decision 1)", () => {
     const x = (await s.db.query("SELECT training_id, facility_id FROM session WHERE id = $1", [t.sessionId])).rows[0];
     const s2 = (await s.db.query("INSERT INTO session (training_id, date, start_time, end_time, facility_id) VALUES ($1, $2, '19:00', '20:00', $3) RETURNING id", [x.training_id, D, x.facility_id])).rows[0].id as string;
     await s.db.query("INSERT INTO group_session (session_id, group_id) VALUES ($1, $2)", [s2, gid]);
+    await addTime(s.db, t.sessionId);
+    await addTime(s.db, s2);
     return { gid, s1: t.sessionId, s2 };
   };
   const record = async (sessionId: string, gid: string, person: string) => {
@@ -161,5 +169,135 @@ describe("J+S preview per session (ADR 0015 decision 1)", () => {
     expect(p.counts.gymnasts).toBe(1); // Moritz's row is in a cancelled session
     expect([p.counts.days, p.counts.groups, p.counts.trainings]).toEqual([1, 1, 1]); // the cancelled group's record counts for nothing
     expect(p.warnings.filter((x: any) => x.kind === "no_leader").map((x: any) => x.groupId)).toEqual([recorded.gid]);
+  });
+});
+
+describe("J+S course times (ADR 0015 decisions 2, 3, 5)", () => {
+  const P = { from: "2018-01-01", to: "2018-12-31" };
+  const MON = "2018-03-05", MON2 = "2018-03-12", WED = "2018-03-14";
+  /** A training with one group, one time (Monday, 18:00) and one session on it. */
+  const mk = async (date = MON, start = "18:00") => {
+    const t = await makeTraining(s.db, date, start, [], "21:00");
+    const x = (await s.db.query("SELECT training_id, facility_id FROM session WHERE id = $1", [t.sessionId])).rows[0];
+    return { ...t, gid: await gidOf(t), training: x.training_id as string, hall: x.facility_id as string, tt: await addTime(s.db, t.sessionId) };
+  };
+  const times = async (id: string) => (await s.db.query("SELECT weekday, to_char(start_time, 'HH24:MI') AS start FROM js_course_time WHERE course_id = $1 ORDER BY 1, 2", [id])).rows.map((r) => `${r.weekday} ${r.start}`);
+  const covered = async (id: string, sessionId: string) => (await s.db.query(`SELECT ${coveredBy("x", "$1")} AS c FROM session x WHERE x.id = $2`, [id, sessionId])).rows[0].c as boolean;
+  const create = async (m: { gid: string }, over: object = {}) => (await lea("POST", "/js/courses", { name: "Z", ...P, groupIds: [m.gid], ...over })).json() as { id: string; groupIds: string[] };
+  const session = async (m: { training: string; hall: string }, date: string, start: string, tt: string | null = null) =>
+    (await s.db.query("INSERT INTO session (training_id, training_time_id, date, start_time, end_time, facility_id) VALUES ($1, $2, $3, $4, '21:00', $5) RETURNING id", [m.training, tt, date, start, m.hall])).rows[0].id as string;
+
+  it("covers a one-off at a covered slot, a moved session and the sessions of a deleted time, and nothing else", async () => {
+    const m = await mk();
+    const c = await create(m);
+    expect(await times(c.id)).toEqual(["1 18:00"]);
+    const oneOff = await session(m, MON2, "18:00"), otherStart = await session(m, MON2, "19:00"), moved = await session(m, WED, "19:30", m.tt);
+    expect([await covered(c.id, oneOff), await covered(c.id, otherStart), await covered(c.id, moved)]).toEqual([true, false, true]);
+    await s.db.query("DELETE FROM training_time WHERE id = $1", [m.tt]); // its sessions keep existing without a time
+    expect([await covered(c.id, m.sessionId), await covered(c.id, moved)]).toEqual([true, false]);
+    expect(await times(c.id)).toEqual(["1 18:00"]);
+    // A session out of the period is never covered.
+    expect(await covered(c.id, await session(m, "2019-03-04", "18:00"))).toBe(false);
+  });
+
+  it("a course keeps a time that is no longer current; only a changed group list sets the current times again", async () => {
+    const m = await mk();
+    const c = await create(m);
+    await s.db.query("DELETE FROM training_time WHERE id = $1", [m.tt]);
+    expect((await lea("PATCH", `/js/courses/${c.id}`, { name: "Neu", groupIds: c.groupIds })).statusCode).toBe(200); // The derived list: the times stay.
+    expect(await times(c.id)).toEqual(["1 18:00"]);
+    expect((await lea("PATCH", `/js/courses/${c.id}`, { archived: true })).statusCode).toBe(200);
+    expect((await lea("PATCH", `/js/courses/${c.id}`, { archived: false, groupIds: [] })).statusCode).toBe(200); // A changed list sets the times again: none are current.
+    expect(await times(c.id)).toEqual([]);
+  });
+
+  it("a training that is archived has no current time: a course of its group covers nothing", async () => {
+    const m = await mk();
+    await s.db.query("UPDATE training SET archived = true WHERE id = $1", [m.training]);
+    expect(await times((await create(m)).id)).toEqual([]);
+  });
+
+  it("another active course with an overlapping period may not cover the same time", async () => {
+    const m = await mk();
+    await create(m);
+    expect((await lea("POST", "/js/courses", { name: "Doppelt", ...P, groupIds: [m.gid] })).statusCode).toBe(400);
+    expect(await lea("POST", "/js/courses", { name: "Später", from: "2019-01-01", to: "2019-12-31", groupIds: [m.gid] })).toMatchObject({ statusCode: 201 });
+  });
+
+  it("a training time patched to new values moves the course rows; not while another time keeps the old values; and merges onto values the course has", async () => {
+    const m = await mk();
+    const c = await create(m);
+    const patch = (id: string, startTime: string) => lea("PATCH", `/training-times/${id}`, { startTime });
+    expect((await patch(m.tt, "19:00")).statusCode).toBe(200);
+    expect(await times(c.id)).toEqual(["1 19:00"]);
+    // a second time with the same values: moving one leaves the course alone
+    const second = (await lea("POST", `/trainings/${m.training}/times`, { weekday: 1, startTime: "19:00", endTime: "21:00", hallId: m.hall })).json().id as string;
+    expect((await patch(m.tt, "20:00")).statusCode).toBe(200);
+    expect(await times(c.id)).toEqual(["1 19:00"]);
+    // the other time moves from 19:00 to 20:00, which the course has as well: the 19:00 row goes and no second 20:00 row appears
+    await s.db.query("INSERT INTO js_course_time (course_id, training_id, weekday, start_time) VALUES ($1, $2, 1, '20:00')", [c.id, m.training]);
+    expect((await patch(second, "20:00")).statusCode).toBe(200);
+    expect(await times(c.id)).toEqual(["1 20:00"]);
+  });
+
+  it("writes the place as ORT in the course's NDS file, else the facility name", async () => {
+    const ort = async () => (await lea("GET", `/js/courses/${course.id}/export.csv?from=${D1}&to=${ymd(-1)}`)).body.split("\r\n").slice(1, -1).map((l) => l.split(";")[6]);
+    expect(await ort()).toEqual(["H", "H"]);
+    await s.db.query("UPDATE js_course SET place = 'Rüti' WHERE id = $1", [course.id]);
+    expect(await ort()).toEqual(["Rüti", "Rüti"]);
+    expect((await lea("GET", "/js/courses")).json()[0]).not.toHaveProperty("place"); // v1 shows no place
+    await s.db.query("UPDATE js_course SET place = NULL WHERE id = $1", [course.id]);
+  });
+
+  it("a saved Leitung gets the function in the active course covering the session, else the person's own", async () => {
+    const [d1, d2] = [ymd(-2), ymd(-1)];
+    const m = await mk(d1, "18:00"), other = await mk(d2, "18:00");
+    const c = await create(m, { from: ymd(-30), to: ymd(-1) });
+    await s.db.query("UPDATE person SET coach_function = 'leiter' WHERE id = $1", [marcoId]);
+    await s.db.query("INSERT INTO js_course_function (course_id, person_id, function) VALUES ($1, $2, 'hilfsleiter')", [c.id, marcoId]);
+    const save = (date: string, gid: string) => lea("PUT", `/attendance/${date}`, { kind: "Training", durationMin: null, drivers: [], groups: [{ groupId: gid, added: [noel], removed: [], leaders: [marcoId] }] });
+    expect((await save(d1, m.gid)).statusCode).toBe(200);
+    expect((await save(d2, other.gid)).statusCode).toBe(200);
+    const fn = async (gid: string) => (await s.db.query("SELECT function FROM attendance_leader WHERE group_id = $1", [gid])).rows.map((r) => r.function);
+    expect([await fn(m.gid), await fn(other.gid)]).toEqual([["hilfsleiter"], ["leiter"]]);
+    expect((await lea("GET", `/js/courses/${c.id}/people`)).json().find((p: any) => p.name === "Marco")).toMatchObject({ inCourseAs: "hilfsleiter" });
+    // an archived course gives no function, and a saved Leitung keeps the one it was saved with
+    await lea("PATCH", `/js/courses/${c.id}`, { archived: true });
+    await s.db.query("DELETE FROM attendance_leader WHERE group_id = $1", [m.gid]);
+    expect((await save(d1, m.gid)).statusCode).toBe(200);
+    expect(await fn(m.gid)).toEqual(["leiter"]);
+  });
+
+  it("a training time patched onto a time another overlapping active course covers is refused and nothing moves", async () => {
+    const m = await mk();
+    const mkCourse = async (name: string, start: string) => {
+      const id = (await s.db.query("INSERT INTO js_course (name, date_from, date_to) VALUES ($1, $2, $3) RETURNING id", [name, P.from, P.to])).rows[0].id as string;
+      await s.db.query("INSERT INTO js_course_time (course_id, training_id, weekday, start_time) VALUES ($1, $2, 1, $3)", [id, m.training, start]);
+      return id;
+    };
+    const [a, b] = [await mkCourse("A", "18:00"), await mkCourse("B", "19:00")];
+    expect((await lea("PATCH", `/training-times/${m.tt}`, { startTime: "19:00" })).statusCode).toBe(400);
+    expect([await times(a), await times(b), (await s.db.query("SELECT to_char(start_time, 'HH24:MI') AS t FROM training_time WHERE id = $1", [m.tt])).rows[0].t]).toEqual([["1 18:00"], ["1 19:00"], "18:00"]);
+  });
+
+  it("lists a regular coach only at a covered time", async () => {
+    const m = await mk();
+    const c = await create(m);
+    const other = (await s.db.query("INSERT INTO training_time (training_id, weekday, start_time, end_time, facility_id) VALUES ($1, 2, '18:00', '19:00', $2) RETURNING id", [m.training, m.hall])).rows[0].id as string;
+    const joel = await pid("Joel");
+    await s.db.query("INSERT INTO regular_coach (group_id, training_time_id, person_id) VALUES ($1, $2, $3)", [m.gid, other, joel]);
+    const names = async () => (await lea("GET", `/js/courses/${c.id}/people`)).json().map((p: any) => p.name);
+    expect(await names()).not.toContain("Joel");
+    await s.db.query("INSERT INTO regular_coach (group_id, training_time_id, person_id) VALUES ($1, $2, $3)", [m.gid, m.tt, joel]);
+    expect(await names()).toContain("Joel");
+  });
+
+  it("a patch that moves no course row passes on a training with an older clash", async () => {
+    const m = await mk();
+    for (const name of ["A", "B"]) {
+      const id = (await s.db.query("INSERT INTO js_course (name, date_from, date_to) VALUES ($1, $2, $3) RETURNING id", [name, P.from, P.to])).rows[0].id as string;
+      await s.db.query("INSERT INTO js_course_time (course_id, training_id, weekday, start_time) VALUES ($1, $2, 1, '18:00')", [id, m.training]); // The widening of migration 043 leaves such a pair.
+    }
+    expect((await lea("PATCH", `/training-times/${m.tt}`, { endTime: "20:00" })).statusCode).toBe(200);
   });
 });

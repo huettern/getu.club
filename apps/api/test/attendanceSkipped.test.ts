@@ -129,7 +129,7 @@ describe("skipped in the day, the AWK file, the sheet, the J+S preview", () => {
 
   it("the J+S preview keeps it in not_recorded and out of the recorded counts", async () => {
     const [c] = (await s.db.query("INSERT INTO js_course (name, date_from, date_to) VALUES ('K', '2020-05-01', '2020-05-31') RETURNING id")).rows;
-    await s.db.query("INSERT INTO js_course_group (course_id, group_id) VALUES ($1, $2), ($1, $3)", [c.id, skippedGroup.id, oldWay.id]);
+    await s.db.query("INSERT INTO js_course_time (course_id, training_id, weekday, start_time) SELECT DISTINCT $1::uuid, x.training_id, extract(isodow FROM x.date)::int, x.start_time FROM group_session gs JOIN session x ON x.id = gs.session_id WHERE gs.group_id = ANY($2)", [c.id, [skippedGroup.id, oldWay.id]]);
     const p = (await lea("GET", `/js/courses/${c.id}/export?from=${D}&to=${D}`)).json();
     expect(p.counts.groups).toBe(1);
     expect(p.warnings.filter((w: any) => w.kind === "not_recorded")).toMatchObject([{ groupId: skippedGroup.id, dates: [D] }]);
@@ -140,7 +140,7 @@ describe("catch-up list", () => {
   const course = (from: string, to: string, archived = false) => s.db.query("INSERT INTO js_course (name, date_from, date_to, archived) VALUES ('K', $1, $2, $3)", [from, to, archived]);
   const start = (now: string) => withClub(s.appDb, s.clubId, (q) => catchUpStart(q, at(now)));
   const NOW = "2021-03-10T12:00:00+01:00";
-  const clean = () => s.db.query("DELETE FROM js_course_group; DELETE FROM js_course; DELETE FROM setting WHERE key = 'season'");
+  const clean = () => s.db.query("DELETE FROM js_course_time; DELETE FROM js_course; DELETE FROM setting WHERE key = 'season'");
   beforeAll(clean);
   afterAll(clean);
 

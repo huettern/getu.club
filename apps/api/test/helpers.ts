@@ -151,3 +151,11 @@ export async function makeTraining(db: pg.Pool, date: string, start: string, peo
   }
   return { sessionId: x as string, groupSessionId: gs as string, slots };
 }
+
+/** A training time with the slot of the session (its weekday and start), and the session on it: a course that covers the session's training then covers it by time. */
+export async function addTime(db: pg.Pool, sessionId: string) {
+  const id = (await db.query(
+    "INSERT INTO training_time (training_id, weekday, start_time, end_time, facility_id) SELECT training_id, extract(isodow FROM date), start_time, end_time, facility_id FROM session WHERE id = $1 RETURNING id", [sessionId])).rows[0].id as string;
+  await db.query("UPDATE session SET training_time_id = $2 WHERE id = $1", [sessionId, id]);
+  return id;
+}

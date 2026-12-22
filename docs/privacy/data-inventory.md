@@ -1,6 +1,6 @@
 # Data inventory: every stored field today, its class and its fate
 
-Date: 2026-12-12 · Source: getu migrations `001`–`040` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
+Date: 2026-12-12 · Source: getu migrations `001`–`043` · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
 
 ## Platform (global, no club_id)
 
@@ -54,8 +54,9 @@ Date: 2026-12-12 · Source: getu migrations `001`–`040` · Classes: `meta`, `s
 | attendance_log.text, detail | change log with names | personal | structured ids only (ADR 0012) |
 | audit_log.actor, text, detail | change log with names | personal | structured ids only (ADR 0012) |
 | setting.* (club) | season start, pay rates, texts | js (pay rates) / structure | seal pay rates; keep the rest |
-| js_course.name, nds_number | J+S course | js | seal |
-| js_course.date_from, date_to, archived; js_course_group | period, groups | structure | keep |
+| js_course.name, nds_number, place | J+S course, its place (free text) | js | seal |
+| js_course.date_from, date_to, archived; js_course_time | period, covered training times (training, weekday, start) | structure | keep |
+| js_course_function.person_id, function | who leads in which course, and as what | js | seal per course |
 | packet_getu_element* (title, criteria, pictogram png) | STV catalogue copy | club_words (licensed content) | keep per club in plaintext (see note) |
 | packet_getu_element_hint.body | coach hints | club_words | seal |
 | packet_getu_element_list.name, packet_getu_element_list_item.note | lists, notes | club_words | seal |

@@ -3,13 +3,15 @@ import type { FastifyInstance } from "fastify";
 import { audit, dmy } from "./audit.js";
 import { auth } from "./auth.js";
 import { SKIPPED, V1 } from "./attendance.js";
+import { coveredBy } from "./jsScope.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { buildAwk, buildSheet, formatAwk, formatSheet } from "./nds.js";
 import { jsTaken } from "./people.js";
 import { rolesToV1 } from "./codes.js";
 
-// A J+S (Jugend+Sport) course bundles groups for a period; its people, numbers and NDS export are the club's attendance restricted to those groups.
+// A J+S (Jugend+Sport) course covers weekly training times for a period (ADR 0015); its people, numbers and NDS export are the club's attendance restricted to the sessions in those times.
+
 
 const uuid = { type: "string", format: "uuid" };
 const date = { type: "string", format: "date" };
@@ -18,7 +20,7 @@ const MAX_DAYS = 366;
 type Course = { id: string; name: string; ndsNumber: string | null; from: string; to: string; archived: boolean; groupIds: string[] };
 
 const SELECT = `SELECT c.id, c.name, c.nds_number AS "ndsNumber", to_char(c.date_from, 'YYYY-MM-DD') AS "from", to_char(c.date_to, 'YYYY-MM-DD') AS "to", c.archived,
-  COALESCE((SELECT array_agg(g.group_id ORDER BY g.group_id) FROM js_course_group g WHERE g.course_id = c.id), '{}') AS "groupIds" FROM js_course c`;
+  COALESCE((SELECT array_agg(g.id ORDER BY g.id) FROM training_group g WHERE NOT g.archived AND g.training_id IN (SELECT t.training_id FROM js_course_time t WHERE t.course_id = c.id)), '{}') AS "groupIds" FROM js_course c`;
 const loadCourse = async (q: Q, id: string): Promise<Course> => {
   const c = (await q.query(`${SELECT} WHERE c.id = $1`, [id])).rows[0];
   if (!c) throw new HttpError(404, "not_found");
@@ -27,17 +29,19 @@ const loadCourse = async (q: Q, id: string): Promise<Course> => {
 
 type Member = { personId: string; name: string; inCourseAs: string; groups: { id: string; name: string }[]; jsNumber: string | null };
 
-/** Who turns in or leads the course's groups in the period: the groups' active gymnasts and everyone recorded there, the groups' regular coaches and everyone recorded as Leitung there. A person who is both is a leader. */
-export async function courseMembers(q: Q, c: Pick<Course, "groupIds">, from: string, to: string): Promise<Member[]> {
-  if (!c.groupIds.length) return [];
+/** Who turns in or leads in the course in the period: the active participants of the groups of the covered trainings, the regular coaches of those groups at a covered time, and everyone recorded present or as Leitung in a covered session. A person who is both is a leader, with their function in the course, else their own. */
+export async function courseMembers(q: Q, c: Pick<Course, "id">, from: string, to: string): Promise<Member[]> {
   const rows = (await q.query(
-    `WITH g AS (SELECT id, name FROM training_group WHERE id = ANY($1))
-     SELECT p.id, p.name, p.js_number AS js, p.coach_function AS fn, g.id AS gid, g.name AS gname, false AS lead
-       FROM person p JOIN participation x ON x.person_id = p.id JOIN g ON g.id = x.group_id WHERE 'participant' = ANY(p.roles) AND NOT p.participant_archived
-     UNION SELECT p.id, p.name, p.js_number, p.coach_function, g.id, g.name, false FROM attendance a JOIN person p ON p.id = a.person_id JOIN g ON g.id = a.group_id WHERE a.date BETWEEN $2 AND $3
-     UNION SELECT p.id, p.name, p.js_number, p.coach_function, g.id, g.name, true FROM regular_coach r JOIN person p ON p.id = r.person_id JOIN g ON g.id = r.group_id
-     UNION SELECT p.id, p.name, p.js_number, p.coach_function, g.id, g.name, true FROM attendance_leader l JOIN person p ON p.id = l.person_id JOIN g ON g.id = l.group_id WHERE l.date BETWEEN $2 AND $3`,
-    [c.groupIds, from, to],
+    `WITH g AS (SELECT id, name FROM training_group WHERE NOT archived AND training_id IN (SELECT training_id FROM js_course_time WHERE course_id = $1)),
+     s AS (SELECT x.id FROM session x WHERE x.date BETWEEN $2 AND $3 AND ${coveredBy("x", "$1")}),
+     fn AS (SELECT person_id, function FROM js_course_function WHERE course_id = $1)
+     SELECT p.id, p.name, p.js_number AS js, COALESCE(fn.function, p.coach_function) AS fn, g.id AS gid, g.name AS gname, false AS lead
+       FROM person p JOIN participation x ON x.person_id = p.id JOIN g ON g.id = x.group_id LEFT JOIN fn ON fn.person_id = p.id WHERE 'participant' = ANY(p.roles) AND NOT p.participant_archived
+     UNION SELECT p.id, p.name, p.js_number, COALESCE(fn.function, p.coach_function), g.id, g.name, false FROM attendance a JOIN person p ON p.id = a.person_id JOIN training_group g ON g.id = a.group_id LEFT JOIN fn ON fn.person_id = p.id WHERE a.session_id IN (SELECT id FROM s)
+     UNION SELECT p.id, p.name, p.js_number, COALESCE(fn.function, p.coach_function), g.id, g.name, true FROM regular_coach r JOIN training_time tt ON tt.id = r.training_time_id JOIN person p ON p.id = r.person_id JOIN g ON g.id = r.group_id LEFT JOIN fn ON fn.person_id = p.id
+       WHERE EXISTS (SELECT 1 FROM js_course_time ct WHERE ct.course_id = $1 AND ct.training_id = tt.training_id AND ct.weekday = tt.weekday AND ct.start_time = tt.start_time)
+     UNION SELECT p.id, p.name, p.js_number, COALESCE(fn.function, p.coach_function), g.id, g.name, true FROM attendance_leader l JOIN person p ON p.id = l.person_id JOIN training_group g ON g.id = l.group_id LEFT JOIN fn ON fn.person_id = p.id WHERE l.session_id IN (SELECT id FROM s)`,
+    [c.id, from, to],
   )).rows as { id: string; name: string; js: string | null; fn: "leiter" | "hilfsleiter"; gid: string; gname: string; lead: boolean }[];
   const by = new Map<string, Member & { lead: boolean }>();
   for (const r of rows) {
@@ -61,28 +65,27 @@ async function period(q: Q, c: Course, query: { from?: string; to?: string }, pa
 
 /** What the export of the course for the period contains and what is doubtful about it. */
 async function preview(q: Q, c: Course, from: string, to: string) {
-  const only = c.groupIds;
-  const { lines, warnings } = await buildAwk(q, from, to, undefined, only);
+  const { lines, warnings } = await buildAwk(q, from, to, undefined, { id: c.id, place: (await q.query("SELECT place FROM js_course WHERE id = $1", [c.id])).rows[0].place });
   const rec = (await q.query(
     `SELECT to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, g.name AS gname, COALESCE(d.kind, 'Training') AS kind,
        EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = ag.date AND l.group_id = ag.group_id AND l.session_id IS NOT DISTINCT FROM ag.session_id) AS led
      FROM attendance_group ag JOIN training_group g ON g.id = ag.group_id LEFT JOIN attendance_day d ON d.date = ag.date
      JOIN group_session gs ON gs.session_id = ag.session_id AND gs.group_id = ag.group_id JOIN session sx ON sx.id = gs.session_id AND sx.status = 'planned' AND gs.status = 'planned'
-     WHERE ag.date BETWEEN $1 AND $2 AND ag.group_id = ANY($3) AND NOT ag.empty AND NOT ${SKIPPED()} ORDER BY ag.date, g.name`,
-    [from, to, only],
+     WHERE ag.date BETWEEN $1 AND $2 AND ${coveredBy("sx", "$3")} AND NOT ag.empty AND NOT ${SKIPPED()} ORDER BY ag.date, g.name`,
+    [from, to, c.id],
   )).rows as { date: string; gid: string; gname: string; kind: string; led: boolean }[];
-  const leaders = (await q.query("SELECT count(DISTINCT person_id)::int AS n FROM attendance_leader x WHERE date BETWEEN $1 AND $2 AND group_id = ANY($3) AND EXISTS (SELECT 1 FROM group_session gs JOIN session sx ON sx.id = gs.session_id WHERE gs.session_id = x.session_id AND gs.group_id = x.group_id AND sx.status = 'planned' AND gs.status = 'planned') AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = x.date), 'Training') = 'Training'", [from, to, only])).rows[0].n as number;
+  const leaders = (await q.query(`SELECT count(DISTINCT person_id)::int AS n FROM attendance_leader x WHERE date BETWEEN $1 AND $2 AND EXISTS (SELECT 1 FROM group_session gs JOIN session sx ON sx.id = gs.session_id WHERE gs.session_id = x.session_id AND gs.group_id = x.group_id AND sx.status = 'planned' AND gs.status = 'planned' AND ${coveredBy("sx", "$3")}) AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = x.date), 'Training') = 'Training'`, [from, to, c.id])).rows[0].n as number;
   const gymnasts = (await q.query(
-    "SELECT count(DISTINCT person_id)::int AS n FROM attendance a WHERE a.date BETWEEN $1 AND $2 AND a.group_id = ANY($3) AND EXISTS (SELECT 1 FROM group_session gs JOIN session sx ON sx.id = gs.session_id WHERE gs.session_id = a.session_id AND gs.group_id = a.group_id AND sx.status = 'planned' AND gs.status = 'planned') AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = a.date), 'Training') = 'Training' AND NOT EXISTS (SELECT 1 FROM attendance_leader l WHERE l.person_id = a.person_id AND l.date BETWEEN $1 AND $2 AND l.group_id = ANY($3))",
-    [from, to, only],
+    `SELECT count(DISTINCT person_id)::int AS n FROM attendance a WHERE a.date BETWEEN $1 AND $2 AND EXISTS (SELECT 1 FROM group_session gs JOIN session sx ON sx.id = gs.session_id WHERE gs.session_id = a.session_id AND gs.group_id = a.group_id AND sx.status = 'planned' AND gs.status = 'planned' AND ${coveredBy("sx", "$3")}) AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = a.date), 'Training') = 'Training' AND NOT EXISTS (SELECT 1 FROM attendance_leader l JOIN session lx ON lx.id = l.session_id WHERE l.person_id = a.person_id AND l.date BETWEEN $1 AND $2 AND ${coveredBy("lx", "$3")})`,
+    [from, to, c.id],
   )).rows[0].n as number;
   // A planned session is missed when the group's v1 session of that date (attendance.ts) has no record.
   const missed = (await q.query(
     `WITH v AS (${V1("$1", "LEAST($2::date, $4::date - 1)")})
      SELECT to_char(v.date, 'YYYY-MM-DD') AS date, g.id AS gid, g.name AS gname FROM v JOIN training_group g ON g.id = v.group_id
-     WHERE v.group_id = ANY($3)
+     WHERE EXISTS (SELECT 1 FROM session sx WHERE sx.id = v.session_id AND ${coveredBy("sx", "$3")})
        AND NOT EXISTS (SELECT 1 FROM attendance_group ag WHERE ag.date = v.date AND ag.group_id = v.group_id AND ag.session_id = v.session_id AND NOT ${SKIPPED()}) ORDER BY g.name, v.date`,
-    [from, to, only, zurichToday()],
+    [from, to, c.id, zurichToday()],
   )).rows as { date: string; gid: string; gname: string }[];
   const days = (kind?: string) => new Set(rec.filter((r) => kind ? r.kind === kind : r.kind === "Training").map((r) => r.date)).size;
   const grouped = (rows: { date: string; gid: string; gname: string }[]) => {
@@ -113,23 +116,29 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
     return { ...c, people: m.length, missingNumbers: m.filter((x) => !x.jsNumber).length };
   };
 
-  /** 400 when a group does not exist, or when another active course covers one of the groups in an overlapping period. */
+  /** 400 when a group does not exist, or when another active course covers one of the course's times in an overlapping period (times are written first, so a 400 rolls them back). */
   const check = async (q: Q, c: Course) => {
     if (c.to < c.from) throw new HttpError(400, "validation");
     const n = (await q.query("SELECT count(*)::int AS n FROM training_group WHERE id = ANY($1)", [c.groupIds])).rows[0].n;
     if (n !== c.groupIds.length) throw new HttpError(400, "validation");
-    if (!c.archived && c.groupIds.length &&
+    if (!c.archived &&
       (await q.query(
-        `SELECT 1 FROM js_course o JOIN js_course_group g ON g.course_id = o.id
-         WHERE NOT o.archived AND o.id <> $1 AND o.date_from <= $3 AND o.date_to >= $2 AND g.group_id = ANY($4) LIMIT 1`,
-        [c.id, c.from, c.to, c.groupIds],
+        `SELECT 1 FROM js_course o JOIN js_course_time ot ON ot.course_id = o.id JOIN js_course_time t ON t.course_id = $1 AND t.training_id = ot.training_id AND t.weekday = ot.weekday AND t.start_time = ot.start_time
+         WHERE NOT o.archived AND o.id <> $1 AND o.date_from <= $3 AND o.date_to >= $2 LIMIT 1`,
+        [c.id, c.from, c.to],
       )).rowCount) throw new HttpError(400, "validation");
   };
-  const write = async (q: Q, c: Course) => {
-    await check(q, c);
+  /** `groupIds` changed: the course covers every current training time of the groups' trainings (a training that is not archived). */
+  const write = async (q: Q, c: Course, setTimes: boolean) => {
     await q.query("UPDATE js_course SET name = $2, nds_number = $3, date_from = $4, date_to = $5, archived = $6 WHERE id = $1", [c.id, c.name, c.ndsNumber, c.from, c.to, c.archived]);
-    await q.query("DELETE FROM js_course_group WHERE course_id = $1", [c.id]);
-    if (c.groupIds.length) await q.query("INSERT INTO js_course_group (course_id, group_id) SELECT $1, unnest($2::uuid[])", [c.id, c.groupIds]);
+    if (setTimes) {
+      await q.query("DELETE FROM js_course_time WHERE course_id = $1", [c.id]);
+      await q.query(
+        `INSERT INTO js_course_time (course_id, training_id, weekday, start_time)
+         SELECT DISTINCT $1::uuid, tt.training_id, tt.weekday, tt.start_time FROM training_time tt JOIN training t ON t.id = tt.training_id AND NOT t.archived
+         WHERE tt.training_id IN (SELECT training_id FROM training_group WHERE id = ANY($2))`, [c.id, c.groupIds]);
+    }
+    await check(q, c);
   };
   const clean = (s: string | null | undefined) => s?.trim() || null;
 
@@ -143,7 +152,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
     const b = req.body as { name: string; ndsNumber?: string | null; from: string; to: string; groupIds: string[] };
     const c = await tx(db, async (q) => {
       const id = (await q.query("INSERT INTO js_course (name, date_from, date_to) VALUES ($1, $2, $3) RETURNING id", [b.name.trim(), b.from, b.to])).rows[0].id as string;
-      await write(q, { id, name: b.name.trim(), ndsNumber: clean(b.ndsNumber), from: b.from, to: b.to, archived: false, groupIds: b.groupIds });
+      await write(q, { id, name: b.name.trim(), ndsNumber: clean(b.ndsNumber), from: b.from, to: b.to, archived: false, groupIds: b.groupIds }, true);
       await audit(q, req.user!, "people", "js.course.create", `J+S-Kurs «${b.name.trim()}» angelegt`, { courseId: id });
       return out(q, await loadCourse(q, id));
     });
@@ -157,7 +166,8 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
       const cur = (await q.query(`${SELECT} WHERE c.id = $1 FOR UPDATE OF c`, [(req.params as { id: string }).id])).rows[0] as Course | undefined;
       if (!cur) throw new HttpError(404, "not_found");
       const next: Course = { ...cur, ...b, name: b.name?.trim() ?? cur.name, ndsNumber: b.ndsNumber === undefined ? cur.ndsNumber : clean(b.ndsNumber) };
-      await write(q, next);
+      // A `groupIds` equal to the derived list leaves the times as they are, so a rename from an old app keeps a selection made in version 2.
+      await write(q, next, b.groupIds !== undefined && [...b.groupIds].sort().join() !== cur.groupIds.join());
       if (b.archived !== undefined && b.archived !== cur.archived) await audit(q, req.user!, "people", "js.course.archive", `J+S-Kurs «${cur.name}» ${b.archived ? "archiviert" : "wiederhergestellt"}`, { courseId: cur.id });
       else await audit(q, req.user!, "people", "js.course.update", `J+S-Kurs «${cur.name}» geändert`, { courseId: cur.id });
       return out(q, await loadCourse(q, cur.id));
@@ -184,7 +194,8 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
     const body = await tx(db, async (c) => {
       const course = await loadCourse(c, (req.params as { id: string }).id);
       const p = await period(c, course, q, true);
-      const file = sheet ? formatSheet(await buildSheet(c, p.from, p.to, undefined, course.groupIds)) : formatAwk((await buildAwk(c, p.from, p.to, undefined, course.groupIds)).lines);
+      const place = (await c.query("SELECT place FROM js_course WHERE id = $1", [course.id])).rows[0].place as string | null;
+      const file = sheet ? formatSheet(await buildSheet(c, p.from, p.to, undefined, course)) : formatAwk((await buildAwk(c, p.from, p.to, undefined, { id: course.id, place })).lines);
       await audit(c, req.user!, "people", "js.export", `J+S-Kurs «${course.name}» exportiert (${sheet ? "Tabelle" : "NDS"}, ${dmy(p.from)} bis ${dmy(p.to)})`, { courseId: course.id, format: sheet ? "sheet" : "nds", from: p.from, to: p.to, lines: file.split("\r\n").length - 2 });
       reply.header("Content-Disposition", `attachment; filename="${sheet ? "anwesenheit" : "nds-awk"}-${slug(course.name)}-${p.from}-${p.to}.csv"`).type("text/csv; charset=utf-8");
       return file;

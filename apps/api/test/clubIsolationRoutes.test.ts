@@ -153,7 +153,8 @@ beforeAll(async () => {
   await ins("attendance_day", { date: "2026-11-13", kind: "Training", saved_by: ids.person }, "date");
   await ins("attendance_leader", { date: "2026-11-13", group_id: ids.group, person_id: ids.person }, "date");
   ids.course = await ins("js_course", { name: `${MARK} Kurs`, date_from: "2026-08-01", date_to: "2027-07-31" });
-  await ins("js_course_group", { course_id: ids.course, group_id: ids.group }, "course_id");
+  await ins("js_course_time", { course_id: ids.course, training_id: ids.training, weekday: 1, start_time: "18:00" }, "course_id");
+  await ins("js_course_function", { course_id: ids.course, person_id: ids.person, function: "hilfsleiter" }, "course_id");
   await ins("attendance_driver", { date: "2026-11-13", person_id: ids.person }, "date");
   await ins("attendance_group", { date: "2026-11-13", group_id: ids.group, recorded_by: ids.person }, "date");
   await ins("attendance", { date: "2026-11-13", person_id: ids.gymnastPerson, group_id: ids.group }, "date");
@@ -258,6 +259,8 @@ describe("a row cannot reference another club's row", () => {
     await crossFk("session_training_id_club_fkey", "INSERT INTO session (club_id, training_id, date, start_time, end_time, facility_id) VALUES ($1, $2, '2026-12-24', '10:00', '11:00', $3)", B, aTraining, ids.hall);
     await crossFk("training_time_facility_id_club_fkey", "INSERT INTO training_time (club_id, training_id, weekday, start_time, end_time, facility_id) VALUES ($1, $2, 1, '10:00', '11:00', $3)", B, ids.training, aHall);
     await crossFk("calendar_entry_facility_id_club_fkey", "INSERT INTO calendar_entry (club_id, from_date, to_date, label, facility_id) VALUES ($1, '2026-12-24', '2026-12-24', 'x', $2)", B, aHall);
+    await crossFk("js_course_time_club_id_training_id_fkey", "INSERT INTO js_course_time (club_id, course_id, training_id, weekday, start_time) VALUES ($1, $2, $3, 2, '10:00')", B, ids.course, aTraining);
+    await crossFk("js_course_function_club_id_person_id_fkey", "INSERT INTO js_course_function (club_id, course_id, person_id, function) VALUES ($1, $2, $3, 'leiter')", B, ids.course, aPerson);
     await cross("INSERT INTO coach_slot (club_id, group_session_id, person_id, origin) VALUES ($1, $2, $3, 'regular')", B, ids.groupSession, aPerson);
     await cross("INSERT INTO participation (club_id, person_id, group_id) VALUES ($1, $2, (SELECT id FROM training_group WHERE club_id = $3 LIMIT 1))", B, ids.person, s.clubId);
     await cross("INSERT INTO packet_getu_group (club_id, group_id, rotation, per_session) VALUES ($1, (SELECT id FROM training_group WHERE club_id = $2 LIMIT 1), '{}', 0)", B, s.clubId);

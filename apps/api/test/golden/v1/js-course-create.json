@@ -6,8 +6,10 @@
   "to": "2026-10-31",
   "archived": false,
   "groupIds": [
-    "<id 1>"
+    "<id 1>",
+    "<id 2>",
+    "<id 3>"
   ],
-  "people": 8,
-  "missingNumbers": 8
+  "people": 27,
+  "missingNumbers": 27
 }

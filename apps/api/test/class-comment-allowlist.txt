@@ -121,9 +121,6 @@ js_course.date_to
 js_course.id
 js_course.name
 js_course.nds_number
-js_course_group.club_id
-js_course_group.course_id
-js_course_group.group_id
 login_attempt.failures
 login_attempt.login
 login_attempt.since

@@ -4,6 +4,7 @@ import { auth } from "./auth.js";
 import { SKIPPED } from "./attendance.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
+import { coveredBy } from "./jsScope.js";
 import { jsTaken } from "./people.js";
 
 // Exports recorded attendance as NDS (Nationale Datenbank Sport) and AWK (Anwesenheitskontrolle) files, following docs/nds/reference.md, and reads the NDS «Teilnehmende» file.
@@ -30,16 +31,16 @@ export const formatAwk = (lines: Line[]) =>
 type P = { id: string; name: string; js: string | null };
 export type Warning = { personId: string; name: string; issue: "missing" | "invalid" };
 
-/** Lines and warnings for recorded, non-empty, non-cancelled group sessions of kind Training between `from` and `to` (a group filter is optional). */
-export async function buildAwk(q: Q, from: string, to: string, group?: string, only?: string[]) {
+/** Lines and warnings for recorded, non-empty, non-cancelled group sessions of kind Training between `from` and `to` (a group filter is optional). A course restricts them to its covered sessions; ORT (the NDS place column) is the course's place, else the facility name. */
+export async function buildAwk(q: Q, from: string, to: string, group?: string, course?: { id: string; place: string | null }) {
   const acts = (await q.query(
     `SELECT to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, ag.session_id AS sid, to_char(x.start_time, 'HH24:MI') AS start,
-       (extract(epoch FROM x.end_time - x.start_time) / 60)::int AS minutes, h.name AS hall
+       (extract(epoch FROM x.end_time - x.start_time) / 60)::int AS minutes, COALESCE($4::text, h.name) AS hall
      FROM attendance_group ag JOIN group_session gs ON gs.group_id = ag.group_id AND gs.session_id = ag.session_id JOIN session x ON x.id = gs.session_id JOIN facility h ON h.id = x.facility_id
      WHERE ag.date BETWEEN $1 AND $2 AND NOT ag.empty AND NOT ${SKIPPED()} AND x.status = 'planned' AND gs.status = 'planned'
-       AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = ag.date), 'Training') = 'Training' AND ($3::uuid[] IS NULL OR ag.group_id = ANY($3))
+       AND COALESCE((SELECT kind FROM attendance_day d WHERE d.date = ag.date), 'Training') = 'Training' AND ($3::uuid IS NULL OR ${coveredBy("x", "$3")})
      ORDER BY ag.date, x.start_time, ag.group_id`,
-    [from, to, only ?? null],
+    [from, to, course?.id ?? null, course?.place ?? null],
   )).rows as { date: string; gid: string; sid: string; start: string; minutes: number; hall: string }[];
   const present = (await q.query(`SELECT to_char(a.date, 'YYYY-MM-DD') AS date, a.group_id AS gid, a.session_id AS sid, p.id, p.name, p.js_number AS js FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2`, [from, to])).rows;
   const leaders = (await q.query(`SELECT to_char(l.date, 'YYYY-MM-DD') AS date, l.group_id AS gid, l.session_id AS sid, p.id, p.name, p.js_number AS js FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date BETWEEN $1 AND $2`, [from, to])).rows;
@@ -81,16 +82,16 @@ export const formatSheet = (rows: string[][]) => "﻿" + [SHEET_HEADER.split(";"
 type SheetGroup = { date: string; gid: string; sid: string | null; empty: boolean; skipped: boolean; gname: string; tname: string; start: string | null; end: string | null; hall: string | null; gsid: string | null; cancelled: boolean };
 
 /** One row per person per recorded group session (days with saved attendance), leaders first; see GET /attendance/export in the contract. A day row (no session) is listed only when its group has no planned session that date, and as «kein Training» when it has a cancelled one. */
-export async function buildSheet(q: Q, from: string, to: string, group?: string, only?: string[]) {
+export async function buildSheet(q: Q, from: string, to: string, group?: string, course?: { id: string }) {
   const groups = (await q.query(
     `SELECT DISTINCT ON (ag.date, ag.group_id, ag.session_id) to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS gid, ag.session_id AS sid, ag.empty, ${SKIPPED()} AS skipped, g.name AS gname, t.name AS tname,
        to_char(x.start_time, 'HH24:MI') AS start, to_char(x.end_time, 'HH24:MI') AS "end", h.name AS hall, gs.id AS gsid, (gs.id IS NOT NULL AND NOT (x.status = 'planned' AND gs.status = 'planned')) AS cancelled
      FROM attendance_group ag JOIN training_group g ON g.id = ag.group_id JOIN training t ON t.id = g.training_id
      LEFT JOIN (group_session gs JOIN session x ON x.id = gs.session_id JOIN facility h ON h.id = x.facility_id) ON gs.group_id = ag.group_id AND x.date = ag.date AND (ag.session_id IS NULL OR gs.session_id = ag.session_id)
-     WHERE ag.date BETWEEN $1 AND $2 AND ($3::uuid[] IS NULL OR ag.group_id = ANY($3))
+     WHERE ag.date BETWEEN $1 AND $2 AND ($3::uuid IS NULL OR (ag.session_id IS NOT NULL AND ${coveredBy("x", "$3")}))
        AND (ag.session_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM group_session g2 JOIN session x2 ON x2.id = g2.session_id WHERE g2.group_id = ag.group_id AND x2.date = ag.date AND x2.status = 'planned' AND g2.status = 'planned'))
      ORDER BY ag.date, ag.group_id, ag.session_id, x.start_time`,
-    [from, to, only ?? null],
+    [from, to, course?.id ?? null],
   )).rows as SheetGroup[];
   type Row = { date: string; gid: string; sid: string | null; id: string; first: string; last: string };
   const present = (await q.query("SELECT to_char(a.date, 'YYYY-MM-DD') AS date, a.group_id AS gid, a.session_id AS sid, p.id, p.first_name AS first, p.last_name AS last FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2", [from, to])).rows as Row[];

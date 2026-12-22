@@ -5,6 +5,7 @@ import { tx, type Db, type Q } from "./db.js";
 import { isV2 } from "./codes.js";
 import { isV2Api } from "./edge.js";
 import { HttpError } from "./errors.js";
+import { covers } from "./jsScope.js";
 import { LEADER_ROLES } from "./people.js";
 import { getSeason } from "./season.js";
 
@@ -206,7 +207,7 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
       for (const g of b.groups) if (g.skipped && await here(g.groupId)) throw new HttpError(400, "validation");
       for (const g of b.groups) if (g.skipped !== undefined && wasSkipped.has(K(g.groupId)) !== nowSkipped.has(K(g.groupId)) && !detail.has(K(g.groupId))) detail.set(K(g.groupId), { added: [], removed: [] });
 
-      // Leitung per group: a sent list replaces the group's saved one; a person already saved keeps their stored function, the snapshot of the day they were saved.
+      // Leitung per group: a sent list replaces the group's saved one; a person already saved keeps their stored function, the snapshot of the day they were saved. A new one gets their function in the active course covering the session, else their own.
       const leaderLog = new Map<string, string[]>();
       for (const g of b.groups) {
         if (!g.leaders) continue;
@@ -215,7 +216,10 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
         const gone = have.filter((p) => !want.includes(p)), fresh = want.filter((p) => !have.includes(p));
         if (!gone.length && !fresh.length) continue;
         await c.query("DELETE FROM attendance_leader WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $4::uuid AND person_id = ANY($3)", [d, g.groupId, gone, s]);
-        await c.query("INSERT INTO attendance_leader (date, session_id, group_id, person_id, function) SELECT $1, $2, $3, id, coach_function FROM person WHERE id = ANY($4)", [d, s, g.groupId, fresh]);
+        await c.query(
+          `INSERT INTO attendance_leader (date, session_id, group_id, person_id, function) SELECT $1, $2, $3, p.id, COALESCE(
+             (SELECT f.function FROM js_course_function f JOIN js_course jc ON jc.id = f.course_id JOIN session jx ON jx.id = $2 WHERE f.person_id = p.id AND NOT jc.archived AND ${covers("jx", "jc")} ORDER BY jc.id LIMIT 1), p.coach_function)
+           FROM person p WHERE p.id = ANY($4)`, [d, s, g.groupId, fresh]);
         leaderLog.set(K(g.groupId), want.map((p) => names.get(p)!).sort((x, y) => x.localeCompare(y, "de")));
       }
       for (const k of new Set([...detail.keys(), ...leaderLog.keys()])) {

@@ -5,3 +5,4 @@ Every review of the crypto specification and of crypto, auth, permission and mig
 | Date | Topic | Verdict |
 |---|---|---|
 | 2026-12-19 | [libsodium spike (ADR 0018)](2026-12-19-libsodium-spike.md) | no blocker; three gates for M6.3 |
+| 2026-12-22 | [J+S course by training time (ADR 0015, PR 2)](2026-12-22-js-course-time.md) | approve; two minor |

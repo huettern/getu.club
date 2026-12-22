@@ -16,6 +16,7 @@ const dir = new URL("../migrations/", import.meta.url);
 // These tests were written for the 030 schema, and the packet migrations 031 and 032 have their own tests below.
 const to030 = (all: Migration[]) => all.filter((f) => f.name < "031");
 const to038 = (all: Migration[]) => all.filter((f) => f.name < "039");
+const to042 = (all: Migration[]) => all.filter((f) => f.name < "043");
 
 let admin: pg.Pool, db: pg.Pool, schema: string;
 beforeAll(async () => {
@@ -402,7 +403,7 @@ describe("the migration runner", () => {
   it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names).toEqual([...names].sort());
-    expect(names.slice(-5)).toEqual(["038_request_count_day.sql", "039_person_names.sql", "040_attendance_skipped.sql", "041_group_color.sql", "042_attendance_session.sql"]);
+    expect(names.slice(-5)).toEqual(["039_person_names.sql", "040_attendance_skipped.sql", "041_group_color.sql", "042_attendance_session.sql", "043_js_course_time.sql"]);
   });
 
   it("refuses a repeated number and a missing packet folder", () => {
@@ -816,6 +817,62 @@ describe("migration 042_attendance_session", () => {
   });
 });
 
+describe("migration 043_js_course_time", () => {
+  it("copies a course to the slots of its groups' times and of its sessions, names a course cut by group, and keeps each club's rows apart", async () => {
+    const ids: Record<string, string> = {};
+    await at030(async (q) => {
+      const hall = await one(q, "INSERT INTO facility (name) VALUES ('H') RETURNING id");
+      const tr = await one(q, "INSERT INTO training (name, pos) VALUES ('T1', 0) RETURNING id");
+      const tr2 = await one(q, "INSERT INTO training (name, pos) VALUES ('T2', 1) RETURNING id");
+      const group = (t: string, name: string) => one(q, "INSERT INTO training_group (training_id, name, level, coaches_needed, pos) VALUES ($1, $2, 'x', 1, 0) RETURNING id", [t, name]);
+      const [g1, g2, g3] = [await group(tr, "G1"), await group(tr, "G2"), await group(tr2, "G3")];
+      const time = (t: string, weekday: number, start: string) => one(q, "INSERT INTO training_time (training_id, weekday, start_time, end_time, facility_id) VALUES ($1, $2, $3, $4, $5) RETURNING id", [t, weekday, start, "21:00", hall]);
+      const mon = await time(tr, 1, "18:00");
+      await time(tr2, 3, "17:00");
+      const session = async (t: string, g: string, date: string, start: string, tt: string | null) => {
+        const x = await one(q, "INSERT INTO session (training_id, training_time_id, date, start_time, end_time, facility_id) VALUES ($1, $2, $3, $4, '21:00', $5) RETURNING id", [t, tt, date, start, hall]);
+        await q.query("INSERT INTO group_session (session_id, group_id) VALUES ($1, $2)", [x, g]);
+        return x;
+      };
+      // 2026-12-08 is a Tuesday: a one-off, a session whose time was deleted (Friday 17:00), a moved session of the Monday time (on a Wednesday), and one outside the period
+      await session(tr, g1, "2026-12-08", "19:00", null);
+      await session(tr, g1, "2026-12-11", "17:00", null);
+      await session(tr, g1, "2026-12-09", "20:00", mon);
+      await session(tr, g1, "2027-06-01", "10:00", null);
+      await session(tr, g2, "2026-12-07", "18:00", mon); // the group the course does not name
+      await session(tr2, g3, "2026-12-09", "17:00", null);
+      ids.cut = await one(q, "INSERT INTO js_course (name, date_from, date_to) VALUES ('Cut', '2026-12-01', '2026-12-31') RETURNING id");
+      ids.whole = await one(q, "INSERT INTO js_course (name, date_from, date_to) VALUES ('Whole', '2026-12-01', '2026-12-31') RETURNING id");
+      await q.query("INSERT INTO js_course_group (course_id, group_id) VALUES ($1, $2), ($3, $4)", [ids.cut, g1, ids.whole, g3]);
+      Object.assign(ids, { tr, tr2 });
+      // a second club with a course of its own
+      const other = await one(q, "INSERT INTO club (slug, name) VALUES ('b', 'B') RETURNING id");
+      const trB = await one(q, "INSERT INTO training (club_id, name, pos) VALUES ($1, 'TB', 0) RETURNING id", [other]);
+      const gB = await one(q, "INSERT INTO training_group (club_id, training_id, name, level, coaches_needed, pos) VALUES ($1, $2, 'GB', 'x', 1, 0) RETURNING id", [other, trB]);
+      const hallB = await one(q, "INSERT INTO facility (club_id, name) VALUES ($1, 'HB') RETURNING id", [other]);
+      await q.query("INSERT INTO training_time (club_id, training_id, weekday, start_time, end_time, facility_id) VALUES ($1, $2, 5, '16:00', '17:00', $3)", [other, trB, hallB]);
+      ids.b = await one(q, "INSERT INTO js_course (club_id, name, date_from, date_to) VALUES ($1, 'B', '2026-12-01', '2026-12-31') RETURNING id", [other]);
+      await q.query("INSERT INTO js_course_group (club_id, course_id, group_id) VALUES ($1, $2, $3)", [other, ids.b, gB]);
+      ids.other = other;
+    }, async (p, q) => {
+      const notices: string[] = [];
+      const p2 = new pg.Pool({ connectionString: URL_, options: `-c search_path=${(await p.query("SELECT current_schema() AS s")).rows[0].s}` });
+      p2.on("connect", (c) => c.on("notice", (m) => notices.push(m.message)));
+      await migrate(p2);
+      await p2.end();
+      expect(notices.filter((n) => n.startsWith("js course"))).toEqual([`js course ${ids.cut} is cut by group in training ${ids.tr}`]);
+      const slots = async (course: string) => (await rows(q, `SELECT weekday, to_char(start_time, 'HH24:MI') AS start FROM js_course_time WHERE course_id = '${course}' ORDER BY 1, 2`)).map((r) => `${r.weekday} ${r.start}`);
+      expect(await slots(ids.cut)).toEqual(["1 18:00", "2 19:00", "5 17:00"]); // the Monday time, the one-off, the session of a deleted time; the moved session has the Monday slot; the session out of the period adds none
+      expect(await slots(ids.whole)).toEqual(["3 17:00"]);
+      expect(await rows(q, `SELECT club_id FROM js_course_time WHERE course_id = '${ids.b}'`)).toEqual([{ club_id: ids.other }]);
+      expect((await rows(q, "SELECT to_regclass('js_course_group') AS t"))[0].t).toBeNull();
+      expect(await rows(q, "SELECT col_description('js_course'::regclass, a.attnum) AS c FROM pg_attribute a WHERE a.attrelid = 'js_course'::regclass AND a.attname = 'place'")).toEqual([{ c: "class: js" }]);
+      await expect(q.query("UPDATE js_course SET place = ' x'")).rejects.toThrow(/place/);
+      await expect(q.query("INSERT INTO js_course_function (course_id, person_id, function) VALUES ($1, $1, 'x')", [ids.cut])).rejects.toThrow();
+    }, to042);
+  });
+});
+
 describe("a full migrate", () => {
   it("gives every club table row security, the club_isolation policy and exactly the four data grants of the app role", async () => {
     const sc = `t_${randomUUID().replace(/-/g, "")}`;
@@ -861,7 +918,7 @@ describe("a full migrate", () => {
     try {
       await migrate(p);
       await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
-      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 042_attendance_session.sql is already applied/);
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 043_js_course_time.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);
