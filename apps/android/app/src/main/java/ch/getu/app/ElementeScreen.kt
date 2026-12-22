@@ -369,7 +369,7 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
         err = ""
         try {
             // A new list is created with its items in one request: two calls once left an empty list behind when the second one failed.
-            val target = if (create != null) api.call { api.elements.createElementList(ElementListInput(if (routine) ListKind.routine else ListKind.list, create, ids.map { ElementListInputItemsInner(it) }, emptyList(), emptyList(), if (routine) app else null)) }.let { it.id to it.name }
+            val target = if (create != null) api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = create, items = ids.map { ElementListInputItemsInner(elementId = it) }, people = emptyList(), groups = emptyList(), apparatus = if (routine) app else null)) }.let { it.id to it.name }
             else { val t = l!!; api.call { api.elements.appendElementListItems(t.id, AppendElementListItemsRequest(ids)) }; t.id to t.name }
             onDone("${if (ids.size == 1) "1 Element" else "${ids.size} Elemente"} zu «${target.second}» hinzugefügt.")
         } catch (e: ApiError) { err = errText(e); busy = false }

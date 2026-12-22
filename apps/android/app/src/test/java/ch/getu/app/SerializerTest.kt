@@ -67,7 +67,7 @@ class SerializerTest {
     @Test fun elementListsKeepApparatusAsCode() {
         val l = json.decodeFromString<ElementList>("""{"id":"$id","kind":"routine","name":"Boden","apparatus":"BO","category":"K4","items":[],"people":[],"groups":[],"updatedAt":"2026-11-14T10:00:00Z","updatedBy":{"id":"$id","name":"A"}}""")
         assertEquals("BO", l.apparatus)
-        assertEquals("""{"kind":"routine","name":"Boden","items":[],"people":[],"groups":[],"apparatus":"BO"}""", json.encodeToString(ElementListInput("routine", "Boden", emptyList(), emptyList(), emptyList(), "BO")))
+        assertEquals("""{"kind":"routine","name":"Boden","items":[],"people":[],"groups":[],"apparatus":"BO"}""", json.encodeToString(ElementListInput(kind = "routine", name = "Boden", items = emptyList(), people = emptyList(), groups = emptyList(), apparatus = "BO")))
     }
 
     @Test fun attendanceDayDecodes() {

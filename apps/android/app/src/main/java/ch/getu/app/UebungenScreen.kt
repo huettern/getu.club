@@ -77,7 +77,7 @@ class UebungenViewModel : ViewModel() {
     suspend fun create(app: String?): UUID? {
         val api = GetuApp.api
         val routine = app != null
-        return try { api.call { api.elements.createElementList(ElementListInput(if (routine) ListKind.routine else ListKind.list, if (routine) "Neue Übung" else "Neue Liste", emptyList(), emptyList(), emptyList(), app)) }.id }
+        return try { api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = if (routine) "Neue Übung" else "Neue Liste", items = emptyList(), people = emptyList(), groups = emptyList(), apparatus = app)) }.id }
         catch (e: ApiError) { state.update { it.copy(error = errText(e)) }; null }
     }
 }

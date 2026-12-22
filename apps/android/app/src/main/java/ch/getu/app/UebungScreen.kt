@@ -97,7 +97,7 @@ data class Draft(val routine: Boolean, val name: String, val apparatus: String?,
 private fun toDraft(l: ElementList) =
     Draft(l.kind == ListKind.routine, l.name, l.apparatus, l.category, l.items.mapIndexed { i, it -> ListItem(it.element, it.note.orEmpty(), i) }, l.people, l.groups)
 
-private fun itemsOf(d: Draft) = d.items.map { ElementListInputItemsInner(it.element.id, it.note.trim().ifEmpty { null }) }
+private fun itemsOf(d: Draft) = d.items.map { ElementListInputItemsInner(elementId = it.element.id, note = it.note.trim().ifEmpty { null }) }
 
 class UebungViewModel : ViewModel() {
     data class State(
@@ -155,8 +155,9 @@ class UebungViewModel : ViewModel() {
         state.update { it.copy(busy = true, err = "") }
         try {
             val req = ReplaceElementListRequest(
-                if (d.routine) ListKind.routine else ListKind.list, d.name.trim(),
-                itemsOf(d), d.people.map { it.id }, d.groups.map { it.id }, base.updatedAt, d.apparatus, if (d.routine) d.category else null,
+                kind = if (d.routine) ListKind.routine else ListKind.list, name = d.name.trim(),
+                items = itemsOf(d), people = d.people.map { it.id }, groups = d.groups.map { it.id }, updatedAt = base.updatedAt,
+                apparatus = d.apparatus, category = if (d.routine) d.category else null,
             )
             adopt(api.call { api.elements.replaceElementList(base.id, req) }, saved = true)
         } catch (e: ApiError) {
@@ -180,10 +181,10 @@ class UebungViewModel : ViewModel() {
         val l = state.value.base ?: return null
         val routine = l.kind == ListKind.routine && !asList
         return try {
-            val items = l.items.map { ElementListInputItemsInner(it.element.id, it.note) }
+            val items = l.items.map { ElementListInputItemsInner(elementId = it.element.id, note = it.note) }
             val body = ElementListInput(
-                if (routine) ListKind.routine else ListKind.list, (l.name + if (asList) " (Liste)" else " (Kopie)").take(120),
-                items, emptyList(), emptyList(), if (routine) l.apparatus else null, if (routine) l.category else null,
+                kind = if (routine) ListKind.routine else ListKind.list, name = (l.name + if (asList) " (Liste)" else " (Kopie)").take(120),
+                items = items, people = emptyList(), groups = emptyList(), apparatus = if (routine) l.apparatus else null, category = if (routine) l.category else null,
             )
             api.call { api.elements.createElementList(body) }.id
         } catch (e: ApiError) { state.update { it.copy(err = errText(e)) }; null }
