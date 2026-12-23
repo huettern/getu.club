@@ -20,4 +20,4 @@ func mkSession(_ t: Int, _ groups: [GroupSession], status: TrainingStatus = V.pl
 func mkDay(_ date: String, _ sessions: [Session], calendar: [Day.calendarPayloadPayload] = []) -> Day {
     .init(date: date, calendar: calendar, absences: [], sessions: sessions, clashes: [])
 }
-func mkNote(_ label: String, _ noTraining: Bool) -> Day.calendarPayloadPayload { .init(label: label, noTraining: noTraining) }
+func mkNote(_ label: String, _ noTraining: Bool) -> Day.calendarPayloadPayload { .init(id: UUID().uuidString, label: label, noTraining: noTraining) }
