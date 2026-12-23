@@ -1,6 +1,6 @@
 # Data inventory: every stored field today, its class and its fate
 
-Date: 2026-12-22 · Source: getu migrations `001`–`047`, plus the on-device storage of the phone key work (section «On the device») · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
+Date: 2026-12-23 · Source: getu migrations `001`–`048` and the planned `049`–`050` (ADR 0024), plus the on-device storage of the phone key work (section «On the device») · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
 
 ## Platform (global, no club_id)
 
@@ -8,12 +8,13 @@ Date: 2026-12-22 · Source: getu migrations `001`–`047`, plus the on-device st
 |---|---|---|---|
 | account.email | login e-mail | meta | keep |
 | *(new)* `Me.accountId` (API v2, `GET /me`, `POST /auth/session`, `POST /auth/invites/{token}`) | the account's own id (`account.id`), in the response to that account's session only; no column of its own | meta | new API field, no new storage; v1 unchanged |
+| *(new)* API-only ids and copies (v2 `core.yaml`, 2026-12-23) | `PlanPreview.skipped[].calendarEntryId`, `trainingId`, `Clash.groups[].trainingId`, `groupId`, `PlanItem.trainingId`, `groups[].groupId`, `CoachName.personId` (structure: ids beside the names they replace); `AttendanceDay.groups[].courseFunctions` (`personId`, `rowId` structure; `function`, `functionCt` personal): the J+S course functions of the course covering an attendance entry, now readable by its coaches, so a coach's client can copy a leader's function sealed (ADR 0020 decision for Noah 1 (b)) | as listed | new API fields, no new storage; the copied names are removed by the contract release |
 | *(new, R1, not yet in force)* `LoginInput.authKey` (`api/v2/crypto.yaml`) | `auth_key` derived on the client from the password and the account's salt (crypto spec §4.2), sent with `login` in place of the password. A password-equivalent credential: it must never be stored (the server keeps only an Argon2id verifier, replacing `account.password_hash`) or logged | meta (credential; the contract marks it `meta`, see open questions) | new at R1 |
 | account.username | legacy login | meta | drop (ADR 0008) |
 | account.password_hash | scrypt | meta | replace by Argon2id verifier of `auth_key`. Password rule (ADR 0016): the server compares the password with the plaintext e-mail and names and refuses it if little remains. This name check is a pre-phase-4 shortcut: once names are sealed and the server no longer sees the password (ADR 0008 decision 2), the rule and its list move into the clients |
 | *(new)* platform users read (`GET /platform/users`, v2) | per account: `email`, `platformAdmin`, login status (`login`), and per club `clubId`, `personId`, `clubName`, highest role. No name, no last login, no created-at (Noah, 2026-12-12). Platform admins only; every opening writes one `platform_audit` line `users.list` with actor and time, no content | meta | new; read of existing columns, no new storage |
 | account.email_verified_at, last_login_at, login_locked, platform_admin, last_club_id, created_at | login state | meta | keep |
-| login_session.* | hashed token, account, club, expiry, acting role (a lower role the session acts with, ADR 0022) | meta | keep |
+| login_session.* | hashed token, account, club, expiry, acting role (a lower role the session acts with, ADR 0022); `support_grant_id` (`049`): the support grant a platform admin's session is bound to (ADR 0024) | meta | keep; the binding is cleared when the grant ends |
 | invite.* | hashed token, purpose, e-mail, expiry | meta | keep; add invite MAC fields (crypto spec §6.3) |
 | login_attempt.login | tried login string (may be any text); from R1 the e-mail only (`LoginInput.login`) | meta | keep 1 day, as today |
 | club.slug, name, status, features, packets, created_at | club identity | meta | keep; `name` stays plaintext (needed for login and club list) — say so in the processing agreement |
@@ -26,7 +27,7 @@ Date: 2026-12-22 · Source: getu migrations `001`–`047`, plus the on-device st
 | account.pw_salt, pw_ops, pw_mem (`045`) | random 16-byte salt and Argon2id cost of the account's password; public to anyone who asks `prelogin` (2b), not a secret | meta | new; kept while the account exists |
 | *(new)* account_key (`045`) | per account: `suite`, `x_pk`, `s_pk`, `sig` (public keys and their self-signature), `seal_amk` (account master key sealed under a key the server never holds), `created_at` | meta | new; deleted with the account (cascade) |
 | *(new)* account_unlock (`045`) | per unlock method (`password`, `passkey`, `recovery`; `device` never reaches the server): `method_id` (passkey credential id, public), `wrapped` (ciphertext of the account master key), `created_at` | meta | new; deleted with the account (cascade); one row per method, replaced on change |
-| *(new)* privacy_acceptance (`045`) | `account_id`, agreement `version`, `accepted_at`, `channel` (`web`, `android`, `ios`, `unknown`). No foreign key: after the account row is deleted the row holds an id no e-mail leads to (pseudonymous). The API role cannot update or delete it | meta | new; kept 3 years after account closure (proof of acceptance), then deleted by the owner-role job (to be written, M6 open point) |
+| *(new)* privacy_acceptance (`045`) | `account_id`, agreement `version`, `accepted_at`, `channel` (`web`, `android`, `ios`, `unknown`). No foreign key: after the account row is deleted the row holds an id no e-mail leads to (pseudonymous). The API role cannot update or delete it | meta | new; kept 3 years after account closure (proof of acceptance): `048` adds `closed_at`, set by a trigger when the account row is deleted (rows of accounts closed before `048` count their 3 years from the migration; a row inserted after its account was deleted is stamped by the purge job); the API process deletes rows more than 3 years past it hourly on the owner connection (`purgeClosedAcceptances`) |
 
 ## On the device (never sent to the server)
 
@@ -40,6 +41,7 @@ Written by the app on the person's own phone (and, for the epoch floor, by the w
 | Android prefs `preloginSeen`; iOS UserDefaults `getu.preloginSeen` | one flag: this device has seen `prelogin` answer (no personal data) | meta | new; kept until app data is cleared |
 | Android prefs `rosterHead.<clubId>`; iOS UserDefaults `getu.rosterHead.<clubId>` | `seq:hash` of the last club roster entry this device checked (a copy of the head of `club_roster`, `meta`) | meta | new; never removed by logout, so fork detection survives a new session; kept until app data is cleared |
 | Android prefs `epochFloor.<clubId>.<scope>`; iOS UserDefaults `getu.epochFloor.<clubId>.<scope>`; web `localStorage` `getu.epochFloor.<clubId>` (JSON per scope) | the highest key epoch per scope 1 to 3 this device opened from a current admin (ADR 0023; copies of `club_scope.epoch`) | meta | new; never removed by logout; kept until app or site data is cleared |
+| *(new)* web `localStorage` `getu.logHead.<clubId>.grant`, `getu.logHead.<clubId>.access` | `seq:hash` of the last grant log and access log entry this browser checked (ADR 0024; copies of the log heads) | meta | new; club admins only; kept until site data is cleared |
 
 The club keys the person holds (`clubKeys`, Android; `KeyModel`, iOS) stay in memory only and are not written to disk.
 
@@ -83,7 +85,12 @@ The club keys the person holds (`clubKeys`, Android; `KeyModel`, iOS) stay in me
 | packet_getu_element_import.summary, file_sha256 | import record | structure | keep |
 | packet_getu_element_abbreviation | search abbreviations | structure (generic terms; was club_words, reclassified in `047`) | keep plaintext |
 | mail_outbox.to_addr, subject, bodies | outgoing mail | meta / personal | bodies minimised and deleted after 7 days (ADR 0012) |
-| feedback.text, page_title, client, screenshot | user feedback | personal | sealed to support key, opt-in screenshot (ADR 0012) |
+| feedback.text, page_title, client, screenshot | user feedback | personal | `text` and `screenshot` sealed to the platform feedback key in `text_sealed`, `screenshot_sealed` (`050`, ADR 0024 decision 5); opt-in screenshot; club admins no longer read them; plaintext columns dropped by the feedback contract migration |
+| *(new)* feedback.text_sealed, screenshot_sealed (`050`) | the message and the opted-in screenshot as sealed boxes to the platform feedback key (ADR 0024); only the maintainers' feedback key opens them | personal | new; kept as long as the feedback row |
+| *(new)* club_grant_log (`049`, the «grant log») | per club: hash-chained, append-only entries `grant` (signed grant: scopes, end time, the reason written for the platform team, the support public key; the granting admin's account id) and `end` (who ended it, or expiry); `seq`, `at`, `entry`, `hash`. No foreign key to `account`; the API role has no update or delete | meta | new; each entry kept 2 years from `at`, then deleted by the owner-role job (anchor kept); part of the club export; deleted with the club |
+| *(new)* club_grant_wrap (`049`) | per grant and scope: the scope key of the current epoch sealed to the support key (`wrapped`), the admin's signature | meta | new; deleted when the grant ends or expires (at most 7 days) |
+| *(new)* club_support_access_log (`049`) | one row per request under a support session: `grant_id`, the support person's `account_id` and name, time, method, route pattern, path ids, query parameter names, status, row count, `hash`; never bodies, content, query values or headers | structure (ids, times), meta (account and entry) | new; each entry kept 2 years from `at`, then deleted by the owner-role job (anchor kept); part of the club export; deleted with the club |
+| *(new)* club_log_anchor (`049`) | per club and log (`grant`, `access`): `seq` and `hash` of the last pruned entry | meta | new; deleted with the club |
 | club_scope (`045`) | per club and key scope (1, 2, 3, 131): current `epoch`, `rotate` flag. No content | meta | new; deleted with the club |
 | club_key_wrap (`045`) | per club, scope and epoch: `account_id` of the recipient (null: the club recovery key), `wrapped` (sealed box to the recipient's public key), `signer_account_id` (the club admin who signed; no foreign key, so the wrap stays verifiable), `sig`, `created_at` | meta | new; rows of a deleted recipient go with the account (cascade on `account_id`); deleted with the club. `signer_account_id` stays in other recipients' rows as a bare id |
 | club_roster (`045`, the «roster log») | signed, hash-chained, append-only log of the club's membership: `seq`, `account_id`, `kind` (member added, role changed, member removed, key changed, recovery key), `roles`, `x_pk`, the signed `entry`, `sig`, `signer_account_id`. No foreign key to `account`; the API role has no update or delete. It names members by account id and role, never by name or e-mail | meta | new; **kept while the club exists, deleted with the club** (60 days after contract end, contract 11.2): the chain needs every entry. After an account is deleted its `account_id` in the log links to no e-mail or name any more |
@@ -107,9 +114,6 @@ The club keys the person holds (`clubKeys`, Android; `KeyModel`, iOS) stay in me
 | member contact (e-mail, phone, parent contact) **(M)** | personal |
 | js_recognition (sport, level, valid_to) | js |
 | offer (sport, age band) and its name | structure / club_words |
-| grant log | meta (signed, hash-chained); kept 2 years per entry (the roster log is in the club tables, `045`) |
-| club_support_access_log (per request under a support grant: account id, time, grant, method, route pattern, object ids, query parameter names, status, row count; never content, headers or query values) | structure (hash-chained, append-only, club admins read it); kept 2 years per entry, then deleted by the owner-role job; part of the club export |
-| club_log_anchor (club, log, seq, hash of last pruned entry) | meta |
 
 ## Not stored, by rule
 

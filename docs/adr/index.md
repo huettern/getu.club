@@ -27,3 +27,4 @@ One record per component or cross-cutting decision. A record is proposed, accept
 | [0021](0021-departing-admin.md) | Wraps of a departed admin, escrow-off order, club recovery sheet (accepted; superseded in part by 0023) |
 | [0022](0022-acting-role.md) | Acting with a lower role (accepted) |
 | [0023](0023-epoch-floor.md) | Epoch floor on clients, recovery-key wraps bound to `crk.pk` (accepted) |
+| [0024](0024-support-grants.md) | Support grants, support sessions, their logs and sealed feedback (accepted) |
