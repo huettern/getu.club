@@ -35,7 +35,7 @@ class SerializerTest {
 
     @Test fun planDecodesUnknownValuesAndAbsentNulls() {
         val d = json.decodeFromString<List<Day>>(
-            """[{"date":"2026-11-13","calendar":[{"label":"Ferien","noTraining":true,"facilityId":"$id"}],"absences":[{"person":{"id":"$id","name":"Reto"},"kind":"E"}],
+            """[{"date":"2026-11-13","calendar":[{"id":"$id","label":"Ferien","noTraining":true,"facilityId":"$id"}],"absences":[{"person":{"id":"$id","name":"Reto"},"kind":"E"}],
             "sessions":[{$sessionBase,"groups":[$group]}],
             "clashes":[{"date":"2026-11-13","facility":{"id":"$id","name":"Turnhalle"},"resource":"RE","from":"18:00","to":"20:00","capacity":1,"groups":[{"training":"T","group":"Tu 1"}]}]}]""",
         ).single()

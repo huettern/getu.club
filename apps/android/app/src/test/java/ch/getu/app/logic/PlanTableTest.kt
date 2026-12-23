@@ -31,7 +31,7 @@ class PlanTableTest {
     private fun sess(t: Int, groups: List<GroupSession>, status: String = planned) =
         Session(u(300 + t), TrainingRef(u(t), "T$t"), LocalDate.of(2026, 11, 9), "18:00", "20:00", FacilityRef(u(500), "H"), status, groups)
     private fun day(date: String, sessions: List<Session>, calendar: List<DayCalendarInner> = emptyList()) = Day(LocalDate.parse(date), calendar, emptyList(), sessions, emptyList())
-    private fun note(label: String, noTraining: Boolean) = DayCalendarInner(label, noTraining, null, null)
+    private fun note(label: String, noTraining: Boolean) = DayCalendarInner(java.util.UUID.randomUUID(), label, noTraining, null, null)
 
     private val days = listOf(
         day("2026-11-09", listOf(sess(1, listOf(g(1, listOf("BO", "SR"), me), g(2, emptyList()))), sess(2, listOf(g(3, listOf("SR"), null, cancelled))))),
