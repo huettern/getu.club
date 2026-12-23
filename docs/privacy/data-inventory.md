@@ -30,7 +30,7 @@ Date: 2026-12-22 · Source: getu migrations `001`–`047`, plus the on-device st
 
 ## On the device (never sent to the server)
 
-Written by the app on the person's own phone. The platform does not read or store these; they are listed so the inventory shows every copy of a personal field. Neither the Android backup (`allowBackup="false"`) nor the Keychain items (`ThisDeviceOnly`) leave the device.
+Written by the app on the person's own phone (and, for the epoch floor, by the web app in the browser). The platform does not read or store these; they are listed so the inventory shows every copy of a personal field. Neither the Android backup (`allowBackup="false"`) nor the Keychain items (`ThisDeviceOnly`) leave the device.
 
 | Store and key | Content | Class | Fate |
 |---|---|---|---|
@@ -39,6 +39,7 @@ Written by the app on the person's own phone. The platform does not read or stor
 | iOS Keychain, service `device-unlock`, account `wrapped` | 16-byte account id, then `amk` wrapped under the wrap key (ciphertext; the id prefix is `meta`), `WhenUnlockedThisDeviceOnly` | personal (ciphertext) | new; as the `key` item |
 | Android prefs `preloginSeen`; iOS UserDefaults `getu.preloginSeen` | one flag: this device has seen `prelogin` answer (no personal data) | meta | new; kept until app data is cleared |
 | Android prefs `rosterHead.<clubId>`; iOS UserDefaults `getu.rosterHead.<clubId>` | `seq:hash` of the last club roster entry this device checked (a copy of the head of `club_roster`, `meta`) | meta | new; never removed by logout, so fork detection survives a new session; kept until app data is cleared |
+| Android prefs `epochFloor.<clubId>.<scope>`; iOS UserDefaults `getu.epochFloor.<clubId>.<scope>`; web `localStorage` `getu.epochFloor.<clubId>` (JSON per scope) | the highest key epoch per scope 1 to 3 this device opened from a current admin (ADR 0023; copies of `club_scope.epoch`) | meta | new; never removed by logout; kept until app or site data is cleared |
 
 The club keys the person holds (`clubKeys`, Android; `KeyModel`, iOS) stay in memory only and are not written to disk.
 

@@ -37,6 +37,7 @@ nav:
       - Encryption schema, keys and the crypto contract module: adr/0020-encryption-schema.md
       - Wraps of a departed admin, escrow-off order, club recovery sheet: adr/0021-departing-admin.md
       - Acting with a lower role: adr/0022-acting-role.md
+      - Epoch floor, recovery-key wraps bound to crk.pk: adr/0023-epoch-floor.md
       - Writing a sport packet: packets.md
   - Data model:
       - Data inventory: privacy/data-inventory.md
