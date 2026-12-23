@@ -1,4 +1,4 @@
-// Reference generator for `v1/primitives.json`, `v1/keys.json`, `v1/fields.json` and `v1/fields-map.json`; see `docs/adr/0018-libsodium-spike.md`, run it with `pnpm --filter @getu/crypto-vectors generate` (`--check` compares byte for byte).
+// Reference generator for `v1/primitives.json`, `v1/keys.json`, `v1/support.json`, `v1/fields.json` and `v1/fields-map.json`; see `docs/adr/0018-libsodium-spike.md`, run it with `pnpm --filter @getu/crypto-vectors generate` (`--check` compares byte for byte).
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import sodium from "libsodium-wrappers-sumo";
@@ -138,7 +138,7 @@ const pad = [];
   pad.push({ name: "pad_invalid", block: 32, padded: hex(invalid), fails: true });
 }
 
-// ---- keys.json: ADR 0020 pull request 1 (spec §4.1, §4.2, §6.2, §6.3, §7); byte layouts are in README.md.
+// ---- keys.json: ADR 0020 (spec §4.1, §4.2, §6.2, §6.3, §7); byte layouts are in README.md.
 const id16 = (name) => d(16, name, "id");
 const uuid = (b) => { const h = hex(b); return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`; };
 const u32 = (n) => Uint8Array.of(n >>> 24, n >>> 16, n >>> 8, n);
@@ -382,7 +382,7 @@ const escrow = [];
   escrow.push(c, { ...c, name: "escrow_wrong_club", club_id: hex(other), fails: true });
 }
 
-// ---- fields.json + fields-map.json: ADR 0020 pull request 6 (spec §5, §5.1, §12; decision 4 «fixed names»).
+// ---- fields.json + fields-map.json: ADR 0020 (spec §5, §5.1, §12; decision 4 «fixed names»).
 // Scope 1 club, 2 people, 3 js; the value kinds are `text`, `id_list`, `assignees` and `text_bidx` (text plus a blind index).
 const fieldMap = [
   [1, "training", "name", "text"], [1, "training_group", "name", "text"], [1, "training_group", "level", "text"], [1, "facility", "name", "text"],
@@ -508,6 +508,119 @@ const fieldFiles = {
   "v1/fields-map.json": { fields: fieldMap },
 };
 
+// ---- support.json: ADR 0024 (spec §9): grant, grant wraps, grant and access log chains, pruning anchor, sealed feedback.
+const support = {};
+{
+  // Canonical JSON with sorted keys at every depth (a grant is nested inside its log entry); values are strings, integers, arrays and null.
+  const canonDeep = (o) => (Array.isArray(o) ? `[${o.map(canonDeep).join(",")}]` : o && typeof o === "object" ? `{${Object.keys(o).sort().map((k) => `${JSON.stringify(k)}:${canonDeep(o[k])}`).join(",")}}` : JSON.stringify(o));
+  const sup = xKeys("support");
+  const grantOf = (name, scopes, until, reason) => ({ grant_id: uuid(id16(name)), scopes, until, reason, support_pk: hex(sup.publicKey) });
+  const signGrant = (g, signer = admin) => hex(sodium.crypto_sign_detached(concat("getu/v1/grant|", club_id, canonDeep(g)), signer.s.privateKey));
+  const verifyGrant = (g, sig, pk) => sodium.crypto_sign_verify_detached(sodium.from_hex(sig), concat("getu/v1/grant|", club_id, canonDeep(g)), pk);
+  const g1 = grantOf("grant_1", [1, 2], "2026-03-02T10:00:00Z", "Anleitung für die Mitgliederliste");
+  const sig1 = signGrant(g1);
+  assert.ok(verifyGrant(g1, sig1, admin.s.publicKey));
+  const grant = { name: "grant", club_id: hex(club_id), signer_pk: hex(admin.s.publicKey), grant: g1, canonical: hex(utf8(canonDeep(g1))), sig: sig1 };
+  support.grant = [
+    grant,
+    // Same signature, one signed field changed, or a signer that is another key: refused.
+    ...[["grant_wrong_reason", { ...g1, reason: "Anderer Grund" }], ["grant_wrong_until", { ...g1, until: "2026-03-09T10:00:00Z" }]].map(([name, g]) => {
+      assert.ok(!verifyGrant(g, sig1, admin.s.publicKey));
+      return { ...grant, name, grant: g, canonical: hex(utf8(canonDeep(g))), fails: true };
+    }),
+    (() => { assert.ok(!verifyGrant(g1, sig1, member.s.publicKey)); return { ...grant, name: "grant_wrong_signer", signer_pk: hex(member.s.publicKey), fails: true }; })(),
+  ];
+
+  // Wraps to the support key (§9): one per scope at its current epoch, own context string; scope 131 is never wrapped.
+  const wrapSig = (gid, scope, epoch, wrapped, signer = admin) => sodium.crypto_sign_detached(concat("getu/v1/grant-wrap|", club_id, gid, Uint8Array.of(scope), u32(epoch), b2b(wrapped)), signer.s.privateKey);
+  const gid1 = id16("grant_1");
+  const wrapCase = (name, scope, epoch, ck) => {
+    const wrapped = concat(SUITE, sealTo(name, sup.publicKey, ck));
+    assert.equal(wrapped.length, 81);
+    assert.deepEqual(sodium.crypto_box_seal_open(wrapped.subarray(1), sup.publicKey, sup.privateKey), ck);
+    const sig = wrapSig(gid1, scope, epoch, wrapped);
+    return { name, club_id: hex(club_id), grant_id: uuid(gid1), scope, epoch, support_x_pk: hex(sup.publicKey), support_x_sk: hex(sup.privateKey), eph_seed: hex(d(32, name, "eph_seed")), ck: hex(ck), wrapped: hex(wrapped), signer_pk: hex(admin.s.publicKey), sig: hex(sig) };
+  };
+  const w1 = wrapCase("grant_wrap_scope_1", 1, 1, d(32, "ck_club_1", "key"));
+  const w2 = wrapCase("grant_wrap_scope_2", 2, 258, d(32, "ck_people_258", "key"));
+  const wFail = (name, base, patch, note) => ({ ...base, ...patch, name, fails: true, note });
+  // A grant wrap's signature must not pass as a member wrap (§6.2 context), and scope 131 must be refused although its signature verifies.
+  const asMember = concat("getu/v1/wrap|", club_id, Uint8Array.of(2), u32(258), gid1, b2b(sodium.from_hex(w2.wrapped)));
+  assert.ok(!sodium.crypto_sign_verify_detached(sodium.from_hex(w2.sig), asMember, admin.s.publicKey));
+  const w131 = wrapCase("grant_wrap_scope_131_refused", 131, 1, d(32, "bk_js_1", "key"));
+  support.grant_wrap = [
+    w1, w2,
+    wFail("grant_wrap_wrong_epoch", w2, { epoch: 259 }, "epoch changed under the same sig"),
+    wFail("grant_wrap_wrong_scope", w2, { scope: 1 }, "scope changed under the same sig"),
+    wFail("grant_wrap_wrong_grant", w2, { grant_id: uuid(id16("grant_2")) }, "grant_id changed under the same sig"),
+    wFail("grant_wrap_as_member_wrap", w2, { member_context_message: hex(asMember) }, "valid grant-wrap signature, offered as a member wrap (context getu/v1/wrap|, signed_id = grant_id): the sig does not verify over member_context_message"),
+    { ...w131, fails: true, note: "scope 131 (bk_js) is never wrapped to support; the signature verifies, the client refuses the scope" },
+  ];
+
+  // §9 / ADR 0024 decision 3: hash chain per club and log, hash = BLAKE2b-256(prev_hash || canonical entry), first prev_hash 32 zero bytes.
+  const chain = (specs) => {
+    const rows = [];
+    for (const spec of specs) {
+      const prev = rows.length ? sodium.from_hex(rows[rows.length - 1].hash) : new Uint8Array(32);
+      const entry = { seq: rows.length + 1, prev_hash: hex(prev), ...spec };
+      const canonical = utf8(canonDeep(entry));
+      rows.push({ entry, canonical: hex(canonical), hash: hex(sodium.crypto_generichash(32, cat(prev, canonical))) });
+    }
+    return rows;
+  };
+  const g2 = grantOf("grant_2", [3], "2026-03-04T12:00:00Z", "J+S-Export prüfen");
+  const g3 = grantOf("grant_3", [1], "2026-03-08T09:00:00Z", "Plan prüfen");
+  const sigs = { g1: sig1, g2: signGrant(g2, second), g3: signGrant(g3) };
+  const A = uuid(admin.id), B = uuid(second.id);
+  const grantLog = chain([
+    { kind: "grant", grant_id: g1.grant_id, account_id: A, at: "2026-03-01T10:00:00Z", grant: g1, sig: sigs.g1 },
+    { kind: "grant", grant_id: g2.grant_id, account_id: B, at: "2026-03-01T12:00:00Z", grant: g2, sig: sigs.g2 },
+    { kind: "end", grant_id: g1.grant_id, account_id: A, at: "2026-03-01T15:00:00Z" },
+    { kind: "end", grant_id: g2.grant_id, account_id: null, at: "2026-03-04T12:00:00Z" },
+    { kind: "grant", grant_id: g3.grant_id, account_id: A, at: "2026-03-07T09:00:00Z", grant: g3, sig: sigs.g3 },
+  ]);
+  // A grant row's nested object is the signed text: canonical(grant) verifies under the granting admin's key.
+  assert.ok(verifyGrant(g2, sigs.g2, second.s.publicKey) && verifyGrant(g3, sigs.g3, admin.s.publicKey));
+  const personId = uuid(id16("person_1"));
+  const rowOf = (at, method, route, params, query, status, rows) => ({ grant_id: g1.grant_id, account_id: uuid(id16("support_person")), account_name: "Support Eins", at, method, route, params, query, status, rows });
+  const accessLog = chain([
+    rowOf("2026-03-01T10:05:00.123Z", "GET", "/persons", {}, ["limit", "offset"], 200, 25),
+    rowOf("2026-03-01T10:05:07.004Z", "GET", "/persons/:personId", { personId }, [], 200, 1),
+    rowOf("2026-03-01T10:06:00.000Z", "POST", "/persons", {}, [], 403, 0),
+    rowOf("2026-03-01T10:07:30.999Z", "GET", "/persons/:personId/notes", { personId }, ["limit"], 200, 0),
+    rowOf("2026-03-01T10:08:00.500Z", "GET", "/trainings/:trainingId", { trainingId: uuid(id16("training_1")) }, [], 404, 0),
+  ]);
+  // After pruning entries 1 and 2 the anchor holds seq and hash of entry 2; entry 3's prev_hash must equal it. `anchor_wrong_hash` (another hash) fails.
+  const prune = (rows) => {
+    const anchor = { seq: 2, hash: rows[1].hash };
+    const rest = rows.slice(2);
+    assert.equal(rest[0].entry.prev_hash, anchor.hash);
+    return { anchor, entries: rest, anchor_wrong_hash: { ...anchor, hash: hex(b2b("forged")), fails: true } };
+  };
+  // Fork: a second entry 4 on head 3 with other content; a client that stored head 4 refuses it.
+  const fork = (rows, alt) => ({ ...chain([...rows.slice(0, 3).map((r) => { const { seq, prev_hash, ...spec } = r.entry; return spec; }), alt])[3], fails: true });
+  support.grant_log = { entries: grantLog, pruned: prune(grantLog), fork: fork(grantLog, { kind: "end", grant_id: g1.grant_id, account_id: B, at: "2026-03-01T15:00:00Z" }) };
+  support.access_log = { entries: accessLog, pruned: prune(accessLog), fork: fork(accessLog, rowOf("2026-03-01T10:07:31.000Z", "GET", "/groups", {}, [], 200, 3)) };
+  for (const log of [support.grant_log, support.access_log]) assert.notEqual(log.fork.hash, log.entries[3].hash);
+
+  // ADR 0024 decision 5: feedback sealed to its own key pair; `0x01 || crypto_box_seal(utf8(text), feedback_pk)`, 49 bytes overhead.
+  const fb = xKeys("feedback");
+  const sealCase = (name, msg, extra) => {
+    const sealed = concat(SUITE, sealTo(name, fb.publicKey, msg));
+    assert.equal(sealed.length, msg.length + 49);
+    assert.deepEqual(sodium.crypto_box_seal_open(sealed.subarray(1), fb.publicKey, fb.privateKey), msg);
+    return { name, feedback_x_pk: hex(fb.publicKey), feedback_x_sk: hex(fb.privateKey), eph_seed: hex(d(32, name, "eph_seed")), ...extra, plaintext: hex(msg), sealed: hex(sealed) };
+  };
+  const wrongFb = xKeys("feedback_wrong");
+  const text = sealCase("feedback_text", utf8("Der Plan zeigt Montag zweimal. Grüsse \u{1F44B}"), { text: "Der Plan zeigt Montag zweimal. Grüsse \u{1F44B}" });
+  fails(() => sodium.crypto_box_seal_open(sodium.from_hex(text.sealed).subarray(1), wrongFb.publicKey, wrongFb.privateKey));
+  support.feedback = [
+    text,
+    sealCase("feedback_screenshot", cat(...[0, 1, 2, 3, 4].map((i) => d(60, "feedback_screenshot", `image${i}`))), { type: "image/png" }),
+    { ...text, name: "feedback_wrong_key", feedback_x_pk: hex(wrongFb.publicKey), feedback_x_sk: hex(wrongFb.privateKey), fails: true },
+  ];
+}
+
 const files = {
   "v1/primitives.json": {
     suite: 1,
@@ -522,6 +635,7 @@ const files = {
     generichash_blake2b: generichash,
     pad_iso7816: pad,
   },
+  "v1/support.json": { suite: 1, libsodium: sodium.sodium_version_string(), generator: "crypto/vectors/generate.mjs", ...support },
   "v1/keys.json": {
     suite: 1,
     libsodium: sodium.sodium_version_string(),

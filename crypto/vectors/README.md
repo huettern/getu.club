@@ -30,6 +30,15 @@ Keys, wraps, roster and recovery (spec §4.1, §4.2, §6.2, §6.3, §7; [ADR 002
 
 The spec wins; a vector that disagrees with it is a bug in the generator.
 
+## `v1/support.json`
+
+Support grants and their logs (spec §9, [ADR 0024](../../docs/adr/0024-support-grants.md)). Same conventions as `keys.json`; the keys of the admin, the second admin and the club are those of `keys.json`, and the support and feedback key pairs are test-only. Canonical JSON here sorts keys at every depth (a grant sits inside its log entry), no spaces, UTF-8 (the reason holds an umlaut). Sections:
+
+- `grant`: `{grant_id, scopes, until, reason, support_pk}`, `canonical` (hex), `sig = Ed25519(admin.ik_s.sk, "getu/v1/grant|" || club_id || canonical)`. `grant_wrong_reason` and `grant_wrong_until` (a field changed under the same `sig`) and `grant_wrong_signer` (`signer_pk` is another key) fail.
+- `grant_wrap`: `wrapped = 0x01 || crypto_box_seal(ck, support_pk)` (81 bytes), `sig` over `"getu/v1/grant-wrap|" || club_id || grant_id (16) || scope (1) || epoch (u32 BE) || BLAKE2b-256(wrapped)`; the support client opens it with `support_x_sk`. Failing: `epoch`, `scope` or `grant_id` changed under the same `sig`; `grant_wrap_as_member_wrap` (`member_context_message` is the §6.2 member-wrap message for the same wrap; `sig` must not verify over it); `grant_wrap_scope_131_refused` (valid signature, scope 131 is never wrapped).
+- `grant_log` and `access_log`: `entries` (five rows each: `entry`, `canonical`, `hash = BLAKE2b-256(prev_hash || canonical)`, first `prev_hash` 32 zero bytes). Grant log entries are `grant` (with the nested signed `grant` and its `sig`) and `end` (`account_id` null for an expiry); access log entries carry `account_name`, `route` (matched pattern), `params`, sorted `query` names, `status`, `rows` (including a refused `POST` with status 403). `pruned`: the same log after deleting entries 1 and 2: `anchor {seq, hash}` (the last deleted entry) and the remaining `entries`, whose first `prev_hash` equals `anchor.hash`; `anchor_wrong_hash` fails. `fork` is a second entry 4 on head 3 (`fails`); a client holding head 4 must refuse it.
+- `feedback` (ADR 0024 decision 5): `sealed = 0x01 || crypto_box_seal(plaintext, feedback_pk)` (`plaintext` + 49 bytes), for a text (`text` is the string) and a screenshot (`type` plaintext, `plaintext` the image bytes). `feedback_wrong_key` fails.
+
 ## `v1/fields.json` and `v1/fields-map.json`
 
 Sealed fields (spec §5, §5.1; [ADR 0020](../../docs/adr/0020-encryption-schema.md) decision 4). Same conventions as `keys.json`. `fields-map.json` is the fixed `table` and `column` of every sealed field (`fields[]`: `scope` 1 club, 2 people, 3 js; `table`, `column`, `sealed_column` = `column` + `_ct`, `value` kind, `bidx_column` for the J+S number, `only_key` for `setting`); its order and names are those of the spec §5 table, which the web test compares. `fields.json` sections:
@@ -42,7 +51,7 @@ Sealed fields (spec §5, §5.1; [ADR 0020](../../docs/adr/0020-encryption-schema
 ## Regenerate
 
 ```sh
-pnpm --filter @getu/crypto-vectors generate   # writes v1/primitives.json, keys.json, fields.json and fields-map.json
+pnpm --filter @getu/crypto-vectors generate   # writes v1/primitives.json, keys.json, support.json, fields.json and fields-map.json
 pnpm --filter @getu/crypto-vectors test       # fails unless the committed files match the generator byte for byte
 ```
 
