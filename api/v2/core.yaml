@@ -762,6 +762,26 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         "426": { $ref: '#/components/responses/ClientOutdated' }
+  /pay/leaders:
+    get:
+      operationId: getPayLeaders
+      tags: [pay]
+      summary: The leader rows and drivers of a period, by ids (the inputs of the pay)
+      description: |
+        Role club_admin, feature attendance. The inputs of the Einsätze of `GET /pay` with ids in place of names, so the client counts and pays them itself from opened fields (ADR 0020 decision 6) without one `GET /pay/{personId}` per person. Same range rules as `GET /pay`. `leaders`: every saved Leitung row of the period except those of a group saved as «niemand da», in no set order. `time` and `durationMin` are the group's planned start time that date and the day's duration, resolved as for an Einsatz (`time` null without a planned session; a day of another kind than Training has no `time` meaning, the client counts one Einsatz per person and date). `function` is plaintext until the contract release; `functionCt` its sealed copy, whose `ad` names `rowId`. `drivers`: every saved driver row (person and date); a Fahrt counts only for a person with an Einsatz on a Wettkampf day of that date, as in `GET /pay/{personId}`.
+      parameters:
+        - { $ref: '#/components/parameters/ExportFrom' }
+        - { $ref: '#/components/parameters/ExportTo' }
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PayLeaders' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
   /pay.csv:
     get:
       operationId: exportPay
@@ -2212,6 +2232,36 @@ components:
           items: { $ref: '#/components/schemas/PersonRef' }
         function: { type: string, x-extensible-enum: [leiter, hilfsleiter] }
         drove: { type: boolean }
+    PayLeaders:
+      type: object
+      required: [from, to, leaders, drivers]
+      properties:
+        from: { type: string, format: date }
+        to: { type: string, format: date }
+        leaders:
+          type: array
+          items:
+            type: object
+            required: [date, personId, groupId, rowId, function, kind]
+            properties:
+              date: { type: string, format: date }
+              personId: { type: string, format: uuid, x-data-class: structure }
+              groupId: { type: string, format: uuid, x-data-class: structure }
+              rowId: { type: string, format: uuid, x-data-class: structure }
+              sessionId: { type: [string, 'null'], format: uuid, description: 'Optional, always sent by the server. The session of the Leitung; null for a day row.', x-data-class: structure }
+              function: { $ref: '#/components/schemas/CoachFunction' }
+              functionCt: { $ref: 'crypto.yaml#/components/schemas/NullableSealed', description: 'Optional, always sent by the server.', x-data-class: personal }
+              time: { $ref: '#/components/schemas/NullableString' }
+              kind: { $ref: '#/components/schemas/AttendanceKind' }
+              durationMin: { $ref: '#/components/schemas/NullableInt' }
+        drivers:
+          type: array
+          items:
+            type: object
+            required: [date, personId]
+            properties:
+              date: { type: string, format: date }
+              personId: { type: string, format: uuid, x-data-class: structure }
     PayPerson:
       type: object
       required: [person, from, to, rates, rows, counts, total]
@@ -2527,7 +2577,7 @@ components:
             type: object
             required: [id, label, noTraining]
             properties:
-              id: { type: string, format: uuid, description: The `calendar_entry` id; resolves a sealed `label` against `GET /calendar`. }
+              id: { type: string, format: uuid, description: The `calendar_entry` id; resolves a sealed `label` against `GET /calendar`., x-data-class: structure }
               label: { type: string }
               noTraining: { type: boolean }
               trainingId: { type: [string, 'null'], format: uuid }

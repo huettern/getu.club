@@ -4,7 +4,8 @@ import { auth } from "./auth.js";
 import { SKIPPED } from "./attendance.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
-import { coveredBy } from "./jsScope.js";
+import { isV2Api } from "./edge.js";
+import { coveredBy, covers } from "./jsScope.js";
 import { jsTaken } from "./people.js";
 
 // Exports recorded attendance as NDS (Nationale Datenbank Sport) and AWK (Anwesenheitskontrolle) files, following docs/nds/reference.md, and reads the NDS «Teilnehmende» file.
@@ -131,6 +132,40 @@ export async function buildSheet(q: Q, from: string, to: string, group?: string,
     .map((r) => r.cells);
 }
 
+/**
+ * The inputs of `buildAwk` and `buildSheet` with ids instead of names (v2, ADR 0020 decision 6): the web builds both files from opened fields.
+ * One entry per saved group entry, resolved as in the sheet (a day entry takes the group's session of the date); the AWK uses entries with a `sessionId`.
+ */
+export async function buildPeriod(q: Q, from: string, to: string) {
+  const entries = (await q.query(
+    `SELECT DISTINCT ON (ag.date, ag.group_id, ag.session_id) to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS "groupId", ag.session_id AS "sessionId", g.training_id AS "trainingId",
+       COALESCE((SELECT kind FROM attendance_day d WHERE d.date = ag.date), 'Training') AS "dayKind", ag.empty, ${SKIPPED()} AS skipped,
+       gs.id AS "groupSessionId", x.facility_id AS "facilityId", to_char(x.start_time, 'HH24:MI') AS start, to_char(x.end_time, 'HH24:MI') AS "end",
+       (extract(epoch FROM x.end_time - x.start_time) / 60)::int AS "plannedMinutes", (gs.id IS NOT NULL AND NOT (x.status = 'planned' AND gs.status = 'planned')) AS cancelled,
+       COALESCE(ARRAY(SELECT c.id FROM js_course c WHERE x.id IS NOT NULL AND ${covers("x", "c")} ORDER BY c.id), '{}') AS "courseIds"
+     FROM attendance_group ag JOIN training_group g ON g.id = ag.group_id
+     LEFT JOIN (group_session gs JOIN session x ON x.id = gs.session_id) ON gs.group_id = ag.group_id AND x.date = ag.date AND (ag.session_id IS NULL OR gs.session_id = ag.session_id)
+     WHERE ag.date BETWEEN $1 AND $2
+       AND (ag.session_id IS NOT NULL OR NOT EXISTS (SELECT 1 FROM group_session g2 JOIN session x2 ON x2.id = g2.session_id WHERE g2.group_id = ag.group_id AND x2.date = ag.date AND x2.status = 'planned' AND g2.status = 'planned'))
+     ORDER BY ag.date, ag.group_id, ag.session_id, x.start_time`,
+    [from, to],
+  )).rows as { date: string; groupId: string; sessionId: string | null }[];
+  const key = (r: { date: string; gid: string; sid: string | null }) => `${r.date}|${r.gid}|${r.sid}`;
+  const present = (await q.query("SELECT to_char(date, 'YYYY-MM-DD') AS date, group_id AS gid, session_id AS sid, person_id AS pid FROM attendance WHERE date BETWEEN $1 AND $2", [from, to])).rows;
+  const leaders = (await q.query("SELECT to_char(date, 'YYYY-MM-DD') AS date, group_id AS gid, session_id AS sid, person_id AS \"personId\", id AS \"rowId\", function, b64u(function_ct) AS \"functionCt\" FROM attendance_leader WHERE date BETWEEN $1 AND $2", [from, to])).rows;
+  const by = <T extends { date: string; gid: string; sid: string | null }>(rows: T[]) => rows.reduce((m, r) => m.set(key(r), [...(m.get(key(r)) ?? []), r]), new Map<string, T[]>());
+  const pr = by(present), ld = by(leaders);
+  // shortcut: the roster is the active participants of each group as they are now, with no history, as in buildSheet; upgrade together with it.
+  const roster = (await q.query("SELECT x.group_id AS \"groupId\", p.id AS \"personId\" FROM person p JOIN participation x ON x.person_id = p.id WHERE 'participant' = ANY(p.roles) AND NOT p.participant_archived ORDER BY x.group_id, p.id")).rows;
+  return {
+    from, to, roster,
+    entries: entries.map((e) => {
+      const k = key({ date: e.date, gid: e.groupId, sid: e.sessionId });
+      return { ...e, presentIds: (pr.get(k) ?? []).map((r) => r.pid).sort(), leaders: (ld.get(k) ?? []).map(({ date: _d, gid: _g, sid: _s, ...l }) => l) };
+    }),
+  };
+}
+
 // ---- NDS «Teilnehmende» file
 
 const norm = (s: string) => s.replace(/ß/g, "ss").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
@@ -196,6 +231,11 @@ export function ndsRoutes(api: FastifyInstance, db: Db) {
     reply.header("Content-Disposition", `attachment; filename="${sheet ? "anwesenheit" : "awk"}-${r.from}-${r.to}.csv"`).type("text/csv; charset=utf-8");
     if (sheet) return formatSheet(await buildSheet(db, r.from, r.to, r.group));
     return formatAwk((await buildAwk(db, r.from, r.to, r.group)).lines);
+  });
+
+  if (isV2Api(api)) api.get("/attendance/period", { ...head, schema: { querystring: { type: "object", required: ["from", "to"], properties: { from: date, to: date } } } }, async (req) => {
+    const { from, to } = range(req);
+    return buildPeriod(db, from, to);
   });
 
   // The file travels as base64 in JSON, so the server alone decides its encoding.

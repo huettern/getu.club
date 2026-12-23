@@ -243,7 +243,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
       return reply.status(204).send();
     });
 
-    // Ids only, for the web to resolve names from its opened lists; everybody a course lists for its whole period.
+    // The web resolves names from its opened lists, so this answers with ids only: everybody a course lists for its whole period.
     api.get("/js/course-people", { ...js, schema: { querystring: { type: "object", properties: { archived: { type: "string", enum: ["true", "false"] } } } } }, async (req) => {
       const rows = (await db.query(`${select()} WHERE c.archived = $1 ORDER BY c.date_from DESC, c.name`, [(req.query as { archived?: string }).archived === "true"])).rows as Course[];
       return Promise.all(rows.map(async (c) => {
@@ -254,14 +254,14 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
       }));
     });
 
-    // Fills gaps only, like the NDS import; the unique blind index decides a clash and fails the whole import.
-    api.post("/js/people/numbers", { ...js, schema: { body: { type: "object", additionalProperties: false, required: ["rows"], properties: { rows: { type: "array", maxItems: 2000, items: { type: "object", additionalProperties: false, required: ["personId", "jsNumberCt", "jsNumberBidx"], properties: { personId: uuid, jsNumberCt: ctProp, jsNumberBidx: bidxProp } } } } } } }, async (req) => {
-      const rows = (req.body as { rows: { personId: string; jsNumberCt: string; jsNumberBidx: string }[] }).rows;
+    // Fills gaps only, like the import from the NDS (Nationale Datenbank Sport); both forms are stored until the contract release (ADR 0020), and the unique index of either one decides a clash and fails the whole import.
+    api.post("/js/people/numbers", { ...js, schema: { body: { type: "object", additionalProperties: false, required: ["rows"], properties: { rows: { type: "array", maxItems: 2000, items: { type: "object", additionalProperties: false, required: ["personId", "jsNumber", "jsNumberCt", "jsNumberBidx"], properties: { personId: uuid, jsNumber: { type: "string", pattern: "^\\d{4,10}$" }, jsNumberCt: ctProp, jsNumberBidx: bidxProp } } } } } } }, async (req) => {
+      const rows = (req.body as { rows: { personId: string; jsNumber: string; jsNumberCt: string; jsNumberBidx: string }[] }).rows;
       return tx(db, async (c) => {
         let set = 0;
         for (const r of rows) {
           const ct = await checkCt(c, "person.js_number", r.jsNumberCt);
-          const n = await c.query("UPDATE person SET js_number_ct = $2, js_number_bidx = $3 WHERE id = $1 AND js_number IS NULL AND js_number_ct IS NULL", [r.personId, ct, fixed32(r.jsNumberBidx)])
+          const n = await c.query("UPDATE person SET js_number = $4, js_number_ct = $2, js_number_bidx = $3 WHERE id = $1 AND js_number IS NULL AND js_number_ct IS NULL", [r.personId, ct, fixed32(r.jsNumberBidx), r.jsNumber])
             .catch((e) => { const t = jsTaken(e); throw t instanceof HttpError ? new HttpError(t.status, t.code, undefined, { personId: r.personId }) : e; });
           set += n.rowCount ?? 0;
         }

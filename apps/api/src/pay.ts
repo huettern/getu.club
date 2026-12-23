@@ -81,9 +81,9 @@ export function buildPayCsv(es: Einsatz[], r: Rates, from: string, to: string, f
 export const getRates = async (q: Q): Promise<Rates> => ({ ...NO_RATES, ...(await q.query("SELECT value FROM setting WHERE key = 'payRates'")).rows[0]?.value });
 
 /** Leader rows and drivers of a period from the saved Leitung (row-level security limits them to the club); a group saved as «niemand da» gives none. The start time is that of the Leitung's own session when it is planned; a day row or a row of a cancelled session takes the group's earliest planned session of the date. */
-async function load(q: Q, from: string, to: string, personId?: string) {
-  const leaders: LeaderRow[] = (await q.query(
-    `SELECT to_char(l.date, 'YYYY-MM-DD') AS date, p.id AS "personId", p.name, g.id AS "groupId", g.name AS "groupName", l.function,
+async function rows(q: Q, from: string, to: string, personId?: string) {
+  const leaders = (await q.query(
+    `SELECT to_char(l.date, 'YYYY-MM-DD') AS date, p.id AS "personId", p.name, g.id AS "groupId", g.name AS "groupName", l.function, l.id AS "rowId", l.session_id AS "sessionId", b64u(l.function_ct) AS "functionCt",
        to_char(pl.start_time, 'HH24:MI') AS time, COALESCE(d.kind, 'Training') AS kind,
        CASE WHEN COALESCE(d.kind, 'Training') = 'Training' THEN (extract(epoch FROM pl.end_time - pl.start_time) / 60)::int ELSE d.duration_min END AS "durationMin"
      FROM attendance_leader l JOIN person p ON p.id = l.person_id JOIN training_group g ON g.id = l.group_id
@@ -94,8 +94,9 @@ async function load(q: Q, from: string, to: string, personId?: string) {
     [from, to, personId ?? null],
   )).rows;
   const drivers = (await q.query(`SELECT to_char(date, 'YYYY-MM-DD') AS date, person_id AS "personId" FROM attendance_driver WHERE date BETWEEN $1 AND $2`, [from, to])).rows;
-  return einsaetze(leaders, drivers);
+  return { leaders: leaders as (LeaderRow & { rowId: string; sessionId: string | null; functionCt: string | null })[], drivers: drivers as { date: string; personId: string }[] };
 }
+const load = async (q: Q, from: string, to: string, personId?: string) => { const r = await rows(q, from, to, personId); return einsaetze(r.leaders, r.drivers); };
 
 export function payRoutes(api: FastifyInstance, db: Db) {
   const admin = { preValidation: auth(db, "club_admin") };
@@ -136,6 +137,12 @@ export function payRoutes(api: FastifyInstance, db: Db) {
   api.get("/pay", { ...admin, schema: { querystring } }, async (req) => {
     const p = range(req), rates = await getRates(db);
     return { ...p, rates, ...computePay(await load(db, p.from, p.to), rates) };
+  });
+
+  // v2: the inputs of `einsaetze` with ids instead of names, so the web computes the pay itself from the sealed fields.
+  if (isV2Api(api)) api.get("/pay/leaders", { ...admin, schema: { querystring } }, async (req) => {
+    const p = range(req), r = await rows(db, p.from, p.to);
+    return { ...p, leaders: r.leaders.map(({ name: _n, groupName: _g, ...l }) => l), drivers: r.drivers };
   });
 
   api.get("/pay.csv", { ...admin, schema: { querystring } }, async (req, reply) => {

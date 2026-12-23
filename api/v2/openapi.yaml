@@ -1650,6 +1650,47 @@ paths:
           $ref: '#/components/responses/ClientOutdated'
       security:
         - cookieAuth: []
+  /pay/leaders:
+    get:
+      operationId: getPayLeaders
+      tags:
+        - pay
+      summary: The leader rows and drivers of a period, by ids (the inputs of the pay)
+      description: >
+        Role club_admin, feature attendance. The inputs of the Einsätze of `GET
+        /pay` with ids in place of names, so the client counts and pays them
+        itself from opened fields (ADR 0020 decision 6) without one `GET
+        /pay/{personId}` per person. Same range rules as `GET /pay`. `leaders`:
+        every saved Leitung row of the period except those of a group saved as
+        «niemand da», in no set order. `time` and `durationMin` are the group's
+        planned start time that date and the day's duration, resolved as for an
+        Einsatz (`time` null without a planned session; a day of another kind
+        than Training has no `time` meaning, the client counts one Einsatz per
+        person and date). `function` is plaintext until the contract release;
+        `functionCt` its sealed copy, whose `ad` names `rowId`. `drivers`: every
+        saved driver row (person and date); a Fahrt counts only for a person
+        with an Einsatz on a Wettkampf day of that date, as in `GET
+        /pay/{personId}`.
+      parameters:
+        - $ref: '#/components/parameters/ExportFrom'
+        - $ref: '#/components/parameters/ExportTo'
+      responses:
+        '200':
+          description: The rows.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayLeaders'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
   /pay.csv:
     get:
       operationId: exportPay
@@ -4184,6 +4225,70 @@ paths:
           $ref: '#/components/responses/ClientOutdated'
       security:
         - cookieAuth: []
+  /attendance/period:
+    get:
+      operationId: getAttendancePeriod
+      tags:
+        - attendance
+      summary: >-
+        The recorded group sessions of a period, by ids (the inputs of the AWK
+        and the sheet)
+      description: >
+        Role js_coach, feature attendance. The inputs `GET /attendance/export`
+        builds both files from, with ids and sealed fields in place of names, so
+        the client builds them from opened fields (ADR 0020 decision 6). Same
+        range rules as `GET /attendance/export` (`from` to `to` at most 366
+        days, else 400 `validation`), no `format` and no group filter: the
+        client filters by `groupId` and by `courseIds`.
+
+        `entries`: one per saved group entry of the period (date, group and
+        session; a day entry has no `sessionId`), ordered by date, group,
+        session. Planned fields (`groupSessionId`, `facilityId`, `start`, `end`,
+        `plannedMinutes`) come from the group's session that date, the entry's
+        own session when it has one; they are absent for a group without a
+        session that date. A day entry is listed only when its group has no
+        planned session that date. `cancelled`: that session or its group
+        session is not planned. `dayKind`: the kind saved for the date (Training
+        when none), the AWK uses only `Training`. The AWK is built from entries
+        with a `sessionId` and a `groupSessionId` (and so a `facilityId`) that
+        are not `empty`, not `skipped` and not `cancelled`, on a day of
+        `dayKind` Training; the sheet from all of them. AWK activities merge
+        entries by (date, `start`, facility): one activity per key with the
+        length of its first entry; each person present (or leading) in any
+        merged entry is one line, leaders are removed from the participants
+        (Leiter/in wins), and an activity with nobody present is dropped (see
+        `GET /attendance/export` and `docs/nds/reference.md`).
+
+        Every attendance and Leitung row has an entry: `PUT /attendance/{date}`
+        writes both together, so `presentIds` of all entries of a date together
+        are everyone who attended that date, as the sheet needs for its absent
+        rows. `courseIds`: the courses (archived ones too) that cover the
+        session. `presentIds`: the people with an attendance row; `leaders`: the
+        saved Leitung rows with the function (plaintext until the contract
+        release, as in `GET /attendance`) and its sealed copy.
+
+        `roster`: the active participants of each group as they are now (no
+        history), for the sheet's absent rows.
+      parameters:
+        - $ref: '#/components/parameters/ExportFrom'
+        - $ref: '#/components/parameters/ExportTo'
+      responses:
+        '200':
+          description: The period.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AttendancePeriod'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
   /attendance/export:
     get:
       operationId: exportAttendance
@@ -4746,21 +4851,25 @@ paths:
                     courseId:
                       type: string
                       format: uuid
+                      x-data-class: structure
                     personIds:
                       type: array
                       items:
                         type: string
                         format: uuid
+                      x-data-class: structure
                     groupIds:
                       type: array
                       items:
                         type: string
                         format: uuid
+                      x-data-class: structure
                     missingPersonIds:
                       type: array
                       items:
                         type: string
                         format: uuid
+                      x-data-class: structure
         '400':
           $ref: '#/components/responses/Validation'
         '401':
@@ -4778,14 +4887,17 @@ paths:
         - js
       summary: Set sealed J+S numbers where a person has none
       description: >-
-        Role js_coach. One transaction. A row sets the sealed number only of a
-        person who has neither `jsNumber` nor `jsNumberCt` yet; any other row (a
-        person who has one, or none in the club) is skipped. 409
-        `js_number_taken` with the `personId` of the row, and nothing is
-        written, when another person of the club has the same `bidx` (also
-        within the request). Each `jsNumberCt` is checked as in «Sealed fields»
-        (400 `validation`, 409 `key_setup_required`, 409 `key_epoch_stale`). One
-        audit line, area `people`, with the count only.
+        Role js_coach. One transaction. A row sets `jsNumber`, `jsNumberCt` and
+        the blind index together (until the contract release both forms are
+        stored), only for a person who has neither `jsNumber` nor `jsNumberCt`
+        yet; any other row (a person who has one, a repeated person, or none in
+        the club) is skipped. 400 `validation` for a `jsNumber` that is not 4 to
+        10 digits. 409 `js_number_taken` with the `personId` of the row, and
+        nothing is written, when another person of the club has the same
+        `jsNumber` or the same `jsNumberBidx` (also within the request). Each
+        `jsNumberCt` is checked as in «Sealed fields» (400 `validation`, 409
+        `key_setup_required`, 409 `key_epoch_stale`). One audit line, area
+        `people`, with the count only.
       requestBody:
         required: true
         content:
@@ -4802,6 +4914,7 @@ paths:
                     type: object
                     required:
                       - personId
+                      - jsNumber
                       - jsNumberCt
                       - jsNumberBidx
                     properties:
@@ -4809,6 +4922,10 @@ paths:
                         type: string
                         format: uuid
                         x-data-class: structure
+                      jsNumber:
+                        type: string
+                        pattern: ^\d{4,10}$
+                        x-data-class: js
                       jsNumberCt:
                         $ref: '#/components/schemas/Sealed'
                         x-data-class: js
@@ -8420,6 +8537,83 @@ components:
             - hilfsleiter
         drove:
           type: boolean
+    PayLeaders:
+      type: object
+      required:
+        - from
+        - to
+        - leaders
+        - drivers
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        leaders:
+          type: array
+          items:
+            type: object
+            required:
+              - date
+              - personId
+              - groupId
+              - rowId
+              - function
+              - kind
+            properties:
+              date:
+                type: string
+                format: date
+              personId:
+                type: string
+                format: uuid
+                x-data-class: structure
+              groupId:
+                type: string
+                format: uuid
+                x-data-class: structure
+              rowId:
+                type: string
+                format: uuid
+                x-data-class: structure
+              sessionId:
+                type:
+                  - string
+                  - 'null'
+                format: uuid
+                description: >-
+                  Optional, always sent by the server. The session of the
+                  Leitung; null for a day row.
+                x-data-class: structure
+              function:
+                $ref: '#/components/schemas/CoachFunction'
+              functionCt:
+                $ref: '#/components/schemas/NullableSealed'
+                description: Optional, always sent by the server.
+                x-data-class: personal
+              time:
+                $ref: '#/components/schemas/NullableString'
+              kind:
+                $ref: '#/components/schemas/AttendanceKind'
+              durationMin:
+                $ref: '#/components/schemas/NullableInt'
+        drivers:
+          type: array
+          items:
+            type: object
+            required:
+              - date
+              - personId
+            properties:
+              date:
+                type: string
+                format: date
+              personId:
+                type: string
+                format: uuid
+                x-data-class: structure
     PayPerson:
       type: object
       required:
@@ -9242,6 +9436,7 @@ components:
                 description: >-
                   The `calendar_entry` id; resolves a sealed `label` against
                   `GET /calendar`.
+                x-data-class: structure
               label:
                 type: string
               noTraining:
@@ -9814,6 +10009,150 @@ components:
         authKey:
           $ref: '#/components/schemas/Bytes'
           x-data-class: meta
+    AttendancePeriod:
+      type: object
+      required:
+        - from
+        - to
+        - entries
+        - roster
+      properties:
+        from:
+          type: string
+          format: date
+        to:
+          type: string
+          format: date
+        roster:
+          type: array
+          items:
+            type: object
+            required:
+              - groupId
+              - personId
+            properties:
+              groupId:
+                type: string
+                format: uuid
+                x-data-class: structure
+              personId:
+                type: string
+                format: uuid
+                x-data-class: structure
+        entries:
+          type: array
+          items:
+            type: object
+            required:
+              - date
+              - groupId
+              - trainingId
+              - dayKind
+              - empty
+              - skipped
+              - cancelled
+              - courseIds
+              - presentIds
+              - leaders
+            properties:
+              date:
+                type: string
+                format: date
+              groupId:
+                type: string
+                format: uuid
+                x-data-class: structure
+              sessionId:
+                type:
+                  - string
+                  - 'null'
+                format: uuid
+                description: Optional, always sent by the server. Null for a day entry.
+                x-data-class: structure
+              trainingId:
+                type: string
+                format: uuid
+                x-data-class: structure
+              dayKind:
+                $ref: '#/components/schemas/AttendanceKind'
+              empty:
+                type: boolean
+              skipped:
+                type: boolean
+              groupSessionId:
+                type:
+                  - string
+                  - 'null'
+                format: uuid
+                description: >-
+                  Optional, always sent by the server. Null without a session
+                  that date.
+                x-data-class: structure
+              facilityId:
+                type:
+                  - string
+                  - 'null'
+                format: uuid
+                description: Optional, always sent by the server.
+                x-data-class: structure
+              start:
+                type:
+                  - string
+                  - 'null'
+                pattern: ^\d{2}:\d{2}$
+                description: Optional, always sent by the server.
+              end:
+                type:
+                  - string
+                  - 'null'
+                pattern: ^\d{2}:\d{2}$
+                description: Optional, always sent by the server.
+              plannedMinutes:
+                type:
+                  - integer
+                  - 'null'
+                description: >-
+                  Optional, always sent by the server. Length of the session in
+                  minutes.
+              cancelled:
+                type: boolean
+              courseIds:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+                  x-data-class: structure
+              presentIds:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+                  x-data-class: structure
+              leaders:
+                type: array
+                items:
+                  type: object
+                  required:
+                    - personId
+                    - rowId
+                    - function
+                  properties:
+                    personId:
+                      type: string
+                      format: uuid
+                      x-data-class: structure
+                    rowId:
+                      type: string
+                      format: uuid
+                      x-data-class: structure
+                    function:
+                      $ref: '#/components/schemas/CoachFunction'
+                    functionCt:
+                      $ref: '#/components/schemas/NullableSealed'
+                      description: >-
+                        Optional, always sent by the server. `function` sealed;
+                        its `ad` names `rowId`.
+                      x-data-class: personal
     AttendanceExportCheck:
       type: object
       required:

@@ -189,16 +189,26 @@ describe("J+S courses", () => {
     expect(mine.missingPersonIds).toContain(trainingPerson);
     expect(mine.groupIds.length).toBeGreaterThan(0);
     const [ba, bb] = [b32(), b32()];
-    const row = (personId: string, bidx: string) => ({ personId, jsNumberCt: ct(3), jsNumberBidx: bidx });
-    expect((await adm("POST", "/js/people/numbers", { rows: [row(a, ba), row(trainingPerson, b32())] })).json()).toEqual({ set: 2, skipped: 0 });
-    // a has one now, so it is skipped; b sets
-    expect((await adm("POST", "/js/people/numbers", { rows: [row(a, b32()), row(b, bb)] })).json()).toEqual({ set: 1, skipped: 1 });
+    const row = (personId: string, jsNumber: string, bidx: string) => ({ personId, jsNumber, jsNumberCt: ct(3), jsNumberBidx: bidx });
+    expect((await adm("POST", "/js/people/numbers", { rows: [row(a, "20000001", ba), row(trainingPerson, "20000002", b32())] })).json()).toEqual({ set: 2, skipped: 0 });
+    expect((await Q("SELECT js_number, js_number_ct IS NOT NULL AS ct, js_number_bidx IS NOT NULL AS bidx FROM person WHERE id = $1", [a]))[0]).toEqual({ js_number: "20000001", ct: true, bidx: true });
+    // a has one now, so it is skipped, also when repeated in one request; b sets
+    expect((await adm("POST", "/js/people/numbers", { rows: [row(a, "20000003", b32()), row(b, "20000004", bb), row(b, "20000005", b32())] })).json()).toEqual({ set: 1, skipped: 2 });
     expect((await adm("GET", "/js/course-people")).json().find((r: any) => r.courseId === mine.courseId).missingPersonIds).not.toContain(trainingPerson);
-    // c clashes with b's index: nothing of the request is written
-    const r = await adm("POST", "/js/people/numbers", { rows: [row(d, b32()), row(c, bb)] });
+    expect((await adm("GET", "/js/course-people?archived=true")).json()).toEqual([]);
+    // c clashes with b's index, or with the plaintext of a person without an index: nothing of the request is written
+    const r = await adm("POST", "/js/people/numbers", { rows: [row(d, "20000006", b32()), row(c, "20000007", bb)] });
     expect(r.json()).toMatchObject({ code: "js_number_taken", personId: c });
     expect((await Q("SELECT js_number_bidx FROM person WHERE id = $1", [d]))[0].js_number_bidx).toBeNull();
-    expect((await adm("POST", "/js/people/numbers", { rows: [{ personId: c, jsNumberCt: ct(3), jsNumberBidx: "x" }] })).statusCode).toBe(400);
+    const plain = await person("Imp P", "{participant}");
+    await adm("PUT", `/js/people/${plain}/number`, { jsNumber: "20000008" });
+    const r2 = await adm("POST", "/js/people/numbers", { rows: [row(d, "20000009", b32()), row(c, "20000008", b32())] });
+    expect(r2.json()).toMatchObject({ code: "js_number_taken", personId: c });
+    expect((await Q("SELECT js_number FROM person WHERE id = $1", [d]))[0].js_number).toBeNull();
+    expect((await adm("POST", "/js/people/numbers", { rows: [{ ...row(c, "20000010", b32()), jsNumberBidx: "x" }] })).statusCode).toBe(400);
+    expect((await adm("POST", "/js/people/numbers", { rows: [row(c, "12", b32())] })).statusCode).toBe(400);
+    expect((await hc("POST", "/js/people/numbers", { rows: [] })).statusCode).toBe(403);
+    expect((await hc("GET", "/js/course-people")).statusCode).toBe(403);
   });
 });
 

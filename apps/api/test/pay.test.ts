@@ -202,3 +202,42 @@ describe("pay per session (ADR 0015 decision 1)", () => {
     expect(before.rows.map((x: any) => x.time)).toEqual(["17:00"]);
   });
 });
+
+describe("v2 feeds by ids", () => {
+  it("/pay/leaders returns the Einsatz inputs of the period, only to a club admin", async () => {
+    const [m, d] = [await pid("Marco"), ymd(-9)];
+    const t = await makeTraining(s.db, d, "17:15", []);
+    await lead(d, t.groupSessionId, m, "hilfsleiter");
+    await s.db.query("INSERT INTO attendance_driver (date, person_id) VALUES ($1, $2)", [d, m]);
+    const range = `from=${d}&to=${d}`, [l2, marco2] = [await as(s.app, "lea", "v2"), await as(s.app, "marco", "v2")];
+    expect((await marco2("GET", `/pay/leaders?${range}`)).statusCode).toBe(403);
+    expect((await l2("GET", `/pay/leaders?from=${d}&to=${ymd(-10)}`)).statusCode).toBe(400);
+    const r = (await l2("GET", `/pay/leaders?${range}`)).json();
+    const gid = (await s.db.query("SELECT group_id FROM group_session WHERE id = $1", [t.groupSessionId])).rows[0].group_id;
+    expect(r).toMatchObject({ from: d, to: d, drivers: [{ date: d, personId: m }] });
+    expect(r.leaders).toEqual([expect.objectContaining({ date: d, personId: m, groupId: gid, sessionId: null, function: "hilfsleiter", functionCt: null, time: "17:15", kind: "Training" })]);
+    expect(JSON.stringify(r)).not.toContain("Marco");
+  });
+
+  it("/attendance/period returns the inputs of the AWK and the sheet", async () => {
+    const [m, l, d] = [await pid("Marco"), await pid("Lea"), ymd(-8)];
+    const t = await makeTraining(s.db, d, "18:00", [], "19:30");
+    const gid = (await s.db.query("SELECT group_id FROM group_session WHERE id = $1", [t.groupSessionId])).rows[0].group_id;
+    await s.db.query("INSERT INTO attendance (date, session_id, person_id, group_id) VALUES ($1, $2, $3, $4)", [d, t.sessionId, m, gid]);
+    await s.db.query("INSERT INTO attendance_group (date, session_id, group_id, recorded_at) VALUES ($1, $2, $3, now())", [d, t.sessionId, gid]);
+    await s.db.query("INSERT INTO attendance_leader (date, session_id, group_id, person_id, function) VALUES ($1, $2, $3, $4, 'leiter')", [d, t.sessionId, gid, l]);
+    const tid = (await s.db.query("SELECT training_id FROM session WHERE id = $1", [t.sessionId])).rows[0].training_id;
+    const course = (await s.db.query("INSERT INTO js_course (name, date_from, date_to) VALUES ('K', $1, $1) RETURNING id", [d])).rows[0].id;
+    await s.db.query("INSERT INTO js_course_time (course_id, training_id, weekday, start_time) SELECT $1, $2, extract(isodow FROM date), start_time FROM session WHERE id = $3", [course, tid, t.sessionId]);
+    const [l2, marco2] = [await as(s.app, "lea", "v2"), await as(s.app, "marco", "v2")];
+    expect((await marco2("GET", `/attendance/period?from=${d}&to=${d}`)).statusCode).toBe(403);
+    expect((await l2("GET", `/attendance/period?from=${d}&to=${ymd(-400)}`)).statusCode).toBe(400);
+    const r = (await l2("GET", `/attendance/period?from=${d}&to=${d}`)).json();
+    expect(r.entries).toEqual([{
+      date: d, groupId: gid, sessionId: t.sessionId, trainingId: tid, dayKind: "Training", empty: false, skipped: false, groupSessionId: t.groupSessionId,
+      facilityId: expect.any(String), start: "18:00", end: "19:30", plannedMinutes: 90, cancelled: false, courseIds: [course], presentIds: [m],
+      leaders: [{ personId: l, rowId: expect.any(String), function: "leiter", functionCt: null }],
+    }]);
+    expect(r.roster).toEqual(expect.any(Array));
+  });
+});
