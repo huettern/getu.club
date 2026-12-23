@@ -183,7 +183,9 @@ class KeysTest {
         val r = RosterCheck.verify(clubId, chain().map { raw(it, sg) })
         for (c in cases("club_key_wrap")) {
             val (xPk, xSk) = Sodium.boxKeypair(c.hex("recipient_x_seed"))
-            val acc = c.getValue("account_id").takeIf { it !is kotlinx.serialization.json.JsonNull }?.jsonPrimitive?.content?.let { uuidBytes(bytesUuid(it.hexToByteArray())) }
+            // The recovery-key wrap has no account_id: the signed 16 bytes are crk.pk[0..16] (ADR 0023).
+            val acc = c.getValue("account_id").takeIf { it !is kotlinx.serialization.json.JsonNull }?.jsonPrimitive?.content?.let { uuidBytes(bytesUuid(it.hexToByteArray())) } ?: c.hex("recipient_pk").copyOf(16)
+            if (!c.fails()) assertArrayEquals(c.str("name"), c.hex("signed_id"), acc)
             val signer = sg.getValue(c.str("signer_pk"))
             val open = { Wraps.open(r, signer, c.hex("club_id"), c.getValue("scope").jsonPrimitive.long.toInt(), c.getValue("epoch").jsonPrimitive.long.toInt(), c.getValue("epoch").jsonPrimitive.long.toInt(), acc, c.hex("wrapped"), c.hex("sig"), xPk, xSk) }
             if (c.fails()) { assertThrows(c.str("name"), Exception::class.java) { open() }; continue }

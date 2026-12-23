@@ -117,10 +117,10 @@ object Keys {
     }
 }
 
-/** Crypto spec §6.2: a club key wrapped to one account. */
+/** Crypto spec §6.2: a club key wrapped to one account or to the club recovery key. [accountId] is the 16 account id bytes, or `crk.pk[0..16]` for the recovery-key wrap (ADR 0023). */
 object Wraps {
-    fun message(clubId: ByteArray, scope: Int, epoch: Int, accountId: ByteArray?, wrapped: ByteArray) =
-        cat("getu/v1/wrap|", clubId, byteArrayOf(scope.toByte()), u32(epoch), accountId ?: ByteArray(16), Sodium.hash(32, wrapped))
+    fun message(clubId: ByteArray, scope: Int, epoch: Int, accountId: ByteArray, wrapped: ByteArray) =
+        cat("getu/v1/wrap|", clubId, byteArrayOf(scope.toByte()), u32(epoch), accountId, Sodium.hash(32, wrapped))
 
     /** A wrap of the current epoch signed by an admin who no longer is one, but was (ADR 0021): refused, and not a forgery while the scope waits for its rotation. */
     class FormerAdmin : CryptoRefused("wrap signer is a former club_admin")
@@ -129,7 +129,7 @@ object Wraps {
      * The club key, or a refusal (spec §6.2). [currentEpoch] is the scope's epoch from `GET /club/keys`. Scopes 1-3 at the current epoch or above need
      * a signer who is a club_admin in [roster] now; an older epoch and scope 131 also open for a signature under any `s_pk` the signer had as admin.
      */
-    fun open(roster: Roster, signerAccountId: String, clubId: ByteArray, scope: Int, epoch: Int, currentEpoch: Int, accountId: ByteArray?, wrapped: ByteArray, sig: ByteArray, xPk: ByteArray, xSk: ByteArray): ByteArray {
+    fun open(roster: Roster, signerAccountId: String, clubId: ByteArray, scope: Int, epoch: Int, currentEpoch: Int, accountId: ByteArray, wrapped: ByteArray, sig: ByteArray, xPk: ByteArray, xSk: ByteArray): ByteArray {
         if (scope !in 1..3 && scope != 131) throw CryptoRefused("unknown scope")
         if (wrapped.isEmpty() || wrapped[0] != SUITE) throw CryptoRefused("unknown suite")
         val msg = message(clubId, scope, epoch, accountId, wrapped)
