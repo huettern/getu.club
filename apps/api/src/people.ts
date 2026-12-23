@@ -46,6 +46,15 @@ export async function updatePerson(c: Q, id: string, b: { name?: string; firstNa
   if (locking || (b.roles && !b.roles.includes("club_admin") && cur.roles.includes("club_admin"))) await keepAnAdmin(c, id);
   const newEmail = b.email !== undefined && b.email !== cur.email?.toLowerCase();
   let acc: string | null = cur.account_id;
+  if (newEmail && acc) {
+    // The address belongs to the account, which other clubs share: changing it there would change their members' login and, through the reset, their keys. The account scope lets the check see the persons of other clubs.
+    const prev = (await c.query("SELECT current_setting('app.account_id', true) AS v")).rows[0].v ?? "";
+    await c.query("SELECT set_config('app.account_id', $1, true)", [acc]);
+    await c.query("SELECT 1 FROM account WHERE id = $1 FOR UPDATE", [acc]); // a club that adds the account meanwhile waits for this change
+    const shared = (await c.query("SELECT 1 FROM person WHERE account_id = $1 AND club_id <> " + CLUB, [acc])).rowCount;
+    await c.query("SELECT set_config('app.account_id', $1, true)", [prev]);
+    if (shared) throw new HttpError(409, "account_shared");
+  }
   try {
     await c.query("UPDATE person SET name = COALESCE($2, name), first_name = COALESCE($7, first_name), last_name = COALESCE($8, last_name), roles = COALESCE($3, roles), js_number = CASE WHEN $4 THEN $5 ELSE js_number END, coach_function = COALESCE($6, coach_function), first_name_ct = COALESCE($9, first_name_ct), last_name_ct = COALESCE($10, last_name_ct), coach_function_ct = COALESCE($11, coach_function_ct), js_number_ct = COALESCE($12, js_number_ct), js_number_bidx = COALESCE($13, js_number_bidx) WHERE id = $1", [id, b.name ?? null, b.roles ?? null, b.jsNumber !== undefined, b.jsNumber ?? null, b.coachFunction ?? null, b.firstName ?? null, b.lastName ?? null, b.firstNameCt ?? null, b.lastNameCt ?? null, b.coachFunctionCt ?? null, b.jsNumberCt ?? null, b.jsNumberBidx ?? null]);
     if (acc && b.loginLocked !== undefined) await c.query("UPDATE account SET login_locked = $2 WHERE id = $1", [acc, b.loginLocked]);

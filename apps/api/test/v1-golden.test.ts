@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, haveCatalogue, login, setup } from "./helpers.js";
+import { as, haveCatalogue, loginV1, setup } from "./helpers.js";
 
 // Records what v1 answers on the seeded club, so the move to the core and packet model (ADR 0014 decision 7) can prove v1 did not change.
 // Fixed dates only: the test never reads today's date. Rerecord with `vitest -u` only for a reviewed change of the v1 wire.
@@ -48,8 +48,7 @@ describe("v1 golden: reads on the seeded club", () => {
   });
 
   it("answers me and login per role", async () => {
-    await golden("login-marco", (await login(s.app, "marco")).res);
-    await golden("login-lea", (await login(s.app, "lea")).res);
+    for (const n of ["marco", "lea"]) await golden(`login-${n}`, (await loginV1(s.app, s.db, n)).res);
     await golden("me-marco", await marco("GET", "/me"));
     await golden("me-lea", await lea("GET", "/me"));
   });

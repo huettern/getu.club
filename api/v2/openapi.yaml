@@ -791,7 +791,9 @@ paths:
         (400 `validation` without one); `coachFunction` is `leiter` or
         `hilfsleiter`.
 
-        409 codes: `email_taken`; `js_number_taken` (another person of the club
+        409 codes: `email_taken`; `account_shared` (a new `email` for an account
+        that belongs to other clubs too: its owner changes it, since the login
+        and the keys are shared); `js_number_taken` (another person of the club
         has that J+S number); `last_admin` (the last unlocked club_admin would
         be
 
@@ -3555,12 +3557,19 @@ paths:
         Public. Sets the `getu_session` cookie (HttpOnly, SameSite=Lax, `Secure`
         when `PUBLIC_URL` is https, lifetime = setting `sessionDays`).
 
-        `login` is the e-mail address, or (until setting `usernameLoginUntil`,
-        and only for a person without a verified e-mail) the old username.
+        `login` is the e-mail address, the only identifier (ADR 0020 decision
+        2); a username is an unknown login. `authKey` is the key the client
+        derived with the `prelogin` answer (crypto spec §4.2); the password
+        itself is never sent. An account with an Argon2id verifier checks
+        `authKey`. An account that still has a legacy (scrypt) hash answers the
+        same 401 `invalid_credentials` in the same time as a wrong key and gets
+        the `reset` mail as `requestPasswordReset` sends it (same limits); it
+        upgrades through that link (`acceptInvite` with a verifier, the old
+        password may be chosen again).
 
         Failed attempts are counted per normalised login identifier (trimmed,
-        lower-cased e-mail or username; unknown ones too); at `maxFailedLogins`
-        within `lockMinutes` that identifier is locked out
+        lower-cased e-mail; unknown ones too); at `maxFailedLogins` within
+        `lockMinutes` that identifier is locked out
 
         and answers 429 `login_locked` with `retryAfter` (seconds) until the
         window has passed; a success resets the count.
@@ -3573,17 +3582,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              additionalProperties: false
-              required:
-                - login
-                - password
-              properties:
-                login:
-                  type: string
-                  description: E-mail address or, in the transition period, the username.
-                password:
-                  type: string
+              $ref: '#/components/schemas/LoginInput'
       responses:
         '200':
           description: Logged in.
@@ -3602,8 +3601,9 @@ paths:
           $ref: '#/components/responses/Validation'
         '401':
           description: >-
-            Wrong login or password (`invalid_credentials`). A suggested
-            (unverified) e-mail never logs in.
+            Wrong login or key (`invalid_credentials`), also for an account with
+            a legacy (scrypt) hash and for a username. A suggested (unverified)
+            e-mail never logs in.
           content:
             application/problem+json:
               schema:
@@ -3683,9 +3683,9 @@ paths:
                       - string
                       - 'null'
                     description: >-
-                      The address the link was made for (shown read-only). Null
-                      for a legacy invite created before e-mail login: it only
-                      sets the password and the username keeps working.
+                      The address the link was made for (shown read-only). Never
+                      null for a link that can be used: a link with no e-mail is
+                      404 `invite_invalid`.
                   purpose:
                     type: string
                     x-extensible-enum:
@@ -3698,8 +3698,9 @@ paths:
                   passwordMinLength:
                     type: integer
                     description: >-
-                      Setting `passwordMinLength`; `acceptInvite` refuses
-                      shorter passwords.
+                      Setting `passwordMinLength`. The password rule runs in the
+                      clients before they derive (ADR 0020 decision 2); the
+                      server no longer sees the password.
         '404':
           $ref: '#/components/responses/InviteInvalid'
         '426':
@@ -3714,18 +3715,13 @@ paths:
         link's `purpose`:
 
         `invite` and `reset`: `password` is required (400 `validation` without
-        it). Length counts Unicode code points of the password as sent: more
-        than 128 is 400 `validation`. Comparisons use its NFKC, lower-cased
-        form; the hash is made of the password as sent. Refused with 400
-        `password_weak` and `reason`: `too_short` (fewer than
-        `passwordMinLength`), `common` (on a bundled list, also once leading and
-        trailing digits and symbols are removed, or one repeated character),
-        `personal` (fewer than `passwordMinLength` remain once the tokens of 3
-        or more letters of the e-mail's local part, the person's first and last
-        name, the club's name and the username, and «getu», are removed). No
-        composition rules (ADR 0016 decision 2).
+        it): the `PasswordVerifier` of the new password (`pw_salt`, the fixed
+        parameters, `authKey`; crypto spec §4.2), never the password. The
+        clients run the password rule of ADR 0016 decision 2 (length of the NFKC
+        form, common, personal) before deriving; the server cannot. For `reset`
+        the `password` unlock row is deleted too (crypto spec §4.4).
 
-        The password is set, the e-mail the link was sent to is set and
+        The verifier is stored, the e-mail the link was sent to is set and
         verified, all the person's sessions are deleted, and the person is
         logged in
 
@@ -3733,12 +3729,10 @@ paths:
         without a coach role).
 
         `verify_email`: no body is needed. The e-mail is set and verified,
-        `username` becomes NULL (which disables username login), and the person
-        stays or is logged in.
+        `username` becomes NULL, and the person stays or is logged in.
 
-        A link with no e-mail anywhere (legacy invite) for a person without a
-        username is 404 `invite_invalid` and stays unused; for a person with a
-        username it only sets the password and username login keeps working.
+        A link with no e-mail anywhere (legacy invite) is 404 `invite_invalid`
+        and stays unused: the e-mail is the only login identifier.
 
         409 `email_taken` when another person has the address meanwhile; nothing
         is consumed and the link stays usable.
@@ -3754,8 +3748,7 @@ paths:
               additionalProperties: false
               properties:
                 password:
-                  type: string
-                  maxLength: 128
+                  $ref: '#/components/schemas/PasswordVerifier'
                   description: >-
                     Required for `invite` and `reset`, ignored for
                     `verify_email`.
@@ -3772,7 +3765,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Me'
         '400':
-          $ref: '#/components/responses/PasswordWeak'
+          $ref: '#/components/responses/Validation'
         '404':
           $ref: '#/components/responses/InviteInvalid'
         '409':
@@ -3793,8 +3786,8 @@ paths:
         noticeably.
 
         A `reset` mail goes out only for a verified e-mail of an unlocked login
-        that has a password, and only while setting `passwordResetEnabled` is on
-        and mail is enabled.
+        that has a password (a legacy hash counts), and only while setting
+        `passwordResetEnabled` is on and mail is enabled.
 
         Rate limits (per address and per client IP) answer 202 too and send
         nothing.
@@ -5856,6 +5849,51 @@ paths:
           $ref: '#/components/responses/ClientOutdated'
       security:
         - cookieAuth: []
+  /auth/prelogin:
+    post:
+      operationId: prelogin
+      tags:
+        - keys
+      summary: Salt and Argon2id parameters for a password login
+      description: >
+        Public; shares the per-IP limit of `login`. For a known e-mail: the
+        account's `pw_salt` and parameters (crypto spec §4.2). For an unknown
+        e-mail: `salt` = BLAKE2b-128 keyed with the server's prelogin secret
+        over the trimmed, lower-cased e-mail, and the default parameters, so the
+        answer does not tell whether the account exists. Neither the e-mail nor
+        the answer is written to a log. The client derives `root`, `auth_key`
+        and `unlock_key` and sends `authKey` to `login`. The e-mail is the only
+        login identifier: from R1 `login` takes no username (ADR 0020 decision
+        2).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  minLength: 3
+                  maxLength: 254
+                  x-data-class: meta
+      responses:
+        '200':
+          description: Salt and parameters.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/KdfParams'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+        '429':
+          $ref: '#/components/responses/TooMany'
   /account/key:
     get:
       operationId: getAccountKey
@@ -6528,11 +6566,11 @@ paths:
       description: >
         Any logged-in account. Stores version, time and channel (the platform of
         `X-Client`: `web`, `android`, `ios` or `unknown`; ADR 0008 decision 4).
-        409 `privacy_version_stale` when `version` is not the current one. From
-        pull request 2b (login with keys): while `privacyVersion` is set and not
-        accepted, every other operation except `/auth/*`, `/me`, `/me/privacy`
-        and `/healthz` answers 403 `privacy_acceptance_required`. Until then
-        nothing is enforced.
+        409 `privacy_version_stale` when `version` is not the current one. While
+        the platform setting `privacyVersion` is set and the account has not
+        accepted it, every other operation of a session except `/auth/*`, `/me`,
+        `/me/privacy` and `/healthz` answers 403 `privacy_acceptance_required`;
+        nothing is enforced while the setting is unset.
       requestBody:
         required: true
         content:
@@ -7435,7 +7473,10 @@ components:
           schema:
             $ref: '#/components/schemas/Problem'
     Forbidden:
-      description: Role missing or not allowed on this object (`forbidden`).
+      description: >-
+        Role missing or not allowed on this object (`forbidden`), or the privacy
+        agreement is not accepted (`privacy_acceptance_required`, `PUT
+        /me/privacy`).
       content:
         application/problem+json:
           schema:
@@ -7459,33 +7500,13 @@ components:
         `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`,
         `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`,
         `already_member`, `last_platform_admin`, `club_suspended`,
-        `js_place_missing`, `id_taken`, `key_epoch_stale` or
-        `key_setup_required`, as described on the operation or in «Sealed
+        `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`
+        or `account_shared`, as described on the operation or in «Sealed
         fields»).
       content:
         application/problem+json:
           schema:
             $ref: '#/components/schemas/Problem'
-    PasswordWeak:
-      description: >-
-        Invalid input (`validation`), or a password the rule refuses
-        (`password_weak` with `reason`: `too_short`, `common` or `personal`; an
-        open set, show «Passwort zu schwach» for an unknown one; ADR 0016
-        decision 2).
-      content:
-        application/problem+json:
-          schema:
-            allOf:
-              - $ref: '#/components/schemas/Problem'
-              - type: object
-                properties:
-                  reason:
-                    type: string
-                    x-extensible-enum:
-                      - too_short
-                      - common
-                      - personal
-                    description: Only with `password_weak`.
     ClientOutdated:
       description: >-
         Every operation except `/healthz`: the android or ios build in
@@ -9461,7 +9482,6 @@ components:
             - feature_dependency
             - internal
             - client_outdated
-            - password_weak
             - js_place_missing
             - key_missing
             - key_exists
@@ -9474,6 +9494,8 @@ components:
             - id_taken
             - password_upgrade_required
             - privacy_version_stale
+            - privacy_acceptance_required
+            - account_shared
     FacilityResources:
       type: object
       description: >-
@@ -9588,6 +9610,57 @@ components:
         club:
           description: The chosen club, always sent; null until `PUT /me/club`.
           $ref: '#/components/schemas/Club'
+    LoginInput:
+      type: object
+      additionalProperties: false
+      required:
+        - login
+        - authKey
+      description: >-
+        The `login` request body from R1 (ADR 0020 decision 2): `authKey` in
+        place of `password`, the e-mail as the only identifier. An account with
+        a scrypt hash answers 401 `invalid_credentials` and gets the `reset`
+        mail.
+      properties:
+        login:
+          type: string
+          minLength: 3
+          maxLength: 254
+          description: The e-mail address, as sent to `prelogin`.
+          x-data-class: meta
+        authKey:
+          $ref: '#/components/schemas/Bytes'
+          description: '`auth_key` derived with the `prelogin` answer (crypto spec §4.2).'
+          x-data-class: meta
+    PasswordVerifier:
+      type: object
+      additionalProperties: false
+      required:
+        - salt
+        - opsLimit
+        - memLimit
+        - authKey
+      description: >-
+        A new `pw_salt`, the parameters and the `auth_key` derived with them;
+        the server stores `crypto_pwhash_str(authKey)`. The parameters are fixed
+        (3 passes, 64 MiB): no route raises them yet.
+      properties:
+        salt:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
+        opsLimit:
+          type: integer
+          minimum: 3
+          maximum: 3
+          x-data-class: meta
+        memLimit:
+          type: integer
+          minimum: 67108864
+          maximum: 67108864
+          x-data-class: meta
+        authKey:
+          $ref: '#/components/schemas/Bytes'
+          x-data-class: meta
     AttendanceExportCheck:
       type: object
       required:
@@ -10465,34 +10538,28 @@ components:
         size:
           type: integer
           description: Bytes.
-    PasswordVerifier:
+    KdfParams:
       type: object
-      additionalProperties: false
       required:
         - salt
         - opsLimit
         - memLimit
-        - authKey
-      description: >-
-        A new `pw_salt`, the parameters and the `auth_key` derived with them;
-        the server stores `crypto_pwhash_str(authKey)`. The parameters are fixed
-        (3 passes, 64 MiB): no route raises them yet.
       properties:
         salt:
           $ref: '#/components/schemas/Bytes'
+          description: 16 bytes.
           x-data-class: meta
         opsLimit:
           type: integer
           minimum: 3
-          maximum: 3
+          description: Clients refuse a lower value (ADR 0020 decision 2).
           x-data-class: meta
         memLimit:
           type: integer
           minimum: 67108864
-          maximum: 67108864
-          x-data-class: meta
-        authKey:
-          $ref: '#/components/schemas/Bytes'
+          description: >-
+            Bytes; 64 MiB, the default and the floor (ADR 0018); clients refuse
+            a lower value.
           x-data-class: meta
     UnlockInput:
       type: object

@@ -4,7 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import type pg from "pg";
 import { tx, useClub, type Db } from "./db.js";
 import { applyElements, type ElementsFile } from "./elements.js";
-import { hashPassword } from "./password.js";
+import { deriveAuthKey, hashAuthKey, hashPassword } from "./password.js";
 import { isoWeekday } from "./plan.js";
 
 // Both src/ and dist/ sit in apps/api, so the repo root is three levels up.
@@ -23,19 +23,24 @@ type RulesFile = {
   trainings: { key: string; name: string; color: string; times: { weekday: number; startTime: string; endTime: string; hall: string }[]; groups: { key: string; name: string; level: string; coachesNeeded: number; rotation: string[]; perSession: number }[] }[];
 };
 
+/** The `pw_salt` of every seeded account (16 bytes), so a client derives the same `auth_key` for all of them. */
+export const DEV_SALT = Buffer.from("getu-dev-salt-01");
+
 /** Seeds an empty database: the rules from seed/trainings.json, then the dates of the planning spreadsheet as sessions (the plan generator is not used). Returns false when people already exist. */
 export async function seed(pool: Db): Promise<boolean> {
   const m = (await pool.query("SELECT env FROM app_environment")).rows[0]?.env;
   if (!m) throw new Error("Seed refused: no environment marker in the database.");
   if (m === "prod") throw new Error("Seed refused: this is the production database.");
-  // shortcut: all dev logins share one hash and salt, which is safe only because seeding is refused in production, upgrade if seeding ever runs there.
-  const devHash = await hashPassword(process.env.SEED_PASSWORD || "getu-dev");
+  // shortcut: all dev logins share one verifier and salt, which is safe only because seeding is refused in production, upgrade if seeding ever runs there.
+  const password = process.env.SEED_PASSWORD || "getu-dev";
+  const devHash = await hashAuthKey(await deriveAuthKey(password, DEV_SALT));
   return tx(pool, async (c) => {
     await useClub(c); // The one club of a fresh database, created by the migration.
     if ((await c.query("SELECT 1 FROM person LIMIT 1")).rowCount) return false;
     await loadSheet(c, devHash);
-    // A person with a username only, to test the move to e-mail login.
-    const acc = (await c.query("INSERT INTO account (username, password_hash) VALUES ('umsteiger', $1) RETURNING id", [devHash])).rows[0].id;
+    await c.query("UPDATE account SET pw_salt = $1 WHERE password_hash = $2", [DEV_SALT, devHash]);
+    // A person with a username only and a legacy (scrypt) hash, to test the move to e-mail login.
+    const acc = (await c.query("INSERT INTO account (username, password_hash) VALUES ('umsteiger', $1) RETURNING id", [await hashPassword(password)])).rows[0].id;
     await c.query("INSERT INTO person (name, account_id, roles, section) VALUES ('Test Umsteiger', $1, '{coach}', 'Tu')", [acc]);
     await c.query("INSERT INTO platform_setting (key, value) VALUES ('usernameLoginUntil', to_jsonb(($1::date + 42)::text)) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [zurichToday()]);
     const first = await loadGymnasts(c);
@@ -50,7 +55,7 @@ export async function seed(pool: Db): Promise<boolean> {
   });
 }
 
-/** Loads rules, people and sessions into the (scoped) club of an empty database. With a hash every non-gymnast gets an account with username = key, the verified e-mail key@getu.test and that password; the spreadsheet's admin is platform admin and club admin. With null nobody gets a login (the bootstrap command). Returns person name -> id. */
+/** Loads rules, people and sessions into the (scoped) club of an empty database. With a hash every non-gymnast gets an account with username = key, the verified e-mail key@getu.test and the verifier of that password's `auth_key`; the spreadsheet's admin is platform admin and club admin. With null nobody gets a login (the bootstrap command). Returns person name -> id. */
 export async function loadSheet(c: pg.PoolClient, devHash: string | null): Promise<Map<string, string>> {
   const d: SeedFile = JSON.parse(readFileSync(seedFile("leiterplanung.json"), "utf8"));
   const r: RulesFile = JSON.parse(readFileSync(seedFile("trainings.json"), "utf8"));

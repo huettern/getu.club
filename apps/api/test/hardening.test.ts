@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { sha256 } from "../src/password.js";
-import { addInvite, addLogin, as, giveEmail, login, makeTraining, setup, ymd } from "./helpers.js";
+import { addInvite, addLogin, as, devAuthKey, giveEmail, login, makeTraining, setup, ymd } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => (s = await setup()));
@@ -115,7 +115,7 @@ describe("cookie and health", () => {
   it("the session cookie is Secure with an https PUBLIC_URL", async () => {
     const app = buildApp(s.db, { ...s.cfg, publicUrl: "https://getu.example.org" });
     await app.ready();
-    const r = await app.inject({ method: "POST", url: "/api/v1/auth/session", payload: { login: "reto@getu.test", password: "getu-dev" } });
+    const r = await app.inject({ method: "POST", url: "/api/v2/auth/session", payload: { login: "reto@getu.test", authKey: await devAuthKey() } });
     expect(r.cookies.find((c) => c.name === "getu_session")).toMatchObject({ secure: true, httpOnly: true });
     await app.close();
   });
@@ -127,7 +127,7 @@ describe("cookie and health", () => {
 
 describe("without a session", () => {
   it.each([["v1", "../../../api/openapi.yaml"], ["v2", "../../../api/v2/openapi.yaml"]])("every path of the %s contract answers 401, except the public ones", async (v, file) => {
-    const PUBLIC = new Set(["GET /healthz", "POST /auth/session", "GET /auth/invites/{token}", "POST /auth/invites/{token}", "POST /auth/password-reset", "GET /public/login-page"]);
+    const PUBLIC = new Set(["GET /healthz", "POST /auth/session", "POST /auth/prelogin", "GET /auth/invites/{token}", "POST /auth/invites/{token}", "POST /auth/password-reset", "GET /public/login-page"]);
     const NOT_YET_SERVED = new Set<string>();
     const calls: [string, string][] = [];
     let path = "";

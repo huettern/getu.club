@@ -15,7 +15,12 @@ afterAll(async () => {
 });
 let n = 0;
 const ip = () => ({ "x-forwarded-for": `172.17.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}` });
-const request = (email: string) => s.app.inject({ method: "POST", url: "/api/v1/auth/password-reset", payload: { email }, headers: ip() });
+// The mail work runs after the 202 has left, so wait for it.
+const request = async (email: string) => {
+  const r = await s.app.inject({ method: "POST", url: "/api/v1/auth/password-reset", payload: { email }, headers: ip() });
+  await new Promise((done) => setTimeout(done, 150));
+  return r;
+};
 const accept = (t: string, payload: object = { password: "new-password-1" }) => s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${t}`, payload });
 const info = (t: string) => s.app.inject({ method: "GET", url: `/api/v1/auth/invites/${t}` });
 const tokenOf = (text: string) => text.match(/\/einladung\/([\w-]+)/)![1];

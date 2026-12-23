@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { passwordProblem, sha256 } from "../src/password.js";
-import { addInvite, addLogin, as, giveEmail, login, setup } from "./helpers.js";
+import { addInvite, addLogin, as, giveEmail, login, loginV1, setup } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => (s = await setup()));
@@ -8,7 +8,7 @@ afterAll(() => s.close());
 
 describe("login", () => {
   it("logs in, sets an HttpOnly cookie, /me works, logout ends the session", async () => {
-    const { res, cookie } = await login(s.app, "marco");
+    const { res, cookie } = await loginV1(s.app, s.db, "marco");
     expect(res.statusCode).toBe(200);
     expect(res.json()).toMatchObject({ name: "Marco", username: "marco", roles: ["coach"], section: "Tu" });
     const c = res.cookies.find((c) => c.name === "getu_session")!;
@@ -222,15 +222,14 @@ describe("password rule", () => {
   };
   const weak = async (password: string, reason: string) => {
     const post = await invite();
-    const r = await post("v2", password);
-    expect(r.statusCode, password).toBe(400);
-    expect(r.json(), password).toMatchObject({ code: "password_weak", reason });
     const v1 = await post("v1", password);
+    expect(v1.statusCode, `${password} (${reason})`).toBe(400);
     expect(v1.json(), password).toMatchObject({ code: "validation" });
     expect(v1.json()).not.toHaveProperty("reason");
   };
 
-  it("names each reason on v2 and answers validation on v1", async () => {
+  // v2 takes a verifier and never sees the password, so the rule runs in the clients (keylogin.test.ts); v1 still checks it here.
+  it("answers validation on v1 for each reason", async () => {
     await weak("short", "too_short");
     await weak("schatz2024!!", "common"); // the core «schatz» is on the German supplement
     await weak("Password1!", "common"); // the core «password» is on the list
@@ -242,21 +241,19 @@ describe("password rule", () => {
 
   it("lets a passphrase that contains a name through, and hashes the password as sent", async () => {
     const post = await invite();
-    expect((await post("v2", "lea likes purple horses")).statusCode).toBe(200);
+    expect((await post("v1", "lea likes purple horses")).statusCode).toBe(200);
     expect((await login(s.app, `lea.zimmermann${n}@getu.test`, "lea likes purple horses")).res.statusCode).toBe(200);
   });
 
-  it("counts code points: 128 pass and 129 are 400 validation on v1 and v2", async () => {
+  it("counts code points: 128 pass and 129 are 400 validation on v1", async () => {
     const base = "Zq7!".repeat(31); // 124
-    for (const v of ["v1", "v2"] as const) {
-      const post = await invite();
-      for (const pw of [base + "😀".repeat(5), base + "x".repeat(5)]) {
-        const r = await post(v, pw);
-        expect(r.statusCode, v).toBe(400);
-        expect(r.json(), v).toMatchObject({ code: "validation" });
-      }
-      expect((await post(v, base + "😀".repeat(4))).statusCode, v).toBe(200);
+    const post = await invite();
+    for (const pw of [base + "😀".repeat(5), base + "x".repeat(5)]) {
+      const r = await post("v1", pw);
+      expect(r.statusCode).toBe(400);
+      expect(r.json()).toMatchObject({ code: "validation" });
     }
+    expect((await post("v1", base + "😀".repeat(4))).statusCode).toBe(200);
   });
 
   it("passwordProblem: minimum from the setting, tokens of 3 letters, no regular expression from user text", () => {

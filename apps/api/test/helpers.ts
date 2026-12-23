@@ -6,7 +6,8 @@ import { tmpdir } from "node:os";
 import pg from "pg";
 import { buildApp } from "../src/app.js";
 import { prepareDatabase } from "../src/db.js";
-import { seed } from "../src/seed.js";
+import { seed, DEV_SALT } from "../src/seed.js";
+import { deriveAuthKey, hashPassword } from "../src/password.js";
 import { toV1 } from "../src/codes.js";
 import { setNow, zurichToday } from "../src/clock.js";
 import { addDays } from "../src/plan.js";
@@ -65,7 +66,7 @@ export async function setup(opts: { seed?: boolean } = {}) {
   await boot.end();
   const db = new pg.Pool({ connectionString: URL_, options: `-c search_path=${schema} -c app.club_id=${clubId}` });
   const appDb = new pg.Pool({ connectionString: appUrl(), options: `-c search_path=${schema}` });
-  const cfg = { appEnv: "test", trustProxy: "127.0.0.1", publicUrl: "http://localhost:8080", version: "abc1234", buildDate: "2026-11-12", backupDir: await mkdtemp(`${tmpdir()}/getu-backups-`), dump: dumpCommand(schema), mailEnabled: false, smtpHost: "", smtpPort: 1025, smtpUser: "", smtpPassword: "", mailFrom: "GeTu <noreply@getu.test>" };
+  const cfg = { appEnv: "test", trustProxy: "127.0.0.1", preloginSecret: "test-prelogin-secret-0123456789", publicUrl: "http://localhost:8080", version: "abc1234", buildDate: "2026-11-12", backupDir: await mkdtemp(`${tmpdir()}/getu-backups-`), dump: dumpCommand(schema), mailEnabled: false, smtpHost: "", smtpPort: 1025, smtpUser: "", smtpPassword: "", mailFrom: "GeTu <noreply@getu.test>" };
   const app = buildApp(appDb, cfg);
   await app.ready();
   return {
@@ -101,11 +102,16 @@ export const joinGroup = async (db: pg.Pool, personId: string, groupId: string) 
   await db.query("INSERT INTO participation (club_id, person_id, group_id) SELECT club_id, id, $2 FROM person WHERE id = $1", [personId, groupId]);
 };
 
-/** A person in the one club with an account (password: that of the seeded coach marco, unless `pw` is false). */
+/** The `authKey` (base64url) of the dev password for the seeded accounts' salt, as a client derives it. */
+let devKey: Promise<string> | undefined;
+export const devAuthKey = () => (devKey ??= deriveAuthKey("getu-dev", DEV_SALT).then((k) => Buffer.from(k).toString("base64url")));
+let legacy: Promise<string> | undefined;
+
+/** A person in the one club with an account whose password is the dev password as a legacy (scrypt) hash, so v1 logs it in; the seeded people have an Argon2id verifier instead (unless `pw` is false). */
 export async function addLogin(db: pg.Pool, o: { name?: string; username?: string | null; email?: string | null; verified?: boolean; roles?: string; pw?: boolean; locked?: boolean } = {}) {
   const acc = (await db.query(
-    "INSERT INTO account (username, email, email_verified_at, password_hash, login_locked) SELECT $1, $2, CASE WHEN $3 THEN now() END, CASE WHEN $4 THEN password_hash END, $5 FROM account WHERE username = 'marco' RETURNING id",
-    [o.username ?? null, o.email ?? null, o.verified ?? false, o.pw ?? true, o.locked ?? false],
+    "INSERT INTO account (username, email, email_verified_at, password_hash, login_locked) VALUES ($1, $2, CASE WHEN $3 THEN now() END, CASE WHEN $4 THEN $6 END, $5) RETURNING id",
+    [o.username ?? null, o.email ?? null, o.verified ?? false, o.pw ?? true, o.locked ?? false, await (legacy ??= hashPassword("getu-dev"))],
   )).rows[0].id as string;
   const id = (await db.query("INSERT INTO person (name, account_id, roles, section) VALUES ($1, $2, $3::text[], 'Tu') RETURNING id", [o.name ?? o.username ?? "Person", acc, o.roles ?? "{coach}"])).rows[0].id as string;
   return { id, accountId: acc };
@@ -113,13 +119,31 @@ export async function addLogin(db: pg.Pool, o: { name?: string; username?: strin
 
 type App = Awaited<ReturnType<typeof setup>>["app"];
 
-export async function login(app: App, who: string, password = "getu-dev") {
+/** How a person last logged in, per app: each failed attempt counts for the lockout, so a known way goes first. */
+const via = new WeakMap<App, Map<string, number>>();
+
+export async function login(app: App, who: string, password = "getu-dev", version?: "v1" | "v2") {
   // a fresh client IP per login, so the per-IP limit (30 per 10 minutes) does not trip over the many logins of a test file
   const ip = () => `10.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}`;
+  const mail = who.includes("@") ? who : `${who}@getu.test`; // seeded people log in with <name>@getu.test; people the tests create have only a username (or a full address)
   const post = (l: string) => app.inject({ method: "POST", url: "/api/v1/auth/session", payload: { login: l, password }, headers: { "x-forwarded-for": ip() } });
-  // seeded people log in with <name>@getu.test; people the tests create have only a username (or a full address)
-  let r = who.includes("@") ? await post(who) : await post(`${who}@getu.test`);
-  if (r.statusCode === 401 && !who.includes("@")) r = await post(who);
+  // The seeded people have an Argon2id verifier, which only /api/v2 checks (the cookie works on both).
+  const ways = [async () => app.inject({ method: "POST", url: "/api/v2/auth/session", payload: { login: mail, authKey: await devAuthKey() }, headers: { "x-forwarded-for": ip() } }), () => post(mail), () => post(who)];
+  const known = via.get(app)?.get(who);
+  const order = [...ways.keys()].filter((k) => k !== known);
+  if (known !== undefined) order.unshift(known);
+  let r!: Awaited<ReturnType<typeof post>>;
+  for (const k of order) {
+    if (version && (k === 0) !== (version === "v2")) continue;
+    if (k === 0 && password !== "getu-dev") continue; // the key is that of the dev password
+    if (k === 2 && who.includes("@")) continue;
+    r = await ways[k]();
+    if (r.statusCode !== 401) {
+      if (!via.has(app)) via.set(app, new Map());
+      via.get(app)!.set(who, k);
+      break;
+    }
+  }
   const c = r.cookies.find((c) => c.name === "getu_session");
   return { res: r, cookie: c ? { getu_session: c.value } : {} };
 }
@@ -158,4 +182,15 @@ export async function addTime(db: pg.Pool, sessionId: string) {
     "INSERT INTO training_time (training_id, weekday, start_time, end_time, facility_id) SELECT training_id, extract(isodow FROM date), start_time, end_time, facility_id FROM session WHERE id = $1 RETURNING id", [sessionId])).rows[0].id as string;
   await db.query("UPDATE session SET training_time_id = $2 WHERE id = $1", [sessionId, id]);
   return id;
+}
+
+/** A v1 login of a seeded person, whose Argon2id verifier v1 cannot check: the legacy hash stands in for the call. */
+export async function loginV1(app: App, db: pg.Pool, who: string) {
+  const old = (await db.query("SELECT password_hash FROM account WHERE username = $1", [who])).rows[0].password_hash;
+  await db.query("UPDATE account SET password_hash = $2 WHERE username = $1", [who, await (legacy ??= hashPassword("getu-dev"))]);
+  try {
+    return await login(app, who, "getu-dev", "v1");
+  } finally {
+    await db.query("UPDATE account SET password_hash = $2 WHERE username = $1", [who, old]);
+  }
 }

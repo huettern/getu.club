@@ -1,6 +1,7 @@
 import pg from "pg";
 import { buildApp } from "./app.js";
 import { startBackupTimer } from "./backup.js";
+import { assertPreloginSecret } from "./auth.js";
 import { prepareDatabase } from "./db.js";
 import { assertMailGuard, setTransport, smtpTransport, startMailWorker } from "./mail.js";
 import { fcmTransport } from "./fcm.js";
@@ -34,6 +35,7 @@ const cfg = {
   version: process.env.APP_VERSION ?? "dev",
   buildDate: process.env.APP_BUILD_DATE ?? "",
   trustProxy: process.env.TRUST_PROXY ?? "",
+  preloginSecret: process.env.PRELOGIN_SECRET ?? "",
   dump: ["pg_dump", "-Fc", "--dbname", process.env.DATABASE_URL ?? ""],
   mailEnabled: process.env.MAIL_ENABLED === "true",
   smtpHost: process.env.SMTP_HOST ?? "",
@@ -44,6 +46,7 @@ const cfg = {
 };
 try {
   assertMailGuard(cfg);
+  assertPreloginSecret(cfg);
 } catch (e) {
   console.error(String(e));
   process.exit(1);

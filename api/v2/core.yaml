@@ -389,7 +389,7 @@ paths:
       description: |
         Role club_admin. All fields optional. `email` is stored as a suggestion; changing a verified e-mail makes it a suggestion again and deletes that person's sessions.
         `jsNumber` also needs the caller to hold the role `js_coach` (403 `forbidden` otherwise; `jsNumber` and `jsNumberCt` in responses are null for callers without it); `jsNumberCt` comes with `jsNumberBidx`, whose uniqueness in the club is checked like the number's (409 `js_number_taken`); `roles` may carry `js_coach` next to a coach role (400 `validation` without one); `coachFunction` is `leiter` or `hilfsleiter`.
-        409 codes: `email_taken`; `js_number_taken` (another person of the club has that J+S number); `last_admin` (the last unlocked club_admin would be
+        409 codes: `email_taken`; `account_shared` (a new `email` for an account that belongs to other clubs too: its owner changes it, since the login and the keys are shared); `js_number_taken` (another person of the club has that J+S number); `last_admin` (the last unlocked club_admin would be
         locked, demoted or left without the club_admin role); `cannot_lock_self` (the caller locks their own login).
         Locking deletes the person's sessions; a locked login answers `invalid_credentials` like a wrong password.
       requestBody:
@@ -1947,7 +1947,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
-      description: Role missing or not allowed on this object (`forbidden`).
+      description: Role missing or not allowed on this object (`forbidden`), or the privacy agreement is not accepted (`privacy_acceptance_required`, `PUT /me/privacy`).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -1962,20 +1962,10 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: Conflict (`slot_taken`, `already_coaching`, `too_late`, `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`, `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`, `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`, `already_member`, `last_platform_admin`, `club_suspended`, `js_place_missing`, `id_taken`, `key_epoch_stale` or `key_setup_required`, as described on the operation or in «Sealed fields»).
+      description: Conflict (`slot_taken`, `already_coaching`, `too_late`, `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`, `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`, `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`, `already_member`, `last_platform_admin`, `club_suspended`, `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required` or `account_shared`, as described on the operation or in «Sealed fields»).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
-    PasswordWeak:
-      description: 'Invalid input (`validation`), or a password the rule refuses (`password_weak` with `reason`: `too_short`, `common` or `personal`; an open set, show «Passwort zu schwach» for an unknown one; ADR 0016 decision 2).'
-      content:
-        application/problem+json:
-          schema:
-            allOf:
-              - $ref: '#/components/schemas/Problem'
-              - type: object
-                properties:
-                  reason: { type: string, x-extensible-enum: [too_short, common, personal], description: Only with `password_weak`. }
     ClientOutdated:
       description: 'Every operation except `/healthz`: the android or ios build in `X-Client` is below the platform minimum (`client_outdated`); the app shows its update notice and opens its store page.'
       content:
@@ -2733,7 +2723,6 @@ components:
             - feature_dependency
             - internal
             - client_outdated
-            - password_weak
             - js_place_missing
             - key_missing
             - key_exists
@@ -2746,6 +2735,8 @@ components:
             - id_taken
             - password_upgrade_required
             - privacy_version_stale
+            - privacy_acceptance_required
+            - account_shared
     FacilityResources:
       type: object
       description: Count per resource type code of the club's packets; a missing code counts as 0. On write the whole map is replaced, and an unknown code is 400 `validation`.

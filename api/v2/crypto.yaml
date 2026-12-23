@@ -5,13 +5,40 @@ info:
   title: 'GeTu API, crypto'
   version: 2.0.0
   description: |
-    Module of the GeTu API version 2; the rules are in `api/v2/core.yaml`. ADR 0020: account keys, wrapped club keys, the roster, recovery and escrow state and the privacy agreement, as in the crypto spec (`docs/security/crypto-spec.md`). `/auth/prelogin` ships later (ADR 0020 pull request 2b) and waits in `api/v2/crypto-later.yaml`, which is not joined.
+    Module of the GeTu API version 2; the rules are in `api/v2/core.yaml`. ADR 0020: account keys, wrapped club keys, the roster, recovery and escrow state and the privacy agreement, as in the crypto spec (`docs/security/crypto-spec.md`).
 
     Every byte string (`Bytes`, `Sealed`) is base64url without padding. The server never receives a password, `amk`, `unlock_key`, a scope key or a private key. Scope ids: 1 `club`, 2 `people`, 3 `js`, 131 the blind index key `bk_js` (crypto spec §5.1, epoch always 1). Every `wrapped` and `sealedCrk` starts with the suite byte (crypto spec G5).
 
     `x-data-class` names the data class of each property (ADR 0002 decision 4).
 tags: [{ name: keys }, { name: privacy }]
 paths:
+  /auth/prelogin:
+    post:
+      operationId: prelogin
+      tags: [keys]
+      summary: Salt and Argon2id parameters for a password login
+      description: |
+        Public; shares the per-IP limit of `login`. For a known e-mail: the account's `pw_salt` and parameters (crypto spec §4.2). For an unknown e-mail: `salt` = BLAKE2b-128 keyed with the server's prelogin secret over the trimmed, lower-cased e-mail, and the default parameters, so the answer does not tell whether the account exists. Neither the e-mail nor the answer is written to a log. The client derives `root`, `auth_key` and `unlock_key` and sends `authKey` to `login`. The e-mail is the only login identifier: from R1 `login` takes no username (ADR 0020 decision 2).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, minLength: 3, maxLength: 254, x-data-class: meta }
+      responses:
+        '200':
+          description: Salt and parameters.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/KdfParams' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '429': { $ref: 'core.yaml#/components/responses/TooMany' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /account/key:
     get:
       operationId: getAccountKey
@@ -331,7 +358,7 @@ paths:
       tags: [privacy]
       summary: Accept the current privacy agreement
       description: |
-        Any logged-in account. Stores version, time and channel (the platform of `X-Client`: `web`, `android`, `ios` or `unknown`; ADR 0008 decision 4). 409 `privacy_version_stale` when `version` is not the current one. From pull request 2b (login with keys): while `privacyVersion` is set and not accepted, every other operation except `/auth/*`, `/me`, `/me/privacy` and `/healthz` answers 403 `privacy_acceptance_required`. Until then nothing is enforced.
+        Any logged-in account. Stores version, time and channel (the platform of `X-Client`: `web`, `android`, `ios` or `unknown`; ADR 0008 decision 4). 409 `privacy_version_stale` when `version` is not the current one. While the platform setting `privacyVersion` is set and the account has not accepted it, every other operation of a session except `/auth/*`, `/me`, `/me/privacy` and `/healthz` answers 403 `privacy_acceptance_required`; nothing is enforced while the setting is unset.
       requestBody:
         required: true
         content:
@@ -366,6 +393,21 @@ components:
       maxLength: 87382
       pattern: '^[A-Za-z0-9_-]+$'
       description: '`Sealed` in a response: null while the value is not sealed (ADR 0020 decision 6, `core.yaml` «Sealed fields»).'
+    KdfParams:
+      type: object
+      required: [salt, opsLimit, memLimit]
+      properties:
+        salt: { $ref: '#/components/schemas/Bytes', description: '16 bytes.', x-data-class: meta }
+        opsLimit: { type: integer, minimum: 3, description: 'Clients refuse a lower value (ADR 0020 decision 2).', x-data-class: meta }
+        memLimit: { type: integer, minimum: 67108864, description: 'Bytes; 64 MiB, the default and the floor (ADR 0018); clients refuse a lower value.', x-data-class: meta }
+    LoginInput:
+      type: object
+      additionalProperties: false
+      required: [login, authKey]
+      description: 'The `login` request body from R1 (ADR 0020 decision 2): `authKey` in place of `password`, the e-mail as the only identifier. An account with a scrypt hash answers 401 `invalid_credentials` and gets the `reset` mail.'
+      properties:
+        login: { type: string, minLength: 3, maxLength: 254, description: 'The e-mail address, as sent to `prelogin`.', x-data-class: meta }
+        authKey: { $ref: '#/components/schemas/Bytes', description: '`auth_key` derived with the `prelogin` answer (crypto spec §4.2).', x-data-class: meta }
     PasswordVerifier:
       type: object
       additionalProperties: false

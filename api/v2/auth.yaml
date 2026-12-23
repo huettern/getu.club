@@ -11,8 +11,8 @@ paths:
       summary: Log in
       description: |
         Public. Sets the `getu_session` cookie (HttpOnly, SameSite=Lax, `Secure` when `PUBLIC_URL` is https, lifetime = setting `sessionDays`).
-        `login` is the e-mail address, or (until setting `usernameLoginUntil`, and only for a person without a verified e-mail) the old username.
-        Failed attempts are counted per normalised login identifier (trimmed, lower-cased e-mail or username; unknown ones too); at `maxFailedLogins` within `lockMinutes` that identifier is locked out
+        `login` is the e-mail address, the only identifier (ADR 0020 decision 2); a username is an unknown login. `authKey` is the key the client derived with the `prelogin` answer (crypto spec §4.2); the password itself is never sent. An account with an Argon2id verifier checks `authKey`. An account that still has a legacy (scrypt) hash answers the same 401 `invalid_credentials` in the same time as a wrong key and gets the `reset` mail as `requestPasswordReset` sends it (same limits); it upgrades through that link (`acceptInvite` with a verifier, the old password may be chosen again).
+        Failed attempts are counted per normalised login identifier (trimmed, lower-cased e-mail; unknown ones too); at `maxFailedLogins` within `lockMinutes` that identifier is locked out
         and answers 429 `login_locked` with `retryAfter` (seconds) until the window has passed; a success resets the count.
         Coarse limit per client IP (30 requests per 10 minutes, shared with `acceptInvite`): 429 `rate_limited` with `retryAfter`.
       security: []
@@ -20,13 +20,7 @@ paths:
         required: true
         content:
           application/json:
-            schema:
-              type: object
-              additionalProperties: false
-              required: [login, password]
-              properties:
-                login: { type: string, description: 'E-mail address or, in the transition period, the username.' }
-                password: { type: string }
+            schema: { $ref: 'crypto.yaml#/components/schemas/LoginInput' }
       responses:
         '200':
           description: Logged in.
@@ -39,7 +33,7 @@ paths:
               schema: { $ref: '#/components/schemas/Me' }
         '400': { $ref: 'core.yaml#/components/responses/Validation' }
         '401':
-          description: Wrong login or password (`invalid_credentials`). A suggested (unverified) e-mail never logs in.
+          description: Wrong login or key (`invalid_credentials`), also for an account with a legacy (scrypt) hash and for a username. A suggested (unverified) e-mail never logs in.
           content:
             application/problem+json:
               schema: { $ref: 'core.yaml#/components/schemas/Problem' }
@@ -90,12 +84,12 @@ paths:
                 required: [name, purpose, passwordMinLength, expiresAt]
                 properties:
                   name: { type: string }
-                  email: { type: [string, 'null'], description: 'The address the link was made for (shown read-only). Null for a legacy invite created before e-mail login: it only sets the password and the username keeps working.' }
+                  email: { type: [string, 'null'], description: 'The address the link was made for (shown read-only). Never null for a link that can be used: a link with no e-mail is 404 `invite_invalid`.' }
                   purpose: { type: string, x-extensible-enum: [invite, reset, verify_email] }
                   expiresAt: { type: string, format: date-time }
                   passwordMinLength:
                     type: integer
-                    description: Setting `passwordMinLength`; `acceptInvite` refuses shorter passwords.
+                    description: 'Setting `passwordMinLength`. The password rule runs in the clients before they derive (ADR 0020 decision 2); the server no longer sees the password.'
         '404': { $ref: 'core.yaml#/components/responses/InviteInvalid' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
     post:
@@ -104,11 +98,11 @@ paths:
       summary: Accept an invite
       description: |
         Public. Single use. Shares the per-IP limit of `login`. Depends on the link's `purpose`:
-        `invite` and `reset`: `password` is required (400 `validation` without it). Length counts Unicode code points of the password as sent: more than 128 is 400 `validation`. Comparisons use its NFKC, lower-cased form; the hash is made of the password as sent. Refused with 400 `password_weak` and `reason`: `too_short` (fewer than `passwordMinLength`), `common` (on a bundled list, also once leading and trailing digits and symbols are removed, or one repeated character), `personal` (fewer than `passwordMinLength` remain once the tokens of 3 or more letters of the e-mail's local part, the person's first and last name, the club's name and the username, and «getu», are removed). No composition rules (ADR 0016 decision 2).
-        The password is set, the e-mail the link was sent to is set and verified, all the person's sessions are deleted, and the person is logged in
+        `invite` and `reset`: `password` is required (400 `validation` without it): the `PasswordVerifier` of the new password (`pw_salt`, the fixed parameters, `authKey`; crypto spec §4.2), never the password. The clients run the password rule of ADR 0016 decision 2 (length of the NFKC form, common, personal) before deriving; the server cannot. For `reset` the `password` unlock row is deleted too (crypto spec §4.4).
+        The verifier is stored, the e-mail the link was sent to is set and verified, all the person's sessions are deleted, and the person is logged in
         (the `getu_session` cookie is set; not for a locked login or a person without a coach role).
-        `verify_email`: no body is needed. The e-mail is set and verified, `username` becomes NULL (which disables username login), and the person stays or is logged in.
-        A link with no e-mail anywhere (legacy invite) for a person without a username is 404 `invite_invalid` and stays unused; for a person with a username it only sets the password and username login keeps working.
+        `verify_email`: no body is needed. The e-mail is set and verified, `username` becomes NULL, and the person stays or is logged in.
+        A link with no e-mail anywhere (legacy invite) is 404 `invite_invalid` and stays unused: the e-mail is the only login identifier.
         409 `email_taken` when another person has the address meanwhile; nothing is consumed and the link stays usable.
         Answers 200 `Me` in every case.
       security: []
@@ -120,7 +114,7 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                password: { type: string, maxLength: 128, description: 'Required for `invite` and `reset`, ignored for `verify_email`.' }
+                password: { $ref: 'crypto.yaml#/components/schemas/PasswordVerifier', description: 'Required for `invite` and `reset`, ignored for `verify_email`.' }
       responses:
         '200':
           description: Account set up (or e-mail verified) and logged in.
@@ -131,7 +125,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
-        '400': { $ref: 'core.yaml#/components/responses/PasswordWeak' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
         '404': { $ref: 'core.yaml#/components/responses/InviteInvalid' }
         '409': { $ref: 'core.yaml#/components/responses/Conflict' }
         '429': { $ref: 'core.yaml#/components/responses/TooMany' }
@@ -143,7 +137,7 @@ paths:
       summary: Forgot password
       description: |
         Public. Always 202 with an empty body, whether or not the address exists: no account enumeration, and the time taken must not differ noticeably.
-        A `reset` mail goes out only for a verified e-mail of an unlocked login that has a password, and only while setting `passwordResetEnabled` is on and mail is enabled.
+        A `reset` mail goes out only for a verified e-mail of an unlocked login that has a password (a legacy hash counts), and only while setting `passwordResetEnabled` is on and mail is enabled.
         Rate limits (per address and per client IP) answer 202 too and send nothing.
       security: []
       requestBody:

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { zurichToday } from "./clock.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Config } from "./app.js";
@@ -5,7 +6,7 @@ import { audit } from "./audit.js";
 import { linkMail, mailReady, queueMail } from "./mail.js";
 import { requestScope, tx, withAccount, withClub, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
-import { hashPassword, newToken, passwordProblem, sha256, verifyPassword } from "./password.js";
+import { getSodium, hashAuthKey, hashPassword, isAuthKeyHash, KDF, newToken, passwordProblem, sha256, verifyAuthKey, verifyPassword } from "./password.js";
 import { accountName } from "./clubs.js";
 import { CLUB, fullName, invitePerson, LEADER_ROLES, lockNames, namePart, removePerson, roleText, taken, updatePerson, when } from "./people.js";
 import { isV2Api } from "./edge.js";
@@ -24,6 +25,18 @@ declare module "fastify" {
     packets?: string[];
   }
 }
+
+/** The value committed in .env.dev; production refuses it. */
+export const DEV_PRELOGIN_SECRET = "getu-dev-prelogin-secret-not-for-prod";
+/** BLAKE2b takes keys of 16 to 64 bytes; a longer one would make only unknown e-mails fail, which is the oracle `prelogin` must not be. */
+export const assertPreloginSecret = (cfg: Pick<Config, "appEnv" | "preloginSecret">) => {
+  const n = Buffer.byteLength(cfg.preloginSecret);
+  if (n < 16 || n > 64) throw new Error("Refusing to start: PRELOGIN_SECRET must be 16 to 64 bytes.");
+  if (cfg.preloginSecret.startsWith("change-me")) throw new Error("Refusing to start: PRELOGIN_SECRET is the placeholder of .env.prod.example.");
+  if (cfg.appEnv === "prod" && cfg.preloginSecret === DEV_PRELOGIN_SECRET) throw new Error("Refusing to start: PRELOGIN_SECRET is the committed development value.");
+};
+/** Routes of /api/v2 that work before the privacy agreement is accepted, so an account can log in and accept it (`PUT /me/privacy`). */
+const PRIVACY_OPEN = /^\/api\/v2\/(auth\/|me$|me\/privacy$|healthz$)/;
 
 const RANK: Record<string, number> = { coach: 1, head_coach: 2, club_admin: 3 };
 const DAY = 86400_000;
@@ -62,9 +75,14 @@ const userOf = (a: Omit<User, "id" | "name" | "roles" | "section" | "clubId">, m
  */
 export const auth = (db: Db, role?: string, club: boolean | "optional" = true) => async (req: FastifyRequest) => {
   const token = req.cookies[COOKIE];
-  const row = token ? (await db.query(`SELECT ${ACCOUNT}, s.club_id AS "clubId", s.acting_role AS "actingRole", c.status AS "clubStatus", c.features, c.packets FROM login_session s JOIN account a ON a.id = s.account_id LEFT JOIN club c ON c.id = s.club_id WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha256(token)])).rows[0] : undefined;
+  const row = token ? (await db.query(`SELECT ${ACCOUNT}, s.club_id AS "clubId", s.acting_role AS "actingRole", c.status AS "clubStatus", c.features, c.packets,
+    pv.v AS "privacyVersion", EXISTS (SELECT 1 FROM privacy_acceptance x WHERE x.account_id = a.id AND x.version = pv.v) AS "privacyAccepted"
+    FROM login_session s JOIN account a ON a.id = s.account_id LEFT JOIN club c ON c.id = s.club_id
+    LEFT JOIN LATERAL (SELECT value #>> '{}' AS v FROM platform_setting WHERE key = 'privacyVersion') pv ON true WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha256(token)])).rows[0] : undefined;
   if (!row) throw new HttpError(401, "unauthenticated");
-  const { clubStatus, features, packets, ...s } = row;
+  const { clubStatus, features, packets, privacyVersion, privacyAccepted, ...s } = row;
+  const url = req.routeOptions.url ?? "";
+  if (privacyVersion && !privacyAccepted && url.startsWith("/api/v2/") && !PRIVACY_OPEN.test(url)) throw new HttpError(403, "privacy_acceptance_required");
   if (club === false || (club === "optional" && !s.clubId)) {
     req.user = { ...s, id: s.accountId, name: "", roles: [], section: "Tu", actingRole: null };
     if (role === "platform" && !s.platformAdmin) throw new HttpError(403, "forbidden");
@@ -94,6 +112,22 @@ const token = { type: "object", properties: { token: { type: "string" } } };
 let dummy: Promise<string> | undefined;
 const dummyHash = () => (dummy ??= hashPassword("not-a-password")); // An unknown username costs the same password-hash work as a wrong password.
 
+let dummyKey: Promise<string> | undefined;
+const dummyKeyHash = () => (dummyKey ??= hashAuthKey(randomBytes(32)).catch((e) => { dummyKey = undefined; throw e; })); // An unknown login, a legacy hash and a wrong key cost the same hash work.
+
+/** Strict base64url of `n` bytes (400 `validation` otherwise); the canonical form only, so a value has one spelling. */
+export const bytes = (s: string, n: number) => {
+  const b = Buffer.from(s, "base64url");
+  if (b.toString("base64url") !== s || b.length !== n) throw new HttpError(400, "validation");
+  return b;
+};
+/** A new password's verifier (`PasswordVerifier`): only the default parameters, so `prelogin` answers a known and an unknown e-mail alike. */
+const verifierOf = async (v: { salt: string; opsLimit: number; memLimit: number; authKey: string }) => {
+  if (v.opsLimit !== KDF.opsLimit || v.memLimit !== KDF.memLimit) throw new HttpError(400, "validation");
+  return { salt: bytes(v.salt, 16), hash: await hashAuthKey(bytes(v.authKey, 32)) };
+};
+const verifierSchema = { type: "object", additionalProperties: false, required: ["salt", "opsLimit", "memLimit", "authKey"], properties: { salt: { type: "string", maxLength: 64 }, opsLimit: { type: "integer" }, memLimit: { type: "integer" }, authKey: { type: "string", maxLength: 64 } } };
+
 /** One locked-out answer; `retryAfter` is in seconds. */
 export const lockedOut = (retryAfter: number) => new HttpError(429, "login_locked", undefined, { retryAfter });
 
@@ -121,6 +155,7 @@ export const auditLockout = async (db: Db, login: string, failures: number, st: 
 };
 
 export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
+  const v2 = isV2Api(api);
   // shortcut: per-IP counters live in this process (one API instance, reset on restart), upgrade to a shared store with more than one instance.
   const hits = new Map<string, number[]>();
   const WINDOW = 600_000;
@@ -144,7 +179,41 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     return true;
   };
 
-  api.post("/auth/session", { preValidation: ipLimit, schema: { body: { type: "object", additionalProperties: false, required: ["login", "password"], properties: { login: { type: "string", maxLength: 200 }, password: { type: "string", maxLength: 1000 } } } } }, async (req, reply) => {
+  // v2 logs in with the `authKey` of the client's own derivation (crypto spec §4.2) and by e-mail only; v1 keeps the password and the username.
+  if (isV2Api(api)) api.post("/auth/session", { preValidation: ipLimit, schema: { body: { type: "object", additionalProperties: false, required: ["login", "authKey"], properties: { login: { type: "string", minLength: 3, maxLength: 254 }, authKey: { type: "string", maxLength: 64 } } } } }, async (req, reply) => {
+    const b = req.body as { login: string; authKey: string };
+    const id = b.login.trim().toLowerCase();
+    const key = bytes(b.authKey, 32);
+    const st = await getSettings(db);
+    const left = await lockLeft(db, id, st);
+    if (left) throw lockedOut(left);
+    // Only a verified e-mail logs in; anything else, a username included, is an unknown login.
+    const a = (await db.query(`SELECT ${ACCOUNT}, a.last_club_id AS "lastClub", a.password_hash, a.login_locked AS "loginLocked" FROM account a WHERE lower(a.email) = $1 AND a.email_verified_at IS NOT NULL`, [id])).rows[0];
+    const real = !!a?.password_hash && isAuthKeyHash(a.password_hash);
+    // The same hash work for a wrong key, an unknown login, a legacy (scrypt) hash and a login without password.
+    const keyOk = (await verifyAuthKey(real ? a.password_hash : await dummyKeyHash(), key)) && real;
+    // An account with a legacy hash gets the `reset` mail after the 401 has left, so the answer takes the time of a wrong key.
+    if (a?.password_hash && !real) reply.raw.once("finish", () => requestReset(id).catch((e) => req.log.error({ errClass: e?.constructor?.name })));
+    let user: User | undefined;
+    const failures = await tx(db, async (c) => {
+      // Accounts without a coach role and locked logins cannot log in, and they count as a failed attempt.
+      if (keyOk) {
+        const ms = await memberships(c, a.accountId);
+        if (await startSession(c, a, ms, st, reply)) {
+          user = userOf(a, ms, ms.length === 1 && ms[0].status !== "suspended" ? ms[0] : undefined, a.lastClub);
+          await c.query("DELETE FROM login_attempt WHERE login = $1", [id]);
+          return 0;
+        }
+      }
+      return countFailure(c, id, st);
+    }, a ? { accountId: a.accountId } : {});
+    // The audit entries cost a query per club of the account, so they must not make a locked-out answer slower than a wrong key.
+    if (failures === st.maxFailedLogins) reply.raw.once("finish", () => auditLockout(db, id, failures, st).catch((e) => req.log.error({ errClass: e?.constructor?.name })));
+    if (failures >= st.maxFailedLogins) throw lockedOut(st.lockMinutes * 60);
+    if (failures) throw new HttpError(401, "invalid_credentials");
+    return me(db, user!);
+  });
+  else api.post("/auth/session", { preValidation: ipLimit, schema: { body: { type: "object", additionalProperties: false, required: ["login", "password"], properties: { login: { type: "string", maxLength: 200 }, password: { type: "string", maxLength: 1000 } } } } }, async (req, reply) => {
     const b = req.body as { login: string; password: string };
     const id = b.login.trim().toLowerCase();
     const st = await getSettings(db);
@@ -154,8 +223,9 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     // Only a verified e-mail logs in; the old username works only until the deadline, and only while the e-mail is unverified.
     let a = (await db.query(`SELECT ${cols} FROM account a WHERE lower(a.email) = $1 AND a.email_verified_at IS NOT NULL`, [id])).rows[0];
     if (!a && st.usernameLoginUntil && zurichToday() <= st.usernameLoginUntil) a = (await db.query(`SELECT ${cols} FROM account a WHERE lower(a.username) = $1 AND a.email_verified_at IS NULL ORDER BY a.username = $2 DESC LIMIT 1`, [id, b.login.trim()])).rows[0];
-    // The password-hash work is the same for a wrong password, an unknown login and a login without password.
-    const passwordOk = await verifyPassword(b.password, a?.password_hash ?? (await dummyHash()));
+    // The password-hash work is the same for a wrong password, an unknown login and a login without password. An Argon2id verifier (made by /api/v2) is not a password hash: v1 refuses it.
+    const legacy = !!a?.password_hash && !isAuthKeyHash(a.password_hash);
+    const passwordOk = (await verifyPassword(b.password, legacy ? a.password_hash : await dummyHash())) && legacy;
     let user: User | undefined;
     const failures = await tx(db, async (c) => {
       // Accounts without a coach role and locked logins cannot log in, and they count as a failed attempt.
@@ -267,8 +337,8 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     return { ...row, passwordMinLength: (await getSettings(db)).passwordMinLength };
   });
 
-  api.post("/auth/invites/:token", { preValidation: ipLimit, schema: { params: token, body: { type: ["object", "null"], additionalProperties: false, properties: { password: { type: "string", maxLength: 128 } } } } }, async (req, reply) => {
-    const password = (req.body as { password?: string } | null)?.password;
+  api.post("/auth/invites/:token", { preValidation: ipLimit, schema: { params: token, body: { type: ["object", "null"], additionalProperties: false, properties: { password: v2 ? verifierSchema : { type: "string", maxLength: 128 } } } } }, async (req, reply) => {
+    const password = (req.body as { password?: any } | null)?.password;
     const st = await getSettings(db);
     const h = sha256((req.params as any).token);
     const club = await openInvite(h);
@@ -278,23 +348,29 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       if (!rows[0]) throw invalid();
       const { person_id, account_id, purpose, email, username } = rows[0];
       const verify = purpose === "verify_email";
-      // An account with neither an address nor a username could never log in.
-      if (!email && !username) throw invalid();
-      if (!verify) {
-        if (password === undefined) throw new HttpError(400, "validation");
+      // An account with neither an address nor (v1 only) a username could never log in.
+      if (!email && (v2 || !username)) throw invalid();
+      if (!verify && password === undefined) throw new HttpError(400, "validation");
+      // v2: the clients ran the password rule before deriving; the server sees no password.
+      const v = !verify && v2 ? await verifierOf(password) : null;
+      if (!verify && !v2) {
         const k = (await c.query('SELECT p.first_name, p.last_name, (SELECT name FROM club WHERE id = $2) AS club FROM person p WHERE p.id = $1', [person_id, club])).rows[0];
         const reason = passwordProblem(password, { minLength: st.passwordMinLength, words: [String(email ?? "").split("@")[0], k.first_name, k.last_name, k.club, username ?? ""] });
-        // v1 has no new codes, so its only answer is validation.
-        if (reason) throw isV2() ? new HttpError(400, "password_weak", undefined, { reason }) : new HttpError(400, "validation");
+        if (reason) throw new HttpError(400, "validation"); // v1 has no new codes, so its only answer is validation.
       }
       try {
-        // Legacy invite (no address anywhere): only the password is set, and the username keeps working.
-        await c.query("UPDATE account SET password_hash = COALESCE($2, password_hash), email = COALESCE($3::text, email), email_verified_at = CASE WHEN $3::text IS NULL THEN email_verified_at ELSE now() END, username = CASE WHEN $3::text IS NULL THEN username END WHERE id = $1", [account_id, verify ? null : await hashPassword(password!), email]);
+        if (v2) await c.query("UPDATE account SET password_hash = COALESCE($2, password_hash), pw_salt = COALESCE($4, pw_salt), email = $3, email_verified_at = now(), username = NULL WHERE id = $1", [account_id, v?.hash ?? null, email, v?.salt ?? null]);
+        // v1, legacy invite (no address anywhere): only the password is set, and the username keeps working.
+        else await c.query("UPDATE account SET password_hash = COALESCE($2, password_hash), email = COALESCE($3::text, email), email_verified_at = CASE WHEN $3::text IS NULL THEN email_verified_at ELSE now() END, username = CASE WHEN $3::text IS NULL THEN username END WHERE id = $1", [account_id, verify ? null : await hashPassword(password!), email]);
       } catch (e: any) {
         throw e.code === "23505" ? new HttpError(409, "email_taken") : e;
       }
       await c.query("UPDATE invite SET used_at = now() WHERE token_hash = $1", [h]);
-      if (!verify) await c.query("DELETE FROM login_session WHERE account_id = $1", [account_id]);
+      if (!verify) {
+        await c.query("DELETE FROM login_session WHERE account_id = $1", [account_id]);
+        // The password wrap of `amk` used the old password's unlock key (crypto spec §4.4); only this reset deletes it.
+        if (v2) await c.query("DELETE FROM account_unlock WHERE account_id = $1 AND method = 'password'", [account_id]);
+      }
       const a = (await c.query(`SELECT ${ACCOUNT}, a.login_locked AS "loginLocked" FROM account a WHERE a.id = $1`, [account_id])).rows[0];
       const p = (await c.query('SELECT id AS "personId", name, roles, section, $2::uuid AS "clubId" FROM person WHERE id = $1', [person_id, club])).rows[0];
       const ms = canLogin(p.roles) ? [p] : [];
@@ -304,6 +380,15 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     });
     return me(db, u);
   });
+
+  if (v2) {
+    // The e-mail and the answer are never logged (the request log has route patterns only). Stored salts are random and stored parameters are always the defaults (`verifierOf`), so an unknown e-mail gets a known-shaped answer.
+    api.post("/auth/prelogin", { preValidation: ipLimit, schema: { body: { type: "object", additionalProperties: false, required: ["email"], properties: { email: { type: "string", minLength: 3, maxLength: 254 } } } } }, async (req) => {
+      const email = (req.body as { email: string }).email.trim().toLowerCase();
+      const a = (await db.query("SELECT pw_salt, pw_ops, pw_mem FROM account WHERE lower(email) = $1 AND email_verified_at IS NOT NULL", [email])).rows[0];
+      return a ? { salt: a.pw_salt.toString("base64url"), opsLimit: a.pw_ops, memLimit: a.pw_mem } : { salt: Buffer.from((await getSodium()).crypto_generichash(16, email, cfg.preloginSecret)).toString("base64url"), ...KDF };
+    });
+  }
 
   const isAdmin = (u: User) => u.roles.includes("club_admin");
   // Admin view of a person; `where` is SQL over p.
@@ -327,7 +412,6 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   };
   const roles = { type: "array", minItems: 1, items: { type: "string", enum: ["coach", "head_coach", "club_admin", "js_coach", "gymnast"] } };
   const name = { type: "string", minLength: 1 };
-  const v2 = isV2Api(api);
   const names = v2 ? { firstName: { type: "string", minLength: 1, maxLength: 100 }, lastName: { type: "string", minLength: 1, maxLength: 100 } } : { name };
   const nameCts = v2 ? { firstNameCt: ctProp, lastNameCt: ctProp } : {};
   const email = { type: "string", minLength: 3, maxLength: 200 };
@@ -404,8 +488,8 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   // shortcut: in-memory like ipLimit (one API instance, reset on restart), upgrade to a shared store with more than one instance.
   const resetHits = new Map<string, number[]>();
-  api.post("/auth/password-reset", { preValidation: ipLimit, schema: { body: { type: "object", additionalProperties: false, required: ["email"], properties: { email: { type: "string", minLength: 1, maxLength: 200 } } } } }, async (req, reply) => {
-    const email = (req.body as { email: string }).email.trim().toLowerCase();
+  /** The `reset` mail of «Passwort vergessen» for a normalised address: limited per address, silent when it is unknown, locked or has no password (a legacy hash counts as one). */
+  const requestReset = async (email: string) => {
     const now = Date.now();
     if (resetHits.size > 1000) for (const [k, v] of resetHits) if (v[v.length - 1] < now - 3600_000) resetHits.delete(k);
     const h = (resetHits.get(email) ?? []).filter((t) => t > now - 3600_000);
@@ -430,6 +514,11 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
         });
       }
     }
+  };
+  api.post("/auth/password-reset", { preValidation: ipLimit, schema: { body: { type: "object", additionalProperties: false, required: ["email"], properties: { email: { type: "string", minLength: 1, maxLength: 200 } } } } }, async (req, reply) => {
+    // The answer leaves first, so the time taken does not tell whether the address exists.
+    const email = (req.body as { email: string }).email.trim().toLowerCase();
     reply.status(202).send();
+    await requestReset(email).catch((e) => req.log.error({ errClass: e?.constructor?.name }));
   });
 }

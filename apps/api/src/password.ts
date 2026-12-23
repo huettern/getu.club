@@ -52,3 +52,11 @@ export const hashAuthKey = async (authKey: Uint8Array) => (await getSodium()).cr
 export const isAuthKeyHash = (stored: string) => stored.startsWith("$argon2id$");
 /** False for a scrypt hash and for a wrong key. */
 export const verifyAuthKey = async (stored: string, authKey: Uint8Array) => isAuthKeyHash(stored) && (await getSodium()).crypto_pwhash_str_verify(stored, authKey);
+
+/** The only Argon2id parameters a stored salt may go with (crypto spec §4.2); `prelogin` answers an unknown e-mail with them. */
+export const KDF = { opsLimit: 3, memLimit: 67108864 };
+/** `auth_key` of crypto spec §4.2. The clients derive it; the server needs it only to seed dev accounts and in tests. */
+export const deriveAuthKey = async (password: string, salt: Uint8Array) => {
+  const s = await getSodium();
+  return s.crypto_kdf_derive_from_key(32, 1, "getuAUTH", s.crypto_pwhash(32, password.normalize("NFKC"), salt, KDF.opsLimit, KDF.memLimit, s.crypto_pwhash_ALG_ARGON2ID13));
+};

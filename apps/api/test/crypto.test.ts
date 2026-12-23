@@ -2,6 +2,7 @@ import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { withClub } from "../src/db.js";
+import { DEV_SALT } from "../src/seed.js";
 import { getSodium, hashAuthKey, sha256 } from "../src/password.js";
 import { addLogin, as, setup } from "./helpers.js";
 
@@ -134,11 +135,11 @@ describe("account key", () => {
   });
 
   it("fills pw_salt with a different random value for every account", async () => {
-    const r = (await s.db.query("SELECT count(*)::int AS n, count(DISTINCT pw_salt)::int AS d, min(octet_length(pw_salt)) AS len, min(pw_ops) AS ops, min(pw_mem) AS mem FROM account")).rows[0];
+    const r = (await s.db.query("SELECT count(*)::int AS n, count(DISTINCT pw_salt)::int AS d, min(octet_length(pw_salt)) AS len, min(pw_ops) AS ops, min(pw_mem) AS mem FROM account WHERE pw_salt <> $1", [DEV_SALT])).rows[0]; // not the seeded accounts: they share one salt, so a client derives one dev key
     expect(r.n).toBeGreaterThan(5);
     expect(r).toMatchObject({ d: r.n, len: 16, ops: 3, mem: 67108864 });
     // a uuid would fix the high nibble of byte 6 to 4; with 16 random bytes it varies (all equal across >5 accounts: 16^-5)
-    expect((await s.db.query("SELECT count(DISTINCT get_byte(pw_salt, 6) >> 4)::int AS n FROM account")).rows[0].n).toBeGreaterThan(1);
+    expect((await s.db.query("SELECT count(DISTINCT get_byte(pw_salt, 6) >> 4)::int AS n FROM account WHERE pw_salt <> $1", [DEV_SALT])).rows[0].n).toBeGreaterThan(1);
   });
 });
 

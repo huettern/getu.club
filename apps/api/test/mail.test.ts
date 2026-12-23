@@ -101,8 +101,9 @@ describe("test mail", () => {
   });
 
   it("is 400 without a verified e-mail and when mail is off", async () => {
+    const lea = await as(on, "lea"); // the e-mail is the only login, so the session is made while it is verified
     await s.db.query("UPDATE account SET email_verified_at = NULL WHERE username = 'lea'");
-    expect((await (await as(on, "lea"))("POST", "/system/mail/test")).json().code).toBe("validation");
+    expect((await lea("POST", "/system/mail/test")).json().code).toBe("validation");
     await s.db.query("UPDATE account SET email_verified_at = now() WHERE username = 'lea'");
     expect((await (await as(s.app, "lea"))("POST", "/system/mail/test")).statusCode).toBe(400);
   });

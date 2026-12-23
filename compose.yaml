@@ -32,6 +32,8 @@ services:
       DATABASE_URL: postgres://getu:${DB_PASSWORD}@db:5432/getu
       DATABASE_APP_URL: postgres://getu_app:${DB_APP_PASSWORD}@db:5432/getu
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD in the env file}
+      # keys the salt `prelogin` answers for an unknown e-mail (16 to 64 bytes); a leaked or guessed value tells which e-mails have an account
+      PRELOGIN_SECRET: ${PRELOGIN_SECRET:?set PRELOGIN_SECRET in the env file}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       PORT: "3000"
       BACKUP_DIR: /backups
