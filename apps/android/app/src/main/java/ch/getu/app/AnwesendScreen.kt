@@ -159,9 +159,10 @@ class AnwesendViewModel : ViewModel() {
         loadJob?.cancel() // A slow answer for the previously picked day must not overwrite the current one.
         loadJob = viewModelScope.launch {
             try {
-                val a = GetuApp.keys.openDay(api.call { api.attendance.getAttendance(LocalDate.parse(date), perSession = true) })
+                val names = peopleNames(api, GetuApp.keys)
+                val a = GetuApp.keys.openDay(api.call { api.attendance.getAttendance(LocalDate.parse(date), perSession = true) }, names)
                 // The leaders list only decorates; a failure must not hide the day.
-                val coaches = try { api.call { api.people.listPeople() }.filter { p -> p.roles.any { it in COACH_ROLES } } } catch (e: ApiError) { state.value.coaches }
+                val coaches = try { api.call { api.people.listPeople() }.filter { p -> p.roles.any { it in COACH_ROLES } }.map { p -> p.copy(name = names[p.id] ?: p.name) } } catch (e: ApiError) { state.value.coaches }
                 ensureActive() // A replaced load can swallow its wrapped IOException in the inner catch, so check before writing.
                 state.update { fresh(a, State(coaches = coaches)) }
             } catch (e: Exception) {
@@ -196,7 +197,7 @@ class AnwesendViewModel : ViewModel() {
             val diff = s.diff
             val fn = s.coaches.associate { it.id to it.coachFunction }
             val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), saveGroups(l.groups, s.present, diff, fn::get, GetuApp.keys::seal), s.duration)
-            val a = GetuApp.keys.openDay(api.call { api.attendance.saveAttendance(l.date, body, perSession = true) })
+            val a = GetuApp.keys.openDay(api.call { api.attendance.saveAttendance(l.date, body, perSession = true) }, peopleNames(api, GetuApp.keys))
             val seen = l.log.map(::logKey).toSet()
             val others = a.log.filter { logKey(it) !in seen && it.by.id != meId }
             val notice = if (others.isEmpty()) "" else "Seit dem Laden geändert: ${others.joinToString("; ") { "${logSentence(it)} (${time(it.at)})" }}"

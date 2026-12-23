@@ -21,11 +21,13 @@ object Fields {
     val HINT_BODY = Field(1, "packet_getu_element_hint", "body")
     val LIST_NAME = Field(1, "packet_getu_element_list", "name")
     val ITEM_NOTE = Field(1, "packet_getu_element_list_item", "note")
+    val PERSON_FIRST_NAME = Field(2, "person", "first_name")
+    val PERSON_LAST_NAME = Field(2, "person", "last_name")
     val PRESENT = Field(2, "attendance_group", "present", Value.Ids)
     val LEADER_FUNCTION = Field(2, "attendance_leader", "function")
     val ASSIGNEES = Field(2, "packet_getu_element_list", "assignees", Value.Assignees)
 
-    val ALL = listOf(TRAINING_NAME, GROUP_NAME, GROUP_LEVEL, FACILITY_NAME, CALENDAR_LABEL, HINT_BODY, LIST_NAME, ITEM_NOTE, PRESENT, LEADER_FUNCTION, ASSIGNEES)
+    val ALL = listOf(TRAINING_NAME, GROUP_NAME, GROUP_LEVEL, FACILITY_NAME, CALENDAR_LABEL, HINT_BODY, LIST_NAME, ITEM_NOTE, PERSON_FIRST_NAME, PERSON_LAST_NAME, PRESENT, LEADER_FUNCTION, ASSIGNEES)
 
     private const val MIN_ENVELOPE = 78
     private val UUID_RE = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")

@@ -91,7 +91,7 @@ class PlanViewModel : ViewModel() {
     }
 
     suspend fun loadPeople() {
-        if (state.value.people == null) try { state.update { it.copy(people = api.call { api.people.listPeople() }) } } catch (_: ApiError) {}
+        if (state.value.people == null) try { state.update { it.copy(people = peopleNames(api, GetuApp.keys).let { n -> api.call { api.people.listPeople() }.map { p -> p.copy(name = n[p.id] ?: p.name) }.let { l -> if (n.isEmpty()) l else l.sortedWith { a, b -> ch.getu.app.logic.byName(a.name, b.name) } } }) } } catch (_: ApiError) {}
     }
 }
 

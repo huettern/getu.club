@@ -86,6 +86,9 @@ import ch.getu.app.logic.whenText
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
+import ch.getu.app.crypto.UNREADABLE
 import java.util.UUID
 
 /** The editable copy of a list; apparatus and category are the contract's codes ("Bo", "K5"). */
@@ -124,7 +127,8 @@ class UebungViewModel : ViewModel() {
         val api = GetuApp.api
         if (state.value.people.isNotEmpty()) return
         try {
-            val p = api.call { api.participants.listParticipants() }.filter { !it.archived }
+            val names = peopleNames(api, GetuApp.keys)
+            val p = api.call { api.participants.listParticipants() }.filter { !it.archived }.map { it.copy(name = names[it.id] ?: it.name) }
             val g = api.call { api.schedule.listGroups() }.filter { !it.archived }
             state.update { it.copy(people = p, groups = g) }
         } catch (e: ApiError) { state.update { it.copy(err = errText(e)) } }
@@ -285,7 +289,8 @@ private fun Editor(st: UebungViewModel.State, d: Draft, vm: UebungViewModel, mod
                         (d.people.map { it to false } + d.groups.map { it to true }).forEach { (p, g) ->
                             Row(Modifier.background(Tok.petrolSoft, MaterialTheme.shapes.small).padding(start = 12.dp), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
                                 Text(p.name + if (g) " (Gruppe)" else "", style = MaterialTheme.typography.labelLarge)
-                                IconButton({ vm.edit { x -> if (g) x.copy(groups = x.groups.filter { it.id != p.id }) else x.copy(people = x.people.filter { it.id != p.id }) } }, Modifier.size(40.dp)) { Icon(Icons.close, "${p.name} entfernen", Modifier.size(18.dp)) }
+                                if (p.name != UNREADABLE) IconButton({ vm.edit { x -> if (g) x.copy(groups = x.groups.filter { it.id != p.id }) else x.copy(people = x.people.filter { it.id != p.id }) } }, Modifier.size(40.dp)) { Icon(Icons.close, "${p.name} entfernen", Modifier.size(18.dp)) }
+                                else Spacer(Modifier.width(12.dp)) // an assignee list that does not open is not editable: a save would replace it
                             }
                         }
                     }
