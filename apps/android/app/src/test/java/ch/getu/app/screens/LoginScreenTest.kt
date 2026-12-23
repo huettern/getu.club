@@ -6,7 +6,10 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class LoginScreenTest : ScreenTest() {
-    override fun stubs() = server.problem("GET", "/me", 401, "unauthenticated")
+    override fun stubs() {
+        server.problem("GET", "/me", 401, "unauthenticated")
+        server.on("POST", "/auth/prelogin", """{"salt":"AAECAwQFBgcICQoLDA0ODw","opsLimit":3,"memLimit":67108864}""") // the login is the key login only
+    }
 
     private fun fill() {
         text("E-Mail").performTextInput("lea@example.org")
@@ -37,7 +40,7 @@ class LoginScreenTest : ScreenTest() {
         waitFor("Anmelden")
         fill()
         tap("Anmelden")
-        waitFor("Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmt nicht.")
+        waitFor("Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmt nicht.", substring = true)
     }
 
     @Test fun rateLimitShowsMinutes() {

@@ -17,7 +17,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.POST
 
-/** `POST /auth/prelogin` and the key login: not in the joined contract yet (`api/v2/crypto-later.yaml`, ADR 0020: the server release that serves it). */
+/** `POST /auth/prelogin` and the key login (`api/v2/crypto.yaml`). */
 @Serializable data class PreloginRequest(val email: String)
 @Serializable data class KdfParams(val salt: String, val opsLimit: Long, val memLimit: Long)
 @Serializable data class KeyLoginRequest(val login: String, val authKey: String)

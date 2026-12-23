@@ -24,7 +24,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-/** ADR 0020: keys at login, unlock and the roster check, against the fake server (the key routes are in `api/v2/crypto.yaml`, `prelogin` in `crypto-later.yaml`). */
+/** ADR 0020: keys at login, unlock and the roster check, against the fake server (the key routes and `prelogin` are in `api/v2/crypto.yaml`). */
 @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 class KeysScreenTest : ScreenTest() {
     private val me = Json.parseToJsonElement(GET_ME).jsonObject
@@ -38,8 +38,8 @@ class KeysScreenTest : ScreenTest() {
     init { runBlocking { Sodium.init() } }
 
     override fun stubs() {
-        GetuApp.prefs.edit().putBoolean("preloginSeen", testName != "oldFlowStaysUntilPreloginAnswers").apply()
-        if (testName == "oldFlowStaysUntilPreloginAnswers") return server.problem("GET", "/me", 401, "unauthenticated")
+        GetuApp.prefs.edit().putBoolean("preloginSeen", testName != "withoutPreloginNothingIsSentAndThePasswordNeverLeaves").apply()
+        if (testName == "withoutPreloginNothingIsSentAndThePasswordNeverLeaves") return server.problem("GET", "/me", 401, "unauthenticated")
         restoreStubs()
         if (testName.startsWith("login") || testName.startsWith("prelogin") || testName == "aKeyErrorAfterLoginDoesNotBlockTheApp") server.problem("GET", "/me", 401, "unauthenticated")
         prelogin(3)
@@ -110,14 +110,13 @@ class KeysScreenTest : ScreenTest() {
 
     private fun login() { text("E-Mail").performTextInput("lea@example.org"); text("Passwort").performTextInput("geheim"); tap("Anmelden") }
 
-    @Test fun oldFlowStaysUntilPreloginAnswers() {
-        server.on("POST", "/auth/session", GET_ME)
+    @Test fun withoutPreloginNothingIsSentAndThePasswordNeverLeaves() {
         waitFor("Anmelden")
         login()
-        waitFor("Hoi Lea")
+        waitFor("Anmelden hat nicht geklappt. Versuche es nochmals.")
         assertEquals(1, server.sent("POST", "/auth/prelogin").size)
+        assertTrue(server.sent("POST", "/auth/session").isEmpty())
         assertFalse(GetuApp.keys.newFlow)
-        assertEquals("geheim", bodyOf(server.sent("POST", "/auth/session")[0]).getValue("password").jsonPrimitive.content)
     }
 
     @Test fun loginSetsTheKeyUpAndShowsTheSheetOnce() {

@@ -26,7 +26,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ch.getu.api.models.LoginRequest
 import ch.getu.api.models.Me
 import ch.getu.api.models.RequestPasswordResetRequest
 import ch.getu.app.crypto.DOWNGRADE_TEXT
@@ -61,8 +60,8 @@ class LoginViewModel : ViewModel() {
         if (state.value.busy) return
         state.value = FormState(busy = true)
         viewModelScope.launch {
-            // The key login once this device has seen `prelogin` answer (ADR 0020), else the old password flow.
-            runCatching { GetuApp.keys.login(login.trim(), password) ?: api.call { api.auth.login(LoginRequest(login.trim(), password)) } }
+            // The key login only (ADR 0020): null means the server has no `prelogin`, and the password is never sent.
+            runCatching { GetuApp.keys.login(login.trim(), password) ?: error("prelogin missing") }
                 .onSuccess { state.value = FormState(); onMe(it) }
                 .onFailure { e ->
                     state.value = FormState(error = tooMany(e).ifEmpty {
