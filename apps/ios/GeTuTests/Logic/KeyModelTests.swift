@@ -58,12 +58,10 @@ final class KeyModelTests: XCTestCase {
     private var paths: [String] { StubURLProtocol.log.map { $0.path.replacingOccurrences(of: "/api/v2/", with: "") } }
     private let keyRow = "{\"suite\":1,\"xPk\":\"AA\",\"sPk\":\"AA\",\"sig\":\"AA\",\"sealAmk\":\"AA\",\"unlocks\":[],\"createdAt\":\"2026-01-01T00:00:00Z\"}"
 
-    func testPrelogin404OnAFreshDeviceKeepsTheOldFlow() async throws {
-        StubURLProtocol.handler = { _, p, _ in p.hasSuffix("/auth/session") ? .init(headers: ["Set-Cookie": "getu_session=x; Path=/"], body: self.me) : self.problem(404, "not_found") }
-        _ = try await KeyModel().login("lea@example.org", "geheim")
-        XCTAssertEqual(paths, ["auth/prelogin", "auth/session"])
-        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: StubURLProtocol.log[1].body) as? [String: String])
-        XCTAssertEqual(body, ["login": "lea@example.org", "password": "geheim"])
+    func testPrelogin404OnAFreshDeviceSendsNoPassword() async {
+        StubURLProtocol.handler = { _, _, _ in self.problem(404, "not_found") }
+        do { _ = try await KeyModel().login("lea@example.org", "geheim"); XCTFail() } catch { XCTAssertEqual(error as? KeyFailure, .downgrade) }
+        XCTAssertEqual(paths, ["auth/prelogin"])
         XCTAssertFalse(KeyModel().keyed)
     }
 

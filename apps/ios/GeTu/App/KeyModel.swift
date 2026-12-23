@@ -63,9 +63,9 @@ final class KeyModel {
         return k
     }
 
-    /// Today's password login while `prelogin` is not served; afterwards the key login: `authKey` to the server, then the account key is opened or, for an account without one, set up.
+    /// The key login only (no password ever goes to the server; a server without `prelogin` is a downgrade): `authKey` to the server, then the account key is opened or, for an account without one, set up.
     func login(_ email: String, _ password: String) async throws -> Components.Schemas.Me {
-        guard case .params(let p) = try await prelogin(email) else { return try await Api.login(email, password) }
+        guard case .params(let p) = try await prelogin(email) else { throw KeyFailure.downgrade }
         let k = try await derive(password, p)
         let me = try await Api.loginKeyed(email, k.authKey)
         checkedUnlockKey = k.unlockKey

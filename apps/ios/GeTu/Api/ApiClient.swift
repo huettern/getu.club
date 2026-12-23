@@ -121,10 +121,7 @@ enum Api {
     }
 
     static func me() async throws -> Components.Schemas.Me { try await call { try await client.getMe().ok.body.json } }
-    static func login(_ login: String, _ password: String) async throws -> Components.Schemas.Me {
-        try await call { try await client.login(body: .json(.init(login: login, password: password))).ok.body.json }
-    }
-    /// The key login of ADR 0020 decision 2: `authKey` replaces the password (the generated `login` still takes `password`; this waits for the contract's login to take `authKey`, and is hand-written like the logo calls until then).
+    /// The key login of ADR 0020 decision 2: `authKey` replaces the password.
     static func loginKeyed(_ login: String, _ authKey: [UInt8]) async throws -> Components.Schemas.Me {
         let body = try JSONSerialization.data(withJSONObject: ["login": login, "authKey": authKey.b64u])
         return try JSONDecoder.api.decode(Components.Schemas.Me.self, from: try await sendRaw("POST", "auth/session", body: body, type: "application/json").0)
