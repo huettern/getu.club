@@ -384,7 +384,7 @@ export const api = {
   jsCoursePeople: async (id: string) => (await named(), coursePeople(id)),
   /** Sets the sealed numbers of people who have none, in one transaction; 409 `js_number_taken` when a number clashes. */
   setJsNumbers: async (rows: { personId: string; jsNumber: string }[]) =>
-    req<{ set: number; skipped: number }>('POST', '/js/people/numbers', { rows: await seal<any>(rows, (d, k, r) => r.map((x: { personId: string; jsNumber: string }) => { const b: any = d.sealJsNumber(k, x.personId, { jsNumber: x.jsNumber }); if (!b.jsNumberCt) throw new Error('read_only'); return { personId: x.personId, jsNumberCt: b.jsNumberCt, jsNumberBidx: b.jsNumberBidx } })) }),
+    req<{ set: number; skipped: number }>('POST', '/js/people/numbers', { rows: await seal<any>(rows, (d, k, r) => r.map((x: { personId: string; jsNumber: string }) => { const b: any = d.sealJsNumber(k, x.personId, { jsNumber: x.jsNumber }); if (!b.jsNumberCt) throw new Error('read_only'); return { personId: x.personId, jsNumber: x.jsNumber.normalize('NFKC').replace(/\D/g, ''), jsNumberCt: b.jsNumberCt, jsNumberBidx: b.jsNumberBidx } })) }),
   jsExportPreview: (id: string, from: string, to: string) => req<ExportPreview>('GET', `/js/courses/${id}/export?from=${from}&to=${to}`),
   /** `rowId`: the course entry of the person as read (`CoursePerson.courseFunctionId`), absent when it has none. */
   setJsCourseFunction: async (id: string, personId: string, fn: CoachFunction | null, rowId?: string | null) => (fn ? req<void>('PUT', `/js/courses/${id}/functions/${personId}`, await seal<{ function: string }>({ function: fn }, (d, k, b) => d.sealCourseFunction(k, rowId ?? undefined, b.function))) : req<void>('DELETE', `/js/courses/${id}/functions/${personId}`)),
