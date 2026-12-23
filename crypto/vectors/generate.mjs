@@ -220,20 +220,20 @@ for (const [method, method_id, wrapKey, extra] of [
   unlockWraps.push({ ...rec, name: "unlock_recovery_suite_2", wrapped: hex(concat(Uint8Array.of(2), sodium.from_hex(rec.wrapped).subarray(1))), fails: true });
 }
 
-// §6.2: club key wraps, signed by the admin; the club recovery key gets one with 16 zero bytes as account_id (spec change 2).
+// §6.2: club key wraps, signed by the admin; the club recovery key gets one over the first 16 bytes of crk.pk in place of account_id (ADR 0023).
 const club_id = id16("club");
 const admin = { id: id16("admin"), x: xKeys("admin"), s: sKeys("admin") };
 const member = { id: id16("member"), x: xKeys("member"), s: sKeys("member") };
 const crk = xKeys("crk");
 const rotated = xKeys("member_rotated");
 const second = { id: id16("second"), x: xKeys("second"), s: sKeys("second") };
-// `recipientId` null is the club recovery key: its row has no account_id and the signature takes 16 zero bytes.
-const wrapOf = (name, scope, epoch, recipientId, recipient, recipientSeedName, ck, { signer = admin, suite = 1 } = {}) => {
+// `recipientId` null is the club recovery key: its row has no account_id and the signature takes crk.pk[0..16] (`signedId` overrides, for the failing case).
+const wrapOf = (name, scope, epoch, recipientId, recipient, recipientSeedName, ck, { signer = admin, suite = 1, signedId = recipientId ?? recipient.publicKey.subarray(0, 16) } = {}) => {
   const wrapped = concat(Uint8Array.of(suite), sealTo(name, recipient.publicKey, ck));
-  const sigMsg = concat("getu/v1/wrap|", club_id, Uint8Array.of(scope), u32(epoch), recipientId ?? new Uint8Array(16), b2b(wrapped));
+  const sigMsg = concat("getu/v1/wrap|", club_id, Uint8Array.of(scope), u32(epoch), signedId, b2b(wrapped));
   const sig = sodium.crypto_sign_detached(sigMsg, signer.s.privateKey);
   assert.ok(sodium.crypto_sign_verify_detached(sig, sigMsg, signer.s.publicKey));
-  return { name, club_id: hex(club_id), scope, epoch, account_id: recipientId && hex(recipientId), recipient_x_seed: hex(d(32, recipientSeedName, "x_seed")), recipient_pk: hex(recipient.publicKey), eph_seed: hex(d(32, name, "eph_seed")), ck: hex(ck), wrapped: hex(wrapped), signer_pk: hex(signer.s.publicKey), sig: hex(sig) };
+  return { name, club_id: hex(club_id), scope, epoch, account_id: recipientId && hex(recipientId), signed_id: hex(signedId), recipient_x_seed: hex(d(32, recipientSeedName, "x_seed")), recipient_pk: hex(recipient.publicKey), eph_seed: hex(d(32, name, "eph_seed")), ck: hex(ck), wrapped: hex(wrapped), signer_pk: hex(signer.s.publicKey), sig: hex(sig) };
 };
 const ckPeople = d(32, "ck_people_1", "key");
 const clubKeyWraps = [
@@ -252,6 +252,7 @@ const clubKeyWraps = [
   fail("wrap_wrong_scope", { scope: 0x01 });
   fail("wrap_wrong_account_id", { account_id: hex(id16("other")) });
   clubKeyWraps.push({ ...wrapOf("wrap_signed_by_member", 0x02, 1, member.id, rotated, "member_rotated", ckPeople, { signer: member }), fails: true, note: "valid signature, but the signer is a coach in the roster, not a club_admin" });
+  clubKeyWraps.push({ ...wrapOf("wrap_recovery_zero_signed", 0x02, 1, null, crk, "crk", ckPeople, { signedId: new Uint8Array(16) }), fails: true, note: "signed over 16 zero bytes (ADR 0021 form), not crk.pk[0..16]" });
   clubKeyWraps.push({ ...wrapOf("wrap_suite_2", 0x02, 1, member.id, rotated, "member_rotated", ckPeople, { suite: 2 }), fails: true });
 }
 
