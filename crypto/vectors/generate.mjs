@@ -259,6 +259,7 @@ const clubKeyWraps = [
 const canon = (o) => JSON.stringify(Object.fromEntries(Object.keys(o).sort().map((k) => [k, o[k]])));
 const ZERO_UUID = "00000000-0000-0000-0000-000000000000";
 const rosterVec = { entries: [] };
+let signerVec;
 {
   const mkEntry = (seq, prev_hash, kind, who, roles, at, signer, xpk, spk) => {
     const entry = { seq, prev_hash: hex(prev_hash), kind, account_id: uuid(who), roles, at, x_pk: hex(xpk), ...(spk ? { s_pk: hex(spk) } : {}) };
@@ -290,6 +291,39 @@ const rosterVec = { entries: [] };
   const mOld = { x: member.x.publicKey, s: member.s.publicKey }, aKeys = { x: admin.x.publicKey, s: admin.s.publicKey };
   const two = fresh(["member_added", admin.id, ["club_admin", "coach"], "2026-01-01T10:00:00Z", admin, aKeys.x, aKeys.s]);
   const rc = fresh(["member_added", admin.id, ["club_admin"], "2026-01-01T10:00:00Z", admin, aKeys.x, aKeys.s], ["member_added", member.id, ["coach"], "2026-01-02T09:00:00Z", admin, mOld.x, mOld.s], ["role_changed", member.id, ["coach", "js_coach"], "2026-01-03T09:00:00Z", admin, mNew.x, mNew.s]);
+  // ADR 0021 decision 1: wrap signers on a chain of their own: founder, a second admin, a coach; then the second admin loses club_admin and changes key.
+  const sNew = { s: sKeys("second_new") };
+  const sg = fresh(
+    ["member_added", admin.id, ["club_admin"], "2026-01-01T10:00:00Z", admin, aKeys.x, aKeys.s],
+    ["member_added", second.id, ["club_admin"], "2026-01-02T09:00:00Z", admin, second.x.publicKey, second.s.publicKey],
+    ["member_added", member.id, ["coach"], "2026-01-03T09:00:00Z", admin, mOld.x, mOld.s],
+    ["role_changed", second.id, ["coach"], "2026-01-04T09:00:00Z", admin, second.x.publicKey, second.s.publicKey],
+    ["key_changed", second.id, ["coach"], "2026-01-05T09:00:00Z", admin, xKeys("second_new").publicKey, sNew.s.publicKey],
+  );
+  // The rule: the current epoch needs a current club admin signing with the current key; an older epoch or scope 131 needs any s_pk an entry listing club_admin gave the signer.
+  const adminKeys = (who) => sg.filter((x) => x.entry.account_id === uuid(who) && x.entry.roles.includes("club_admin")).map((x) => x.entry.s_pk);
+  const latest = new Map(sg.map((x) => [x.entry.account_id, x.entry]));
+  const isAdminNow = (who, spk) => { const l = latest.get(uuid(who)); return l?.kind !== "member_removed" && l?.roles.includes("club_admin") && l.s_pk === spk; };
+  const opens = (who, spk, scope, epoch, cur) => scope === 131 || epoch < cur ? adminKeys(who).includes(spk) : epoch === cur && isAdminNow(who, spk);
+  const sc = (name, signerId, signer, scope, epoch, cur = 2) => {
+    const w = wrapOf(`signer_${name}`, scope, epoch, member.id, member.x, "member", d(32, `ck_signer_${name}`, "key"), { signer });
+    const o = !!opens(signerId, w.signer_pk, scope, epoch, cur);
+    return { ...w, signer_account_id: uuid(signerId), current_epoch: cur, opens: o, ...(o ? {} : { fails: true }) };
+  };
+  signerVec = {
+    club_id: hex(club_id), entries: sg, head: sg[4].hash,
+    cases: [
+      sc("founder_current_epoch", admin.id, admin, 0x02, 2),
+      sc("former_admin_older_epoch", second.id, second, 0x02, 1),
+      sc("former_admin_bk_js", second.id, second, 0x83, 1, 1),
+      sc("former_admin_current_epoch", second.id, second, 0x02, 2),
+      sc("former_admin_above_current", second.id, second, 0x02, 3),
+      sc("former_admin_new_key_older_epoch", second.id, sNew, 0x02, 1),
+      sc("former_admin_new_key_bk_js", second.id, sNew, 0x83, 1, 1),
+      sc("coach_older_epoch", member.id, member, 0x02, 1),
+    ],
+  };
+  assert.deepEqual(signerVec.cases.map((c) => c.opens), [true, true, true, false, false, false, false, false]);
   rosterVec.cases = [
     { name: "founder_two_roles", entries: two, head: two[0].hash, own: [own(admin.id, aKeys, true)] },
     { name: "role_changed_new_keys", entries: rc, head: rc[2].hash, own: [own(member.id, mOld, false), own(member.id, mNew, true), own(admin.id, aKeys, true)] },
@@ -489,6 +523,7 @@ const files = {
     account_unlock: unlockWraps,
     club_key_wrap: clubKeyWraps,
     club_roster: rosterVec,
+    club_key_wrap_signer: signerVec,
     recovery_sheet: sheets,
     escrow,
   },

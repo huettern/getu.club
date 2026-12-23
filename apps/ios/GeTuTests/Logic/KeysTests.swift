@@ -93,6 +93,7 @@ final class KeysTests: XCTestCase {
     private func signerAccount(_ pk: Bytes) -> String {
         var all = (club["entries"] as! [Case]).map { $0["entry"] as! Case }
         all += [(club["fork"] as! Case)["entry"] as! Case, (club["entry_6_by_coach"] as! Case)["entry"] as! Case]
+        for c in club["cases"] as! [Case] { all += (c["entries"] as! [Case]).map { $0["entry"] as! Case } }
         return all.first { ($0["s_pk"] as? String) == pk.hex }.map { $0["account_id"] as! String } ?? "unknown"
     }
     private func chain(_ list: [Case]) -> [(raw: Bytes, sig: Bytes, signer: String)] {

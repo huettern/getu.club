@@ -139,8 +139,11 @@ class KeysTest {
             val sg = es.associate { it.getValue("entry").jsonObject.let { e -> e.getValue("s_pk").jsonPrimitive.content to e.getValue("account_id").jsonPrimitive.content } }
             val r = RosterCheck.verify(clubId, es.map { raw(it, sg) })
             assertEquals(c.str("name"), c.str("head"), r.hashes.last().toHexString())
-            for (o in c.getValue("own").jsonArray.map { it.jsonObject })
+            for (o in c.getValue("own").jsonArray.map { it.jsonObject }) {
+                // ownKeyMismatch is false for an account the roster lacks, so own=true must also be present.
+                if (o.getValue("own").jsonPrimitive.boolean) assertTrue(c.str("name"), r.members.containsKey(o.str("account_id")))
                 assertEquals(c.str("name"), !o.getValue("own").jsonPrimitive.boolean, r.ownKeyMismatch(o.str("account_id"), o.hex("x_pk"), o.hex("s_pk")))
+            }
         }
     }
 
