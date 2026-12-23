@@ -185,9 +185,24 @@ class KeysTest {
             val (xPk, xSk) = Sodium.boxKeypair(c.hex("recipient_x_seed"))
             val acc = c.getValue("account_id").takeIf { it !is kotlinx.serialization.json.JsonNull }?.jsonPrimitive?.content?.let { uuidBytes(bytesUuid(it.hexToByteArray())) }
             val signer = sg.getValue(c.str("signer_pk"))
-            val open = { Wraps.open(r, signer, c.hex("club_id"), c.getValue("scope").jsonPrimitive.long.toInt(), c.getValue("epoch").jsonPrimitive.long.toInt(), acc, c.hex("wrapped"), c.hex("sig"), xPk, xSk) }
+            val open = { Wraps.open(r, signer, c.hex("club_id"), c.getValue("scope").jsonPrimitive.long.toInt(), c.getValue("epoch").jsonPrimitive.long.toInt(), c.getValue("epoch").jsonPrimitive.long.toInt(), acc, c.hex("wrapped"), c.hex("sig"), xPk, xSk) }
             if (c.fails()) { assertThrows(c.str("name"), Exception::class.java) { open() }; continue }
             assertEquals(c.str("name"), c.str("ck"), open().toHexString())
+        }
+    }
+
+    @Test fun clubKeyWrapSigner() {
+        val w = root.getValue("club_key_wrap_signer").jsonObject
+        val ids = w.getValue("entries").jsonArray.map { it.jsonObject }
+        val sg = ids.mapNotNull { c -> c.getValue("entry").jsonObject.let { e -> e["s_pk"]?.jsonPrimitive?.content?.let { it to e.getValue("account_id").jsonPrimitive.content } } }.toMap()
+        val r = RosterCheck.verify(w.hex("club_id"), ids.map { raw(it, sg) })
+        val cs = w.getValue("cases").jsonArray.map { it.jsonObject }
+        assertEquals(11, cs.size)
+        for (c in cs) {
+            val (xPk, xSk) = Sodium.boxKeypair(c.hex("recipient_x_seed"))
+            val open = { Wraps.open(r, c.str("signer_account_id"), c.hex("club_id"), c.getValue("scope").jsonPrimitive.long.toInt(), c.getValue("epoch").jsonPrimitive.long.toInt(), c.getValue("current_epoch").jsonPrimitive.long.toInt(), uuidBytes(bytesUuid(c.hex("account_id"))), c.hex("wrapped"), c.hex("sig"), xPk, xSk) }
+            if (c.getValue("opens").jsonPrimitive.boolean) assertEquals(c.str("name"), c.str("ck"), open().toHexString())
+            else assertEquals(c.str("name"), c.getValue("skip_warning").jsonPrimitive.boolean, assertThrows(c.str("name"), CryptoRefused::class.java) { open() } is Wraps.FormerAdmin)
         }
     }
 

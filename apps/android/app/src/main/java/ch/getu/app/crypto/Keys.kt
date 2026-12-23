@@ -122,12 +122,26 @@ object Wraps {
     fun message(clubId: ByteArray, scope: Int, epoch: Int, accountId: ByteArray?, wrapped: ByteArray) =
         cat("getu/v1/wrap|", clubId, byteArrayOf(scope.toByte()), u32(epoch), accountId ?: ByteArray(16), Sodium.hash(32, wrapped))
 
-    /** The club key, or a refusal: the signer must be a club_admin of the verified [roster] (spec §6.2), the suite known and the signature valid. */
-    fun open(roster: Roster, signerAccountId: String, clubId: ByteArray, scope: Int, epoch: Int, accountId: ByteArray?, wrapped: ByteArray, sig: ByteArray, xPk: ByteArray, xSk: ByteArray): ByteArray {
-        val signer = roster.members[signerAccountId]
-        if (signer == null || !roster.isAdmin(signerAccountId)) throw CryptoRefused("wrap signer is no club_admin")
+    /** A wrap of the current epoch signed by an admin who no longer is one, but was (ADR 0021): refused, and not a forgery while the scope waits for its rotation. */
+    class FormerAdmin : CryptoRefused("wrap signer is a former club_admin")
+
+    /**
+     * The club key, or a refusal (spec §6.2). [currentEpoch] is the scope's epoch from `GET /club/keys`. Scopes 1-3 at the current epoch or above need
+     * a signer who is a club_admin in [roster] now; an older epoch and scope 131 also open for a signature under any `s_pk` the signer had as admin.
+     */
+    fun open(roster: Roster, signerAccountId: String, clubId: ByteArray, scope: Int, epoch: Int, currentEpoch: Int, accountId: ByteArray?, wrapped: ByteArray, sig: ByteArray, xPk: ByteArray, xSk: ByteArray): ByteArray {
+        if (scope !in 1..3 && scope != 131) throw CryptoRefused("unknown scope")
         if (wrapped.isEmpty() || wrapped[0] != SUITE) throw CryptoRefused("unknown suite")
-        if (!Sodium.verify(sig, message(clubId, scope, epoch, accountId, wrapped), signer.sPk)) throw CryptoRefused("wrap signature")
+        val msg = message(clubId, scope, epoch, accountId, wrapped)
+        val current = roster.members[signerAccountId]?.takeIf { roster.isAdmin(signerAccountId) }?.let { Sodium.verify(sig, msg, it.sPk) } == true
+        if (!current) {
+            val formerAdmin = roster.adminKeys[signerAccountId]?.any { Sodium.verify(sig, msg, it) } == true
+            if (scope in 1..3 && epoch >= currentEpoch) {
+                if (formerAdmin && epoch == currentEpoch && currentEpoch > 0) throw FormerAdmin()
+                throw CryptoRefused("wrap signer is no club_admin")
+            }
+            if (!formerAdmin) throw CryptoRefused("wrap signer is no club_admin")
+        }
         return Sodium.sealOpen(wrapped.copyOfRange(1, wrapped.size), xPk, xSk).also { if (it.size != 32) throw CryptoRefused("club key is not 32 bytes") }
     }
 }

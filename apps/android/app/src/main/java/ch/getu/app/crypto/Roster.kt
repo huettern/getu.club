@@ -16,8 +16,8 @@ class RosterMember(val xPk: ByteArray, val sPk: ByteArray, val roles: Set<String
 /** `entry` is the canonical JSON as the server stored it, `signerAccountId` the account the server says signed it. */
 class RawEntry(val seq: Int, val entry: ByteArray, val sig: ByteArray, val signerAccountId: String)
 
-/** The chain verified end to end: members by account id, the club recovery key, and the hash after each entry. */
-class Roster(val members: Map<String, RosterMember>, val crk: ByteArray?, val hashes: List<ByteArray>) {
+/** The chain verified end to end: members by account id, the club recovery key, the hash after each entry, and every `s_pk` an entry listing `club_admin` gave each account (ADR 0021). */
+class Roster(val members: Map<String, RosterMember>, val crk: ByteArray?, val hashes: List<ByteArray>, val adminKeys: Map<String, List<ByteArray>> = emptyMap()) {
     val seq get() = hashes.size
 
     fun isAdmin(accountId: String) = members[accountId]?.let { !it.removed && "club_admin" in it.roles } == true
@@ -43,6 +43,7 @@ object RosterCheck {
         val members = HashMap<String, RosterMember>()
         var crk: ByteArray? = null
         val hashes = ArrayList<ByteArray>()
+        val adminKeys = HashMap<String, MutableList<ByteArray>>()
         for ((i, raw) in entries.withIndex()) try {
             if (raw.seq != i + 1) throw CryptoRefused("roster seq ${raw.seq} after $i")
             val o = runCatching { Json.parseToJsonElement(raw.entry.decodeToString()).jsonObject }.getOrNull() ?: throw CryptoRefused("roster entry is not JSON")
@@ -65,11 +66,12 @@ object RosterCheck {
                     if (s == null) throw CryptoRefused("entry without s_pk")
                     if (kind != "member_added" && id !in members) throw CryptoRefused("$kind for an unknown member")
                     members[id] = RosterMember(x, s, roles, false)
+                    if ("club_admin" in roles) adminKeys.getOrPut(id) { ArrayList() }.let { l -> if (l.none { it.contentEquals(s) }) l += s }
                 }
             }
             hashes += Sodium.hash(32, prev + raw.entry)
         } catch (e: CryptoRefused) { throw e } catch (e: Exception) { throw CryptoRefused("roster entry unreadable") }
-        return Roster(members, crk, hashes)
+        return Roster(members, crk, hashes, adminKeys)
     }
 
     /** A chain that does not contain the head this device stored last time is a fork or a truncation. */

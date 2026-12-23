@@ -189,9 +189,10 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
             if (roster.ownKeyMismatch(accountId, s.xPk, s.sPk)) warning.value = OWN_KEY
             val opened = HashMap<Pair<Int, Int>, ByteArray>()
             for (w in keys.wraps.filter { it.accountId?.toString() == accountId }) {
-                runCatching { Wraps.open(roster, w.signerAccountId.toString(), club, w.scope, w.epoch, id16, unb64(w.wrapped), unb64(w.sig), s.xPk, s.xSk) }
+                val sc = keys.scopes.firstOrNull { it.scope == w.scope }
+                runCatching { Wraps.open(roster, w.signerAccountId.toString(), club, w.scope, w.epoch, sc?.epoch ?: 0, id16, unb64(w.wrapped), unb64(w.sig), s.xPk, s.xSk) }
                     .onSuccess { opened[w.scope to w.epoch] = it }
-                    .onFailure { if (warning.value.isEmpty()) warning.value = WRAP_BAD }
+                    .onFailure { if (warning.value.isEmpty() && !(it is Wraps.FormerAdmin && sc?.rotate == true)) warning.value = WRAP_BAD }
             }
             clubKeys = opened
         } catch (e: CancellationException) { throw e }
