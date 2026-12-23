@@ -716,6 +716,12 @@ th.thead .sq { margin-right: var(--space-1); }
 .ue-bar .danger:last-child { margin-left: auto; }
 @media (max-width: 720px) { .ue-item { flex-wrap: wrap; } .ue-btns { margin-left: auto; } }
 
+/* The recovery sheet's characters. */
+/* Fixed pixel sizes: the sheet is printed and its characters must be told apart, so it follows no text scale. */
+.sheet-code { font: 600 18px/28px ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.04em; word-break: break-word; padding: var(--space-3); border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--surface-raised); }
+.sheet-qr { width: 160px; height: 160px; }
+.sheet-qr svg { width: 100%; height: 100%; }
+
 /* Styles the print page. */
 .print-page { background: #fff; color: #000; min-height: 100vh; font-family: var(--font-sans); }
 .ph-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); padding: var(--space-4); background: var(--surface); border-bottom: 1px solid var(--line); }

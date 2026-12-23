@@ -1,6 +1,6 @@
 import type { CoursePerson, ExportPreview, JsCourse, JsCourseTime } from './jsCourse'
 import type { JsImport } from './ndsExport'
-import { deriveAuthKey, type Kdf, type Verifier } from './password'
+import type { Kdf, Verifier } from './password'
 /** Resource code of an apparatus in the club's sport packet (`BA`, `RE`, …). The list is in `packets/getu/manifest.json`. */
 export type ResourceCode = string
 export type Role = 'coach' | 'head_coach' | 'club_admin' | 'js_coach' | 'participant'
@@ -8,7 +8,16 @@ export type CoachFunction = 'leiter' | 'hilfsleiter'
 export type Feature = 'trainingsplan' | 'attendance' | 'elements' | 'lists'
 export type ClubStatus = 'active' | 'suspended'
 export type Club = { id: string; slug: string; name: string; hasLogo: boolean; features: Feature[]; status: ClubStatus }
-export type Me = { id: string; name: string; username: string | null; email: string | null; emailVerified: boolean; usernameLoginUntil: string | null; roles: Role[]; actingRole?: MemberRole | null; platformAdmin: boolean; club: Club | null }
+export type Me = { id: string; accountId: string; name: string; username: string | null; email: string | null; emailVerified: boolean; usernameLoginUntil: string | null; roles: Role[]; actingRole?: MemberRole | null; platformAdmin: boolean; club: Club | null }
+/** Byte strings are base64url without padding (api/v2/crypto.yaml). */
+export type UnlockInput = { method: 'password' | 'passkey' | 'recovery'; methodId: string; wrapped: string }
+export type Unlock = UnlockInput & { id: string; createdAt: string }
+export type AccountKeyInput = { suite: number; xPk: string; sPk: string; sig: string; sealAmk: string; unlocks: UnlockInput[]; currentAuthKey: string }
+export type AccountKey = Omit<AccountKeyInput, 'unlocks' | 'currentAuthKey'> & { unlocks: Unlock[]; createdAt: string }
+export type ClubKeyWrapInput = { scope: number; epoch: number; accountId: string | null; wrapped: string; sig: string }
+export type ClubKeys = { scopes: { scope: number; epoch: number; rotate: boolean }[]; wraps: (ClubKeyWrapInput & { signerAccountId: string })[]; keyedAdmins: number; escrowAt?: string | null; escrowBy?: string | null }
+export type RosterRow = { seq: number; entry: string; sig: string; signerAccountId: string; createdAt: string }
+export type RosterTodo = { personId: string | null; accountId: string; action: 'add' | 'key' | 'role' | 'remove'; roles: Role[]; xPk: string | null; sPk: string | null; sig: string | null }
 export type Membership = { club: Club; roles: Role[]; lastOpened: boolean }
 export type LoginState = 'active' | 'invited' | 'none' | 'locked'
 export type Person = {
@@ -227,13 +236,20 @@ async function req<T>(method: string, path: string, body?: unknown, raw?: boolea
 
 export const api = {
   health: () => req<{ status: 'ok'; env: 'dev' | 'test' | 'prod'; version: string }>('GET', '/healthz'),
-  login: async (login: string, password: string) => {
-    const kdf = await req<Kdf>('POST', '/auth/prelogin', { email: login })
-    return req<Me>('POST', '/auth/session', { login, authKey: await deriveAuthKey(password, kdf) })
-  },
+  prelogin: (email: string) => req<Kdf>('POST', '/auth/prelogin', { email }),
+  login: (login: string, authKey: string) => req<Me>('POST', '/auth/session', { login, authKey }),
   logout: () => req<void>('DELETE', '/auth/session'),
   me: () => req<Me>('GET', '/me'),
   invite: (token: string) => req<{ name: string; email: string | null; purpose: 'invite' | 'reset' | 'verify_email'; expiresAt: string; passwordMinLength: number }>('GET', `/auth/invites/${token}`),
+  accountKey: () => req<AccountKey>('GET', '/account/key'),
+  putAccountKey: (body: AccountKeyInput) => req<AccountKey>('PUT', '/account/key', body),
+  putUnlock: (body: UnlockInput) => req<Unlock>('PUT', '/account/unlocks', body),
+  clubKeys: () => req<ClubKeys>('GET', '/club/keys'),
+  putClubKeys: (wraps: ClubKeyWrapInput[]) => req<void>('PUT', '/club/keys', { wraps }),
+  roster: () => req<{ entries: RosterRow[]; todo: RosterTodo[] }>('GET', '/club/roster'),
+  appendRoster: (entry: string, sig: string) => req<RosterRow>('POST', '/club/roster', { entry, sig }),
+  putEscrow: (sealedCrk: string, sig: string) => req<void>('PUT', '/club/escrow', { sealedCrk, sig }),
+  deleteEscrow: () => req<void>('DELETE', '/club/escrow'),
   acceptInvite: (token: string, body: { password?: Verifier }) =>
     req<Me>('POST', `/auth/invites/${token}`, body),
   passwordReset: (email: string) => req<void>('POST', '/auth/password-reset', { email }),

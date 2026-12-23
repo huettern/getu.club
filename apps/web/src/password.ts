@@ -51,29 +51,3 @@ export const lengthProblem = (pw: string, min: number) => {
 export type Kdf = { salt: string; opsLimit: number; memLimit: number }
 /** The `PasswordVerifier` of api/v2/crypto.yaml. */
 export type Verifier = Kdf & { authKey: string }
-
-const OPS = 3
-const MEM = 64 * 1024 * 1024
-
-// libsodium-sumo is big: loaded on the first login, not with the app.
-const sodium = async () => {
-  const { default: s } = await import('libsodium-wrappers-sumo')
-  await s.ready
-  return s
-}
-
-/** `auth_key` of crypto spec §4.2 as base64url. Refuses parameters below the floor (a hostile server would get a cheaper key) or above the cap (memory exhaustion). */
-export async function deriveAuthKey(password: string, { salt, opsLimit, memLimit }: Kdf): Promise<string> {
-  if (opsLimit < OPS || memLimit < MEM || opsLimit > 12 || memLimit > 512 * 1024 * 1024) throw new Error('kdf_params')
-  const s = await sodium()
-  const root = s.crypto_pwhash(32, s.from_string(password.normalize('NFKC')), s.from_base64(salt, s.base64_variants.URLSAFE_NO_PADDING), opsLimit, memLimit, s.crypto_pwhash_ALG_ARGON2ID13)
-  return s.to_base64(s.crypto_kdf_derive_from_key(32, 1, 'getuAUTH', root), s.base64_variants.URLSAFE_NO_PADDING)
-}
-
-/** A fresh salt and the key derived with it, for `acceptInvite`. */
-export async function newVerifier(password: string): Promise<Verifier> {
-  const s = await sodium()
-  const salt = s.to_base64(s.randombytes_buf(16), s.base64_variants.URLSAFE_NO_PADDING)
-  const k = { salt, opsLimit: OPS, memLimit: MEM }
-  return { ...k, authKey: await deriveAuthKey(password, k) }
-}

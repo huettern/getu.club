@@ -3,7 +3,8 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, LoginPage } from './api'
 import { lockMinutes } from './people'
-import { lengthProblem, newVerifier, PASSWORD_MAX, passwordProblem, ruleText, weakText } from './password'
+import { lengthProblem, PASSWORD_MAX, passwordProblem, ruleText, weakText } from './password'
+import { acceptInvite, KdfRefused, login as keyLogin } from './crypto/flow'
 import { Icon } from './icons'
 
 const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
@@ -66,6 +67,7 @@ export function Login() {
   const club = useLoginPage()
   const [error, setError] = useState('')
   const [bad, setBad] = useState({ login: false, password: false })
+  const [busy, setBusy] = useState(false)
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
@@ -75,18 +77,22 @@ export function Login() {
     setBad(miss)
     if (miss.login || miss.password) return setError(miss.login ? 'Gib deine E-Mail-Adresse ein.' : 'Gib dein Passwort ein.')
     setError('')
+    setBusy(true) // The password is stretched on this device first, which takes a moment.
     try {
-      qc.setQueryData(['me'], await api.login(login, password))
+      qc.setQueryData(['me'], await keyLogin(login, password))
       nav('/')
     } catch (err) {
       setBad({ login: true, password: true })
       setError(
         tooMany(err) ||
-          (err instanceof ApiError && err.code === 'invalid_credentials'
-            ? 'Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmt nicht.'
-            : 'Anmelden hat nicht geklappt. Versuche es nochmals.'),
+          (err instanceof KdfRefused
+            ? 'Anmelden abgebrochen: Der Server verlangt zu schwache Einstellungen für dein Passwort. Gib es hier nicht ein und melde dich bei uns.'
+            : err instanceof ApiError && err.code === 'invalid_credentials'
+              ? 'Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmt nicht. Falls dein Konto noch das alte Passwortverfahren nutzt, bekommst du eine E-Mail mit einem Link.'
+              : 'Anmelden hat nicht geklappt. Versuche es nochmals.'),
       )
     }
+    setBusy(false)
   }
   return (
     <Shell>
@@ -99,7 +105,7 @@ export function Login() {
           <span className="lab-row"><label htmlFor="password">Passwort</label>{club.passwordResetEnabled && <Link className="forgot" to="/passwort-vergessen">Passwort vergessen?</Link>}</span>
           <PasswordInput id="password" name="password" autoComplete="current-password" aria-invalid={bad.password} aria-describedby="login-err" />
         </div>
-        <button className="btn primary">Anmelden</button>
+        <button className="btn primary" disabled={busy}>{busy ? 'Einen Moment …' : 'Anmelden'}</button>
         {club.passwordResetEnabled && <Link className="forgot-phone" to="/passwort-vergessen">Passwort vergessen?</Link>}
       </form>
     </Shell>
@@ -188,7 +194,7 @@ export function Invite() {
     const weak = await passwordProblem(password, { minLength: min, words: [invite.data?.email?.split('@')[0] ?? '', invite.data?.name ?? ''] })
     if (weak) return setError(weakText(weak))
     try {
-      qc.setQueryData(['me'], await api.acceptInvite(token, { password: await newVerifier(password) }))
+      qc.setQueryData(['me'], await acceptInvite(token, password))
       nav('/')
     } catch (err) {
       const code = err instanceof ApiError ? err.code : ''
@@ -209,6 +215,7 @@ export function Invite() {
             {invite.data.email && <> für <strong>{invite.data.email}</strong></>}.{reset ? '' : ' Nach der Anmeldung wählst du deinen Verein.'}
           </p>
         </div>
+        {reset && <p className="muted sm">Hast du schon Schlüssel eingerichtet, öffnest du sie danach nur mit deinem Wiederherstellungsblatt. Hast du es nicht mehr, bekommst du neue Schlüssel, und ein Admin muss dir die Vereinsschlüssel neu freigeben.</p>}
         <label>Neues Passwort<PasswordInput name="password" autoComplete="new-password" maxLength={PASSWORD_MAX} autoFocus required aria-describedby={error ? 'pw-err' : undefined} /><small className="muted">{ruleText(min)}</small></label>
         <label>Passwort wiederholen<PasswordInput name="again" autoComplete="new-password" required aria-describedby={error ? 'pw-err' : undefined} /></label>
         {error && <p id="pw-err" role="alert" className="error">{error}</p>}

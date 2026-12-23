@@ -1,0 +1,151 @@
+import { FormEvent, useState } from 'react'
+import { useOutletContext } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, ApiError, Me, RosterTodo } from './api'
+import { errText } from './act'
+import { approve, crkIncomplete, recoverClubKeys, escrowOff, escrowOn, newSheet, renewKeys, wrapCrk, rotate, setupClub } from './crypto/flow'
+import { ESCROW_PK, fingerprint, unb64 } from './crypto/keys'
+import { RosterError } from './crypto/roster'
+import { useKeyState } from './crypto/store'
+import { roleLabels } from './club'
+import { UnlockForm, useClub } from './KeyBar'
+
+const ACTION: Record<RosterTodo['action'], string> = {
+  add: 'Neuer Schlüssel, noch nicht in der Mitgliederliste',
+  key: 'Anderer Schlüssel als in der Mitgliederliste (zum Beispiel nach einem Zurücksetzen)',
+  role: 'Rollen haben sich geändert',
+  remove: 'Ist kein Mitglied mehr',
+}
+
+/** Admin page «Schlüssel»: the account's recovery sheet, the club's keys and roster, what waits for release, rotation and the escrow switch. */
+export function AdminKeys() {
+  const me = useOutletContext<Me>()
+  const { acct } = useKeyState()
+  const qc = useQueryClient()
+  const club = useClub(me)
+  const people = useQuery({ queryKey: ['people'], queryFn: api.people, enabled: !!acct })
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const run = async (f: () => Promise<void>) => {
+    setBusy(true)
+    setErr('')
+    try {
+      await f()
+      await qc.invalidateQueries({ queryKey: ['club-keys'] })
+    } catch (e) {
+      const own: Record<string, string> = {
+        bad_sheet: 'Das Blatt stimmt nicht oder gehört nicht zum Verein.',
+        bad_member_key: 'Der Schlüssel dieser Person ist nicht gültig. Gib ihn nicht frei.',
+        sheet_void: 'Ein anderer Admin hat den Wiederherstellungsschlüssel des Vereins schon ersetzt. Dein Blatt von eben ist ungültig. Nimm das neue Blatt des anderen Admins.',
+      }
+      setErr(e instanceof ApiError ? errText(e) : own[e instanceof Error ? e.message : ''] ?? errText(e))
+    }
+    setBusy(false)
+  }
+  if (!acct) return <><h1>Schlüssel</h1><p>Zum Verwalten entsperrst du zuerst deinen Schlüssel.</p><UnlockForm me={me} /></>
+  const c = club.data
+  const name = (id: string | null) => people.data?.find((p) => p.id === id)?.name ?? 'Unbekannt'
+  const rotating = c?.keys.scopes.filter((s) => s.rotate).map((s) => s.scope) ?? []
+  const setUp = !!c?.roster.head
+  const escrowOnNow = !!c?.keys.escrowAt
+  const escrowSubmit = (e: FormEvent<HTMLFormElement>) => (e.preventDefault(), run(() => escrowOn(me, String(new FormData(e.currentTarget).get('sheet')))))
+  return (
+    <>
+      <h1>Schlüssel</h1>
+      {club.error instanceof RosterError && <p role="alert" className="error">Die Mitgliederliste ist ungültig oder wurde verändert. Gib keine Schlüssel frei und melde das der Plattform.</p>}
+      {err && <p role="alert" className="error">{err}</p>}
+
+      <section>
+        <h2>Dein Wiederherstellungsblatt</h2>
+        <p>Es öffnet deine Schlüssel, wenn du dein Passwort vergisst. Ein neues Blatt macht das alte wertlos.</p>
+        <button type="button" className="btn" disabled={busy} onClick={() => run(() => newSheet(me))}>Neues Blatt erstellen</button>
+      </section>
+
+      <section>
+        <h2>Vereinsschlüssel</h2>
+        {club.isLoading && <p role="status">Lädt …</p>}
+        {c && !setUp && (
+          <>
+            <p>Dein Verein hat noch keine Schlüssel. Du richtest sie ein und bekommst das Wiederherstellungsblatt des Vereins.</p>
+            <button type="button" className="btn primary" disabled={busy} onClick={() => run(() => setupClub(me))}>Vereinsschlüssel einrichten</button>
+          </>
+        )}
+        {c && setUp && (
+          <>
+            <p>Die Mitgliederliste ist geprüft: {[...c.roster.members.values()].filter((m) => !m.removed).length} Mitglieder, Stand Eintrag {c.roster.head!.seq}, Prüfsumme <code>{c.roster.head!.hash.slice(0, 16).match(/.{4}/g)!.join(' ')}</code>.</p>
+            <p>{c.keys.keyedAdmins >= 2 ? `Admins mit Schlüssel: ${c.keys.keyedAdmins}.` : `Admins mit Schlüssel: ${c.keys.keyedAdmins}. Für persönliche Daten braucht der Verein mindestens zwei, bitte richte den zweiten Admin ein.`}</p>
+            {rotating.length > 0 && (
+              <>
+                <p>Es braucht neue Schlüssel, weil jemand einen Zugang verloren hat.</p>
+                <button type="button" className="btn primary" disabled={busy || c.todo.length > 0} onClick={() => run(() => rotate(me, rotating))}>Neue Schlüssel erstellen</button>
+                {c.todo.length > 0 && <p className="muted sm">Gib zuerst die wartenden Mitglieder frei.</p>}
+              </>
+            )}
+          </>
+        )}
+      </section>
+
+      {c && setUp && (
+        <section>
+          <h2>Wartet auf Freigabe</h2>
+          {!c.todo.length && <p>Nichts offen.</p>}
+          <ul>
+            {c.todo.map((t) => (
+              <li key={t.accountId + t.action}>
+                <strong>{name(t.personId)}</strong>: {ACTION[t.action]}. {t.action !== 'remove' && <>Du gibst frei als: {roleLabels(t.roles) || 'keine Rolle'}. </>}{t.sPk && t.action !== 'role' && <>Prüfsumme des Schlüssels: <code>{fingerprint(unb64(t.sPk))}</code>. </>}
+                <button type="button" className="btn" disabled={busy} aria-label={`${name(t.personId)} freigeben`} onClick={() => run(() => approve(me, t))}>Freigeben</button>
+              </li>
+            ))}
+          </ul>
+          <p className="muted sm">Beim ersten Schlüssel einer Person vertraut das System dem Server (die Person kann sich nicht ausweisen). Vergleiche deshalb persönlich mit den anderen Admins die Prüfsumme der Mitgliederliste (oben), bevor Admins oder J+S-Coaches freigegeben werden: Zeigt der Server zwei Admins verschiedene Listen, fällt es so auf.</p>
+        </section>
+      )}
+
+      {c && setUp && c.readOnly.length > 0 && (
+        <section>
+          <h2>Älterer Schlüssel</h2>
+          <p>Der Server bietet einen älteren Schlüssel an, als dieses Gerät schon kannte. Mit «Schlüssel erneuern» erstellst du neue Vereinsschlüssel, bis dieses Gerät wieder speichern darf. Das hilft auch nach einer Wiederherstellung aus einer Sicherung, die Schlüssel verloren hat.</p>
+          <button type="button" className="btn primary" disabled={busy} onClick={() => run(() => renewKeys(me))}>Schlüssel erneuern</button>
+        </section>
+      )}
+
+      {c && setUp && crkIncomplete(c) && (
+        <section>
+          <h2>Fehlende Schlüssel</h2>
+          <p>Der Wiederherstellungsschlüssel des Vereins ist noch nicht überall eingetragen.</p>
+          <button type="button" className="btn" disabled={busy} onClick={() => run(() => wrapCrk(me))}>Fertigstellen</button>
+        </section>
+      )}
+
+      {c && setUp && (
+        <section>
+          <h2>Mit dem Vereinsblatt öffnen</h2>
+          <form className="auth-form" onSubmit={(e) => (e.preventDefault(), run(async () => void (await recoverClubKeys(me, String(new FormData(e.currentTarget).get('club-sheet'))))))}>
+            <p>Hast du alle Schlüssel verloren, öffnet das Wiederherstellungsblatt des Vereins die Vereinsschlüssel in diesem Tab. Ein Admin mit gültigem Schlüssel muss dir sie danach neu freigeben.</p>
+            <label>Wiederherstellungsblatt des Vereins<input name="club-sheet" autoComplete="off" autoCapitalize="none" spellCheck={false} required /></label>
+            <button className="btn" disabled={busy}>Öffnen</button>
+          </form>
+        </section>
+      )}
+
+      {c && setUp && ESCROW_PK && (
+        <section>
+          <h2>Treuhand</h2>
+          {escrowOnNow ? (
+            <>
+              <p>Die Treuhand ist eingeschaltet. Die Plattform kann den Wiederherstellungsschlüssel des Vereins öffnen und damit alle Vereinsdaten.</p>
+              <p>Beim Ausschalten erstellen wir einen neuen Wiederherstellungsschlüssel, neue Vereinsschlüssel und ein neues Blatt. Das alte Blatt ist danach wertlos. Daten, die vorher gespeichert wurden, kann die Plattform mit ihrem Treuhand-Schlüssel weiterhin lesen.</p>
+              <button type="button" className="btn" disabled={busy} onClick={() => confirm('Treuhand ausschalten und neue Schlüssel erstellen?') && run(() => escrowOff(me))}>Treuhand ausschalten</button>
+            </>
+          ) : (
+            <form className="auth-form" onSubmit={escrowSubmit}>
+              <p>Mit der Treuhand wird der Wiederherstellungsschlüssel des Vereins verschlüsselt bei der Plattform abgelegt. Dann kann die Plattform ihn öffnen und damit alle Vereinsdaten lesen. Nur einschalten, wenn der Verein bei Verlust aller Schlüssel und Blätter Hilfe der Plattform will.</p>
+              <label>Wiederherstellungsblatt des Vereins<input name="sheet" autoComplete="off" autoCapitalize="none" spellCheck={false} required /></label>
+              <button className="btn" disabled={busy}>Treuhand einschalten</button>
+            </form>
+          )}
+        </section>
+      )}
+    </>
+  )
+}

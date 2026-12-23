@@ -29,6 +29,9 @@ import { ElementPage } from './Element'
 import { Account, FeedbackLink, ICONS, RailLink, useFeedback, VersionLine } from './shell'
 import { errText } from './act'
 import { Sheet } from './Sheet'
+import { KeyBar, OwnFingerprint, SheetPrint } from './KeyBar'
+import { AdminKeys } from './Schluessel'
+import { resetKeys } from './crypto/store'
 import { PlatformShell } from './PlatformShell'
 import { PlatformClubs, PlatformNewClub } from './PlatformClubs'
 import { PlatformClubPage, PlatformFeatures, PlatformMembers, PlatformSettingsTab } from './PlatformClub'
@@ -67,6 +70,7 @@ function More({ me, manager, switchClub, logout, feedback, actAs }: { me: Me; ma
             <button type="button" className="more-row" onClick={() => (close(), feedback())}>{ICONS.fb}<span>Feedback senden</span><Icon name="chevron" size={18} /></button>
           </section>
           <button type="button" className="btn more-out" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
+          <OwnFingerprint />
           <VersionLine />
         </Sheet>
       )}
@@ -81,6 +85,8 @@ function Layout() {
   const clubs = useQuery({ queryKey: ['clubs'], queryFn: api.clubs, enabled: !!me.data?.club })
   const feedback = useFeedback(me.data)
   const [actErr, setActErr] = useState('')
+  // An expired session (or a logout elsewhere) must not leave keys in memory.
+  useEffect(() => { if (!me.isLoading && !me.data) resetKeys() }, [me.isLoading, me.data])
   if (me.isLoading) return null
   if (!me.data) return <Navigate to="/login" replace />
   if (needsClub(me.data) || me.data.club?.status === 'suspended') return <Navigate to="/verein" replace />
@@ -88,6 +94,7 @@ function Layout() {
   const logout = async () => {
     await api.logout().catch(() => {})
     qc.clear()
+    resetKeys()
     nav('/login')
   }
   // The server now answers as the lowered role: every cached answer may differ.
@@ -119,6 +126,7 @@ function Layout() {
         {actErr && <p className="error" role="alert">{actErr}</p>}
         {me.data.club && <p className="clubbar" title={me.data.club.name}>{me.data.club.hasLogo && <img src={logoUrl()} alt="" />}{me.data.club.name}</p>}
         {!me.data.emailVerified && <EmailBanner me={me.data} />}
+        <KeyBar me={me.data} />
         <Outlet context={me.data} />
       </main>
     </div>
@@ -158,6 +166,7 @@ export function App() {
         <Route path="/email-hinterlegen" element={<EmailStep />} />
         <Route path="/einladung/:token" element={<Invite />} />
         <Route path="/verein" element={<ClubSelect />} />
+        <Route path="/wiederherstellungsblatt" element={<SheetPrint />} />
         <Route path="/build-pruefen" element={<VerifyBuild />} />
         <Route path="/elemente/uebungen/:id/drucken" element={<ElementPrint />} />
         <Route element={<Layout />}>
@@ -191,6 +200,7 @@ export function App() {
             <Route element={<Gate f="attendance" />}><Route path="entschaedigung" element={<AdminPay />} /></Route>
             <Route path="elemente" element={<AdminElements />} />
             <Route path="verein" element={<AdminSystem />} />
+            <Route path="schluessel" element={<AdminKeys />} />
           </Route>
         </Route>
         <Route path="/plattform" element={<PlatformShell />}>

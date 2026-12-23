@@ -1,0 +1,353 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import sodium from 'libsodium-wrappers-sumo'
+import type { AccountKey, ClubKeyWrapInput, Me, RosterRow, RosterTodo } from '../api'
+
+vi.hoisted(() => void (import.meta.env.VITE_ESCROW_PK = '11'.repeat(32))) // so the escrow switch is on in this file
+
+// An in-memory server that keeps the rules the flows depend on: roster appends on the head, plain inserts of wraps (an existing one is 409 `key_epoch_stale`).
+const srv = vi.hoisted(() => ({
+  key: null as unknown,
+  rows: [] as { seq: number; entry: string; sig: string; signerAccountId: string; createdAt: string }[],
+  wraps: [] as (ClubKeyWrapInput & { signerAccountId: string })[],
+  todo: [] as unknown[],
+  puts: [] as ClubKeyWrapInput[][],
+  unlocks: [] as unknown[],
+  failAppend: 0, // fail the n-th next append with a 500
+  failPut: 0,
+  escrows: 0,
+  escrowAt: null as string | null,
+  rotate: [] as number[],
+  afterCrk: null as null | (() => void), // runs once after the next replaced recovery_key entry
+  stale: [] as (() => void)[], // one entry per next put: runs, then the put answers 409 `roster_stale`
+}))
+vi.mock('../api', async (orig) => {
+  const m = await orig<typeof import('../api')>()
+  const err = (status: number, code: string) => new m.ApiError(status, code)
+  return {
+    ...m,
+    api: {
+      accountKey: async () => (srv.key ?? Promise.reject(err(404, 'key_missing'))),
+      putUnlock: async (u: unknown) => void srv.unlocks.push(u),
+      roster: async () => ({ entries: srv.rows, todo: srv.todo }),
+      appendRoster: async (entry: string, sig: string) => {
+        if (srv.failAppend && --srv.failAppend === 0) throw err(500, 'internal')
+        const row = { seq: srv.rows.length + 1, entry, sig, signerAccountId: 'x', createdAt: srv.escrowAt ? '2027-01-01T00:00:00Z' : '2025-01-01T00:00:00Z' }
+        srv.rows.push(row)
+        if (JSON.parse(atob(entry)).kind === 'recovery_key' && srv.rows.length > 2) { // a replaced recovery key: its wraps go, scopes 1 to 3 need a new epoch
+          srv.wraps = srv.wraps.filter((w) => w.accountId !== null)
+          srv.rotate = [1, 2, 3]
+          const h = srv.afterCrk
+          srv.afterCrk = null
+          h?.()
+        }
+        return row
+      },
+      clubKeys: async () => ({
+        scopes: [...new Set(srv.wraps.map((w) => w.scope))].map((scope) => ({ scope, epoch: Math.max(...srv.wraps.filter((w) => w.scope === scope).map((w) => w.epoch)), rotate: srv.rotate.includes(scope) })),
+        wraps: srv.wraps.filter((w) => w.accountId === me.accountId || w.accountId === null), keyedAdmins: 1, escrowAt: srv.escrowAt,
+      }),
+      putEscrow: async () => void srv.escrows++,
+      deleteEscrow: async () => void (srv.escrowAt = null),
+      putClubKeys: async (ws: ClubKeyWrapInput[]) => {
+        if (srv.failPut && srv.failPut-- > 0) throw err(500, 'internal')
+        const hook = srv.stale.shift()
+        if (hook) (hook(), (() => { throw err(409, 'roster_stale') })())
+        ws = ws.filter((w) => w.accountId !== null || !srv.wraps.some((x) => x.scope === w.scope && x.epoch === w.epoch && x.accountId === null)) // a stored recovery-key wrap is dropped, not an error
+        if (!ws.length) return
+        if (ws.some((w) => srv.wraps.some((x) => x.scope === w.scope && x.epoch === w.epoch && x.accountId === w.accountId))) throw err(409, 'key_epoch_stale')
+        srv.puts.push(ws)
+        srv.rotate = srv.rotate.filter((r) => !ws.some((w) => w.scope === r && w.epoch > Math.max(...srv.wraps.filter((x) => x.scope === r).map((x) => x.epoch))))
+        srv.wraps.push(...ws.map((w) => ({ ...w, signerAccountId: me.accountId })))
+      },
+    },
+  }
+})
+import * as k from './keys'
+import { approve, escrowOff, escrowOn, wrapCrk, loadClub, readFloor, renewKeys, recoverClubKeys, replaceRecoveryKey, rotate, settleKeys, setupClub, unlockWithSheet } from './flow'
+import { resetKeys, keyState } from './store'
+import { makeEntry, NIL, rowsOf, verifyRoster } from './roster'
+import { parseSheet, sheetText } from './sheet'
+import { selfSig } from './keys'
+
+const ADMIN = '11111111-1111-4111-8111-111111111111'
+const NEW = '22222222-2222-4222-8222-222222222222'
+const me = { accountId: ADMIN, email: 'a@getu.test', roles: ['club_admin'], club: { id: '6fe74b6e-6873-4772-24ca-2b68eeaef17a' } } as unknown as Me
+const store = new Map<string, string>()
+vi.stubGlobal('localStorage', { getItem: (x: string) => store.get(x) ?? null, setItem: (x: string, v: string) => void store.set(x, v) })
+await k.loadSodium()
+await sodium.ready
+
+const todoOf = (a: k.Account, action: RosterTodo['action'], roles: string[]) =>
+  ({ personId: 'p', accountId: a.accountId, action, roles, xPk: k.b64(a.xPk), sPk: k.b64(a.sPk), sig: k.b64(selfSig(a)) }) as RosterTodo
+const wrapsOf = (account: string | null) => srv.wraps.filter((w) => w.accountId === account).map((w) => w.scope).sort((a, b) => a - b)
+
+beforeEach(() => {
+  Object.assign(srv, { key: null, rows: [], wraps: [], todo: [], puts: [], unlocks: [], failAppend: 0, failPut: 0, escrowAt: null, rotate: [], stale: [], afterCrk: null, escrows: 0 })
+  store.clear()
+  resetKeys({ acct: k.newAccount(ADMIN) })
+})
+
+describe('setupClub', () => {
+  it('writes the roster, the recovery key entry and a first key per scope for the admin and the recovery key', async () => {
+    await setupClub(me)
+    expect(srv.rows).toHaveLength(2)
+    expect(wrapsOf(ADMIN)).toEqual([1, 2, 3, 131])
+    expect(wrapsOf(null)).toEqual([1, 2, 3, 131])
+    expect(keyState().sheet?.club).toBe(true)
+  })
+
+  it('finishes after a failed key upload without a second entry, and withdraws a sheet whose key never landed', async () => {
+    srv.failPut = 1
+    await expect(setupClub(me)).rejects.toThrow()
+    expect(srv.rows).toHaveLength(2)
+    expect(srv.wraps).toHaveLength(0)
+    await setupClub(me)
+    expect(srv.rows).toHaveLength(2)
+    expect(wrapsOf(ADMIN)).toEqual([1, 2, 3, 131])
+
+    Object.assign(srv, { rows: [], wraps: [], failAppend: 2 }) // the recovery key entry fails
+    store.clear()
+    resetKeys({ acct: keyState().acct })
+    await expect(setupClub(me)).rejects.toThrow()
+    expect(srv.rows).toHaveLength(1)
+    expect(keyState().sheet).toBeUndefined()
+    await setupClub(me)
+    expect(srv.rows).toHaveLength(2)
+    expect(keyState().sheet?.club).toBe(true)
+  })
+})
+
+describe('approve', () => {
+  it('wraps only the new member: all their scopes for add, only the new ones for role, a fresh key for key', async () => {
+    await setupClub(me)
+    const before = srv.wraps.length
+    const y = k.newAccount(NEW)
+    await approve(me, todoOf(y, 'add', ['coach']))
+    expect(srv.rows).toHaveLength(3)
+    expect(wrapsOf(NEW)).toEqual([1, 2])
+    expect(srv.wraps).toHaveLength(before + 2)
+
+    await approve(me, { ...todoOf(y, 'add', []), action: 'role', roles: ['coach', 'js_coach'], xPk: null, sPk: null, sig: null })
+    expect(wrapsOf(NEW)).toEqual([1, 2, 3, 131])
+
+    srv.wraps = srv.wraps.filter((w) => w.accountId !== NEW) // the server drops the wraps to the old key when the key is replaced
+    const y2 = k.newAccount(NEW)
+    await approve(me, todoOf(y2, 'key', ['coach']))
+    expect(wrapsOf(NEW)).toEqual([1, 2])
+    expect(srv.rows).toHaveLength(5)
+  })
+
+  it('refuses a key whose self-signature is not valid', async () => {
+    await setupClub(me)
+    const y = k.newAccount(NEW)
+    await expect(approve(me, { ...todoOf(y, 'add', ['coach']), sig: k.b64(new Uint8Array(64)) })).rejects.toThrow('bad_member_key')
+    expect(srv.rows).toHaveLength(2)
+  })
+})
+
+describe('rotate', () => {
+  it('creates the next epoch, also for a scope this admin holds no key of', async () => {
+    await setupClub(me)
+    await rotate(me, [1, 2])
+    expect(srv.wraps.filter((w) => w.epoch === 2).map((w) => w.scope).sort()).toEqual([1, 1, 2, 2]) // admin and recovery key
+    srv.wraps = srv.wraps.filter((w) => !(w.scope === 3 && w.accountId === ADMIN))
+    await rotate(me, [3]) // the epoch comes from the server's list: no old key needed
+    expect(srv.wraps.some((w) => w.scope === 3 && w.epoch === 2)).toBe(true)
+  })
+})
+
+describe('after a reset', () => {
+  it('asks for the recovery sheet, then opens the key and brings the password row back', async () => {
+    const a = k.newAccount(ADMIN)
+    const amk = k.random(32)
+    const rec = k.random(32)
+    srv.key = {
+      suite: 1, xPk: k.b64(a.xPk), sPk: k.b64(a.sPk), sig: k.b64(selfSig(a)), sealAmk: k.b64(k.sealAmk(amk, a)), createdAt: '',
+      unlocks: [{ id: 'u', method: 'recovery', methodId: '', wrapped: k.b64(k.wrapAmk(k.recoveryWrapKey(rec), amk, ADMIN, 'recovery')), createdAt: '' }],
+    } satisfies AccountKey
+    const pending = { authKey: k.random(32), unlockKey: k.random(32) }
+    const unlockKey = pending.unlockKey.slice() // the state zeroes its own copy once the key is open
+    resetKeys({ pending })
+    await settleKeys(me)
+    expect(keyState().recoveryNeeded).toBe(true)
+    expect(keyState().acct).toBeUndefined()
+
+    await expect(unlockWithSheet(me, sheetText(k.random(32)))).rejects.toThrow()
+    await unlockWithSheet(me, sheetText(rec).toLowerCase())
+    expect(k.hex(keyState().acct!.xPk)).toBe(k.hex(a.xPk))
+    expect(keyState().pending).toBeUndefined()
+    const row = srv.unlocks[0] as { method: string; wrapped: string }
+    expect(row.method).toBe('password')
+    expect(k.hex(k.unwrapAmk(unlockKey, ADMIN, 'password', new Uint8Array(), k.unb64(row.wrapped)))).toBe(k.hex(amk))
+  })
+})
+
+describe('escrowOff', () => {
+  it('runs the four steps and finishes after a failed wrap upload', async () => {
+    await setupClub(me)
+    await rotate(me, [1]) // an older stored epoch of scope 1 besides the current one
+    srv.escrowAt = '2026-01-01T00:00:00Z'
+    const oldCrk = srv.wraps.find((w) => w.accountId === null)!.wrapped
+    srv.failPut = 1 // the new recovery key's wraps fail (step 3)
+    await expect(escrowOff(me)).rejects.toThrow()
+    expect(srv.escrowAt).not.toBeNull() // the row goes last
+    expect(srv.rows).toHaveLength(3) // the new recovery key entry landed
+    expect(wrapsOf(null)).toEqual([])
+    await escrowOff(me)
+    expect(srv.rows).toHaveLength(3) // no second entry
+    expect(srv.wraps.some((w) => w.accountId === null && w.wrapped === oldCrk)).toBe(false)
+    expect(srv.wraps.filter((w) => w.accountId === null).map((w) => `${w.scope}/${w.epoch}`).sort()).toEqual(['1/1', '1/2', '1/3', '131/1', '2/1', '2/2', '3/1', '3/2'])
+    expect(srv.rotate).toEqual([])
+    expect(srv.escrowAt).toBeNull()
+  })
+
+  it('stops before the new key when the entry fails, and withdraws the sheet', async () => {
+    await setupClub(me)
+    srv.escrowAt = '2026-01-01T00:00:00Z'
+    srv.failAppend = 1
+    await expect(escrowOff(me)).rejects.toThrow()
+    expect(keyState().sheet).toBeUndefined()
+    expect(srv.rows).toHaveLength(2)
+    await escrowOff(me)
+    expect(srv.rows).toHaveLength(3)
+    expect(srv.escrowAt).toBeNull()
+    expect(wrapsOf(null)).toEqual([1, 2, 3, 131, 1, 2, 3].sort((a, b) => a - b))
+  })
+})
+
+describe('a departed admin (ADR 0021)', () => {
+  it('a former admin\'s older-epoch wrap gets a recovery-key wrap, its current-epoch wrap does not', async () => {
+    await setupClub(me)
+    await rotate(me, [1, 2]) // epoch 2 is current for scopes 1 and 2
+    const y = k.newAccount(NEW)
+    await approve(me, todoOf(y, 'add', ['club_admin']))
+    await approve(me, { ...todoOf(y, 'add', []), action: 'remove', roles: [], xPk: null, sPk: null, sig: null })
+    const a = keyState().acct!
+    const club = me.club!.id
+    const signed = (scope: number, epoch: number) => {
+      const w = k.makeWrap(club, scope, epoch, ADMIN, a.xPk, k.random(32), y)
+      return { scope, epoch, accountId: ADMIN, wrapped: k.b64(w.wrapped), sig: k.b64(w.sig), signerAccountId: NEW }
+    }
+    const theirs = [signed(1, 1), signed(131, 1), signed(2, 2)]
+    srv.wraps = [...srv.wraps.filter((w) => w.accountId === ADMIN && !theirs.some((t) => t.scope === w.scope && t.epoch === w.epoch)), ...theirs]
+    await wrapCrk(me)
+    const crk = srv.wraps.filter((w) => w.accountId === null).map((w) => `${w.scope}/${w.epoch}`)
+    expect(crk).toContain('1/2') // signed by the current admin
+    expect(crk).toContain('1/1') // older epoch, signed by the departed one: either rule opens it (spec §6.4)
+    expect(crk).toContain('131/1') // bk_js seals no rows: the verified chain is enough
+    expect(crk).not.toContain('2/2')
+  })
+})
+
+describe('escrowOn', () => {
+  it('takes only the sheet of the roster\'s club recovery key', async () => {
+    await setupClub(me)
+    const sheet = keyState().sheet!.text
+    await expect(escrowOn(me, sheetText(k.random(32)))).rejects.toThrow('bad_sheet')
+    expect(srv.escrows).toBe(0)
+    expect(parseSheet(sheet)).toBeTruthy()
+    await escrowOn(me, sheet)
+    expect(srv.escrows).toBe(1)
+  })
+})
+
+describe('the epoch floor (ADR 0023)', () => {
+  const club = me.club!.id
+  const dropEpoch = (scope: number, epoch: number) => (srv.wraps = srv.wraps.filter((w) => !(w.scope === scope && w.epoch === epoch)))
+
+  it('rises from the wraps opened under the first rule only, and is stored', async () => {
+    await setupClub(me)
+    expect(readFloor(club)).toEqual({}) // nothing read yet
+    await loadClub(me)
+    expect(readFloor(club)).toEqual({ 1: 1, 2: 1, 3: 1 }) // scope 131 has no epoch floor
+    await rotate(me, [1])
+    await loadClub(me)
+    expect(readFloor(club)[1]).toBe(2)
+    srv.wraps.push({ scope: 2, epoch: 9, accountId: ADMIN, wrapped: k.b64(new Uint8Array(49)), sig: k.b64(new Uint8Array(64)), signerAccountId: ADMIN }) // does not open
+    await loadClub(me)
+    expect(readFloor(club)[2]).toBe(1)
+  })
+
+  it('a current epoch below the floor is read-only after one reload, writable again at the first load at or above it, and survives a logout', async () => {
+    await setupClub(me)
+    await rotate(me, [1])
+    await loadClub(me)
+    const newer = srv.wraps.filter((w) => w.scope === 1 && w.epoch === 2)
+    dropEpoch(1, 2) // the server now reports epoch 1 as current
+    const calls = vi.spyOn(await import('../api').then((m) => m.api), 'clubKeys')
+    resetKeys({ acct: keyState().acct }) // a logout and a new login keep the floor
+    const c = await loadClub(me)
+    expect(calls).toHaveBeenCalledTimes(2) // the reload
+    expect(c.readOnly).toEqual([1])
+    srv.wraps.push(...newer)
+    expect((await loadClub(me)).readOnly).toEqual([])
+    calls.mockRestore()
+  })
+
+  it('«Schlüssel erneuern» creates epochs one at a time up to the floor, and stops at the first error', async () => {
+    await setupClub(me)
+    store.set(`getu.epochFloor.${club}`, JSON.stringify({ 1: 4 }))
+    expect((await loadClub(me)).readOnly).toEqual([1])
+    srv.failPut = 0
+    const first = srv.puts.length
+    await renewKeys(me)
+    expect(srv.puts.slice(first).filter((p) => p[0].scope === 1).map((p) => p[0].epoch)).toEqual([2, 3, 4])
+    expect((await loadClub(me)).readOnly).toEqual([])
+
+    store.set(`getu.epochFloor.${club}`, JSON.stringify({ 1: 7 }))
+    const before = srv.puts.length
+    srv.failPut = 1
+    await expect(renewKeys(me)).rejects.toThrow()
+    expect(srv.puts).toHaveLength(before)
+  })
+})
+
+describe('409 on wraps (ADR 0023 decision 2)', () => {
+  // Another admin's `recovery_key` entry lands before this client's wraps are stored.
+  const otherCrk = () => {
+    const x = makeEntry(me.club!.id, verifyRoster(me.club!.id, rowsOf(srv.rows)).head, { kind: 'recovery_key', accountId: NIL, roles: [], xPk: k.boxKeypair().publicKey, at: '2027-01-02T00:00:00Z' }, keyState().acct!)
+    srv.rows.push({ seq: srv.rows.length + 1, ...x, signerAccountId: ADMIN, createdAt: '2027-01-02T00:00:00Z' })
+  }
+
+  it('a rotation rebuilds once and sends again; a second 409 is an error', async () => {
+    await setupClub(me)
+    srv.stale = [() => {}]
+    await rotate(me, [1])
+    expect(srv.wraps.some((w) => w.scope === 1 && w.epoch === 2)).toBe(true)
+    srv.stale = [() => {}, () => {}]
+    await expect(rotate(me, [1])).rejects.toThrow()
+  })
+
+  it('a replacement whose own recovery_key entry is no longer the latest stops with the void-sheet message and sends nothing more', async () => {
+    await setupClub(me)
+    const puts = srv.puts.length
+    srv.stale = [otherCrk]
+    await expect(replaceRecoveryKey(me)).rejects.toThrow('sheet_void')
+    expect(srv.puts.length).toBe(puts)
+  })
+
+  it('stops with the void-sheet message before building when the roster already has a newer key (no 409 needed)', async () => {
+    await setupClub(me)
+    const puts = srv.puts.length
+    srv.afterCrk = otherCrk
+    await expect(replaceRecoveryKey(me)).rejects.toThrow('sheet_void')
+    expect(srv.puts.length).toBe(puts)
+  })
+})
+
+describe('read-only scopes and the club sheet', () => {
+  it('rotate refuses a scope below the floor; wrapping is refused too', async () => {
+    await setupClub(me)
+    store.set(`getu.epochFloor.${me.club!.id}`, JSON.stringify({ 1: 5 }))
+    await expect(rotate(me, [1])).rejects.toThrow('read_only')
+    await expect(wrapCrk(me)).rejects.toThrow('read_only')
+  })
+
+  it('opens the club keys with the club sheet only, and refuses another sheet', async () => {
+    await setupClub(me)
+    const sheet = keyState().sheet!.text
+    await expect(recoverClubKeys(me, sheetText(k.random(32)))).rejects.toThrow('bad_sheet')
+    expect(await recoverClubKeys(me, sheet)).toBe(4)
+    expect(keyState().recovered!.map((r) => r.scope).sort((a, b) => a - b)).toEqual([1, 2, 3, 131])
+  })
+})
