@@ -294,13 +294,14 @@ describe("roster and club keys in club A", () => {
     expect(sc).toEqual({ scope: 2, epoch: 2, rotate: false });
     expect((await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE scope = 2 AND epoch = 1")).rows[0].n).toBe(6); // the old epoch's wraps stay until the reseal
     expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 2, 1, late.accountId)] })).statusCode).toBe(204); // an older epoch takes a member's wrap while its recovery wrap is stored
-    expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 2, 1, null)] })).statusCode).toBe(400); // never the recovery key
+    expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 2, 1, null)] })).statusCode).toBe(204); // the recovery key only as a replacement, dropped here: no newer recovery_key entry
     const stray = await keyed("stray1", "{coach}"); // a key, no roster entry: its roster key is not its account key
     expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 2, 1, stray.accountId)] })).statusCode).toBe(400);
     // the last epoch-1 ciphertext goes by a plaintext write: the older-epoch wrap prunes the epoch first and finds no recovery wrap
     await s.db.query("UPDATE person SET first_name_ct = NULL WHERE id = $1", [adm1.personId]);
     expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 2, 1, co1.accountId)] })).json()).toMatchObject({ code: "key_epoch_stale" });
     expect((await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE scope = 2 AND epoch = 1")).rows[0].n).toBe(0);
+    expect((await adm1.req("PUT", "/club/keys", { wraps: [wrap(adm1, club, 2, 1, null)] })).json()).toMatchObject({ code: "key_epoch_stale" }); // no recovery-key wrap to replace in a pruned epoch
   });
 
   it("does not let a key still waiting in todo block a new epoch", async () => {
@@ -463,7 +464,8 @@ describe("signer against the roster in a club of its own", () => {
     const put = (who: Who[]) => adm.req("PUT", "/club/keys", { wraps: [...who.map((w) => wrap(adm, C, 1, 1, w.accountId)), wrap(adm, C, 1, 1, null)] });
     expect((await put([adm])).json()).toMatchObject({ status: 409, code: "wraps_incomplete" });
     await next(adm, { kind: "member_removed", account: co.accountId, roles: [], x: co.x.publicKey, s: co.s.publicKey });
-    expect((await put([adm])).statusCode).toBe(204); // co still has a person row, a key and the coach role
+    expect((await put([adm, co])).statusCode).toBe(400); // co still has a person row, a key and the coach role, but is removed
+    expect((await put([adm])).statusCode).toBe(204);
   });
 
   it("refuses the admin after a key reset until the roster lists the new key", async () => {
@@ -471,6 +473,116 @@ describe("signer against the roster in a club of its own", () => {
     const fresh = { ...adm, x: sodium.crypto_box_keypair(), s: sodium.crypto_sign_keypair() };
     expect((await adm.req("PUT", "/account/key", keyBody(fresh))).statusCode).toBe(200);
     expect((await post(fresh, { seq: seq + 1, prev: head, account: adm.accountId, kind: "key_changed", roles: ["club_admin"], x: fresh.x.publicKey, s: fresh.s.publicKey })).res.statusCode).toBe(403);
+  });
+});
+
+describe("departing admin in a club of its own (ADR 0021)", () => {
+  let D: string, adm: Who, adm2: Who, adm3: Who, adm4: Who, co: Who, co2: Who, co3: Who;
+  let seq = 0, head = ZERO;
+  const NILA = "00000000-0000-0000-0000-000000000000";
+  const next = async (w: Who, o: Partial<Parameters<typeof rosterEntry>[2]> & { account: string; x: Uint8Array }) => {
+    const e = rosterEntry(w, D, { seq: seq + 1, prev: head, ...o });
+    const res = await w.req("POST", "/club/roster", e.body);
+    expect(res.statusCode, res.body).toBe(201);
+    [seq, head] = [seq + 1, e.hash];
+  };
+  const recovery = () => next(adm, { kind: "recovery_key", account: NILA, roles: [], x: randomBytes(32), s: null });
+  const add = (w: Who, roles = ["coach"]) => next(adm, { account: w.accountId, roles, x: w.x.publicKey, s: w.s.publicKey });
+  const rot = async () => Object.fromEntries((await s.db.query("SELECT scope, rotate FROM club_scope WHERE club_id = $1", [D])).rows.map((r) => [r.scope, r.rotate]));
+  const clear = () => s.db.query("UPDATE club_scope SET rotate = false WHERE club_id = $1", [D]);
+  const put = (w: Who, ws: ReturnType<typeof wrap>[]) => w.req("PUT", "/club/keys", { wraps: ws });
+  const crk = async (scope: number, epoch: number) => (await s.db.query("SELECT wrapped FROM club_key_wrap WHERE club_id = $3 AND scope = $1 AND epoch = $2 AND account_id IS NULL", [scope, epoch, D])).rows[0].wrapped as Buffer;
+  beforeAll(async () => {
+    D = (await s.db.query("INSERT INTO club (slug, name) VALUES ('leaving', 'Austritt') RETURNING id")).rows[0].id;
+    [adm, adm2, adm3, adm4] = [await keyed("dadm", "{coach,club_admin}"), await keyed("dadm2", "{coach,club_admin}"), await keyed("dadm3", "{coach,club_admin}"), await keyed("dadm4", "{coach,club_admin}")];
+    [co, co2, co3] = [await keyed("dco"), await keyed("dco2"), await keyed("dco3")];
+    for (const w of [adm, adm2, adm3, adm4, co, co2, co3]) {
+      await s.db.query("UPDATE person SET club_id = $1 WHERE id = $2", [D, w.personId]);
+      await s.db.query("UPDATE login_session SET club_id = $1 WHERE account_id = $2", [D, w.accountId]);
+    }
+    await next(adm, { account: adm.accountId, roles: ["club_admin"], x: adm.x.publicKey, s: adm.s.publicKey });
+    for (const a of [adm2, adm3, adm4]) await add(a, ["club_admin", "coach"]);
+    await add(co);
+    const all = [adm, adm2, adm3, adm4];
+    for (const [scope, who] of [[1, [...all, co]], [2, [...all, co]], [3, all], [131, all]] as const) expect((await put(adm, [...who.map((w) => wrap(adm, D, scope, 1, w.accountId)), wrap(adm, D, scope, 1, null)])).statusCode, `scope ${scope}`).toBe(204);
+  });
+
+  it("marks scopes 1 to 3 for rotation when an admin is removed, demoted or changes key, not for a coach or the first recovery_key entry", async () => {
+    await clear();
+    await next(adm, { kind: "key_changed", account: co.accountId, roles: ["coach"], x: co.x.publicKey, s: co.s.publicKey });
+    await recovery();
+    expect(await rot()).toEqual({ 1: false, 2: false, 3: false, 131: false });
+    const on = { 1: true, 2: true, 3: true, 131: false };
+    await next(adm, { kind: "role_changed", account: adm2.accountId, roles: ["club_admin", "coach", "head_coach"], x: adm2.x.publicKey, s: adm2.s.publicKey }); // stays an admin
+    expect(await rot()).toEqual({ 1: false, 2: false, 3: false, 131: false });
+    await next(adm, { kind: "key_changed", account: adm2.accountId, roles: ["club_admin", "coach"], x: adm2.x.publicKey, s: adm2.s.publicKey });
+    expect(await rot()).toEqual(on);
+    await clear();
+    await next(adm, { kind: "role_changed", account: adm3.accountId, roles: ["coach"], x: adm3.x.publicKey, s: adm3.s.publicKey });
+    expect(await rot()).toEqual(on);
+    await clear();
+    await next(adm, { kind: "member_removed", account: adm4.accountId, roles: [], x: adm4.x.publicKey, s: adm4.s.publicKey });
+    expect(await rot()).toEqual(on);
+    await clear();
+    await next(adm, { kind: "role_changed", account: adm3.accountId, roles: ["coach"], x: adm3.x.publicKey, s: adm3.s.publicKey }); // adm3 was no admin any more
+    expect(await rot()).toEqual({ 1: false, 2: false, 3: false, 131: false });
+    await recovery(); // the second one
+    expect(await rot()).toEqual(on);
+  });
+
+  it("replaces a recovery-key wrap of the current epoch, an older epoch and 131 only after a newer recovery_key entry, once", async () => {
+    const old = fill(90); old[1] = 2; old.writeUInt32BE(1, 2); // a scope 2 value sealed under epoch 1 keeps that epoch's wraps
+    await s.db.query("UPDATE person SET first_name_ct = $2 WHERE id = $1", [adm.personId, old]);
+    await clear();
+    const who = [adm, adm2, adm3, co];
+    expect((await put(adm, [...who.map((w) => wrap(adm, D, 2, 2, w.accountId)), wrap(adm, D, 2, 2, null)])).statusCode).toBe(204);
+    await recovery(); // newer than every stored wrap
+    const cases = [[2, 2], [2, 1], [131, 1]] as const;
+    const resend = async (): Promise<Buffer[]> => {
+      const ws = cases.map(([sc, ep]) => wrap(adm, D, sc, ep, null));
+      expect((await put(adm, ws)).statusCode).toBe(204);
+      return ws.map((w) => Buffer.from(w.wrapped, "base64url"));
+    };
+    const stored = async () => Promise.all(cases.map(([sc, ep]) => crk(sc, ep)));
+    const before = await stored();
+    const first = await resend(); // the stored wraps are older than the latest entry: replaced, the older epoch and 131 too
+    expect(await stored()).toEqual(first);
+    expect(first[0].equals(before[0])).toBe(false);
+    await resend(); // the stored wraps are newer now: a resend changes nothing
+    expect(await stored()).toEqual(first);
+  });
+
+  it("leaves recovery-key wraps unchanged without a newer recovery_key entry", async () => {
+    // A club without any recovery_key entry: the wraps stay, and so does the answer.
+    const E = (await s.db.query("INSERT INTO club (slug, name) VALUES ('norec', 'Ohne') RETURNING id")).rows[0].id;
+    const a = await keyed("eadm", "{coach,club_admin}");
+    await s.db.query("UPDATE person SET club_id = $1 WHERE id = $2", [E, a.personId]);
+    await s.db.query("UPDATE login_session SET club_id = $1 WHERE account_id = $2", [E, a.accountId]);
+    const e = rosterEntry(a, E, { seq: 1, prev: ZERO, account: a.accountId, roles: ["club_admin"], x: a.x.publicKey, s: a.s.publicKey });
+    expect((await a.req("POST", "/club/roster", e.body)).statusCode).toBe(201);
+    const w1 = wrap(a, E, 1, 1, null);
+    expect((await put(a, [wrap(a, E, 1, 1, a.accountId), w1])).statusCode).toBe(204);
+    expect((await put(a, [wrap(a, E, 1, 1, null)])).statusCode).toBe(204);
+    expect((await s.db.query("SELECT wrapped FROM club_key_wrap WHERE club_id = $1 AND account_id IS NULL", [E])).rows[0].wrapped).toEqual(Buffer.from(w1.wrapped, "base64url"));
+  });
+
+  it("still adds older-epoch member wraps after the replacement, and wraps only to the key the roster lists", async () => {
+    await add(co2);
+    expect((await put(adm, [wrap(adm, D, 2, 2, co2.accountId), wrap(adm, D, 2, 1, co2.accountId)])).statusCode).toBe(204); // current and older epoch
+    await next(adm, { account: co3.accountId, roles: ["coach"], x: sodium.crypto_box_keypair().publicKey, s: co3.s.publicKey }); // the roster lists another x key than co3's account key
+    for (const [sc, ep] of [[2, 2], [2, 1]]) expect((await put(adm, [wrap(adm, D, sc, ep, co3.accountId)])).statusCode, `epoch ${ep}`).toBe(400);
+    const e3 = (who: Who[]) => [...who.map((w) => wrap(adm, D, 2, 3, w.accountId)), wrap(adm, D, 2, 3, null)];
+    expect((await put(adm, e3([adm, adm2, adm3, co, co2, co3]))).statusCode).toBe(400); // a new epoch too
+    expect((await put(adm, e3([adm, adm2, adm3, co, co2]))).statusCode).toBe(204);
+  });
+
+  it("refuses a member_added for a member and a role_changed that swaps a key", async () => {
+    const e = (o: Partial<Parameters<typeof rosterEntry>[2]>) => rosterEntry(adm, D, { seq: seq + 1, prev: head, account: co.accountId, roles: ["coach"], x: co.x.publicKey, s: co.s.publicKey, ...o });
+    for (const [name, o] of [["member_added", {}], ["x_pk", { kind: "role_changed", x: sodium.crypto_box_keypair().publicKey }], ["s_pk", { kind: "role_changed", s: sodium.crypto_sign_keypair().publicKey }]] as const)
+      expect((await adm.req("POST", "/club/roster", e(o).body)).statusCode, name).toBe(400);
+    await next(adm, { kind: "member_removed", account: co.accountId, roles: [], x: co.x.publicKey, s: co.s.publicKey });
+    expect((await adm.req("POST", "/club/roster", e({ kind: "role_changed" }).body)).statusCode, "removed").toBe(400);
+    await add(co); // added again after removal
   });
 });
 

@@ -217,9 +217,9 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
     if (!r || r.kind === "member_removed" || !r.roles.includes("club_admin") || JSON.parse(r.entry.toString()).s_pk !== key.s_pk.toString("hex")) throw new HttpError(403, "forbidden");
     return roster;
   };
-  /** Stores wraps; in the current epoch a wrap that is there already stays (`ON CONFLICT`), in a new epoch a duplicate is a 400. */
+  /** Stores wraps; in the current epoch a member's wrap that is there already stays, and a recovery-key wrap (account null) is replaced only when stored before the latest `recovery_key` entry (ADR 0021 decision 3), else dropped; in a new epoch a duplicate is a 400. */
   const insertWraps = (c: Q, ws: { scope: number; epoch: number; accountId: string | null; wrapped: Buffer; sig: Buffer }[], signer: string, current: boolean) =>
-    c.query(`INSERT INTO club_key_wrap (scope, epoch, account_id, wrapped, signer_account_id, sig) SELECT $1::smallint, $2::int, a, w, $5::uuid, s FROM unnest($3::uuid[], $4::bytea[], $6::bytea[]) AS t(a, w, s)${current ? " ON CONFLICT DO NOTHING" : ""}`,
+    c.query(`INSERT INTO club_key_wrap (scope, epoch, account_id, wrapped, signer_account_id, sig) SELECT $1::smallint, $2::int, a, w, $5::uuid, s FROM unnest($3::uuid[], $4::bytea[], $6::bytea[]) AS t(a, w, s)${current ? " ON CONFLICT (club_id, scope, epoch, account_id) DO UPDATE SET wrapped = EXCLUDED.wrapped, signer_account_id = EXCLUDED.signer_account_id, sig = EXCLUDED.sig, created_at = now() WHERE club_key_wrap.account_id IS NULL AND club_key_wrap.created_at < (SELECT max(created_at) FROM club_roster WHERE kind = 'recovery_key')" : ""}`,
       [ws[0].scope, ws[0].epoch, ws.map((w) => w.accountId), ws.map((w) => w.wrapped), signer, ws.map((w) => w.sig)]);
 
   /** Members whose state differs from the roster, for an admin's client to verify (each account key's self-signature) and turn into signed entries. */
@@ -273,17 +273,19 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
       for (const [scope, epoch] of groups) {
         const ws = wraps.filter((w) => w.scope === scope && w.epoch === epoch);
         // A recipient is an account with a person in this club entitled to the scope; the recovery key has no account.
-        for (const w of ws) if (w.accountId && !members.some((m) => m.id === w.accountId && entitled(m.roles).has(scope))) throw bad();
+        // A member's wrap goes to the key the roster lists for them, whatever the epoch: a wrap to any other key is refused (400) for the whole request.
+        for (const w of ws) if (w.accountId) {
+          const m = members.find((x) => x.id === w.accountId && entitled(x.roles).has(scope));
+          if (!m || roster.get(m.id)?.kind === "member_removed" || !roster.get(m.id)?.x_pk.equals(m.x_pk)) throw bad();
+        }
         const cur = (await c.query("SELECT epoch FROM club_scope WHERE scope = $1 FOR UPDATE", [scope])).rows[0]?.epoch as number | undefined;
         if (epoch === cur) {
           await insertWraps(c, ws, u.accountId, true);
           continue;
         }
         if (cur !== undefined && epoch < cur) {
-          // An older epoch, for members to open what is still sealed under it (reseal): never the recovery key, and only while the epoch's recovery-key wrap, which goes last, is stored.
-          if (ws.some((w) => !w.accountId)) throw bad();
+          // An older epoch, for members to open what is still sealed under it (reseal), only while the epoch's recovery-key wrap, which goes last, is stored; that wrap is only ever replaced (insertWraps).
           if (!(await c.query("SELECT 1 FROM club_key_wrap WHERE scope = $1 AND epoch = $2 AND account_id IS NULL", [scope, epoch])).rowCount) throw new HttpError(409, "key_epoch_stale");
-          for (const w of ws) { const m = members.find((x) => x.id === w.accountId)!; if (roster.get(m.id)?.kind === "member_removed" || !roster.get(m.id)?.x_pk.equals(m.x_pk)) throw bad(); }
           await insertWraps(c, ws, u.accountId, true);
           continue;
         }
@@ -390,18 +392,29 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
       && JSON.stringify(sortKeys(e)) === raw.toString("utf8");
     if (!ok || !sodium.crypto_sign_verify_detached(sig, Buffer.concat([text("getu/v1/roster|"), uuid16(u.clubId!), raw]), sPk)) throw bad();
     return tx(db, async (c) => {
+      await c.query("SELECT pg_advisory_xact_lock(hashtext('club_keys:' || current_setting('app.club_id')))"); // Before the roster lock, as in PUT /club/keys: a new epoch in flight must not clear `rotate` again (ADR 0021 decision 2).
       await c.query("SELECT pg_advisory_xact_lock(hashtext('club_roster:' || current_setting('app.club_id')))");
       const head = (await c.query("SELECT seq, entry FROM club_roster ORDER BY seq DESC LIMIT 1")).rows[0];
       const headHash = head ? Buffer.from(sodium.crypto_generichash(32, Buffer.concat([Buffer.from(JSON.parse(head.entry.toString()).prev_hash, "hex"), head.entry]), null)).toString("hex") : "0".repeat(64);
       if (e.seq !== (head?.seq ?? 0) + 1 || e.prev_hash !== headHash) throw new HttpError(409, "roster_stale"); // The client reads the roster again and retries.
+      let roster: Awaited<ReturnType<typeof lockSigner>> | undefined;
       if (e.seq === 1) {
         // The founding entry is the caller's own, as club_admin, with the caller's keys (the same rule clients apply to the chain).
         if (e.kind !== "member_added" || e.account_id !== u.accountId || !e.roles.includes("club_admin") || e.x_pk !== key.x_pk.toString("hex") || e.s_pk !== sPk.toString("hex")) throw bad();
       } else {
-        await lockSigner(c, key, u.accountId);
+        roster = await lockSigner(c, key, u.accountId);
         // Clients refuse for good a chain with such an entry for an account the roster has not seen (it is append-only), so one buggy client must not write it.
         if (["role_changed", "key_changed", "member_removed"].includes(e.kind) && !(await c.query("SELECT 1 FROM club_roster WHERE account_id = $1 LIMIT 1", [e.account_id])).rowCount) throw bad();
+        // A member_added is for a new or removed account, a role_changed keeps the keys: a key swap goes by key_changed, which sets `rotate` for an admin.
+        const cur = roster.get(e.account_id);
+        if (e.kind === "member_added" && cur && cur.kind !== "member_removed") throw bad();
+        if (e.kind === "role_changed" && cur && (cur.kind === "member_removed" || cur.x_pk.toString("hex") !== e.x_pk || JSON.parse(cur.entry.toString()).s_pk !== e.s_pk)) throw bad();
       }
+      // ADR 0021 decision 2, from the state before the entry: an admin leaves, is demoted or changes key, or the club recovery key is replaced.
+      const was = roster?.get(e.account_id);
+      const wasAdmin = !!was && was.kind !== "member_removed" && was.roles.includes("club_admin");
+      if ((wasAdmin && (e.kind === "member_removed" || e.kind === "key_changed" || (e.kind === "role_changed" && !e.roles.includes("club_admin"))))
+        || (recovery && (await c.query("SELECT 1 FROM club_roster WHERE kind = 'recovery_key' LIMIT 1")).rowCount)) await c.query("UPDATE club_scope SET rotate = true WHERE scope IN (1, 2, 3)");
       const r = (await c.query("INSERT INTO club_roster (seq, account_id, kind, roles, x_pk, entry, sig, signer_account_id) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING created_at", [e.seq, e.account_id, e.kind, e.roles, Buffer.from(e.x_pk, "hex"), raw, sig, u.accountId])).rows[0];
       reply.status(201);
       return { seq: e.seq, entry: b.entry, sig: b.sig, signerAccountId: u.accountId, createdAt: r.created_at };

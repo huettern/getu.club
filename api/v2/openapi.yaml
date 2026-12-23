@@ -6097,7 +6097,10 @@ paths:
         recipient xPk)` with the signature of crypto spec §6.2, made by the
         caller (the server checks it against the caller's `sPk`; 400
         `validation`). A recipient is an account with a person in this club
-        entitled to the scope, or the club recovery key (`accountId` null).
+        entitled to the scope, or the club recovery key (`accountId` null), and
+        a member's wrap goes to the key the roster lists for that account,
+        whatever the epoch (400 `validation` for a removed member or a key the
+        roster does not list yet).
 
         - Epoch equal to the current one: adds wraps for members that lack one
         (a new member, a changed key).
@@ -6228,15 +6231,18 @@ paths:
         entry`, and that the caller's latest roster entry lists `club_admin` and
         the caller's `sPk` (not `member_removed`; 403 `forbidden` otherwise).
         The first entry (`seq` 1) must be the caller's own `member_added` with
-        `club_admin` and the caller's `xPk` and `sPk` (400). Wraps and the
-        escrow box follow the same signer rule. In the same transaction the
-        server sets `rotate` for scopes 1, 2 and 3 when the entry ends a club
-        admin's status (`member_removed`, or `role_changed` without
-        `club_admin`, for an account whose latest entry lists `club_admin`), is
-        `key_changed` for such an account, or is a `recovery_key` entry when the
-        roster already has one (ADR 0021 decision 2). Clients verify the whole
-        chain; the server check only keeps a buggy client from forking it for
-        everyone. Append-only: no update or delete exists.
+        `club_admin` and the caller's `xPk` and `sPk` (400). A `member_added`
+        for an account whose latest entry is not `member_removed`, and a
+        `role_changed` for a removed account or with keys other than that
+        entry's, are 400. Wraps and the escrow box follow the same signer rule.
+        In the same transaction the server sets `rotate` for scopes 1, 2 and 3
+        when the entry ends a club admin's status (`member_removed`, or
+        `role_changed` without `club_admin`, for an account whose latest entry
+        lists `club_admin`), is `key_changed` for such an account, or is a
+        `recovery_key` entry when the roster already has one (ADR 0021 decision
+        2). Clients verify the whole chain; the server check only keeps a buggy
+        client from forking it for everyone. Append-only: no update or delete
+        exists.
       requestBody:
         required: true
         content:
