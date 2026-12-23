@@ -135,3 +135,22 @@ describe('reseal', () => {
     await expect(reseal({} as never)).rejects.toThrow('read_only')
   })
 })
+
+describe('names computed from the opened lists', () => {
+  it('opens the people, sets the display names, orders by them, and resolves the names embedded in a course', async () => {
+    const d = await import('./data')
+    const sealed = [['Noa', 'Zimmer'], ['Noa', 'Meier'], ['Ada', 'Roth']].map(([f, l], i) => ({ ...(d.createPerson(keys(), { firstName: f, lastName: l, roles: [] }) as any), name: `server${i}` }))
+    expect((d.openPeople(keys(), sealed) as any[]).map((p) => p.name)).toEqual(['Ada', 'Noa M.', 'Noa Z.'])
+    const g = d.createGroup(keys(), { name: 'Gruppe A', level: 'L1' }) as any
+    d.openGroup(keys(), { id: g.id, nameCt: g.nameCt, name: 'x' })
+    const ppl = [sealed[0], sealed[1]].map((p) => ({ personId: p.id, name: 'server', jsNumber: null, groups: [{ id: g.id, name: 'x' }] }))
+    const out = d.openCoursePeople(keys(), ppl) as any[]
+    expect(out.map((p) => p.name)).toEqual(['Noa M.', 'Noa Z.'])
+    expect(out[0].groups[0].name).toBe('Gruppe A')
+  })
+  it('shows an unreadable part as unreadable', async () => {
+    const d = await import('./data')
+    const b = d.createPerson(keys(), { firstName: 'Ida', lastName: 'Roth', roles: [] }) as any
+    expect((d.openPeople(keys(), [{ ...b, name: 'server', firstNameCt: b.lastNameCt }]) as any[])[0].name).toBe(d.UNREADABLE)
+  })
+})

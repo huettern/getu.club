@@ -1,5 +1,4 @@
-import type { CoursePerson, ExportPreview, JsCourse, JsCourseTime } from './jsCourse'
-import type { JsImport } from './ndsExport'
+import { type CoursePerson, type ExportPreview, type JsCourse, type JsCourseTime } from './jsCourse'
 import type { Kdf, Verifier } from './password'
 import { keyState } from './crypto/store'
 import type { FieldKeys } from './crypto/fields'
@@ -252,6 +251,13 @@ const seal = async <B>(body: B, f: (d: D, k: FieldKeys, b: B) => B): Promise<B> 
 }
 const each = <T>(f: (d: D, k: FieldKeys, x: any) => any) => (d: D, k: FieldKeys, l: T[]) => l.map((x) => f(d, k, x)) as T[]
 
+const courses = (archived: boolean) => read(req<JsCourse[]>('GET', `/js/courses?archived=${archived}`), each<JsCourse>((d, k, c) => d.openCourse(k, c)))
+
+/** Reads the people and groups first, so names embedded in an answer resolve from them. */
+const coursePeopleIds = (archived: boolean) => req<{ courseId: string; personIds: string[]; groupIds: string[]; missingPersonIds: string[] }[]>('GET', `/js/course-people?archived=${archived}`)
+const coursePeople = (id: string) => read(req<CoursePerson[]>('GET', `/js/courses/${id}/people`), (d, k, r) => d.openCoursePeople(k, r))
+const named = () => Promise.all([api.people(), api.groups()])
+
 export const api = {
   health: () => req<{ status: 'ok'; env: 'dev' | 'test' | 'prod'; version: string }>('GET', '/healthz'),
   prelogin: (email: string) => req<Kdf>('POST', '/auth/prelogin', { email }),
@@ -311,8 +317,8 @@ export const api = {
   revokeAllSessions: () => req<{ removed: number }>('POST', '/platform/sessions/revoke'),
   platformAudit: (f: PlatformAuditFilter, cursor?: string) => req<{ items: PlatformAuditEntry[]; nextCursor: string | null }>('GET', `/platform/audit?${auditQuery(f, cursor)}`),
   loginPage: () => req<LoginPage>('GET', '/public/login-page'),
-  createPerson: async (body: { firstName: string; lastName: string; roles: Role[]; email?: string }) => read(req<Person>('POST', '/people', await seal(body, (d, k, b) => d.createPerson(k, b))), (d, k, r) => d.openPeople(k, [r])[0]),
-  patchPerson: async (id: string, body: Partial<{ firstName: string; lastName: string; email: string; roles: Role[]; loginLocked: boolean; jsNumber: string | null; coachFunction: CoachFunction }>) => read(req<Person>('PATCH', `/people/${id}`, await seal(body, (d, k, b) => d.sealPerson(k, id, b))), (d, k, r) => d.openPeople(k, [r])[0]),
+  createPerson: async (body: { firstName: string; lastName: string; roles: Role[]; email?: string }) => read(req<Person>('POST', '/people', await seal(body, (d, k, b) => d.createPerson(k, b))), (d, k, r) => d.openPerson(k, r)),
+  patchPerson: async (id: string, body: Partial<{ firstName: string; lastName: string; email: string; roles: Role[]; loginLocked: boolean; jsNumber: string | null; coachFunction: CoachFunction }>) => read(req<Person>('PATCH', `/people/${id}`, await seal(body, (d, k, b) => d.sealPerson(k, id, b))), (d, k, r) => d.openPerson(k, r)),
   deletePerson: (id: string) => req<void>('DELETE', `/people/${id}`),
   createInvite: (id: string, send?: boolean) => req<Invite>('POST', `/people/${id}/invite`, send === undefined ? undefined : { send }),
   mailStatus: () => req<MailStatus>('GET', '/system/mail'),
@@ -362,7 +368,6 @@ export const api = {
   attendance: (date: string) => read(req<AttendanceDay>('GET', `/attendance?date=${date}&perSession=true`), (d, k, r) => d.openAttendance(k, r)),
   attendanceCalendar: (from: string, to: string) => req<{ days: CalendarDay[] }>('GET', `/attendance/calendar?from=${from}&to=${to}&perSession=true`),
   saveAttendance: async (date: string, body: AttendanceSave) => read(req<AttendanceDay>('PUT', `/attendance/${date}?perSession=true`, await seal(body, (d, k, b) => d.sealAttendance(k, date, b))), (d, k, r) => d.openAttendance(k, r)),
-  importJsNumbers: (file: string, dryRun: boolean) => req<JsImport>('POST', '/people/js-numbers/import', { file, dryRun }),
   season: () => req<Season>('GET', '/settings/season'),
   setSeason: (body: Season) => req<Season>('PUT', '/settings/season', body),
   payRates: () => read(req<PayRates>('GET', '/pay/rates'), (d, k, r) => d.openPayRates(k, r)),
@@ -370,15 +375,21 @@ export const api = {
   pay: (from: string, to: string) => req<PayOverview>('GET', `/pay?from=${from}&to=${to}`),
   payPerson: (id: string, from: string, to: string) => req<PayPerson>('GET', `/pay/${id}?from=${from}&to=${to}`),
   myEinsaetze: (from: string, to: string) => req<MyEinsaetze>('GET', `/me/einsaetze?from=${from}&to=${to}`),
-  jsCourses: (archived: boolean) => read(req<JsCourse[]>('GET', `/js/courses?archived=${archived}`), each((d, k, c) => d.openCourse(k, c))),
+  jsCourses: async (archived: boolean) => {
+    const [l, ids] = await Promise.all([courses(archived), coursePeopleIds(archived)])
+    return l.map((c) => { const x = ids.find((i) => i.courseId === c.id); return { ...c, people: x?.personIds.length ?? 0, missingNumbers: x?.missingPersonIds.length ?? 0 } })
+  },
   createJsCourse: async (body: JsCourseInput) => read(req<JsCourse>('POST', '/js/courses', await seal(body, (d, k, b) => d.createCourse(k, b))), (d, k, r) => d.openCourse(k, r)),
   patchJsCourse: async (id: string, body: Partial<JsCourseInput> & { archived?: boolean }) => read(req<JsCourse>('PATCH', `/js/courses/${id}`, await seal(body, (d, k, b) => d.sealCourse(k, id, b))), (d, k, r) => d.openCourse(k, r)),
-  jsCoursePeople: (id: string) => read(req<CoursePerson[]>('GET', `/js/courses/${id}/people`), each((d, k, p) => d.openCoursePerson(k, p))),
+  jsCoursePeople: async (id: string) => (await named(), coursePeople(id)),
+  /** Sets the sealed numbers of people who have none, in one transaction; 409 `js_number_taken` when a number clashes. */
+  setJsNumbers: async (rows: { personId: string; jsNumber: string }[]) =>
+    req<{ set: number; skipped: number }>('POST', '/js/people/numbers', { rows: await seal<any>(rows, (d, k, r) => r.map((x: { personId: string; jsNumber: string }) => { const b: any = d.sealJsNumber(k, x.personId, { jsNumber: x.jsNumber }); if (!b.jsNumberCt) throw new Error('read_only'); return { personId: x.personId, jsNumberCt: b.jsNumberCt, jsNumberBidx: b.jsNumberBidx } })) }),
   jsExportPreview: (id: string, from: string, to: string) => req<ExportPreview>('GET', `/js/courses/${id}/export?from=${from}&to=${to}`),
   /** `rowId`: the course entry of the person as read (`CoursePerson.courseFunctionId`), absent when it has none. */
   setJsCourseFunction: async (id: string, personId: string, fn: CoachFunction | null, rowId?: string | null) => (fn ? req<void>('PUT', `/js/courses/${id}/functions/${personId}`, await seal<{ function: string }>({ function: fn }, (d, k, b) => d.sealCourseFunction(k, rowId ?? undefined, b.function))) : req<void>('DELETE', `/js/courses/${id}/functions/${personId}`)),
   setJsNumber: async (personId: string, jsNumber: string | null) => req<{ personId: string; jsNumber: string | null }>('PUT', `/js/people/${personId}/number`, await seal({ jsNumber }, (d, k, b) => d.sealJsNumber(k, personId, b))),
-  jsMissingNumbers: () => req<{ personIds: string[] }>('GET', '/js/missing-numbers'),
+  jsMissingNumbers: async () => ({ personIds: [...new Set((await coursePeopleIds(false)).flatMap((c) => c.missingPersonIds))] }),
   tasks: (catchUp?: boolean) => req<Tasks>('GET', `/me/tasks?perSession=true${catchUp ? '&catchUp=true' : ''}`),
   preferences: () => req<Preferences>('GET', '/me/preferences'),
   setPreferences: (body: Preferences) => req<Preferences>('PUT', '/me/preferences', body),

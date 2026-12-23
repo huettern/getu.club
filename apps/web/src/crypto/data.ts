@@ -1,9 +1,10 @@
 import type { AttendanceDay, AttendanceGroup, AttendanceSave } from '../api'
 import { entryKey } from '../attendance'
+import { byName, displayNames, UNREADABLE } from '../names'
 import { bidxOf, canonAssignees, canonIds, canonRates, openCt, ratesOf, sealCt, type FieldKeys } from './fields'
 
 // Opens the sealed properties of answers and seals those of writes (ADR 0020 decision 6, spec §5). Loaded lazily by api.ts once this tab holds the club keys.
-export const UNREADABLE = '(nicht lesbar)'
+export { UNREADABLE }
 /** Property to its column and the property that holds its envelope. */
 type Cols = Record<string, [column: string, ct: string]>
 type O = Record<string, any>
@@ -41,17 +42,35 @@ const FN: Cols = { coachFunction: ['coach_function', 'coachFunctionCt'] }
 
 // ---- what the web remembers of the last answers, so a write can seal what it needs without the page passing it ----
 let functions = new Map<string, string>() // person id to coach function, from the last people list
+let names = new Map<string, string>() // person id to display name, from the last whole people list
+const groupNames = new Map<string, string>() // group id to name, from the groups opened so far
 let payId: string | null = null
 let day: AttendanceDay | null = null
 
 // ---- reads ----
+/** The whole club's people: the display names are computed here (a person with an unreadable part shows as unreadable and sets nobody apart) and the list is ordered by them. */
 export const openPeople = <T extends O>(k: FieldKeys, l: T[]): T[] => {
-  const r = l.map((p) => fill(k, 'person', p.id, p, { ...PERSON, ...FN }))
+  let r = l.map((p) => fill(k, 'person', p.id, p, { ...PERSON, ...FN }))
+  const ok = (p: O) => p.firstName !== UNREADABLE && p.lastName !== UNREADABLE
+  const d = displayNames(r.filter(ok) as any)
+  r = r.map((p) => ({ ...p, name: ok(p) ? d.get(p.id)! : UNREADABLE })).sort((a, b) => byName(a.name, b.name) || a.id.localeCompare(b.id))
+  names = new Map(r.map((p) => [p.id, p.name]))
   functions = new Map(r.filter((p) => p.coachFunction).map((p) => [p.id, p.coachFunction]))
   return r
 }
+/** One person of a write's answer: the display name stays the one of the last people list. */
+export const openPerson = <T extends O>(k: FieldKeys, p: T): T => {
+  const r = fill(k, 'person', p.id, p, { ...PERSON, ...FN })
+  return { ...r, name: names.get(p.id) ?? (r.firstName === UNREADABLE || r.lastName === UNREADABLE ? UNREADABLE : r.firstName) }
+}
 export const openParticipants = <T extends O>(k: FieldKeys, l: T[]): T[] => l.map((p) => fill(k, 'person', p.id, p, PERSON))
-export const openGroup = <T extends O>(k: FieldKeys, g: T): T => fill(k, 'training_group', g.id, g, GROUP)
+export const openGroup = <T extends O>(k: FieldKeys, g: T): T => {
+  const r = fill(k, 'training_group', g.id, g, GROUP)
+  groupNames.set(g.id, r.name)
+  return r
+}
+/** The group name from the last opened groups, for names embedded in other answers. */
+export const groupName = (id: string, fallback = UNREADABLE) => groupNames.get(id) ?? fallback
 export const openTraining = <T extends O>(k: FieldKeys, t: T): T => ({ ...fill(k, 'training', t.id, t, NAME), ...(t.groups && { groups: t.groups.map((g: O) => openGroup(k, g)) }) })
 export const openFacility = <T extends O>(k: FieldKeys, f: T): T => fill(k, 'facility', f.id, f, NAME)
 export const openCalendar = <T extends O>(k: FieldKeys, c: T): T => fill(k, 'calendar_entry', c.id, c, { label: ['label', 'labelCt'] })
@@ -61,6 +80,12 @@ export const openCoursePerson = <T extends O>(k: FieldKeys, p: T): T => {
   if (p.courseFunctionCt != null && p.courseFunctionId) r.courseFunction = text(k, 'js_course_function', 'function', p.courseFunctionId, p.courseFunctionCt)
   return r as T
 }
+/** The people of a J+S course with their names and group names from the owning lists, in order by name (the people list and the groups must have been read, else they show as unreadable). */
+export const openCoursePeople = <T extends O>(k: FieldKeys, l: T[]): T[] =>
+  l.map((p): O => {
+    const o: O = openCoursePerson(k, p)
+    return { ...o, name: names.get(o.personId) ?? UNREADABLE, groups: o.groups.map((g: O) => ({ ...g, name: groupNames.get(g.id) ?? UNREADABLE })).sort((a: O, b: O) => byName(a.name, b.name)) }
+  }).sort((a, b) => byName(a.name, b.name) || a.personId.localeCompare(b.personId)) as unknown as T[]
 export const openHint = <T extends O>(k: FieldKeys, h: T): T => fill(k, 'packet_getu_element_hint', h.id, h, { body: ['body', 'bodyCt'] })
 /** The assignee ids of the opened envelope narrow `people` and `groups`; one that does not open shows as a single unreadable person, which a save refuses. */
 const NIL = '00000000-0000-0000-0000-000000000000'

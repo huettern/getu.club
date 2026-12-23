@@ -1,33 +1,32 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { api, ApiError } from './api'
+import { api } from './api'
 import { errText } from './act'
-import { importSummary, JsImport, toBase64 } from './ndsExport'
+import { importSummary, ImportEntry, matchImport, parseTeilnehmende } from './ndsExport'
 
 const COLUMNS = 'Die Datei braucht die Spalten PERSONENNUMMER, NAME und VORNAME (CSV-Export «Teilnehmende» aus der NDS).'
 
-/** Reads the NDS (Nationale Datenbank Sport) «Teilnehmende» (participants) file in two steps, a preview and then the apply. Only the numbers are stored. */
+/** Reads the NDS (Nationale Datenbank Sport) «Teilnehmende» (participants) file in two steps, a preview and then the apply. The matching is done here on the opened people; only the numbers are stored, one by one, each sealed. */
 export function NdsImport() {
   const qc = useQueryClient()
-  const [imp, setImp] = useState<{ file: string; r: JsImport } | null>(null)
+  const [imp, setImp] = useState<ImportEntry[] | null>(null)
   const [msg, setMsg] = useState('')
   const [err, setErr] = useState('')
   const read = async (f?: File) => {
     if (!f) return
     setMsg('')
     try {
-      const file = toBase64(new Uint8Array(await f.arrayBuffer()))
-      setImp({ file, r: await api.importJsNumbers(file, true) })
+      setImp(matchImport(parseTeilnehmende(new Uint8Array(await f.arrayBuffer())), await api.people()))
       setErr('')
     } catch (e) {
       setImp(null)
-      setErr(e instanceof ApiError && e.code === 'validation' ? COLUMNS : errText(e))
+      setErr(e instanceof Error && e.message === 'validation' ? COLUMNS : errText(e))
     }
   }
   const apply = async () => {
     try {
-      const r = await api.importJsNumbers(imp!.file, false)
-      setMsg(importSummary(r.entries))
+      await api.setJsNumbers(imp!.filter((x) => x.result === 'set').map((x) => ({ personId: x.personId!, jsNumber: x.jsNumber })))
+      setMsg(importSummary(imp!))
       setImp(null)
       setErr('')
       qc.invalidateQueries()
@@ -35,7 +34,7 @@ export function NdsImport() {
       setErr(errText(e))
     }
   }
-  const conflicts = imp?.r.entries.filter((e) => e.result === 'conflict') ?? []
+  const conflicts = imp?.filter((e) => e.result === 'conflict') ?? []
   return (
     <>
       <label className="sel">
@@ -45,10 +44,10 @@ export function NdsImport() {
       <p className="muted">Die Datei «Teilnehmende» aus der NDS. Gelesen werden nur Personennummer und Name; die Zuordnung geschieht über Vor- und Nachname.</p>
       {imp && (
         <div role="status" className="stack">
-          <p>{importSummary(imp.r.entries)}</p>
+          <p>{importSummary(imp)}</p>
           {conflicts.length > 0 && <ul>{conflicts.map((c) => <li key={c.jsNumber}>{c.name}: Datei {c.jsNumber}, bei uns {c.current}</li>)}</ul>}
           <div className="seg">
-            <button type="button" className="btn primary" disabled={!imp.r.entries.some((e) => e.result === 'set')} onClick={apply}>Übernehmen</button>
+            <button type="button" className="btn primary" disabled={!imp.some((e) => e.result === 'set')} onClick={apply}>Übernehmen</button>
             <button type="button" className="btn" onClick={() => setImp(null)}>Verwerfen</button>
           </div>
         </div>

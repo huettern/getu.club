@@ -1,4 +1,5 @@
 import type { Einsatz, PayCounts, PayRates, Season } from './api'
+import { byName } from './names'
 import { addDays, formatDay, formatShort } from './dates'
 
 // Period, money and list helpers for Entschädigung (compensation) and Meine Einsätze. The Android copy, apps/android/app/src/main/java/ch/getu/app/logic/Pay.kt, has the same test cases.
@@ -87,4 +88,40 @@ export const einsatzDay = (date: string) => `${formatDay(date)} ${date.slice(0, 
 export const parseRate = (s: string) => {
   const t = s.trim().replace(',', '.')
   return /^\d{1,6}(\.\d{1,2})?$/.test(t) && +t <= 100000 ? +t : null
+}
+
+// The pay overview and CSV computed from the Einsätze (ADR 0020 decision 6); the server's rules of apps/api/src/pay.ts, with its test cases.
+export type PersonEinsatz = Einsatz & { personId: string; name: string }
+const cents = (n: number) => Math.round(n * 100)
+const fixed = (c: number) => (c / 100).toFixed(2)
+
+export const count = (es: Pick<Einsatz, 'function' | 'drove'>[]): PayCounts => ({ leiter: es.filter((e) => e.function === 'leiter').length, hilfsleiter: es.filter((e) => e.function === 'hilfsleiter').length, fahrten: es.filter((e) => e.drove).length })
+/** Amount in CHF: count times rate, rounded to cents, summed in cents. */
+export const total = (c: PayCounts, r: PayRates) => (c.leiter * cents(r.leiter) + c.hilfsleiter * cents(r.hilfsleiter) + c.fahrten * cents(r.fahrt)) / 100
+
+/** One row per person with an Einsatz (by name) and the sums. */
+export function computePay(es: PersonEinsatz[], r: PayRates) {
+  const by = new Map<string, PersonEinsatz[]>()
+  for (const e of es) by.set(e.personId, [...(by.get(e.personId) ?? []), e])
+  const rows = [...by.values()].map((p) => { const c = count(p); return { person: { id: p[0].personId, name: p[0].name }, ...c, total: total(c, r) } })
+  rows.sort((a, b) => byName(a.person.name, b.person.name) || a.person.id.localeCompare(b.person.id))
+  const sum = rows.reduce((s, x) => ({ leiter: s.leiter + x.leiter, hilfsleiter: s.hilfsleiter + x.hilfsleiter, fahrten: s.fahrten + x.fahrten }), { leiter: 0, hilfsleiter: 0, fahrten: 0 })
+  return { rows, sum: { ...sum, total: total(sum, r) } }
+}
+
+// A leading =, +, - or @ would run as a formula in Excel and Sheets.
+const field = (s: string) => { const v = /^[=+\-@]/.test(s) ? `'${s}` : s; return /[;"\r\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v }
+/** The export of the contract: `;`, a byte order mark, CRLF, plain amounts. `full`: full names by person id, because the file leaves the app. */
+export function buildPayCsv(es: PersonEinsatz[], r: PayRates, from: string, to: string, full = new Map<string, string>()) {
+  const { rows, sum } = computePay(es, r)
+  const ordered = [...es].sort((a, b) => byName(a.name, b.name) || a.personId.localeCompare(b.personId) || a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''))
+  const lines: string[][] = [
+    [`Abrechnung ${from} bis ${to}`], [],
+    ['Name', 'Einsätze Leiter/in', 'Ansatz Leiter/in', 'Einsätze Hilfsleiter/in', 'Ansatz Hilfsleiter/in', 'Fahrten', 'Ansatz Fahrt', 'Total CHF'],
+    ...rows.map((x) => [full.get(x.person.id) ?? x.person.name, x.leiter, fixed(cents(r.leiter)), x.hilfsleiter, fixed(cents(r.hilfsleiter)), x.fahrten, fixed(cents(r.fahrt)), fixed(cents(x.total))].map(String)),
+    ['Total', sum.leiter, fixed(cents(r.leiter)), sum.hilfsleiter, fixed(cents(r.hilfsleiter)), sum.fahrten, fixed(cents(r.fahrt)), fixed(cents(sum.total))].map(String), [],
+    ['Name', 'Datum', 'Tätigkeit', 'Gruppen', 'Zeit', 'Dauer', 'Als', 'Fahrt'],
+    ...ordered.map((e) => [full.get(e.personId) ?? e.name, e.date, e.kind, e.groups.map((g) => g.name).join(', '), e.time ?? '', e.durationMin?.toString() ?? '', e.function === 'leiter' ? 'Leiter/in' : 'Hilfsleiter/in', e.drove ? 'ja' : '']),
+  ]
+  return '\uFEFF' + lines.map((l) => l.map(field).join(';')).join('\r\n') + '\r\n'
 }

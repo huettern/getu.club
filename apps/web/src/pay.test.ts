@@ -1,6 +1,6 @@
-import { expect, test } from 'vitest'
+import { describe, expect, it, test } from 'vitest'
 import type { Einsatz } from './api'
-import { byMonth, chf, DEFAULT_SEASON, einsatzDay, einsatzWhen, formula, initialPeriod, parseRate, resolve, seasonLine, seasonOf, seasonOptions, seasonStarting, validRange, withKind, yearOptions } from './pay'
+import { buildPayCsv, byMonth, computePay, count, total, type PersonEinsatz, chf, DEFAULT_SEASON, einsatzDay, einsatzWhen, formula, initialPeriod, parseRate, resolve, seasonLine, seasonOf, seasonOptions, seasonStarting, validRange, withKind, yearOptions } from './pay'
 
 const E = (date: string, o: Partial<Einsatz> = {}): Einsatz => ({ date, kind: 'Training', time: '18:00', durationMin: 120, groups: [{ id: 'g', name: 'Tu 1' }], function: 'leiter', drove: false, ...o })
 
@@ -63,4 +63,32 @@ test('one line per Einsatz: when, month groups newest first', () => {
     ['November 2026', ['2026-11-18 18:00', '2026-11-18 17:15', '2026-11-13 18:00']],
     ['Oktober 2026', ['2026-10-16 18:00', '2026-10-04 18:00']],
   ])
+})
+
+const e = (o: Partial<PersonEinsatz>): PersonEinsatz => ({ personId: 'p1', name: 'Marco', date: '2026-11-02', kind: 'Training', time: '17:15', durationMin: 90, groups: [{ id: 'g1', name: 'Tu 1' }], function: 'leiter', drove: false, ...o })
+describe('pay computed in the web', () => {
+  const RATES = { leiter: 30, hilfsleiter: 20, fahrt: 15 }
+  it('rounds in cents and sums the rows', () => {
+    const es = [e({}), e({ date: '2026-11-09' }), e({ date: '2026-11-16' })]
+    expect(total(count(es), { leiter: 0.07, hilfsleiter: 0, fahrt: 0 })).toBe(0.21)
+    const { rows, sum } = computePay([...es, e({ personId: 'p2', name: 'Anna', function: 'hilfsleiter' })], RATES)
+    expect(rows.map((r) => [r.person.name, r.leiter, r.hilfsleiter, r.total])).toEqual([['Anna', 0, 1, 20], ['Marco', 3, 0, 90]])
+    expect(sum).toEqual({ leiter: 3, hilfsleiter: 1, fahrten: 0, total: 110 })
+  })
+  it('counts a Fahrt where the Einsatz says so', () => {
+    expect(count([e({}), e({ kind: 'Wettkampf', drove: true })])).toEqual({ leiter: 2, hilfsleiter: 0, fahrten: 1 })
+  })
+  it('writes a CSV with BOM, CRLF, plain amounts and quoted fields', () => {
+    const csv = buildPayCsv([e({ name: 'Marco; "M"' }), e({ name: 'Marco; "M"', kind: 'Wettkampf', date: '2026-11-21', time: null, drove: true })], { leiter: 1000, hilfsleiter: 20, fahrt: 2000.5 }, '2026-08-01', '2026-11-27')
+    const lines = csv.split('\r\n')
+    expect(csv.startsWith('\uFEFFAbrechnung 2026-08-01 bis 2026-11-27\r\n\r\nName;Einsätze Leiter/in;')).toBe(true)
+    expect(csv.endsWith('\r\n')).toBe(true)
+    expect(lines[3]).toBe('"Marco; ""M""";2;1000.00;0;20.00;1;2000.50;4000.50')
+    expect(lines[4]).toBe('Total;2;1000.00;0;20.00;1;2000.50;4000.50')
+    expect(lines.slice(6, 9)).toEqual(['Name;Datum;Tätigkeit;Gruppen;Zeit;Dauer;Als;Fahrt', '"Marco; ""M""";2026-11-02;Training;Tu 1;17:15;90;Leiter/in;', '"Marco; ""M""";2026-11-21;Wettkampf;Tu 1;;90;Leiter/in;ja'])
+  })
+  it('shows full names in both tables when given', () => {
+    const lines = buildPayCsv([e({ name: 'Anna M.' })], RATES, 'a', 'b', new Map([['p1', 'Anna Meier']])).split('\r\n')
+    expect(lines.filter((l) => l.startsWith('Anna Meier;'))).toHaveLength(2)
+  })
 })
