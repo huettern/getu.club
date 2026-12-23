@@ -280,6 +280,73 @@ paths:
         '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
         '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /js/course-people:
+    get:
+      operationId: listJsCoursePeopleIds
+      tags: [js]
+      summary: Ids of the people of all courses
+      description: 'Role js_coach. For each course of the list (`archived=false` (default) the active ones, `true` the archived ones; same order as `GET /js/courses`): the ids of everybody the course lists for its whole period (see `GET /js/courses/{id}/people`), the ids of the groups they are listed under, and the ids among them without a J+S number (neither `jsNumber` nor `jsNumberCt`). No names: the client resolves them from its lists.'
+      parameters:
+        - { name: archived, in: query, required: false, schema: { type: boolean, default: false } }
+      responses:
+        '200':
+          description: One entry per course.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [courseId, personIds, groupIds, missingPersonIds]
+                  properties:
+                    courseId: { type: string, format: uuid }
+                    personIds: { type: array, items: { type: string, format: uuid } }
+                    groupIds: { type: array, items: { type: string, format: uuid } }
+                    missingPersonIds: { type: array, items: { type: string, format: uuid } }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /js/people/numbers:
+    post:
+      operationId: importSealedJsNumbers
+      tags: [js]
+      summary: Set sealed J+S numbers where a person has none
+      description: 'Role js_coach. One transaction. A row sets the sealed number only of a person who has neither `jsNumber` nor `jsNumberCt` yet; any other row (a person who has one, or none in the club) is skipped. 409 `js_number_taken` with the `personId` of the row, and nothing is written, when another person of the club has the same `bidx` (also within the request). Each `jsNumberCt` is checked as in «Sealed fields» (400 `validation`, 409 `key_setup_required`, 409 `key_epoch_stale`). One audit line, area `people`, with the count only.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rows]
+              properties:
+                rows:
+                  type: array
+                  maxItems: 2000
+                  items:
+                    type: object
+                    required: [personId, jsNumberCt, jsNumberBidx]
+                    properties:
+                      personId: { type: string, format: uuid, x-data-class: structure }
+                      jsNumberCt: { $ref: 'crypto.yaml#/components/schemas/Sealed', x-data-class: js }
+                      jsNumberBidx: { $ref: 'crypto.yaml#/components/schemas/Bytes', description: 'Blind index of the J+S number (crypto spec §5.1, 32 bytes).', x-data-class: structure }
+      responses:
+        '200':
+          description: How many rows were set and skipped.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [set, skipped]
+                properties:
+                  set: { type: integer, minimum: 0 }
+                  skipped: { type: integer, minimum: 0 }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /js/people/{id}/number:
     put:
       operationId: setJsNumber

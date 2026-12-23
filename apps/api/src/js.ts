@@ -9,7 +9,7 @@ import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { buildAwk, buildSheet, formatAwk, formatSheet } from "./nds.js";
 import { jsTaken } from "./people.js";
-import { bidxProp, ctCols, ctProp, idTaken, sealedBody, sealedPerson } from "./sealed.js";
+import { bidxProp, checkCt, ctCols, ctProp, fixed32, idTaken, sealedBody, sealedPerson } from "./sealed.js";
 import { isV2, rolesToV1 } from "./codes.js";
 
 // A J+S (Jugend+Sport) course covers weekly training times for a period (ADR 0015); its people, numbers and NDS export are the club's attendance restricted to the sessions in those times.
@@ -242,6 +242,33 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
       await setFunction(req, null);
       return reply.status(204).send();
     });
+
+    // Ids only, for the web to resolve names from its opened lists; everybody a course lists for its whole period.
+    api.get("/js/course-people", { ...js, schema: { querystring: { type: "object", properties: { archived: { type: "string", enum: ["true", "false"] } } } } }, async (req) => {
+      const rows = (await db.query(`${select()} WHERE c.archived = $1 ORDER BY c.date_from DESC, c.name`, [(req.query as { archived?: string }).archived === "true"])).rows as Course[];
+      return Promise.all(rows.map(async (c) => {
+        const m = await courseMembers(db, c, c.from, c.to);
+        const ids = m.map((x) => x.personId);
+        const missing = (await db.query("SELECT id FROM person WHERE id = ANY($1) AND js_number IS NULL AND js_number_ct IS NULL", [ids])).rows.map((r) => r.id as string);
+        return { courseId: c.id, personIds: ids, groupIds: [...new Set(m.flatMap((x) => x.groups.map((g) => g.id)))].sort(), missingPersonIds: missing };
+      }));
+    });
+
+    // Fills gaps only, like the NDS import; the unique blind index decides a clash and fails the whole import.
+    api.post("/js/people/numbers", { ...js, schema: { body: { type: "object", additionalProperties: false, required: ["rows"], properties: { rows: { type: "array", maxItems: 2000, items: { type: "object", additionalProperties: false, required: ["personId", "jsNumberCt", "jsNumberBidx"], properties: { personId: uuid, jsNumberCt: ctProp, jsNumberBidx: bidxProp } } } } } } }, async (req) => {
+      const rows = (req.body as { rows: { personId: string; jsNumberCt: string; jsNumberBidx: string }[] }).rows;
+      return tx(db, async (c) => {
+        let set = 0;
+        for (const r of rows) {
+          const ct = await checkCt(c, "person.js_number", r.jsNumberCt);
+          const n = await c.query("UPDATE person SET js_number_ct = $2, js_number_bidx = $3 WHERE id = $1 AND js_number IS NULL AND js_number_ct IS NULL", [r.personId, ct, fixed32(r.jsNumberBidx)])
+            .catch((e) => { const t = jsTaken(e); throw t instanceof HttpError ? new HttpError(t.status, t.code, undefined, { personId: r.personId }) : e; });
+          set += n.rowCount ?? 0;
+        }
+        if (set) await audit(c, req.user!, "people", "person.js_import", `J+S-Nummern eingelesen: ${set} gesetzt`, { count: set });
+        return { set, skipped: rows.length - set };
+      });
+    });
   }
 
   const range = { type: "object", properties: { from: date, to: date } };
@@ -289,10 +316,10 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
     const jsNumber = b.jsNumber;
     return tx(db, async (c) => {
       await sealedPerson(c, b);
-      const cur = (await c.query("SELECT name, js_number AS js FROM person WHERE id = $1 FOR UPDATE", [id])).rows[0];
+      const cur = (await c.query("SELECT js_number AS js FROM person WHERE id = $1 FOR UPDATE", [id])).rows[0];
       if (!cur) throw new HttpError(404, "not_found");
       await c.query("UPDATE person SET js_number = $2, js_number_ct = COALESCE($3, js_number_ct), js_number_bidx = COALESCE($4, js_number_bidx) WHERE id = $1", [id, jsNumber, b.jsNumberCt ?? null, b.jsNumberBidx ?? null]).catch((e) => { throw jsTaken(e); });
-      if (cur.js !== jsNumber) await audit(c, req.user!, "people", "person.update", `Person «${cur.name}» geändert: J+S-Nummer`, { personId: id });
+      if (cur.js !== jsNumber) await audit(c, req.user!, "people", "person.update", `Person geändert: J+S-Nummer`, { personId: id });
       return { personId: id, jsNumber, ...(v2 && { jsNumberCt: (await c.query("SELECT b64u(js_number_ct) AS ct FROM person WHERE id = $1", [id])).rows[0].ct }) };
     });
   });

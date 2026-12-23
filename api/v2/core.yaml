@@ -2525,8 +2525,9 @@ components:
           type: array
           items:
             type: object
-            required: [label, noTraining]
+            required: [id, label, noTraining]
             properties:
+              id: { type: string, format: uuid, description: The `calendar_entry` id; resolves a sealed `label` against `GET /calendar`. }
               label: { type: string }
               noTraining: { type: boolean }
               trainingId: { type: [string, 'null'], format: uuid }

@@ -106,7 +106,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
     if (span < 0 || span > 62) throw new HttpError(400, "validation");
     const sessions = await loadSessions(db, "x.date BETWEEN $1 AND $2", [from, to]);
     const calendar = (await db.query(
-      `SELECT d::date::text AS date, c.label, c.no_training AS "noTraining", c.training_id AS "trainingId", c.facility_id AS "hallId" FROM calendar_entry c, generate_series(greatest(c.from_date, $1::date), least(c.to_date, $2::date), interval '1 day') d
+      `SELECT d::date::text AS date, c.id, c.label, c.no_training AS "noTraining", c.training_id AS "trainingId", c.facility_id AS "hallId" FROM calendar_entry c, generate_series(greatest(c.from_date, $1::date), least(c.to_date, $2::date), interval '1 day') d
        WHERE c.from_date <= $2 AND c.to_date >= $1 ORDER BY d, c.from_date, c.label`,
       [from, to],
     )).rows;
@@ -116,7 +116,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
     const dates = [...new Set([...sessions, ...calendar, ...absences].map((x) => x.date))].sort();
     return dates.map((d) => ({
       date: d,
-      calendar: calendar.filter((c) => c.date === d).map((c) => ({ label: c.label, noTraining: c.noTraining, trainingId: c.trainingId, hallId: c.hallId })),
+      calendar: calendar.filter((c) => c.date === d).map((c) => ({ ...(isV2Api(api) && { id: c.id }), label: c.label, noTraining: c.noTraining, trainingId: c.trainingId, hallId: c.hallId })),
       absences: absences.filter((a) => a.date === d).map((a) => ({ person: a.person, kind: a.kind })),
       sessions: sessions.filter((s) => s.date === d),
       clashes: clashesOf(sessions.filter((s) => s.date === d), resources, packetOf),

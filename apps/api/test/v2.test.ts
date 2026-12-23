@@ -191,6 +191,8 @@ describe("v2 shapes", () => {
     expect(c).toMatchObject({ facilityId: f.id, trainingId: null, kind: "facility_closed" });
     expect((await lea("PATCH", `/calendar/${c.id}`, { label: "zu 2" })).json()).toMatchObject({ facilityId: null, trainingId: null, kind: "facility_closed" }); // PATCH replaces the scope
     expect((await (await as(s.app, "lea"))("GET", `/calendar?from=2026-12-01&to=2026-12-01`)).json()[0]).toMatchObject({ hallId: null, kind: "hall_closed" });
+    expect((await lea("GET", "/plan?from=2026-12-01&to=2026-12-01")).json()[0].calendar).toMatchObject([{ id: c.id, label: "zu 2" }]); // a sealed label resolves by this id
+    expect((await (await as(s.app, "lea"))("GET", "/plan?from=2026-12-01&to=2026-12-01")).json()[0].calendar[0]).not.toHaveProperty("id"); // v1 unchanged
     const day = (await lea("GET", "/plan?from=2026-09-14&to=2026-09-14")).json()[0];
     const g = day.sessions[0].groups[0];
     expect(day.sessions[0]).toHaveProperty("facility");

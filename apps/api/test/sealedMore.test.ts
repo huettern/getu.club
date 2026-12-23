@@ -180,6 +180,26 @@ describe("J+S courses", () => {
     await adm("PUT", `/js/people/${q}/number`, { jsNumber: "10000009" });
     expect((await Q("SELECT js_number_ct, js_number_bidx FROM person WHERE id = $1", [q]))[0]).toEqual({ js_number_ct: null, js_number_bidx: null });
   });
+
+  it("lists course people as ids and imports sealed numbers into gaps only, refusing a clash as a whole", async () => {
+    const [a, b, c, d] = [await person("Imp A", "{participant}"), await person("Imp B", "{participant}"), await person("Imp C", "{participant}"), await person("Imp D", "{participant}")];
+    const rows = (await adm("GET", "/js/course-people")).json();
+    expect(JSON.stringify(rows)).not.toContain("Kurs P");
+    const mine = rows.find((r: any) => r.personIds.includes(trainingPerson));
+    expect(mine.missingPersonIds).toContain(trainingPerson);
+    expect(mine.groupIds.length).toBeGreaterThan(0);
+    const [ba, bb] = [b32(), b32()];
+    const row = (personId: string, bidx: string) => ({ personId, jsNumberCt: ct(3), jsNumberBidx: bidx });
+    expect((await adm("POST", "/js/people/numbers", { rows: [row(a, ba), row(trainingPerson, b32())] })).json()).toEqual({ set: 2, skipped: 0 });
+    // a has one now, so it is skipped; b sets
+    expect((await adm("POST", "/js/people/numbers", { rows: [row(a, b32()), row(b, bb)] })).json()).toEqual({ set: 1, skipped: 1 });
+    expect((await adm("GET", "/js/course-people")).json().find((r: any) => r.courseId === mine.courseId).missingPersonIds).not.toContain(trainingPerson);
+    // c clashes with b's index: nothing of the request is written
+    const r = await adm("POST", "/js/people/numbers", { rows: [row(d, b32()), row(c, bb)] });
+    expect(r.json()).toMatchObject({ code: "js_number_taken", personId: c });
+    expect((await Q("SELECT js_number_bidx FROM person WHERE id = $1", [d]))[0].js_number_bidx).toBeNull();
+    expect((await adm("POST", "/js/people/numbers", { rows: [{ personId: c, jsNumberCt: ct(3), jsNumberBidx: "x" }] })).statusCode).toBe(400);
+  });
 });
 
 describe("leaderFunctions", () => {
