@@ -4,7 +4,7 @@ import { addDays, formatDay } from './dates'
 export type Season = { startMonth: number; startDay: number }
 export type JsCourseTime = { trainingId: string; weekday: number; startTime: string }
 export type JsCourse = { id: string; name: string; ndsNumber: string | null; place?: string; from: string; to: string; times: JsCourseTime[]; archived: boolean; people: number; missingNumbers: number }
-export type CoursePerson = { personId: string; name: string; inCourseAs: 'participant' | 'leiter' | 'hilfsleiter'; courseFunction?: 'leiter' | 'hilfsleiter'; groups: { id: string; name: string }[]; jsNumber: string | null }
+export type CoursePerson = { personId: string; courseFunctionId?: string | null; name: string; inCourseAs: 'participant' | 'leiter' | 'hilfsleiter'; courseFunction?: 'leiter' | 'hilfsleiter'; groups: { id: string; name: string }[]; jsNumber: string | null }
 export type ExportWarning = { kind: 'no_number' | 'no_leader' | 'not_recorded'; dates: string[]; groupId: string | null; groupName: string | null; people: { id: string; name: string }[] }
 export type ExportPreview = {
   from: string; to: string; rows: number; uncoveredSessions: number; warnings: ExportWarning[]

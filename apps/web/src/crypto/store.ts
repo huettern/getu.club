@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react'
+import type { FieldKeys } from './fields'
 import { wipe, type Account, type Derived } from './keys'
 
 /** What this tab knows after an unlock. Memory only: a reload locks it again (spec §10: keys only in memory or wrapped in IndexedDB). */
@@ -13,6 +14,8 @@ export type KeyState = {
   sheet?: { club: boolean; text: string }
   /** Club keys opened with the club recovery sheet (scope, epoch, key), until this tab locks. */
   recovered?: { scope: number; epoch: number; ck: Uint8Array }[]
+  /** Keys to open and seal the club's fields with (spec §5), set by every club load; plaintext shows until then. */
+  fields?: FieldKeys
   error?: string
 }
 let state: KeyState = {}
@@ -22,6 +25,7 @@ export const keyState = () => state
 const drop = (old: KeyState, next: KeyState) => {
   if (old.acct && old.acct !== next.acct) wipe(old.acct.xSk, old.acct.sSeed, old.acct.sSk)
   if (old.amk !== next.amk) wipe(old.amk)
+  if (old.fields && old.fields !== next.fields) wipe(...old.fields.held.values(), old.fields.bk)
   if (old.pending && old.pending !== next.pending) wipe(old.pending.authKey, old.pending.unlockKey)
 }
 export const setKeyState = (p: KeyState) => {

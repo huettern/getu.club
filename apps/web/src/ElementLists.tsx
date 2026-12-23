@@ -123,7 +123,7 @@ export function ElementeLists() {
 // The list editor.
 
 type Draft = { kind: 'routine' | 'list'; name: string; apparatus: ResourceCode | null; category: ListCategory | null; items: Item[]; people: PersonRef[]; groups: PersonRef[] }
-const toDraft = (l: ElementList): Draft => ({ ...l, items: l.items.map((i) => ({ element: i.element, note: i.note ?? '' })) })
+const toDraft = (l: ElementList): Draft => ({ ...l, items: l.items.map((i) => ({ id: i.id, element: i.element, note: i.note ?? '' })) })
 
 /** Catalogue search for adding elements. It uses the same engine as the catalogue, pre-filtered to the list's Gerät (apparatus). */
 function AddPanel({ apparatus, onAdd, full }: { apparatus: ResourceCode | null; onAdd: (e: Item['element']) => void; full?: boolean }) {
@@ -206,7 +206,7 @@ function Editor({ list, all }: { list: ElementList; all: ElementListSummary[] })
 
   const input = () => ({
     kind: d.kind, name: d.name.trim(), apparatus: d.apparatus, category: d.kind === 'routine' ? d.category : null,
-    items: d.items.map((i) => ({ elementId: i.element.id, note: i.note.trim() || null })), people: d.people.map((p) => p.id), groups: d.groups.map((g) => g.id),
+    items: d.items.map((i) => ({ id: i.id, elementId: i.element.id, note: i.note.trim() || null })), people: d.people.map((p) => p.id), groups: d.groups.map((g) => g.id),
   })
   const refresh = () => { qc.invalidateQueries({ queryKey: ['element-lists'] }); qc.invalidateQueries({ queryKey: ['element'] }) }
   const save = async () => {

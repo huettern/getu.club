@@ -20,6 +20,8 @@ COPY apps/web/src apps/web/src
 COPY apps/api/src/data/common-passwords.txt apps/api/src/data/
 # resource codes and names, and the rotation rule, shared with the API
 COPY packets/getu/manifest.json packets/getu/plan.ts packets/getu/sealed.ts packets/getu/
+# the fixed names of the sealed fields (crypto spec §5)
+COPY crypto/vectors/v1/fields-map.json crypto/vectors/v1/
 RUN pnpm --filter @getu/web build
 
 FROM caddy:2-alpine

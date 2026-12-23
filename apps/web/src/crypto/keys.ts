@@ -119,6 +119,27 @@ export function openWrap(clubId: string, w: Wrap, rule: (ok: (pk: Uint8Array) =>
   return s.crypto_box_seal_open(w.wrapped.subarray(1), me.xPk, me.xSk)
 }
 
+// Field envelope (spec §5). Scope 1 club, 2 people, 3 js.
+const utf8 = new TextDecoder('utf-8', { fatal: true })
+export const fieldAd = (clubId: string, table: string, rowId: string, column: string, scope: number, epoch: number) =>
+  cat('getu/v1/field|', uuidBytes(clubId), table, '|', uuidBytes(rowId), '|', column, '|', [scope], u32(epoch))
+export function sealField(ck: Uint8Array, clubId: string, table: string, rowId: string, column: string, scope: number, epoch: number, value: string, nonce?: Uint8Array) {
+  const u = enc.encode(value)
+  return cat([SUITE, scope], u32(epoch), aeadSeal(ck, fieldAd(clubId, table, rowId, column, scope, epoch), s.pad(u, u.length > 200 ? 64 : 32), nonce))
+}
+/** The header is checked before anything is decrypted: length, suite and the field's own scope (spec §5). `keyOf` gets the header's epoch. Throws on any failure. */
+export function openField(keyOf: (epoch: number) => Uint8Array | undefined, clubId: string, table: string, rowId: string, column: string, scope: number, env: Uint8Array) {
+  if (env.length < 78 || env[0] !== SUITE || env[1] !== scope) throw new Error('bad_envelope')
+  const epoch = new DataView(env.buffer, env.byteOffset + 2, 4).getUint32(0)
+  const ck = keyOf(epoch)
+  if (!ck) throw new Error('no_key')
+  const m = aeadOpen(ck, fieldAd(clubId, table, rowId, column, scope, epoch), env.subarray(6))
+  return utf8.decode(s.unpad(m, m.length <= 224 ? 32 : 64))
+}
+export const envelopeEpoch = (env: Uint8Array) => new DataView(env.buffer, env.byteOffset + 2, 4).getUint32(0)
+/** Blind index (spec §5.1): keyed BLAKE2b-256 of the ASCII digits. */
+export const blindIndex = (bk: Uint8Array, digits: string) => s.crypto_generichash(32, enc.encode(digits), bk)
+
 // Platform escrow (spec §7). The public key is built in, never taken from an API response; unset means the switch is not offered.
 export const ESCROW_PK: string = import.meta.env.VITE_ESCROW_PK ?? ''
 export function sealEscrow(clubId: string, crkSk: Uint8Array, escrowPk: Uint8Array, signer: Account) {

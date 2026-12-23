@@ -1,6 +1,6 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, Me } from './api'
 import { RosterError } from './crypto/roster'
 import { loadClub, newKeyAfterReset, ownKeyWarning, settleKeys, unlockWithPassword, unlockWithSheet } from './crypto/flow'
@@ -10,7 +10,11 @@ import { Sheet } from './Sheet'
 
 /** The club's verified roster, keys and the admin's todo; only while this tab has the account key open. Fails with a RosterError for a fork or a bad chain. */
 export function useClub(me: Me) {
-  const { acct } = useKeyState()
+  const { acct, fields } = useKeyState()
+  const qc = useQueryClient()
+  // Answers fetched before the club keys were open show plaintext; they are read again once the set of keys changes.
+  const opened = fields && [...fields.held.keys(), ...fields.readOnly].sort().join()
+  useEffect(() => void (opened !== undefined && qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'club-keys' })), [opened, qc])
   return useQuery({ queryKey: ['club-keys', me.club?.id, acct?.accountId], queryFn: () => loadClub(me), enabled: !!acct && !!me.club && me.roles.length > 0, retry: false })
 }
 

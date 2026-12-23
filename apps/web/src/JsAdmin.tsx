@@ -209,7 +209,7 @@ function FunctionPick({ courseId, p }: { courseId: string; p: CoursePerson }) {
   const [err, setErr] = useState('')
   const set = async (fn: 'leiter' | 'hilfsleiter' | null) => {
     try {
-      await api.setJsCourseFunction(courseId, p.personId, fn)
+      await api.setJsCourseFunction(courseId, p.personId, fn, p.courseFunctionId)
       setErr('')
       qc.invalidateQueries({ queryKey: ['js-people', courseId] })
     } catch (e) {

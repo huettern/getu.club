@@ -5,6 +5,7 @@ import { api, ApiError, Me, RosterTodo } from './api'
 import { errText } from './act'
 import { approve, crkIncomplete, recoverClubKeys, escrowOff, escrowOn, newSheet, renewKeys, wrapCrk, rotate, setupClub } from './crypto/flow'
 import { ESCROW_PK, fingerprint, unb64 } from './crypto/keys'
+import { reseal, type ResealResult } from './crypto/reseal'
 import { RosterError } from './crypto/roster'
 import { useKeyState } from './crypto/store'
 import { roleLabels } from './club'
@@ -109,6 +110,8 @@ export function AdminKeys() {
         </section>
       )}
 
+      {c && setUp && <Reseal me={me} />}
+
       {c && setUp && crkIncomplete(c) && (
         <section>
           <h2>Fehlende Schlüssel</h2>
@@ -147,5 +150,45 @@ export function AdminKeys() {
         </section>
       )}
     </>
+  )
+}
+
+const RESEAL_ERROR: Record<string, string> = {
+  read_only: 'Dieses Gerät kennt einen neueren Schlüssel. Erneuere zuerst die Schlüssel (siehe «Älterer Schlüssel»).',
+  key_setup_required: 'Für persönliche Daten braucht der Verein mindestens zwei Admins mit Schlüssel.',
+  no_key: 'Dir fehlt der aktuelle Schlüssel für einen Teil der Daten. Ein Admin mit Schlüssel muss ihn dir freigeben.',
+}
+
+/** The one-time encryption of the club's data and the re-seal of older keys (spec §6.4); runs in this tab, batch by batch. */
+function Reseal({ me }: { me: Me }) {
+  const left = useQuery({ queryKey: ['reseal', me.club?.id], queryFn: () => api.reseal(1), retry: false })
+  const [busy, setBusy] = useState(false)
+  const [r, setR] = useState<ResealResult | null>(null)
+  const [err, setErr] = useState('')
+  const run = async () => {
+    setBusy(true)
+    setErr('')
+    try {
+      setR(await reseal(me, setR))
+    } catch (e) {
+      setErr(RESEAL_ERROR[(e as Error).message] ?? errText(e))
+    }
+    setBusy(false)
+    left.refetch()
+  }
+  const n = r ? r.remaining : left.data && left.data.remaining + left.data.items.length
+  return (
+    <section>
+      <h2>Daten verschlüsseln</h2>
+      {n === 0 && !r?.failed && <p>Alle Daten sind mit dem aktuellen Schlüssel verschlüsselt.</p>}
+      {(n === undefined || n > 0 || !!r?.failed) && (
+        <>
+          <p>{n === undefined ? 'Prüft, was noch offen ist …' : `Noch offen: ${n}. Das Verschlüsseln läuft in diesem Tab. Lass ihn offen, bis es fertig ist.`}</p>
+          <button type="button" className="btn primary" disabled={busy || left.isLoading} onClick={run}>{busy ? 'Verschlüsselt …' : 'Jetzt verschlüsseln'}</button>
+        </>
+      )}
+      {r && <p role="status">{r.written} verschlüsselt{r.failed > 0 && `, ${r.failed} nicht lesbar und übersprungen`}.</p>}
+      {err && <p role="alert" className="error">{err}</p>}
+    </section>
   )
 }

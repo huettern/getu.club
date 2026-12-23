@@ -1,6 +1,7 @@
 import { api, ApiError, Me, RosterTodo } from '../api'
 import * as k from './keys'
 import { makeEntry, NIL, ownKeyProblem, rowsOf, scopesOf, signerRule, verifyRoster, type Roster } from './roster'
+import type { FieldKeys } from './fields'
 import { parseSheet, sheetText } from './sheet'
 import { keyState, resetKeys, setKeyState } from './store'
 
@@ -186,7 +187,22 @@ export async function loadClub(me: Me): Promise<ClubCtx> {
     ;({ roster, todo, crkAt } = await loadRoster(me))
     floor = raiseFloor(me, roster, keys)
   }
-  return { roster, keys, todo, crkAt, readOnly: below(keys) }
+  const ctx = { roster, keys, todo, crkAt, readOnly: below(keys) }
+  setKeyState({ fields: fieldKeysOf(me, ctx) })
+  return ctx
+}
+
+/** What the data layer seals and opens with: every held key, the current ones opened under the first rule (spec §6.2), `bk_js`, the floor and the keyed admins. */
+function fieldKeysOf(me: Me, c: ClubCtx): FieldKeys {
+  const held = heldKeys(me, c)
+  return {
+    clubId: me.club!.id,
+    current: new Map([...currentKeys(c, held)].filter(([s]) => s <= 3).map(([s, h]) => [s, { epoch: h.epoch, ck: h.ck }])),
+    held: new Map(held.map((h) => [`${h.scope}.${h.epoch}`, h.ck])),
+    bk: held.find((h) => h.scope === 131)?.ck,
+    readOnly: c.readOnly,
+    keyedAdmins: c.keys.keyedAdmins,
+  }
 }
 export const ownKeyWarning = (c: ClubCtx) => ownKeyProblem(c.roster, need())
 

@@ -1,7 +1,7 @@
 import type { Element, ElementListInput } from './api'
 
 export const MAX_ITEMS = 60
-export type Item = { element: Element; note: string }
+export type Item = { id?: string; element: Element; note: string }
 
 /** Moves item `i` by `d` (-1 up, +1 down). A move out of range returns the same array. */
 export function move<T>(a: T[], i: number, d: -1 | 1): T[] {
