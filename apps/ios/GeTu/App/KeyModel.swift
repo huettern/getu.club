@@ -251,4 +251,4 @@ let ROSTER_FORK = "Die Mitgliederliste deines Vereins passt nicht zu der, die du
 let OWN_KEY = "In der Mitgliederliste steht ein Schlüssel für dich, der nicht von diesem Gerät stammt. Melde das bitte deinem Admin."
 let WRAP_BAD = "Ein Vereinsschlüssel stammt nicht von einem Admin und wird nicht verwendet."
 let READ_ONLY = "Der Server bietet für deinen Verein einen älteren Schlüssel an, als dieses Gerät schon kannte. Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das in der Web-App mit «Schlüssel erneuern» beheben."
-let UNREADABLE = "Nicht lesbar"
+let UNREADABLE = "(nicht lesbar)"

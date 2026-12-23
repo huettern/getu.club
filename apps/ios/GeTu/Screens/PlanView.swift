@@ -27,7 +27,8 @@ final class PlanModel {
         do {
             let all = try await Api.call { try await Api.client.getPlan(query: .init(from: from, to: addDays(from, 13))).ok.body.json }
             guard from == self.from else { return } // the navigator moved on while this was loading
-            self.all = all; error = false
+            let n = await peopleNames()
+            self.all = all.map { named($0, n) }; error = false
         } catch {
             self.error = true
         }
@@ -39,7 +40,7 @@ final class PlanModel {
     }
 
     func loadPeople() async {
-        if people == nil { people = try? await Api.call { try await Api.client.listPeople().ok.body.json } }
+        if people == nil { people = (try? await Api.call { try await Api.client.listPeople().ok.body.json }).map { openPeople($0) } }
     }
 
     func pick(_ date: String, _ gs: String) { selDate = date; selGs = gs }

@@ -127,8 +127,10 @@ struct GroupCard: View {
                     Button(all ? "Keine" : "Alle") { m.setAll(g, !all) }.buttonStyle(GButtonStyle()).frame(width: dts.isAccessibilitySize ? nil : 88)
                         .accessibilityLabel("\(all ? "Keine" : "Alle"), \(g.group.name)")
                 }
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: column), spacing: Tok.space2)], spacing: Tok.space2) {
-                    ForEach(g.members, id: \.id) { mem in NameToggle(name: mem.name, on: m.present.contains(presentKey(g, mem.id)), moved: mem.moved == true) { m.toggle(g, mem.id) } }
+                if presentUnreadable(g) { Muted(UNREADABLE) } else {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: column), spacing: Tok.space2)], spacing: Tok.space2) {
+                        ForEach(g.members, id: \.id) { mem in NameToggle(name: mem.name, on: m.present.contains(presentKey(g, mem.id)), moved: mem.moved == true) { m.toggle(g, mem.id) } }
+                    }
                 }
                 if gs.action {
                     FlowLayout(hSpacing: Tok.space4, vSpacing: 0) {

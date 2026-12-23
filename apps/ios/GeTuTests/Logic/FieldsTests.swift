@@ -93,7 +93,7 @@ final class FieldsTests: XCTestCase {
         let day = openedDay(AttendanceDay(date: "2026-01-05", kind: "Training", recorded: true, drivers: [], groups: [g], log: []))
         XCTAssertEqual(day.groups[0].readOnly, true)
         XCTAssertEqual(attendanceDiff(day.groups, presentIds(day.groups) .union(["g1:s1|b"])), [])
-        XCTAssertEqual(UNREADABLE, "Nicht lesbar")
+        XCTAssertEqual(UNREADABLE, "(nicht lesbar)")
         let r = await ElementModel().saveHint(1, nil, UNREADABLE)
         XCTAssertEqual(r, errText(ApiError(status: 0, code: "unreadable")))
     }

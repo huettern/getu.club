@@ -31,7 +31,8 @@ final class MeineModel {
             if let last = trainingDates(days, count).last {
                 absences = try await Api.call { try await Api.client.listMyAbsences(query: .init(from: from, to: last, includePresent: true)).ok.body.json }
             }
-            self.days = days; self.heads = heads; self.absences = absences; error = false
+            let n = await peopleNames()
+            self.days = days.map { named($0, n) }; self.heads = heads; self.absences = absences; error = false
         } catch {
             self.error = true
         }

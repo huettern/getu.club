@@ -18,6 +18,9 @@ final class AnwesendModel {
     var leaders: [String: [String]] = [:]
     var drivers: Set<String> = []
     var coaches: [Components.Schemas.Person] = []
+    /// From the opened people list: display names of everybody, and the opened function of each person.
+    var peopleNames: [String: String] = [:]
+    var functions: [String: String] = [:]
     var empties: Set<String> = []
     var skips: Set<String> = []
     var loading = false
@@ -76,7 +79,7 @@ final class AnwesendModel {
     func leadersOf(_ g: AttGroup) -> [String] { leaders[entryKey(g)] ?? g.leaders.map(\.id) }
 
     private func fresh(_ raw: AttendanceDay) {
-        let a = openedDay(raw)
+        let a = openedDay(raw, names: peopleNames)
         loaded = a; present = presentIds(a.groups); kind = a.kind; duration = a.durationMin; leaders = [:]; drivers = Set(a.drivers.map(\.id))
         empties = []; skips = []; loading = false; loadError = false; busy = false; error = ""; version += 1
     }
@@ -111,7 +114,13 @@ final class AnwesendModel {
             // The leaders list only decorates; a failure must not hide the day.
             let people = try? await Api.call { try await Api.client.listPeople().ok.body.json }
             guard d == date else { return } // another day was picked meanwhile
-            if let people { coaches = people.filter { $0.roles.contains(where: COACH_ROLES.contains) } }
+            if let people {
+                let all = openPeople(people)
+                coaches = all.filter { $0.roles.contains(where: COACH_ROLES.contains) }
+                peopleNames = Dictionary(all.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+                let k = KeyModel.current
+                functions = Dictionary(all.map { ($0.id, k?.text($0.coachFunctionCt, plain: $0.coachFunction, .personFunction, row: $0.id) ?? $0.coachFunction) }, uniquingKeysWith: { a, _ in a })
+            }
             notice = ""; fresh(a)
         } catch {
             guard d == date else { return }
@@ -161,7 +170,7 @@ final class AnwesendModel {
     func setKind(_ k: AttendanceKind) { edit { kind = k; duration = durationFor(k, duration); if k != V.Wettkampf { drivers = [] } } }
 
     func body(_ l: AttendanceDay, _ diff: [GroupDiff], _ sent: [String]) throws -> Operations.saveAttendance.Input.Body.jsonPayload {
-        .init(kind: kind, durationMin: duration, drivers: sent, groups: try sealedGroups(l, diff, KeyModel.current))
+        .init(kind: kind, durationMin: duration, drivers: sent, groups: try sealedGroups(l, diff, KeyModel.current, functions: functions))
     }
 
     /// Saves everything in one request: the toast text, or nil when the save failed (the reason is in `error`, the edits stay).

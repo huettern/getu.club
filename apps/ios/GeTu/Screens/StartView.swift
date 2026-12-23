@@ -27,7 +27,8 @@ final class StartModel {
             // The board only decorates; its failure must not hide the plan. Neither do the tasks.
             let o = try? await Api.call { try await Api.client.listBoard(query: .init(state: "open", from: now, to: addDays(now, 60))).ok.body.json }
             let g = withTasks ? ((try? await Api.call { try await Api.client.getMyTasks(query: .init(perSession: true)).ok.body.json })?.attendance ?? []) : []
-            days = d; open = o; gaps = g; error = false
+            let n = await peopleNames()
+            days = d.map { named($0, n) }; open = o?.map { named($0, n) }; gaps = g; error = false
         } catch {
             self.error = true
         }

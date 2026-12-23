@@ -12,6 +12,8 @@ struct Draft: Equatable {
     var items: [ListItem]
     var people: [PersonRef]
     var groups: [PersonRef]
+    /// The assignees envelope did not open: nothing is shown or saved of it.
+    var assigneesUnreadable = false
     /// Row keys are not content.
     func plain() -> Draft { var d = self; d.items = items.map { var i = $0; i.key = 0; return i }; return d }
 }
@@ -19,8 +21,15 @@ struct Draft: Equatable {
 @MainActor private func toDraft(_ l: ElementListDoc) -> Draft {
     let k = KeyModel.current
     func shown(_ ct: String?, _ plain: String, _ f: Field, _ row: String) -> String { k?.text(ct, plain: plain, f, row: row) ?? plain }
+    // The opened envelope narrows the assignees; one that does not open leaves none and marks the draft, which a save refuses.
+    var people = l.people, groups = l.groups, unreadable = false
+    if let ct = l.assigneesCt, let k {
+        if let a = k.open(ct, .listAssignees, row: l.id).flatMap(Fields.parseAssignees) {
+            people = people.filter { a.people.contains($0.id) }; groups = groups.filter { a.groups.contains($0.id) }
+        } else { people = []; groups = []; unreadable = true }
+    }
     return Draft(routine: l.kind == V.routine, name: shown(l.nameCt, l.name, .listName, l.id), apparatus: l.apparatus, category: l.category,
-          items: l.items.enumerated().map { ListItem(element: $0.element.element, note: shown($0.element.noteCt, $0.element.note ?? "", .itemNote, $0.element.id ?? ""), key: $0.offset, id: $0.element.id ?? "") }, people: l.people, groups: l.groups)
+          items: l.items.enumerated().map { ListItem(element: $0.element.element, note: shown($0.element.noteCt, $0.element.note ?? "", .itemNote, $0.element.id ?? ""), key: $0.offset, id: $0.element.id ?? "") }, people: people, groups: groups, assigneesUnreadable: unreadable)
 }
 
 typealias ListInput = Components.Schemas.ElementListInput
@@ -63,7 +72,8 @@ final class UebungModel {
     func loadPeople() async {
         if !people.isEmpty { return }
         do {
-            people = try await Api.call { try await Api.client.listParticipants().ok.body.json }.filter { !$0.archived }
+            let all = try? await Api.call { try await Api.client.listPeople().ok.body.json }
+            people = openPeople(try await Api.call { try await Api.client.listParticipants().ok.body.json }, club: all ?? []).filter { !$0.archived }
             let k = KeyModel.current
             groups = try await Api.call { try await Api.client.listGroups().ok.body.json }.filter { !$0.archived }.map { g in
                 guard let k else { return g }
@@ -71,6 +81,9 @@ final class UebungModel {
             }
         } catch { err = errText(error) }
     }
+
+    /// The name of an assignee from the opened people and groups; the draft's own until they are loaded.
+    func name(_ r: PersonRef, group: Bool) -> String { (group ? groups.first { $0.id == r.id }?.name : people.first { $0.id == r.id }?.name) ?? r.name }
 
     func edit(_ f: (inout Draft) -> Void) { guard var d = draft else { return }; f(&d); draft = d; saved = false }
 
@@ -87,6 +100,7 @@ final class UebungModel {
 
     func save() async {
         guard let d = draft, let base else { return }
+        if d.assigneesUnreadable { err = errText(ApiError(status: 0, code: "unreadable")); return }
         if let m = validate(d.routine ? "routine" : "list", d.name, d.apparatus, d.items.count) { err = m; return }
         busy = true; err = ""
         do {
@@ -237,13 +251,14 @@ private struct UebungEditor: View {
             VStack(alignment: .leading, spacing: Tok.space2) {
                 Muted("Zugewiesen an")
                 FlowLayout(hSpacing: Tok.space2, vSpacing: Tok.space2) {
+                    if d.assigneesUnreadable { Text(UNREADABLE).tok("label").foregroundStyle(Tok.ink).padding(12).background(Tok.petrolSoft, in: RoundedRectangle(cornerRadius: Tok.radiusMd)) }
                     ForEach(d.people.map { ($0, false) } + d.groups.map { ($0, true) }, id: \.0.id) { p, g in
                         HStack(spacing: 0) {
-                            Text(p.name + (g ? " (Gruppe)" : "")).tok("label").foregroundStyle(Tok.ink).padding(.leading, 12)
+                            Text(m.name(p, group: g) + (g ? " (Gruppe)" : "")).tok("label").foregroundStyle(Tok.ink).padding(.leading, 12)
                             Button { m.edit { x in if g { x.groups.removeAll { $0.id == p.id } } else { x.people.removeAll { $0.id == p.id } } } } label: {
                                 Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Tok.ink).frame(width: 44, height: 44)
                             }
-                            .buttonStyle(.plain).accessibilityLabel("\(p.name) entfernen")
+                            .buttonStyle(.plain).accessibilityLabel("\(m.name(p, group: g)) entfernen")
                         }
                         .background(Tok.petrolSoft, in: RoundedRectangle(cornerRadius: Tok.radiusMd))
                     }

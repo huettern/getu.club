@@ -17,7 +17,7 @@ final class LeitungModel {
 
     func reload() async {
         let now = today()
-        do { all = try await Api.call { try await Api.client.listBoard(query: .init(state: "open", from: now, to: addDays(now, 60))).ok.body.json }; error = false }
+        do { let l = try await Api.call { try await Api.client.listBoard(query: .init(state: "open", from: now, to: addDays(now, 60))).ok.body.json }; let n = await peopleNames(); all = l.map { named($0, n) }; error = false }
         catch { self.error = true }
     }
 }

@@ -237,11 +237,19 @@ func presentBefore(_ g: AttGroup, _ k: KeyModel?) -> Set<String>? {
     return g.rowId.flatMap { k?.open(ct, .present, row: $0) }.flatMap(Fields.parseList).map(Set.init)
 }
 
-/// Readers show the opened `Ct`, else the plaintext: the present flags of a card with a sealed list come from the list (a card whose list does not open is read-only, nobody marked), a Leitung's function from its envelope.
+/// A sealed present list that does not open: the card shows «(nicht lesbar)» in place of the members, never nobody present.
 @MainActor
-func openedDay(_ a: AttendanceDay) -> AttendanceDay {
-    guard let k = KeyModel.current else { return a }
+func presentUnreadable(_ g: AttGroup) -> Bool { KeyModel.current != nil && g.presentCt != nil && presentBefore(g, KeyModel.current) == nil }
+
+/// Readers show the opened `Ct`, else the plaintext: the present flags of a card with a sealed list come from the list (a card whose list does not open is read-only), a Leitung's function from its envelope; `names` (id to display name, from the opened people list) replace the names of members and leaders.
+@MainActor
+func openedDay(_ a: AttendanceDay, names: [String: String] = [:]) -> AttendanceDay {
     var a = a
+    for i in a.groups.indices {
+        for j in a.groups[i].members.indices { if let n = names[a.groups[i].members[j].id] { a.groups[i].members[j].name = n } }
+        for j in a.groups[i].leaders.indices { if let n = names[a.groups[i].leaders[j].id] { a.groups[i].leaders[j].name = n } }
+    }
+    guard let k = KeyModel.current else { return a }
     for i in a.groups.indices {
         if a.groups[i].presentCt != nil {
             let ids = presentBefore(a.groups[i], k)
@@ -258,9 +266,9 @@ func openedDay(_ a: AttendanceDay) -> AttendanceDay {
 
 typealias GroupItem = Operations.saveAttendance.Input.Body.jsonPayload.groupsPayloadPayload
 
-/// The `groups` of a save: the entries of `diff` and every other entry the move rule changes, each with its sealed list where the scope has a key; the Leitung with the sealed function of each leader the card shows (a leader added here has no known function and goes without).
+/// The `groups` of a save: the entries of `diff` and every other entry the move rule changes, each with its sealed list where the scope has a key; the Leitung with the sealed function of each leader the card shows, a leader added here with the function (`functions`, person id to function) of the opened people list. Where it is not known (or does not open) no `functionCt` is sent for that leader, and the server stores the plaintext function it copies from the person.
 @MainActor
-func sealedGroups(_ l: AttendanceDay, _ diff: [GroupDiff], _ k: KeyModel?) throws -> [GroupItem] {
+func sealedGroups(_ l: AttendanceDay, _ diff: [GroupDiff], _ k: KeyModel?, functions: [String: String] = [:]) throws -> [GroupItem] {
     try k?.checkWritable(2)
     let lists = k == nil ? [:] : listsAfter(l.groups, diff, before: { presentBefore($0, k) ?? [] })
     func item(_ g: AttGroup, _ d: GroupDiff?) -> GroupItem {
@@ -274,9 +282,10 @@ func sealedGroups(_ l: AttendanceDay, _ diff: [GroupDiff], _ k: KeyModel?) throw
             it.leaders = ids
             if let k {
                 it.leaderFunctions = ids.compactMap { id in
-                    guard let x = g.leaders.first(where: { $0.id == id }), x.function != UNREADABLE else { return nil }
-                    let row = x.rowId ?? newId()
-                    return k.seal(x.function, .leaderFunction, row: row).map { .init(personId: id, rowId: row, functionCt: $0) }
+                    let x = g.leaders.first { $0.id == id }
+                    guard let fn = x?.function ?? functions[id], fn != UNREADABLE else { return nil }
+                    let row = x?.rowId ?? newId()
+                    return k.seal(fn, .leaderFunction, row: row).map { .init(personId: id, rowId: row, functionCt: $0) }
                 }
             }
         }
