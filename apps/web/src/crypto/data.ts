@@ -112,6 +112,8 @@ export const openPayRates = <T extends O>(k: FieldKeys, r: T): T => {
     return { ...r, fahrt: NaN, hilfsleiter: NaN, leiter: NaN, unreadable: true } // never the plaintext beside it; saving is refused
   }
 }
+/** Prefers the sealed function over the plaintext copy of a leader row, as openAttendance does. */
+export const openPayLeaders = <T extends O>(k: FieldKeys, r: T): T => ({ ...r, leaders: r.leaders.map((l: O) => (l.functionCt != null && l.rowId ? { ...l, function: text(k, 'attendance_leader', 'function', l.rowId, l.functionCt) } : l)) })
 export function openAttendance<T extends AttendanceDay>(k: FieldKeys, d: T): T {
   const groups = d.groups.map((g: AttendanceGroup & O) => {
     const r: O = { ...g, leaders: g.leaders.map((l: O) => (l.functionCt != null && l.rowId ? { ...l, function: text(k, 'attendance_leader', 'function', l.rowId, l.functionCt) } : l)) }

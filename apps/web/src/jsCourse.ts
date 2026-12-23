@@ -112,8 +112,6 @@ export const exportRangeError = (c: Pick<JsCourse, 'from' | 'to'>, from: string,
   : to > today ? 'Das Enddatum liegt in der Zukunft.'
   : addDays(from, 365) < to ? 'Der Zeitraum ist länger als ein Jahr.' : ''
 
-export const exportUrl = (id: string, format: 'nds' | 'sheet', from: string, to: string) => `/api/v2/js/courses/${id}/export.csv?format=${format}&from=${from}&to=${to}`
-
 /** The course's people, optionally only those without a number. A row that was just filled stays while `keep` holds its id. */
 export const shownPeople = (people: CoursePerson[], onlyGaps: boolean, keep: ReadonlySet<string>) => (onlyGaps ? people.filter((p) => !p.jsNumber || keep.has(p.personId)) : people)
 

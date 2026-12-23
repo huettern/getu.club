@@ -1,3 +1,4 @@
+import { buildAwk, buildSheet, formatAwk, formatSheet, type AttendancePeriod } from './ndsExport'
 import { type CoursePerson, type ExportPreview, type JsCourse, type JsCourseTime } from './jsCourse'
 import type { Kdf, Verifier } from './password'
 import { keyState } from './crypto/store'
@@ -177,10 +178,8 @@ export type AttendanceSave = { kind: AttendanceKind; durationMin: number | null;
 export type Season = { startMonth: number; startDay: number }
 export type PayRates = { leiter: number; hilfsleiter: number; fahrt: number }
 export type PayCounts = { leiter: number; hilfsleiter: number; fahrten: number }
-export type PayRow = PayCounts & { person: PersonRef; total: number }
-export type PayOverview = { from: string; to: string; rates: PayRates; rows: PayRow[]; sum: PayCounts & { total: number } }
 export type Einsatz = { date: string; kind: AttendanceKind; time: string | null; durationMin: number | null; groups: PersonRef[]; function: CoachFunction; drove: boolean }
-export type PayPerson = { person: PersonRef; from: string; to: string; rates: PayRates; rows: Einsatz[]; counts: PayCounts; total: number }
+export type PayLeaders = { from: string; to: string; leaders: { date: string; personId: string; groupId: string; rowId: string; function: CoachFunction; functionCt?: string | null; time: string | null; kind: AttendanceKind; durationMin: number | null }[]; drivers: { date: string; personId: string }[] }
 export type MyEinsaetze = { from: string; to: string; rows: Einsatz[]; counts: PayCounts }
 export type JsCourseInput = { name: string; ndsNumber: string | null; place: string | null; from: string; to: string; times: JsCourseTime[] }
 export type Tasks = { count: number; attendance: { date: string; group: PersonRef; training: PersonRef; sessionId: string; startTime: string; mine?: boolean }[] }
@@ -257,6 +256,13 @@ const courses = (archived: boolean) => read(req<JsCourse[]>('GET', `/js/courses?
 const coursePeopleIds = (archived: boolean) => req<{ courseId: string; personIds: string[]; groupIds: string[]; missingPersonIds: string[] }[]>('GET', `/js/course-people?archived=${archived}`)
 const coursePeople = (id: string) => read(req<CoursePerson[]>('GET', `/js/courses/${id}/people`), (d, k, r) => d.openCoursePeople(k, r))
 const named = () => Promise.all([api.people(), api.groups()])
+
+const exportFiles = async (c: JsCourse, from: string, to: string, audited = false) => {
+  const [period, people, groups, trainings, facilities] = await Promise.all([req<AttendancePeriod>('GET', `/attendance/period?from=${from}&to=${to}${audited ? `&courseId=${c.id}` : ''}`), api.people(), api.groups(), api.trainings(), api.facilities()])
+  const names = { people, groups: new Map(groups.map((g) => [g.id, g.name])), trainings: new Map(trainings.map((t) => [t.id, t.name])), facilities: new Map(facilities.map((f) => [f.id, f.name])) }
+  const o = { course: { id: c.id, place: c.place } }
+  return { awk: buildAwk(period, names, o), sheet: buildSheet(period, names, o) }
+}
 
 export const api = {
   health: () => req<{ status: 'ok'; env: 'dev' | 'test' | 'prod'; version: string }>('GET', '/healthz'),
@@ -372,8 +378,7 @@ export const api = {
   setSeason: (body: Season) => req<Season>('PUT', '/settings/season', body),
   payRates: () => read(req<PayRates>('GET', '/pay/rates'), (d, k, r) => d.openPayRates(k, r)),
   setPayRates: async (body: PayRates) => read(req<PayRates>('PUT', '/pay/rates', await seal(body, (d, k, b) => d.sealPayRates(k, b))), (d, k, r) => d.openPayRates(k, r)),
-  pay: (from: string, to: string) => req<PayOverview>('GET', `/pay?from=${from}&to=${to}`),
-  payPerson: (id: string, from: string, to: string) => req<PayPerson>('GET', `/pay/${id}?from=${from}&to=${to}`),
+  payLeaders: (from: string, to: string) => read(req<PayLeaders>('GET', `/pay/leaders?from=${from}&to=${to}`), (d, k, r) => d.openPayLeaders(k, r)),
   myEinsaetze: (from: string, to: string) => req<MyEinsaetze>('GET', `/me/einsaetze?from=${from}&to=${to}`),
   jsCourses: async (archived: boolean) => {
     const [l, ids] = await Promise.all([courses(archived), coursePeopleIds(archived)])
@@ -385,7 +390,14 @@ export const api = {
   /** Sets the sealed numbers of people who have none, in one transaction; 409 `js_number_taken` when a number clashes. */
   setJsNumbers: async (rows: { personId: string; jsNumber: string }[]) =>
     req<{ set: number; skipped: number }>('POST', '/js/people/numbers', { rows: await seal<any>(rows, (d, k, r) => r.map((x: { personId: string; jsNumber: string }) => { const b: any = d.sealJsNumber(k, x.personId, { jsNumber: x.jsNumber }); if (!b.jsNumberCt) throw new Error('read_only'); return { personId: x.personId, jsNumber: x.jsNumber.normalize('NFKC').replace(/\D/g, ''), jsNumberCt: b.jsNumberCt, jsNumberBidx: b.jsNumberBidx } })) }),
-  jsExportPreview: (id: string, from: string, to: string) => req<ExportPreview>('GET', `/js/courses/${id}/export?from=${from}&to=${to}`),
+  /** The preview of the server for the counts and the other warnings; the rows and the people without a number come from the file built here, so they match it. */
+  jsExportPreview: async (c: JsCourse, from: string, to: string) => {
+    const [pv, { lines, warnings }] = await Promise.all([req<ExportPreview>('GET', `/js/courses/${c.id}/export?from=${from}&to=${to}`), exportFiles(c, from, to).then((f) => f.awk)])
+    const noNumber = warnings.length ? [{ kind: 'no_number' as const, dates: [], groupId: null, groupName: null, people: warnings.map((w) => ({ id: w.personId, name: w.name })) }] : []
+    return { ...pv, rows: lines.length, warnings: [...noNumber, ...pv.warnings.filter((w) => w.kind !== 'no_number')] }
+  },
+  /** The NDS file (AWK) and the sheet of a course, built from the period feed and the opened names. */
+  jsExportFile: async (c: JsCourse, format: 'nds' | 'sheet', from: string, to: string) => { if (format === 'nds' && !c.place) throw new ApiError(409, 'js_place_missing'); const f = await exportFiles(c, from, to, true); return format === 'nds' ? formatAwk(f.awk.lines) : formatSheet(f.sheet) },
   /** `rowId`: the course entry of the person as read (`CoursePerson.courseFunctionId`), absent when it has none. */
   setJsCourseFunction: async (id: string, personId: string, fn: CoachFunction | null, rowId?: string | null) => (fn ? req<void>('PUT', `/js/courses/${id}/functions/${personId}`, await seal<{ function: string }>({ function: fn }, (d, k, b) => d.sealCourseFunction(k, rowId ?? undefined, b.function))) : req<void>('DELETE', `/js/courses/${id}/functions/${personId}`)),
   setJsNumber: async (personId: string, jsNumber: string | null) => req<{ personId: string; jsNumber: string | null }>('PUT', `/js/people/${personId}/number`, await seal({ jsNumber }, (d, k, b) => d.sealJsNumber(k, personId, b))),

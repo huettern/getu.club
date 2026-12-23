@@ -7,7 +7,7 @@ import { EinsatzTable } from './Einsaetze'
 import { PeriodControl, usePeriod } from './PeriodControl'
 import { SeasonCard } from './SeasonCard'
 import { today } from './dates'
-import { buildPayCsv, chf, computePay, count, einsatzDay, formula, parseRate, total, type PersonEinsatz } from './pay'
+import { buildPayCsv, chf, computePay, count, einsatzDay, einsaetze, formula, parseRate, total, type PersonEinsatz } from './pay'
 
 const SHOWN = 6
 const rateField = (name: keyof PayRates, label: string, value: number) => (
@@ -30,30 +30,21 @@ function Rates() {
   )
 }
 
-function Person({ id, name, from, to, label, rates, onClose }: { id: string; name: string; from: string; to: string; label: string; rates: PayRates; onClose: () => void }) {
-  const q = useQuery({ queryKey: ['payPerson', id, from, to], queryFn: () => api.payPerson(id, from, to) })
-  const groups = useQuery({ queryKey: ['groups'], queryFn: api.groups }).data
+function Person({ name, rows: mine, label, rates, onClose }: { name: string; rows: PersonEinsatz[]; label: string; rates: PayRates; onClose: () => void }) {
   const [all, setAll] = useState(false)
-  const p = groups && q.data
-  const gname = new Map((groups ?? []).map((g) => [g.id, g.name]))
-  const rows = p ? [...q.data!.rows].reverse().map((e) => ({ ...e, groups: e.groups.map((g) => ({ id: g.id, name: gname.get(g.id) ?? UNREADABLE })) })) : []
+  const rows = [...mine].reverse()
   return (
     <div className="stack pad">
       <div className="row"><h3>Einsätze von {name} · {label}</h3><button type="button" className="btn" onClick={onClose}>Schliessen</button></div>
-      {p && (
-        <>
-          <p><strong>{formula(count(rows), rates, total(count(rows), rates))}</strong></p>
-          <EinsatzTable rows={all ? rows : rows.slice(0, SHOWN)} year />
-          {rows.length > SHOWN && !all && <div><button type="button" className="btn" onClick={() => setAll(true)}>Alle {rows.length} Einsätze zeigen</button></div>}
-          <p className="muted">Stimmt etwas nicht, in der Anwesenheit beim Tag korrigieren; die Abrechnung rechnet dann neu.</p>
-        </>
-      )}
-      {q.isError && <p role="alert" className="error">Die Einsätze konnten nicht geladen werden.</p>}
+      <p><strong>{formula(count(rows), rates, total(count(rows), rates))}</strong></p>
+      <EinsatzTable rows={all ? rows : rows.slice(0, SHOWN)} year />
+      {rows.length > SHOWN && !all && <div><button type="button" className="btn" onClick={() => setAll(true)}>Alle {rows.length} Einsätze zeigen</button></div>}
+      <p className="muted">Stimmt etwas nicht, in der Anwesenheit beim Tag korrigieren; die Abrechnung rechnet dann neu.</p>
     </div>
   )
 }
 
-/** The overview and the CSV are computed here from each person's Einsätze, the opened rates and the names of the people list (ADR 0020 decision 6). */
+/** The overview and the CSV are computed here from the leader rows of the period, the opened rates and the names of the people list (ADR 0020 decision 6). */
 function Abrechnung({ season }: { season: Season }) {
   const state = usePeriod(season)
   const [open, setOpen] = useState<string | null>(null)
@@ -61,12 +52,12 @@ function Abrechnung({ season }: { season: Season }) {
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
   const rates = useQuery({ queryKey: ['payRates'], queryFn: api.payRates })
   const groups = useQuery({ queryKey: ['groups'], queryFn: api.groups })
-  const q = useQuery({ queryKey: ['pay', r?.from, r?.to], queryFn: async () => (await Promise.all((await api.pay(r!.from, r!.to)).rows.map((x) => api.payPerson(x.person.id, r!.from, r!.to)))).map((p) => ({ id: p.person.id, rows: p.rows })), enabled: !!r })
+  const q = useQuery({ queryKey: ['pay', r?.from, r?.to], queryFn: () => api.payLeaders(r!.from, r!.to), enabled: !!r })
   const rt = rates.data && !(rates.data as { unreadable?: boolean }).unreadable ? rates.data : undefined
   const byId = new Map((people.data ?? []).map((p) => [p.id, p]))
   const gname = new Map((groups.data ?? []).map((g) => [g.id, g.name]))
   const shown = (id: string) => byId.get(id)?.name ?? UNREADABLE // never the name the server sent along
-  const es: PersonEinsatz[] = (q.data ?? []).flatMap((p) => p.rows.map((e) => ({ ...e, personId: p.id, name: shown(p.id), groups: e.groups.map((g) => ({ id: g.id, name: gname.get(g.id) ?? UNREADABLE })) })))
+  const es = q.data ? einsaetze(q.data, shown, (id) => gname.get(id) ?? UNREADABLE) : []
   const d = rt && q.data && people.data && groups.data ? { ...computePay(es, rt), from: r!.from, to: r!.to } : undefined
   const csv = () => {
     const full = new Map((people.data ?? []).map((p) => [p.id, p.firstName === undefined || p.lastName === undefined || p.name === UNREADABLE ? UNREADABLE : `${p.firstName} ${p.lastName}`.trim()]))
@@ -91,7 +82,7 @@ function Abrechnung({ season }: { season: Season }) {
                     <th scope="row">{x.person.name}</th><td className="num">{x.leiter}</td><td className="num">{x.hilfsleiter}</td><td className="num">{x.fahrten}</td><td className="num">{chf(x.total)}</td>
                     <td><button type="button" className="link" aria-expanded={open === x.person.id} onClick={() => setOpen(open === x.person.id ? null : x.person.id)}>{open === x.person.id ? 'Schliessen' : 'Einsätze'}</button></td>
                   </tr>
-                  {open === x.person.id && <tr><td colSpan={6}><Person id={x.person.id} name={x.person.name} from={d.from} to={d.to} label={state.label} rates={rt!} onClose={() => setOpen(null)} /></td></tr>}
+                  {open === x.person.id && <tr><td colSpan={6}><Person name={x.person.name} rows={es.filter((e) => e.personId === x.person.id)} label={state.label} rates={rt!} onClose={() => setOpen(null)} /></td></tr>}
                 </Fragment>
               ))}
               {d.rows.length > 0 && (

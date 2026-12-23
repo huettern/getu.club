@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError, Me, Training } from './api'
+import { api, Me, Training } from './api'
 import { errText } from './act'
 import { today } from './dates'
-import { courseStatus, CoursePerson, countsLine, ExportPreview, exportBounds, exportRangeError, exportUrl, JsCourse, PLACE_HINT, timeLabel, toggleTimes, trainingNames, trainingTimeOptions, uncoveredText, JsCourseTime, timeKey, kindTiles, newCourseDefaults, numberError, peopleHead, ROLE_IN_COURSE, Season, shownPeople, warningLink, warningText, formatLong } from './jsCourse'
+import { courseStatus, CoursePerson, countsLine, ExportPreview, exportBounds, exportRangeError, JsCourse, PLACE_HINT, timeLabel, toggleTimes, trainingNames, trainingTimeOptions, uncoveredText, JsCourseTime, timeKey, kindTiles, newCourseDefaults, numberError, peopleHead, ROLE_IN_COURSE, Season, shownPeople, warningLink, warningText, formatLong } from './jsCourse'
 import { NdsImport } from './NdsImport'
 import { SeasonCard } from './SeasonCard'
 import { Segmented } from './Segmented'
@@ -237,7 +237,7 @@ function CourseExport({ course }: { course: JsCourse }) {
   const change = (set: (v: string) => void) => (e: React.ChangeEvent<HTMLInputElement>) => (set(e.target.value), setPv(null))
   const check = async () => {
     try {
-      setPv(await api.jsExportPreview(course.id, from, to))
+      setPv(await api.jsExportPreview(course, from, to))
       setErr('')
     } catch (e) {
       setPv(null)
@@ -247,15 +247,12 @@ function CourseExport({ course }: { course: JsCourse }) {
   const warn = pv?.warnings ?? []
   const download = async (format: 'nds' | 'sheet') => {
     try {
-      const res = await fetch(exportUrl(course.id, format, from, to), { credentials: 'same-origin' })
-      if (res.status === 409) throw new Error(`Für «${course.name}» fehlt der Ort. Trage ihn oben im Kurs ein.`)
-      if (!res.ok) throw new Error(errText(new ApiError(res.status, (await res.json().catch(() => null))?.code ?? 'unknown')))
-      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(await res.blob()), download: `${course.name}-${format}.csv` })
+      const a = Object.assign(document.createElement('a'), { href: URL.createObjectURL(new Blob([await api.jsExportFile(course, format, from, to)], { type: 'text/csv;charset=utf-8' })), download: `${course.name}-${format}.csv` })
       a.click()
       URL.revokeObjectURL(a.href)
       setErr('')
     } catch (e) {
-      setErr(e instanceof Error ? e.message : errText(e))
+      setErr(errText(e))
     }
   }
   const noPlace = !course.place

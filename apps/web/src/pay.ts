@@ -1,4 +1,4 @@
-import type { Einsatz, PayCounts, PayRates, Season } from './api'
+import type { Einsatz, PayCounts, PayLeaders, PayRates, Season } from './api'
 import { byName } from './names'
 import { addDays, formatDay, formatShort } from './dates'
 
@@ -124,4 +124,21 @@ export function buildPayCsv(es: PersonEinsatz[], r: PayRates, from: string, to: 
     ...ordered.map((e) => [full.get(e.personId) ?? e.name, e.date, e.kind, e.groups.map((g) => g.name).join(', '), e.time ?? '', e.durationMin?.toString() ?? '', e.function === 'leiter' ? 'Leiter/in' : 'Hilfsleiter/in', e.drove ? 'ja' : '']),
   ]
   return '\uFEFF' + lines.map((l) => l.map(field).join(';')).join('\r\n') + '\r\n'
+}
+
+/** Same rules as `einsaetze` in apps/api/src/pay.ts; names come from the opened lists. */
+export function einsaetze(f: Pick<PayLeaders, 'leaders' | 'drivers'>, name: (personId: string) => string, group: (groupId: string) => string): PersonEinsatz[] {
+  const m = new Map<string, PersonEinsatz>()
+  for (const r of f.leaders) {
+    const training = r.kind === 'Training'
+    const key = [r.personId, r.date, training ? r.time ?? '' : ''].join('|')
+    let e = m.get(key)
+    if (!e) m.set(key, (e = { personId: r.personId, name: name(r.personId), date: r.date, kind: r.kind, time: training ? r.time : null, durationMin: r.durationMin, groups: [], function: r.function, drove: false }))
+    if (!e.groups.some((g) => g.id === r.groupId)) e.groups.push({ id: r.groupId, name: group(r.groupId) })
+    if (r.function === 'leiter') e.function = 'leiter'
+  }
+  const drove = new Set(f.drivers.map((d) => `${d.personId}|${d.date}`))
+  return [...m.values()]
+    .map((e) => ({ ...e, groups: e.groups.sort((a, b) => byName(a.name, b.name)), drove: e.kind === 'Wettkampf' && drove.has(`${e.personId}|${e.date}`) }))
+    .sort((a, b) => byName(a.name, b.name) || a.personId.localeCompare(b.personId) || a.date.localeCompare(b.date) || (a.time ?? '').localeCompare(b.time ?? ''))
 }

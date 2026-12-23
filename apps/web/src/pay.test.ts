@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest'
 import type { Einsatz } from './api'
-import { buildPayCsv, byMonth, computePay, count, total, type PersonEinsatz, chf, DEFAULT_SEASON, einsatzDay, einsatzWhen, formula, initialPeriod, parseRate, resolve, seasonLine, seasonOf, seasonOptions, seasonStarting, validRange, withKind, yearOptions } from './pay'
+import { einsaetze, buildPayCsv, byMonth, computePay, count, total, type PersonEinsatz, chf, DEFAULT_SEASON, einsatzDay, einsatzWhen, formula, initialPeriod, parseRate, resolve, seasonLine, seasonOf, seasonOptions, seasonStarting, validRange, withKind, yearOptions } from './pay'
 
 const E = (date: string, o: Partial<Einsatz> = {}): Einsatz => ({ date, kind: 'Training', time: '18:00', durationMin: 120, groups: [{ id: 'g', name: 'Tu 1' }], function: 'leiter', drove: false, ...o })
 
@@ -90,5 +90,20 @@ describe('pay computed in the web', () => {
   it('shows full names in both tables when given', () => {
     const lines = buildPayCsv([e({ name: 'Anna M.' })], RATES, 'a', 'b', new Map([['p1', 'Anna Meier']])).split('\r\n')
     expect(lines.filter((l) => l.startsWith('Anna Meier;'))).toHaveLength(2)
+  })
+})
+
+describe('Einsätze from the leader rows', () => {
+  const row = (o: object = {}) => ({ date: '2026-11-02', personId: 'p1', groupId: 'g1', rowId: 'r', function: 'hilfsleiter' as const, time: '17:15', kind: 'Training' as const, durationMin: 90, ...o })
+  const run = (leaders: ReturnType<typeof row>[], drivers: { date: string; personId: string }[] = []) => einsaetze({ leaders, drivers }, () => 'Marco', (id) => `Tu ${id}`)
+  it('merges groups of one start time, splits another, and leiter wins', () => {
+    expect(run([row(), row({ groupId: 'g2', function: 'leiter' })])).toMatchObject([{ groups: [{ name: 'Tu g1' }, { name: 'Tu g2' }], function: 'leiter' }])
+    expect(run([row(), row({ groupId: 'g2', time: '18:00' })])).toHaveLength(2)
+  })
+  it('counts one Einsatz per day on another kind of day and a Fahrt only on a Wettkampf', () => {
+    expect(run([row({ kind: 'Lagertag', time: null }), row({ kind: 'Lagertag', time: '09:00', groupId: 'g2' })])).toHaveLength(1)
+    const d = [{ date: '2026-11-02', personId: 'p1' }]
+    expect(run([row({ kind: 'Wettkampf' })], d)[0].drove).toBe(true)
+    expect(run([row()], d)[0].drove).toBe(false)
   })
 })
