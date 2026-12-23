@@ -14,11 +14,11 @@ Status: accepted (2026-12-22) · Date: 2026-12-21 · Deciders: the maintainers (
 
 ### 1. Contract module `api/v2/crypto.yaml`
 
-Pull request 2a adds it to `pnpm api:bundle` with its routes. `/auth/prelogin` and the new `login` body `LoginInput` (2b) wait in `api/v2/crypto-later.yaml`, which is not joined, until its pull request moves it in; `/club/reseal` moved into `crypto.yaml` with the contract of pull request 7. All routes are `core`.
+Pull request 2a adds it to `pnpm api:bundle` with its routes. `/auth/prelogin` and the `login` body `LoginInput` (2b) moved in with pull request 2b; `/club/reseal` moved into `crypto.yaml` with the contract of pull request 7. All routes are `core`.
 
 | Route | Who | What |
 |---|---|---|
-| `POST /auth/prelogin` (2b, in `crypto-later.yaml`) | public | `pw_salt` and Argon2id parameters; for an unknown e-mail a keyed BLAKE2b-128 salt (§4.2) |
+| `POST /auth/prelogin` (2b) | public | `pw_salt` and Argon2id parameters; for an unknown e-mail a keyed BLAKE2b-128 salt (§4.2) |
 | `GET`, `PUT /account/key` | account | own key and unlock rows; first setup, or replacement after a reset; the write re-checks the password (`currentAuthKey`) |
 | `PUT /account/password` | account | password change: verifier and `password` unlock row in one transaction (§4.4) |
 | `PUT /account/unlocks`, `DELETE /account/unlocks/{id}` | account | passkey and recovery rows; the recovery row's `createdAt` is the recovery sheet state; the `password` row cannot be deleted here (only a reset by e-mail deletes it), nor the last `recovery` row |
