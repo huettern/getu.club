@@ -16,8 +16,10 @@ RUN pnpm install --frozen-lockfile --filter @getu/web...
 COPY apps/web/index.html apps/web/tsconfig.json apps/web/vite.config.ts apps/web/integrity.ts apps/web/
 COPY apps/web/public apps/web/public
 COPY apps/web/src apps/web/src
+# the password rule's common-password list is the API's file
+COPY apps/api/src/data/common-passwords.txt apps/api/src/data/
 # resource codes and names, and the rotation rule, shared with the API
-COPY packets/getu/manifest.json packets/getu/plan.ts packets/getu/
+COPY packets/getu/manifest.json packets/getu/plan.ts packets/getu/sealed.ts packets/getu/
 RUN pnpm --filter @getu/web build
 
 FROM caddy:2-alpine

@@ -1,5 +1,6 @@
 import type { CoursePerson, ExportPreview, JsCourse, JsCourseTime } from './jsCourse'
 import type { JsImport } from './ndsExport'
+import { deriveAuthKey, type Kdf, type Verifier } from './password'
 /** Resource code of an apparatus in the club's sport packet (`BA`, `RE`, …). The list is in `packets/getu/manifest.json`. */
 export type ResourceCode = string
 export type Role = 'coach' | 'head_coach' | 'club_admin' | 'js_coach' | 'participant'
@@ -226,11 +227,14 @@ async function req<T>(method: string, path: string, body?: unknown, raw?: boolea
 
 export const api = {
   health: () => req<{ status: 'ok'; env: 'dev' | 'test' | 'prod'; version: string }>('GET', '/healthz'),
-  login: (login: string, password: string) => req<Me>('POST', '/auth/session', { login, password }),
+  login: async (login: string, password: string) => {
+    const kdf = await req<Kdf>('POST', '/auth/prelogin', { email: login })
+    return req<Me>('POST', '/auth/session', { login, authKey: await deriveAuthKey(password, kdf) })
+  },
   logout: () => req<void>('DELETE', '/auth/session'),
   me: () => req<Me>('GET', '/me'),
   invite: (token: string) => req<{ name: string; email: string | null; purpose: 'invite' | 'reset' | 'verify_email'; expiresAt: string; passwordMinLength: number }>('GET', `/auth/invites/${token}`),
-  acceptInvite: (token: string, body: { password?: string }) =>
+  acceptInvite: (token: string, body: { password?: Verifier }) =>
     req<Me>('POST', `/auth/invites/${token}`, body),
   passwordReset: (email: string) => req<void>('POST', '/auth/password-reset', { email }),
   setEmail: (email: string) => req<void>('POST', '/me/email', { email }),

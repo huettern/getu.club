@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, LoginPage } from './api'
 import { lockMinutes } from './people'
-import { lengthProblem, PASSWORD_MAX, ruleText, weakText } from './password'
+import { lengthProblem, newVerifier, PASSWORD_MAX, passwordProblem, ruleText, weakText } from './password'
 import { Icon } from './icons'
 
 const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
@@ -184,12 +184,15 @@ export function Invite() {
     const short = lengthProblem(password, min)
     if (short) return setError(short)
     if (password !== f.get('again')) return setError('Die beiden Passwörter sind nicht gleich.')
+    // The server never sees the password, so the weak-password rule runs here (ADR 0016 decision 2).
+    const weak = await passwordProblem(password, { minLength: min, words: [invite.data?.email?.split('@')[0] ?? '', invite.data?.name ?? ''] })
+    if (weak) return setError(weakText(weak))
     try {
-      qc.setQueryData(['me'], await api.acceptInvite(token, { password }))
+      qc.setQueryData(['me'], await api.acceptInvite(token, { password: await newVerifier(password) }))
       nav('/')
     } catch (err) {
       const code = err instanceof ApiError ? err.code : ''
-      setError(tooMany(err) || (code === 'password_weak' ? weakText(err instanceof ApiError ? err.reason : undefined) : code === 'email_taken' ? 'Diese E-Mail-Adresse gehört schon jemand anderem.' : code === 'invite_invalid' ? 'Der Link ist ungültig oder abgelaufen.' : 'Das hat nicht geklappt. Versuche es nochmals.'))
+      setError(tooMany(err) || (code === 'email_taken' ? 'Diese E-Mail-Adresse gehört schon jemand anderem.' : code === 'invite_invalid' ? 'Der Link ist ungültig oder abgelaufen.' : 'Das hat nicht geklappt. Versuche es nochmals.'))
     }
   }
   if (invite.isLoading) return null
