@@ -645,7 +645,8 @@
         "sig": "1894bfb0f8b1974cbd433120c75569326343a5293617f20c128aa460e232ecce226058ba79c4cf2c050a6006cbfd7974fedfee5343139e29fbac9390376a4007",
         "signer_account_id": "78eef7f4-7de5-a534-6e82-59533741a0f0",
         "current_epoch": 2,
-        "opens": true
+        "opens": true,
+        "skip_warning": false
       },
       {
         "name": "signer_former_admin_older_epoch",
@@ -662,7 +663,8 @@
         "sig": "93ff23576c838ef05fe45fcfd999d7212018aa71ff848f912963f12664f907102e91dd1f2b2a050e2c4a808a9e2dddd596ee3ecb8c2b7820d95fac9a0a47000a",
         "signer_account_id": "bcec03b9-6068-19a1-c89a-90870044aab9",
         "current_epoch": 2,
-        "opens": true
+        "opens": true,
+        "skip_warning": false
       },
       {
         "name": "signer_former_admin_bk_js",
@@ -679,7 +681,8 @@
         "sig": "a563e15d8a47255dee53be64a7ef0372d976688fa3f5ceb8e73bf3de3bc1fe6bcbc1eb6249f596d36ecb69e4c30a895c6d130c237ba02b20d0d00cdd6886c20f",
         "signer_account_id": "bcec03b9-6068-19a1-c89a-90870044aab9",
         "current_epoch": 1,
-        "opens": true
+        "opens": true,
+        "skip_warning": false
       },
       {
         "name": "signer_former_admin_current_epoch",
@@ -697,6 +700,7 @@
         "signer_account_id": "bcec03b9-6068-19a1-c89a-90870044aab9",
         "current_epoch": 2,
         "opens": false,
+        "skip_warning": true,
         "fails": true
       },
       {
@@ -715,6 +719,7 @@
         "signer_account_id": "bcec03b9-6068-19a1-c89a-90870044aab9",
         "current_epoch": 2,
         "opens": false,
+        "skip_warning": false,
         "fails": true
       },
       {
@@ -733,6 +738,7 @@
         "signer_account_id": "bcec03b9-6068-19a1-c89a-90870044aab9",
         "current_epoch": 2,
         "opens": false,
+        "skip_warning": false,
         "fails": true
       },
       {
@@ -751,6 +757,62 @@
         "signer_account_id": "bcec03b9-6068-19a1-c89a-90870044aab9",
         "current_epoch": 1,
         "opens": false,
+        "skip_warning": false,
+        "fails": true
+      },
+      {
+        "name": "signer_founder_above_current",
+        "club_id": "6fe74b6e6873477224ca2b68eeaef17a",
+        "scope": 2,
+        "epoch": 3,
+        "account_id": "7a37734b2901f8626c183faacf13e6d2",
+        "recipient_x_seed": "9a7f5dcd2020d898b805185fe3dfd3454f7f01c0c6d4ed0e6b86760d420a8946",
+        "recipient_pk": "95ecc11c515c5dcfa97b2b312ec199df1be82bdc22bab78809b163e5f7f3ff4e",
+        "eph_seed": "5f8893ec4de251ed6f84fdbdcffbb48c5a0894a1b58e04894a7a1da5688bd02f",
+        "ck": "dd4e2a472c43370129d7ab3098ced109932db1109eb0cf19664309c5d2d91527",
+        "wrapped": "01560d386458da768191e708acc3112ca78df7dbcbec60f0f11ffd90553fb9f22a8612a75fcbe0ca4c24e77269ff870618b853a7a8a7356e27892b5dab1e9e9b4d5d129ad4a3682ca14f4c7dd6ef3fbdf9",
+        "signer_pk": "310a5e34da314e8ac1fc130d1009d4bce648cbf24a6869549ffe2b1d25206679",
+        "sig": "34ef1ef9fb681bb115eab30495fe04d522ed48dbe4e0014fea529903482f8dfdd6b5b5bccbe860535356577f0042e7f4c407235115b19bcb40ee61c10ee32102",
+        "signer_account_id": "78eef7f4-7de5-a534-6e82-59533741a0f0",
+        "current_epoch": 2,
+        "opens": true,
+        "skip_warning": false
+      },
+      {
+        "name": "signer_founder_scope_not_listed",
+        "club_id": "6fe74b6e6873477224ca2b68eeaef17a",
+        "scope": 3,
+        "epoch": 1,
+        "account_id": "7a37734b2901f8626c183faacf13e6d2",
+        "recipient_x_seed": "9a7f5dcd2020d898b805185fe3dfd3454f7f01c0c6d4ed0e6b86760d420a8946",
+        "recipient_pk": "95ecc11c515c5dcfa97b2b312ec199df1be82bdc22bab78809b163e5f7f3ff4e",
+        "eph_seed": "c2e8029d1d267e317ff7ccc303c85737e1a542bda52b8bb465fe18afff1eee68",
+        "ck": "a1f13606b630e8d568a5dd0de88974ede9b4d4bbc9d9116e1a1a213e51c2acc1",
+        "wrapped": "01ef9cd3f73572243a1c1305df2d77e55aa0873eecb40f1e22a1c67326ebfea87e405d97b5361441565f8535550934651ae2261b5f5f66f9a98d1b9256ff217a2730851d7521655ae5a6928d07c088a961",
+        "signer_pk": "310a5e34da314e8ac1fc130d1009d4bce648cbf24a6869549ffe2b1d25206679",
+        "sig": "528e965994b87f949471807340cb6771d37e418aefa2215a52512354a49a7de7f7bd33c13a028b179b3a4d26e701fd1e8fb0ec3152cb15aae6fbae7ae65e420a",
+        "signer_account_id": "78eef7f4-7de5-a534-6e82-59533741a0f0",
+        "current_epoch": 0,
+        "opens": true,
+        "skip_warning": false
+      },
+      {
+        "name": "signer_founder_scope_4",
+        "club_id": "6fe74b6e6873477224ca2b68eeaef17a",
+        "scope": 4,
+        "epoch": 1,
+        "account_id": "7a37734b2901f8626c183faacf13e6d2",
+        "recipient_x_seed": "9a7f5dcd2020d898b805185fe3dfd3454f7f01c0c6d4ed0e6b86760d420a8946",
+        "recipient_pk": "95ecc11c515c5dcfa97b2b312ec199df1be82bdc22bab78809b163e5f7f3ff4e",
+        "eph_seed": "0c5f5fc9b1ab43c5a52be6d0637b6db442d1a9cea8a35d59736872af3b64354f",
+        "ck": "e28a36e2042fffec1b35a855e208c48f452c9348cf3381fa1046ace1181d28f2",
+        "wrapped": "011fc89674c1180c937e522e56af15a28da63784e7478a4fd0e51b7d4a98eb17518ee3add203a2336812555972fd028e7f95767be6d20b2b118b91fc15b23db20a6d3896c23d34274054d415bed0045d2e",
+        "signer_pk": "310a5e34da314e8ac1fc130d1009d4bce648cbf24a6869549ffe2b1d25206679",
+        "sig": "639270292ff4e8462d3097994931e60a932714cd9ef34a2b85059a6f34ccc8eddd990741aadcba67c01100045baf3cc9e3afd826b548687ca39f040aae9f7109",
+        "signer_account_id": "78eef7f4-7de5-a534-6e82-59533741a0f0",
+        "current_epoch": 1,
+        "opens": false,
+        "skip_warning": false,
         "fails": true
       },
       {
@@ -769,6 +831,7 @@
         "signer_account_id": "7a37734b-2901-f862-6c18-3faacf13e6d2",
         "current_epoch": 2,
         "opens": false,
+        "skip_warning": false,
         "fails": true
       }
     ]

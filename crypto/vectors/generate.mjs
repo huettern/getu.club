@@ -304,11 +304,15 @@ let signerVec;
   const adminKeys = (who) => sg.filter((x) => x.entry.account_id === uuid(who) && x.entry.roles.includes("club_admin")).map((x) => x.entry.s_pk);
   const latest = new Map(sg.map((x) => [x.entry.account_id, x.entry]));
   const isAdminNow = (who, spk) => { const l = latest.get(uuid(who)); return l?.kind !== "member_removed" && l?.roles.includes("club_admin") && l.s_pk === spk; };
-  const opens = (who, spk, scope, epoch, cur) => scope === 131 || epoch < cur ? adminKeys(who).includes(spk) : epoch === cur && isAdminNow(who, spk);
+  // Spec §6.2: scopes 1 to 3 below the current epoch and 131 take the second rule; at or above the current epoch (current_epoch 0: the scope is not listed) the first; any other scope is refused.
+  const first = (who, spk) => !!isAdminNow(who, spk);
+  const second_ = (who, spk) => adminKeys(who).includes(spk);
+  const opens = (who, spk, scope, epoch, cur) => scope === 131 ? second_(who, spk) : ![1, 2, 3].includes(scope) ? false : epoch < cur ? second_(who, spk) : first(who, spk);
+  const skip = (who, spk, scope, epoch, cur) => [1, 2, 3].includes(scope) && cur > 0 && epoch === cur && !first(who, spk) && second_(who, spk);
   const sc = (name, signerId, signer, scope, epoch, cur = 2) => {
     const w = wrapOf(`signer_${name}`, scope, epoch, member.id, member.x, "member", d(32, `ck_signer_${name}`, "key"), { signer });
     const o = !!opens(signerId, w.signer_pk, scope, epoch, cur);
-    return { ...w, signer_account_id: uuid(signerId), current_epoch: cur, opens: o, ...(o ? {} : { fails: true }) };
+    return { ...w, signer_account_id: uuid(signerId), current_epoch: cur, opens: o, skip_warning: skip(signerId, w.signer_pk, scope, epoch, cur), ...(o ? {} : { fails: true }) };
   };
   signerVec = {
     club_id: hex(club_id), entries: sg, head: sg[4].hash,
@@ -320,10 +324,14 @@ let signerVec;
       sc("former_admin_above_current", second.id, second, 0x02, 3),
       sc("former_admin_new_key_older_epoch", second.id, sNew, 0x02, 1),
       sc("former_admin_new_key_bk_js", second.id, sNew, 0x83, 1, 1),
+      sc("founder_above_current", admin.id, admin, 0x02, 3),
+      sc("founder_scope_not_listed", admin.id, admin, 0x03, 1, 0),
+      sc("founder_scope_4", admin.id, admin, 0x04, 1, 1),
       sc("coach_older_epoch", member.id, member, 0x02, 1),
     ],
   };
-  assert.deepEqual(signerVec.cases.map((c) => c.opens), [true, true, true, false, false, false, false, false]);
+  assert.deepEqual(signerVec.cases.map((c) => c.skip_warning), signerVec.cases.map((c) => c.name === "signer_former_admin_current_epoch"));
+  assert.deepEqual(signerVec.cases.map((c) => c.opens), [true, true, true, false, false, false, false, true, true, false, false]);
   rosterVec.cases = [
     { name: "founder_two_roles", entries: two, head: two[0].hash, own: [own(admin.id, aKeys, true)] },
     { name: "role_changed_new_keys", entries: rc, head: rc[2].hash, own: [own(member.id, mOld, false), own(member.id, mNew, true), own(admin.id, aKeys, true)] },
