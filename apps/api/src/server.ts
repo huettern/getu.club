@@ -1,6 +1,7 @@
 import pg from "pg";
 import { buildApp } from "./app.js";
 import { startBackupTimer } from "./backup.js";
+import { purgeClosedAcceptances } from "./crypto.js";
 import { assertPreloginSecret } from "./auth.js";
 import { prepareDatabase } from "./db.js";
 import { assertMailGuard, setTransport, smtpTransport, startMailWorker } from "./mail.js";
@@ -56,6 +57,8 @@ if (cfg.mailEnabled) {
   startMailWorker(appPool, cfg);
 }
 startBackupTimer(appPool, cfg);
+// Hourly, on the owner connection: the API role cannot delete proofs of acceptance.
+setInterval(() => purgeClosedAcceptances(pool, new Date()).catch((e) => console.error("acceptance purge:", String(e))), 3600_000).unref();
 const fcm = process.env.FCM_SERVICE_ACCOUNT_FILE ? fcmTransport(process.env.FCM_SERVICE_ACCOUNT_FILE) : null;
 const apns = process.env.APNS_KEY_FILE ? apnsTransport({ keyFile: process.env.APNS_KEY_FILE, keyId: process.env.APNS_KEY_ID ?? "", teamId: process.env.APNS_TEAM_ID ?? "", topic: process.env.APNS_TOPIC ?? "", sandbox: process.env.APNS_SANDBOX === "true" }) : null;
 if (!fcm) console.log("FCM_SERVICE_ACCOUNT_FILE is not set: Android reminders are not sent.");

@@ -467,3 +467,9 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
     reply.status(204).send();
   });
 }
+
+/** Deletes the proofs of acceptance of accounts closed more than 3 years ago (data inventory, `privacy_acceptance`). Needs the owner connection: the API role cannot delete them. A proof inserted after its account row was deleted has no closure stamp from the trigger, so the job stamps it first. */
+export const purgeClosedAcceptances = async (owner: Q, at: Date) => {
+  await owner.query("UPDATE privacy_acceptance p SET closed_at = now() WHERE closed_at IS NULL AND NOT EXISTS (SELECT 1 FROM account a WHERE a.id = p.account_id)");
+  return (await owner.query("DELETE FROM privacy_acceptance WHERE closed_at < $1::timestamptz - interval '3 years'", [at])).rowCount ?? 0;
+};
