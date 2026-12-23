@@ -179,6 +179,8 @@ enum Keys {
         var hashes: [Int: Bytes] = [:]
         /// `crk.pk`: the latest `recovery_key` entry, and nowhere else.
         var recoveryKey: Bytes?
+        /// Every `s_pk` an account had in an entry that listed club_admin (ADR 0021 decision 1): what a former admin's older wrap may be signed with.
+        var adminKeys: [String: [Bytes]] = [:]
 
         func admin(_ accountId: String) -> Member? { members[accountId].flatMap { !$0.removed && $0.roles.contains("club_admin") && $0.sPk != nil ? $0 : nil } }
 
@@ -211,6 +213,7 @@ enum Keys {
                     guard sPk != nil, kind == "member_added" || r.members[account] != nil else { return nil }
                     // Any entry but `member_removed` makes the account a member again, as the server does.
                     r.members[account] = Member(xPk: xPk, sPk: sPk, roles: roles)
+                    if roles.contains("club_admin"), let k = sPk, !(r.adminKeys[account] ?? []).contains(k) { r.adminKeys[account, default: []].append(k) }
                 case "member_removed":
                     guard var m = r.members[account] else { return nil }
                     m.removed = true; r.members[account] = m
@@ -225,11 +228,16 @@ enum Keys {
         }
     }
 
-    /// The scope key of a wrap addressed to this account: `nil` unless the suite is known, the recipient is this account, the signer is a club_admin of the verified roster and the signature covers club, scope, epoch, recipient and the wrapped bytes.
-    static func openWrap(scope: Int, epoch: Int, accountId: String, wrapped: Bytes, signer: String, sig: Bytes, clubId: Bytes, mine: AccountKeys, roster: Roster) -> Bytes? {
-        guard wrapped.first == suite, wrapped.count > 1, (0...255).contains(scope), let acc = uuidBytes(accountId), let signerPk = roster.admin(signer)?.sPk,
-              sodium.sign.verify(message: ascii("getu/v1/wrap|") + clubId + [UInt8(scope)] + be32(epoch) + acc + hash(wrapped), publicKey: signerPk, signature: sig),
-              let ck = sodium.box.open(anonymousCipherText: Bytes(wrapped.dropFirst()), recipientPublicKey: mine.xPk, recipientSecretKey: mine.xSk), ck.count == 32 else { return nil }
-        return ck
+    /// The scope key of a wrap addressed to this account (spec §6.2): `ck` is nil unless the suite is known, the scope is 1 to 3 or 131, the recipient is this account, the signer fits the roster and the signature covers club, scope, epoch, recipient and the wrapped bytes.
+    /// Scopes 1 to 3 at `current` (the scope's epoch, 0 if unlisted) or above need a signer who is a club_admin now, with the current key; an older epoch and scope 131 accept any key the signer held as club_admin (ADR 0021 decision 1).
+    /// `formerAdmin` is set when only the second rule would have accepted a wrap of the current epoch: not a forgery while the scope waits for its rotation.
+    static func openWrap(scope: Int, epoch: Int, current: Int, accountId: String, wrapped: Bytes, signer: String, sig: Bytes, clubId: Bytes, mine: AccountKeys, roster: Roster) -> (ck: Bytes?, formerAdmin: Bool) {
+        guard wrapped.first == suite, wrapped.count > 1, scope == 131 || (1...3).contains(scope), let acc = uuidBytes(accountId) else { return (nil, false) }
+        let msg = ascii("getu/v1/wrap|") + clubId + [UInt8(scope)] + be32(epoch) + acc + hash(wrapped)
+        func signed(_ pks: [Bytes]) -> Bool { pks.contains { sodium.sign.verify(message: msg, publicKey: $0, signature: sig) } }
+        let past = roster.adminKeys[signer] ?? []
+        if !signed(scope == 131 || epoch < current ? past : roster.admin(signer)?.sPk.map { [$0] } ?? []) { return (nil, scope != 131 && epoch == current && current > 0 && signed(past)) }
+        guard let ck = sodium.box.open(anonymousCipherText: Bytes(wrapped.dropFirst()), recipientPublicKey: mine.xPk, recipientSecretKey: mine.xSk), ck.count == 32 else { return (nil, false) }
+        return (ck, false)
     }
 }

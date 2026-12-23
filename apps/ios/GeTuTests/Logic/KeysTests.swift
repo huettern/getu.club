@@ -161,9 +161,30 @@ final class KeysTests: XCTestCase {
             let name = c["name"] as! String
             let kp = try XCTUnwrap(Keys.sodium.box.keyPair(seed: hex(c, "recipient_x_seed")))
             let mine = try XCTUnwrap(Keys.accountKeys(xSk: kp.secretKey, sSeed: Keys.random(32)))
-            let ck = Keys.openWrap(scope: c["scope"] as! Int, epoch: c["epoch"] as! Int, accountId: uuid(hex(c, "account_id")), wrapped: hex(c, "wrapped"),
-                                   signer: signerAccount(hex(c, "signer_pk")), sig: hex(c, "sig"), clubId: hex(c, "club_id"), mine: mine, roster: r)
+            let ck = Keys.openWrap(scope: c["scope"] as! Int, epoch: c["epoch"] as! Int, current: c["epoch"] as! Int, accountId: uuid(hex(c, "account_id")), wrapped: hex(c, "wrapped"),
+                                   signer: signerAccount(hex(c, "signer_pk")), sig: hex(c, "sig"), clubId: hex(c, "club_id"), mine: mine, roster: r).ck
             if failing(c) { XCTAssertNil(ck, name) } else { XCTAssertEqual(ck, hex(c, "ck"), name) }
+        }
+    }
+
+    func testClubKeyWrapSigners() throws {
+        let v = try XCTUnwrap(root["club_key_wrap_signer"] as? Case), cs = try XCTUnwrap(v["cases"] as? [Case])
+        let es = try XCTUnwrap(v["entries"] as? [Case])
+        // The founder signed every entry of this chain.
+        let accounts = es.compactMap { ($0["entry"] as? Case)?["account_id"] as? String }
+        XCTAssertEqual(accounts.count, es.count)
+        let r = try XCTUnwrap(Keys.Roster.verify(es.map { e in
+            (Bytes(hex: e["canonical"] as? String ?? "") ?? [], Bytes(hex: e["sig"] as? String ?? "") ?? [], accounts[0]) }, clubId: Bytes(hex: v["club_id"] as? String ?? "") ?? []))
+        XCTAssertEqual(r.head, Bytes(hex: v["head"] as? String ?? ""))
+        for c in cs {
+            let name = c["name"] as? String ?? "?"
+            guard let scope = c["scope"] as? Int, let epoch = c["epoch"] as? Int, let cur = c["current_epoch"] as? Int, let account = c["account_id"] as? String,
+                  let seed = Bytes(hex: c["recipient_x_seed"] as? String ?? ""), let wrapped = Bytes(hex: c["wrapped"] as? String ?? ""), let sig = Bytes(hex: c["sig"] as? String ?? ""),
+                  let signer = c["signer_account_id"] as? String, let clubId = Bytes(hex: c["club_id"] as? String ?? ""), let acc = Bytes(hex: account),
+                  let kp = Keys.sodium.box.keyPair(seed: seed), let mine = Keys.accountKeys(xSk: kp.secretKey, sSeed: Keys.random(32)) else { XCTFail("fields of \(name)"); continue }
+            let o = Keys.openWrap(scope: scope, epoch: epoch, current: cur, accountId: uuid(acc), wrapped: wrapped, signer: signer, sig: sig, clubId: clubId, mine: mine, roster: r)
+            if c["opens"] as? Bool == true { XCTAssertEqual(o.ck, Bytes(hex: c["ck"] as? String ?? ""), name) } else { XCTAssertNil(o.ck, name) }
+            XCTAssertEqual(o.formerAdmin, c["skip_warning"] as? Bool, name)
         }
     }
 

@@ -177,10 +177,17 @@ final class KeyModel {
             if let s = stored, s.count == 2, let seq = Int(s[0]), let h = Bytes(hex: s[1]), !roster.extends(seq: seq, hash: h) { clubWarning = ROSTER_FORK; return }
             UserDefaults.standard.set("\(roster.seq):\(roster.head.hex)", forKey: key)
             if roster.isOwn(mine, k) == false { clubWarning = OWN_KEY }
-            let wraps = try await Api.call { try await Api.client.getClubKeys().ok.body.json }.wraps.filter { $0.accountId?.lowercased() == mine }
-            for w in wraps {
-                guard let wrapped = Bytes(b64u: w.wrapped), let sig = Bytes(b64u: w.sig),
-                      let ck = Keys.openWrap(scope: w.scope, epoch: w.epoch, accountId: mine, wrapped: wrapped, signer: w.signerAccountId.lowercased(), sig: sig, clubId: clubId, mine: k, roster: roster) else { if clubWarning.isEmpty { clubWarning = WRAP_BAD }; continue }
+            let keys = try await Api.call { try await Api.client.getClubKeys().ok.body.json }
+            let current = Dictionary(keys.scopes.map { ($0.scope, $0) }, uniquingKeysWith: { a, _ in a })
+            for w in keys.wraps where w.accountId?.lowercased() == mine {
+                let scope = current[w.scope]
+                guard let wrapped = Bytes(b64u: w.wrapped), let sig = Bytes(b64u: w.sig) else { if clubWarning.isEmpty { clubWarning = WRAP_BAD }; continue }
+                let o = Keys.openWrap(scope: w.scope, epoch: w.epoch, current: scope?.epoch ?? 0, accountId: mine, wrapped: wrapped, signer: w.signerAccountId.lowercased(), sig: sig, clubId: clubId, mine: k, roster: roster)
+                guard let ck = o.ck else {
+                    // A former admin's wrap of the current epoch waits for the pending rotation; it is no forgery.
+                    if !(o.formerAdmin && scope?.rotate == true), clubWarning.isEmpty { clubWarning = WRAP_BAD }
+                    continue
+                }
                 scopeKeys[w.scope, default: [:]][w.epoch] = ck
             }
         } catch { /* offline, or the club has no keys yet (409): the next sync tries again */ }
