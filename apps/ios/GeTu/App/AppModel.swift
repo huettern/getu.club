@@ -46,7 +46,7 @@ final class AppModel {
     private var registeredToken: String?
 
     init(env: String? = nil, ready: Bool = false, page: LoginPage? = nil, me: Components.Schemas.Me? = nil, club: Components.Schemas.Club? = nil, dismissal: Dismissal? = nil) {
-        self.env = env; self.ready = ready; self.page = page; self.me = me; self.club = club; self.dismissal = dismissal
+        KeyModel.current = keys; self.env = env; self.ready = ready; self.page = page; self.me = me; self.club = club; self.dismissal = dismissal
     }
 
     var needsClub: Bool { me != nil && (club == nil || switching) }
@@ -65,6 +65,7 @@ final class AppModel {
         Task { for await _ in NotificationCenter.default.notifications(named: .apiClubRequired) { club = nil; switching = false } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiFeatureOff) { refreshMe() } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiOutdated) { outdated = true } }
+        Task { for await _ in NotificationCenter.default.notifications(named: .apiKeyEpochStale) { await keys.syncClub(me: me, club: club) } }
         await load()
         ready = true
     }

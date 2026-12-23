@@ -15,7 +15,7 @@ enum KeyFailure: Error, Equatable {
 /// Salt and parameters, or the old flow.
 enum Prelogin: Equatable { case old, params(KdfParams) }
 
-private let SEEN = "getu.preloginSeen", HEAD = "getu.rosterHead."
+private let SEEN = "getu.preloginSeen", HEAD = "getu.rosterHead.", FLOOR = "getu.epochFloor."
 
 /// The account's keys on this device (crypto spec §4 and §6): setup at login, unlock, the roster check and the club keys the person holds. Memory only; nothing here is written to disk but the device method's Keychain items.
 @Observable @MainActor
@@ -33,13 +33,20 @@ final class KeyModel {
     var clubWarning = ""
     /// `ck[scope][epoch]` of the club in view.
     private(set) var scopeKeys: [Int: [Int: Bytes]] = [:]
+    /// The current epoch and key of a scope, only where the key came from a current admin's wrap and the scope may be sealed (ADR 0023, spec §6.2).
+    private var sealKeys: [Int: (epoch: Int, key: Bytes)] = [:]
+    private var clubId: Bytes?
+    /// Scopes whose current epoch is below this device's epoch floor: read-only until a club load shows a current epoch at or above it (ADR 0023).
+    private(set) var readOnly: Set<Int> = []
+    /// The views and models that seal and open fields reach the keys through here; set by `AppModel`.
+    nonisolated(unsafe) static weak var current: KeyModel?
     var unlocked: Bool { account != nil }
 
     /// Once a device has seen `prelogin` answer it never takes the old password flow again (ADR 0020 decision 2, a server cannot talk it back into sending the password).
     var keyed: Bool { UserDefaults.standard.bool(forKey: SEEN) }
     var deviceOffered: Bool { DeviceKey.exists }
 
-    func lock() { account = nil; amk = nil; locked = false; scopeKeys = [:]; warning = ""; clubWarning = ""; checkedUnlockKey = nil; sheet = nil }
+    func lock() { account = nil; amk = nil; locked = false; scopeKeys = [:]; sealKeys = [:]; readOnly = []; clubId = nil; warning = ""; clubWarning = ""; checkedUnlockKey = nil; sheet = nil }
 
     // MARK: Login
 
@@ -165,9 +172,12 @@ final class KeyModel {
 
     // MARK: Club
 
+    /// The highest epoch of a first-rule wrap this device opened for the club and scope; kept across logouts and never lowered (ADR 0023).
+    static func floor(_ club: String, _ scope: Int) -> Int { UserDefaults.standard.integer(forKey: "\(FLOOR)\(club).\(scope)") }
+
     /// Checks the roster of the club in view (chain, the head stored here, the own-key check) and opens the scope keys wrapped to this account; both need an unlocked key.
     func syncClub(me: Components.Schemas.Me?, club: Components.Schemas.Club?) async {
-        scopeKeys = [:]; clubWarning = ""
+        scopeKeys = [:]; sealKeys = [:]; readOnly = []; clubWarning = ""; clubId = nil
         guard let k = account, let club, let clubId = uuidBytes(club.id), let me, let (mine, _) = accountId(me) else { return }
         do {
             let r = try await Api.call { try await Api.client.getRoster(query: .init(after: 0)).ok.body.json }
@@ -177,20 +187,58 @@ final class KeyModel {
             if let s = stored, s.count == 2, let seq = Int(s[0]), let h = Bytes(hex: s[1]), !roster.extends(seq: seq, hash: h) { clubWarning = ROSTER_FORK; return }
             UserDefaults.standard.set("\(roster.seq):\(roster.head.hex)", forKey: key)
             if roster.isOwn(mine, k) == false { clubWarning = OWN_KEY }
-            let keys = try await Api.call { try await Api.client.getClubKeys().ok.body.json }
-            let current = Dictionary(keys.scopes.map { ($0.scope, $0) }, uniquingKeysWith: { a, _ in a })
-            for w in keys.wraps where w.accountId?.lowercased() == mine {
-                let scope = current[w.scope]
-                guard let wrapped = Bytes(b64u: w.wrapped), let sig = Bytes(b64u: w.sig) else { if clubWarning.isEmpty { clubWarning = WRAP_BAD }; continue }
-                let o = Keys.openWrap(scope: w.scope, epoch: w.epoch, current: scope?.epoch ?? 0, accountId: mine, wrapped: wrapped, signer: w.signerAccountId.lowercased(), sig: sig, clubId: clubId, mine: k, roster: roster)
-                guard let ck = o.ck else {
-                    // A former admin's wrap of the current epoch waits for the pending rotation; it is no forgery.
-                    if !(o.formerAdmin && scope?.rotate == true), clubWarning.isEmpty { clubWarning = WRAP_BAD }
-                    continue
+            var below: Set<Int> = []
+            // A rotation can land between the server's two queries: below the floor the load runs once more, then the scope stays read-only.
+            for _ in 0..<2 {
+                scopeKeys = [:]; sealKeys = [:]
+                let keys = try await Api.call { try await Api.client.getClubKeys().ok.body.json }
+                let current = Dictionary(keys.scopes.map { ($0.scope, $0) }, uniquingKeysWith: { a, _ in a })
+                for w in keys.wraps where w.accountId?.lowercased() == mine {
+                    let scope = current[w.scope]
+                    guard let wrapped = Bytes(b64u: w.wrapped), let sig = Bytes(b64u: w.sig) else { if clubWarning.isEmpty { clubWarning = WRAP_BAD }; continue }
+                    let o = Keys.openWrap(scope: w.scope, epoch: w.epoch, current: scope?.epoch ?? 0, accountId: mine, wrapped: wrapped, signer: w.signerAccountId.lowercased(), sig: sig, clubId: clubId, mine: k, roster: roster)
+                    guard let ck = o.ck else {
+                        // A former admin's wrap of the current epoch waits for the pending rotation; it is no forgery.
+                        if !(o.formerAdmin && scope?.rotate == true), clubWarning.isEmpty { clubWarning = WRAP_BAD }
+                        continue
+                    }
+                    // Only the first rule (a current admin, the current epoch or above) raises the floor, and it is stored before any key is used.
+                    if w.scope != 131 && w.epoch >= (scope?.epoch ?? 0) {
+                        let f = FLOOR + "\(club.id).\(w.scope)"
+                        if w.epoch > UserDefaults.standard.integer(forKey: f) { UserDefaults.standard.set(w.epoch, forKey: f) }
+                        // `people` and `js` values wait for a second keyed admin (spec §7); plaintext keeps working until then.
+                        if w.epoch == scope?.epoch, w.scope == 1 || keys.keyedAdmins >= 2 { sealKeys[w.scope] = (w.epoch, ck) }
+                    }
+                    scopeKeys[w.scope, default: [:]][w.epoch] = ck
                 }
-                scopeKeys[w.scope, default: [:]][w.epoch] = ck
+                below = Set((1...3).filter { KeyModel.floor(club.id, $0) > (current[$0]?.epoch ?? 0) })
+                if below.isEmpty { break }
             }
+            readOnly = below
+            self.clubId = clubId
+            if !below.isEmpty { sealKeys = [:]; if clubWarning.isEmpty { clubWarning = READ_ONLY } }
         } catch { /* offline, or the club has no keys yet (409): the next sync tries again */ }
+    }
+
+    // MARK: Fields (crypto spec §5)
+
+    /// A value sealed for `row` of `f`, opened again before it is returned (spec §6.4); nil without the scope's current key (no keys yet, still locked, read-only, or a second keyed admin missing), where the write goes plaintext only.
+    func seal(_ value: String, _ f: Field, row: String) -> String? {
+        guard let clubId, let r = uuidBytes(row), let s = sealKeys[f.scope] else { return nil }
+        let env = Fields.seal(value, f, key: s.key, epoch: s.epoch, clubId: clubId, row: r)
+        return Fields.open(env, f, key: s.key, clubId: clubId, row: r) == value ? env.b64u : nil
+    }
+
+    /// The plaintext of a stored envelope, nil when it does not open (wrong place, key or padding).
+    func open(_ ct: String, _ f: Field, row: String) -> String? {
+        guard let clubId, let r = uuidBytes(row), let env = Bytes(b64u: ct), let e = Fields.epoch(env, f), let key = scopeKeys[f.scope]?[e] else { return nil }
+        return Fields.open(env, f, key: key, clubId: clubId, row: r)
+    }
+
+    /// What a reader shows: the opened envelope, else the plaintext where there is no envelope; an envelope that fails to open is an error, never the plaintext.
+    func text(_ ct: String?, plain: String, _ f: Field, row: String) -> String {
+        guard let ct else { return plain }
+        return open(ct, f, row: row) ?? UNREADABLE
     }
 }
 
@@ -202,3 +250,5 @@ let ROSTER_BAD = "Die Mitgliederliste deines Vereins ist ungültig. Melde das bi
 let ROSTER_FORK = "Die Mitgliederliste deines Vereins passt nicht zu der, die du zuletzt gesehen hast. Melde das bitte deinem Admin."
 let OWN_KEY = "In der Mitgliederliste steht ein Schlüssel für dich, der nicht von diesem Gerät stammt. Melde das bitte deinem Admin."
 let WRAP_BAD = "Ein Vereinsschlüssel stammt nicht von einem Admin und wird nicht verwendet."
+let READ_ONLY = "Der Server bietet für deinen Verein einen älteren Schlüssel an, als dieses Gerät schon kannte. Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das in der Web-App mit «Schlüssel erneuern» beheben."
+let UNREADABLE = "Nicht lesbar"

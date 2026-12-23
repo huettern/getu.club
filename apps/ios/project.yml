@@ -73,6 +73,7 @@ targets:
       - GeTuTests
       - { path: ../../crypto/vectors/v1/primitives.json, buildPhase: resources }
       - { path: ../../crypto/vectors/v1/keys.json, buildPhase: resources }
+      - { path: ../../crypto/vectors/v1/fields.json, buildPhase: resources }
     dependencies:
       - target: GeTu
       - package: swift-sodium

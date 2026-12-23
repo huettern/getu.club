@@ -4,7 +4,8 @@ import Foundation
 let MAX_ITEMS = 60
 
 /// `key` identifies a row while it is moved (the same element may appear twice).
-struct ListItem: Equatable { var element: CatElement; var note = ""; var key = 0 }
+/// `id` is the item's id as read ("" for a new one), which the `ad` of its sealed note names.
+struct ListItem: Equatable { var element: CatElement; var note = ""; var key = 0; var id = "" }
 
 /// Moves item `i` by `d` (-1 up, +1 down); out of range returns the same list.
 func move<T>(_ a: [T], _ i: Int, _ d: Int) -> [T] {

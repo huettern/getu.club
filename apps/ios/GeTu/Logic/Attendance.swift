@@ -205,3 +205,84 @@ func logSentence(_ e: AttLog) -> String {
     if let l = e.leaders { out.append(l.isEmpty ? "\(who) hat die Leitung von \(group) entfernt" : "\(who) hat die Leitung von \(group) auf \(l.joined(separator: ", ")) gesetzt") }
     return out.isEmpty ? e.text : out.joined(separator: "; ")
 }
+
+// MARK: Sealed lists (ADR 0020 pull request 10, crypto spec §5)
+
+/// Whether adding someone to `g` moves them out of `h` (ADR 0015 decision 1): a card without times overlaps every card with times, two cards without times do not overlap each other, and timed cards overlap when their times do (touching is no overlap).
+private func movesOut(_ g: AttGroup, of h: AttGroup) -> Bool {
+    guard let gs = g.startTime, let ge = g.endTime else { return h.startTime != nil && h.endTime != nil }
+    guard let hs = h.startTime, let he = h.endTime else { return true }
+    return hs < ge && gs < he
+}
+
+/// For every entry whose present list this save changes: the list after it and who left. The server applies the move rule to its plaintext rows; a client that seals the lists applies it itself.
+/// A `readOnly` entry (cancelled session) takes no part. `before` is the list as loaded.
+func listsAfter(_ groups: [AttGroup], _ diff: [GroupDiff], before: (AttGroup) -> Set<String>) -> [String: (ids: Set<String>, removed: Set<String>)] {
+    let live = groups.filter { $0.readOnly != true }
+    var after = Dictionary(live.map { ($0.entryKey, before($0)) }, uniquingKeysWith: { a, _ in a })
+    for d in diff {
+        guard let g = live.first(where: { $0.entryKey == d.key }) else { continue }
+        after[d.key]!.subtract(d.removed); after[d.key]!.formUnion(d.added)
+        for p in d.added { for h in live where h.entryKey != d.key && movesOut(g, of: h) { after[h.entryKey]!.remove(p) } }
+    }
+    var out: [String: (ids: Set<String>, removed: Set<String>)] = [:]
+    for g in live { let b = before(g), a = after[g.entryKey]!; if a != b { out[g.entryKey] = (a, b.subtracting(a)) } }
+    return out
+}
+
+/// Who is present in an entry as loaded: the opened `presentCt`, else the members marked present; nil when the envelope does not open or breaks the list rule.
+@MainActor
+func presentBefore(_ g: AttGroup, _ k: KeyModel?) -> Set<String>? {
+    guard let ct = g.presentCt else { return Set(g.members.filter(\.present).map(\.id)) }
+    return g.rowId.flatMap { k?.open(ct, .present, row: $0) }.flatMap(Fields.parseList).map(Set.init)
+}
+
+/// Readers show the opened `Ct`, else the plaintext: the present flags of a card with a sealed list come from the list (a card whose list does not open is read-only, nobody marked), a Leitung's function from its envelope.
+@MainActor
+func openedDay(_ a: AttendanceDay) -> AttendanceDay {
+    guard let k = KeyModel.current else { return a }
+    var a = a
+    for i in a.groups.indices {
+        if a.groups[i].presentCt != nil {
+            let ids = presentBefore(a.groups[i], k)
+            for j in a.groups[i].members.indices { a.groups[i].members[j].present = ids?.contains(a.groups[i].members[j].id) ?? false }
+            if ids == nil { a.groups[i].readOnly = true }
+        }
+        for j in a.groups[i].leaders.indices {
+            let l = a.groups[i].leaders[j]
+            a.groups[i].leaders[j].function = k.text(l.functionCt, plain: l.function, .leaderFunction, row: l.rowId ?? "")
+        }
+    }
+    return a
+}
+
+typealias GroupItem = Operations.saveAttendance.Input.Body.jsonPayload.groupsPayloadPayload
+
+/// The `groups` of a save: the entries of `diff` and every other entry the move rule changes, each with its sealed list where the scope has a key; the Leitung with the sealed function of each leader the card shows (a leader added here has no known function and goes without).
+@MainActor
+func sealedGroups(_ l: AttendanceDay, _ diff: [GroupDiff], _ k: KeyModel?) throws -> [GroupItem] {
+    try k?.checkWritable(2)
+    let lists = k == nil ? [:] : listsAfter(l.groups, diff, before: { presentBefore($0, k) ?? [] })
+    func item(_ g: AttGroup, _ d: GroupDiff?) -> GroupItem {
+        let key = g.entryKey
+        var it = GroupItem(groupId: g.group.id, sessionId: g.sessionId, added: d?.added ?? [], removed: d?.removed ?? lists[key]?.removed.sorted() ?? [], empty: d?.empty == true ? true : nil, skipped: d?.skipped == true ? true : nil)
+        if let k, let a = lists[key], !a.ids.isEmpty || d?.empty == true || d?.skipped == true {
+            let row = g.rowId ?? newId()
+            if let ct = k.seal(Fields.canonicalList(Array(a.ids)), .present, row: row) { it.rowId = row; it.presentCt = ct; it.presentCount = a.ids.count; it.recordedAt = g.recordedAt }
+        }
+        if let ids = d?.leaders {
+            it.leaders = ids
+            if let k {
+                it.leaderFunctions = ids.compactMap { id in
+                    guard let x = g.leaders.first(where: { $0.id == id }), x.function != UNREADABLE else { return nil }
+                    let row = x.rowId ?? newId()
+                    return k.seal(x.function, .leaderFunction, row: row).map { .init(personId: id, rowId: row, functionCt: $0) }
+                }
+            }
+        }
+        return it
+    }
+    let named = Set(diff.map(\.key))
+    return diff.compactMap { d in l.groups.first { $0.entryKey == d.key }.map { item($0, d) } }
+        + l.groups.filter { lists[$0.entryKey] != nil && !named.contains($0.entryKey) }.map { item($0, nil) }
+}

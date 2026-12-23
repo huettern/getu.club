@@ -18,7 +18,11 @@ final class ElementModel {
     init(detail: ElementDetail? = nil, error: String = "") { self.detail = detail; self.error = error }
 
     func load(_ id: Int) async {
-        do { detail = try await Api.call { try await Api.client.getElement(path: .init(id: id)).ok.body.json }; error = "" }
+        do {
+            var d = try await Api.call { try await Api.client.getElement(path: .init(id: id)).ok.body.json }
+            if let k = KeyModel.current { d.hints = d.hints.map { var h = $0; h.body = k.text(h.bodyCt, plain: h.body, .hintBody, row: h.id); return h } }
+            detail = d; error = ""
+        }
         catch let e as ApiError { error = e.status == 404 ? "Dieses Element gibt es nicht." : errText(e) }
         catch { self.error = errText(error) }
     }
@@ -26,8 +30,14 @@ final class ElementModel {
     /// Creates (`hint == nil`) or edits a Hinweis; the error text, or nil when it worked.
     func saveHint(_ id: Int, _ hint: String?, _ body: String) async -> String? {
         do {
-            if let hint { _ = try await Api.call { try await Api.client.updateElementHint(path: .init(id: hint), body: .json(.init(body: body))).ok }
-            } else { _ = try await Api.call { try await Api.client.createElementHint(path: .init(id: id), body: .json(.init(body: body))).created } }
+            let k = KeyModel.current
+            if body == UNREADABLE { throw ApiError(status: 0, code: "unreadable") }
+            try k?.checkWritable(1)
+            if let hint { _ = try await Api.call { try await Api.client.updateElementHint(path: .init(id: hint), body: .json(.init(body: body, bodyCt: k?.seal(body, .hintBody, row: hint)))).ok }
+            } else {
+                let new = newId()
+                _ = try await Api.call { try await Api.client.createElementHint(path: .init(id: id), body: .json(.init(id: new, body: body, bodyCt: k?.seal(body, .hintBody, row: new)))).created }
+            }
             await load(id)
             return nil
         } catch { await load(id); return errText(error) }

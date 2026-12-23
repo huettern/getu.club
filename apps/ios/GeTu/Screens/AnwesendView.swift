@@ -75,7 +75,8 @@ final class AnwesendModel {
     var edits: Bool { loaded != nil && hasEdits(diff, dayChanged, driversChanged) }
     func leadersOf(_ g: AttGroup) -> [String] { leaders[entryKey(g)] ?? g.leaders.map(\.id) }
 
-    private func fresh(_ a: AttendanceDay) {
+    private func fresh(_ raw: AttendanceDay) {
+        let a = openedDay(raw)
         loaded = a; present = presentIds(a.groups); kind = a.kind; duration = a.durationMin; leaders = [:]; drivers = Set(a.drivers.map(\.id))
         empties = []; skips = []; loading = false; loadError = false; busy = false; error = ""; version += 1
     }
@@ -159,8 +160,8 @@ final class AnwesendModel {
     /// A Fahrt (trip) belongs to a Wettkampf: another Tätigkeit (kind of day, such as Training) clears it.
     func setKind(_ k: AttendanceKind) { edit { kind = k; duration = durationFor(k, duration); if k != V.Wettkampf { drivers = [] } } }
 
-    func body(_ diff: [GroupDiff], _ sent: [String]) -> Operations.saveAttendance.Input.Body.jsonPayload {
-        .init(kind: kind, durationMin: duration, drivers: sent, groups: diff.map { .init(groupId: $0.groupId, sessionId: $0.sessionId, added: $0.added, removed: $0.removed, leaders: $0.leaders, empty: $0.empty ? true : nil, skipped: $0.skipped ? true : nil) })
+    func body(_ l: AttendanceDay, _ diff: [GroupDiff], _ sent: [String]) throws -> Operations.saveAttendance.Input.Body.jsonPayload {
+        .init(kind: kind, durationMin: duration, drivers: sent, groups: try sealedGroups(l, diff, KeyModel.current))
     }
 
     /// Saves everything in one request: the toast text, or nil when the save failed (the reason is in `error`, the edits stay).
@@ -169,7 +170,7 @@ final class AnwesendModel {
         busy = true; error = ""
         do {
             let diff = self.diff
-            let b = body(diff, kind == V.Wettkampf ? driving : [])
+            let b = try body(l, diff, kind == V.Wettkampf ? driving : [])
             let a = try await Api.call { try await Api.client.saveAttendance(path: .init(date: l.date), query: .init(perSession: true), body: .json(b)).ok.body.json }
             let seen = Set(l.log.map(logKey))
             let others = a.log.filter { !seen.contains(logKey($0)) && $0.by.id != meId }

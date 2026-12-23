@@ -186,4 +186,83 @@ final class KeyModelTests: XCTestCase {
         try await m.unlock(sheet: Keys.Sheet.text(secret), me: session)
         XCTAssertEqual(paths, ["account/key"])
     }
+
+    // MARK: Epoch floor (ADR 0023)
+
+    private final class Served: @unchecked Sendable { var current = 1, epochs = [1], loads = 0 }
+
+    /// A model unlocked as the founding admin of a one-entry roster, and a server whose club keys come from `scopes` and `wraps` (epochs of scope 1).
+    private func floorClub() async throws -> (KeyModel, Components.Schemas.Club, Components.Schemas.Me, (Int, [Int]) -> Void, () -> Int) {
+        let id = uuidBytes(account)!, clubId = Bytes(repeating: 9, count: 16), club = uuidString(clubId)
+        UserDefaults.standard.removeObject(forKey: "getu.epochFloor.\(club).1"); UserDefaults.standard.removeObject(forKey: "getu.rosterHead.\(club)")
+        let k = Keys.derive(password: "geheim", KdfParams(salt: salt, ops: 3, mem: 64 << 20))!
+        let keys = Keys.newAccountKeys(), amk = Keys.random(32)
+        let row: [String: Any] = ["suite": 1, "xPk": keys.xPk.b64u, "sPk": keys.sPk.b64u, "sig": Keys.selfSig(keys, accountId: id).b64u, "sealAmk": Keys.sealAmk(amk, keys, accountId: id).b64u,
+            "unlocks": [["id": account, "method": "password", "methodId": "", "wrapped": Keys.wrapAmk(amk, key: k.unlockKey, accountId: id, method: "password").b64u, "createdAt": "2026-01-01T00:00:00Z"]], "createdAt": "2026-01-01T00:00:00Z"]
+        let entry: [String: Any] = ["seq": 1, "prev_hash": String(repeating: "0", count: 64), "kind": "member_added", "account_id": account, "x_pk": keys.xPk.hex, "s_pk": keys.sPk.hex, "roles": ["club_admin"], "at": "2026-01-01T00:00:00Z"]
+        let raw = Bytes(try JSONSerialization.data(withJSONObject: entry, options: [.sortedKeys, .withoutEscapingSlashes]))
+        let sig = Keys.sodium.sign.signature(message: Keys.ascii("getu/v1/roster|") + clubId + raw, secretKey: keys.sSk)!
+        let roster = json(["entries": [["seq": 1, "entry": raw.b64u, "sig": sig.b64u, "signerAccountId": account, "createdAt": "2026-01-01T00:00:00Z"]], "todo": [Any]()])
+        // Built before the stub runs: its closure answers on a URL loading thread, off the main actor.
+        func wrap(_ epoch: Int) -> [String: Any] {
+            let w = [Keys.suite] + Keys.sodium.box.seal(message: Keys.random(32), recipientPublicKey: keys.xPk)!
+            let s = Keys.sodium.sign.signature(message: Keys.ascii("getu/v1/wrap|") + clubId + [1] + Keys.be32(epoch) + id + Keys.hash(w), secretKey: keys.sSk)!
+            return ["scope": 1, "epoch": epoch, "accountId": account, "wrapped": w.b64u, "signerAccountId": account, "sig": s.b64u]
+        }
+        let wraps = Dictionary(uniqueKeysWithValues: (1...2).map { ($0, wrap($0)) })
+        let served = Served(), prelogin = self.pre(), meBody = self.me, keyRow = self.json(row)
+        StubURLProtocol.handler = { _, p, _ in
+            if p.hasSuffix("/auth/prelogin") { return prelogin }
+            if p.hasSuffix("/auth/session") { return .init(body: meBody) }
+            if p.hasSuffix("/club/roster") { return .init(body: roster) }
+            if p.hasSuffix("/club/keys") {
+                served.loads += 1
+                var list = [[String: Any]]()
+                for e in served.epochs { list.append(wraps[e]!) }
+                return .init(body: try! JSONSerialization.data(withJSONObject: ["scopes": [["scope": 1, "epoch": served.current, "rotate": false]], "wraps": list, "keyedAdmins": 1] as [String: Any]))
+            }
+            return .init(body: keyRow)
+        }
+        let m = KeyModel()
+        let me = try await m.login("lea@example.org", "geheim")
+        return (m, .init(id: club, slug: "c", name: "C", hasLogo: false, features: [], status: "active"), me, { served.current = $0; served.epochs = $1; served.loads = 0 }, { served.loads })
+    }
+
+    func testTheFloorRisesFromTheCurrentEpochAndAnOlderOneIsReadOnlyAfterOneReload() async throws {
+        let (m, club, me, serve, loads) = try await floorClub()
+        let key = "getu.epochFloor.\(club.id).1"
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        serve(2, [1, 2])
+        await m.syncClub(me: me, club: club)
+        XCTAssertEqual(UserDefaults.standard.integer(forKey: key), 2)
+        XCTAssertTrue(m.readOnly.isEmpty)
+        let ct = try XCTUnwrap(m.seal("Montag", .listName, row: newId()))
+        XCTAssertFalse(ct.isEmpty)
+        // The server now reports epoch 1 as current: the wrap of epoch 1 opens, but the floor stays 2, the load runs twice and the scope is read-only.
+        serve(1, [1])
+        await m.syncClub(me: me, club: club)
+        XCTAssertEqual(UserDefaults.standard.integer(forKey: key), 2)
+        XCTAssertEqual(loads(), 2)
+        XCTAssertEqual(m.readOnly, [1]); XCTAssertEqual(m.clubWarning, READ_ONLY)
+        XCTAssertNil(m.seal("Montag", .listName, row: newId()))
+        XCTAssertThrowsError(try m.checkWritable(1))
+        // A club load at the floor writes again, and the floor survives a logout.
+        m.forget()
+        XCTAssertEqual(UserDefaults.standard.integer(forKey: key), 2)
+    }
+
+    func testAFloorRaisedByNoWrapStaysAndACurrentEpochAtTheFloorSeals() async throws {
+        let (m, club, me, serve, loads) = try await floorClub()
+        let key = "getu.epochFloor.\(club.id).1"
+        defer { UserDefaults.standard.removeObject(forKey: key) }
+        UserDefaults.standard.set(2, forKey: key)
+        serve(2, [2])
+        await m.syncClub(me: me, club: club)
+        XCTAssertEqual(loads(), 1); XCTAssertTrue(m.readOnly.isEmpty)
+        let row = newId(), ct = try XCTUnwrap(m.seal("Übung", .listName, row: row))
+        XCTAssertEqual(m.open(ct, .listName, row: row), "Übung")
+        XCTAssertNil(m.open(ct, .listName, row: newId()))
+        XCTAssertEqual(m.text(ct, plain: "x", .listName, row: newId()), UNREADABLE)
+        XCTAssertEqual(m.text(nil, plain: "x", .listName, row: row), "x")
+    }
 }

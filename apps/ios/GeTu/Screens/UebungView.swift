@@ -16,9 +16,11 @@ struct Draft: Equatable {
     func plain() -> Draft { var d = self; d.items = items.map { var i = $0; i.key = 0; return i }; return d }
 }
 
-private func toDraft(_ l: ElementListDoc) -> Draft {
-    Draft(routine: l.kind == V.routine, name: l.name, apparatus: l.apparatus, category: l.category,
-          items: l.items.enumerated().map { ListItem(element: $0.element.element, note: $0.element.note ?? "", key: $0.offset) }, people: l.people, groups: l.groups)
+@MainActor private func toDraft(_ l: ElementListDoc) -> Draft {
+    let k = KeyModel.current
+    func shown(_ ct: String?, _ plain: String, _ f: Field, _ row: String) -> String { k?.text(ct, plain: plain, f, row: row) ?? plain }
+    return Draft(routine: l.kind == V.routine, name: shown(l.nameCt, l.name, .listName, l.id), apparatus: l.apparatus, category: l.category,
+          items: l.items.enumerated().map { ListItem(element: $0.element.element, note: shown($0.element.noteCt, $0.element.note ?? "", .itemNote, $0.element.id ?? ""), key: $0.offset, id: $0.element.id ?? "") }, people: l.people, groups: l.groups)
 }
 
 typealias ListInput = Components.Schemas.ElementListInput
@@ -62,7 +64,11 @@ final class UebungModel {
         if !people.isEmpty { return }
         do {
             people = try await Api.call { try await Api.client.listParticipants().ok.body.json }.filter { !$0.archived }
-            groups = try await Api.call { try await Api.client.listGroups().ok.body.json }.filter { !$0.archived }
+            let k = KeyModel.current
+            groups = try await Api.call { try await Api.client.listGroups().ok.body.json }.filter { !$0.archived }.map { g in
+                guard let k else { return g }
+                var g = g; g.name = k.text(g.nameCt, plain: g.name, .groupName, row: g.id); g.level = k.text(g.levelCt, plain: g.level, .groupLevel, row: g.id); return g
+            }
         } catch { err = errText(error) }
     }
 
@@ -85,7 +91,7 @@ final class UebungModel {
         busy = true; err = ""
         do {
             let items = d.items.map { ($0.element.id, $0.note.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0.note.trimmingCharacters(in: .whitespaces)) }
-            let input = listInput(d.routine ? "routine" : "list", d.name.trimmingCharacters(in: .whitespaces), d.apparatus, d.routine ? d.category : nil, items, d.people.map(\.id), d.groups.map(\.id))
+            let input = try sealedList(listInput(d.routine ? "routine" : "list", d.name.trimmingCharacters(in: .whitespaces), d.apparatus, d.routine ? d.category : nil, items, d.people.map(\.id), d.groups.map(\.id)), row: base.id, create: false, itemIds: d.items.map(\.id))
             let r = try await Api.call { try await Api.client.replaceElementList(path: .init(id: base.id), body: .json(.init(value1: input, value2: .init(updatedAt: base.updatedAt)))).ok.body.json }
             adopt(r, saved: true)
         } catch let e as ApiError { if e.code == "list_stale" { stale = true } else { err = errText(e) } }
@@ -106,7 +112,8 @@ final class UebungModel {
         guard let l = base else { return nil }
         let routine = l.kind == V.routine && !asList
         do {
-            let b = listInput(routine ? "routine" : "list", String((l.name + (asList ? " (Liste)" : " (Kopie)")).prefix(120)), routine ? l.apparatus : nil, routine ? l.category : nil, l.items.map { ($0.element.id, $0.note) }, [], [])
+            let d = toDraft(l), name = String((d.name + (asList ? " (Liste)" : " (Kopie)")).prefix(120)), row = newId()
+            let b = try sealedList(listInput(routine ? "routine" : "list", name, routine ? l.apparatus : nil, routine ? l.category : nil, d.items.map { ($0.element.id, $0.note.isEmpty ? nil : $0.note) }, [], []), row: row, create: true)
             return try await Api.call { try await Api.client.createElementList(body: .json(b)).created.body.json.id }
         } catch { err = errText(error); return nil }
     }

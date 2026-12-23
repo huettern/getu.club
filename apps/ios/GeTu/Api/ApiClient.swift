@@ -19,6 +19,8 @@ extension Notification.Name {
     static let apiFeatureOff = Notification.Name("getu.featureOff")
     /// 426 `client_outdated`: this build is below the server's minimum version.
     static let apiOutdated = Notification.Name("getu.outdated")
+    /// 409 `key_epoch_stale`: the club keys rotated; the keys are loaded again before the next try.
+    static let apiKeyEpochStale = Notification.Name("getu.keyEpochStale")
 }
 
 /// The API's timestamps come from JS `toISOString()` (with milliseconds), but some date-times arrive without a fraction; reads both, writes milliseconds.
@@ -116,6 +118,7 @@ enum Api {
         // A suspended club is handled like a lost club: back to the selection, which shows it as «Gesperrt».
         if status == 409 && (code == "club_required" || code == "club_suspended") { NotificationCenter.default.post(name: .apiClubRequired, object: nil) }
         if status == 426 && code == "client_outdated" { NotificationCenter.default.post(name: .apiOutdated, object: nil) }
+        if status == 409 && code == "key_epoch_stale" { NotificationCenter.default.post(name: .apiKeyEpochStale, object: nil) }
         if status == 403 && code == "feature_off" { NotificationCenter.default.post(name: .apiFeatureOff, object: nil) }
         return ApiError(status: status, code: code, retryAfter: p?["retryAfter"] as? Int)
     }
