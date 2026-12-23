@@ -1,0 +1,233 @@
+openapi: 3.1.0
+security:
+  - cookieAuth: []
+info:
+  title: 'GeTu API, support grants'
+  version: 2.0.0
+  description: |
+    Module of the GeTu API version 2; the rules are in `api/v2/core.yaml`, byte strings (`Bytes`) as in `api/v2/crypto.yaml`. ADR 0024: support grants, support sessions, the grant log and the support access log (crypto spec §9). Joined into `api/v2/openapi.yaml` by `pnpm api:bundle` with the server pull request that adds its routes (ADR 0024 pull request 2).
+
+    **Support session.** A login session bound to one grant (`POST /support/session`). It sees the grant's club as role club_admin, plus js_coach when the grant has scope 3, and only these operations: those that need a chosen club, `GET /me`, `GET` and `DELETE /support/session`, `DELETE /auth/session`. Every other operation answers 403 `forbidden`. Any method other than `GET` and `HEAD` answers 403 `forbidden` before any handler runs, except `DELETE /support/session` and `DELETE /auth/session`. `GET /club/reseal` answers 403 `forbidden`. While the grant is ended or expired, every operation that needs a chosen club answers 403 `support_inactive`. Every request under a support session, refused ones included, writes one row of the support access log before its response is sent; a row that cannot be written turns the response into 500 `internal`, without a body.
+
+    `x-data-class` names the data class of each property (ADR 0002 decision 4).
+tags: [{ name: support }]
+paths:
+  /club/grants:
+    get:
+      operationId: getGrantLog
+      tags: [support]
+      summary: The grant log and the active grants
+      description: |
+        Role club_admin, also in a support session. Entries with `seq` above `after` (default: the anchor's `seq`, else 0), oldest first, at most `limit`; ask again with the last `seq` while a page is full. Admin clients verify the chain from the head they stored (crypto spec §9, ADR 0024 decision 3): `hash = BLAKE2b-256(prev_hash || entry)`, each `grant` entry's `sig` by the club_admin the roster lists for `account_id`. `active` is the server's summary of the grants not ended and not expired, for display only.
+      parameters:
+        - { name: after, in: query, required: false, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 500 } }
+      responses:
+        '200':
+          description: Entries, anchor and active grants.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries, active]
+                properties:
+                  entries: { type: array, items: { $ref: '#/components/schemas/LogEntry' } }
+                  anchor: { $ref: '#/components/schemas/LogAnchor' }
+                  active: { type: array, items: { $ref: '#/components/schemas/GrantSummary' } }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    post:
+      operationId: createGrant
+      tags: [support]
+      summary: Allow the support team to read chosen scopes for a time
+      description: |
+        Role club_admin with an account key, in the admin's own session. `grant` is the canonical JSON (sorted keys, no spaces, UTF-8) of `{grant_id, scopes, until, reason, support_pk}` (ADR 0024 decision 2), `sig` the caller's Ed25519 signature over `"getu/v1/grant|" || club_id (16) || grant`; the caller's latest roster entry must list `club_admin` and the caller's `sPk` (403 `forbidden` otherwise, the signer rule of `POST /club/roster`). `wraps` holds one wrap per scope of the grant at its current epoch: `wrapped` = suite byte 1 then `crypto_box_seal(ck, support_pk)` (81 bytes), `sig` over `"getu/v1/grant-wrap|" || club_id (16) || grant_id (16) || scope (1) || epoch (4, big endian) || BLAKE2b-256(wrapped)`. Scope 131 (`bk_js`) is never wrapped to the support key.
+        400 `validation`: `grant` not canonical, a key missing or extra, `scopes` empty, unsorted, repeated or outside 1 to 3, `until` not after now or more than 7 days and 1 minute ahead, `reason` empty, untrimmed or above 500 characters, `support_pk` other than the server's configured support public key (or none configured), a wrap missing, extra, not 81 bytes or with a signature that does not verify. 409 `key_epoch_stale` for a wrap below or above the scope's current epoch. 409 `id_taken` for a `grant_id` already used.
+        One transaction: a `grant` entry is appended to the grant log (the server sets `seq`, `prev_hash`, `account_id` and `at`) and the wraps are stored outside the log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [grant, sig, wraps]
+              properties:
+                grant: { $ref: 'crypto.yaml#/components/schemas/Bytes', description: 'Canonical JSON as signed.', x-data-class: meta }
+                sig: { $ref: 'crypto.yaml#/components/schemas/Bytes', x-data-class: meta }
+                wraps: { type: array, minItems: 1, maxItems: 3, items: { $ref: '#/components/schemas/GrantWrap' } }
+      responses:
+        '201':
+          description: The appended log entry.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LogEntry' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /club/grants/{id}:
+    delete:
+      operationId: endGrant
+      tags: [support]
+      summary: End a grant now
+      description: |
+        Role club_admin. One transaction: an `end` entry with the caller's `account_id` is appended to the grant log, the grant's wraps are deleted, `rotate` is set for each of its scopes (crypto spec §6.4) and every support session bound to it loses its club. 204 also for a grant that has already ended or expired (nothing is appended); 404 for an unknown grant.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Ended. }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /club/support-log:
+    get:
+      operationId: getSupportAccessLog
+      tags: [support]
+      summary: Every request made under the club's support grants
+      description: |
+        Role club_admin, also in a support session. Entries with `seq` above `after` (default: the anchor's `seq`, else 0), oldest first, at most `limit`; ask again with the last `seq` while a page is full. Admin clients verify the chain as for the grant log. Each entry records method, route pattern, path parameters, query parameter names, status and row count of one request, never bodies, plaintext, ciphertext, query values or headers (crypto spec §9).
+      parameters:
+        - { name: after, in: query, required: false, schema: { type: integer, minimum: 0 } }
+        - { name: limit, in: query, required: false, schema: { type: integer, minimum: 1, maximum: 1000, default: 500 } }
+      responses:
+        '200':
+          description: Entries and anchor.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries: { type: array, items: { $ref: '#/components/schemas/LogEntry' } }
+                  anchor: { $ref: '#/components/schemas/LogAnchor' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /support/grants:
+    get:
+      operationId: listSupportGrants
+      tags: [support]
+      summary: Active grants of every club
+      description: Platform admin only (403 otherwise), in a session without a support binding. Grants not ended and not expired, soonest end first. No wraps.
+      responses:
+        '200':
+          description: The grants.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  allOf:
+                    - { $ref: '#/components/schemas/GrantSummary' }
+                    - type: object
+                      required: [clubId, clubName]
+                      properties:
+                        clubId: { type: string, format: uuid, x-data-class: meta }
+                        clubName: { type: string, x-data-class: meta }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /support/session:
+    get:
+      operationId: getSupportSession
+      tags: [support]
+      summary: The grant this session is bound to
+      description: Platform admin only. 404 when the session has no support binding. The answer of `POST /support/session` again, so a reloaded client can ask for the support key and continue; `active` false once the grant has ended or expired.
+      responses:
+        '200':
+          description: The binding.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupportSession' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    post:
+      operationId: openSupportSession
+      tags: [support]
+      summary: Bind this session to one grant
+      description: |
+        Platform admin only (403 `forbidden` otherwise). Binds the caller's login session to the grant and chooses its club (replacing any chosen club); from then on the session is a support session (module description). 404 for an unknown grant, 403 `support_inactive` for one that has ended or expired. The answer carries the signed grant and its wraps: the support client verifies the grant's and each wrap's signature against the club's roster (`GET /club/roster`) and opens the wraps with the support secret key, which it holds in memory only.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [grantId]
+              properties:
+                grantId: { type: string, format: uuid, x-data-class: structure }
+      responses:
+        '200':
+          description: The binding.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SupportSession' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    delete:
+      operationId: closeSupportSession
+      tags: [support]
+      summary: Leave the support session
+      description: Removes the support binding and the chosen club; the session stays logged in (409 `club_required` on club operations until a club is chosen). 204 also without a binding.
+      responses:
+        '204': { description: Left. }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+components:
+  schemas:
+    LogEntry:
+      type: object
+      required: [seq, entry]
+      properties:
+        seq: { type: integer, minimum: 1, x-data-class: meta }
+        entry: { $ref: 'crypto.yaml#/components/schemas/Bytes', description: 'Canonical JSON as hashed (ADR 0024 decision 3).', x-data-class: meta }
+        personId: { type: [string, 'null'], format: uuid, description: 'Grant log only, display aid outside the hash: the club''s person of the entry''s `account_id`; null when there is none or for the support access log.', x-data-class: structure }
+    LogAnchor:
+      type: [object, 'null']
+      description: 'The last entry the retention job deleted (crypto spec §9); null while nothing was deleted. The first entry above it must carry its `hash` as `prev_hash`.'
+      required: [seq, hash]
+      properties:
+        seq: { type: integer, minimum: 1, x-data-class: meta }
+        hash: { $ref: 'crypto.yaml#/components/schemas/Bytes', x-data-class: meta }
+    GrantSummary:
+      type: object
+      required: [grantId, scopes, until, reason, grantedBy]
+      properties:
+        grantId: { type: string, format: uuid, x-data-class: structure }
+        scopes: { type: array, items: { type: integer }, x-data-class: meta }
+        until: { type: string, format: date-time, x-data-class: meta }
+        reason: { type: string, description: 'Written by the admin for the support team.', x-data-class: meta }
+        grantedBy: { type: string, format: uuid, description: 'Account of the granting admin.', x-data-class: meta }
+    GrantWrap:
+      type: object
+      additionalProperties: false
+      required: [scope, epoch, wrapped, sig]
+      properties:
+        scope: { type: integer, minimum: 1, maximum: 3, x-data-class: meta }
+        epoch: { type: integer, minimum: 1, x-data-class: meta }
+        wrapped: { $ref: 'crypto.yaml#/components/schemas/Bytes', x-data-class: meta }
+        sig: { $ref: 'crypto.yaml#/components/schemas/Bytes', x-data-class: meta }
+    SupportSession:
+      type: object
+      required: [clubId, clubName, active, grant, sig, signerAccountId, wraps]
+      properties:
+        clubId: { type: string, format: uuid, x-data-class: meta }
+        clubName: { type: string, x-data-class: meta }
+        active: { type: boolean, x-data-class: meta }
+        grant: { $ref: 'crypto.yaml#/components/schemas/Bytes', description: 'The canonical grant JSON as signed.', x-data-class: meta }
+        sig: { $ref: 'crypto.yaml#/components/schemas/Bytes', x-data-class: meta }
+        signerAccountId: { type: string, format: uuid, x-data-class: meta }
+        wraps: { type: array, description: 'Empty once the grant has ended.', items: { $ref: '#/components/schemas/GrantWrap' } }
