@@ -61,6 +61,8 @@ import kotlinx.coroutines.launch
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
+import ch.getu.app.crypto.Fields
+import ch.getu.app.crypto.READ_ONLY_TEXT
 
 private const val MAX = 4000
 private val WHEN = DateTimeFormatter.ofPattern("d.M.yyyy, HH:mm")
@@ -74,7 +76,7 @@ class ElementViewModel : ViewModel() {
     suspend fun load(id: Int) {
         val api = GetuApp.api
         state.update {
-            try { State(api.call { api.elements.getElement(id) }) }
+            try { State(GetuApp.keys.shown(api.call { api.elements.getElement(id) })) }
             catch (e: ApiError) { State(it.detail, if (e.status == 404) "Dieses Element gibt es nicht." else errText(e)) }
         }
     }
@@ -82,11 +84,15 @@ class ElementViewModel : ViewModel() {
     /** Creates (`hint == null`) or edits a Hinweis; the error text, or null when it worked. */
     suspend fun saveHint(id: Int, hint: UUID?, body: String): String? {
         val api = GetuApp.api
+        if (ch.getu.app.unreadable(body)) return "Speichern nicht möglich: Der Hinweis lässt sich nicht lesen."
         return try {
-            if (hint == null) api.call { api.elements.createElementHint(id, ElementHintInput(body)) } else api.call { api.elements.updateElementHint(hint, ElementHintInput(body)) }
+            val row = hint ?: UUID.randomUUID()
+            val ct = GetuApp.keys.seal(Fields.HINT_BODY, row, body)
+            if (hint == null) api.call { api.elements.createElementHint(id, ElementHintInput(body, id = row, bodyCt = ct)) } else api.call { api.elements.updateElementHint(hint, ElementHintInput(body, bodyCt = ct)) }
             load(id)
             null
         } catch (e: ApiError) { load(id); errText(e) }
+        catch (e: ch.getu.app.crypto.ReadOnlyScope) { READ_ONLY_TEXT }
     }
 
     suspend fun deleteHint(id: Int, hint: UUID): String? {

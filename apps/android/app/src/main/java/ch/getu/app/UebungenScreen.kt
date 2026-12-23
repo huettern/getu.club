@@ -70,15 +70,21 @@ class UebungenViewModel : ViewModel() {
     suspend fun load() {
         val api = GetuApp.api
         state.update { it.copy(error = "") }
-        state.update { try { State(api.call { api.elements.listElementLists() }) } catch (e: ApiError) { it.copy(error = errText(e)) } }
+        state.update { try { State(api.call { api.elements.listElementLists() }.map(GetuApp.keys::shown)) } catch (e: ApiError) { it.copy(error = errText(e)) } }
     }
 
     /** «Neue Übung oder Liste» (new routine or list): an empty one called «Neue Übung» (with its Gerät) or «Neue Liste»; the new id, or null with the error in the state. */
     suspend fun create(app: String?): UUID? {
         val api = GetuApp.api
         val routine = app != null
-        return try { api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = if (routine) "Neue Übung" else "Neue Liste", items = emptyList(), people = emptyList(), groups = emptyList(), apparatus = app)) }.id }
+        return try {
+            val id = UUID.randomUUID()
+            val name = if (routine) "Neue Übung" else "Neue Liste"
+            val (nameCt, assigneesCt) = GetuApp.keys.listCts(id, name, emptyList(), emptyList())
+            api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = name, items = emptyList(), people = emptyList(), groups = emptyList(), apparatus = app, id = id, nameCt = nameCt, assigneesCt = assigneesCt)) }.id
+        }
         catch (e: ApiError) { state.update { it.copy(error = errText(e)) }; null }
+        catch (e: ch.getu.app.crypto.ReadOnlyScope) { state.update { it.copy(error = ch.getu.app.crypto.READ_ONLY_TEXT) }; null }
     }
 }
 

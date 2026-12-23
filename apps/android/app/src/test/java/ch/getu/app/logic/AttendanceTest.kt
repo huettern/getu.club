@@ -9,6 +9,7 @@ import ch.getu.api.models.AttendanceCalendarDaysInner
 import ch.getu.api.models.AttendanceLeader
 import ch.getu.api.models.TrainingRef
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.UUID
 
@@ -208,5 +209,66 @@ class AttendanceTest {
         val l = listOf(grp("g1", m("a", true), readOnly = true), grp("g2", m("b", false), readOnly = true, leaders = listOf("x"), prefilled = true))
         assertEquals(emptyList<GroupDiff>(), attendanceDiff(l, emptySet(), setOf(k("g1")), mapOf(k("g2") to emptyList()), setOf(k("g2"))))
         assertEquals(emptyList<GroupDiff>(), attendanceDiff(l, setOf(pk("g2", "b"))))
+    }
+
+    // The sealed lists of a save (ADR 0020 decision 6): the move rule is applied to the day's entries, as the server does it to its plaintext rows.
+    private fun timed(g: AttendanceDayGroupsInner, start: String, end: String) = g.copy(startTime = start, endTime = end)
+    private val fakeSeal = { f: ch.getu.app.crypto.Field, row: UUID, v: String -> "${f.table}.${f.column}|$row|$v" }
+    private fun ids(vararg n: String) = n.map { u(it) }.sortedBy { it.toString() }
+
+    @Test fun anAddedPersonLeavesOverlappingEntriesAndTheirListsAreSent() {
+        val l = listOf(timed(grp("g1", m("a", false), m("b", false)), "18:00", "19:00"), timed(grp("g2", m("a", true), m("c", true)), "18:30", "19:30"), timed(grp("g3", m("a", true)), "19:00", "20:00"))
+        val p = presentIds(l) + pk("g1", "a")
+        val diff = attendanceDiff(l, p)
+        val groups = saveGroups(l, p, diff, { null }, fakeSeal)
+        assertEquals(listOf("g1", "g2"), groups.map { g -> l.first { it.group.id == g.groupId }.group.name })
+        assertEquals(ids("a"), listsAfter(l, p, diff).first { it.entry.group.name == "g1" }.ids)
+        val g2 = groups[1]
+        assertEquals(emptyList<UUID>(), g2.added)
+        assertEquals("attendance_group.present|${g2.rowId}|[\"${u("c")}\"]", g2.presentCt)
+        assertEquals(1, g2.presentCount)
+        assertEquals(1, groups[0].presentCount)
+    }
+
+    @Test fun theRowsOfTheDayOverlapEverySessionAndReadOnlyEntriesTakeNoPart() {
+        val l = listOf(grp("day", m("a", false), startTime = null), timed(grp("s1", m("a", true), m("b", true)), "18:00", "19:00"), timed(grp("s2", m("a", true), readOnly = true), "18:00", "19:00"))
+        val p = presentIds(l) + pk("day", "a")
+        val lists = listsAfter(l, p, attendanceDiff(l, p))
+        assertEquals(listOf("day", "s1"), lists.map { it.entry.group.name })
+        assertEquals(ids("b"), lists[1].ids)
+    }
+
+    @Test fun markedEntriesSendAnEmptyListAndAnEntryLeftNotRecordedSendsNone() {
+        val l = listOf(grp("g1", m("a", false)), grp("g2", m("b", true)))
+        val p = presentIds(l) - pk("g2", "b")
+        val none = saveGroups(l, p, attendanceDiff(l, p), { null }, fakeSeal)
+        assertEquals(null, none.single().presentCt) // nobody, neither empty nor skipped: not recorded
+        val marked = saveGroups(l, p, attendanceDiff(l, p, empties = setOf(k("g1"))), { null }, fakeSeal)
+        assertEquals("attendance_group.present|${marked[0].rowId}|[]", marked[0].presentCt)
+        assertEquals(0, marked[0].presentCount)
+    }
+
+    @Test fun twoRowCardsOfTheDayDoNotMoveEachOther() {
+        val l = listOf(grp("d1", m("a", false), startTime = null), grp("d2", m("a", true), m("b", true), startTime = null))
+        val p = presentIds(l) + pk("d1", "a")
+        assertEquals(listOf("d1"), listsAfter(l, p, attendanceDiff(l, p)).map { it.entry.group.name })
+    }
+
+    @Test fun withoutAKeyOnlyThePlainDeltasGo() {
+        val p = presentIds(loaded) + pk("g1", "b")
+        val g = saveGroups(loaded, p, attendanceDiff(loaded, p), { null }) { _, _, _ -> null }
+        assertEquals(listOf(u("b")), g.single().added)
+        assertEquals(null, g.single().presentCt)
+        assertEquals(null, g.single().rowId)
+    }
+
+    @Test fun leaderFunctionsAreSealedForKeptAndNewLeaders() {
+        val l = listOf(grp("g1", m("a", true), leaders = listOf("x")))
+        val p = presentIds(l)
+        val d = attendanceDiff(l, p, leaders = mapOf(k("g1") to listOf(u("x"), u("y")))) // x kept, y new
+        val g = saveGroups(l, p, d, { if (it == u("y")) "hilfsleiter" else null }, fakeSeal).single()
+        assertEquals(setOf(u("x"), u("y")), g.leaderFunctions!!.map { it.personId }.toSet())
+        assertTrue(g.leaderFunctions.first { it.personId == u("x") }.functionCt.endsWith("|${CoachFunction.leiter}"))
+        assertTrue(g.leaderFunctions.first { it.personId == u("y") }.functionCt.endsWith("|hilfsleiter"))
     }
 }

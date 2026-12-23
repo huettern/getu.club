@@ -78,7 +78,7 @@ class PlanViewModel : ViewModel() {
     suspend fun reload() {
         val from = state.value.from
         try {
-            val all = api.call { api.schedule.getPlan(LocalDate.parse(from), LocalDate.parse(addDays(from, 13))) }
+            val all = planDays(api, GetuApp.keys, LocalDate.parse(from), LocalDate.parse(addDays(from, 13)))
             state.update { it.copy(all = all, error = false) }
         } catch (e: ApiError) {
             state.update { it.copy(error = true) }

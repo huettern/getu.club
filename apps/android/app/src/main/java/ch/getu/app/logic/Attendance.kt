@@ -3,6 +3,10 @@ package ch.getu.app.logic
 import ch.getu.api.models.AttendanceDayGroupsInner
 import ch.getu.api.models.AttendanceDayLogInner
 import ch.getu.api.models.AttendanceCalendarDaysInner
+import ch.getu.api.models.SaveAttendanceRequestGroupsInner
+import ch.getu.api.models.SaveAttendanceRequestGroupsInnerLeaderFunctionsInner
+import ch.getu.app.crypto.Field
+import ch.getu.app.crypto.Fields
 import java.util.UUID
 
 // Port of apps/web/src/attendance.ts.
@@ -184,3 +188,63 @@ fun logSentence(e: AttendanceDayLogInner): String {
 
 /** Example label: "Tu 1 · K1" (name, then level). */
 fun groupLabel(name: String, level: String) = if (level.isNotEmpty()) "$name · $level" else name
+
+
+private fun minutes(t: String?) = t?.let { it.substring(0, 2).toInt() * 60 + it.substring(3, 5).toInt() }
+
+/** The move rule (ADR 0015 and the contract: sessions overlap in time, touching does not; a session and the rows of the day overlap). The text is silent on two day-row cards; ADR 0015 decision 1: two day-row cards do not overlap each other. */
+private fun overlap(a: AttendanceDayGroupsInner, b: AttendanceDayGroupsInner): Boolean {
+    val (sa, ea, sb, eb) = listOf(minutes(a.startTime), minutes(a.endTime), minutes(b.startTime), minutes(b.endTime))
+    return if (sa == null || sb == null) (sa == null) != (sb == null) else ea != null && eb != null && sa < eb && sb < ea
+}
+
+/** An entry whose list a save changes, with everyone present in it after the save. */
+class EntryList(val entry: AttendanceDayGroupsInner, val ids: List<UUID>)
+
+/**
+ * The lists a save must send sealed (ADR 0020 decision 6): every entry whose list changes, the move rule applied to the entries of the day (a person added to one
+ * entry leaves every entry that overlaps it, `readOnly` entries take no part), and every entry newly marked «Kein Training» or «nicht erfasst» (an empty list).
+ * An entry that would end up not recorded is left out: the server then drops its list.
+ */
+fun listsAfter(loaded: List<AttendanceDayGroupsInner>, present: Set<String>, diff: List<GroupDiff>): List<EntryList> {
+    val live = loaded.filter { it.readOnly != true }
+    fun diffOf(g: AttendanceDayGroupsInner) = diff.find { it.groupId == g.group.id && it.sessionId == g.sessionId }
+    return live.mapNotNull { g ->
+        val d = diffOf(g)
+        val movedOut = live.filter { it !== g && overlap(it, g) }.flatMap { diffOf(it)?.added.orEmpty() }.toSet() - d?.added.orEmpty().toSet()
+        val ids = g.members.map { it.id }.filter { presentKey(g, it) in present && it !in movedOut }
+        val marked = d?.empty == true || d?.skipped == true
+        val changed = ids.toSet() != g.members.filter { it.present }.map { it.id }.toSet()
+        if ((changed || marked) && (ids.isNotEmpty() || marked)) EntryList(g, ids) else null
+    }
+}
+
+/**
+ * The `groups` of a save: the plain deltas as before, and where [seal] gives a ciphertext (null: no key yet) the present list, its row and count, and the
+ * Leitung functions sealed. [functionOf] is a coach's own function, for a leader the day does not show yet.
+ */
+fun saveGroups(loaded: List<AttendanceDayGroupsInner>, present: Set<String>, diff: List<GroupDiff>, functionOf: (UUID) -> String?, seal: (Field, UUID, String) -> String?): List<SaveAttendanceRequestGroupsInner> {
+    fun key(groupId: UUID, sessionId: UUID?) = if (sessionId != null) "$groupId:$sessionId" else groupId.toString()
+    val lists = listsAfter(loaded, present, diff).associateBy { entryKey(it.entry) }
+    val byKey = diff.associateBy { key(it.groupId, it.sessionId) }
+    return (byKey.keys + lists.keys).mapNotNull { k ->
+        val d = byKey[k]
+        val l = lists[k]
+        val g = (l?.entry ?: loaded.first { entryKey(it) == k })
+        val row = g.rowId ?: UUID.randomUUID()
+        val ct = l?.let { seal(Fields.PRESENT, row, Fields.idList(it.ids)) }
+        if (d == null && ct == null) return@mapNotNull null
+        val fns = d?.leaders?.mapNotNull { p ->
+            val kept = g.leaders.find { it.id == p }
+            val lrow = kept?.rowId ?: UUID.randomUUID()
+            val f = (kept?.function ?: functionOf(p)).orEmpty()
+            if (f.isEmpty()) null else seal(Fields.LEADER_FUNCTION, lrow, f)?.let { SaveAttendanceRequestGroupsInnerLeaderFunctionsInner(p, lrow, it) }
+        }
+        SaveAttendanceRequestGroupsInner(
+            groupId = g.group.id, sessionId = g.sessionId, added = d?.added.orEmpty(), removed = d?.removed.orEmpty(), leaders = d?.leaders,
+            empty = if (d?.empty == true) true else null, skipped = if (d?.skipped == true) true else null,
+            rowId = row.takeIf { ct != null }, presentCt = ct, presentCount = l?.ids?.size.takeIf { ct != null }, recordedAt = g.recordedAt.takeIf { ct != null },
+            leaderFunctions = fns?.takeIf { it.isNotEmpty() },
+        )
+    }
+}

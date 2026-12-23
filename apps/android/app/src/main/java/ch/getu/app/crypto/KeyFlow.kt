@@ -13,6 +13,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
+import java.util.UUID
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.POST
@@ -53,8 +54,17 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
     /** Empty, or a German warning about the keys or the club roster; shown on every screen. */
     val warning = MutableStateFlow("")
 
-    /** Club key by (scope, epoch) for the chosen club; nothing reads it until the sealed fields (ADR 0020 decision 4) come to Android. */
+    /** Club key by (scope, epoch) for the chosen club. */
     var clubKeys: Map<Pair<Int, Int>, ByteArray> = emptyMap()
+        private set
+
+    private var club = ByteArray(0)
+
+    /** Current epoch per scope as `GET /club/keys` listed it at the last load; empty for a club without keys. */
+    private var current: Map<Int, Int> = emptyMap()
+
+    /** Scopes whose current epoch is below this device's epoch floor (ADR 0023): nothing of them is sealed or sent. */
+    var readOnly: Set<Int> = emptySet()
         private set
 
     val newFlow get() = prefs.getBoolean(SEEN, false)
@@ -115,7 +125,7 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
     fun sheetSaved() { phase.value = KeyPhase.Ready }
 
     fun lock() {
-        key = null; amk = null; secrets = null; pendingPassword = null; clubKeys = emptyMap(); warning.value = ""
+        key = null; amk = null; secrets = null; pendingPassword = null; clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); warning.value = ""
         phase.value = KeyPhase.Off
     }
 
@@ -174,26 +184,26 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
 
     /** Roster check, own-key check and the caller's wraps for the chosen club (spec §6.2 and §6.3); problems go to [warning], never to a crash. */
     suspend fun loadClub(clubId: String) {
-        clubKeys = emptyMap(); warning.value = ""
+        clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); warning.value = ""
         val s = secrets ?: return
         try {
             withContext(Dispatchers.Default) { Sodium.init() }
-            val keys = api.call { api.keys.getClubKeys() }
+            var keys = api.call { api.keys.getClubKeys() }
             if (keys.scopes.isEmpty()) return // The club has no keys yet; a club_admin sets them up in the web.
             val raw = api.call { api.keys.getRoster(0) }.propertyEntries.map { RawEntry(it.seq, unb64(it.entry), unb64(it.sig), it.signerAccountId.toString()) }
-            val club = uuidBytes(clubId)
+            club = uuidBytes(clubId)
             val roster = RosterCheck.verify(club, raw)
             val stored = prefs.getString(HEAD + clubId, null)?.split(":")
             if (stored != null && !RosterCheck.extends(roster, stored[0].toInt(), stored[1].hexToByteArray())) { warning.value = ROSTER_FORK; return }
             prefs.edit().putString(HEAD + clubId, "${roster.seq}:${roster.hashes.last().toHexString()}").apply()
             if (roster.ownKeyMismatch(accountId, s.xPk, s.sPk)) warning.value = OWN_KEY
-            val opened = HashMap<Pair<Int, Int>, ByteArray>()
-            for (w in keys.wraps.filter { it.accountId?.toString() == accountId }) {
-                val sc = keys.scopes.firstOrNull { it.scope == w.scope }
-                runCatching { Wraps.open(roster, w.signerAccountId.toString(), club, w.scope, w.epoch, sc?.epoch ?: 0, id16, unb64(w.wrapped), unb64(w.sig), s.xPk, s.xSk) }
-                    .onSuccess { opened[w.scope to w.epoch] = it }
-                    .onFailure { if (warning.value.isEmpty() && !(it is Wraps.FormerAdmin && sc?.rotate == true)) warning.value = WRAP_BAD }
-            }
+            var opened = openWraps(keys, roster, s)
+            raiseFloor(clubId, keys, opened)
+            // A rotation can land between the server's two queries: below the floor, read once more before the scope goes read-only (ADR 0023).
+            if (below(clubId, keys).isNotEmpty()) { keys = api.call { api.keys.getClubKeys() }; opened = openWraps(keys, roster, s); raiseFloor(clubId, keys, opened) }
+            current = keys.scopes.associate { it.scope to it.epoch }
+            readOnly = below(clubId, keys)
+            if (readOnly.isNotEmpty()) warning.value = FLOOR_BANNER
             clubKeys = opened
         } catch (e: CancellationException) { throw e }
         catch (e: ApiError) {
@@ -202,9 +212,55 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
         catch (e: Exception) { warning.value = ROSTER_BAD }
     }
 
+    private fun openWraps(keys: ch.getu.api.models.ClubKeys, roster: Roster, s: AccountSecrets): Map<Pair<Int, Int>, ByteArray> {
+        val opened = HashMap<Pair<Int, Int>, ByteArray>()
+        for (w in keys.wraps.filter { it.accountId?.toString() == accountId }) {
+            val sc = keys.scopes.firstOrNull { it.scope == w.scope }
+            runCatching { Wraps.open(roster, w.signerAccountId.toString(), club, w.scope, w.epoch, sc?.epoch ?: 0, id16, unb64(w.wrapped), unb64(w.sig), s.xPk, s.xSk) }
+                .onSuccess { opened[w.scope to w.epoch] = it }
+                .onFailure { if (warning.value.isEmpty() && !(it is Wraps.FormerAdmin && sc?.rotate == true)) warning.value = WRAP_BAD }
+        }
+        return opened
+    }
+
+    private fun floor(clubId: String, scope: Int) = prefs.getInt("$FLOOR$clubId.$scope", 0)
+
+    /** Only a wrap of the first rule (scope 1 to 3, epoch at or above the current one: a current admin signed it) raises the floor; stored before any key is used. */
+    private fun raiseFloor(clubId: String, keys: ch.getu.api.models.ClubKeys, opened: Map<Pair<Int, Int>, ByteArray>) {
+        for (sc in keys.scopes.filter { it.scope in 1..3 }) {
+            val top = opened.keys.filter { it.first == sc.scope && it.second >= sc.epoch }.maxOfOrNull { it.second } ?: continue
+            if (top > floor(clubId, sc.scope)) prefs.edit().putInt("$FLOOR$clubId.${sc.scope}", top).commit()
+        }
+    }
+
+    private fun below(clubId: String, keys: ch.getu.api.models.ClubKeys) = keys.scopes.filter { it.scope in 1..3 && it.epoch < floor(clubId, it.scope) }.map { it.scope }.toSet()
+
+    /**
+     * The envelope of [value] for a row of [f], opened again with the same key and `ad` before it is returned (spec §6.4); null while this device has no key for
+     * the scope's current epoch (the club has none yet): the caller then sends the plaintext alone. A read-only scope throws [ReadOnlyScope]: nothing of it is sent.
+     */
+    fun seal(f: Field, rowId: UUID, value: String): String? {
+        if (f.scope in readOnly) throw ReadOnlyScope()
+        val epoch = current[f.scope] ?: return null
+        val key = clubKeys[f.scope to epoch] ?: return null
+        val env = Fields.seal(f, key, epoch, club, uuidBytes(rowId.toString()), value)
+        check(open(f, rowId, b64(env)) == value) { "sealed value does not open" }
+        return b64(env)
+    }
+
+    /** The value of an envelope read from the server, or [CryptoRefused]: the field then shows as an error, never the plaintext. */
+    fun open(f: Field, rowId: UUID, ct: String): String =
+        Fields.open(f, { sc, ep -> clubKeys[sc to ep] }, club, uuidBytes(rowId.toString()), unb64(ct))
+
+    /** [open] where a readable value is wanted: the opened text, the plaintext where the server sent no envelope, [UNREADABLE] where it does not open. */
+    fun shown(f: Field, rowId: UUID?, ct: String?, plain: String): String =
+        if (ct == null || rowId == null) plain else try { open(f, rowId, ct) } catch (e: Exception) { UNREADABLE }
+
     private companion object {
         const val SEEN = "preloginSeen"
         const val HEAD = "rosterHead."
+        const val FLOOR = "epochFloor."
+        const val FLOOR_BANNER = "Der Server bietet für deinen Verein einen älteren Schlüssel an, als dieses Gerät schon kannte. Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das in der Web-App mit «Schlüssel erneuern» beheben."
         const val ROSTER_BAD = "Die Mitgliederliste deines Vereins ist ungültig. Melde das bitte deinem Admin und gib keine Daten ein."
         const val ROSTER_FORK = "Die Mitgliederliste deines Vereins passt nicht zu der, die du zuletzt gesehen hast. Melde das bitte deinem Admin."
         const val OWN_KEY = "In der Mitgliederliste steht ein Schlüssel für dich, der nicht von diesem Gerät stammt. Melde das bitte deinem Admin."

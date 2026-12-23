@@ -8,6 +8,12 @@ open class CryptoRefused(message: String) : Exception(message)
 /** The server's Argon2id parameters or salt are outside what crypto spec §4.2 allows; the text is [PARAMS_REFUSED_TEXT]. */
 class ParamsRefused(message: String) : CryptoRefused(message)
 
+/** The scope's current epoch is below this device's epoch floor (ADR 0023): nothing of it is sealed or sent; the banner says why. */
+class ReadOnlyScope : CryptoRefused("scope is read-only")
+
+const val READ_ONLY_TEXT = "Speichern nicht möglich: Der Server bietet einen älteren Schlüssel an, als dieses Gerät kannte."
+const val UNREADABLE = "(nicht lesbar)"
+
 /** `prelogin` is gone on a device that saw it answer: the old password flow is never used again (ADR 0020). */
 class Downgrade : Exception("downgrade")
 

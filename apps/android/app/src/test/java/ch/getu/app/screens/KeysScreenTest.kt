@@ -33,6 +33,7 @@ class KeysScreenTest : ScreenTest() {
     private val amk = ByteArray(32) { (it + 1).toByte() }
     private val secrets by lazy { AccountSecrets(Sodium.boxKeypair(ByteArray(32) { 7 }).second, ByteArray(32) { 9 }) }
     private val recovery = ByteArray(32) { (it + 40).toByte() }
+    private var clubId = ""
 
     // The test itself builds keys (accountKeyJson) before the app starts, so it needs libsodium first; the app inits its own in the flow.
     init { runBlocking { Sodium.init() } }
@@ -55,7 +56,7 @@ class KeysScreenTest : ScreenTest() {
             server.problem("GET", "/account/key", 404, "key_missing")
             server.on("PUT", "/account/key", accountKeyJson())
         }
-        "rosterWarnsAboutAKeyThatIsNotOurs", "rosterWithAMalformedEntryWarns", "emptyRosterWarns" -> {
+        "rosterWarnsAboutAKeyThatIsNotOurs", "rosterWithAMalformedEntryWarns", "emptyRosterWarns", "theFloorRisesFromAFirstRuleWrapOnly", "aCurrentEpochBelowTheFloorIsReadOnlyAfterOneReload" -> {
             // The member of the vectors: roster entry 5 lists another key than the one this device holds, but the wrap to the rotated key is ours.
             val v = Json.parseToJsonElement(javaClass.classLoader!!.getResource("keys.json")!!.readText()).jsonObject
             val ros = v.getValue("club_roster").jsonObject
@@ -63,6 +64,8 @@ class KeysScreenTest : ScreenTest() {
             val ids = entries.associate { it.getValue("entry").jsonObject.let { e -> e["s_pk"]?.jsonPrimitive?.content to e.getValue("account_id").jsonPrimitive.content } }
             val member = entries[3].getValue("entry").jsonObject.getValue("account_id").jsonPrimitive.content
             val club = bytesUuid(ros.getValue("club_id").jsonPrimitive.content.hexToByteArray())
+            clubId = club
+            if (testName == "aCurrentEpochBelowTheFloorIsReadOnlyAfterOneReload") GetuApp.prefs.edit().putInt("epochFloor.$club.2", 2).commit()
             val wrap = v.getValue("club_key_wrap").jsonArray.map { it.jsonObject }.first { it.getValue("name").jsonPrimitive.content == "wrap_member" }
             val rotated = Sodium.boxKeypair(wrap.getValue("recipient_x_seed").jsonPrimitive.content.hexToByteArray()).second
             val mine = AccountSecrets(rotated, ByteArray(32) { 9 })
@@ -257,5 +260,29 @@ class KeysScreenTest : ScreenTest() {
     @Test fun emptyRosterWarns() {
         unlockAtStart()
         waitFor("Die Mitgliederliste deines Vereins ist ungültig.", substring = true)
+    }
+
+    private val bannerStart = "Der Server bietet für deinen Verein einen älteren Schlüssel an"
+
+    // ADR 0023: the floor comes from a wrap of the first rule (a current admin's, at the current epoch) and seals work above it.
+    @Test fun theFloorRisesFromAFirstRuleWrapOnly() {
+        unlockAtStart()
+        waitFor("In der Mitgliederliste steht ein Schlüssel für dich", substring = true)
+        assertEquals(1, GetuApp.prefs.getInt("epochFloor.$clubId.2", 0))
+        assertEquals(0, GetuApp.prefs.getInt("epochFloor.$clubId.1", 0))
+        assertTrue(GetuApp.keys.readOnly.isEmpty())
+        val row = java.util.UUID.randomUUID()
+        val ct = GetuApp.keys.seal(ch.getu.app.crypto.Fields.PRESENT, row, "[]")!!
+        assertEquals("[]", GetuApp.keys.open(ch.getu.app.crypto.Fields.PRESENT, row, ct))
+        assertTrue(GetuApp.keys.seal(ch.getu.app.crypto.Fields.LIST_NAME, row, "x") == null) // no key for the club scope
+    }
+
+    @Test fun aCurrentEpochBelowTheFloorIsReadOnlyAfterOneReload() {
+        unlockAtStart()
+        waitFor(bannerStart, substring = true)
+        assertEquals(setOf(2), GetuApp.keys.readOnly)
+        assertEquals(2, server.sent("GET", "/club/keys").size)
+        assertEquals(2, GetuApp.prefs.getInt("epochFloor.$clubId.2", 0)) // never lowered
+        org.junit.Assert.assertThrows(ch.getu.app.crypto.ReadOnlyScope::class.java) { GetuApp.keys.seal(ch.getu.app.crypto.Fields.PRESENT, java.util.UUID.randomUUID(), "[]") }
     }
 }

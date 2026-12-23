@@ -95,9 +95,9 @@ data class Draft(val routine: Boolean, val name: String, val apparatus: String?,
 }
 
 private fun toDraft(l: ElementList) =
-    Draft(l.kind == ListKind.routine, l.name, l.apparatus, l.category, l.items.mapIndexed { i, it -> ListItem(it.element, it.note.orEmpty(), i) }, l.people, l.groups)
+    Draft(l.kind == ListKind.routine, l.name, l.apparatus, l.category, l.items.mapIndexed { i, it -> ListItem(it.element, it.note.orEmpty(), i, it.id) }, l.people, l.groups)
 
-private fun itemsOf(d: Draft) = d.items.map { ElementListInputItemsInner(elementId = it.element.id, note = it.note.trim().ifEmpty { null }) }
+private fun itemsOf(d: Draft) = d.items.map { GetuApp.keys.item(it.element.id, it.note.trim().ifEmpty { null }, it.id) }
 
 class UebungViewModel : ViewModel() {
     data class State(
@@ -115,7 +115,7 @@ class UebungViewModel : ViewModel() {
 
     suspend fun load(id: UUID) {
         val api = GetuApp.api
-        try { adopt(api.call { api.elements.getElementList(id) }) }
+        try { adopt(GetuApp.keys.shown(api.call { api.elements.getElementList(id) })) }
         catch (e: ApiError) { state.update { it.copy(loadError = if (e.status == 404) "Diese Übung gibt es nicht (mehr)." else errText(e)) } }
     }
 
@@ -154,12 +154,17 @@ class UebungViewModel : ViewModel() {
         validate(if (d.routine) "routine" else "list", d.name, d.apparatus, d.items.size)?.let { m -> state.update { it.copy(err = m) }; return }
         state.update { it.copy(busy = true, err = "") }
         try {
+            if (unreadable(d.name, *d.items.map { it.note }.toTypedArray(), *(d.people + d.groups).map { it.name }.toTypedArray())) { state.update { it.copy(busy = false, err = UNREADABLE_SAVE) }; return }
+            val name = d.name.trim()
+            val (nameCt, assigneesCt) = GetuApp.keys.listCts(base.id, name, d.people.map { it.id }, d.groups.map { it.id })
             val req = ReplaceElementListRequest(
-                kind = if (d.routine) ListKind.routine else ListKind.list, name = d.name.trim(),
+                kind = if (d.routine) ListKind.routine else ListKind.list, name = name,
                 items = itemsOf(d), people = d.people.map { it.id }, groups = d.groups.map { it.id }, updatedAt = base.updatedAt,
-                apparatus = d.apparatus, category = if (d.routine) d.category else null,
+                apparatus = d.apparatus, category = if (d.routine) d.category else null, nameCt = nameCt, assigneesCt = assigneesCt,
             )
-            adopt(api.call { api.elements.replaceElementList(base.id, req) }, saved = true)
+            adopt(GetuApp.keys.shown(api.call { api.elements.replaceElementList(base.id, req) }), saved = true)
+        } catch (e: ch.getu.app.crypto.ReadOnlyScope) {
+            state.update { it.copy(err = ch.getu.app.crypto.READ_ONLY_TEXT) }
         } catch (e: ApiError) {
             if (e.code == "list_stale") state.update { it.copy(stale = true) } else state.update { it.copy(err = errText(e)) }
         }
@@ -180,14 +185,19 @@ class UebungViewModel : ViewModel() {
         val api = GetuApp.api
         val l = state.value.base ?: return null
         val routine = l.kind == ListKind.routine && !asList
+        if (unreadable(l.name, *l.items.map { it.note.orEmpty() }.toTypedArray())) { state.update { it.copy(err = UNREADABLE_SAVE) }; return null }
         return try {
-            val items = l.items.map { ElementListInputItemsInner(elementId = it.element.id, note = it.note) }
+            val id = UUID.randomUUID()
+            val name = (l.name + if (asList) " (Liste)" else " (Kopie)").take(120)
+            val (nameCt, assigneesCt) = GetuApp.keys.listCts(id, name, emptyList(), emptyList())
             val body = ElementListInput(
-                kind = if (routine) ListKind.routine else ListKind.list, name = (l.name + if (asList) " (Liste)" else " (Kopie)").take(120),
-                items = items, people = emptyList(), groups = emptyList(), apparatus = if (routine) l.apparatus else null, category = if (routine) l.category else null,
+                kind = if (routine) ListKind.routine else ListKind.list, name = name,
+                items = l.items.map { GetuApp.keys.item(it.element.id, it.note, null) }, people = emptyList(), groups = emptyList(), apparatus = if (routine) l.apparatus else null, category = if (routine) l.category else null,
+                id = id, nameCt = nameCt, assigneesCt = assigneesCt,
             )
             api.call { api.elements.createElementList(body) }.id
         } catch (e: ApiError) { state.update { it.copy(err = errText(e)) }; null }
+        catch (e: ch.getu.app.crypto.ReadOnlyScope) { state.update { it.copy(err = ch.getu.app.crypto.READ_ONLY_TEXT) }; null }
     }
 }
 
@@ -473,3 +483,5 @@ private fun AddElementSheet(d: Draft, vm: UebungViewModel, cat: ElementeViewMode
 
 private fun androidx.compose.foundation.lazy.LazyListScope.items30(l: List<ch.getu.api.models.Element>, row: @Composable (ch.getu.api.models.Element) -> Unit) =
     items(l.take(30), key = { it.id }) { row(it) }
+
+private const val UNREADABLE_SAVE = "Speichern nicht möglich: Ein Wert dieser Übung lässt sich nicht lesen."

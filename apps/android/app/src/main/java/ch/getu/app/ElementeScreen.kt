@@ -356,7 +356,7 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
     var f by remember { mutableStateOf("") }
     var showApps by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        try { lists = api.call { api.elements.listElementLists() } } catch (e: ApiError) { lists = emptyList(); err = errText(e) }
+        try { lists = api.call { api.elements.listElementLists() }.map(GetuApp.keys::shown) } catch (e: ApiError) { lists = emptyList(); err = errText(e) }
     }
     val sorted = lists.orEmpty().filter { norm(it.name).contains(norm(f)) }.sortedByDescending { it.updatedAt }
     val recent = sorted.take(5)
@@ -369,10 +369,15 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
         err = ""
         try {
             // A new list is created with its items in one request: two calls once left an empty list behind when the second one failed.
-            val target = if (create != null) api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = create, items = ids.map { ElementListInputItemsInner(elementId = it) }, people = emptyList(), groups = emptyList(), apparatus = if (routine) app else null)) }.let { it.id to it.name }
+            val target = if (create != null) {
+                val id = java.util.UUID.randomUUID()
+                val (nameCt, assigneesCt) = GetuApp.keys.listCts(id, create, emptyList(), emptyList())
+                api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = create, items = ids.map { ElementListInputItemsInner(elementId = it) }, people = emptyList(), groups = emptyList(), apparatus = if (routine) app else null, id = id, nameCt = nameCt, assigneesCt = assigneesCt)) }.let { it.id to it.name }
+            }
             else { val t = l!!; api.call { api.elements.appendElementListItems(t.id, AppendElementListItemsRequest(ids)) }; t.id to t.name }
             onDone("${if (ids.size == 1) "1 Element" else "${ids.size} Elemente"} zu «${target.second}» hinzugefügt.")
         } catch (e: ApiError) { err = errText(e); busy = false }
+        catch (e: ch.getu.app.crypto.ReadOnlyScope) { err = ch.getu.app.crypto.READ_ONLY_TEXT; busy = false }
     }
     @Composable fun row(l: ElementListSummary) =
         Row(

@@ -12,7 +12,7 @@ import java.time.temporal.ChronoUnit
 const val MAX_ITEMS = 60
 
 /** `key` identifies a row while it is dragged (the same element may appear twice). */
-data class ListItem(val element: Element, val note: String = "", val key: Int = 0)
+data class ListItem(val element: Element, val note: String = "", val key: Int = 0, val id: java.util.UUID? = null)
 
 /** Moves item `i` by `d` (-1 up, +1 down); out of range returns the same list. */
 fun <T> move(a: List<T>, i: Int, d: Int): List<T> {

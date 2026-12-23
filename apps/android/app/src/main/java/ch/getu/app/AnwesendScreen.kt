@@ -105,6 +105,7 @@ import ch.getu.app.logic.monthLabel
 import ch.getu.app.logic.needsRecording
 import ch.getu.app.logic.presentIds
 import ch.getu.app.logic.today
+import ch.getu.app.logic.saveGroups
 import ch.getu.app.logic.formatDay
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -158,13 +159,13 @@ class AnwesendViewModel : ViewModel() {
         loadJob?.cancel() // A slow answer for the previously picked day must not overwrite the current one.
         loadJob = viewModelScope.launch {
             try {
-                val a = api.call { api.attendance.getAttendance(LocalDate.parse(date), perSession = true) }
+                val a = GetuApp.keys.openDay(api.call { api.attendance.getAttendance(LocalDate.parse(date), perSession = true) })
                 // The leaders list only decorates; a failure must not hide the day.
                 val coaches = try { api.call { api.people.listPeople() }.filter { p -> p.roles.any { it in COACH_ROLES } } } catch (e: ApiError) { state.value.coaches }
                 ensureActive() // A replaced load can swallow its wrapped IOException in the inner catch, so check before writing.
                 state.update { fresh(a, State(coaches = coaches)) }
-            } catch (e: ApiError) {
-                ensureActive() // A cancelled load must not report an error: its IOException arrives wrapped as an ApiError.
+            } catch (e: Exception) {
+                ensureActive() // A cancelled load must not report an error: its IOException arrives wrapped as an ApiError. A present list that does not open (CryptoRefused) also shows as an error.
                 // The old day must not stay under the new date: a save would write to the old one.
                 state.update { it.copy(loading = false, loadError = true, loaded = null) }
             }
@@ -193,17 +194,20 @@ class AnwesendViewModel : ViewModel() {
         state.update { it.copy(busy = true, error = "") }
         return try {
             val diff = s.diff
-            val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), diff.map { SaveAttendanceRequestGroupsInner(groupId = it.groupId, sessionId = it.sessionId, added = it.added, removed = it.removed, leaders = it.leaders, empty = if (it.empty) true else null, skipped = if (it.skipped) true else null) }, s.duration)
-            val a = api.call { api.attendance.saveAttendance(l.date, body, perSession = true) }
+            val fn = s.coaches.associate { it.id to it.coachFunction }
+            val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), saveGroups(l.groups, s.present, diff, fn::get, GetuApp.keys::seal), s.duration)
+            val a = GetuApp.keys.openDay(api.call { api.attendance.saveAttendance(l.date, body, perSession = true) })
             val seen = l.log.map(::logKey).toSet()
             val others = a.log.filter { logKey(it) !in seen && it.by.id != meId }
             val notice = if (others.isEmpty()) "" else "Seit dem Laden geändert: ${others.joinToString("; ") { "${logSentence(it)} (${time(it.at)})" }}"
             // The picked day changed while saving: the answer is for another day.
             state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else fresh(a, cur).copy(notice = notice) }
             "Gespeichert · " + diff.mapNotNull { d -> l.groups.find { it.group.id == d.groupId }?.group?.name }.distinct().ifEmpty { listOf(a.kind) }.joinToString(", ")
-        } catch (e: ApiError) {
+        } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
             // Same guard as the success path: an answer for another day must not show its error here.
-            state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else cur.copy(busy = false, error = errText(e)) }
+            val text = if (e is ApiError) errText(e) else if (e is ch.getu.app.crypto.ReadOnlyScope) ch.getu.app.crypto.READ_ONLY_TEXT else "Speichern nicht möglich."
+            state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else cur.copy(busy = false, error = text) }
             null
         }
     }

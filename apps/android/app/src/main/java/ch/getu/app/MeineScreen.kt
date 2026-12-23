@@ -69,8 +69,8 @@ class MeineViewModel : ViewModel() {
         val from = today()
         state.update {
             try {
-                val days = api.call { api.schedule.getPlan(LocalDate.parse(from), LocalDate.parse(addDays(from, 30))) } +
-                    api.call { api.schedule.getPlan(LocalDate.parse(addDays(from, 31)), LocalDate.parse(addDays(from, 61))) }
+                val days = planDays(api, GetuApp.keys, LocalDate.parse(from), LocalDate.parse(addDays(from, 30))) +
+                    planDays(api, GetuApp.keys, LocalDate.parse(addDays(from, 31)), LocalDate.parse(addDays(from, 61)))
                 val last = trainingDates(days, count).lastOrNull()
                 // The contact list is optional: the page works without it.
                 val heads = try { api.call { api.people.listHeadCoaches() } } catch (e: ApiError) { emptyList() }
