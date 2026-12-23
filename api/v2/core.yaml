@@ -2361,7 +2361,19 @@ components:
             required: [group, mine, empty, leaders, leadersPrefilled, openSlots, members]
             properties:
               leaders: { type: array, items: { $ref: '#/components/schemas/AttendanceLeader' } }
-              leadersPrefilled: { type: boolean, description: 'The leaders come from the plan and are not saved yet.' }
+              leadersPrefilled: { type: boolean, description: 'The leaders come from the plan and are not saved yet. A prefilled leader''s `function` is the one a save copies: the person''s function in the active J+S course covering the session, else their own (`Person.coachFunction`).' }
+              courseFunctions:
+                type: array
+                description: |
+                  Optional, always sent by the server. The sources a save copies a leader's function from (ADR 0020 decision for Noah 1 (b), ADR 0015 decision 4): one `js_course_function` row per person (the first covering course by id) of the active J+S courses covering this entry's session (empty when none covers it). For each new leader row, prefilled or added by hand, the client opens the `functionCt` of that person's item here (field `js_course_function.function`, row `rowId`), else the person's `Person.coachFunctionCt` from `GET /people` (field `person.coach_function`, row the person id), and seals it again as `attendance_leader.function` under the leader row's id in `leaderFunctions`. So a coach needs no J+S course route. A source that is still null or cannot be opened: the client sends no `leaderFunctions` item for that person (the server copies the plaintext until the contract release).
+                items:
+                  type: object
+                  required: [personId, rowId, function]
+                  properties:
+                    personId: { type: string, format: uuid, x-data-class: structure }
+                    rowId: { type: string, format: uuid, description: 'Id of the `js_course_function` row, which the `ad` of `functionCt` names.', x-data-class: structure }
+                    function: { $ref: '#/components/schemas/CoachFunction', deprecated: true, description: 'Deprecated: the contract release (ADR 0020 pull request 11) removes it; clients open `functionCt`.', x-data-class: personal }
+                    functionCt: { $ref: 'crypto.yaml#/components/schemas/NullableSealed', description: 'Optional, always sent by the server. `js_course_function.function` sealed.', x-data-class: personal }
               openSlots: { type: integer, minimum: 0, description: 'Open coach slots of the group session while no leaders are saved, else 0.' }
               group:
                 type: object
@@ -2637,8 +2649,10 @@ components:
             type: object
             required: [training, group]
             properties:
-              training: { type: string }
-              group: { type: string }
+              trainingId: { type: string, format: uuid, description: 'Optional, always sent by the server. Resolve the name against `GET /trainings`.', x-data-class: structure }
+              groupId: { type: string, format: uuid, description: 'Optional, always sent by the server. Resolve the name against `GET /groups`.', x-data-class: structure }
+              training: { type: string, deprecated: true, description: 'Deprecated: the contract release (ADR 0020 pull request 11) removes it; clients show the name of `trainingId`.' }
+              group: { type: string, deprecated: true, description: 'Deprecated: the contract release (ADR 0020 pull request 11) removes it; clients show the name of `groupId`.' }
     WithClashes:
       type: object
       required: [clashes]
@@ -2675,7 +2689,8 @@ components:
       properties:
         action: { type: string, x-extensible-enum: [create, update, unchanged, remove, kept, conflict] }
         date: { type: string, format: date }
-        training: { type: string }
+        trainingId: { type: string, format: uuid, description: 'Optional, always sent by the server. Resolve the name against `GET /trainings`.', x-data-class: structure }
+        training: { type: string, deprecated: true, description: 'Deprecated: the contract release (ADR 0020 pull request 11) removes it; clients show the name of `trainingId`.' }
         startTime: { $ref: '#/components/schemas/Time' }
         endTime: { $ref: '#/components/schemas/Time' }
         facility: { $ref: '#/components/schemas/FacilityRef' }
@@ -2685,7 +2700,8 @@ components:
             type: object
             required: [group, action, resources, coaches]
             properties:
-              group: { type: string }
+              groupId: { type: string, format: uuid, description: 'Optional, always sent by the server. Resolve the name against `GET /groups`.', x-data-class: structure }
+              group: { type: string, deprecated: true, description: 'Deprecated: the contract release (ADR 0020 pull request 11) removes it; clients show the name of `groupId`.' }
               action:
                 type: string
                 x-extensible-enum: [create, update, unchanged, kept, remove]
@@ -2706,10 +2722,11 @@ components:
                 items: { $ref: '#/components/schemas/CoachName' }
         reason: { type: string }
     CoachName:
-      description: One coach slot; `name` is null for an open slot.
+      description: One coach slot; `personId` and `name` are null for an open slot.
       type: object
       properties:
-        name: { $ref: '#/components/schemas/NullableString' }
+        personId: { type: [string, 'null'], format: uuid, description: 'Optional, always sent by the server. The coach; resolve the name against `GET /people`.', x-data-class: structure }
+        name: { $ref: '#/components/schemas/NullableString', deprecated: true, description: 'Deprecated: the contract release (ADR 0020 pull request 11) removes it; clients show the name of `personId`.' }
     PlanPreview:
       type: object
       required: [token, summary, items, skipped, clashes]
@@ -2722,8 +2739,10 @@ components:
             required: [date, label]
             properties:
               date: { type: string, format: date }
-              training: { type: [string, 'null'], description: Name of the training the entry is limited to; null for all. }
-              label: { type: string }
+              calendarEntryId: { type: string, format: uuid, description: 'Optional, always sent by the server. The `no_training` calendar entry; resolve its label against `GET /calendar`.', x-data-class: structure }
+              trainingId: { type: [string, 'null'], format: uuid, description: 'Optional, always sent by the server. The suppressed training (for a facility entry, one item per training); null for an entry limited to nothing. Resolve the name against `GET /trainings`.', x-data-class: structure }
+              training: { type: [string, 'null'], deprecated: true, description: 'Name of the training the entry is limited to; null for all. Deprecated: the contract release (ADR 0020 pull request 11) removes it; clients show the name of `trainingId`.' }
+              label: { type: string, deprecated: true, description: 'Deprecated: the contract release (ADR 0020 pull request 11) removes it; clients show the label of `calendarEntryId`.' }
         clashes:
           type: array
           description: Resource clashes in the plan as it would be after applying (existing rows in the range included).

@@ -233,9 +233,17 @@ export function ndsRoutes(api: FastifyInstance, db: Db) {
     return formatAwk((await buildAwk(db, r.from, r.to, r.group)).lines);
   });
 
-  if (isV2Api(api)) api.get("/attendance/period", { ...head, schema: { querystring: { type: "object", required: ["from", "to"], properties: { from: date, to: date } } } }, async (req) => {
+  if (isV2Api(api)) api.get("/attendance/period", { ...head, schema: { querystring: { type: "object", required: ["from", "to"], properties: { from: date, to: date, courseId: uuid } } } }, async (req) => {
     const { from, to } = range(req);
-    return buildPeriod(db, from, to);
+    const courseId = (req.query as { courseId?: string }).courseId;
+    return tx(db, async (c) => {
+      const course = courseId ? (await c.query("SELECT name FROM js_course WHERE id = $1", [courseId])).rows[0] : null;
+      if (courseId && !course) throw new HttpError(404, "not_found");
+      const period = await buildPeriod(c, from, to);
+      // The export of a course is audited like the file of `GET /js/courses/{id}/export.csv`; the client builds the file, so there is no format.
+      if (course) await audit(c, req.user!, "people", "js.export", `J+S-Kurs «${course.name}» exportiert (${dmy(from)} bis ${dmy(to)})`, { courseId, from, to, lines: period.entries.length });
+      return period;
+    });
   });
 
   // The file travels as base64 in JSON, so the server alone decides its encoding.

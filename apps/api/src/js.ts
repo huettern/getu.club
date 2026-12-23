@@ -302,7 +302,8 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
   });
 
   // Everybody in an active course without a J+S number, for the hint «J+S-Nr. fehlt» in Personen.
-  api.get("/js/missing-numbers", js, async () => {
+  // v1 only: v2 clients use `GET /js/course-people`.
+  if (!v2) api.get("/js/missing-numbers", js, async () => {
     const courses = (await db.query(`${select()} WHERE NOT c.archived`)).rows as Course[];
     const ids = new Set<string>();
     for (const c of courses) for (const m of await courseMembers(db, c, c.from, c.to)) if (!m.jsNumber) ids.add(m.personId);

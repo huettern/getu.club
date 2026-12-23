@@ -56,7 +56,7 @@ export const FEATURE_OF: Record<string, Feature | "core"> = Object.fromEntries([
 /** The routes of api/v2/openapi.yaml: the v1 table with the v2 renames (decision 12 of ADR 0014, an architecture decision record) and the two plan-settings routes of the GeTu packet, which belong to the club's structure. */
 export const FEATURE_OF_V2: Record<string, Feature | "core"> = {
   ...Object.fromEntries(
-    Object.entries(FEATURE_OF).filter(([k]) => k !== "GET /disciplines")
+    Object.entries(FEATURE_OF).filter(([k]) => k !== "GET /disciplines" && k !== "GET /js/missing-numbers")
       .map(([k, f]) => [k.replace(" /gymnasts", " /participants").replace(" /halls", " /facilities").replace(" /element", " /packets/getu/element"), f]),
   ),
   "PUT /js/courses/{id}/functions/{personId}": "attendance", "DELETE /js/courses/{id}/functions/{personId}": "attendance",

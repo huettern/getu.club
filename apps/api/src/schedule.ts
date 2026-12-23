@@ -58,7 +58,7 @@ const trainingPackets = async (q: Q) => new Map<string, PacketId>((await q.query
 /** Discipline clashes among already loaded sessions of one date; the sessions carry v1 codes, the packet checks the stored ones. */
 const clashesOf = (sessions: any[], resources: Resources, packetOf: Map<string, PacketId>) =>
   findClashes(sessions.flatMap((x) => x.groups.map((g: any) => ({
-    packet: packetOf.get(x.training.id), date: x.date, hall: x.hall, start: x.startTime, end: x.endTime, training: x.training.name, group: g.group.name, disciplines: g.disciplines.map(fromV1),
+    packet: packetOf.get(x.training.id), date: x.date, hall: x.hall, start: x.startTime, end: x.endTime, training: x.training.name, group: g.group.name, trainingId: x.training.id, groupId: g.group.id, disciplines: g.disciplines.map(fromV1),
     planned: x.status === "planned" && g.status === "planned",
   }))), resources).map((c) => ({ ...c, discipline: toV1(c.discipline) }));
 const clashesOn = async (q: Q, date: string) => clashesOf(await loadSessions(q, "x.date = $1", [date]), await hallResources(q), await trainingPackets(q));

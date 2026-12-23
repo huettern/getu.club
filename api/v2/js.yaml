@@ -70,6 +70,7 @@ paths:
       parameters:
         - { $ref: 'core.yaml#/components/parameters/ExportFrom' }
         - { $ref: 'core.yaml#/components/parameters/ExportTo' }
+        - { name: courseId, in: query, required: false, description: 'A J+S course (ADR 0015): the export of that course is written to the audit log (`js.export`, as `GET /js/courses/{id}/export.csv` did). Unknown in the club: 404.', schema: { type: string, format: uuid } }
       responses:
         '200':
           description: The period.
@@ -79,6 +80,7 @@ paths:
         '400': { $ref: 'core.yaml#/components/responses/Validation' }
         '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
         '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /attendance/export:
     get:
@@ -283,25 +285,6 @@ paths:
         '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
         '404': { $ref: 'core.yaml#/components/responses/NotFound' }
         '409': { $ref: 'core.yaml#/components/responses/Conflict' }
-        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
-  /js/missing-numbers:
-    get:
-      operationId: listJsMissingNumbers
-      tags: [js]
-      summary: People in an active course without a J+S number
-      description: Role js_coach. The ids of everybody the active courses list (for their whole period) who has no J+S number; Personen shows the hint «J+S-Nr. fehlt» for them.
-      responses:
-        '200':
-          description: The people.
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [personIds]
-                properties:
-                  personIds: { type: array, items: { type: string, format: uuid } }
-        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
-        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /js/course-people:
     get:

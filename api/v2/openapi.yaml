@@ -4272,6 +4272,16 @@ paths:
       parameters:
         - $ref: '#/components/parameters/ExportFrom'
         - $ref: '#/components/parameters/ExportTo'
+        - name: courseId
+          in: query
+          required: false
+          description: >-
+            A J+S course (ADR 0015): the export of that course is written to the
+            audit log (`js.export`, as `GET /js/courses/{id}/export.csv` did).
+            Unknown in the club: 404.
+          schema:
+            type: string
+            format: uuid
       responses:
         '200':
           description: The period.
@@ -4285,6 +4295,8 @@ paths:
           $ref: '#/components/responses/Unauthenticated'
         '403':
           $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -4775,39 +4787,6 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
-        '426':
-          $ref: '#/components/responses/ClientOutdated'
-      security:
-        - cookieAuth: []
-  /js/missing-numbers:
-    get:
-      operationId: listJsMissingNumbers
-      tags:
-        - js
-      summary: People in an active course without a J+S number
-      description: >-
-        Role js_coach. The ids of everybody the active courses list (for their
-        whole period) who has no J+S number; Personen shows the hint «J+S-Nr.
-        fehlt» for them.
-      responses:
-        '200':
-          description: The people.
-          content:
-            application/json:
-              schema:
-                type: object
-                required:
-                  - personIds
-                properties:
-                  personIds:
-                    type: array
-                    items:
-                      type: string
-                      format: uuid
-        '401':
-          $ref: '#/components/responses/Unauthenticated'
-        '403':
-          $ref: '#/components/responses/Forbidden'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -8885,7 +8864,60 @@ components:
                   $ref: '#/components/schemas/AttendanceLeader'
               leadersPrefilled:
                 type: boolean
-                description: The leaders come from the plan and are not saved yet.
+                description: >-
+                  The leaders come from the plan and are not saved yet. A
+                  prefilled leader's `function` is the one a save copies: the
+                  person's function in the active J+S course covering the
+                  session, else their own (`Person.coachFunction`).
+              courseFunctions:
+                type: array
+                description: >
+                  Optional, always sent by the server. The sources a save copies
+                  a leader's function from (ADR 0020 decision for Noah 1 (b),
+                  ADR 0015 decision 4): one `js_course_function` row per person
+                  (the first covering course by id) of the active J+S courses
+                  covering this entry's session (empty when none covers it). For
+                  each new leader row, prefilled or added by hand, the client
+                  opens the `functionCt` of that person's item here (field
+                  `js_course_function.function`, row `rowId`), else the person's
+                  `Person.coachFunctionCt` from `GET /people` (field
+                  `person.coach_function`, row the person id), and seals it
+                  again as `attendance_leader.function` under the leader row's
+                  id in `leaderFunctions`. So a coach needs no J+S course route.
+                  A source that is still null or cannot be opened: the client
+                  sends no `leaderFunctions` item for that person (the server
+                  copies the plaintext until the contract release).
+                items:
+                  type: object
+                  required:
+                    - personId
+                    - rowId
+                    - function
+                  properties:
+                    personId:
+                      type: string
+                      format: uuid
+                      x-data-class: structure
+                    rowId:
+                      type: string
+                      format: uuid
+                      description: >-
+                        Id of the `js_course_function` row, which the `ad` of
+                        `functionCt` names.
+                      x-data-class: structure
+                    function:
+                      $ref: '#/components/schemas/CoachFunction'
+                      deprecated: true
+                      description: >-
+                        Deprecated: the contract release (ADR 0020 pull request
+                        11) removes it; clients open `functionCt`.
+                      x-data-class: personal
+                    functionCt:
+                      $ref: '#/components/schemas/NullableSealed'
+                      description: >-
+                        Optional, always sent by the server.
+                        `js_course_function.function` sealed.
+                      x-data-class: personal
               openSlots:
                 type: integer
                 minimum: 0
@@ -9565,10 +9597,32 @@ components:
               - training
               - group
             properties:
+              trainingId:
+                type: string
+                format: uuid
+                description: >-
+                  Optional, always sent by the server. Resolve the name against
+                  `GET /trainings`.
+                x-data-class: structure
+              groupId:
+                type: string
+                format: uuid
+                description: >-
+                  Optional, always sent by the server. Resolve the name against
+                  `GET /groups`.
+                x-data-class: structure
               training:
                 type: string
+                deprecated: true
+                description: >-
+                  Deprecated: the contract release (ADR 0020 pull request 11)
+                  removes it; clients show the name of `trainingId`.
               group:
                 type: string
+                deprecated: true
+                description: >-
+                  Deprecated: the contract release (ADR 0020 pull request 11)
+                  removes it; clients show the name of `groupId`.
     WithClashes:
       type: object
       required:
@@ -9665,8 +9719,19 @@ components:
         date:
           type: string
           format: date
+        trainingId:
+          type: string
+          format: uuid
+          description: >-
+            Optional, always sent by the server. Resolve the name against `GET
+            /trainings`.
+          x-data-class: structure
         training:
           type: string
+          deprecated: true
+          description: >-
+            Deprecated: the contract release (ADR 0020 pull request 11) removes
+            it; clients show the name of `trainingId`.
         startTime:
           $ref: '#/components/schemas/Time'
         endTime:
@@ -9683,8 +9748,19 @@ components:
               - resources
               - coaches
             properties:
+              groupId:
+                type: string
+                format: uuid
+                description: >-
+                  Optional, always sent by the server. Resolve the name against
+                  `GET /groups`.
+                x-data-class: structure
               group:
                 type: string
+                deprecated: true
+                description: >-
+                  Deprecated: the contract release (ADR 0020 pull request 11)
+                  removes it; clients show the name of `groupId`.
               action:
                 type: string
                 x-extensible-enum:
@@ -9727,11 +9803,24 @@ components:
         reason:
           type: string
     CoachName:
-      description: One coach slot; `name` is null for an open slot.
+      description: One coach slot; `personId` and `name` are null for an open slot.
       type: object
       properties:
+        personId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: >-
+            Optional, always sent by the server. The coach; resolve the name
+            against `GET /people`.
+          x-data-class: structure
         name:
           $ref: '#/components/schemas/NullableString'
+          deprecated: true
+          description: >-
+            Deprecated: the contract release (ADR 0020 pull request 11) removes
+            it; clients show the name of `personId`.
     PlanPreview:
       type: object
       required:
@@ -9757,13 +9846,39 @@ components:
               date:
                 type: string
                 format: date
+              calendarEntryId:
+                type: string
+                format: uuid
+                description: >-
+                  Optional, always sent by the server. The `no_training`
+                  calendar entry; resolve its label against `GET /calendar`.
+                x-data-class: structure
+              trainingId:
+                type:
+                  - string
+                  - 'null'
+                format: uuid
+                description: >-
+                  Optional, always sent by the server. The suppressed training
+                  (for a facility entry, one item per training); null for an
+                  entry limited to nothing. Resolve the name against `GET
+                  /trainings`.
+                x-data-class: structure
               training:
                 type:
                   - string
                   - 'null'
-                description: Name of the training the entry is limited to; null for all.
+                deprecated: true
+                description: >-
+                  Name of the training the entry is limited to; null for all.
+                  Deprecated: the contract release (ADR 0020 pull request 11)
+                  removes it; clients show the name of `trainingId`.
               label:
                 type: string
+                deprecated: true
+                description: >-
+                  Deprecated: the contract release (ADR 0020 pull request 11)
+                  removes it; clients show the label of `calendarEntryId`.
         clashes:
           type: array
           description: >-

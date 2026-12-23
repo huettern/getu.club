@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { isoWeekday } from "../src/plan.js";
+import { addDays, isoWeekday } from "../src/plan.js";
 import { as, setup, ymd } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
@@ -320,5 +320,39 @@ describe("rebuild keeps sessions with attendance (ADR 0015 decision 1)", () => {
     expect((await lea("DELETE", `/training-times/${time.id}`)).statusCode).toBe(204);
     expect((await gen("rebuild")).statusCode).toBe(200);
     expect((await s.db.query("SELECT count(*)::int AS n FROM session WHERE id = ANY($1)", [sessions.map((x) => x.id)])).rows[0].n).toBe(3);
+  });
+});
+
+describe("ids on v2 (ADR 0020 decision 6), none on v1", () => {
+  it("names the training, group, coach, clash group and suppressed entry by id", async () => {
+    const v2 = await as(s.app, "lea", "v2");
+    const day = ymd(3);
+    const t = (await lea("POST", "/trainings", { name: "Ids Test" })).json();
+    await lea("POST", `/trainings/${t.id}/times`, { weekday: isoWeekday(day), startTime: "17:00", endTime: "18:00", hallId: hall.id });
+    const g = (await lea("POST", `/trainings/${t.id}/groups`, { name: "IT 1", level: "x", coachesNeeded: 1, rotation: ["Ba"], perSession: 1 })).json();
+    const ce = (await s.db.query("INSERT INTO calendar_entry (from_date, to_date, label, no_training, training_id) VALUES ($1, $1, 'Ferien', true, $2) RETURNING id", [day, t.id])).rows[0].id;
+    const r = { from: day, to: addDays(day, 7) };
+    const p = (await v2("POST", "/plan/preview", r)).json();
+    expect(p.skipped).toEqual([{ date: day, calendarEntryId: ce, trainingId: t.id, training: "Ids Test", label: "Ferien" }]);
+    const item = p.items.find((i: any) => i.trainingId === t.id);
+    expect(item.groups[0]).toMatchObject({ groupId: g.id, coaches: [{ personId: null, name: null }] });
+    const old = (await lea("POST", "/plan/preview", r)).json();
+    expect(old.skipped[0]).not.toHaveProperty("calendarEntryId");
+    const oldItem = old.items.find((i: any) => i.training === "Ids Test");
+    expect(oldItem).not.toHaveProperty("trainingId");
+    expect(oldItem.groups[0]).not.toHaveProperty("groupId");
+    expect(oldItem.groups[0].coaches[0]).not.toHaveProperty("personId");
+    await s.db.query("DELETE FROM calendar_entry WHERE id = $1", [ce]);
+    await lea("PATCH", `/trainings/${t.id}`, { archived: true });
+
+    // a hall without capacity: the clash names both ids
+    const h = await newHall("Ohne Reck 2");
+    await lea("PATCH", `/halls/${h.id}`, { resources: { Ba: 1, Bo: 1, SR: 1, Sp: 1 } });
+    const x = (await lea("POST", "/sessions", { trainingId: training.id, date: "2031-09-01", startTime: "10:00", endTime: "11:00", hallId: h.id })).json();
+    await s.db.query("UPDATE group_session SET resources = '{RE}' WHERE session_id = $1 AND group_id = $2", [x.id, group.id]);
+    const patched = (await v2("PATCH", `/sessions/${x.id}`, { facilityId: h.id })).json();
+    expect(patched.clashes[0].groups).toEqual([{ trainingId: training.id, groupId: group.id, training: "Plan Test", group: "PT 1" }]);
+    const patchedV1 = (await lea("PATCH", `/sessions/${x.id}`, { hallId: h.id })).json();
+    expect(patchedV1.clashes[0].groups).toEqual([{ training: "Plan Test", group: "PT 1" }]);
   });
 });

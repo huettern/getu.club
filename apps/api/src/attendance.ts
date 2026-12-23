@@ -68,6 +68,12 @@ async function loadDay(q: Q, d: string, meId: string, per: boolean) {
   // Leitung per group: the saved list, else the plan's filled coach slots; open slots are only counted.
   const saved = (await q.query("SELECT l.group_id AS gid, l.session_id AS sid, p.id, p.name, l.function, l.id AS rid, b64u(l.function_ct) AS fct FROM attendance_leader l JOIN person p ON p.id = l.person_id WHERE l.date = $1", [d])).rows;
   const slots = (await q.query(`SELECT s.group_session_id AS gsid, p.id, p.name, p.coach_function AS function, to_char(s.until_time, 'HH24:MI') AS until FROM coach_slot s LEFT JOIN person p ON p.id = s.person_id WHERE s.group_session_id = ANY($1)`, [groups.map((g) => g.gsid).filter(Boolean)])).rows;
+  // Each entry's J+S course functions, the source a save copies a leader's function from; the first course by id wins per person.
+  const cfRows = isV2() ? (await q.query(
+    `SELECT jx.id AS sid, f.person_id AS pid, f.id AS rid, f.function, b64u(f.function_ct) AS fct FROM session jx JOIN js_course jc ON NOT jc.archived AND ${covers("jx", "jc")} JOIN js_course_function f ON f.course_id = jc.id WHERE jx.id = ANY($1) ORDER BY jc.id`,
+    [groups.map((g) => g.sid).filter(Boolean)],
+  )).rows : [];
+  const courseFns = (sid: string | null) => cfRows.filter((r, i) => r.sid === sid && cfRows.findIndex((o) => o.sid === sid && o.pid === r.pid) === i);
   // A person is listed in their active home group, and (greyed) also where their row is when that differs from home or home is archived.
   const people = (await q.query(
     `SELECT p.id, p.name, x.group_id AS home FROM person p JOIN participation x ON x.person_id = p.id WHERE NOT p.participant_archived AND 'participant' = ANY(p.roles)`,
@@ -95,12 +101,13 @@ async function loadDay(q: Q, d: string, meId: string, per: boolean) {
       for (const r of rows) if (here.has(r.id) && r.gid === g.id && !members.some((m) => m.id === r.id)) members.push({ id: r.id, name: r.name, present: true, moved: true });
       const own = saved.filter((l) => l.gid === g.id && ofEntry(l.sid));
       const plan = own.length || g.ro ? [] : slots.filter((s) => s.gsid === g.gsid);
-      const leaders = (own.length ? own : plan.filter((s) => s.id)).map((l) => ({ id: l.id, name: l.name, function: l.function, until: slots.find((s) => s.gsid === g.gsid && s.id === l.id)?.until ?? null, ...(isV2() && { rowId: l.rid ?? null, functionCt: l.fct ?? null }) })).sort(byName);
+      const cf = courseFns(g.sid ?? null);
+      const leaders = (own.length ? own : plan.filter((s) => s.id)).map((l) => ({ id: l.id, name: l.name, function: (!own.length && cf.find((r) => r.pid === l.id)?.function) || l.function, until: slots.find((s) => s.gsid === g.gsid && s.id === l.id)?.until ?? null, ...(isV2() && { rowId: l.rid ?? null, functionCt: l.fct ?? null }) })).sort(byName);
       return {
         group: { id: g.id, name: g.name, level: g.level, ...(isV2() && { color: g.color }), training: { id: g.tid, name: g.tname } },
         ...(isV2() && { sessionId: g.sid ?? null, readOnly: g.ro }), startTime: g.startTime, endTime: g.endTime, mine: g.mine,
         recordedBy: g.rid ? { id: g.rid, name: g.rname } : null, recordedAt: g.recordedAt, ...(isV2() && { rowId: g.rowId ?? null, presentCt: g.presentCt ?? null, presentCount: g.presentCount }), empty: g.empty, ...(isV2() && { skipped: g.skipped }),
-        leaders, leadersPrefilled: !own.length && leaders.length > 0, openSlots: plan.filter((s) => !s.id).length,
+        leaders, ...(isV2() && { courseFunctions: cf.map((r) => ({ personId: r.pid, rowId: r.rid, function: r.function, functionCt: r.fct })) }), leadersPrefilled: !own.length && leaders.length > 0, openSlots: plan.filter((s) => !s.id).length,
         members: members.sort(byName),
       };
     }),

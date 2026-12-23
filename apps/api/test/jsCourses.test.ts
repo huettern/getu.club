@@ -305,8 +305,8 @@ describe("J+S course times (ADR 0015 decisions 2, 3, 5)", () => {
 describe("J+S courses on v2 (ADR 0015 decisions 2, 3, 5, 6)", () => {
   const P = { from: "2017-01-01", to: "2017-12-31" };
   const MON = "2017-03-06", MON2 = "2017-03-13";
-  let v2: Awaited<ReturnType<typeof as>>;
-  beforeAll(async () => { v2 = await as(s.app, "lea", "v2"); });
+  let v2: Awaited<ReturnType<typeof as>>, marco2: Awaited<ReturnType<typeof as>>;
+  beforeAll(async () => { [v2, marco2] = [await as(s.app, "lea", "v2"), await as(s.app, "marco", "v2")]; });
   /** A training with one group, one time (Monday 18:00) and a session on it. */
   const mk = async (date = MON) => {
     const t = await makeTraining(s.db, date, "18:00", [], "21:00");
@@ -361,6 +361,36 @@ describe("J+S courses on v2 (ADR 0015 decisions 2, 3, 5, 6)", () => {
     expect((await marco("PUT", fn(), { function: "leiter" })).statusCode).toBe(404); // v1 has no such route
     const audited = (await s.db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'js.course.function' AND detail->>'courseId' = $1", [c.id])).rows[0].n;
     expect(audited).toBe(4); // set, set to own (removes), set, delete; the second delete changed nothing
+  });
+
+  it("attendance lists the course functions covering the session; a prefilled leader takes the course function over their own (v2 only)", async () => {
+    const m = await mk(), c = (await create([time(m)])).json();
+    await s.db.query("UPDATE person SET coach_function = 'leiter' WHERE id = $1", [marcoId]);
+    await s.db.query("INSERT INTO coach_slot (group_session_id, person_id, origin) VALUES ($1, $2, 'regular')", [m.groupSessionId, marcoId]);
+    const day = async (call: typeof v2) => (await call("GET", `/attendance?date=${MON}`)).json().groups.find((g: any) => g.group.id === m.gid);
+    expect((await day(v2)).courseFunctions).toEqual([]);
+    expect((await day(v2)).leaders[0].function).toBe("leiter");
+    expect((await v2("PUT", `/js/courses/${c.id}/functions/${marcoId}`, { function: "hilfsleiter" })).statusCode).toBe(204);
+    const row = (await s.db.query("SELECT id FROM js_course_function WHERE course_id = $1", [c.id])).rows[0].id;
+    const g = await day(v2);
+    expect(g.courseFunctions).toEqual([{ personId: marcoId, rowId: row, function: "hilfsleiter", functionCt: null }]);
+    expect(g).toMatchObject({ leadersPrefilled: true, leaders: [{ id: marcoId, function: "hilfsleiter" }] });
+    const old = await day(lea);
+    expect(old).not.toHaveProperty("courseFunctions");
+    expect(old.leaders[0].function).toBe("leiter");
+    expect((await v2("GET", "/js/missing-numbers")).statusCode).toBe(404);
+  });
+
+  it("the period of a course is audited as js.export; an unknown course is 404 and nothing is written", async () => {
+    const m = await mk(), c = (await create([time(m)])).json();
+    const q = (id?: string) => `/attendance/period?from=${MON}&to=${MON2}${id ? `&courseId=${id}` : ""}`;
+    const n = async () => (await s.db.query("SELECT detail FROM audit_log WHERE action = 'js.export' AND detail->>'courseId' = $1", [c.id])).rows.map((r) => r.detail);
+    expect((await v2("GET", q())).statusCode).toBe(200);
+    expect(await n()).toEqual([]);
+    expect((await v2("GET", q(c.id))).statusCode).toBe(200);
+    expect(await n()).toEqual([{ courseId: c.id, from: MON, to: MON2, lines: expect.any(Number) }]);
+    expect((await v2("GET", q("00000000-0000-4000-8000-000000000000"))).statusCode).toBe(404);
+    expect((await marco2("GET", q(c.id))).statusCode).toBe(403);
   });
 
   it("the function routes need the J+S role: 403 for others, 401 without a session", async () => {

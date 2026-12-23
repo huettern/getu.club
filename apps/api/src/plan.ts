@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { isV2 } from "./codes.js";
 import { HttpError } from "./errors.js";
 import { packets, type PacketId } from "./packets.js";
 
@@ -12,7 +13,7 @@ export type Rules = {
   times: { id: string; trainingId: string; weekday: number; start: string; end: string; hall: HallRef }[];
   groups: { id: string; trainingId: string; name: string; coachesNeeded: number; rotation: string[]; perSession: number; pos: number; archived: boolean }[];
   regular: { groupId: string; timeId: string; personId: string }[];
-  calendar: { from: string; to: string; label: string; noTraining: boolean; trainingId: string | null; hallId: string | null }[];
+  calendar: { id?: string; from: string; to: string; label: string; noTraining: boolean; trainingId: string | null; hallId: string | null }[];
   absencesA: { personId: string; date: string }[];
   resources: Resources;
   people: Record<string, string>; // Person id to name, for the preview.
@@ -32,26 +33,26 @@ export type Op =
   | { op: "updateSession"; id: string; start: string; end: string; hallId: string }
   | { op: "updateGroupSession"; id: string; disciplines: string[]; slots?: { deleteIds: string[]; add: (string | null)[] } }
   | { op: "removeSession"; id: string };
-export type Before = { disciplines: string[]; coaches: { name: string | null }[] };
+export type Before = { disciplines: string[]; coaches: { personId?: string | null; name: string | null }[] };
 export type Item = {
   action: "create" | "update" | "unchanged" | "remove" | "kept" | "conflict";
-  date: string; training: string; color: string; startTime: string; endTime: string; hall: HallRef;
-  groups: { group: string; action: "create" | "update" | "unchanged" | "kept" | "remove"; before: Before | null; disciplines: string[]; coaches: { name: string | null }[] }[];
+  date: string; trainingId?: string; training: string; color: string; startTime: string; endTime: string; hall: HallRef;
+  groups: { groupId?: string; group: string; action: "create" | "update" | "unchanged" | "kept" | "remove"; before: Before | null; disciplines: string[]; coaches: { personId?: string | null; name: string | null }[] }[];
   reason?: string;
 };
 export type Summary = { create: number; update: number; unchanged: number; remove: number; kept: number; conflicts: number; clashes: number };
-export type Skipped = { date: string; training: string | null; label: string };
+export type Skipped = { date: string; calendarEntryId?: string; trainingId?: string | null; training: string | null; label: string };
 export type Diff = { items: Item[]; skipped: Skipped[]; summary: Summary; clashes: Clash[]; ops: Op[]; token: string };
 
-export type ClashInput = { packet?: PacketId; date: string; hall: HallRef; start: string; end: string; training: string; group: string; disciplines: string[]; planned: boolean };
-export type Clash = { date: string; hall: HallRef; discipline: string; from: string; to: string; capacity: number; groups: { training: string; group: string }[] };
+export type ClashInput = { packet?: PacketId; date: string; hall: HallRef; start: string; end: string; training: string; group: string; trainingId?: string; groupId?: string; disciplines: string[]; planned: boolean };
+export type Clash = { date: string; hall: HallRef; discipline: string; from: string; to: string; capacity: number; groups: { trainingId?: string; groupId?: string; training: string; group: string }[] };
 
 /** Clashes among planned group sessions. Each packet checks only its own trainings' group sessions (decision 3 of ADR 0013, an architecture decision record). */
 export function findClashes(items: ClashInput[], resources: Resources): Clash[] {
-  const who = new Map<string, { training: string; group: string }>(); // One object per training and group, so a packet lists each once.
+  const who = new Map<string, { trainingId?: string; groupId?: string; training: string; group: string }>(); // One object per training and group, so a packet lists each once.
   const intern = (i: ClashInput) => {
     const key = `${i.training}\0${i.group}`;
-    if (!who.has(key)) who.set(key, { training: i.training, group: i.group });
+    if (!who.has(key)) who.set(key, { ...(isV2() && { trainingId: i.trainingId, groupId: i.groupId }), training: i.training, group: i.group });
     return who.get(key)!;
   };
   const halls = new Map(items.map((i) => [i.hall.id, i.hall]));
@@ -72,7 +73,7 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
   if (!(from >= today) || to < from || to > addDays(from, 366)) throw new HttpError(400, "validation");
 
   const training = new Map(rules.trainings.map((t) => [t.id, t]));
-  const person = (id: string | null) => ({ name: id ? rules.people[id] ?? id : null });
+  const person = (id: string | null) => ({ ...(isV2() && { personId: id }), name: id ? rules.people[id] ?? id : null });
   const absent = new Set(rules.absencesA.map((a) => `${a.personId}|${a.date}`));
   const last = new Map(Object.entries(existing.lastDisciplines));
   const items: Item[] = [];
@@ -94,8 +95,8 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
     // An entry covers a time when it has no scope, or when its training or hall is the time's.
     const covers = (c: Rules["calendar"][number], t: Rules["times"][number]) => (c.trainingId ? c.trainingId === t.trainingId : c.hallId ? c.hallId === t.hall.id : true);
     for (const c of off) {
-      if (c.hallId) for (const name of new Set(onDay.filter((t) => covers(c, t)).map((t) => training.get(t.trainingId)!.name))) skipped.push({ date, training: name, label: c.label }); // A hall entry names each training it stops.
-      else if (onDay.some((t) => covers(c, t))) skipped.push({ date, training: c.trainingId ? training.get(c.trainingId)?.name ?? null : null, label: c.label });
+      if (c.hallId) for (const tid of new Set(onDay.filter((t) => covers(c, t)).map((t) => t.trainingId))) { const name = training.get(tid)!.name; skipped.push({ date, ...(isV2() && { calendarEntryId: c.id, trainingId: tid }), training: name, label: c.label }); } // A hall entry names each training it stops.
+      else if (onDay.some((t) => covers(c, t))) skipped.push({ date, ...(isV2() && { calendarEntryId: c.id, trainingId: c.trainingId }), training: c.trainingId ? training.get(c.trainingId)?.name ?? null : null, label: c.label });
     }
     const expected = onDay
       .filter((t) => !off.some((c) => covers(c, t)))
@@ -146,13 +147,13 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
         }
         const planned = eff.planned && (eg?.status ?? "planned") === "planned";
         if (disciplines.length && planned) last.set(g.id, disciplines); // Cancelled rows do not advance the rotation.
-        rows.push({ group: g.name, action, before, disciplines, coaches: slots.map(person) });
-        finals.push({ packet: tr.packet, date, ...eff, planned, training: tr.name, group: g.name, disciplines });
+        rows.push({ ...(isV2() && { groupId: g.id }), group: g.name, action, before, disciplines, coaches: slots.map(person) });
+        finals.push({ packet: tr.packet, date, ...eff, planned, training: tr.name, group: g.name, trainingId: tr.id, groupId: g.id, disciplines });
       }
 
       if (!ex) {
         ops.push({ op: "createSession", trainingId: t.trainingId, timeId: t.id, date, start: t.start, end: t.end, hallId: t.hall.id, groups: newGroups });
-        items.push({ action: "create", date, training: tr.name, color: tr.color, startTime: t.start, endTime: t.end, hall: t.hall, groups: rows });
+        items.push({ action: "create", date, ...(isV2() && { trainingId: tr.id }), training: tr.name, color: tr.color, startTime: t.start, endTime: t.end, hall: t.hall, groups: rows });
         continue;
       }
       if (sessionFix) {
@@ -163,7 +164,7 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
       const action: Item["action"] = mode === "rebuild" && ex.edited ? "kept"
         : rows.some((r) => r.action === "create" || r.action === "update") ? "update" : rows.some((r) => r.action === "kept") ? "kept" : "unchanged";
       items.push({
-        action, date, training: tr.name, color: tr.color, startTime: eff.start, endTime: eff.end, hall: eff.hall, groups: rows,
+        action, date, ...(isV2() && { trainingId: tr.id }), training: tr.name, color: tr.color, startTime: eff.start, endTime: eff.end, hall: eff.hall, groups: rows,
         ...(action === "kept" && { reason: ex.edited || ex.groups.some((g) => g.edited) ? "edited" : "has claimed or assigned slots" }),
       });
     }
@@ -172,10 +173,10 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
   if (mode === "rebuild") {
     for (const s of existing.sessions.filter((s) => s.timeId && !seen.has(s.id))) {
       const tr = training.get(s.trainingId);
-      const head = { date: s.date, training: tr?.name ?? "", color: tr?.color ?? "petrol", startTime: s.start, endTime: s.end, hall: s.hall };
+      const head = { date: s.date, ...(isV2() && { trainingId: s.trainingId }), training: tr?.name ?? "", color: tr?.color ?? "petrol", startTime: s.start, endTime: s.end, hall: s.hall };
       const rows = (action: "remove" | "kept") => s.groups.map((g) => {
         const now = { disciplines: g.disciplines, coaches: g.slots.map((x) => person(x.personId)) };
-        return { group: rules.groups.find((x) => x.id === g.groupId)?.name ?? "", action, before: action === "remove" ? now : null, ...now };
+        return { ...(isV2() && { groupId: g.groupId }), group: rules.groups.find((x) => x.id === g.groupId)?.name ?? "", action, before: action === "remove" ? now : null, ...now };
       });
       const held = s.edited || s.groups.some((g) => g.edited || holds(g));
       if (held) items.push({ action: "conflict", ...head, groups: rows("kept"), reason: s.edited || s.groups.some((g) => g.edited) ? "edited" : "has claimed or assigned slots" });
@@ -188,7 +189,7 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
 
   const removed = new Set(ops.flatMap((o) => (o.op === "removeSession" ? [o.id] : [])));
   for (const x of existing.sessions.filter((x) => !seen.has(x.id) && !removed.has(x.id)))
-    for (const g of x.groups) finals.push({ packet: training.get(x.trainingId)?.packet, date: x.date, hall: x.hall, start: x.start, end: x.end, planned: x.status === "planned" && g.status === "planned", training: training.get(x.trainingId)?.name ?? "", group: rules.groups.find((r) => r.id === g.groupId)?.name ?? "", disciplines: g.disciplines });
+    for (const g of x.groups) finals.push({ packet: training.get(x.trainingId)?.packet, date: x.date, hall: x.hall, start: x.start, end: x.end, planned: x.status === "planned" && g.status === "planned", training: training.get(x.trainingId)?.name ?? "", group: rules.groups.find((r) => r.id === g.groupId)?.name ?? "", trainingId: x.trainingId, groupId: g.groupId, disciplines: g.disciplines });
   const clashes = [...new Set(finals.map((f) => f.date))].sort().flatMap((d) => findClashes(finals.filter((f) => f.date === d), rules.resources));
 
   items.sort((a, b) => a.date.localeCompare(b.date) || a.startTime.localeCompare(b.startTime)); // Stable sort: ties keep the training order.
