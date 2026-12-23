@@ -741,6 +741,7 @@ components:
         webmasterEmail: { type: string, maxLength: 200 }
         minAndroidVersion: { type: string, pattern: '^\d+(\.\d+){0,3}$', description: 'Android builds below this dotted version get 426 `client_outdated`; `0` (the default) lets every build in.' }
         minIosVersion: { type: string, pattern: '^\d+(\.\d+){0,3}$', description: 'The same for iOS builds.' }
+        privacyVersion: { type: [string, 'null'], minLength: 1, maxLength: 40, description: 'The version of the privacy policy every account must accept (`GET /me/privacy`); null (the default) switches the gate off. Set it only once every client at the minimum version shows the agreement screen.' }
     PlatformSettingsPatch:
       type: object
       additionalProperties: false
@@ -761,6 +762,7 @@ components:
         webmasterEmail: { type: string, maxLength: 200 }
         minAndroidVersion: { type: string, pattern: '^\d+(\.\d+){0,3}$', description: 'Android builds below this dotted version get 426 `client_outdated`; `0` (the default) lets every build in.' }
         minIosVersion: { type: string, pattern: '^\d+(\.\d+){0,3}$', description: 'The same for iOS builds.' }
+        privacyVersion: { type: [string, 'null'], minLength: 1, maxLength: 40, description: 'The version of the privacy policy every account must accept (`GET /me/privacy`); null (the default) switches the gate off. Set it only once every client at the minimum version shows the agreement screen.' }
     Status:
       type: object
       required: [env, version, buildDate, publicUrl, database, sessions]

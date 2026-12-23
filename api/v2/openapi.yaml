@@ -6134,9 +6134,15 @@ paths:
         Role club_admin with an account key. Each wrap is `crypto_box_seal(ck,
         recipient xPk)` with the signature of crypto spec §6.2, made by the
         caller (the server checks it against the caller's `sPk`; 400
-        `validation`). A recipient is an account with a person in this club
-        entitled to the scope, or the club recovery key (`accountId` null), and
-        a member's wrap goes to the key the roster lists for that account,
+        `validation`). A wrap to the club recovery key (`accountId` null) signs
+        the first 16 bytes of the `x_pk` of the latest `recovery_key` roster
+        entry (the club's `crk.pk`) in place of the account id (ADR 0023
+        decision 2); the server checks that under the roster lock and answers
+        409 `roster_stale` for the whole request when there is no such entry or
+        the signature does not verify, so the client reads the roster again and
+        wraps to the newest key. A recipient is an account with a person in this
+        club entitled to the scope, or the club recovery key (`accountId` null),
+        and a member's wrap goes to the key the roster lists for that account,
         whatever the epoch (400 `validation` for a removed member or a key the
         roster does not list yet).
 
@@ -10396,6 +10402,16 @@ components:
           type: string
           pattern: ^\d+(\.\d+){0,3}$
           description: The same for iOS builds.
+        privacyVersion:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 40
+          description: >-
+            The version of the privacy policy every account must accept (`GET
+            /me/privacy`); null (the default) switches the gate off. Set it only
+            once every client at the minimum version shows the agreement screen.
     PlatformSettingsPatch:
       type: object
       additionalProperties: false
@@ -10455,6 +10471,16 @@ components:
           type: string
           pattern: ^\d+(\.\d+){0,3}$
           description: The same for iOS builds.
+        privacyVersion:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 40
+          description: >-
+            The version of the privacy policy every account must accept (`GET
+            /me/privacy`); null (the default) switches the gate off. Set it only
+            once every client at the minimum version shows the agreement screen.
     Status:
       type: object
       required:

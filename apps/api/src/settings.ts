@@ -74,10 +74,13 @@ export const getSettings = async (q: Q): Promise<Settings> => {
   return { ...DEFAULTS, ...Object.fromEntries(rows.filter((r) => r.key in DEFAULTS).map((r) => [r.key, r.value])) };
 };
 
-/** Platform settings that only version 2 shows: the lowest client build per platform, as a dotted version; "0" lets every build in. Stored in `platform_setting`. */
-export const CLIENT_MINIMUMS = { minAndroidVersion: "0", minIosVersion: "0" };
-export const CLIENT_MINIMUM_PROPS = Object.fromEntries(Object.keys(CLIENT_MINIMUMS).map((k) => [k, { type: "string", pattern: "^\\d+(\\.\\d+){0,3}$" }]));
-export const CLIENT_MINIMUM_LABELS = { minAndroidVersion: "Mindestversion Android", minIosVersion: "Mindestversion iOS" };
+/** Platform settings that only version 2 shows, stored in `platform_setting`: the lowest client build per platform ("0" lets every build in) and `privacyVersion` (null = privacy gate off, ADR 0008 decision 4). */
+export const CLIENT_MINIMUMS = { minAndroidVersion: "0", minIosVersion: "0", privacyVersion: null as string | null };
+export const CLIENT_MINIMUM_PROPS = {
+  ...Object.fromEntries(["minAndroidVersion", "minIosVersion"].map((k) => [k, { type: "string", pattern: "^\\d+(\\.\\d+){0,3}$" }])),
+  privacyVersion: { type: ["string", "null"], minLength: 1, maxLength: 40 },
+};
+export const CLIENT_MINIMUM_LABELS = { minAndroidVersion: "Mindestversion Android", minIosVersion: "Mindestversion iOS", privacyVersion: "Version der Datenschutzerklärung" };
 
 export const getClientMinimums = async (q: Q) => ({
   ...CLIENT_MINIMUMS,

@@ -58,6 +58,15 @@ describe("X-Client", () => {
     expect((await (await as(s.app, "lea"))("GET", "/platform/settings")).json()).not.toHaveProperty("minIosVersion");
     await lea("PATCH", "/platform/settings", { minIosVersion: "0" });
   });
+
+  it("switches the privacy gate on and off through privacyVersion", async () => {
+    const lea = await as(s.app, "lea", "v2");
+    expect((await lea("GET", "/platform/settings")).json().privacyVersion).toBeNull();
+    expect((await lea("PATCH", "/platform/settings", { privacyVersion: "" })).statusCode).toBe(400);
+    expect((await lea("PATCH", "/platform/settings", { privacyVersion: "2027-01" })).json().privacyVersion).toBe("2027-01");
+    expect((await lea("GET", "/people")).json()).toMatchObject({ code: "privacy_acceptance_required" }); // the gate applies to the admin too
+    expect((await lea("PATCH", "/platform/settings", { privacyVersion: null })).json().privacyVersion).toBeNull(); // without accepting
+  });
 });
 
 describe("minimum versions and who may set them", () => {

@@ -52,10 +52,12 @@ const keyBody = (w: Who, o: Record<string, unknown> = {}) => ({
 });
 const keyed = async (name: string, roles?: string) => { const w = await person(name, roles); expect((await w.req("PUT", "/account/key", keyBody(w))).statusCode).toBe(200); return w; };
 
-/** A wrap as an admin's client builds it (crypto spec §6.2); the content is random bytes, the server cannot open it anyway. */
-const wrap = (signer: Who, club: string, scope: number, epoch: number, accountId: string | null, o: { sig?: Uint8Array; wrapped?: Buffer } = {}) => {
+/** The first 16 bytes of the newest `crk.pk` a test made per club: what a recovery-key wrap signs in place of an account id (ADR 0023). */
+const crkPrefix = new Map<string, Buffer>();
+/** A wrap as an admin's client builds it (crypto spec §6.2); the content is random bytes, the server cannot open it anyway. `signed` replaces the 16 bytes signed for a recovery-key wrap. */
+const wrap = (signer: Who, club: string, scope: number, epoch: number, accountId: string | null, o: { sig?: Uint8Array; wrapped?: Buffer; signed?: Buffer } = {}) => {
   const wrapped = o.wrapped ?? fill(81);
-  const sig = o.sig ?? sodium.crypto_sign_detached(cat("getu/v1/wrap|", u16(club), Buffer.from([scope]), u32(epoch), accountId ? u16(accountId) : Buffer.alloc(16), hash32(wrapped)), signer.s.privateKey);
+  const sig = o.sig ?? sodium.crypto_sign_detached(cat("getu/v1/wrap|", u16(club), Buffer.from([scope]), u32(epoch), accountId ? u16(accountId) : o.signed ?? crkPrefix.get(club) ?? Buffer.alloc(16), hash32(wrapped)), signer.s.privateKey);
   return { scope, epoch, accountId, wrapped: b64(wrapped), sig: b64(sig) };
 };
 
@@ -64,6 +66,7 @@ const rosterEntry = (signer: Who, club: string, o: { seq: number; prev: string; 
   const e: Record<string, unknown> = { seq: o.seq, prev_hash: o.prev, kind: o.kind ?? "member_added", account_id: o.account, roles: o.roles ?? ["coach"], at: "2026-12-01T10:00:00Z", x_pk: Buffer.from(o.x).toString("hex") };
   if (o.s !== null) e.s_pk = Buffer.from(o.s ?? new Uint8Array(32)).toString("hex");
   const raw = Buffer.from(canon(e));
+  if (o.kind === "recovery_key") crkPrefix.set(club, Buffer.from(o.x.subarray(0, 16)));
   return { body: { entry: b64(raw), sig: b64(sodium.crypto_sign_detached(cat("getu/v1/roster|", u16(club), raw), signer.s.privateKey)) }, hash: hash32(cat(Buffer.from(o.prev, "hex"), raw)).toString("hex") };
 };
 const ZERO = "0".repeat(64);
@@ -463,6 +466,8 @@ describe("signer against the roster in a club of its own", () => {
   it("leaves a removed member out of the wraps a new epoch needs", async () => {
     await next(adm, { account: co.accountId, roles: ["coach"], x: co.x.publicKey, s: co.s.publicKey });
     const put = (who: Who[]) => adm.req("PUT", "/club/keys", { wraps: [...who.map((w) => wrap(adm, C, 1, 1, w.accountId)), wrap(adm, C, 1, 1, null)] });
+    expect((await put([adm])).json()).toMatchObject({ status: 409, code: "roster_stale" }); // no recovery_key entry yet
+    await next(adm, { kind: "recovery_key", account: "00000000-0000-0000-0000-000000000000", roles: [], x: randomBytes(32), s: null });
     expect((await put([adm])).json()).toMatchObject({ status: 409, code: "wraps_incomplete" });
     await next(adm, { kind: "member_removed", account: co.accountId, roles: [], x: co.x.publicKey, s: co.s.publicKey });
     expect((await put([adm, co])).statusCode).toBe(400); // co still has a person row, a key and the coach role, but is removed
@@ -504,14 +509,27 @@ describe("departing admin in a club of its own (ADR 0021)", () => {
     await next(adm, { account: adm.accountId, roles: ["club_admin"], x: adm.x.publicKey, s: adm.s.publicKey });
     for (const a of [adm2, adm3, adm4]) await add(a, ["club_admin", "coach"]);
     await add(co);
+    await recovery(); // a wrap to the recovery key needs one
     const all = [adm, adm2, adm3, adm4];
     for (const [scope, who] of [[1, [...all, co]], [2, [...all, co]], [3, all], [131, all]] as const) expect((await put(adm, [...who.map((w) => wrap(adm, D, scope, 1, w.accountId)), wrap(adm, D, scope, 1, null)])).statusCode, `scope ${scope}`).toBe(204);
   });
 
-  it("marks scopes 1 to 3 for rotation when an admin is removed, demoted or changes key, not for a coach or the first recovery_key entry", async () => {
+  it("does not mark scopes for rotation for the first recovery_key entry", async () => {
+    const F = (await s.db.query("INSERT INTO club (slug, name) VALUES ('firstrec', 'Erste') RETURNING id")).rows[0].id;
+    const a = await keyed("fadm", "{coach,club_admin}");
+    await s.db.query("UPDATE person SET club_id = $1 WHERE id = $2", [F, a.personId]);
+    await s.db.query("UPDATE login_session SET club_id = $1 WHERE account_id = $2", [F, a.accountId]);
+    const e1 = rosterEntry(a, F, { seq: 1, prev: ZERO, account: a.accountId, roles: ["club_admin"], x: a.x.publicKey, s: a.s.publicKey });
+    expect((await a.req("POST", "/club/roster", e1.body)).statusCode).toBe(201);
+    await s.db.query("INSERT INTO club_scope (club_id, scope, epoch) VALUES ($1, 1, 1), ($1, 2, 1), ($1, 3, 1)", [F]);
+    const e2 = rosterEntry(a, F, { seq: 2, prev: e1.hash, kind: "recovery_key", account: NILA, roles: [], x: randomBytes(32), s: null });
+    expect((await a.req("POST", "/club/roster", e2.body)).statusCode).toBe(201);
+    expect((await s.db.query("SELECT scope, rotate FROM club_scope WHERE club_id = $1", [F])).rows.every((r) => r.rotate === false)).toBe(true);
+  });
+
+  it("marks scopes 1 to 3 for rotation when an admin is removed, demoted or changes key, not for a coach", async () => {
     await clear();
     await next(adm, { kind: "key_changed", account: co.accountId, roles: ["coach"], x: co.x.publicKey, s: co.s.publicKey });
-    await recovery();
     expect(await rot()).toEqual({ 1: false, 2: false, 3: false, 131: false });
     const on = { 1: true, 2: true, 3: true, 131: false };
     await next(adm, { kind: "role_changed", account: adm2.accountId, roles: ["club_admin", "coach", "head_coach"], x: adm2.x.publicKey, s: adm2.s.publicKey }); // stays an admin
@@ -527,7 +545,7 @@ describe("departing admin in a club of its own (ADR 0021)", () => {
     await clear();
     await next(adm, { kind: "role_changed", account: adm3.accountId, roles: ["coach"], x: adm3.x.publicKey, s: adm3.s.publicKey }); // adm3 was no admin any more
     expect(await rot()).toEqual({ 1: false, 2: false, 3: false, 131: false });
-    await recovery(); // the second one
+    await recovery(); // a replacement (the first entry was made before the scopes existed)
     expect(await rot()).toEqual(on);
   });
 
@@ -553,6 +571,18 @@ describe("departing admin in a club of its own (ADR 0021)", () => {
     expect(await stored()).toEqual(first);
   });
 
+  it("takes a recovery-key wrap only when it signs the prefix of the latest crk.pk (ADR 0023)", async () => {
+    const old = crkPrefix.get(D)!;
+    await recovery();
+    expect(crkPrefix.get(D)).not.toEqual(old);
+    const stale = (o: Parameters<typeof wrap>[5]) => put(adm, [wrap(adm, D, 2, 1, null, o)]);
+    expect((await stale({ signed: old })).json()).toMatchObject({ status: 409, code: "roster_stale" });
+    expect((await stale({ signed: Buffer.alloc(16) })).json()).toMatchObject({ status: 409, code: "roster_stale" });
+    const w = wrap(adm, D, 2, 1, null);
+    expect((await put(adm, [w])).statusCode).toBe(204);
+    expect((await crk(2, 1)).equals(Buffer.from(w.wrapped, "base64url"))).toBe(true);
+  });
+
   it("leaves recovery-key wraps unchanged without a newer recovery_key entry", async () => {
     // A club without any recovery_key entry: the wraps stay, and so does the answer.
     const E = (await s.db.query("INSERT INTO club (slug, name) VALUES ('norec', 'Ohne') RETURNING id")).rows[0].id;
@@ -561,6 +591,8 @@ describe("departing admin in a club of its own (ADR 0021)", () => {
     await s.db.query("UPDATE login_session SET club_id = $1 WHERE account_id = $2", [E, a.accountId]);
     const e = rosterEntry(a, E, { seq: 1, prev: ZERO, account: a.accountId, roles: ["club_admin"], x: a.x.publicKey, s: a.s.publicKey });
     expect((await a.req("POST", "/club/roster", e.body)).statusCode).toBe(201);
+    const r1 = rosterEntry(a, E, { seq: 2, prev: e.hash, kind: "recovery_key", account: NILA, roles: [], x: randomBytes(32), s: null }); // the first recovery key does not count as newer than the wraps
+    expect((await a.req("POST", "/club/roster", r1.body)).statusCode).toBe(201);
     const w1 = wrap(a, E, 1, 1, null);
     expect((await put(a, [wrap(a, E, 1, 1, a.accountId), w1])).statusCode).toBe(204);
     expect((await put(a, [wrap(a, E, 1, 1, null)])).statusCode).toBe(204);
@@ -626,6 +658,7 @@ describe("signatures of the vectors", () => {
     expect((await a1.req("PUT", "/club/keys", { wraps: [input("wrap_member"), input("wrap_recovery_key")] })).json()).toMatchObject({ status: 409, code: "wraps_incomplete" });
     await s.db.query("INSERT INTO club_scope (club_id, scope, epoch) VALUES ($1, 2, 1)", [V]);
     expect((await a1.req("PUT", "/club/keys", { wraps: [input("wrap_member"), input("wrap_recovery_key")] })).statusCode).toBe(204);
+    expect((await a1.req("PUT", "/club/keys", { wraps: [input("wrap_recovery_zero_signed")] })).json()).toMatchObject({ status: 409, code: "roster_stale" });
     for (const n of ["wrap_wrong_scope", "wrap_wrong_account_id", "wrap_signed_by_member", "wrap_suite_2"]) expect((await a1.req("PUT", "/club/keys", { wraps: [input(n)] })).statusCode, n).toBe(400);
     expect((await a1.req("PUT", "/club/keys", { wraps: [input("wrap_wrong_epoch")] })).statusCode).toBe(400); // epoch 2 under the signature of epoch 1
     expect((await c1.req("GET", "/club/keys")).json().wraps).toHaveLength(1);

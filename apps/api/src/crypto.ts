@@ -255,9 +255,10 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
     const wraps = (req.body as { wraps: { scope: number; epoch: number; accountId?: string | null; wrapped: string; sig: string }[] }).wraps.map((w) => {
       const wrapped = dec(w.wrapped, 81); // suite 1, then crypto_box_seal of a 32-byte key: 48 more than the key
       const sig = dec(w.sig, 64);
-      const msg = Buffer.concat([text("getu/v1/wrap|"), club, Buffer.from([w.scope]), u32(w.epoch), w.accountId ? uuid16(w.accountId) : Buffer.alloc(16), sodium.crypto_generichash(32, wrapped, null)]);
-      if (wrapped[0] !== 1 || (w.scope === 131 && w.epoch !== 1) || !sodium.crypto_sign_verify_detached(sig, msg, sPk)) throw bad();
-      return { scope: w.scope, epoch: w.epoch, accountId: w.accountId ?? null, wrapped, sig };
+      const msg = (id: Buffer) => Buffer.concat([text("getu/v1/wrap|"), club, Buffer.from([w.scope]), u32(w.epoch), id, sodium.crypto_generichash(32, wrapped, null)]);
+      // A recovery-key wrap signs the prefix of the roster's latest `crk.pk`, which only the transaction below can read (ADR 0023 decision 2).
+      if (wrapped[0] !== 1 || (w.scope === 131 && w.epoch !== 1) || (w.accountId && !sodium.crypto_sign_verify_detached(sig, msg(uuid16(w.accountId)), sPk))) throw bad();
+      return { scope: w.scope, epoch: w.epoch, accountId: w.accountId ?? null, wrapped, sig, msg };
     });
     if (new Set(wraps.map((w) => `${w.scope}|${w.epoch}|${w.accountId}`)).size !== wraps.length) throw bad();
     // The recovery wrap of an epoch outlives its last ciphertext when plaintext writes cleared it: prune first, in a transaction of its own, so the 409 below cannot undo it.
@@ -268,6 +269,9 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
     await tx(db, async (c) => {
       await c.query("SELECT pg_advisory_xact_lock(hashtext('club_keys:' || current_setting('app.club_id')))");
       const roster = await lockSigner(c, key, u.accountId);
+      const crkPk = (await c.query("SELECT x_pk FROM club_roster WHERE kind = 'recovery_key' ORDER BY seq DESC LIMIT 1")).rows[0]?.x_pk as Buffer | undefined;
+      // No recovery key yet, or a wrap signed for another one: the client read the roster before the newest entry (ADR 0023 decision 2).
+      if (wraps.some((w) => !w.accountId && (!crkPk || !sodium.crypto_sign_verify_detached(w.sig, w.msg(crkPk.subarray(0, 16)), sPk)))) throw new HttpError(409, "roster_stale");
       const members = (await c.query("SELECT p.account_id AS id, p.roles, k.x_pk FROM person p JOIN account_key k ON k.account_id = p.account_id WHERE p.roles && $1", [RELEVANT])).rows as { id: string; roles: string[]; x_pk: Buffer }[];
       const groups = [...new Set(wraps.map((w) => `${w.scope}|${w.epoch}`))].map((g) => g.split("|").map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
       for (const [scope, epoch] of groups) {

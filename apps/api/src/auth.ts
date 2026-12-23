@@ -35,8 +35,8 @@ export const assertPreloginSecret = (cfg: Pick<Config, "appEnv" | "preloginSecre
   if (cfg.preloginSecret.startsWith("change-me")) throw new Error("Refusing to start: PRELOGIN_SECRET is the placeholder of .env.prod.example.");
   if (cfg.appEnv === "prod" && cfg.preloginSecret === DEV_PRELOGIN_SECRET) throw new Error("Refusing to start: PRELOGIN_SECRET is the committed development value.");
 };
-/** Routes of /api/v2 that work before the privacy agreement is accepted, so an account can log in and accept it (`PUT /me/privacy`). */
-const PRIVACY_OPEN = /^\/api\/v2\/(auth\/|me$|me\/privacy$|healthz$)/;
+/** Routes of /api/v2 that work before the privacy agreement is accepted, so an account can log in and accept it (`PUT /me/privacy`); `/platform/settings` stays open (platform admin only) so the gate can always be switched off. */
+const PRIVACY_OPEN = /^\/api\/v2\/(auth\/|me$|me\/privacy$|platform\/settings$|healthz$)/;
 
 const RANK: Record<string, number> = { coach: 1, head_coach: 2, club_admin: 3 };
 const DAY = 86400_000;
