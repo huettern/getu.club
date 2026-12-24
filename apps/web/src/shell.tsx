@@ -19,6 +19,7 @@ export const ICONS = {
   plan: <Icon name="trainingsplan" />,
   board: <Icon name="leiterplanung" />,
   el: <Icon name="elemente" />,
+  contest: <Icon name="wettkampf" />,
   mine: <Icon name="meine" />,
   fb: <Icon name="feedback" />,
   admin: <Icon name="admin" />,

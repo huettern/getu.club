@@ -7,6 +7,14 @@ const vf = (f: string) => JSON.parse(readFileSync(new URL(`../../../../crypto/ve
 const v = vf('fields.json')
 beforeAll(() => k.loadSodium())
 
+describe('contest grade rule (spec §5)', () => {
+  const f = () => fieldOf('contest_score', 'value')
+  it('takes the integer hundredths from 0 to the preset maximum, no sign or leading zero', () => {
+    for (const t of ['0', '5', '935', '1000']) expect(valueOk(f(), t)).toBe(true)
+    for (const t of ['1001', '-1', '09', '9.35', '', ' 935']) expect(valueOk(f(), t)).toBe(false)
+  })
+})
+
 describe('field vectors v1', () => {
   it('the fixed names are the spec §5 table', () => {
     const spec = readFileSync(new URL('../../../../docs/security/crypto-spec.md', import.meta.url), 'utf8')

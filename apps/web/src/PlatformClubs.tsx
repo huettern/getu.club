@@ -10,7 +10,7 @@ import { Segmented } from './Segmented'
 import { SLUG, slugify } from './slug'
 import { CopyLink, day, dayTime, FEATURE_TEXT, needsText } from './platformUi'
 
-const SHORT: Record<Feature, string> = { trainingsplan: 'Plan', attendance: 'Anw.', elements: 'Elem.', lists: 'Übg.' }
+const SHORT: Record<Feature, string> = { trainingsplan: 'Plan', attendance: 'Anw.', elements: 'Elem.', lists: 'Übg.', contests: 'Wett.' }
 
 /** Route `/plattform`: all clubs. */
 export function PlatformClubs() {
@@ -175,7 +175,7 @@ export function PlatformNewClub() {
             <dt>Verein</dt><dd>{name.trim() || '–'}</dd>
             <dt>Kürzel</dt><dd>{shown || '–'}</dd>
             <dt>Vereinsadmin</dt><dd>{existing ? `${lookup.name}, bestehendes Konto` : `${adminFirst} ${adminLast}`.trim() || mail || '–'}</dd>
-            <dt>Funktionen</dt><dd>{features.length === FEATURES.length ? 'alle 4 an' : features.map((f) => FEATURE_LABEL[f]).join(', ') || 'keine'}</dd>
+            <dt>Funktionen</dt><dd>{features.length === FEATURES.length ? `alle ${FEATURES.length} an` : features.map((f) => FEATURE_LABEL[f]).join(', ') || 'keine'}</dd>
           </dl>
           <p className="muted sm">Wird im Plattform-Protokoll vermerkt.</p>
           {error && <p role="alert" className="error">{error}</p>}

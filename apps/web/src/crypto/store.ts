@@ -39,4 +39,4 @@ export const resetKeys = (p: KeyState = {}) => {
   state = p
   subs.forEach((f) => f())
 }
-export const useKeyState = () => useSyncExternalStore((cb) => (subs.add(cb), () => void subs.delete(cb)), keyState)
+export const useKeyState = () => useSyncExternalStore((cb) => (subs.add(cb), () => void subs.delete(cb)), keyState, keyState)

@@ -22,6 +22,10 @@ import { Board } from './Board'
 import { Attendance } from './Anwesenheit'
 import { Notifications } from './Benachrichtigungen'
 import { Start } from './Start'
+import { Wettkaempfe } from './Wettkaempfe'
+import { WettkampfPage } from './Wettkampf'
+import { WettkampfForm } from './WettkampfForm'
+import { Jahresrangliste, Turnerin } from './Jahresrangliste'
 import { Elemente } from './Elemente'
 import { ElementeLists, ElementListEditor } from './ElementLists'
 import { ElementPrint } from './ElementPrint'
@@ -38,8 +42,8 @@ import { PlatformClubPage, PlatformFeatures, PlatformMembers, PlatformSettingsTa
 import { PlatformSystem } from './PlatformSystem'
 import { PlatformUsers } from './PlatformUsers'
 
-const MoreItem = ({ to, icon, label, close }: { to: string; icon: ReactNode; label: string; close: () => void }) => (
-  <Link className="more-row" to={to} onClick={close}>{icon}<span>{label}</span><Icon name="chevron" size={18} /></Link>
+const MoreItem = ({ to, icon, label, sub, close }: { to: string; icon: ReactNode; label: string; sub?: string; close: () => void }) => (
+  <Link className="more-row" to={to} onClick={close}>{icon}<span>{label}{sub && <small className="muted block">{sub}</small>}</span><Icon name="chevron" size={18} /></Link>
 )
 
 /** Phone only: a grouped list (Navigation, Konto = account), with Abmelden (log out) apart at the bottom. */
@@ -50,13 +54,14 @@ function More({ me, manager, switchClub, logout, feedback, actAs }: { me: Me; ma
   const close = () => setOpen(false)
   return (
     <>
-      <button type="button" className={'rail-link more' + ((path.startsWith('/admin') || path.startsWith('/meine') || path.startsWith('/benachrichtigungen') || path.startsWith('/elemente')) ? ' active' : '')} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button type="button" className={'rail-link more' + ((path.startsWith('/admin') || path.startsWith('/meine') || path.startsWith('/benachrichtigungen') || path.startsWith('/elemente') || path.startsWith('/wettkaempfe')) ? ' active' : '')} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span className="lbl">Mehr</span>
       </button>
       {open && (
         <Sheet label="Mehr" onClose={close} head={<h2>{me.name}</h2>}>
           <section className="more-group" aria-labelledby="more-nav">
             <p className="lab" id="more-nav">Navigation</p>
+            {has('contests') && <MoreItem to="/wettkaempfe" icon={ICONS.contest} label="Wettkämpfe" sub="Rangliste, Noten, Jahresrangliste" close={close} />}
             {has('elements') && <MoreItem to="/elemente" icon={ICONS.el} label="Elemente" close={close} />}
             {has('trainingsplan') && <MoreItem to="/meine" icon={ICONS.mine} label="Meine Einsätze" close={close} />}
             {has('trainingsplan') && <MoreItem to="/benachrichtigungen" icon={<Icon name="bell" />} label="Benachrichtigungen" close={close} />}
@@ -114,6 +119,7 @@ function Layout() {
         {has('attendance') && <RailLink to="/anwesenheit" label="Anwesenheit" icon={ICONS.att} />}
         {has('trainingsplan') && <RailLink to="/trainingsplan" label="Trainingsplan" short="Plan" icon={ICONS.plan} />}
         {has('trainingsplan') && <RailLink to="/leiterplanung" label="Leiterplanung" short="Leitung" icon={ICONS.board} />}
+        {has('contests') && <RailLink to="/wettkaempfe" label="Wettkämpfe" icon={ICONS.contest} ph />}
         {has('trainingsplan') && <RailLink to="/meine" label="Meine Einsätze" icon={ICONS.mine} ph />}
         {has('elements') && <RailLink to="/elemente" label="Elemente" icon={ICONS.el} ph />}
         <FeedbackLink open={feedback.open} ph />
@@ -181,6 +187,14 @@ export function App() {
           <Route element={<Gate f="attendance" />}>
             <Route path="/anwesenheit" element={<Attendance />} />
             <Route path="/benachrichtigungen" element={<Notifications />} />
+          </Route>
+          <Route element={<Gate f="contests" />}>
+            <Route path="/wettkaempfe" element={<Wettkaempfe />} />
+            <Route path="/wettkaempfe/neu" element={<WettkampfForm />} />
+            <Route path="/wettkaempfe/jahresrangliste" element={<Jahresrangliste />} />
+            <Route path="/wettkaempfe/turnerin/:personId" element={<Turnerin />} />
+            <Route path="/wettkaempfe/:id" element={<WettkampfPage />} />
+            <Route path="/wettkaempfe/:id/bearbeiten" element={<WettkampfForm />} />
           </Route>
           <Route element={<Gate f="elements" />}>
             <Route path="/elemente" element={<Elemente />} />

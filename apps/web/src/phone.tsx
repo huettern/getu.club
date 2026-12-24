@@ -17,6 +17,7 @@ export const usePhone = () =>
   useSyncExternalStore(
     (cb) => (matchMedia(PHONE).addEventListener('change', cb), () => matchMedia(PHONE).removeEventListener('change', cb)),
     () => matchMedia(PHONE).matches,
+    () => false, // server render (tests): not a phone
   )
 
 const short = (date: string) => `${formatDay(date).slice(0, 2)} ${Number(date.slice(8))}.`

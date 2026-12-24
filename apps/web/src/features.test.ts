@@ -19,6 +19,10 @@ describe('features', () => {
     expect(setFeature(['lists', 'elements'], 'trainingsplan', true)).toEqual(['trainingsplan', 'elements', 'lists'])
     expect(setFeature(['trainingsplan'], 'attendance', false)).toEqual(['trainingsplan'])
   })
+  it('contests needs nothing and is labelled Wettkämpfe', () => {
+    expect(setFeature([], 'contests', true)).toEqual(['contests'])
+    expect(changeText([], ['contests'])).toBe('1 Änderung: Wettkämpfe an')
+  })
   it('words the change for the save bar', () => {
     expect(changeText(ALL, ALL)).toBe('')
     expect(changeText(ALL, ['trainingsplan', 'attendance', 'elements'])).toBe('1 Änderung: Übungen und Listen aus')

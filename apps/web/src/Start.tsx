@@ -10,6 +10,7 @@ import { usePhone } from './phone'
 import { Segmented } from './Segmented'
 import { Live, useAct } from './act'
 import { Apparatus } from './icons'
+import { LiveTile } from './Wettkaempfe'
 
 const Coaches = ({ g, me }: { g: GroupSession; me: Me }) => {
   const names = g.slots.flatMap((x) => (x.person ? [x.person.id === me.id ? 'Du' : x.person.name] : []))
@@ -46,6 +47,9 @@ export function Start() {
   const [next, ...after] = upcoming
   const nday = nextTrainingDay(days, now)
   const open = board.data ?? []
+  // The tile of a contest that is live now; a club without keys, or a locked tab, has none.
+  const contests = useQuery({ queryKey: ['contests', 'live'], queryFn: () => api.contests(), enabled: hasFeature(me, 'contests'), retry: false, refetchInterval: 15_000 })
+  const liveContests = (contests.data ?? []).filter((c) => c.status === 'live')
   const { msg, run } = useAct()
   const [view, setView] = useState('')
   const manager = me.roles.some((r) => r === 'head_coach' || r === 'club_admin')
@@ -68,7 +72,8 @@ export function Start() {
       </header>
       {plan.isError && <p role="alert" className="error">Der Plan konnte nicht geladen werden.</p>}
       <div className="scols">
-        {(tp || gaps.length > 0) && <div className="smain">
+        {(tp || gaps.length > 0 || liveContests.length > 0) && <div className="smain">
+          {liveContests.map((c) => <LiveTile key={c.id} c={c} />)}
           {gaps.length > 0 && (
             <section className="card snext sgaps" aria-label="Offene Anwesenheiten">
               <p className="lab">Offene Anwesenheiten</p>

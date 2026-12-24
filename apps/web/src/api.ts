@@ -7,7 +7,13 @@ import type { FieldKeys } from './crypto/fields'
 export type ResourceCode = string
 export type Role = 'coach' | 'head_coach' | 'club_admin' | 'js_coach' | 'participant'
 export type CoachFunction = 'leiter' | 'hilfsleiter'
-export type Feature = 'trainingsplan' | 'attendance' | 'elements' | 'lists'
+export type Feature = 'trainingsplan' | 'attendance' | 'elements' | 'lists' | 'contests'
+export type ContestStatus = 'planned' | 'live' | 'closed'
+/** A contest as the client holds it: name, categories and grades opened (they are sealed only, ADR 0019); `unreadable` counts grades that did not open. */
+export type ContestScore = { id: string; discipline: ResourceCode; value: number; updatedAt: string }
+export type ContestEntry = { id: string; personId: string; category: string; disciplines: ResourceCode[]; scores: ContestScore[] }
+export type ContestData = { id: string; packet: string; name: string; date: string; disciplines: ResourceCode[]; status: ContestStatus; entries: ContestEntry[]; updatedAt: string; unreadable: number }
+export type ContestEntryInput = { id?: string; personId: string; category: string; disciplines: ResourceCode[] }
 export type ClubStatus = 'active' | 'suspended'
 export type Club = { id: string; slug: string; name: string; hasLogo: boolean; features: Feature[]; status: ClubStatus }
 export type Me = { id: string; accountId: string; name: string; username: string | null; email: string | null; emailVerified: boolean; usernameLoginUntil: string | null; roles: Role[]; actingRole?: MemberRole | null; platformAdmin: boolean; club: Club | null }
@@ -253,6 +259,16 @@ const seal = async <B>(body: B, f: (d: D, k: FieldKeys, b: B) => B): Promise<B> 
 }
 const each = <T>(f: (d: D, k: FieldKeys, x: any) => any) => (d: D, k: FieldKeys, l: T[]) => l.map((x) => f(d, k, x)) as T[]
 
+/** Contests are sealed only: without the club keys in this tab there is nothing to show, never a plaintext fallback. */
+const keysOrThrow = () => {
+  const k = keyState().fields
+  if (!k) throw new Error('keys_locked')
+  return k
+}
+const contestRead = <T>(p: Promise<T>, f: (d: D, k: FieldKeys, r: T) => T): Promise<T> => p.then(async (r) => f(await import('./crypto/data'), keysOrThrow(), r))
+const sealedWith = async <T>(f: (d: D, k: FieldKeys) => T): Promise<T> => f(await import('./crypto/data'), keysOrThrow())
+const range = (from?: string, to?: string) => (from && to ? `?from=${from}&to=${to}` : '')
+
 const courses = (archived: boolean) => read(req<JsCourse[]>('GET', `/js/courses?archived=${archived}`), each<JsCourse>((d, k, c) => d.openCourse(k, c)))
 
 /** Reads the people and groups first, so names embedded in an answer resolve from them. */
@@ -440,5 +456,32 @@ export const api = {
   deleteCalendar: (id: string) => req<void>('DELETE', `/calendar/${id}`),
   affected: () => planNamed(req<Affected[]>('GET', '/calendar/affected'), (d, k, r) => d.openAffected(k, r)),
   preview: (r: PlanRange) => planNamed(req<PlanPreview>('POST', '/plan/preview', r), (d, k, p) => d.openPreview(k, p)),
+  contests: (from?: string, to?: string) => contestRead(req<ContestData[]>('GET', `/contests${range(from, to)}`), (d, k, l) => l.map((c) => d.openContest(k, c))),
+  /** Every contest of all seasons, for the Best tags, the prefilled categories and the Entwicklung chart. */
+  contestsAll: () => contestRead(req<ContestData[]>('GET', '/contests?all=true'), (d, k, l) => l.map((c) => d.openContest(k, c))),
+  contestsOf: (personId: string) => contestRead(req<ContestData[]>('GET', `/contests?personId=${personId}`), (d, k, l) => l.map((c) => d.openContest(k, c))),
+  contest: (id: string) => contestRead(req<ContestData>('GET', `/contests/${id}`), (d, k, c) => d.openContest(k, c)),
+  createContest: async (body: { name: string; date: string; disciplines: ResourceCode[]; status?: ContestStatus }) => {
+    const id = crypto.randomUUID()
+    const { name, ...rest } = body
+    return contestRead(req<ContestData>('POST', '/contests', { ...rest, id, nameCt: await sealedWith((d, k) => d.sealContestName(k, id, name)) }), (d, k, c) => d.openContest(k, c))
+  },
+  patchContest: async (id: string, body: Partial<{ name: string; date: string; disciplines: ResourceCode[]; status: ContestStatus }>) => {
+    const { name, ...rest } = body
+    return contestRead(req<ContestData>('PATCH', `/contests/${id}`, { ...rest, ...(name !== undefined && { nameCt: await sealedWith((d, k) => d.sealContestName(k, id, name)) }) }), (d, k, c) => d.openContest(k, c))
+  },
+  deleteContest: (id: string) => req<void>('DELETE', `/contests/${id}`),
+  /** A kept person sends the entry id read with the contest, a new one gets its own. */
+  putContestEntries: async (id: string, items: ContestEntryInput[]) => {
+    const body = await sealedWith((d, k) => items.map((i) => { const eid = i.id ?? crypto.randomUUID(); return { id: eid, personId: i.personId, disciplines: i.disciplines, categoryCt: d.sealContestCategory(k, eid, i.category) } }))
+    return contestRead(req<ContestData>('PUT', `/contests/${id}/entries`, body), (d, k, c) => d.openContest(k, c))
+  },
+  /** One grade on its own; a stored grade keeps its id. */
+  putContestScore: async (id: string, personId: string, discipline: ResourceCode, value: number, scoreId?: string) => {
+    const sid = scoreId ?? crypto.randomUUID()
+    const r = await req<{ id: string; updatedAt: string }>('PUT', `/contests/${id}/entries/${personId}/scores/${discipline}`, { id: sid, valueCt: await sealedWith((d, k) => d.sealContestGrade(k, sid, value)) })
+    return { id: r.id, discipline, value, updatedAt: r.updatedAt } as ContestScore
+  },
+  clearContestScore: (id: string, personId: string, discipline: ResourceCode) => req<void>('DELETE', `/contests/${id}/entries/${personId}/scores/${discipline}`),
   generate: (r: PlanRange & { token: string; allowClashes: boolean }) => req<PlanSummary>('POST', '/plan/generate', r),
 }

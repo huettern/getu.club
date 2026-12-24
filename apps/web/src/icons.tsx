@@ -22,6 +22,7 @@ const PATHS = {
   stufenbarren: "<path d=\"M2 20h20\"/><path d=\"M3 13h11M9 5h12\"/><path d=\"M5 13v7M12 13v7M11 5v8M19 5v15\"/>",
   trainingsplan: "<rect x=\"4\" y=\"5\" width=\"16\" height=\"15\" rx=\"2\"/><path d=\"M4 10h16M8 3v4M16 3v4\"/><path d=\"M8 14h3M13 14h3M8 17h3\"/>",
   uebungen: "<path d=\"M10 6h10M10 12h10M10 18h10\"/><path d=\"M4 5l1.5-1V8M3.8 14.2a1.5 1.5 0 1 1 2.4 1.2L4 18h2.5\"/>",
+  wettkampf: "<path d=\"M3 20h18\"/><path d=\"M4 20v-6h5M9 20V8h6v12M15 16h5v4\"/>",
   verein: "<path d=\"M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z\"/><path d=\"M9 12l2 2 4-4\"/>",
 }
 export type IconName = keyof typeof PATHS

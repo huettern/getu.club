@@ -320,3 +320,29 @@ export function sealAttendance(k: FieldKeys, date: string, body: AttendanceSave)
   }
   return { ...body, groups }
 }
+
+// ---- contests (ADR 0019): sealed only, so a field that does not seal is an error and never a plaintext fallback ----
+/** The contest with name, categories and grades opened; a grade that does not open is left out and counted in `unreadable`. */
+export const openContest = <T extends O>(k: FieldKeys, c: T): T & O => {
+  let unreadable = 0
+  const entries = c.entries.map((e: O) => ({
+    ...e,
+    category: text(k, 'contest_entry', 'category', e.id, e.categoryCt),
+    scores: e.scores.flatMap((s: O) => {
+      const t = text(k, 'contest_score', 'value', s.id, s.valueCt)
+      if (t === UNREADABLE) {
+        unreadable++
+        return []
+      }
+      return [{ ...s, value: Number(t) }]
+    }),
+  }))
+  return { ...c, name: text(k, 'contest', 'name', c.id, c.nameCt), entries, unreadable }
+}
+const must = (s: string | undefined) => {
+  if (s === undefined) throw new Error('no_key')
+  return s
+}
+export const sealContestName = (k: FieldKeys, id: string, name: string) => must(sealCt(k, 'contest', 'name', id, name.trim()))
+export const sealContestCategory = (k: FieldKeys, id: string, category: string) => must(sealCt(k, 'contest_entry', 'category', id, category))
+export const sealContestGrade = (k: FieldKeys, id: string, value: number) => must(sealCt(k, 'contest_score', 'value', id, String(value)))

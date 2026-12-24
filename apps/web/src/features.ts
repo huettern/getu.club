@@ -1,9 +1,9 @@
 import { Feature } from './api'
 
-export const FEATURES: Feature[] = ['trainingsplan', 'attendance', 'elements', 'lists']
+export const FEATURES: Feature[] = ['trainingsplan', 'attendance', 'elements', 'lists', 'contests']
 /** The prerequisite of a feature. It uses the same table as the API. */
 export const NEEDS: Partial<Record<Feature, Feature>> = { attendance: 'trainingsplan', lists: 'elements' }
-export const FEATURE_LABEL: Record<Feature, string> = { trainingsplan: 'Trainingsplan', attendance: 'Anwesenheit', elements: 'Elemente', lists: 'Übungen und Listen' }
+export const FEATURE_LABEL: Record<Feature, string> = { trainingsplan: 'Trainingsplan', attendance: 'Anwesenheit', elements: 'Elemente', lists: 'Übungen und Listen', contests: 'Wettkämpfe' }
 
 /** With `on`, the prerequisite is switched on too. Switching off also switches off what needs the feature. The result is in the fixed feature order. */
 export function setFeature(current: Feature[], f: Feature, on: boolean): Feature[] {

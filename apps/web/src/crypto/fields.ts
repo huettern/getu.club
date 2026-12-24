@@ -1,4 +1,5 @@
 import map from '../../../../crypto/vectors/v1/fields-map.json'
+import { MAX } from '../contest'
 import { blindIndex, b64, envelopeEpoch, openField, sealField, unb64 } from './keys'
 
 // The sealed fields (spec §5): fixed names, value rules and the J+S number index. The names come from crypto/vectors/v1/fields-map.json, never from the live schema.
@@ -10,6 +11,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 const idList = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string' && UUID.test(x)) && v.every((x, i) => i === 0 || v[i - 1] < x)
 /** The list rules of spec §5: sorted unique lowercase uuids, the assignee object with exactly `groups` and `people`, the pay rates as integer Rappen; canonical JSON as the only spelling. */
 export function valueOk(f: Field, text: string) {
+  if (f.table === 'contest_score') return /^(0|[1-9]\d*)$/.test(text) && +text <= MAX // the grade in hundredths, spec §5
   if (f.value === 'text' || f.value === 'text_bidx') return f.table !== 'setting' || ratesOk(text)
   try {
     const v = JSON.parse(text)
