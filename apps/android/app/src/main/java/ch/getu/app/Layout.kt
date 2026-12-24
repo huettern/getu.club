@@ -74,11 +74,12 @@ private val TABS = listOf(
     Tab("plan", "Plan", Icons.plan, Feature.trainingsplan),
     Tab("leitung", "Leitung", Icons.board, Feature.trainingsplan),
 )
-private val MORE_ROUTES = listOf("benachrichtigungen", "elemente", "elemente/{id}", "uebungen", "uebungen/{id}", "uebungen/{id}/drucken", "meine")
+private val MORE_ROUTES = listOf("benachrichtigungen", "elemente", "elemente/{id}", "uebungen", "uebungen/{id}", "uebungen/{id}/drucken", "meine", "wettkaempfe", "wettkampf/{id}?tab={tab}", "turnerin/{id}")
 
 private val TITLES = mapOf(
     "start" to "Start", "plan" to "Trainingsplan", "anwesend" to "Anwesenheit", "leitung" to "Leiterplanung", "elemente" to "Elemente", "elemente/{id}" to "Element",
     "uebungen" to "Übungen und Listen", "uebungen/{id}" to "Übung", "uebungen/{id}/drucken" to "Drucken", "meine" to "Meine Einsätze", "benachrichtigungen" to "Benachrichtigungen",
+    "wettkaempfe" to "Wettkämpfe", "wettkampf/{id}?tab={tab}" to "Wettkampf", "turnerin/{id}" to "Turner:in",
 )
 
 /** The screen under the sheet as an app path, e.g. `/uebungen/<uuid>`; the title comes from the route, not from the screen. */
@@ -172,6 +173,11 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
             }
             composable("uebungen/{id}/drucken") { PrintScreen(it.arguments!!.getString("id")!!, "Übung", onBack = { nav.popBackStack() }) }
             composable("meine") { MeineScreen(me, snack, onBack = { nav.popBackStack() }) }
+            composable("wettkaempfe") { ContestsScreen(me, onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }, onGymnast = { nav.navigate("turnerin/$it") }) }
+            composable("wettkampf/{id}?tab={tab}", listOf(navArgument("id") { type = NavType.StringType }, navArgument("tab") { type = NavType.StringType; nullable = true; defaultValue = null })) {
+                ContestScreen(me, UUID.fromString(it.arguments!!.getString("id")), it.arguments?.getString("tab"), onBack = { nav.popBackStack() }, onGymnast = { p -> nav.navigate("turnerin/$p") })
+            }
+            composable("turnerin/{id}") { GymnastScreen(UUID.fromString(it.arguments!!.getString("id")), onBack = { nav.popBackStack() }) }
         }
         }
     }
@@ -191,6 +197,7 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
         HorizontalDivider(color = Tok.line)
         Column(Modifier.padding(top = Tok.space2, bottom = Tok.space6)) {
             MoreGroup("Navigation")
+            if (on(Feature.contests)) MoreRow(Icons.trophy, "Wettkämpfe", "Rangliste, Noten, Jahresrangliste") { go("wettkaempfe") }
             if (on(Feature.elements)) MoreRow(Icons.gymnast, "Elemente") { go("elemente") }
             if (on(Feature.trainingsplan)) MoreRow(Icons.person, "Meine Einsätze", "Deine Tage als Leitung und deine Fahrten") { go("meine") }
             if (on(Feature.trainingsplan)) MoreRow(Icons.chat, "Benachrichtigungen", "Leitung gesucht und Anwesenheit") { go("benachrichtigungen") }

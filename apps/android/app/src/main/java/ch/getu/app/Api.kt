@@ -7,6 +7,7 @@ import ch.getu.api.apis.AuthApi
 import ch.getu.api.apis.KeysApi
 import ch.getu.app.crypto.LaterApi
 import ch.getu.api.apis.ClubsApi
+import ch.getu.api.apis.ContestsApi
 import ch.getu.api.apis.BoardApi
 import ch.getu.api.apis.ParticipantsApi
 import ch.getu.api.apis.RulesApi
@@ -61,6 +62,7 @@ class Api(context: Context, val baseUrl: String = BuildConfig.API_URL) {
     val feedback: FeedbackApi = client.createService(FeedbackApi::class.java)
     val participants: ParticipantsApi = client.createService(ParticipantsApi::class.java)
     val rules: RulesApi = client.createService(RulesApi::class.java)
+    val contests: ContestsApi = client.createService(ContestsApi::class.java)
 
     /** Emits when a club route answers 409 club_required: the app goes back to the club selection. */
     val clubRequired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)

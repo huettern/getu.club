@@ -99,6 +99,7 @@ android {
     }
     // Shared crypto vectors: the JVM tests read them as resources.
     sourceSets.getByName("test").resources.directories.add("../../../crypto/vectors/v1")
+    sourceSets.getByName("test").resources.directories.add("../../../packets/getu/golden") // contest.json: the ranking cases shared with web and iOS
     testOptions {
         unitTests { isReturnDefaultValues = true; isIncludeAndroidResources = true }
     }

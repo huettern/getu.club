@@ -2,7 +2,7 @@ package ch.getu.app.logic
 
 // API v2 value sets are plain strings that grow without a new app version (open value sets, see `info` in `api/openapi.yaml`); these are the values the app acts on.
 object Role { const val coach = "coach"; const val head_coach = "head_coach"; const val club_admin = "club_admin"; const val js_coach = "js_coach"; const val participant = "participant" }
-object Feature { const val trainingsplan = "trainingsplan"; const val attendance = "attendance"; const val elements = "elements"; const val lists = "lists" }
+object Feature { const val trainingsplan = "trainingsplan"; const val attendance = "attendance"; const val elements = "elements"; const val lists = "lists"; const val contests = "contests" }
 object AttendanceKind { const val Training = "Training"; const val Wettkampf = "Wettkampf"; const val Trainingstag = "Trainingstag"; const val Lagertag = "Lagertag" }
 object AbsenceKind { const val A = "A"; const val E = "E"; const val P = "P" }
 object TrainingStatus { const val planned = "planned"; const val cancelled = "cancelled" }

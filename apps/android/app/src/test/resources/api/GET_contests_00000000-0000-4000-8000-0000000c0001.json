@@ -1,0 +1,60 @@
+{
+ "id": "00000000-0000-4000-8000-0000000c0001",
+ "packet": "getu",
+ "nameCt": "ct:Vereinsmeisterschaft",
+ "date": "__TODAY__",
+ "disciplines": [
+  "RE",
+  "BO",
+  "SR",
+  "SP"
+ ],
+ "status": "live",
+ "updatedAt": "2027-03-20T10:00:00Z",
+ "entries": [
+  {
+   "id": "00000000-0000-4000-8000-000000400001",
+   "personId": "00000000-0000-4000-8000-000000000003",
+   "categoryCt": "ct:K3",
+   "disciplines": [
+    "RE",
+    "BO",
+    "SR",
+    "SP"
+   ],
+   "scores": [
+    {
+     "id": "00000000-0000-4000-8000-000000500001",
+     "discipline": "RE",
+     "valueCt": "ct:920",
+     "updatedAt": "2027-03-20T10:00:00Z"
+    },
+    {
+     "id": "00000000-0000-4000-8000-000000500002",
+     "discipline": "BO",
+     "valueCt": "ct:945",
+     "updatedAt": "2027-03-20T10:00:00Z"
+    }
+   ]
+  },
+  {
+   "id": "00000000-0000-4000-8000-000000400002",
+   "personId": "00000000-0000-4000-8000-000000000004",
+   "categoryCt": "ct:K3",
+   "disciplines": [
+    "RE",
+    "BO",
+    "SR",
+    "SP"
+   ],
+   "scores": [
+    {
+     "id": "00000000-0000-4000-8000-000000500003",
+     "discipline": "RE",
+     "valueCt": "ct:935",
+     "updatedAt": "2027-03-20T10:00:00Z"
+    }
+   ]
+  }
+ ]
+}

@@ -13,6 +13,13 @@ object Packet {
     val codes: List<String> = manifest["resourceTypes"]!!.jsonArray.map { it.jsonObject["code"]!!.jsonPrimitive.content }
     private val names = manifest["terms"]!!.jsonObject["de"]!!.jsonObject.mapValues { it.value.jsonPrimitive.content }
 
+    private val contest = manifest["contest"]!!.jsonObject
+
+    /** The contest preset (ADR 0019 decision 2): categories and apparatus in display order, and the largest grade in hundredths. */
+    val contestCategories: List<String> = contest["categories"]!!.jsonArray.map { it.jsonPrimitive.content }
+    val contestDisciplines: List<String> = contest["disciplines"]!!.jsonArray.map { it.jsonPrimitive.content }
+    val scoreMax: Int = contest["score"]!!.jsonObject["max"]!!.jsonPrimitive.content.toInt()
+
     /** German name of a code; an unknown code shows as itself. */
     fun name(code: String) = names["resource.$code"] ?: code
 }

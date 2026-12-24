@@ -22,6 +22,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -43,6 +44,9 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.getu.api.models.BoardEntry
 import ch.getu.api.models.Day
+import ch.getu.app.logic.CContest
+import ch.getu.app.logic.ContestStatus
+import ch.getu.app.logic.formatDate
 import ch.getu.app.logic.Feature
 import ch.getu.app.logic.isOn
 import ch.getu.api.models.Me
@@ -78,11 +82,14 @@ import java.util.Locale
 class StartViewModel : ViewModel() {
     private val api = GetuApp.api
 
-    data class State(val days: List<Day>? = null, val open: List<BoardEntry>? = null, val gaps: List<TasksAttendanceInner> = emptyList(), val error: Boolean = false, val refreshing: Boolean = false)
+    data class State(val days: List<Day>? = null, val open: List<BoardEntry>? = null, val gaps: List<TasksAttendanceInner> = emptyList(), val error: Boolean = false, val refreshing: Boolean = false, val contests: List<CContest> = emptyList())
 
     val state = MutableStateFlow(State())
     /** Head coaches of a club with Anwesenheit also load their open attendances (set by the screen before it loads). */
     var withTasks = false
+
+    /** The contest tiles only decorate, so a failure is no tile. */
+    suspend fun loadLive() { val all = seasonContests(api); state.update { it.copy(contests = all) } }
 
     suspend fun reload() {
         state.update { it.copy(refreshing = true) }
@@ -93,7 +100,7 @@ class StartViewModel : ViewModel() {
             val open = try { api.call { api.board.listBoard("open", now, now.plusDays(60)) } } catch (e: ApiError) { null }
             // Like the open-slot board, the tasks only decorate.
             val gaps = if (withTasks) try { api.call { api.attendance.getMyTasks(perSession = true) }.attendance } catch (e: ApiError) { emptyList() } else emptyList()
-            state.update { State(days, open, gaps) }
+            state.update { it.copy(days = days, open = open, gaps = gaps, error = false, refreshing = false) }
         } catch (e: ApiError) {
             state.update { it.copy(error = true, refreshing = false) }
         }
@@ -109,6 +116,8 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
     val manager = me.roles.any { it == ApiRole.head_coach || it == ApiRole.club_admin }
     vm.withTasks = attendance && manager
     LaunchedEffect(plan) { if (plan) vm.reload() }
+    val contests = isOn(features, Feature.contests)
+    LaunchedEffect(contests) { if (contests) vm.loadLive() }
     var allTasks by rememberSaveable { mutableStateOf(false) }
     var allGroups by rememberSaveable { mutableStateOf(false) }
     var view by rememberSaveable { mutableStateOf("") }
@@ -125,7 +134,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
     val phase = next?.let { (day, s) -> phaseOf(day.date.toString(), s.startTime, s.endTime, now, LocalTime.now(ZoneId.of("Europe/Zurich")).toString().take(5)) } ?: Phase.Upcoming
     val longDate = LocalDate.now(ZoneId.of("Europe/Zurich")).format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN))
 
-    PullToRefreshBox(st.refreshing, { if (plan) scope.launch { vm.reload() } }, Modifier.fillMaxSize()) {
+    PullToRefreshBox(st.refreshing, { scope.launch { if (plan) vm.reload(); if (contests) vm.loadLive() } }, Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Tok.space4), Arrangement.spacedBy(Tok.space4)) {
             me.club?.let { ClubMark(it) }
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -138,6 +147,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                 }
             }
             if (st.error) ErrorText("Der Plan konnte nicht geladen werden.")
+            st.contests.filter { it.status == ContestStatus.live }.forEach { LiveTile(it, canEnter(me, it), onStart = true, open = go) }
 
             if (st.gaps.isNotEmpty()) Column(Modifier.semantics { contentDescription = "Offene Anwesenheiten" }) {
                 Text("Offene Anwesenheiten", Modifier.padding(bottom = Tok.space2), color = Tok.amber, style = MaterialTheme.typography.titleMedium)
@@ -175,6 +185,21 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                             if (attendance && day.date.toString() <= now) GButton("Anwesenheit erfassen", { go("anwesend") })
                         } else if (st.days != null) Text("Kein Training in den nächsten 14 Tagen", color = Color.White, style = MaterialTheme.typography.titleMedium)
                         if (nday != null && !allGroups) GButton("Alle Gruppen anzeigen", { allGroups = true })
+                    }
+                }
+            }
+
+            st.contests.filter { it.status == ContestStatus.closed }.maxByOrNull { it.date }?.let { c ->
+                Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
+                    Text("Zuletzt abgeschlossen", style = MaterialTheme.typography.titleMedium)
+                    GCard {
+                        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = Role.Button) { go("wettkampf/${c.id}") }.padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text(c.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                                Muted("${formatDate(c.date)}, in der Jahresrangliste")
+                            }
+                            Icon(Icons.chevron, null, Modifier.size(20.dp), tint = Tok.inkMuted)
+                        }
                     }
                 }
             }

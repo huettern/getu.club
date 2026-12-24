@@ -9,7 +9,7 @@ import kotlinx.serialization.json.jsonPrimitive
 /** What a sealed field holds (crypto spec §5): text, a sorted list of person ids, or the assignee object. */
 enum class Value { Text, Ids, Assignees }
 
-/** One entry of the fixed-name table of spec §5 (`crypto/vectors/v1/fields-map.json`). The daily-task fields only; the others are web. */
+/** One entry of the fixed-name table of spec §5 (`crypto/vectors/v1/fields-map.json`). The daily-task and contest fields; the others are web. */
 class Field(val scope: Int, val table: String, val column: String, val value: Value = Value.Text)
 
 object Fields {
@@ -28,8 +28,11 @@ object Fields {
     val COACH_FUNCTION = Field(2, "person", "coach_function")
     val COURSE_FUNCTION = Field(2, "js_course_function", "function")
     val ASSIGNEES = Field(2, "packet_getu_element_list", "assignees", Value.Assignees)
+    val CONTEST_NAME = Field(1, "contest", "name")
+    val CONTEST_CATEGORY = Field(2, "contest_entry", "category")
+    val CONTEST_SCORE = Field(2, "contest_score", "value")
 
-    val ALL = listOf(TRAINING_NAME, GROUP_NAME, GROUP_LEVEL, FACILITY_NAME, CALENDAR_LABEL, HINT_BODY, LIST_NAME, ITEM_NOTE, PERSON_FIRST_NAME, PERSON_LAST_NAME, PRESENT, LEADER_FUNCTION, COACH_FUNCTION, COURSE_FUNCTION, ASSIGNEES)
+    val ALL = listOf(TRAINING_NAME, GROUP_NAME, GROUP_LEVEL, FACILITY_NAME, CALENDAR_LABEL, HINT_BODY, LIST_NAME, ITEM_NOTE, PERSON_FIRST_NAME, PERSON_LAST_NAME, PRESENT, LEADER_FUNCTION, COACH_FUNCTION, COURSE_FUNCTION, ASSIGNEES, CONTEST_NAME, CONTEST_CATEGORY, CONTEST_SCORE)
 
     private const val MIN_ENVELOPE = 78
     private val UUID_RE = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
