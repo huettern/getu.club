@@ -165,3 +165,6 @@ jobs:
         with: { python-version: "3.12" }
       - run: pip install -r requirements-docs.txt
       - run: zensical build --strict
+      - run: zensical build --strict -f help/mkdocs.yml
+      # runs the script and search strip with its gate
+      - run: docker build --target help -f apps/web/Dockerfile .
