@@ -220,8 +220,9 @@ private fun DaySection(d: Day, me: Me, pick: (String, UUID) -> Unit, claim: (Coa
             }
         }
         d.calendar.forEach { Muted(it.label) }
+        val groupNames = d.sessions.flatMap { it.groups }.associate { it.group.id to it.group.name }
         d.clashes.forEach { c ->
-            Text("Gerätekonflikt: ${c.from}–${c.to} · ${c.facility.name} · ${Packet.name(c.resource)}: ${c.groups.joinToString(" und ") { it.group }}, die Halle hat nur ${c.capacity}", color = Tok.absent, style = MaterialTheme.typography.labelLarge)
+            Text("Gerätekonflikt: ${c.from}–${c.to} · ${c.facility.name} · ${Packet.name(c.resource)}: ${c.groups.joinToString(" und ") { groupNames[it.groupId] ?: it.group }}, die Halle hat nur ${c.capacity}", color = Tok.absent, style = MaterialTheme.typography.labelLarge)
         }
         d.sessions.forEach { s ->
             Column(Modifier.fillMaxWidth().background(Tok.surfaceRaised, MaterialTheme.shapes.medium).border(1.dp, Tok.line, MaterialTheme.shapes.medium)) {

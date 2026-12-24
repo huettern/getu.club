@@ -67,6 +67,7 @@ import ch.getu.api.models.AttendanceDay
 import ch.getu.api.models.AttendanceCalendarDaysInner
 import ch.getu.api.models.AttendanceDayGroupsInner
 import ch.getu.api.models.AttendanceDayLogInner
+import ch.getu.app.crypto.Fields
 import ch.getu.app.logic.AttendanceKind
 import ch.getu.api.models.Me
 import ch.getu.api.models.Person
@@ -195,7 +196,7 @@ class AnwesendViewModel : ViewModel() {
         state.update { it.copy(busy = true, error = "") }
         return try {
             val diff = s.diff
-            val fn = s.coaches.associate { it.id to it.coachFunction }
+            val fn = s.coaches.associate { it.id to (it.coachFunctionCt?.let { ct -> runCatching { GetuApp.keys.open(Fields.COACH_FUNCTION, it.id, ct) }.getOrNull() } ?: it.coachFunction) }
             val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), saveGroups(l.groups, s.present, diff, fn::get, GetuApp.keys::seal), s.duration)
             val a = GetuApp.keys.openDay(api.call { api.attendance.saveAttendance(l.date, body, perSession = true) }, peopleNames(api, GetuApp.keys))
             val seen = l.log.map(::logKey).toSet()

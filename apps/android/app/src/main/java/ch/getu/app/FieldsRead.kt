@@ -80,6 +80,7 @@ fun KeyFlow.openDay(a: AttendanceDay, names: Map<UUID, String> = emptyMap()): At
         members = (if (present == null) g.members else g.members.map { it.copy(present = it.id.toString() in present) })
             .map { m -> m.copy(name = names[m.id] ?: m.name) }.let { ms -> if (names.isEmpty()) ms else ms.sortedWith { x, y -> byName(x.name, y.name) } },
         leaders = g.leaders.map { l -> (if (l.functionCt != null && l.rowId != null) l.copy(function = open(Fields.LEADER_FUNCTION, l.rowId, l.functionCt)) else l).let { it.copy(name = names[it.id] ?: it.name) } },
+        courseFunctions = g.courseFunctions?.map { c -> if (c.functionCt == null) c else c.copy(function = runCatching { open(Fields.COURSE_FUNCTION, c.rowId, c.functionCt) }.getOrDefault(c.function)) },
         recordedBy = g.recordedBy?.let(names::ref),
     )
 })

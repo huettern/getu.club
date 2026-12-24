@@ -221,7 +221,7 @@ fun listsAfter(loaded: List<AttendanceDayGroupsInner>, present: Set<String>, dif
 
 /**
  * The `groups` of a save: the plain deltas as before, and where [seal] gives a ciphertext (null: no key yet) the present list, its row and count, and the
- * Leitung functions sealed. [functionOf] is a coach's own function, for a leader the day does not show yet.
+ * Leitung functions sealed. A new leader's function is the one of the course function in the day, else [functionOf] (the coach's own).
  */
 fun saveGroups(loaded: List<AttendanceDayGroupsInner>, present: Set<String>, diff: List<GroupDiff>, functionOf: (UUID) -> String?, seal: (Field, UUID, String) -> String?): List<SaveAttendanceRequestGroupsInner> {
     fun key(groupId: UUID, sessionId: UUID?) = if (sessionId != null) "$groupId:$sessionId" else groupId.toString()
@@ -237,7 +237,7 @@ fun saveGroups(loaded: List<AttendanceDayGroupsInner>, present: Set<String>, dif
         val fns = d?.leaders?.mapNotNull { p ->
             val kept = g.leaders.find { it.id == p }
             val lrow = kept?.rowId ?: UUID.randomUUID()
-            val f = (kept?.function ?: functionOf(p)).orEmpty()
+            val f = (kept?.function ?: g.courseFunctions?.find { it.personId == p }?.function ?: functionOf(p)).orEmpty()
             if (f.isEmpty()) null else seal(Fields.LEADER_FUNCTION, lrow, f)?.let { SaveAttendanceRequestGroupsInnerLeaderFunctionsInner(p, lrow, it) }
         }
         SaveAttendanceRequestGroupsInner(

@@ -3,6 +3,7 @@ package ch.getu.app.logic
 import ch.getu.api.models.AttendanceDayGroupsInner
 import ch.getu.api.models.AttendanceDayLogInner
 import ch.getu.api.models.PersonRef
+import ch.getu.api.models.AttendanceDayGroupsInnerCourseFunctionsInner
 import ch.getu.api.models.AttendanceDayGroupsInnerGroup
 import ch.getu.api.models.AttendanceDayGroupsInnerMembersInner
 import ch.getu.api.models.AttendanceCalendarDaysInner
@@ -260,6 +261,14 @@ class AttendanceTest {
         assertEquals(listOf(u("b")), g.single().added)
         assertEquals(null, g.single().presentCt)
         assertEquals(null, g.single().rowId)
+    }
+
+    @Test fun newLeaderFunctionComesFromTheCourseOverTheCoachFunction() {
+        val l = listOf(grp("g1", m("a", true)).copy(courseFunctions = listOf(AttendanceDayGroupsInnerCourseFunctionsInner(u("y"), u("r"), "hilfsleiter"))))
+        val p = presentIds(l)
+        val d = attendanceDiff(l, p, leaders = mapOf(k("g1") to listOf(u("y"))))
+        val g = saveGroups(l, p, d, { "leiter" }, fakeSeal).single()
+        assertTrue(g.leaderFunctions!!.single().functionCt.endsWith("|hilfsleiter"))
     }
 
     @Test fun leaderFunctionsAreSealedForKeptAndNewLeaders() {
