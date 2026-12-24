@@ -16,6 +16,13 @@
 	}
 }
 
+(appcsp) {
+	header {
+		# the app loads nothing from other origins; inline styles are used by the UI (colour keys), scripts are not inline (wasm-unsafe-eval is for libsodium, no eval)
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
+	}
+}
+
 :80 {
 	encode gzip
 	header {
@@ -25,24 +32,33 @@
 		X-Robots-Tag noindex
 		# the only HSTS: the Cloudflare edge HSTS setting must be off
 		Strict-Transport-Security "max-age=31536000"
-		# the app loads nothing from other origins; inline styles are used by the UI (colour keys), scripts are not inline (wasm-unsafe-eval is for libsodium, no eval)
-		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; object-src 'none'; img-src 'self' data: blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'"
 		-Server
 	}
 	handle /robots.txt {
+		import appcsp
 		header Content-Type text/plain
 		respond <<TXT
 			User-agent: *
 			Disallow: /
 			TXT 200
 	}
+	# user help: static, same origin as the app and not in the build digest, so no script at all (crypto spec §10; the image build strips them)
+	redir /hilfe /hilfe/ 308
+	handle /hilfe/* {
+		header Content-Security-Policy "default-src 'self'; script-src 'none'; style-src 'self' 'unsafe-inline'; object-src 'none'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+		root * /srv
+		try_files {path} {path}/index.html
+		file_server
+	}
 	handle /api/* {
+		import appcsp
 		reverse_proxy api:3000 {
 			# one address, set by Caddy, never a client-supplied chain
 			header_up X-Forwarded-For {client_ip}
 		}
 	}
 	handle {
+		import appcsp
 		root * /srv
 		try_files {path} /index.html
 		file_server

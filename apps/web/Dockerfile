@@ -24,6 +24,15 @@ COPY packets/getu/manifest.json packets/getu/plan.ts packets/getu/sealed.ts pack
 COPY crypto/vectors/v1/fields-map.json crypto/vectors/v1/
 RUN pnpm --filter @getu/web build
 
+FROM python:3.12-alpine AS help
+WORKDIR /repo
+COPY requirements-docs.txt ./
+RUN pip install --no-cache-dir -r requirements-docs.txt
+COPY help help
+# Same origin as the app and outside the build digest: no script may run there (crypto spec §10). help/strip.py cuts the scripts and the search box out, and the build fails if any remains.
+RUN zensical build --strict -f help/mkdocs.yml && python help/strip.py help/site
+
 FROM caddy:2-alpine
 COPY Caddyfile /etc/caddy/Caddyfile
+COPY --from=help /repo/help/site /srv/hilfe
 COPY --from=build /repo/apps/web/dist /srv
