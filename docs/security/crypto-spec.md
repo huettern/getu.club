@@ -121,6 +121,7 @@ ad = "getu/v1/field|" || club_id (16) || table || "|" || row_id (16) || "|" || c
 | club | `packet_getu_element_hint` | `body` | `body_ct` | text |
 | club | `packet_getu_element_list` | `name` | `name_ct` | text |
 | club | `packet_getu_element_list_item` | `note` | `note_ct` | text |
+| club | `contest` | `name` | `name_ct` | text, sealed only (no plaintext column, ADR 0019 amendment 7) |
 | people `0x02` | `person` | `first_name` | `first_name_ct` | text |
 | people | `person` | `last_name` | `last_name_ct` | text |
 | people | `person` | `coach_function` | `coach_function_ct` | text |
@@ -128,6 +129,8 @@ ad = "getu/v1/field|" || club_id (16) || table || "|" || row_id (16) || "|" || c
 | people | `attendance_leader` | `function` | `function_ct` | text |
 | people | `js_course_function` | `function` | `function_ct` | text |
 | people | `packet_getu_element_list` | `assignees` | `assignees_ct` | `{"groups":[…],"people":[…]}` |
+| people | `contest_entry` | `category` | `category_ct` | text: a category code of the packet's `contest` preset, sealed only |
+| people | `contest_score` | `value` | `value_ct` | text: the grade as an integer in units of the preset (GeTu hundredths, `0` to `1000`), decimal digits without sign or leading zero; sealed only |
 | js `0x03` | `person` | `js_number` | `js_number_ct` | text, plus `js_number_bidx` (§5.1) |
 | js | `js_course` | `name` | `name_ct` | text |
 | js | `js_course` | `nds_number` | `nds_number_ct` | text |
@@ -137,6 +140,7 @@ ad = "getu/v1/field|" || club_id (16) || table || "|" || row_id (16) || "|" || c
 - Base64url without padding in JSON (`Sealed` schema, ADR 0002); `bytea` in Postgres.
 - Structured values (lists, JSON) are serialised as canonical JSON before padding: RFC 8785, which for the ASCII keys, strings and integers used here means keys sorted, no whitespace. A list of ids is an array of lowercase hyphenated uuid strings, sorted, without duplicates; the assignee object holds two such arrays. The assignee object has exactly the keys `groups` and `people`. The client checks the rule after decrypting and unpadding and treats a list that breaks it as a failed open; it never writes one.
 - The pay rates are the object with exactly the keys `fahrt`, `hilfsleiter` and `leiter`, each a JSON integer: the rate in Rappen (CHF × 100), 0 to 10000000, in decimal digits without sign, fraction or exponent. CHF 0.70, 41 and 52.50 are `{"fahrt":70,"hilfsleiter":4100,"leiter":5250}`. Never a number with a fraction, whose JSON spelling differs between Kotlin, Swift and JavaScript; a client converts a two-decimal CHF value by rounding `CHF × 100` to the nearest integer. The client checks this rule like the list rule.
+- The grade (`contest_score.value`) is the integer in decimal ASCII digits, `0` or without a leading zero, at most the preset's `score.max`: 9.35 is `935`, 10.00 is `1000`, 0.05 is `5`. The client checks this rule like the list rule, before sealing and after opening. The category (`contest_entry.category`) is checked against the preset's `categories` before sealing; an opened code that the preset does not list is shown as is.
 - Until the contract release (ADR 0020 R3) a response carries both the plaintext and its envelope, and a client shows the plaintext where the envelope is null; until then the server can substitute any value. A client seals the value exactly as the server stores it (trimmed where the API trims). Client builds made for the contract release never show a plaintext property of a sealed field, even if a response carries one: a null envelope is no value, and an error where the field is required.
 
 ### 5.1 Equality lookups (blind index)

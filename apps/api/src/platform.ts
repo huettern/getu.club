@@ -14,7 +14,7 @@ import { sha256 } from "./password.js";
 import { csv, imageBodies, LOGO_BODY_LIMIT, readLogo } from "./system.js";
 import { CLIENT_MINIMUM_LABELS, CLIENT_MINIMUM_PROPS, getClientMinimums, getSettings, LABELS, PLATFORM_KEYS, SETTING_PROPS, storePlatform } from "./settings.js";
 
-const FEATURE_NAME: Record<Feature, string> = { trainingsplan: "Trainingsplan", attendance: "Anwesenheit", elements: "Elemente", lists: "Übungen und Listen" };
+const FEATURE_NAME: Record<Feature, string> = { trainingsplan: "Trainingsplan", attendance: "Anwesenheit", elements: "Elemente", lists: "Übungen und Listen", contests: "Wettkämpfe" };
 const ROLES = ["coach", "head_coach", "club_admin"] as const;
 const COLS = `c.id, c.slug, c.name, c.logo IS NOT NULL AS "hasLogo", c.features, c.status, c.status_reason AS "statusReason", c.created_at AS "createdAt"`;
 const MEMBER_SQL = `SELECT p.id AS "personId", a.id AS "accountId", p.name, a.email, p.roles,

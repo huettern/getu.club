@@ -5,8 +5,9 @@ import { reminderRoutes } from "./reminders.js";
 import { authRoutes } from "./auth.js";
 import { boardRoutes } from "./board.js";
 import { clientHook } from "./clients.js";
+import { contestRoutes } from "./contests.js";
 import { cryptoRoutes } from "./crypto.js";
-import { isV2Api, v2Edge } from "./edge.js";
+import { isV2Api, v1Edge, v2Edge } from "./edge.js";
 import { getuGroupRoutes } from "./getuGroups.js";
 import { requestScope, scoped, type Db } from "./db.js";
 import { feedbackRoutes } from "./feedback.js";
@@ -35,10 +36,12 @@ export type Config = {
   preloginSecret: string;
   /** Hex of the support team's X25519 public key (`SUPPORT_PK`); empty refuses every grant. */
   supportPk?: string;
+  /** Where the request log goes instead of stdout (a test reads it). */
+  logStream?: NodeJS.WritableStream;
   mailEnabled: boolean; smtpHost: string; smtpPort: number; smtpUser: string; smtpPassword: string; mailFrom: string;
 };
 
-const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", key_missing: "No account key", key_exists: "Account key exists", password_upgrade_required: "Password upgrade required", unlock_exists: "Unlock method exists", last_fallback: "Last fallback unlock", roster_stale: "Roster changed meanwhile", wraps_incomplete: "Key wraps incomplete", key_epoch_stale: "Key epoch stale", privacy_version_stale: "Privacy version stale", privacy_acceptance_required: "Privacy agreement not accepted", account_shared: "Account belongs to other clubs", js_place_missing: "Course has no place", support_inactive: "Support access ended" };
+const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", key_missing: "No account key", key_exists: "Account key exists", password_upgrade_required: "Password upgrade required", unlock_exists: "Unlock method exists", last_fallback: "Last fallback unlock", roster_stale: "Roster changed meanwhile", wraps_incomplete: "Key wraps incomplete", key_epoch_stale: "Key epoch stale", privacy_version_stale: "Privacy version stale", privacy_acceptance_required: "Privacy agreement not accepted", account_shared: "Account belongs to other clubs", js_place_missing: "Course has no place", support_inactive: "Support access ended", contest_not_live: "Contest is not live" };
 
 /** Request log fields as Fastify's default, but with the route pattern instead of the URL, because invite, reset and device tokens sit in paths. */
 export const logReq = (req: any) => ({
@@ -55,7 +58,7 @@ export const logReq = (req: any) => ({
 
 export function buildApp(db: Db, cfg: Config) {
   const app = Fastify({
-    logger: cfg.appEnv !== "test" && { serializers: { req: logReq } },
+    logger: (cfg.appEnv !== "test" || !!cfg.logStream) && { serializers: { req: logReq }, ...(cfg.logStream && { stream: cfg.logStream }) },
     trustProxy: cfg.trustProxy || false, // The client IP comes from the X-Forwarded-For header that Caddy sets, believed only from Caddy's address.
     // Reject unknown properties instead of stripping them silently, and do not coerce types in bodies.
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
@@ -89,7 +92,7 @@ export function buildApp(db: Db, cfg: Config) {
     app.register(
       async (api) => {
         guardFeatures(api, prefix); // Runs first, so it sees every route registered below.
-        if (isV2Api(api)) v2Edge(api);
+        if (isV2Api(api)) v2Edge(api); else v1Edge(api);
         api.get("/healthz", async () => ({ status: "ok", env: cfg.appEnv, version: cfg.version }));
         authRoutes(api, db, cfg);
         if (isV2Api(api)) { cryptoRoutes(api, db); supportRoutes(api, db, cfg); }
@@ -110,6 +113,7 @@ export function buildApp(db: Db, cfg: Config) {
         const packet = (p: FastifyInstance) => { elementRoutes(p, db); elementListRoutes(p, db); };
         if (isV2Api(api)) {
           api.register(async (p) => { packet(p); getuGroupRoutes(p, db); }, { prefix: "/packets/getu" });
+          contestRoutes(api, db);
         } else packet(api);
       },
       { prefix },

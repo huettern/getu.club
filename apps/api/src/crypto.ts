@@ -308,7 +308,7 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
 
   const table = (f: { from: string }) => f.from.split(" ")[0];
   /** Rows that need work: a plaintext value with no ciphertext, or a ciphertext of an epoch below the scope's current one. */
-  const need = (f: (typeof SPECS)[number]) => `((t.${f.ct} IS NULL AND ${f.plain} IS NOT NULL AND (${f.plain})::text <> '') OR (t.${f.ct} IS NOT NULL AND sealed_epoch(t.${f.ct}) < $1))`;
+  const need = (f: (typeof SPECS)[number]) => `(${f.plain ? `(t.${f.ct} IS NULL AND ${f.plain} IS NOT NULL AND (${f.plain})::text <> '') OR ` : ""}(t.${f.ct} IS NOT NULL AND sealed_epoch(t.${f.ct}) < $1))`;
   const todo = (f: (typeof SPECS)[number]) => `FROM ${f.from} WHERE ${f.where ?? "true"} AND ${need(f)}`;
 
   // shortcut: support sessions don't exist yet; acting sessions get 403 via lowered roles, add an explicit support check with support grants (milestone M6.4)
@@ -323,7 +323,7 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
       if (cur === undefined) continue; // No keys for the scope yet: nothing can be sealed.
       const n = (await db.query(`SELECT count(*)::int AS n ${todo(f)}`, [cur])).rows[0].n as number;
       if (room > 0 && n) {
-        const rows = (await db.query(`SELECT t.id AS "rowId", t.xmin::text AS token, CASE WHEN t.${f.ct} IS NULL THEN ${f.plain} END AS plain, b64u(t.${f.ct}) AS ct ${todo(f)} ORDER BY t.id LIMIT ${room}`, [cur])).rows;
+        const rows = (await db.query(`SELECT t.id AS "rowId", t.xmin::text AS token, ${f.plain ? `CASE WHEN t.${f.ct} IS NULL THEN ${f.plain} END` : "NULL"} AS plain, b64u(t.${f.ct}) AS ct ${todo(f)} ORDER BY t.id LIMIT ${room}`, [cur])).rows;
         for (const r of rows) items.push({ field: f.field, rowId: r.rowId, token: r.token, plain: r.plain === null ? null : (f.fmt ? f.fmt(r.plain) : r.plain), ct: r.ct });
         room -= rows.length;
         remaining += n - rows.length;
@@ -352,7 +352,7 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
         const ct = await checkCt(c, i.field, i.ct);
         const bidx = i.bidx === undefined ? undefined : fixed32(i.bidx);
         // Only a row that still needs work: a guessed token cannot overwrite a value of the current epoch.
-        const r = (await c.query(`SELECT (${f.plain} IS NOT NULL AND (${f.plain})::text <> '') AS has FROM ${f.from} WHERE t.id = $2 AND ${f.where ?? "true"} AND t.xmin::text = $3 AND ${need(f)} FOR UPDATE OF t`, [ct.readUInt32BE(2), i.rowId, i.token])).rows[0];
+        const r = (await c.query(`SELECT ${f.plain ? `(${f.plain} IS NOT NULL AND (${f.plain})::text <> '')` : "true"} AS has FROM ${f.from} WHERE t.id = $2 AND ${f.where ?? "true"} AND t.xmin::text = $3 AND ${need(f)} FOR UPDATE OF t`, [ct.readUInt32BE(2), i.rowId, i.token])).rows[0];
         if (!r) continue;
         if (!r.has) throw bad(); // A ciphertext without its plaintext.
         ok.push({ f, id: i.rowId, ct, bidx });

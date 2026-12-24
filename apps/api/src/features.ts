@@ -2,7 +2,7 @@ import type { FastifyInstance, FastifyRequest } from "fastify";
 import { HttpError } from "./errors.js";
 
 /** Switchable per club (`club.features`). `REQUIRES` is the one place the dependencies live; the migration's CHECK constraint repeats it. */
-export const FEATURES = ["trainingsplan", "attendance", "elements", "lists"] as const;
+export const FEATURES = ["trainingsplan", "attendance", "elements", "lists", "contests"] as const;
 export type Feature = (typeof FEATURES)[number];
 export const REQUIRES: Partial<Record<Feature, Feature>> = { attendance: "trainingsplan", lists: "elements" };
 
@@ -63,6 +63,7 @@ export const FEATURE_OF_V2: Record<string, Feature | "core"> = {
   "GET /js/course-people": "attendance", "GET /attendance/period": "attendance", "GET /pay/leaders": "attendance", "POST /js/people/numbers": "attendance",
   "PUT /me/acting-role": "core", "DELETE /me/acting-role": "core",
   ...Object.fromEntries(["POST /auth/prelogin", "GET /account/key", "PUT /account/key", "PUT /account/password", "PUT /account/unlocks", "DELETE /account/unlocks/{id}", "GET /club/keys", "PUT /club/keys", "GET /club/reseal", "PUT /club/reseal", "GET /club/roster", "POST /club/roster", "PUT /club/escrow", "DELETE /club/escrow", "GET /me/privacy", "PUT /me/privacy", "GET /club/grants", "POST /club/grants", "DELETE /club/grants/{id}", "GET /club/support-log", "GET /support/grants", "GET /support/session", "POST /support/session", "DELETE /support/session"].map((k) => [k, "core" as const])),
+  ...Object.fromEntries(["GET /contests", "POST /contests", "GET /contests/{id}", "PATCH /contests/{id}", "DELETE /contests/{id}", "PUT /contests/{id}/entries", "PUT /contests/{id}/entries/{personId}/scores/{discipline}", "DELETE /contests/{id}/entries/{personId}/scores/{discipline}"].map((k) => [k, "contests" as const])),
   "GET /platform/users": "core", "GET /packets/getu/groups": "core", "PUT /packets/getu/groups/{id}": "core",
 };
 

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { as, setup } from "./helpers.js";
@@ -55,7 +56,7 @@ const V2_ONLY = /^(GET \/platform\/users|\w+ \/(account|me\/privacy))/;
 const RESOURCE: Record<string, string> = {
   people: "person", gymnasts: "gymnast", feedback: "feedback", sessions: "session", "group-sessions": "groupSession", "coach-slots": "slot",
   halls: "hall", trainings: "training", "training-times": "time", groups: "group", calendar: "calendar", elements: "element",
-  "element-hints": "hint", "element-lists": "list", pay: "person", js: "course", club: "grant",
+  "element-hints": "hint", "element-lists": "list", pay: "person", js: "course", club: "grant", contests: "contest",
 };
 const PARAM: Record<string, () => string> = { date: () => "2026-11-13", sha256: () => String(ids.sha), token: () => "x", name: () => "x" };
 
@@ -127,6 +128,9 @@ const V2_BODY: Record<string, (i: Record<string, string | number>) => unknown> =
   "POST /js/courses": (i) => ({ name: "x2", from: "2027-08-01", to: "2028-07-31", times: [{ trainingId: i.training, weekday: 3, startTime: "17:00" }] }),
   "PUT /js/courses/{id}/functions/{personId}": () => ({ function: "leiter" }),
   "PUT /packets/getu/groups/{id}": () => ({ rotation: ["SP"], perSession: 1 }),
+  "PATCH /contests/{id}": () => ({ status: "closed" }),
+  "PUT /contests/{id}/entries": () => [],
+  "PUT /contests/{id}/entries/{personId}/scores/{discipline}": () => ({ id: randomUUID(), valueCt: Buffer.alloc(90, 1).toString("base64url") }),
 };
 /** A v1 route key as v2 names it, for the tables above that are keyed in v1 spelling. */
 const v2Key = (k: string) => k.replace(" /gymnasts", " /participants").replace(" /halls", " /facilities").replace(" /element", " /packets/getu/element");
@@ -177,6 +181,12 @@ beforeAll(async () => {
   ids.list = await ins("packet_getu_element_list", { kind: "list", name: `${MARK} Liste`, apparatus: "BO", updated_by: ids.person });
   await ins("packet_getu_element_list_item", { list_id: ids.list, position: 0, element_id: 9001 }, "position");
   await ins("packet_getu_element_list_assignee", { list_id: ids.list, person_id: ids.person }, "list_id");
+  const ct = (scope: number) => { const b = Buffer.alloc(90, 7); b[0] = 1; b[1] = scope; return b; };
+  ids.contest = randomUUID();
+  await ins("contest", { id: ids.contest, packet: "getu", date: "2026-11-13", disciplines: ["BO"], name_ct: ct(1) });
+  const entry = randomUUID();
+  await ins("contest_entry", { id: entry, contest_id: ids.contest, person_id: ids.gymnastPerson, disciplines: ["BO"], category_ct: ct(2) });
+  await ins("contest_score", { id: randomUUID(), entry_id: entry, discipline: "BO", value_ct: ct(2) });
   await ins("setting", { key: "inviteDays", value: "99" }, "key");
   await ins("audit_log", { actor: "x", area: "system", action: "only.b", text: `${MARK} audit` });
   await ins("club_scope", { scope: 2, epoch: 1 }, "scope");
@@ -202,6 +212,7 @@ beforeAll(async () => {
   aIds.spare = await one(`INSERT INTO person (name, roles, section) VALUES ('A Spare', '{coach}', 'Tu') RETURNING id`);
   aIds.element = 9002;
   await s.db.query("INSERT INTO packet_getu_element (id, title, apparatus) VALUES (9002, 'A Element', 'BO')");
+  await s.db.query("UPDATE club SET features = array_append(features, 'contests') WHERE id = $1", [s.clubId]); // the routes answer 404 for B's ids only when the feature is on for A
   await s.db.query("INSERT INTO login_session (token_hash, expires_at, account_id, club_id) VALUES ('bmark', now() + interval '1 day', $1, $2)", [acc, B]);
   await s.db.query("INSERT INTO invite (token_hash, person_id, expires_at, account_id, club_id) VALUES ('bmark', $1, now() + interval '1 day', $2, $3)", [ids.person, acc, B]);
 });

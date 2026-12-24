@@ -82,5 +82,16 @@ export function v2Edge(api: FastifyInstance) {
       r.preHandler = [...(r.preHandler ? [r.preHandler].flat() : []), inbound] as typeof r.preHandler;
     }
   });
-  api.addHook("preSerialization", async (_req, _reply, payload) => toV2(payload));
+  // The contest schemas have their own `disciplines` and `discipline`; the renames of the other routes must not reach them.
+  api.addHook("preSerialization", async (req, _reply, payload) => (req.routeOptions.url?.startsWith("/api/v2/contests") ? payload : toV2(payload)));
+}
+
+/** v1's `Feature` is a closed enum and released Android builds crash on an unknown value: while `/api/v1` is served, no answer of it lists `contests` (ADR 0019 §9). */
+const dropContests = (v: any): any => {
+  if (Array.isArray(v)) return v.map(dropContests);
+  if (!plain(v)) return v;
+  return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === "features" && Array.isArray(x) ? x.filter((f) => f !== "contests") : dropContests(x)]));
+};
+export function v1Edge(api: FastifyInstance) {
+  api.addHook("preSerialization", async (_req, _reply, payload) => dropContests(payload));
 }

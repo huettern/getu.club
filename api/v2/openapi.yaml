@@ -124,6 +124,16 @@ info:
     `/facilities`, `/calendar`, `/js/courses`, `/packets/getu/element-lists`).
 
 
+    **Sealed only** (ADR 0019 amendment 7): `Contest.nameCt`,
+    `ContestEntry.categoryCt` and `ContestScore.valueCt` have no plaintext
+    property, now or later. In requests they are required where the operation
+    names them, in responses never null (`Sealed`); the rules above on
+    plaintext, null ciphertexts and readers' fallbacks do not apply to them. A
+    club without keys cannot store them (409 `key_epoch_stale` for club scope
+    without an epoch, `key_setup_required` for people scope); clients check `GET
+    /club/keys` first and say so on the page.
+
+
     The contract release removes the plaintext properties, their copies and the
     server computations that read them (ADR 0020 «Expand, migrate, contract»).
 servers:
@@ -153,6 +163,8 @@ tags:
     x-displayName: feedback
   - name: clubs
     x-displayName: clubs
+  - name: contests
+    x-displayName: contests
   - name: auth
     x-displayName: auth
   - name: js
@@ -3590,6 +3602,408 @@ paths:
           $ref: '#/components/responses/ClientOutdated'
       security:
         - cookieAuth: []
+  /contests:
+    get:
+      operationId: listContests
+      tags:
+        - contests
+      summary: Contests of a date range or of one gymnast
+      description: >
+        Role coach; feature `contests` (403 `feature_off` otherwise, as every
+        route of the feature). Contests are sealed only (ADR 0019 amendment 7,
+        «Sealed fields»): the name, the categories and the grades come as `Ct`
+        and the client ranks them (ADR 0019 decision 3).
+
+        Without `personId`: the contests whose `date` lies from `from` to `to`
+        (both inclusive), each with all its entries and grades, by date then id.
+        `from` and `to` come together (400 `validation` for one alone, `to`
+        before `from`, or more than 400 days); without them, the current season
+        by `GET /settings/season`.
+
+        With `personId`: every contest of all seasons in which that person has
+        an entry, with only that entry (the gymnast view); with `from` or `to`
+        too, 400 `validation`.
+
+        With `all=true`: every contest of all seasons with all its entries and
+        grades, by date then id (the web's personal best over all seasons); with
+        `from`, `to` or `personId` too, 400 `validation`.
+      parameters:
+        - name: all
+          in: query
+          schema:
+            type: boolean
+        - name: from
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          schema:
+            type: string
+            format: date
+        - name: personId
+          in: query
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: The contests.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Contest'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    post:
+      operationId: createContest
+      tags:
+        - contests
+      summary: Create a contest
+      description: >
+        Role head_coach. `id` is chosen by the client and `nameCt` sealed with
+        it (scope club; «Sealed fields»: 409 `id_taken`, `key_epoch_stale`).
+        `disciplines`: at least one, each a resource code of the club's packet,
+        no code twice (400 `validation`); the client ticks the packet's
+        `contest.disciplines` by default. `packet` is the club's only packet.
+        `status` defaults to `planned`.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - id
+                - nameCt
+                - date
+                - disciplines
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  x-data-class: structure
+                nameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: club_words
+                date:
+                  type: string
+                  format: date
+                  x-data-class: structure
+                disciplines:
+                  $ref: '#/components/schemas/ContestDisciplines'
+                status:
+                  $ref: '#/components/schemas/ContestStatus'
+      responses:
+        '201':
+          description: The new contest, without entries.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contest'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+  /contests/{id}:
+    get:
+      operationId: getContest
+      tags:
+        - contests
+      summary: One contest
+      description: >
+        Role coach. While a contest is `live`, its open screen asks every 15 s
+        with `If-None-Match` (ADR 0019 decision 6). `ETag` changes with every
+        write to the contest, its entries or its grades (`updatedAt`);
+        `Cache-Control: private, no-cache`; a matching `If-None-Match` gets 304
+        without a body.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: If-None-Match
+          in: header
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The contest.
+          headers:
+            ETag:
+              description: Changes with `updatedAt`.
+              schema:
+                type: string
+            Cache-Control:
+              description: '`private, no-cache`.'
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contest'
+        '304':
+          description: Not modified (`If-None-Match` matches the ETag). No body.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    patch:
+      operationId: patchContest
+      tags:
+        - contests
+      summary: Change a contest
+      description: >
+        Role head_coach. Any of the properties; `nameCt` sealed with the
+        contest's `id`. Any `status` from any `status`: closing takes the
+        contest into the Jahresrangliste, reopening (`live` or `planned`) takes
+        it out. A discipline removed from `disciplines` is removed from every
+        entry and its grades are deleted (the web asks first); an entry left
+        with none gets all of the new `disciplines`. A discipline added to the
+        contest is added to no entry.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                nameCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: club_words
+                date:
+                  type: string
+                  format: date
+                  x-data-class: structure
+                disciplines:
+                  $ref: '#/components/schemas/ContestDisciplines'
+                status:
+                  $ref: '#/components/schemas/ContestStatus'
+      responses:
+        '200':
+          description: The contest after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contest'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    delete:
+      operationId: deleteContest
+      tags:
+        - contests
+      summary: Delete a contest
+      description: Role head_coach. Deletes its entries and grades.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      responses:
+        '204':
+          description: Deleted.
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+  /contests/{id}/entries:
+    put:
+      operationId: putContestEntries
+      tags:
+        - contests
+      summary: Set the gymnasts of a contest
+      description: >
+        Role head_coach. Replaces the list. Each item: a person with role
+        `participant`, at most once (400 `validation`); `categoryCt` sealed with
+        the item's `id` (scope people; «Sealed fields»: 409
+        `key_setup_required`, `key_epoch_stale`, `id_taken`); `disciplines` a
+        non-empty subset of the contest's, no code twice (400 `validation`), all
+        of the contest's when absent.
+
+        A person who keeps an entry keeps its row, its `id` (another `id` is 409
+        `list_stale`: the client reads the contest again) and the grades of the
+        disciplines it keeps; a discipline taken from an entry deletes that
+        grade (the web asks first). A person left out loses the entry and its
+        grades.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 500
+              items:
+                type: object
+                additionalProperties: false
+                required:
+                  - id
+                  - personId
+                  - categoryCt
+                properties:
+                  id:
+                    type: string
+                    format: uuid
+                    x-data-class: structure
+                  personId:
+                    type: string
+                    format: uuid
+                    x-data-class: structure
+                  categoryCt:
+                    $ref: '#/components/schemas/Sealed'
+                    x-data-class: personal
+                  disciplines:
+                    $ref: '#/components/schemas/ContestDisciplines'
+      responses:
+        '200':
+          description: The contest after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contest'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+  /contests/{id}/entries/{personId}/scores/{discipline}:
+    parameters:
+      - $ref: '#/components/parameters/Id'
+      - $ref: '#/components/parameters/PersonId'
+      - name: discipline
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Z]{1,8}$
+    put:
+      operationId: putContestScore
+      tags:
+        - contests
+      summary: Enter or correct one grade
+      description: >
+        Role head_coach in any state; role coach only while the contest is
+        `live` (409 `contest_not_live`). 404 `not_found` when the person has no
+        entry; 400 `validation` when `discipline` is not one of the entry's.
+        `valueCt` is the grade sealed with `id` (scope people, crypto spec §5;
+        «Sealed fields»: 409 `key_setup_required`, `key_epoch_stale`,
+        `id_taken`); the client checks the range before sealing, the server
+        cannot. A new grade takes the client's `id`; a stored one keeps its id
+        (another `id` is 409 `list_stale`: the client reads the contest again).
+        Each grade saves on its own.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - id
+                - valueCt
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  x-data-class: structure
+                valueCt:
+                  $ref: '#/components/schemas/Sealed'
+                  x-data-class: personal
+      responses:
+        '200':
+          description: The stored grade.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContestScore'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    delete:
+      operationId: clearContestScore
+      tags:
+        - contests
+      summary: Clear one grade
+      description: Same roles and checks as `PUT`. A grade that is not there is 204 too.
+      responses:
+        '204':
+          description: Cleared.
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
   /auth/session:
     post:
       operationId: login
@@ -6646,8 +7060,10 @@ paths:
         `limit` values of sealed fields (ADR 0020 decision 4) that need work: a
         plaintext value whose ciphertext is null (the one-time encryption, M6.5;
         `plain` set, `ct` null), or a ciphertext of an epoch below its scope's
-        current one (rotation, crypto spec §6.4; `ct` set, `plain` null). List
-        fields (`attendance_group.present`,
+        current one (rotation, crypto spec §6.4; `ct` set, `plain` null). A
+        sealed-only field (`contest.name`, `contest_entry.category`,
+        `contest_score.value`, ADR 0019 amendment 7) has no plaintext source and
+        comes only for rotation. List fields (`attendance_group.present`,
         `packet_getu_element_list.assignees`) give `plain` as the canonical JSON
         the client seals, and so does `setting.value` (the pay rates in integer
         Rappen, crypto spec §5); the client checks the field's rule on `plain`
@@ -8103,9 +8519,9 @@ components:
         `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`,
         `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`,
         `already_member`, `last_platform_admin`, `club_suspended`,
-        `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`
-        or `account_shared`, as described on the operation or in «Sealed
-        fields»).
+        `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`,
+        `account_shared` or `contest_not_live`, as described on the operation or
+        in «Sealed fields»).
       content:
         application/problem+json:
           schema:
@@ -8501,10 +8917,12 @@ components:
         - attendance
         - elements
         - lists
+        - contests
       description: >-
         Switchable per club. `attendance` needs `trainingsplan`, `lists` needs
-        `elements`. Off = the routes of the feature answer 403 `feature_off`,
-        clients hide it; data stays.
+        `elements`; `contests` (Wettkämpfe and Jahresrangliste, ADR 0019) needs
+        none. Off = the routes of the feature answer 403 `feature_off`, clients
+        hide it; data stays.
     ClubStatus:
       type: string
       x-extensible-enum:
@@ -9005,6 +9423,119 @@ components:
             $ref: '#/components/schemas/Einsatz'
         counts:
           $ref: '#/components/schemas/PayCounts'
+    ContestStatus:
+      type: string
+      x-extensible-enum:
+        - planned
+        - live
+        - closed
+      description: >-
+        `planned`: grades by head coaches only, no refresh. `live`: coaches
+        enter grades too, the open contest screen refreshes every 15 s.
+        `closed`: in the Jahresrangliste, head coaches correct.
+      x-data-class: structure
+    ContestDisciplines:
+      type: array
+      minItems: 1
+      maxItems: 20
+      items:
+        type: string
+        pattern: ^[A-Z]{1,8}$
+      description: Resource codes of the club's packet, each once.
+      x-data-class: structure
+    Contest:
+      type: object
+      description: >-
+        Sealed only (ADR 0019 amendment 7, «Sealed fields»). The names of the
+        gymnasts come from `GET /participants`.
+      required:
+        - id
+        - packet
+        - nameCt
+        - date
+        - disciplines
+        - status
+        - entries
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          x-data-class: structure
+        packet:
+          type: string
+          x-data-class: structure
+        nameCt:
+          $ref: '#/components/schemas/Sealed'
+          x-data-class: club_words
+        date:
+          type: string
+          format: date
+          x-data-class: structure
+        disciplines:
+          $ref: '#/components/schemas/ContestDisciplines'
+        status:
+          $ref: '#/components/schemas/ContestStatus'
+        entries:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContestEntry'
+        updatedAt:
+          type: string
+          format: date-time
+          description: Last write to the contest, its entries or grades; the `ETag`.
+          x-data-class: structure
+    ContestEntry:
+      type: object
+      required:
+        - id
+        - personId
+        - categoryCt
+        - disciplines
+        - scores
+      properties:
+        id:
+          type: string
+          format: uuid
+          x-data-class: structure
+        personId:
+          type: string
+          format: uuid
+          x-data-class: structure
+        categoryCt:
+          $ref: '#/components/schemas/Sealed'
+          x-data-class: personal
+        disciplines:
+          $ref: '#/components/schemas/ContestDisciplines'
+        scores:
+          type: array
+          description: >-
+            At most one per discipline of the entry; a discipline without a
+            grade has none.
+          items:
+            $ref: '#/components/schemas/ContestScore'
+    ContestScore:
+      type: object
+      required:
+        - id
+        - discipline
+        - valueCt
+        - updatedAt
+      properties:
+        id:
+          type: string
+          format: uuid
+          x-data-class: structure
+        discipline:
+          type: string
+          x-data-class: structure
+        valueCt:
+          $ref: '#/components/schemas/Sealed'
+          x-data-class: personal
+        updatedAt:
+          type: string
+          format: date-time
+          x-data-class: structure
     Season:
       type: object
       additionalProperties: false
@@ -10321,6 +10852,7 @@ components:
             - privacy_acceptance_required
             - account_shared
             - support_inactive
+            - contest_not_live
     FacilityResources:
       type: object
       description: >-

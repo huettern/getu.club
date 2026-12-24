@@ -57,6 +57,13 @@
       "value": "text"
     },
     {
+      "scope": 1,
+      "table": "contest",
+      "column": "name",
+      "sealed_column": "name_ct",
+      "value": "text"
+    },
+    {
       "scope": 2,
       "table": "person",
       "column": "first_name",
@@ -104,6 +111,20 @@
       "column": "assignees",
       "sealed_column": "assignees_ct",
       "value": "assignees"
+    },
+    {
+      "scope": 2,
+      "table": "contest_entry",
+      "column": "category",
+      "sealed_column": "category_ct",
+      "value": "text"
+    },
+    {
+      "scope": 2,
+      "table": "contest_score",
+      "column": "value",
+      "sealed_column": "value_ct",
+      "value": "text"
     },
     {
       "scope": 3,

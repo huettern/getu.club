@@ -67,7 +67,7 @@ export async function addMember(c: PoolClient, o: { email: string; name?: string
  * `adminName` is needed only for a new address. Shared by `POST /platform/clubs` and the club CLI; `by` names the actor in the logs.
  */
 export async function createClub(db: Db, b: NewClub, publicUrl: string, by: string, byAccount: string | null = null) {
-  const features = b.features ?? [...FEATURES];
+  const features = b.features ?? FEATURES.filter((f) => f !== "contests");
   checkFeatures(features);
   const email = b.adminEmail.toLowerCase();
   const known = await accountInfo(db, email);

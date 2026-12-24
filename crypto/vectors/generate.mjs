@@ -387,8 +387,10 @@ const escrow = [];
 const fieldMap = [
   [1, "training", "name", "text"], [1, "training_group", "name", "text"], [1, "training_group", "level", "text"], [1, "facility", "name", "text"],
   [1, "calendar_entry", "label", "text"], [1, "packet_getu_element_hint", "body", "text"], [1, "packet_getu_element_list", "name", "text"], [1, "packet_getu_element_list_item", "note", "text"],
+  [1, "contest", "name", "text"],
   [2, "person", "first_name", "text"], [2, "person", "last_name", "text"], [2, "person", "coach_function", "text"], [2, "attendance_group", "present", "id_list"],
   [2, "attendance_leader", "function", "text"], [2, "js_course_function", "function", "text"], [2, "packet_getu_element_list", "assignees", "assignees"],
+  [2, "contest_entry", "category", "text"], [2, "contest_score", "value", "text"],
   [3, "person", "js_number", "text_bidx"], [3, "js_course", "name", "text"], [3, "js_course", "nds_number", "text"], [3, "js_course", "place", "text"], [3, "setting", "value", "text"],
 ].map(([scope, table, column, value]) => ({ scope, table, column, sealed_column: `${column}_ct`, value, ...(value === "text_bidx" ? { bidx_column: `${column}_bidx` } : {}), ...(table === "setting" ? { only_key: "payRates" } : {}) }));
 

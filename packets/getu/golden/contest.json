@@ -1,0 +1,1428 @@
+{
+  "about": [
+    "Shared cases of the contest ranking (ADR 0019 decision 3 and amendments 1 to 5). The web, Android and iOS tests run each view's cases through their pure functions and compare the output exactly.",
+    "Input: opened values, as the client holds them after decrypting: category a code, scores integers in units of the preset (hundredths), ids as strings. Category and discipline order come from packets/getu/manifest.json `contest` (codes it does not list follow, in code order).",
+    "An entry counts as started when at least one of its own disciplines has a grade; total = sum of its disciplines' grades (a missing grade counts 0), count = number of its disciplines, graded = how many of them have a grade, average = floor((2 * total + count) / (2 * count)) (half up to hundredths).",
+    "contest: lists per category and count; started rows by total descending, equal totals share the rank (1, 1, 3), then by personId; entries not started follow with rank null.",
+    "season: closed contests with season.from <= date <= season.to. lists per category and count: each person's best total there (contestId of it, starts = their started entries there). club: each person's best average of the season, with the category and contestId of that contest, starts = all their started entries of the season; ranked on the rounded average.",
+    "gymnast: closed contests of all seasons, started entries of personId. bests per category and count: personal (all seasons) and season (null without a start in the season), by total; disciplines per category and discipline, by grade. Equal values keep the earlier contest (date, then contestId)."
+  ],
+  "contest": [
+    {
+      "name": "live: shared ranks 1, 1, 3; 4 and 5 apparatus of one category in separate lists; missing grades counted as graded of count; an entry with no grades unranked; categories in preset order",
+      "input": {
+        "contest": {
+          "id": "c1",
+          "date": "2027-03-20",
+          "status": "live",
+          "disciplines": [
+            "RE",
+            "BO",
+            "SR",
+            "SP",
+            "BA"
+          ],
+          "entries": [
+            {
+              "personId": "p1",
+              "category": "K3",
+              "disciplines": [
+                "RE",
+                "BO",
+                "SR",
+                "SP"
+              ],
+              "scores": [
+                {
+                  "discipline": "RE",
+                  "value": 920
+                },
+                {
+                  "discipline": "BO",
+                  "value": 945
+                },
+                {
+                  "discipline": "SR",
+                  "value": 935
+                }
+              ]
+            },
+            {
+              "personId": "p2",
+              "category": "K3",
+              "disciplines": [
+                "RE",
+                "BO",
+                "SR",
+                "SP"
+              ],
+              "scores": [
+                {
+                  "discipline": "RE",
+                  "value": 935
+                },
+                {
+                  "discipline": "BO",
+                  "value": 950
+                },
+                {
+                  "discipline": "SR",
+                  "value": 915
+                }
+              ]
+            },
+            {
+              "personId": "p3",
+              "category": "K3",
+              "disciplines": [
+                "RE",
+                "BO",
+                "SR",
+                "SP"
+              ],
+              "scores": [
+                {
+                  "discipline": "RE",
+                  "value": 900
+                },
+                {
+                  "discipline": "BO",
+                  "value": 925
+                }
+              ]
+            },
+            {
+              "personId": "p4",
+              "category": "K3",
+              "disciplines": [
+                "RE",
+                "BO",
+                "SR",
+                "SP",
+                "BA"
+              ],
+              "scores": [
+                {
+                  "discipline": "BO",
+                  "value": 920
+                },
+                {
+                  "discipline": "SR",
+                  "value": 945
+                },
+                {
+                  "discipline": "SP",
+                  "value": 940
+                }
+              ]
+            },
+            {
+              "personId": "p5",
+              "category": "K3",
+              "disciplines": [
+                "RE",
+                "BO",
+                "SR",
+                "SP",
+                "BA"
+              ],
+              "scores": []
+            },
+            {
+              "personId": "p6",
+              "category": "K4",
+              "disciplines": [
+                "RE",
+                "BO",
+                "SR",
+                "SP"
+              ],
+              "scores": [
+                {
+                  "discipline": "RE",
+                  "value": 925
+                }
+              ]
+            },
+            {
+              "personId": "p7",
+              "category": "K1",
+              "disciplines": [
+                "RE",
+                "BO",
+                "SR",
+                "SP"
+              ],
+              "scores": [
+                {
+                  "discipline": "RE",
+                  "value": 800
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "output": {
+        "lists": [
+          {
+            "category": "K1",
+            "count": 4,
+            "rows": [
+              {
+                "rank": 1,
+                "personId": "p7",
+                "total": 800,
+                "graded": 1
+              }
+            ]
+          },
+          {
+            "category": "K3",
+            "count": 4,
+            "rows": [
+              {
+                "rank": 1,
+                "personId": "p1",
+                "total": 2800,
+                "graded": 3
+              },
+              {
+                "rank": 1,
+                "personId": "p2",
+                "total": 2800,
+                "graded": 3
+              },
+              {
+                "rank": 3,
+                "personId": "p3",
+                "total": 1825,
+                "graded": 2
+              }
+            ]
+          },
+          {
+            "category": "K3",
+            "count": 5,
+            "rows": [
+              {
+                "rank": 1,
+                "personId": "p4",
+                "total": 2805,
+                "graded": 3
+              },
+              {
+                "rank": null,
+                "personId": "p5",
+                "total": 0,
+                "graded": 0
+              }
+            ]
+          },
+          {
+            "category": "K4",
+            "count": 4,
+            "rows": [
+              {
+                "rank": 1,
+                "personId": "p6",
+                "total": 925,
+                "graded": 1
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "name": "closed: a missing grade counts 0 in the total",
+      "input": {
+        "contest": {
+          "id": "c2",
+          "date": "2027-03-20",
+          "status": "closed",
+          "disciplines": [
+            "RE",
+            "BO",
+            "SR",
+            "SP"
+          ],
+          "entries": [
+            {
+              "personId": "p2",
+              "category": "K3",
+              "disciplines": [
+                "RE",
+                "BO",
+                "SR",
+                "SP"
+              ],
+              "scores": [
+                {
+                  "discipline": "RE",
+                  "value": 920
+                },
+                {
+                  "discipline": "BO",
+                  "value": 930
+                },
+                {
+                  "discipline": "SP",
+                  "value": 910
+                }
+              ]
+            },
+            {
+              "personId": "p1",
+              "category": "K3",
+              "disciplines": [
+                "RE",
+                "BO",
+                "SR",
+                "SP"
+              ],
+              "scores": [
+                {
+                  "discipline": "RE",
+                  "value": 935
+                },
+                {
+                  "discipline": "BO",
+                  "value": 950
+                },
+                {
+                  "discipline": "SR",
+                  "value": 940
+                },
+                {
+                  "discipline": "SP",
+                  "value": 945
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "output": {
+        "lists": [
+          {
+            "category": "K3",
+            "count": 4,
+            "rows": [
+              {
+                "rank": 1,
+                "personId": "p1",
+                "total": 3770,
+                "graded": 4
+              },
+              {
+                "rank": 2,
+                "personId": "p2",
+                "total": 2760,
+                "graded": 3
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "season": [
+    {
+      "name": "season bounds inclusive, closed only; best total per category and count; club list by best average, half up, ranked on the rounded value; a category change within the season; equal bests keep the earlier contest",
+      "input": {
+        "season": {
+          "from": "2026-08-01",
+          "to": "2027-07-31"
+        },
+        "contests": [
+          {
+            "id": "cA",
+            "date": "2026-09-12",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP",
+              "BA"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K2",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 925
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 940
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 910
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 930
+                  }
+                ]
+              },
+              {
+                "personId": "p2",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 935
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 936
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 935
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 936
+                  }
+                ]
+              },
+              {
+                "personId": "p3",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP",
+                  "BA"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 940
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 930
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 935
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 940
+                  },
+                  {
+                    "discipline": "BA",
+                    "value": 935
+                  }
+                ]
+              },
+              {
+                "personId": "p4",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": []
+              }
+            ]
+          },
+          {
+            "id": "cB",
+            "date": "2026-11-07",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP",
+              "BA"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 930
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 950
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 945
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 935
+                  }
+                ]
+              },
+              {
+                "personId": "p2",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 900
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 920
+                  }
+                ]
+              },
+              {
+                "personId": "p3",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP",
+                  "BA"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 920
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 910
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 905
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 915
+                  },
+                  {
+                    "discipline": "BA",
+                    "value": 900
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "cC",
+            "date": "2027-03-06",
+            "status": "live",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 1000
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 1000
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 1000
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 1000
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "cD",
+            "date": "2026-05-09",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p2",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 990
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 990
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 990
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 990
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "cE",
+            "date": "2027-07-31",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p5",
+                "category": "KD",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 935
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 935
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 935
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 936
+                  }
+                ]
+              },
+              {
+                "personId": "p2",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 936
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 935
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 936
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 935
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "cF",
+            "date": "2027-08-01",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 999
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 999
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 999
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 999
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "lists": [
+          {
+            "category": "K2",
+            "count": 4,
+            "rows": [
+              {
+                "rank": 1,
+                "personId": "p1",
+                "total": 3705,
+                "contestId": "cA",
+                "starts": 1
+              }
+            ]
+          },
+          {
+            "category": "K3",
+            "count": 4,
+            "rows": [
+              {
+                "rank": 1,
+                "personId": "p1",
+                "total": 3760,
+                "contestId": "cB",
+                "starts": 1
+              },
+              {
+                "rank": 2,
+                "personId": "p2",
+                "total": 3742,
+                "contestId": "cA",
+                "starts": 3
+              }
+            ]
+          },
+          {
+            "category": "K3",
+            "count": 5,
+            "rows": [
+              {
+                "rank": 1,
+                "personId": "p3",
+                "total": 4680,
+                "contestId": "cA",
+                "starts": 2
+              }
+            ]
+          },
+          {
+            "category": "KD",
+            "count": 4,
+            "rows": [
+              {
+                "rank": 1,
+                "personId": "p5",
+                "total": 3741,
+                "contestId": "cE",
+                "starts": 1
+              }
+            ]
+          }
+        ],
+        "club": [
+          {
+            "rank": 1,
+            "personId": "p1",
+            "average": 940,
+            "category": "K3",
+            "contestId": "cB",
+            "starts": 2
+          },
+          {
+            "rank": 2,
+            "personId": "p2",
+            "average": 936,
+            "category": "K3",
+            "contestId": "cA",
+            "starts": 3
+          },
+          {
+            "rank": 2,
+            "personId": "p3",
+            "average": 936,
+            "category": "K3",
+            "contestId": "cA",
+            "starts": 2
+          },
+          {
+            "rank": 4,
+            "personId": "p5",
+            "average": 935,
+            "category": "KD",
+            "contestId": "cE",
+            "starts": 1
+          }
+        ]
+      }
+    },
+    {
+      "name": "a season without closed contests",
+      "input": {
+        "season": {
+          "from": "2026-08-01",
+          "to": "2027-07-31"
+        },
+        "contests": [
+          {
+            "id": "cC",
+            "date": "2027-03-06",
+            "status": "planned",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": []
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "lists": [],
+        "club": []
+      }
+    }
+  ],
+  "gymnast": [
+    {
+      "name": "personal best per category and count over all seasons against the season best; per apparatus per category; no-grade and live entries ignored",
+      "input": {
+        "season": {
+          "from": "2026-08-01",
+          "to": "2027-07-31"
+        },
+        "personId": "p1",
+        "contests": [
+          {
+            "id": "g1",
+            "date": "2025-05-10",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K2",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 900
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 920
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 885
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 910
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "g2",
+            "date": "2025-09-13",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K2",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 925
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 940
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 910
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 930
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "g3",
+            "date": "2026-03-07",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K2",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 940
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 950
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 930
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 945
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "g4",
+            "date": "2026-05-09",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 925
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 960
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 920
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 960
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "g5",
+            "date": "2026-11-07",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 935
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 955
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 925
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 940
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "g6",
+            "date": "2027-03-06",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 930
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 950
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 945
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 935
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "g7",
+            "date": "2027-03-20",
+            "status": "live",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 1000
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 1000
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 1000
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 1000
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "g8",
+            "date": "2026-12-05",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": []
+              }
+            ]
+          },
+          {
+            "id": "g9",
+            "date": "2027-01-15",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP",
+              "BA"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP",
+                  "BA"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 930
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 940
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 950
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 935
+                  },
+                  {
+                    "discipline": "BA",
+                    "value": 900
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "id": "g10",
+            "date": "2027-05-01",
+            "status": "closed",
+            "disciplines": [
+              "RE",
+              "BO",
+              "SR",
+              "SP"
+            ],
+            "entries": [
+              {
+                "personId": "p1",
+                "category": "K3",
+                "disciplines": [
+                  "RE",
+                  "BO",
+                  "SR",
+                  "SP"
+                ],
+                "scores": [
+                  {
+                    "discipline": "RE",
+                    "value": 930
+                  },
+                  {
+                    "discipline": "BO",
+                    "value": 955
+                  },
+                  {
+                    "discipline": "SR",
+                    "value": 940
+                  },
+                  {
+                    "discipline": "SP",
+                    "value": 935
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "output": {
+        "bests": [
+          {
+            "category": "K2",
+            "count": 4,
+            "personal": {
+              "total": 3765,
+              "contestId": "g3"
+            },
+            "season": null
+          },
+          {
+            "category": "K3",
+            "count": 4,
+            "personal": {
+              "total": 3765,
+              "contestId": "g4"
+            },
+            "season": {
+              "total": 3760,
+              "contestId": "g6"
+            }
+          },
+          {
+            "category": "K3",
+            "count": 5,
+            "personal": {
+              "total": 4655,
+              "contestId": "g9"
+            },
+            "season": {
+              "total": 4655,
+              "contestId": "g9"
+            }
+          }
+        ],
+        "disciplines": [
+          {
+            "category": "K2",
+            "discipline": "RE",
+            "personal": {
+              "value": 940,
+              "contestId": "g3"
+            },
+            "season": null
+          },
+          {
+            "category": "K2",
+            "discipline": "BO",
+            "personal": {
+              "value": 950,
+              "contestId": "g3"
+            },
+            "season": null
+          },
+          {
+            "category": "K2",
+            "discipline": "SR",
+            "personal": {
+              "value": 930,
+              "contestId": "g3"
+            },
+            "season": null
+          },
+          {
+            "category": "K2",
+            "discipline": "SP",
+            "personal": {
+              "value": 945,
+              "contestId": "g3"
+            },
+            "season": null
+          },
+          {
+            "category": "K3",
+            "discipline": "RE",
+            "personal": {
+              "value": 935,
+              "contestId": "g5"
+            },
+            "season": {
+              "value": 935,
+              "contestId": "g5"
+            }
+          },
+          {
+            "category": "K3",
+            "discipline": "BO",
+            "personal": {
+              "value": 960,
+              "contestId": "g4"
+            },
+            "season": {
+              "value": 955,
+              "contestId": "g5"
+            }
+          },
+          {
+            "category": "K3",
+            "discipline": "SR",
+            "personal": {
+              "value": 950,
+              "contestId": "g9"
+            },
+            "season": {
+              "value": 950,
+              "contestId": "g9"
+            }
+          },
+          {
+            "category": "K3",
+            "discipline": "SP",
+            "personal": {
+              "value": 960,
+              "contestId": "g4"
+            },
+            "season": {
+              "value": 940,
+              "contestId": "g5"
+            }
+          },
+          {
+            "category": "K3",
+            "discipline": "BA",
+            "personal": {
+              "value": 900,
+              "contestId": "g9"
+            },
+            "season": {
+              "value": 900,
+              "contestId": "g9"
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

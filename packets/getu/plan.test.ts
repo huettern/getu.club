@@ -28,4 +28,15 @@ describe("manifest", () => {
     const keys = Object.values<object>(m.terms).map((t) => Object.keys(t).sort());
     for (const k of keys) expect(k).toEqual(keys[0]);
   });
+
+  it("has a contest preset of its own resource codes (ADR 0019 decision 2)", () => {
+    const c = m.contest, codes = m.resourceTypes.map((r: { code: string }) => r.code);
+    expect(c.disciplines.length).toBeGreaterThan(0);
+    for (const d of c.disciplines) expect(codes).toContain(d);
+    expect(new Set(c.disciplines).size).toBe(c.disciplines.length);
+    expect(new Set(c.categories).size).toBe(c.categories.length);
+    expect(c.categories.length).toBeGreaterThan(0);
+    expect(Number.isInteger(c.score.max) && c.score.max > 0).toBe(true);
+    expect(Number.isInteger(c.score.decimals) && c.score.decimals >= 0).toBe(true);
+  });
 });
