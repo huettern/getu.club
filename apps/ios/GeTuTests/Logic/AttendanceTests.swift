@@ -212,4 +212,19 @@ final class AttendanceTests: XCTestCase {
         XCTAssertTrue(model.present.contains(pk("g1", "a")))
         XCTAssertFalse(model.loading)
     }
+
+    /// A new leader's function is sealed from the covering course's function, else from the person's own.
+    @MainActor func testLeaderFunctionSealedFromCourseOverCoachFunction() throws {
+        let saved = KeyModel.current; defer { KeyModel.current = saved }
+        let k = KeyModel(); KeyModel.current = k
+        let key = Keys.random(32), club = newId(), course = newId(), lea = newId(), mia = newId()
+        k.setTestKeys(clubId: uuidBytes(club)!, scope: 2, epoch: 1, key: key)
+        var g = grp("g1", [m("a", false)], prefilled: true)
+        g.courseFunctions = [.init(personId: lea, rowId: course, function: "hilfsleiter", functionCt: k.seal("hilfsleiter", .courseFunction, row: course))]
+        let day = AttendanceDay(date: "2026-11-25", kind: V.Training, recorded: false, drivers: [], groups: [g], log: [])
+        let out = try sealedGroups(day, [GroupDiff(groupId: "g1", added: [], removed: [], leaders: [lea, mia])], k, functions: [lea: "leiter", mia: "leiter"])
+        let fns = try XCTUnwrap(out[0].leaderFunctions)
+        XCTAssertEqual(k.open(fns[0].functionCt, .leaderFunction, row: fns[0].rowId), "hilfsleiter")
+        XCTAssertEqual(k.open(fns[1].functionCt, .leaderFunction, row: fns[1].rowId), "leiter")
+    }
 }

@@ -5,6 +5,7 @@ struct Field {
     var scope: Int, table: String, column: String
     static let present = Field(scope: 2, table: "attendance_group", column: "present")
     static let leaderFunction = Field(scope: 2, table: "attendance_leader", column: "function")
+    static let courseFunction = Field(scope: 2, table: "js_course_function", column: "function")
     static let personFirst = Field(scope: 2, table: "person", column: "first_name")
     static let personLast = Field(scope: 2, table: "person", column: "last_name")
     static let personFunction = Field(scope: 2, table: "person", column: "coach_function")

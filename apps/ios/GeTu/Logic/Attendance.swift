@@ -283,7 +283,8 @@ func sealedGroups(_ l: AttendanceDay, _ diff: [GroupDiff], _ k: KeyModel?, funct
             if let k {
                 it.leaderFunctions = ids.compactMap { id in
                     let x = g.leaders.first { $0.id == id }
-                    guard let fn = x?.function ?? functions[id], fn != UNREADABLE else { return nil }
+                    let course = g.courseFunctions?.first { $0.personId == id }.map { k.text($0.functionCt, plain: $0.function, .courseFunction, row: $0.rowId) }
+                    guard let fn = x?.rowId != nil ? x?.function : course ?? functions[id], fn != UNREADABLE else { return nil }
                     let row = x?.rowId ?? newId()
                     return k.seal(fn, .leaderFunction, row: row).map { .init(personId: id, rowId: row, functionCt: $0) }
                 }

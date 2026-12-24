@@ -36,6 +36,9 @@ final class KeyModel {
     /// The current epoch and key of a scope, only where the key came from a current admin's wrap and the scope may be sealed (ADR 0023, spec §6.2).
     private var sealKeys: [Int: (epoch: Int, key: Bytes)] = [:]
     private var clubId: Bytes?
+#if DEBUG
+    func setTestKeys(clubId: Bytes, scope: Int, epoch: Int, key: Bytes) { self.clubId = clubId; sealKeys[scope] = (epoch, key); scopeKeys[scope] = [epoch: key] }
+#endif
     /// Scopes whose current epoch is below this device's epoch floor: read-only until a club load shows a current epoch at or above it (ADR 0023).
     private(set) var readOnly: Set<Int> = []
     /// The views and models that seal and open fields reach the keys through here; set by `AppModel`.
