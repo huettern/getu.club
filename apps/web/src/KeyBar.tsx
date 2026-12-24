@@ -105,10 +105,12 @@ export function KeyBar({ me }: { me: Me }) {
       {st.error && <div className="email-banner" role="alert"><p>{st.error}</p></div>}
       {c && c.readOnly.length > 0 && <div className="email-banner" role="alert"><p>Der Server bietet für deinen Verein einen älteren Schlüssel an, als dieses Gerät schon kannte. Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das in der Web-App mit «Schlüssel erneuern» beheben.</p>{admin && <Link className="btn" to="/admin/schluessel">Schlüssel erneuern</Link>}</div>}
       {warn && <div className="email-banner" role="alert"><p><strong>Warnung.</strong> {warn} Gib vorerst keine Daten ein und sprich mit deinem Admin.</p></div>}
-      {admin && !st.acct && !st.pending && (
+      {/* shortcut: a locked key is assumed to mean an account key exists (the server is not asked), so a member who never set one up sees this too; ask `GET /account/key` if that matters */}
+      {!st.acct && !st.pending && !st.recoveryNeeded && (
         <div className="email-banner" role="region" aria-label="Schlüssel">
-          <p>Dein Schlüssel ist gesperrt. Entsperre ihn, um Vereinsschlüssel zu verwalten.</p>
-          <button type="button" className="btn" onClick={() => setUnlock(true)}>Entsperren</button>
+          {/* While locked, reads show plaintext and writes go out without ciphertext (api.ts `read`/`seal`, ADR 0020 §5); both change with the contract, then reword. */}
+          <p>Dein Schlüssel ist gesperrt, zum Beispiel nach dem Neuladen. Entsperre ihn mit deinem Login-Passwort, damit neue Einträge verschlüsselt gespeichert werden. <a href="/hilfe/schluessel/">Was ist das?</a></p>
+          <button type="button" className="btn" onClick={() => setUnlock(true)}>Mit Passwort entsperren</button>
         </div>
       )}
       {st.recoveryNeeded && <div className="email-banner" role="region" aria-label="Schlüssel"><p>Dein Schlüssel ist noch gesperrt.</p><button type="button" className="btn" onClick={() => setUnlock(true)}>Mit dem Blatt entsperren</button></div>}

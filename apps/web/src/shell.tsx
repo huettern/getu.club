@@ -96,6 +96,7 @@ export function Account({ me, switchClub, logout, actAs }: { me: Me; switchClub:
           {actAs && !me.actingRole && lowerRoles(me.roles).map((r) => <button key={r} type="button" className="btn" onClick={() => (setOpen(false), actAs(r))}>Als {roleLabels([r])} ansehen</button>)}
           {switchClub && <Link className="btn" to="/verein" onClick={() => setOpen(false)}>Verein wechseln</Link>}
           {me.platformAdmin && !plat && <Link className="btn" to="/plattform" onClick={() => setOpen(false)}>Plattform (alle Vereine)</Link>}
+          <a className="btn" href="/hilfe/">Hilfe</a>
           <button className="btn" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
           <OwnFingerprint />
           <VersionLine />

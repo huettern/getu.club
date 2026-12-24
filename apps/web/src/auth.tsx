@@ -53,7 +53,7 @@ export function Shell({ children, footer = true, invite = false }: { children: R
           {children}
         </div>
         <p className="auth-foot">
-          <img src="/brand/getu-club-symbol.svg" alt="" width={18} height={18} />läuft auf GeTu.club
+          <img src="/brand/getu-club-symbol.svg" alt="" width={18} height={18} />läuft auf GeTu.club · <a href="/hilfe/">Hilfe</a>
           {footer && club.privacyUrl && <> · <a href={club.privacyUrl} target="_blank" rel="noreferrer">Datenschutz</a></>}
         </p>
       </main>

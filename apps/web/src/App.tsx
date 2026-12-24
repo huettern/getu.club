@@ -67,6 +67,7 @@ function More({ me, manager, switchClub, logout, feedback, actAs }: { me: Me; ma
             {!me.actingRole && lowerRoles(me.roles).map((r) => <button key={r} type="button" className="more-row" onClick={() => (close(), actAs(r))}><span>Als {roleLabels([r])} ansehen</span><Icon name="chevron" size={18} /></button>)}
             {switchClub && <MoreItem to="/verein" icon={<Icon name="verein" />} label="Verein wechseln" close={close} />}
             {me.platformAdmin && <MoreItem to="/plattform" icon={<Icon name="verein" />} label="Plattform (alle Vereine)" close={close} />}
+            <a className="more-row" href="/hilfe/"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 16.5v.01" /></svg><span>Hilfe</span><Icon name="chevron" size={18} /></a>
             <button type="button" className="more-row" onClick={() => (close(), feedback())}>{ICONS.fb}<span>Feedback senden</span><Icon name="chevron" size={18} /></button>
           </section>
           <button type="button" className="btn more-out" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
