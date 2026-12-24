@@ -62,7 +62,7 @@ export const FEATURE_OF_V2: Record<string, Feature | "core"> = {
   "PUT /js/courses/{id}/functions/{personId}": "attendance", "DELETE /js/courses/{id}/functions/{personId}": "attendance",
   "GET /js/course-people": "attendance", "GET /attendance/period": "attendance", "GET /pay/leaders": "attendance", "POST /js/people/numbers": "attendance",
   "PUT /me/acting-role": "core", "DELETE /me/acting-role": "core",
-  ...Object.fromEntries(["POST /auth/prelogin", "GET /account/key", "PUT /account/key", "PUT /account/password", "PUT /account/unlocks", "DELETE /account/unlocks/{id}", "GET /club/keys", "PUT /club/keys", "GET /club/reseal", "PUT /club/reseal", "GET /club/roster", "POST /club/roster", "PUT /club/escrow", "DELETE /club/escrow", "GET /me/privacy", "PUT /me/privacy"].map((k) => [k, "core" as const])),
+  ...Object.fromEntries(["POST /auth/prelogin", "GET /account/key", "PUT /account/key", "PUT /account/password", "PUT /account/unlocks", "DELETE /account/unlocks/{id}", "GET /club/keys", "PUT /club/keys", "GET /club/reseal", "PUT /club/reseal", "GET /club/roster", "POST /club/roster", "PUT /club/escrow", "DELETE /club/escrow", "GET /me/privacy", "PUT /me/privacy", "GET /club/grants", "POST /club/grants", "DELETE /club/grants/{id}", "GET /club/support-log", "GET /support/grants", "GET /support/session", "POST /support/session", "DELETE /support/session"].map((k) => [k, "core" as const])),
   "GET /platform/users": "core", "GET /packets/getu/groups": "core", "PUT /packets/getu/groups/{id}": "core",
 };
 

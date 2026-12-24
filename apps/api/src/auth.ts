@@ -13,6 +13,7 @@ import { isV2Api } from "./edge.js";
 import { bidxProp, ctCols, ctProp, idTaken, sealedBody, sealedPerson } from "./sealed.js";
 import { isV2, rolesFromV1, rolesToV1 } from "./codes.js";
 import { getSettings, type Settings } from "./settings.js";
+import { supportGate, withOwnLog, type Support } from "./support.js";
 
 /** `id` is the person in the chosen club; while no club is chosen (`clubId` null) it is the account id and `roles` is empty. */
 export type User = { id: string; accountId: string; name: string; username: string | null; email: string | null; emailVerified: boolean; roles: string[]; section: string; platformAdmin: boolean; clubId: string | null; /** The lower role this session acts with (ADR 0022); `roles` is then `[actingRole]`. */ actingRole?: string | null };
@@ -23,6 +24,8 @@ declare module "fastify" {
     features?: string[];
     /** The chosen club's packets; set by `auth` on club routes. */
     packets?: string[];
+    /** Set by `auth` when the session is bound to a support grant (ADR 0024). */
+    support?: Support;
   }
 }
 
@@ -75,12 +78,13 @@ const userOf = (a: Omit<User, "id" | "name" | "roles" | "section" | "clubId">, m
  */
 export const auth = (db: Db, role?: string, club: boolean | "optional" = true) => async (req: FastifyRequest) => {
   const token = req.cookies[COOKIE];
-  const row = token ? (await db.query(`SELECT ${ACCOUNT}, s.club_id AS "clubId", s.acting_role AS "actingRole", c.status AS "clubStatus", c.features, c.packets,
+  const row = token ? (await db.query(`SELECT ${ACCOUNT}, s.club_id AS "clubId", s.acting_role AS "actingRole", s.support_grant_id AS "supportGrantId", c.status AS "clubStatus", c.features, c.packets,
     pv.v AS "privacyVersion", EXISTS (SELECT 1 FROM privacy_acceptance x WHERE x.account_id = a.id AND x.version = pv.v) AS "privacyAccepted"
     FROM login_session s JOIN account a ON a.id = s.account_id LEFT JOIN club c ON c.id = s.club_id
     LEFT JOIN LATERAL (SELECT value #>> '{}' AS v FROM platform_setting WHERE key = 'privacyVersion') pv ON true WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha256(token)])).rows[0] : undefined;
   if (!row) throw new HttpError(401, "unauthenticated");
   const { clubStatus, features, packets, privacyVersion, privacyAccepted, ...s } = row;
+  if (s.supportGrantId) await supportGate(req, db, s, club);
   const url = req.routeOptions.url ?? "";
   if (privacyVersion && !privacyAccepted && url.startsWith("/api/v2/") && !PRIVACY_OPEN.test(url)) throw new HttpError(403, "privacy_acceptance_required");
   if (club === false || (club === "optional" && !s.clubId)) {
@@ -93,7 +97,8 @@ export const auth = (db: Db, role?: string, club: boolean | "optional" = true) =
   requestScope.getStore()!.clubId = s.clubId;
   req.features = features;
   req.packets = packets;
-  const p = (await db.query("SELECT id, name, roles, section FROM person WHERE account_id = $1", [s.accountId])).rows[0];
+  // A support session has no person: it acts as club_admin, plus js_coach with scope 3 (spec §9).
+  const p = req.support ? { id: s.accountId, name: req.support.name, roles: ["club_admin", ...(req.support.scopes.includes(3) ? ["js_coach"] : [])], section: "Tu" } : (await db.query("SELECT id, name, roles, section FROM person WHERE account_id = $1", [s.accountId])).rows[0];
   if (!p) throw new HttpError(401, "unauthenticated"); // The person was removed from the club after the session began.
   // The acting role only lowers, never raises: a demoted person's value is ignored (ADR 0022).
   const acting = s.actingRole && RANK[s.actingRole] < top(p.roles) ? s.actingRole : null;
@@ -246,7 +251,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   });
 
   api.delete("/auth/session", { preValidation: auth(db, undefined, false) }, async (req, reply) => {
-    await db.query("DELETE FROM login_session WHERE token_hash = $1", [sha256(req.cookies[COOKIE]!)]);
+    await withOwnLog(req, db, 204, (c) => c.query("DELETE FROM login_session WHERE token_hash = $1", [sha256(req.cookies[COOKIE]!)]));
     reply.clearCookie(COOKIE, { path: "/" }).status(204).send();
   });
 

@@ -34,22 +34,22 @@ export async function dropLostScopes(c: Q, accountId: string | null, before: str
   await c.query("UPDATE club_scope SET rotate = true WHERE scope = ANY($1) AND scope <> 131", [lost]); // bk_js is never rotated
 }
 
-const bytesProp = { type: "string", pattern: "^[A-Za-z0-9_-]*$", maxLength: 4096 };
+export const bytesProp = { type: "string", pattern: "^[A-Za-z0-9_-]*$", maxLength: 4096 };
 const unlockProps = { method: { type: "string", enum: ["password", "passkey", "recovery"] }, methodId: { type: "string", maxLength: 1400 }, wrapped: bytesProp };
 const unlockIn = { type: "object", additionalProperties: false, required: ["method", "methodId", "wrapped"], properties: unlockProps };
 const int = (minimum: number) => ({ type: "integer", minimum, maximum: 2147483647 });
 
 /** Base64url without padding, in its one canonical spelling, of `len` bytes when given. */
-const dec = (s: string, len?: number) => {
+export const dec = (s: string, len?: number) => {
   const b = Buffer.from(s, "base64url");
   if (b.toString("base64url") !== s || (len !== undefined && b.length !== len)) throw bad();
   return b;
 };
-const enc = (b: Uint8Array) => Buffer.from(b).toString("base64url");
-const uuid16 = (id: string) => Buffer.from(id.replace(/-/g, ""), "hex");
-const u32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };
-const text = (s: string) => Buffer.from(s, "utf8");
-const sortKeys = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
+export const enc = (b: Uint8Array) => Buffer.from(b).toString("base64url");
+export const uuid16 = (id: string) => Buffer.from(id.replace(/-/g, ""), "hex");
+export const u32 = (n: number) => { const b = Buffer.alloc(4); b.writeUInt32BE(n); return b; };
+export const text = (s: string) => Buffer.from(s, "utf8");
+export const sortKeys = (o: Record<string, unknown>) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)));
 
 /** `wrapped` of an amk wrap (crypto spec §4.1): suite byte 1, nonce 24, amk 32 and tag 16. */
 const checkUnlock = (u: { method: string; methodId: string; wrapped: string }) => {
@@ -74,6 +74,17 @@ const UNLOCKS = "SELECT id, method, method_id, wrapped, created_at FROM account_
 const keyOut = (k: any, unlocks: any[]) => ({ suite: k.suite, xPk: enc(k.x_pk), sPk: enc(k.s_pk), sig: enc(k.sig), sealAmk: enc(k.seal_amk), unlocks: unlocks.map(unlockOut), createdAt: k.created_at });
 const KEY = "SELECT suite, x_pk, s_pk, sig, seal_amk, created_at FROM account_key WHERE account_id = $1";
 
+/** The latest roster entry per account (not the recovery key): who the chain says holds which key and roles. */
+export const rosterState = async (c: Q) => new Map((await c.query("SELECT DISTINCT ON (account_id) account_id, kind, roles, x_pk, entry FROM club_roster WHERE kind <> 'recovery_key' ORDER BY account_id, seq DESC")).rows.map((r) => [r.account_id as string, r]));
+
+/** Takes the club's roster lock, then checks the signer against the chain (crypto spec §6.3 «Server checks»): the latest entry of the caller lists `club_admin` and the caller's `ik_s.pk`, and is not `member_removed`. */
+export const lockSigner = async (c: Q, key: { s_pk: Buffer }, accountId: string) => {
+  await c.query("SELECT pg_advisory_xact_lock(hashtext('club_roster:' || current_setting('app.club_id')))");
+  const roster = await rosterState(c);
+  const r = roster.get(accountId);
+  if (!r || r.kind === "member_removed" || !r.roles.includes("club_admin") || JSON.parse(r.entry.toString()).s_pk !== key.s_pk.toString("hex")) throw new HttpError(403, "forbidden");
+  return roster;
+};
 export function cryptoRoutes(api: FastifyInstance, db: Db) {
   const account = { preValidation: auth(db, undefined, false) };
   const admin = { preValidation: auth(db, "club_admin") };
@@ -206,17 +217,6 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
     };
   });
 
-  /** The latest roster entry per account (not the recovery key): who the chain says holds which key and roles. */
-  const rosterState = async (c: Q) => new Map((await c.query("SELECT DISTINCT ON (account_id) account_id, kind, roles, x_pk, entry FROM club_roster WHERE kind <> 'recovery_key' ORDER BY account_id, seq DESC")).rows.map((r) => [r.account_id as string, r]));
-
-  /** Takes the club's roster lock, then checks the signer against the chain (crypto spec §6.3 «Server checks»): the latest entry of the caller lists `club_admin` and the caller's `ik_s.pk`, and is not `member_removed`. */
-  const lockSigner = async (c: Q, key: { s_pk: Buffer }, accountId: string) => {
-    await c.query("SELECT pg_advisory_xact_lock(hashtext('club_roster:' || current_setting('app.club_id')))");
-    const roster = await rosterState(c);
-    const r = roster.get(accountId);
-    if (!r || r.kind === "member_removed" || !r.roles.includes("club_admin") || JSON.parse(r.entry.toString()).s_pk !== key.s_pk.toString("hex")) throw new HttpError(403, "forbidden");
-    return roster;
-  };
   /** Stores wraps; in the current epoch a member's wrap that is there already stays, and a recovery-key wrap (account null) is replaced only when stored before the latest `recovery_key` entry (ADR 0021 decision 3), else dropped; in a new epoch a duplicate is a 400. */
   const insertWraps = (c: Q, ws: { scope: number; epoch: number; accountId: string | null; wrapped: Buffer; sig: Buffer }[], signer: string, current: boolean) =>
     c.query(`INSERT INTO club_key_wrap (scope, epoch, account_id, wrapped, signer_account_id, sig) SELECT $1::smallint, $2::int, a, w, $5::uuid, s FROM unnest($3::uuid[], $4::bytea[], $6::bytea[]) AS t(a, w, s)${current ? " ON CONFLICT (club_id, scope, epoch, account_id) DO UPDATE SET wrapped = EXCLUDED.wrapped, signer_account_id = EXCLUDED.signer_account_id, sig = EXCLUDED.sig, created_at = now() WHERE club_key_wrap.account_id IS NULL AND club_key_wrap.created_at < (SELECT max(created_at) FROM club_roster WHERE kind = 'recovery_key')" : ""}`,

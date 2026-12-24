@@ -55,7 +55,7 @@ const V2_ONLY = /^(GET \/platform\/users|\w+ \/(account|me\/privacy))/;
 const RESOURCE: Record<string, string> = {
   people: "person", gymnasts: "gymnast", feedback: "feedback", sessions: "session", "group-sessions": "groupSession", "coach-slots": "slot",
   halls: "hall", trainings: "training", "training-times": "time", groups: "group", calendar: "calendar", elements: "element",
-  "element-hints": "hint", "element-lists": "list", pay: "person", js: "course",
+  "element-hints": "hint", "element-lists": "list", pay: "person", js: "course", club: "grant",
 };
 const PARAM: Record<string, () => string> = { date: () => "2026-11-13", sha256: () => String(ids.sha), token: () => "x", name: () => "x" };
 
@@ -182,6 +182,12 @@ beforeAll(async () => {
   await ins("club_scope", { scope: 2, epoch: 1 }, "scope");
   await ins("club_key_wrap", { scope: 2, epoch: 1, account_id: acc, wrapped: Buffer.from("01", "hex"), signer_account_id: acc, sig: Buffer.alloc(64) }, "scope");
   await ins("club_roster", { seq: 1, account_id: acc, kind: "member_added", roles: ["club_admin"], x_pk: Buffer.alloc(32), entry: Buffer.from(MARK), sig: Buffer.alloc(64), signer_account_id: acc }, "seq");
+  ids.grant = (await s.db.query("SELECT gen_random_uuid() AS g")).rows[0].g;
+  const h32 = Buffer.alloc(32, 1);
+  await ins("club_grant_log", { seq: 1, kind: "grant", grant_id: ids.grant, account_id: acc, scopes: [2], until: "2099-01-01", at: "2026-11-13T10:00:00Z", entry: MARK, hash: h32 }, "seq");
+  await ins("club_grant_wrap", { grant_id: ids.grant, scope: 2, epoch: 1, wrapped: Buffer.from("01", "hex"), sig: Buffer.alloc(64), signer_account_id: acc }, "grant_id");
+  await ins("club_support_access_log", { seq: 1, grant_id: ids.grant, account_id: acc, at: "2026-11-13T10:00:00Z", entry: MARK, hash: h32 }, "seq");
+  await ins("club_log_anchor", { log: "grant", seq: 1, hash: h32 }, "log");
   await ins("club_escrow", { sealed_crk: Buffer.from("01", "hex"), signer_account_id: acc, sig: Buffer.alloc(64) }, "club_id");
   await ins("mail_outbox", { kind: "invite", to_addr: "b@b.test", subject: `${MARK} mail`, text_body: "x", html_body: "x" });
   ids.feedback = await ins("feedback", { person_id: ids.person, kind: "bug", text: `${MARK} feedback`, env: "test", screenshot: Buffer.from("shot"), screenshot_type: "image/png" });

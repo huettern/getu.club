@@ -1967,7 +1967,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
-      description: Role missing or not allowed on this object (`forbidden`), or the privacy agreement is not accepted (`privacy_acceptance_required`, `PUT /me/privacy`).
+      description: Role missing or not allowed on this object (`forbidden`), or the privacy agreement is not accepted (`privacy_acceptance_required`, `PUT /me/privacy`), or the support grant of the session has ended or expired (`support_inactive`, `api/v2/support.yaml`).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2807,6 +2807,7 @@ components:
             - privacy_version_stale
             - privacy_acceptance_required
             - account_shared
+            - support_inactive
     FacilityResources:
       type: object
       description: Count per resource type code of the club's packets; a missing code counts as 0. On write the whole map is replaced, and an unknown code is 400 `validation`.

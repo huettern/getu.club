@@ -23,6 +23,7 @@ import { rulesRoutes } from "./rules.js";
 import { scheduleRoutes } from "./schedule.js";
 import { payRoutes } from "./pay.js";
 import { seasonRoutes } from "./season.js";
+import { supportHooks, supportRoutes } from "./support.js";
 import { systemRoutes } from "./system.js";
 
 /** `dump` is the full `pg_dump` command (PostgreSQL's dump tool, custom format, to stdout); `backupDir` is where dumps are kept. */
@@ -32,10 +33,12 @@ export type Config = {
   trustProxy: string;
   /** Keys the salt of `POST /auth/prelogin` for an unknown e-mail (16 to 64 bytes). */
   preloginSecret: string;
+  /** Hex of the support team's X25519 public key (`SUPPORT_PK`); empty refuses every grant. */
+  supportPk?: string;
   mailEnabled: boolean; smtpHost: string; smtpPort: number; smtpUser: string; smtpPassword: string; mailFrom: string;
 };
 
-const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", key_missing: "No account key", key_exists: "Account key exists", password_upgrade_required: "Password upgrade required", unlock_exists: "Unlock method exists", last_fallback: "Last fallback unlock", roster_stale: "Roster changed meanwhile", wraps_incomplete: "Key wraps incomplete", key_epoch_stale: "Key epoch stale", privacy_version_stale: "Privacy version stale", privacy_acceptance_required: "Privacy agreement not accepted", account_shared: "Account belongs to other clubs", js_place_missing: "Course has no place" };
+const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", key_missing: "No account key", key_exists: "Account key exists", password_upgrade_required: "Password upgrade required", unlock_exists: "Unlock method exists", last_fallback: "Last fallback unlock", roster_stale: "Roster changed meanwhile", wraps_incomplete: "Key wraps incomplete", key_epoch_stale: "Key epoch stale", privacy_version_stale: "Privacy version stale", privacy_acceptance_required: "Privacy agreement not accepted", account_shared: "Account belongs to other clubs", js_place_missing: "Course has no place", support_inactive: "Support access ended" };
 
 /** Request log fields as Fastify's default, but with the route pattern instead of the URL, because invite, reset and device tokens sit in paths. */
 export const logReq = (req: any) => ({
@@ -62,6 +65,7 @@ export function buildApp(db: Db, cfg: Config) {
   app.addHook("onRequest", (req, _reply, done) => requestScope.run({ v2: req.url.startsWith("/api/v2/") }, done));
   clientHook(app, db); // The plain pool: the request counts have no club.
   db = scoped(db);
+  supportHooks(app, db);
 
   app.setErrorHandler((err: any, req, reply) => {
     let status = 500;
@@ -88,7 +92,7 @@ export function buildApp(db: Db, cfg: Config) {
         if (isV2Api(api)) v2Edge(api);
         api.get("/healthz", async () => ({ status: "ok", env: cfg.appEnv, version: cfg.version }));
         authRoutes(api, db, cfg);
-        if (isV2Api(api)) cryptoRoutes(api, db);
+        if (isV2Api(api)) { cryptoRoutes(api, db); supportRoutes(api, db, cfg); }
         systemRoutes(api, db, cfg);
         platformRoutes(api, db, cfg);
         scheduleRoutes(api, db);

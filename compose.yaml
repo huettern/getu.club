@@ -34,6 +34,8 @@ services:
       DB_APP_PASSWORD: ${DB_APP_PASSWORD:?set DB_APP_PASSWORD in the env file}
       # keys the salt `prelogin` answers for an unknown e-mail (16 to 64 bytes); a leaked or guessed value tells which e-mails have an account
       PRELOGIN_SECRET: ${PRELOGIN_SECRET:?set PRELOGIN_SECRET in the env file}
+      # hex of the support team's X25519 public key (ADR 0024); empty refuses every support grant
+      SUPPORT_PK: ${SUPPORT_PK:-}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       PORT: "3000"
       BACKUP_DIR: /backups
