@@ -39,6 +39,7 @@ const GROUPS: { label: string; tabs: Tab[] }[] = [
     { to: 'js', label: 'J+S', admin: false, feature: 'attendance', js: true },
     { to: 'entschaedigung', label: 'Entschädigung', admin: true, feature: 'attendance' },
     { to: 'verein', label: 'Verein', admin: true },
+    { to: 'schluessel', label: 'Schlüssel', admin: true },
     { to: 'elemente', label: 'Elemente-Verwaltung', admin: true, feature: 'elements' },
   ] },
 ]
