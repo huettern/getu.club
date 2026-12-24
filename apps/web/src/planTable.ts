@@ -162,7 +162,7 @@ export function lastHeld(days: Day[], now: string) {
 // shortcut: a training that already ended today still counts as the next one; upgrade together with the held rule above.
 export function nextClashes(days: Day[], now: string, trainingId: string, trainingName: string) {
   const d = [...days].sort((a, b) => a.date.localeCompare(b.date)).find((x) => x.date >= now && x.sessions.some((s) => s.training.id === trainingId && s.status === 'planned'))
-  return d ? d.clashes.filter((c) => c.groups.some((g) => g.training === trainingName)).length : null
+  return d ? d.clashes.filter((c) => c.groups.some((g) => (g.trainingId ? g.trainingId === trainingId : g.training === trainingName))).length : null
 }
 
 /** The next `count` trainings on or after `from` (by date, then start time) with the apparatus each would get, continuing after the set `last`. */

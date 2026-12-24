@@ -70,6 +70,42 @@ describe('data layer', () => {
     expect(out.groups).toHaveLength(2) // card 3 starts after card 1 ends and holds nobody
     expect(d.sealAttendance(keys(), '2027-01-06', { kind: 'Training', durationMin: null, drivers: [], groups: [] }).groups).toEqual([]) // not the day as read: unchanged
   })
+  it('a plan item and a clash show the opened name by id; an open slot stays open', async () => {
+    const d = await import('./data')
+    d.openTraining(keys(), { id: u(1), name: 'old', nameCt: sealCt(keys(), 'training', 'name', u(1), 'Geräteturnen')! })
+    d.openGroup(keys(), { id: u(2), name: 'old', nameCt: sealCt(keys(), 'training_group', 'name', u(2), 'Mädchen 1')! })
+    const p = d.openPreview(keys(), {
+      items: [{ trainingId: u(1), training: 'old', groups: [{ groupId: u(2), group: 'old', coaches: [{ personId: null, name: null }], before: null }] }],
+      skipped: [], clashes: [{ facility: { id: u(7), name: 'x' }, groups: [{ trainingId: u(1), groupId: u(2), training: 'old', group: 'old' }] }],
+    }) as any
+    expect(p.items[0]).toMatchObject({ training: 'Geräteturnen', groups: [{ group: 'Mädchen 1', coaches: [{ name: null }] }] })
+    expect(p.clashes[0].groups[0]).toMatchObject({ training: 'Geräteturnen', group: 'Mädchen 1' })
+  })
+  it('a new leader row seals the course function over the coach function', async () => {
+    const d = await import('./data')
+    const card: any = {
+      group: { id: u(1), name: 'G', level: '', training: { id: u(99), name: 'T' } }, sessionId: u(11), startTime: '18:00', endTime: '19:00', readOnly: false, rowId: null, presentCt: null, recordedAt: null,
+      leaders: [], members: [], courseFunctions: [{ personId: u(5), rowId: u(30), function: 'leiter', functionCt: sealCt(keys(), 'js_course_function', 'function', u(30), 'hilfsleiter')! }],
+    }
+    d.openPeople(keys(), [{ id: u(5), firstName: 'A', lastName: 'B', coachFunction: 'leiter' }, { id: u(6), firstName: 'C', lastName: 'D', coachFunction: 'leiter' }])
+    d.openAttendance(keys(), { date: '2027-01-05', groups: [card] } as unknown as AttendanceDay)
+    const out = d.sealAttendance(keys(), '2027-01-05', { kind: 'Training', durationMin: null, drivers: [], groups: [{ groupId: u(1), sessionId: u(11), added: [], removed: [], leaders: [u(5), u(6)] }] }) as any
+    const [a, b] = out.groups[0].leaderFunctions
+    expect(openCt(keys(), 'attendance_leader', 'function', a.rowId, a.functionCt)).toBe('hilfsleiter') // course, not the own 'leiter'
+    expect(openCt(keys(), 'attendance_leader', 'function', b.rowId, b.functionCt)).toBe('leiter') // no course entry: the own function
+  })
+  it('attendance and board show the names of the owning lists by id', async () => {
+    const d = await import('./data')
+    d.openTraining(keys(), { id: u(1), name: 'old', nameCt: sealCt(keys(), 'training', 'name', u(1), 'Geräteturnen')! })
+    d.openGroup(keys(), { id: u(2), name: 'old', nameCt: sealCt(keys(), 'training_group', 'name', u(2), 'Mädchen 1')! })
+    d.openPeople(keys(), [{ id: u(5), firstName: 'Anna', lastName: 'Meier', coachFunction: 'leiter' }])
+    const a = d.openAttendance(keys(), { date: '2027-01-05', drivers: [], groups: [{ group: { id: u(2), name: 'old', training: { id: u(1), name: 'old' } }, leaders: [{ id: u(5), name: 'old', function: 'leiter' }], members: [{ id: u(5), name: 'old', present: false }, { id: u(6), name: 'Fremd', present: false }], recordedBy: null }] } as unknown as AttendanceDay) as any
+    expect(a.groups[0]).toMatchObject({ group: { name: 'Mädchen 1', training: { name: 'Geräteturnen' } }, leaders: [{ name: 'Anna' }], members: [{ name: 'Anna' }, { name: 'Fremd' }] }) // an id outside the list keeps the server name
+    d.openFacility(keys(), { id: u(7), name: 'old', nameCt: sealCt(keys(), 'facility', 'name', u(7), 'Halle Nord')! })
+    expect((d.openPlan(keys(), [{ absences: [], calendar: [], clashes: [{ facility: { id: u(7), name: 'old' }, groups: [] }], sessions: [] }])[0] as any).clashes[0].facility.name).toBe('Halle Nord')
+    const [b] = d.openBoard(keys(), [{ slot: { person: null }, session: { training: { id: u(1), name: 'old' }, facility: { id: u(7), name: 'old' } }, groupSession: { group: { id: u(2), name: 'old' }, slots: [{ person: { id: u(5), name: 'old' } }] }, myConflict: { group: { id: u(2), name: 'old' } } }]) as any
+    expect(b).toMatchObject({ slot: { person: null }, session: { training: { name: 'Geräteturnen' }, facility: { name: 'Halle Nord' } }, groupSession: { group: { name: 'Mädchen 1' }, slots: [{ person: { name: 'Anna' } }] }, myConflict: { group: { name: 'Mädchen 1' } } })
+  })
 })
 
 describe('unreadable values', () => {

@@ -100,11 +100,11 @@ export type Clash = {
   from: string
   to: string
   capacity: number
-  groups: { training: string; group: string }[]
+  groups: { trainingId?: string; groupId?: string; training: string; group: string }[]
 }
 export type Day = {
   date: string
-  calendar: { label: string; noTraining: boolean; trainingId: string | null; facilityId: string | null }[]
+  calendar: { id?: string; label: string; noTraining: boolean; trainingId: string | null; facilityId: string | null }[]
   absences: { person: { id: string; name: string }; kind: 'A' | 'E' }[]
   sessions: Session[]
   clashes: Clash[]
@@ -139,20 +139,22 @@ export type PlanMode = 'fill' | 'rebuild'
 export type PlanRange = { from: string; to: string; mode: PlanMode }
 export type PlanSummary = { create: number; update: number; unchanged: number; remove: number; kept: number; conflicts: number; clashes: number }
 export type GroupAction = 'create' | 'update' | 'unchanged' | 'kept' | 'remove'
+export type CoachName = { personId?: string | null; name: string | null }
 export type PlanItem = {
   action: GroupAction | 'conflict'
   date: string
+  trainingId?: string
   training: string
   startTime: string
   endTime: string
   facility: FacilityRef
-  groups: { group: string; action: GroupAction; before: { resources: ResourceCode[]; coaches: { name: string | null }[] } | null; resources: ResourceCode[]; coaches: { name: string | null }[] }[]
+  groups: { groupId?: string; group: string; action: GroupAction; before: { resources: ResourceCode[]; coaches: CoachName[] } | null; resources: ResourceCode[]; coaches: CoachName[] }[]
 }
 export type PlanPreview = {
   token: string
   summary: PlanSummary
   items: PlanItem[]
-  skipped: { date: string; training: string | null; label: string }[]
+  skipped: { date: string; calendarEntryId?: string; trainingId?: string | null; training: string | null; label: string }[]
   clashes: Clash[]
 }
 
@@ -163,6 +165,7 @@ export type AttendanceGroup = {
   sessionId?: string | null; readOnly?: boolean; startTime: string | null; endTime: string | null; mine: boolean
   recordedBy: PersonRef | null; recordedAt: string | null; empty: boolean; skipped?: boolean
   leaders: { id: string; name: string; function: CoachFunction; until?: string | null }[]; leadersPrefilled: boolean; openSlots: number
+  courseFunctions?: { personId: string; rowId: string; function: CoachFunction; functionCt?: string | null }[]
   members: { id: string; name: string; present: boolean; moved?: boolean }[]
 }
 export type CalendarDay = { date: string; planned: number; open: number; recorded: number; openMine?: number; plannedMine?: number }
@@ -255,6 +258,17 @@ const courses = (archived: boolean) => read(req<JsCourse[]>('GET', `/js/courses?
 /** Reads the people and groups first, so names embedded in an answer resolve from them. */
 const coursePeopleIds = (archived: boolean) => req<{ courseId: string; personIds: string[]; groupIds: string[]; missingPersonIds: string[] }[]>('GET', `/js/course-people?archived=${archived}`)
 const coursePeople = (id: string) => read(req<CoursePerson[]>('GET', `/js/courses/${id}/people`), (d, k, r) => d.openCoursePeople(k, r))
+/** Reads the lists an answer's names resolve from (each only when not read yet), then opens the answer. */
+const planNamed = async <T>(p: Promise<T>, f: (d: D, k: FieldKeys, r: T) => T): Promise<T> => {
+  const r = await p
+  const k = keyState().fields
+  if (!k) return r
+  const d = await import('./crypto/data')
+  await Promise.all([!d.namesKnown() && Promise.all([api.people(), api.groups(), api.trainings()]), !d.calendarKnown() && api.calendar(), !d.facilitiesKnown() && api.facilities()])
+  return f(d, k, r)
+}
+/** Group regular coaches resolve from the people list, so it is read before groups and trainings. */
+const peopleFirst = async () => { if (!keyState().fields) return; const d = await import('./crypto/data'); await Promise.all([!d.peopleKnown() && api.people(), !d.facilitiesKnown() && api.facilities()]) }
 const named = () => Promise.all([api.people(), api.groups()])
 
 const exportFiles = async (c: JsCourse, from: string, to: string, audited = false) => {
@@ -300,7 +314,7 @@ export const api = {
   createBackup: () => req<Backup>('POST', '/backups'),
   audit: (f: AuditFilter, cursor?: string) => req<{ items: AuditEntry[]; nextCursor: string | null }>('GET', `/audit?${auditQuery(f, cursor)}`),
   people: () => read(req<Person[]>('GET', '/people'), (d, k, r) => d.openPeople(k, r)),
-  participants: () => read(req<Participant[]>('GET', '/participants?archived=true'), (d, k, r) => d.openParticipants(k, r)),
+  participants: async () => (await peopleFirst(), read(req<Participant[]>('GET', '/participants?archived=true'), (d, k, r) => d.openParticipants(k, r))),
   createParticipant: async (body: { firstName: string; lastName: string; groupIds: string[] } | { personId: string; groupIds: string[] }) => read(req<Participant>('POST', '/participants', 'personId' in body ? body : await seal(body, (d, k, b) => d.createPerson(k, b))), (d, k, r) => d.openParticipants(k, [r])[0]),
   patchParticipant: async (id: string, body: Partial<{ firstName: string; lastName: string; archived: boolean; jsNumber: string | null; groupIds: string[] }>) => read(req<Participant>('PATCH', `/participants/${id}`, await seal(body, (d, k, b) => d.sealPerson(k, id, b))), (d, k, r) => d.openParticipants(k, [r])[0]),
   platformClubs: () => req<PlatformClub[]>('GET', '/platform/clubs'),
@@ -331,7 +345,7 @@ export const api = {
   sendTestMail: () => req<void>('POST', '/system/mail/test'),
   platformFeedback: (f: { clubId?: string; status?: string }) => req<PlatformFeedback[]>('GET', `/platform/feedback?${platformFeedbackQuery(f)}`),
   sendFeedback: (body: unknown) => req<Feedback>('POST', '/feedback', body),
-  feedback: () => req<Feedback[]>('GET', '/feedback'),
+  feedback: () => planNamed(req<Feedback[]>('GET', '/feedback'), (d, k, r) => d.openFeedback(k, r)),
   patchFeedback: (id: string, status: 'new' | 'done') => req<Feedback>('PATCH', `/feedback/${id}`, { status }),
   revokeInvite: (id: string) => req<void>('DELETE', `/people/${id}/invite`),
   elements: () => req<Element[]>('GET', '/packets/getu/elements'),
@@ -342,25 +356,25 @@ export const api = {
   applyImport: (file: string, token: string, allowMassWithdrawal: boolean) => req<ElementsImportSummary>('POST', `/packets/getu/elements/import?token=${encodeURIComponent(token)}${allowMassWithdrawal ? '&allowMassWithdrawal=true' : ''}`, file, true),
   saveElementAbbreviations: (rows: ElementAbbreviation[]) => req<ElementAbbreviation[]>('PUT', '/packets/getu/element-abbreviations', rows),
   elementAbbreviations: () => req<ElementAbbreviation[]>('GET', '/packets/getu/element-abbreviations'),
-  element: (id: number) => read(req<ElementDetail>('GET', `/packets/getu/elements/${id}`), (d, k, r) => ({ ...r, hints: r.hints.map((h) => d.openHint(k, h)) })),
+  element: async (id: number) => (await peopleFirst(), read(req<ElementDetail>('GET', `/packets/getu/elements/${id}`), (d, k, r) => ({ ...r, hints: r.hints.map((h) => d.openHint(k, h)) }))),
   createHint: async (elementId: number, body: string) => read(req<ElementHint>('POST', `/packets/getu/elements/${elementId}/hints`, await seal({ body }, (d, k, b) => d.createHint(k, b))), (d, k, r) => d.openHint(k, r)),
   updateHint: async (id: string, body: string) => read(req<ElementHint>('PATCH', `/packets/getu/element-hints/${id}`, await seal({ body }, (d, k, b) => d.sealHint(k, id, b))), (d, k, r) => d.openHint(k, r)),
   deleteHint: (id: string) => req<void>('DELETE', `/packets/getu/element-hints/${id}`),
-  elementLists: () => read(req<ElementListSummary[]>('GET', '/packets/getu/element-lists'), each((d, k, l) => d.openElementList(k, l))),
+  elementLists: () => planNamed(req<ElementListSummary[]>('GET', '/packets/getu/element-lists'), each((d, k, l) => d.openElementList(k, l))),
   createElementList: async (name: string, kind: 'routine' | 'list' = 'list', apparatus: ResourceCode | null = null) => req<{ id: string }>('POST', '/packets/getu/element-lists', await seal({ kind, name, apparatus, category: null, items: [], people: [], groups: [] }, (d, k, b) => d.createElementList(k, b))),
-  elementList: (id: string) => read(req<ElementList>('GET', `/packets/getu/element-lists/${id}`), (d, k, r) => d.openElementList(k, r)),
+  elementList: (id: string) => planNamed(req<ElementList>('GET', `/packets/getu/element-lists/${id}`), (d, k, r) => d.openElementList(k, r)),
   saveElementList: async (id: string, body: ElementListInput & { updatedAt: string }) => read(req<ElementList>('PUT', `/packets/getu/element-lists/${id}`, await seal(body, (d, k, b) => d.sealElementList(k, id, b))), (d, k, r) => d.openElementList(k, r)),
   deleteElementList: (id: string) => req<void>('DELETE', `/packets/getu/element-lists/${id}`),
   appendToList: (id: string, elementIds: number[]) => req<{ id: string; name: string }>('POST', `/packets/getu/element-lists/${id}/items`, { elementIds }),
-  plan: (from: string, to: string) => req<Day[]>('GET', `/plan?from=${from}&to=${to}`),
+  plan: (from: string, to: string) => planNamed(req<Day[]>('GET', `/plan?from=${from}&to=${to}`), (d, k, r) => d.openPlan(k, r)),
   patchSession: (id: string, body: Partial<Pick<Session, 'status' | 'startTime' | 'endTime'> & { facilityId: string }>) =>
     req<Session>('PATCH', `/sessions/${id}`, body),
   patchGroupSession: (id: string, body: Partial<Pick<GroupSession, 'resources' | 'status'>>) =>
     req<GroupSession>('PATCH', `/group-sessions/${id}`, body),
   addSlot: (groupSessionId: string) => req<GroupSession>('POST', `/group-sessions/${groupSessionId}/slots`),
   deleteSlot: (id: string) => req<void>('DELETE', `/coach-slots/${id}`),
-  board: (from: string, to: string) => req<BoardEntry[]>('GET', `/coach-slots?state=open&from=${from}&to=${to}`),
-  mySlots: (from: string, to: string) => req<BoardEntry[]>('GET', `/coach-slots?state=mine&from=${from}&to=${to}`),
+  board: (from: string, to: string) => planNamed(req<BoardEntry[]>('GET', `/coach-slots?state=open&from=${from}&to=${to}`), (d, k, r) => d.openBoard(k, r)),
+  mySlots: (from: string, to: string) => planNamed(req<BoardEntry[]>('GET', `/coach-slots?state=mine&from=${from}&to=${to}`), (d, k, r) => d.openBoard(k, r)),
   claim: (id: string) => req<CoachSlot>('POST', `/coach-slots/${id}/claim`),
   release: (id: string) => req<CoachSlot>('POST', `/coach-slots/${id}/release`),
   assign: (id: string, personId: string | null) => req<CoachSlot>('PUT', `/coach-slots/${id}/assignee`, { personId }),
@@ -369,17 +383,17 @@ export const api = {
     req<Absence & { releasedSlots: number }>('PUT', `/me/absences/${date}`, { kind }),
   setAbsences: (from: string, to: string, kind: Absence['kind']) => req<{ days: number; releasedSlots: number }>('PUT', '/me/absences', { from, to, kind }),
   setSlotUntil: (id: string, until: string | null) => req<CoachSlot>('PUT', `/coach-slots/${id}/until`, { until }),
-  headCoaches: () => req<HeadCoach[]>('GET', '/head-coaches'),
+  headCoaches: () => planNamed(req<HeadCoach[]>('GET', '/head-coaches'), (d, k, r) => d.openHeadCoaches(k, r)),
   clearAbsence: (date: string) => req<void>('DELETE', `/me/absences/${date}`),
-  attendance: (date: string) => read(req<AttendanceDay>('GET', `/attendance?date=${date}&perSession=true`), (d, k, r) => d.openAttendance(k, r)),
+  attendance: (date: string) => planNamed(req<AttendanceDay>('GET', `/attendance?date=${date}&perSession=true`), (d, k, r) => d.openAttendance(k, r)),
   attendanceCalendar: (from: string, to: string) => req<{ days: CalendarDay[] }>('GET', `/attendance/calendar?from=${from}&to=${to}&perSession=true`),
-  saveAttendance: async (date: string, body: AttendanceSave) => read(req<AttendanceDay>('PUT', `/attendance/${date}?perSession=true`, await seal(body, (d, k, b) => d.sealAttendance(k, date, b))), (d, k, r) => d.openAttendance(k, r)),
+  saveAttendance: async (date: string, body: AttendanceSave) => planNamed(req<AttendanceDay>('PUT', `/attendance/${date}?perSession=true`, await seal(body, (d, k, b) => d.sealAttendance(k, date, b))), (d, k, r) => d.openAttendance(k, r)),
   season: () => req<Season>('GET', '/settings/season'),
   setSeason: (body: Season) => req<Season>('PUT', '/settings/season', body),
   payRates: () => read(req<PayRates>('GET', '/pay/rates'), (d, k, r) => d.openPayRates(k, r)),
   setPayRates: async (body: PayRates) => read(req<PayRates>('PUT', '/pay/rates', await seal(body, (d, k, b) => d.sealPayRates(k, b))), (d, k, r) => d.openPayRates(k, r)),
   payLeaders: (from: string, to: string) => read(req<PayLeaders>('GET', `/pay/leaders?from=${from}&to=${to}`), (d, k, r) => d.openPayLeaders(k, r)),
-  myEinsaetze: (from: string, to: string) => req<MyEinsaetze>('GET', `/me/einsaetze?from=${from}&to=${to}`),
+  myEinsaetze: (from: string, to: string) => planNamed(req<MyEinsaetze>('GET', `/me/einsaetze?from=${from}&to=${to}`), (d, k, r) => d.openEinsaetze(k, r)),
   jsCourses: async (archived: boolean) => {
     const [l, ids] = await Promise.all([courses(archived), coursePeopleIds(archived)])
     return l.map((c) => { const x = ids.find((i) => i.courseId === c.id); return { ...c, people: x?.personIds.length ?? 0, missingNumbers: x?.missingPersonIds.length ?? 0 } })
@@ -402,11 +416,11 @@ export const api = {
   setJsCourseFunction: async (id: string, personId: string, fn: CoachFunction | null, rowId?: string | null) => (fn ? req<void>('PUT', `/js/courses/${id}/functions/${personId}`, await seal<{ function: string }>({ function: fn }, (d, k, b) => d.sealCourseFunction(k, rowId ?? undefined, b.function))) : req<void>('DELETE', `/js/courses/${id}/functions/${personId}`)),
   setJsNumber: async (personId: string, jsNumber: string | null) => req<{ personId: string; jsNumber: string | null }>('PUT', `/js/people/${personId}/number`, await seal({ jsNumber }, (d, k, b) => d.sealJsNumber(k, personId, b))),
   jsMissingNumbers: async () => ({ personIds: [...new Set((await coursePeopleIds(false)).flatMap((c) => c.missingPersonIds))] }),
-  tasks: (catchUp?: boolean) => req<Tasks>('GET', `/me/tasks?perSession=true${catchUp ? '&catchUp=true' : ''}`),
+  tasks: (catchUp?: boolean) => planNamed(req<Tasks>('GET', `/me/tasks?perSession=true${catchUp ? '&catchUp=true' : ''}`), (d, k, r) => d.openTasks(k, r)),
   preferences: () => req<Preferences>('GET', '/me/preferences'),
   setPreferences: (body: Preferences) => req<Preferences>('PUT', '/me/preferences', body),
-  groups: () => read(req<Omit<Group, 'regularCoaches'>[]>('GET', '/groups'), each((d, k, g) => d.openGroup(k, g))),
-  trainings: () => read(req<Training[]>('GET', '/trainings'), each((d, k, x) => d.openTraining(k, x))),
+  groups: async () => (await peopleFirst(), read(req<Omit<Group, 'regularCoaches'>[]>('GET', '/groups'), each((d, k, g) => d.openGroup(k, g)))),
+  trainings: async () => (await peopleFirst(), read(req<Training[]>('GET', '/trainings'), each((d, k, x) => d.openTraining(k, x)))),
   createTraining: async (body: { name: string }) => read(req<Training>('POST', '/trainings', await seal(body, (d, k, b) => d.createTraining(k, b))), (d, k, r) => d.openTraining(k, r)),
   patchTraining: async (id: string, body: Partial<Pick<Training, 'name' | 'archived'>>) => read(req<Training>('PATCH', `/trainings/${id}`, await seal(body, (d, k, b) => d.sealTraining(k, id, b))), (d, k, r) => d.openTraining(k, r)),
   createTime: (id: string, body: { weekday: number; startTime: string; endTime: string; facilityId: string }) => req<TrainingTime>('POST', `/trainings/${id}/times`, body),
@@ -417,14 +431,14 @@ export const api = {
   groupPlans: () => req<GroupPlan[]>('GET', '/packets/getu/groups'),
   setGroupPlan: (id: string, body: Pick<GroupPlan, 'rotation' | 'perSession'>) => req<GroupPlan>('PUT', `/packets/getu/groups/${id}`, body),
   setRegularCoaches: (id: string, list: { timeId: string; personId: string }[]) => req<Group>('PUT', `/groups/${id}/regular-coaches`, list),
-  facilities: () => read(req<Facility[]>('GET', '/facilities'), each((d, k, f) => d.openFacility(k, f))),
+  facilities: () => read(req<Facility[]>('GET', '/facilities'), (d, k, r) => d.openFacilities(k, r)),
   createFacility: async (body: { name: string }) => read(req<Facility>('POST', '/facilities', await seal(body, (d, k, b) => d.createFacility(k, b))), (d, k, r) => d.openFacility(k, r)),
   patchFacility: async (id: string, body: Partial<Pick<Facility, 'name' | 'resources'>>) => read(req<Facility>('PATCH', `/facilities/${id}`, await seal(body, (d, k, b) => d.sealFacility(k, id, b))), (d, k, r) => d.openFacility(k, r)),
-  calendar: () => read(req<CalendarEntry[]>('GET', '/calendar?from=2000-01-01&to=2100-12-31'), each((d, k, c) => d.openCalendar(k, c))),
+  calendar: () => read(req<CalendarEntry[]>('GET', '/calendar?from=2000-01-01&to=2100-12-31'), (d, k, r) => d.openCalendars(k, r)),
   createCalendar: async (body: CalendarBody & Pick<CalendarEntry, 'from' | 'to' | 'label'>) => read(req<CalendarEntry>('POST', '/calendar', await seal(body, (d, k, b) => d.createCalendar(k, b))), (d, k, r) => d.openCalendar(k, r)),
   patchCalendar: async (id: string, body: CalendarBody & Pick<CalendarEntry, 'trainingId' | 'facilityId'>) => read(req<CalendarEntry>('PATCH', `/calendar/${id}`, await seal(body, (d, k, b) => d.sealCalendar(k, id, b))), (d, k, r) => d.openCalendar(k, r)),
   deleteCalendar: (id: string) => req<void>('DELETE', `/calendar/${id}`),
-  affected: () => req<Affected[]>('GET', '/calendar/affected'),
-  preview: (r: PlanRange) => req<PlanPreview>('POST', '/plan/preview', r),
+  affected: () => planNamed(req<Affected[]>('GET', '/calendar/affected'), (d, k, r) => d.openAffected(k, r)),
+  preview: (r: PlanRange) => planNamed(req<PlanPreview>('POST', '/plan/preview', r), (d, k, p) => d.openPreview(k, p)),
   generate: (r: PlanRange & { token: string; allowClashes: boolean }) => req<PlanSummary>('POST', '/plan/generate', r),
 }
