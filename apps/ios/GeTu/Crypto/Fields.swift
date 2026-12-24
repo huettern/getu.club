@@ -15,6 +15,9 @@ struct Field {
     static let itemNote = Field(scope: 1, table: "packet_getu_element_list_item", column: "note")
     static let groupName = Field(scope: 1, table: "training_group", column: "name")
     static let groupLevel = Field(scope: 1, table: "training_group", column: "level")
+    static let contestName = Field(scope: 1, table: "contest", column: "name")
+    static let contestCategory = Field(scope: 2, table: "contest_entry", column: "category")
+    static let contestScore = Field(scope: 2, table: "contest_score", column: "value")
 }
 
 /// Field envelopes (crypto spec §5): `suite || scope || epoch (4) || nonce (24) || ciphertext`, checked against `crypto/vectors/v1/fields.json`.

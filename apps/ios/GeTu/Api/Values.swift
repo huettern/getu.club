@@ -6,6 +6,6 @@ enum V {
     static let Training = "Training", Wettkampf = "Wettkampf", Trainingstag = "Trainingstag", Lagertag = "Lagertag"
     static let planned = "planned", cancelled = "cancelled", regular = "regular", claimed = "claimed", assigned = "assigned"
     static let A = "A", E = "E", P = "P", drivers = "drivers", group = "group"
-    static let routine = "routine", list = "list"
+    static let routine = "routine", list = "list", contests = "contests", live = "live", closed = "closed"
     static let image_sol_jpeg = "image/jpeg"
 }

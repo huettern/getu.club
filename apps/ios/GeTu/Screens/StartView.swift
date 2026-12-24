@@ -52,13 +52,14 @@ struct StartView: View {
                         .padding(Tok.space4).frame(maxWidth: 720).frame(maxWidth: .infinity)
                 }
                 .background(Tok.surface)
-                .refreshable { if plan { await model.reload() } }
+                .refreshable { if plan { await model.reload() }; if app.on(V.contests) { await app.contests.reload() } }
                 .toolbar(.hidden, for: .navigationBar)
                 .task {
                     model.withTasks = attendance && manager
                     if plan && model.days == nil && !model.error { await model.reload() }
+                    if app.on(V.contests) { await app.contests.reload() }
                 }
-                .onChange(of: app.tab) { _, t in if t == .start && plan { Task { await model.reload() } } } // other tabs change the plan
+                .onChange(of: app.tab) { _, t in if t == .start { Task { if plan { await model.reload() }; if app.on(V.contests) { await app.contests.reload() } } } } // other tabs change the plan and the contests
             }
         }
     }
@@ -90,6 +91,9 @@ struct StartView: View {
             }
             if m.error { ErrorBox("Der Plan konnte nicht geladen werden.") }
             if !m.gaps.isEmpty { gapsPanel(shown, nMine: nMine, mine: mine) }
+            if app.on(V.contests) {
+                ForEach(app.contests.live, id: \.id) { liveCard($0) }
+            }
             // Plan, Leiterplanung and Anwesenheit belong to the club's features; with Trainingsplan off Start is only the greeting.
             if plan {
                 nextCard(me, next: next, nday: nday, now: now, phase: phase, attendance: attendance)
@@ -99,6 +103,7 @@ struct StartView: View {
                 // No open slot to take: your own next Einsätze instead.
                 if open.isEmpty && !upcoming.isEmpty { listCard("Meine nächsten Einsätze", Array(upcoming.prefix(3)), me) }
             }
+            if app.on(V.contests), let c = (app.contests.contests ?? []).filter({ $0.status == V.closed }).max(by: { ($0.date, $0.id) < ($1.date, $1.id) }) { lastClosedCard(c) }
         }
     }
 
@@ -165,6 +170,45 @@ struct StartView: View {
                 if nday != nil && !m.allGroups { Button("Alle Gruppen anzeigen") { m.allGroups = true }.buttonStyle(GButtonStyle(textColor: Tok.color("sport-getu"))) }
             }
             .padding(Tok.space4)
+        }
+    }
+
+    /// The tile of a live contest: only while a contest is `live` (board Start-iOS).
+    private func liveCard(_ c: CContest) -> some View {
+        let p = progress(c)
+        return VStack(alignment: .leading, spacing: Tok.space2) {
+            Text("Heute").tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+            GCard(edge: Tok.petrol, edgeWidth: 2) {
+                VStack(alignment: .leading, spacing: Tok.space2) {
+                    LivePill()
+                    Text(c.name ?? "").tok("heading").foregroundStyle(Tok.ink)
+                    Muted("\(p.done) von \(p.of) Noten")
+                    GButton("Noten erfassen", primary: true) { app.openContest(c.id, ranking: false) }
+                    GButton("Rangliste ansehen") { app.openContest(c.id, ranking: true) }
+                }
+                .padding(Tok.space4)
+            }
+        }
+    }
+
+    /// «Zuletzt abgeschlossen» of the Start board: the newest closed contest, a tap opens the Jahresrangliste.
+    private func lastClosedCard(_ c: CContest) -> some View {
+        VStack(alignment: .leading, spacing: Tok.space2) {
+            Text("Zuletzt abgeschlossen").tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+            GCard {
+                Button { app.openContest(c.id, ranking: true, year: true) } label: {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(c.name ?? "").tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink).multilineTextAlignment(.leading)
+                            Muted("\(formatDate(c.date)), in der Jahresrangliste")
+                        }
+                        Spacer(minLength: 0)
+                        Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color(.tertiaryLabel)).accessibilityHidden(true)
+                    }
+                    .frame(minHeight: 72).padding(.horizontal, Tok.space4).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
     }
 

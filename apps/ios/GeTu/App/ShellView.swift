@@ -147,6 +147,7 @@ struct MoreView: View {
     @Environment(\.openURL) private var openURL
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var elemente = false
+    @State private var contestsOpen = false
     @State private var clubs = 0
     @State private var feedback = false
     @State private var fbDraft = FeedbackDraft()
@@ -179,6 +180,10 @@ struct MoreView: View {
                         }.buttonStyle(.plain) }
                         else { NavigationLink { ElementeView(app: app) } label: { rowLabel("Elemente", "figure.gymnastics") } }
                     }
+                    if app.on(V.contests) {
+                        NavigationLink { ContestsView(app: app) } label: { rowLabel("Wettkämpfe", "trophy", sub: "Rangliste, Noten, Jahresrangliste") }
+                            .accessibilityIdentifier("more.contests")
+                    }
                     if app.on(V.trainingsplan) {
                         NavigationLink { MeineView(app: app) } label: { rowLabel("Meine Einsätze", "person", sub: "Deine Tage als Leitung und deine Fahrten") }
                         NavigationLink { NotificationsView(app: app, manager: manager) } label: { rowLabel("Benachrichtigungen", "bell", sub: "Leitung gesucht und Anwesenheit") }
@@ -209,6 +214,9 @@ struct MoreView: View {
             }
             .scrollContentBackground(.hidden).background(Tok.surface)
             .navigationTitle("Mehr")
+            .navigationDestination(isPresented: $contestsOpen) { ContestsView(app: app) }
+            .onChange(of: app.contestWish) { _, w in if w != nil { contestsOpen = true } }
+            .onAppear { if app.contestWish != nil { contestsOpen = true } }
             .fullScreenCover(isPresented: $elemente) { ElementeView(app: app) }
             .sheet(isPresented: $feedback) {
                 if let me { FeedbackSheet(me: me, page: fbPage, screen: fbShot, draft: $fbDraft, onSent: { feedback = false; fbDraft = FeedbackDraft(); app.show(THANKS) }, onClose: { feedback = false }) }

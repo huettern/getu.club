@@ -1,0 +1,245 @@
+import SwiftUI
+
+enum GradeState: Equatable { case idle, saving, failed, bad }
+struct GradeDraft: Equatable { var text: String; var state: GradeState }
+
+/// One open contest: its grades, the grades being typed (`drafts`) and the 15 s refresh. A draft stays until its grade is saved, and a refresh never touches it.
+@Observable @MainActor
+final class ContestModel {
+    var contest: CContest
+    var drafts: [String: GradeDraft] = [:]
+    var error = ""
+    /// The clock, injected so tests and snapshots pin it; `loadedAt` is when the grades were last confirmed by the server (a 304 too).
+    var now: () -> Date = currentDate
+    var loadedAt: Date
+    private var etag: String?
+    /// Counts finished saves; a refresh that started before one is dropped, as it would bring the old grade back.
+    private var saves = 0
+
+    init(_ c: CContest, drafts: [String: GradeDraft] = [:], loadedAt: Date? = nil) { contest = c; self.drafts = drafts; self.loadedAt = loadedAt ?? currentDate() }
+
+    static func key(_ person: String, _ d: String) -> String { "\(person)|\(d)" }
+
+    func entry(_ person: String) -> CEntry? { contest.entries.first { $0.personId == person } }
+
+    /// What the field shows: the draft, else the stored grade.
+    func text(_ person: String, _ d: String) -> String {
+        drafts[Self.key(person, d)]?.text ?? entry(person)?.grade(d).map(formatGrade) ?? ""
+    }
+
+    func edit(_ person: String, _ d: String, _ text: String) { drafts[Self.key(person, d)] = GradeDraft(text: text, state: .idle) }
+
+    private func setScore(_ person: String, _ d: String, _ s: CScore?) {
+        guard let i = contest.entries.firstIndex(where: { $0.personId == person }) else { return }
+        contest.entries[i].scores.removeAll { $0.discipline == d }
+        if let s { contest.entries[i].scores.append(s) }
+    }
+
+    /// Saves one grade on its own: empty clears it, a text that is no grade stays as «0.00 bis 10.00», a failed save keeps the text (`failed`).
+    func commit(_ person: String, _ d: String) async {
+        let k = Self.key(person, d)
+        guard let draft = drafts[k], draft.state != .saving else { return }
+        let old = entry(person)?.scores.first { $0.discipline == d }
+        let typed = draft.text.trimmingCharacters(in: .whitespaces)
+        if typed.isEmpty && old == nil || parseGrade(typed) == old?.value && old != nil { drafts[k] = nil; return }
+        if !typed.isEmpty && parseGrade(typed) == nil { drafts[k] = GradeDraft(text: draft.text, state: .bad); return }
+        let value = parseGrade(typed)
+        let shown = value.map(formatGrade) ?? ""
+        drafts[k] = GradeDraft(text: typed.isEmpty ? "" : shown, state: .saving)
+        do {
+            let id = old?.id ?? newId()
+            if let value {
+                guard let keys = KeyModel.current else { throw ApiError(status: 0, code: "key_setup_required") }
+                try keys.checkWritable(2)
+                guard let ct = keys.seal(String(value), .contestScore, row: id) else { throw ApiError(status: 0, code: "key_setup_required") }
+                let s = try await Api.call { try await Api.client.putContestScore(path: .init(id: contest.id, personId: person, discipline: d), body: .json(.init(id: id, valueCt: ct))).ok.body.json }
+                setScore(person, d, CScore(id: s.id, discipline: d, value: value))
+            } else {
+                _ = try await Api.call { try await Api.client.clearContestScore(path: .init(id: contest.id, personId: person, discipline: d)).noContent }
+                setScore(person, d, nil)
+            }
+            saves += 1; error = ""
+            // typed on while saving: that text is still a draft
+            if drafts[k]?.text == (typed.isEmpty ? "" : shown) { drafts[k] = nil }
+        } catch {
+            // Somebody else wrote this grade first: read the contest again (it brings the stored id) and keep the typed value for «nochmals senden».
+            if (error as? ApiError)?.code == "list_stale" { await refresh(); self.error = "" } else { self.error = contestErrText(error) }
+            drafts[k]?.state = .failed
+        }
+    }
+
+    /// Asks again with `If-None-Match`; 304 changes nothing.
+    func refresh() async {
+        let before = saves
+        do {
+            let r = try await Api.call { try await Api.client.getContest(path: .init(id: contest.id), headers: .init(If_hyphen_None_hyphen_Match: etag)) }
+            if case .notModified = r { loadedAt = now(); error = ""; return }
+            guard case .ok(let ok) = r, before == saves else { return }
+            loadedAt = now()
+            contest = openContest(try ok.body.json); etag = ok.headers.ETag; error = ""
+        } catch { self.error = contestErrText(error) }
+    }
+}
+
+private struct RefreshKey: Equatable { var live: Bool; var active: Bool }
+
+/// One contest: grades by apparatus (Noten-iOS) and the ranking (Live-iOS, Geschlossen-iOS).
+struct ContestView: View {
+    let app: AppModel
+    let contests: ContestsModel
+    @State private var model: ContestModel
+    @State private var ranking: Bool
+    @State private var disc = ""
+    @State private var cat = ""
+    @FocusState private var focus: String?
+    @Environment(\.scenePhase) private var phase
+
+    init(app: AppModel, contests: ContestsModel, id: String, ranking: Bool) {
+        self.app = app; self.contests = contests
+        _model = State(initialValue: ContestModel(contests.contests?.first { $0.id == id } ?? CContest(id: id, date: "", status: "", disciplines: [], entries: [])))
+        _ranking = State(initialValue: ranking)
+    }
+
+    /// For snapshots: a model and the view state set.
+    init(app: AppModel, contests: ContestsModel, model: ContestModel, ranking: Bool, disc: String = "", cat: String = "") {
+        self.app = app; self.contests = contests; _model = State(initialValue: model); _ranking = State(initialValue: ranking); _disc = State(initialValue: disc); _cat = State(initialValue: cat)
+    }
+
+    private var c: CContest { model.contest }
+    private var head: Bool { app.me?.roles.contains { $0 == V.head_coach || $0 == V.club_admin } == true }
+    /// A plain coach writes grades only while the contest is live (409 `contest_not_live` otherwise); a head coach always.
+    private var canGrade: Bool { head || c.status == V.live }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: Tok.space4) {
+                header
+                if canGrade {
+                    Picker("Ansicht", selection: $ranking) { Text("Noten").tag(false); Text("Rangliste").tag(true) }.pickerStyle(.segmented)
+                }
+                ErrorBox(model.error)
+                if let n = c.unreadable, n > 0 { ErrorBox("\(n) Noten lassen sich nicht lesen. Sie zählen nicht.") }
+                if ranking || !canGrade { rankingView } else { gradesView }
+            }
+            .padding(Tok.space4).frame(maxWidth: 720).frame(maxWidth: .infinity)
+        }
+        .background(Tok.surface)
+        .scrollDismissesKeyboard(.interactively)
+        .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fertig") { focus = nil } } }
+        .navigationTitle(c.name ?? "").navigationBarTitleDisplayMode(.inline)
+        .refreshable { await model.refresh() }
+        .task { if c.status.isEmpty { await contests.reload(); if let x = contests.contests?.first(where: { $0.id == c.id }) { model.contest = x } } else { await model.refresh() } }
+        // Live: every 15 s while this screen is in front (ADR 0019 decision 6); the task ends with the screen.
+        .task(id: RefreshKey(live: c.status == V.live, active: phase == .active)) {
+            guard c.status == V.live, phase == .active else { return }
+            while !Task.isCancelled { try? await Task.sleep(for: .seconds(15)); if !Task.isCancelled { await model.refresh() } }
+        }
+        .onChange(of: focus) { old, _ in if let old, let i = old.firstIndex(of: "|") { Task { await model.commit(String(old[..<i]), String(old[old.index(after: i)...])) } } }
+    }
+
+    private var header: some View {
+        let p = progress(c)
+        return HStack(spacing: Tok.space2) {
+            if c.status == V.live { LivePill() } else if c.status == V.closed { Muted("In der Jahresrangliste") } else { Muted("Geplant") }
+            Muted("\(formatDate(c.date)), \(p.done) von \(p.of) Noten")
+        }
+    }
+
+    // MARK: Noten
+
+    @ViewBuilder private var gradesView: some View {
+        let d = c.disciplines.contains(disc) ? disc : c.disciplines.first ?? ""
+        let rows = c.entries.filter { $0.disciplines.contains(d) }
+        let done = rows.filter { $0.grade(d) != nil }.count
+        let next = rows.first { model.text($0.personId, d).isEmpty }?.personId
+        let groups = Dictionary(grouping: rows) { contests.groups[$0.personId] ?? "" }
+        // All apparatus side by side, as the board's segmented row.
+        HStack(spacing: 0) {
+            ForEach(Array(c.disciplines.enumerated()), id: \.element) { i, x in
+                let r = c.entries.filter { $0.disciplines.contains(x) }, n = r.filter { $0.grade(x) != nil }.count
+                Button { disc = x } label: {
+                    VStack(spacing: 0) { Text(x).tok("body").fontWeight(.bold); Text("\(n)/\(r.count)").tok("caption") }
+                        .foregroundStyle(x == d ? .white : Tok.ink).frame(maxWidth: .infinity, minHeight: 56).background(x == d ? Tok.petrol : Tok.surfaceRaised)
+                }
+                .buttonStyle(.plain).accessibilityLabel("\(apparatusName(x) ?? x), \(n) von \(r.count) Noten").accessibilityAddTraits(x == d ? .isSelected : [])
+                if i < c.disciplines.count - 1 { Rectangle().fill(Tok.inkMuted).frame(width: 1) }
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 10)).overlay(RoundedRectangle(cornerRadius: 10).stroke(Tok.inkMuted, lineWidth: 1))
+        HStack(alignment: .firstTextBaseline) {
+            Text(apparatusName(d) ?? d).tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+            Spacer()
+            Muted("\(done) von \(rows.count) Noten")
+        }
+        Muted("935 tippen ergibt 9.35. Jede Note wird sofort gespeichert.")
+        if rows.isEmpty { Muted("Für dieses Gerät ist niemand eingeteilt.") }
+        ForEach(groups.keys.sorted(by: byName), id: \.self) { g in
+            VStack(alignment: .leading, spacing: Tok.space2) {
+                if !g.isEmpty { Text(g).tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader) }
+                GCard {
+                    ForEach(Array(groups[g]!.sorted { byName(contests.name($0.personId), contests.name($1.personId)) }.enumerated()), id: \.element.personId) { i, e in
+                        if i > 0 { Divider().overlay(Tok.line) }
+                        gradeRow(e, d, next: next == e.personId)
+                    }
+                }
+            }
+        }
+    }
+
+    private func gradeRow(_ e: CEntry, _ d: String, next: Bool) -> some View {
+        let k = ContestModel.key(e.personId, d), draft = model.drafts[k]
+        let state = draft?.state ?? .idle, saved = draft == nil && e.grade(d) != nil, name = contests.name(e.personId)
+        let border: Color = state == .bad || state == .failed ? Tok.absent : next ? Tok.petrol : Tok.inkMuted
+        return HStack(spacing: Tok.space2) {
+            VStack(alignment: .leading, spacing: 2) {
+                (Text(name).fontWeight(.semibold).foregroundStyle(Tok.ink) + Text(" " + e.category).foregroundStyle(Tok.inkMuted)).tok("body")
+                if state == .failed {
+                    Button("Nicht gespeichert, nochmals senden") { Task { await model.commit(e.personId, d) } }
+                        .tok("label").fontWeight(.semibold).foregroundStyle(Tok.absent).underline().frame(minHeight: 44).accessibilityIdentifier("grade.retry")
+                } else if state == .bad { Text("0.00 bis 10.00").tok("label").fontWeight(.semibold).foregroundStyle(Tok.absent) }
+                else if state == .saving { Muted("Speichert …") }
+                else if saved { Label("Gespeichert", systemImage: "checkmark").tok("label").fontWeight(.semibold).foregroundStyle(Tok.present) }
+                else if next { Text("Als Nächstes").tok("label").fontWeight(.semibold).foregroundStyle(Tok.petrol) }
+                else { Muted("Note fehlt") }
+            }
+            Spacer(minLength: 0)
+            TextField("–", text: Binding(get: { model.text(e.personId, d) }, set: { model.edit(e.personId, d, $0) }))
+                .keyboardType(.decimalPad).multilineTextAlignment(.center).font(.system(size: 22, weight: .semibold)).monospacedDigit()
+                .focused($focus, equals: k).submitLabel(.done)
+                .frame(width: 88, height: 48).background(Tok.surfaceRaised, in: RoundedRectangle(cornerRadius: Tok.radiusMd))
+                .overlay(RoundedRectangle(cornerRadius: Tok.radiusMd).stroke(border, lineWidth: border == Tok.inkMuted ? 1 : 2))
+                .accessibilityLabel("\(name), \(apparatusName(d) ?? d)").accessibilityIdentifier("grade.\(k)")
+        }
+        .frame(minHeight: 72).padding(.horizontal, Tok.space4)
+    }
+
+    // MARK: Rangliste
+
+    @ViewBuilder private var rankingView: some View {
+        let lists = rankContest(c).lists
+        let cats = lists.reduce(into: [String]()) { if !$0.contains($1.category) { $0.append($1.category) } }
+        let shown = cats.contains(cat) ? cat : ""
+        let live = c.status == V.live
+        if cats.count > 1 {
+            ScrollView(.horizontal, showsIndicators: false) { HStack { ForEach([""] + cats, id: \.self) { x in GChip(label: x.isEmpty ? "Alle" : x, selected: x == shown) { cat = x } } } }
+        }
+        if live {
+            TimelineView(.periodic(from: .now, by: 1)) { _ in Muted("Zwischenstand, aktualisiert \(ageText(Int(model.now().timeIntervalSince(model.loadedAt))))") }
+        }
+        if lists.isEmpty { Muted("Noch keine Turner:innen eingeteilt.") }
+        ForEach(lists.filter { shown.isEmpty || $0.category == shown }, id: \.id) { l in
+            VStack(alignment: .leading, spacing: Tok.space2) {
+                Text("\(l.category), \(l.count) Geräte").tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+                GCard { ForEach(Array(l.rows.enumerated()), id: \.element.personId) { i, r in
+                    if i > 0 { Divider().overlay(Tok.line) }
+                    let e = model.entry(r.personId)
+                    let sub = [contests.groups[r.personId], live ? "\(r.graded) von \(l.count) Geräten" : nil].compactMap { $0 }.joined(separator: ", ")
+                    RankLine(rank: r.rank, name: contests.name(r.personId), sub: sub, score: formatGrade(r.total),
+                             cells: (e?.disciplines ?? []).map { d in (d, e?.grade(d).map(formatGrade) ?? (live ? "–" : formatGrade(0))) })
+                } }
+            }
+        }
+    }
+}
+
+extension RankList { var id: String { "\(category) \(count)" } }

@@ -32,6 +32,10 @@ final class AppModel {
     var tab: AppTab = .start
     /// Anwesenheit (attendance) of the day being recorded; it lives here so unsaved edits survive a tab switch. A new login or club starts a fresh one.
     var attendance = AnwesendModel()
+    /// Wettkämpfe of the current season: the list, and the Start tile of a live contest. A new login or club starts a fresh one.
+    var contests = ContestsModel()
+    /// Set by the Start tile; the Wettkämpfe screen takes it once.
+    var contestWish: ContestWish?
     /// The account's keys on this device (crypto spec §4); opened at login or by the unlock screen.
     let keys = KeyModel()
     /// Set by `openAttendance`; the Anwesenheit screen takes it once.
@@ -61,7 +65,7 @@ final class AppModel {
         guard !started else { return }
         started = true
         dismissal = UserDefaults.standard.string(forKey: DISMISSAL).flatMap(Dismissal.init)
-        Task { for await _ in NotificationCenter.default.notifications(named: .apiUnauthorized) { me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); switching = false; emailRequested = false } }
+        Task { for await _ in NotificationCenter.default.notifications(named: .apiUnauthorized) { me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); contests = ContestsModel(); switching = false; emailRequested = false } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiClubRequired) { club = nil; switching = false } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiFeatureOff) { refreshMe() } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiOutdated) { outdated = true } }
@@ -86,7 +90,7 @@ final class AppModel {
     }
 
     func setMe(_ s: Components.Schemas.Me?) {
-        if s?.id != me?.id || s?.actingRole != me?.actingRole || (s?.club != nil && club != nil && s?.club?.id != club?.id) { attendance = AnwesendModel() }
+        if s?.id != me?.id || s?.actingRole != me?.actingRole || (s?.club != nil && club != nil && s?.club?.id != club?.id) { attendance = AnwesendModel(); contests = ContestsModel() }
         me = s; club = s?.club; switching = false
         // The start-up health call may fail (stack not up yet); retry once someone is logged in.
         if s != nil { syncPush() }
@@ -96,6 +100,12 @@ final class AppModel {
     private func loadHealth() async {
         let h = try? await Api.call { try await Api.client.getHealth().ok.body.json }
         env = h?.env; serverVersion = h?.version
+    }
+
+    /// Opens a contest from the Start tile: «Mehr» shows the Wettkämpfe screen, which takes the wish.
+    func openContest(_ id: String, ranking: Bool, year: Bool = false) {
+        contestWish = ContestWish(id: id, ranking: ranking, year: year)
+        tab = .mehr
     }
 
     /// Opens Anwesenheit: at `date` (not later than today) and with `group` in view; no date keeps the day shown or the default. A tapped push notification will call this.

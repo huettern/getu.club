@@ -65,6 +65,8 @@ private let ACT_TEXT = [
     "last_admin": "Mindestens ein Admin muss aktiv bleiben.",
     "cannot_lock_self": "Das eigene Login lässt sich nicht sperren.",
     "person_in_use": "Diese Person ist im Plan eingeteilt. Sperre stattdessen das Login.",
+    "contest_not_live": "Dieser Wettkampf läuft nicht live. Noten erfasst jetzt nur die Hauptleitung.",
+    "key_setup_required": CONTEST_KEYS,
     "feature_off": "Diese Funktion ist für deinen Verein ausgeschaltet.",
 ]
 
