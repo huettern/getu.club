@@ -1,0 +1,17 @@
+site_name: GeTu.club Hilfe
+site_description: Hilfe für Mitglieder und Admins von GeTu.club.
+docs_dir: docs
+use_directory_urls: true
+theme:
+  name: material
+  language: de
+  font: false
+markdown_extensions:
+  - tables
+  - admonition
+  - attr_list
+  - toc:
+      permalink: true
+nav:
+  - Übersicht: index.md
+  - Schlüssel und Entsperren: schluessel.md
