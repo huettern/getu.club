@@ -6,6 +6,15 @@ theme:
   name: material
   language: de
   font: false
+extra:
+  # CSS-only language menu (the site is served without scripts); links go to each language's start page.
+  alternate:
+    - name: Deutsch
+      link: /hilfe/
+      lang: de
+    - name: English
+      link: /hilfe/en/
+      lang: en
 markdown_extensions:
   - tables
   - admonition
@@ -14,4 +23,8 @@ markdown_extensions:
       permalink: true
 nav:
   - Übersicht: index.md
+  - Verschlüsselung: verschluesselung.md
   - Schlüssel und Entsperren: schluessel.md
+  - English:
+      - Overview: en/index.md
+      - Encryption: en/encryption.md
