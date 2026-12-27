@@ -1,7 +1,7 @@
 import SwiftUI
 
 private let COACH_ROLES: Set<Components.Schemas.Role> = [V.coach, V.head_coach, V.club_admin]
-private func logKey(_ e: AttLog) -> String { "\(e.at.timeIntervalSince1970)|\(e.by.id)|\(e.text)" }
+private func logKey(_ e: AttLog) -> String { "\(e.at.timeIntervalSince1970)|\(e.by.id)|\(e.group?.id ?? "")|\(e.entryKind ?? "")" }
 func slotLabel(_ g: AttGroup) -> String { g.startTime.map { "\($0)–\(g.endTime ?? "")" } ?? "Ohne Zeit" }
 
 /// The Anwesenheit page (apps/web/src/Anwesenheit.tsx). Local edits live here (in `AppModel`, so they survive a tab switch); a load replaces them (the web query never refetches by itself).
@@ -18,6 +18,8 @@ final class AnwesendModel {
     var leaders: [String: [String]] = [:]
     var drivers: Set<String> = []
     var coaches: [Components.Schemas.Person] = []
+    /// Person id to opened name over the people list, for the log; nil while it has not loaded.
+    var people: [String: String]?
     /// The opened names of the owning lists, and the opened function of each person of the people list.
     var owned = Owners()
     var functions: [String: String] = [:]
@@ -69,6 +71,7 @@ final class AnwesendModel {
     var names: [String: String] {
         Dictionary(coaches.map { ($0.id, $0.name) } + (loaded?.groups ?? []).flatMap { g in g.leaders.map { ($0.id, $0.name) } }, uniquingKeysWith: { a, _ in a })
     }
+    func personName(_ id: String) -> String { people.map { $0[id] ?? "gelöschte Person" } ?? "…" }
     var diff: [GroupDiff] { loaded.map { attendanceDiff($0.groups, present, empties, leaders, skips) } ?? [] }
     /// Everybody who leads a group now; a person who no longer leads cannot drive.
     var driving: [String] { loaded.map { l in fahrtRows(l.groups, leaders, names).map(\.id).filter(drivers.contains) } ?? [] }
@@ -117,7 +120,9 @@ final class AnwesendModel {
             guard d == date, !Task.isCancelled else { return } // another day was picked meanwhile
             owned = o
             if let people {
-                coaches = renamed(people, o.people).filter { $0.roles.contains(where: COACH_ROLES.contains) }
+                let listed = renamed(people, o.people)
+                self.people = Dictionary(listed.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+                coaches = listed.filter { $0.roles.contains(where: COACH_ROLES.contains) }
                 let k = KeyModel.current
                 functions = Dictionary(people.map { ($0.id, k?.text($0.coachFunctionCt, plain: $0.coachFunction, .personFunction, row: $0.id) ?? $0.coachFunction) }, uniquingKeysWith: { a, _ in a })
             }
@@ -184,7 +189,7 @@ final class AnwesendModel {
             let seen = Set(l.log.map(logKey))
             let others = a.log.filter { !seen.contains(logKey($0)) && $0.by.id != meId }
             fresh(a)
-            notice = others.isEmpty ? "" : "Seit dem Laden geändert: " + others.map { "\(logSentence($0)) (\(nowTime($0.at)))" }.joined(separator: "; ")
+            notice = others.isEmpty ? "" : "Seit dem Laden geändert: " + others.map { "\(logSentence($0, personName)) (\(nowTime($0.at)))" }.joined(separator: "; ")
             let names = diff.compactMap { d in l.groups.first { entryKey($0) == d.key }?.group.name }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
             return "Gespeichert · " + (names.isEmpty ? [a.kind] : names).joined(separator: ", ")
         } catch {
@@ -384,7 +389,7 @@ struct AnwesendView: View {
                     ForEach(groupByDate(l.log) { $0.group?.name ?? "Fahrten" }, id: \.0) { title, es in
                         Text(title).tok("heading").foregroundStyle(Tok.ink)
                         ForEach(Array(es.enumerated()), id: \.offset) { _, e in
-                            Muted("\(logSentence(e)) · \(relTime(Int(currentDate().timeIntervalSince(e.at) * 1000)))")
+                            Muted("\(logSentence(e, m.personName)) · \(relTime(Int(currentDate().timeIntervalSince(e.at) * 1000)))")
                         }
                     }
                     Muted("Alle dürfen ergänzen und korrigieren. Gespeicherte Änderungen erscheinen hier mit Name und Zeit.")

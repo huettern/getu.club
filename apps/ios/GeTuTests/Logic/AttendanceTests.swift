@@ -157,18 +157,21 @@ final class AttendanceTests: XCTestCase {
     }
 
     func testChangeLogInPlainLanguage() {
-        let lea = Schemas.PersonRef(id: "lea", name: "Lea Muster"), tu1 = Schemas.PersonRef(id: "tu1", name: "Tu 1")
-        func e(_ group: Schemas.PersonRef? = tu1, kind: String? = V.group, added: [String]? = nil, removed: [String]? = nil, empty: Bool? = nil, skipped: Bool? = nil, leaders: [String]? = nil, drivers: [String]? = nil) -> AttLog {
-            AttLog(at: Date(timeIntervalSince1970: 1_780_000_000), by: lea, group: group, text: "anderer Text", entryKind: kind, added: added, removed: removed, empty: empty, skipped: skipped, leaders: leaders, drivers: drivers)
+        let lea = Schemas.PersonRef(id: "u", name: "x"), tu1 = Schemas.PersonRef(id: "g1", name: "Tu 1")
+        func e(_ group: Schemas.PersonRef? = tu1, kind: String? = V.group, present: Int? = nil, empty: Bool? = nil, skipped: Bool? = nil, leaderIds: [String]? = nil, driverIds: [String]? = nil, acting: String? = nil) -> AttLog {
+            AttLog(at: Date(timeIntervalSince1970: 1_780_000_000), by: lea, actingPersonId: acting, group: group, text: "anderer Text", entryKind: kind, present: present, leaderIds: leaderIds, driverIds: driverIds, empty: empty, skipped: skipped)
         }
-        XCTAssertEqual("Lea Muster hat Kevin (Tu 1) als anwesend markiert; Lea Muster hat Anna, Urs (Tu 1) als abwesend markiert", logSentence(e(added: ["Kevin"], removed: ["Anna", "Urs"])))
-        XCTAssertEqual("Lea Muster hat Tu 1 als «Kein Training» erfasst; Lea Muster hat die Leitung von Tu 1 auf Marco, Timo gesetzt", logSentence(e(empty: true, leaders: ["Marco", "Timo"])))
-        XCTAssertEqual("Lea Muster hat die Leitung von Tu 1 entfernt", logSentence(e(leaders: [])))
-        XCTAssertEqual("Lea Muster hat Tu 1 als «Nicht erfasst» markiert", logSentence(e(skipped: true)))
-        XCTAssertEqual("Fahrt: keine Fahrt erfasst", logSentence(e(nil, kind: V.drivers, drivers: [])))
-        XCTAssertEqual("Fahrt: Greta, Urs", logSentence(e(nil, kind: V.drivers, drivers: ["Greta", "Urs"])))
-        XCTAssertEqual("anderer Text", logSentence(e(kind: nil))) // an older server: the text as it is
-        XCTAssertEqual("anderer Text", logSentence(e())) // a group entry without any change
+        func s(_ e: AttLog) -> String { logSentence(e) { ["u": "Lea Muster", "m": "Marco", "t": "Timo"][$0] ?? "gelöschte Person" } }
+        XCTAssertEqual("Lea Muster hat Tu 1 erfasst: 12 anwesend", s(e(present: 12)))
+        XCTAssertEqual("Lea Muster hat die Erfassung von Tu 1 aufgehoben", s(e(present: 0, empty: false, skipped: false)))
+        XCTAssertEqual("Lea Muster hat Tu 1 als «Kein Training» erfasst; Lea Muster hat die Leitung von Tu 1 auf Marco, Timo gesetzt", s(e(present: 0, empty: true, leaderIds: ["t", "m"])))
+        XCTAssertEqual("Lea Muster hat die Leitung von Tu 1 entfernt", s(e(leaderIds: [])))
+        XCTAssertEqual("Fahrt: keine Fahrt erfasst", s(e(nil, kind: V.drivers, driverIds: [])))
+        XCTAssertEqual("Fahrt: gelöschte Person, Timo", s(e(nil, kind: V.drivers, driverIds: ["t", "gone"])))
+        XCTAssertEqual("Lea Muster hat gelöschte Gruppe erfasst: 1 anwesend", s(e(nil, present: 1)))
+        XCTAssertEqual("Lea Muster hat Tu 1 gespeichert", s(e()))
+        XCTAssertEqual("Lea Muster als Marco hat Tu 1 erfasst: 3 anwesend", s(e(present: 3, acting: "m")))
+        XCTAssertEqual("Lea Muster hat Tu 1 als «Nicht erfasst» markiert", s(e(present: 0, skipped: true)))
     }
 
     func testRelativeTimeAndOpenCountOfADay() {

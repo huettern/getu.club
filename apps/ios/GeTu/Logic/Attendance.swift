@@ -188,22 +188,22 @@ func relTime(_ ms: Int) -> String {
     return m < 1440 ? "vor \(m / 60) Std." : "vor \(m / 1440) Tg."
 }
 
-/// A log entry in plain language, built from the structured fields; `text` is shown only when they are missing.
-func logSentence(_ e: AttLog) -> String {
-    guard let kind = e.entryKind else { return e.text }
-    if kind == V.drivers {
-        guard let d = e.drivers else { return e.text }
-        return d.isEmpty ? "Fahrt: keine Fahrt erfasst" : "Fahrt: \(d.joined(separator: ", "))"
+/// A log entry in plain language (table in docs/adr/0012-server-written-text.md); `name` resolves a person id. Mirrors `logSentence` in apps/web/src/attendance.ts.
+func logSentence(_ e: AttLog, _ name: (String) -> String) -> String {
+    func names(_ ids: [String]) -> String { ids.map(name).sorted(by: byName).joined(separator: ", ") }
+    if e.entryKind == V.drivers {
+        let d = e.driverIds ?? []
+        return d.isEmpty ? "Fahrt: keine Fahrt erfasst" : "Fahrt: \(names(d))"
     }
-    guard let group = e.group?.name else { return e.text }
-    let who = e.by.name
+    let who = e.actingPersonId.map { "\(name(e.by.id)) als \(name($0))" } ?? name(e.by.id)
+    let group = e.group?.name ?? "gelöschte Gruppe"
     var out: [String] = []
-    if let a = e.added, !a.isEmpty { out.append("\(who) hat \(a.joined(separator: ", ")) (\(group)) als anwesend markiert") }
-    if let r = e.removed, !r.isEmpty { out.append("\(who) hat \(r.joined(separator: ", ")) (\(group)) als abwesend markiert") }
+    if let n = e.present, n > 0 { out.append("\(who) hat \(group) erfasst: \(n) anwesend") }
+    if e.present == 0 && e.empty != true && e.skipped != true { out.append("\(who) hat die Erfassung von \(group) aufgehoben") }
     if e.empty == true { out.append("\(who) hat \(group) als «Kein Training» erfasst") }
     if e.skipped == true { out.append("\(who) hat \(group) als «Nicht erfasst» markiert") }
-    if let l = e.leaders { out.append(l.isEmpty ? "\(who) hat die Leitung von \(group) entfernt" : "\(who) hat die Leitung von \(group) auf \(l.joined(separator: ", ")) gesetzt") }
-    return out.isEmpty ? e.text : out.joined(separator: "; ")
+    if let l = e.leaderIds { out.append(l.isEmpty ? "\(who) hat die Leitung von \(group) entfernt" : "\(who) hat die Leitung von \(group) auf \(names(l)) gesetzt") }
+    return out.isEmpty ? "\(who) hat \(group) gespeichert" : out.joined(separator: "; ")
 }
 
 // MARK: Sealed lists (ADR 0020 pull request 10, crypto spec §5)

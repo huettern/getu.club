@@ -45,9 +45,9 @@ final class AnwesendSnapshotTests: XCTestCase {
 
     private func logEntries() -> [AttLog] {
         [
-            .init(at: at("15:10"), by: marco, group: .init(id: u(11), name: "Gruppe A"), text: "x", entryKind: V.group, added: ["Anna", "Ben", "Carla", "David", "Elin"], removed: [], empty: nil, leaders: ["Lea Muster"], drivers: nil),
-            .init(at: at("13:30"), by: lea, group: .init(id: u(13), name: "Gruppe C"), text: "x", entryKind: V.group, added: [], removed: [], empty: true, leaders: nil, drivers: nil),
-            .init(at: at("13:00"), by: lea, group: nil, text: "x", entryKind: V.drivers, added: nil, removed: nil, empty: nil, leaders: nil, drivers: ["Lea Muster"]),
+            .init(at: at("15:10"), by: marco, group: .init(id: u(11), name: "Gruppe A"), text: "x", entryKind: V.group, present: 5, leaderIds: [lea.id]),
+            .init(at: at("13:30"), by: lea, group: .init(id: u(13), name: "Gruppe C"), text: "x", entryKind: V.group, present: 0, empty: true),
+            .init(at: at("13:00"), by: lea, group: nil, text: "x", entryKind: V.drivers, driverIds: [lea.id]),
         ]
     }
 
@@ -55,6 +55,7 @@ final class AnwesendSnapshotTests: XCTestCase {
         let m = AnwesendModel(loaded: AttendanceDay(date: day, kind: kind, durationMin: duration, recorded: recorded, drivers: drivers, groups: groups(recorded: recorded), log: log))
         m.fetchCalendar = false
         m.coaches = []
+        m.people = [marco.id: marco.name, lea.id: lea.name]
         return m
     }
 
@@ -74,7 +75,7 @@ final class AnwesendSnapshotTests: XCTestCase {
     func testRecordedWithLog() {
         let m = model(recorded: true, kind: V.Wettkampf, duration: 90, drivers: [lea], log: logEntries())
         m.showLog = true
-        m.notice = "Seit dem Laden geändert: Marco hat Ida (Gruppe B) als anwesend markiert (16:12)"
+        m.notice = "Seit dem Laden geändert: Marco hat Gruppe B erfasst: 3 anwesend (16:12)"
         shoot(AnwesendView(app: app(), model: m), "anwesend-erfasst", tall: 2500)
     }
 
