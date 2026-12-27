@@ -24,10 +24,10 @@ describe("season setting", () => {
     expect((await lea("PUT", "/settings/season", { startMonth: 9, startDay: 15 })).json()).toEqual({ startMonth: 9, startDay: 15 });
     expect((await jsOnly("PUT", "/settings/season", { startMonth: 1, startDay: 1 })).statusCode).toBe(200);
     expect((await marco("GET", "/settings/season")).json()).toEqual({ startMonth: 1, startDay: 1 });
-    const log = (await s.db.query("SELECT area, action, text FROM audit_log WHERE area = 'settings' ORDER BY at, id")).rows;
+    const log = (await s.db.query("SELECT area, action, detail FROM audit_log WHERE area = 'settings' ORDER BY at, id")).rows;
     expect(log).toEqual([
-      { area: "settings", action: "season.update", text: "Saisonbeginn geändert: 1. August zu 15. September" },
-      { area: "settings", action: "season.update", text: "Saisonbeginn geändert: 15. September zu 1. Januar" },
+      { area: "settings", action: "season.update", detail: { from: { startMonth: 8, startDay: 1 }, to: { startMonth: 9, startDay: 15 } } },
+      { area: "settings", action: "season.update", detail: { from: { startMonth: 9, startDay: 15 }, to: { startMonth: 1, startDay: 1 } } },
     ]);
     await lea("PUT", "/settings/season", { startMonth: 1, startDay: 1 }); // no change, no log line
     expect((await s.db.query("SELECT count(*)::int AS n FROM audit_log WHERE area = 'settings'")).rows[0].n).toBe(2);

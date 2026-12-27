@@ -6,7 +6,7 @@ import { assertPreloginSecret } from "./auth.js";
 import { sealStoredFeedback } from "./feedback.js";
 import { pruneLogs, startGrantWorker } from "./support.js";
 import { prepareDatabase } from "./db.js";
-import { assertMailGuard, setTransport, smtpTransport, startMailWorker } from "./mail.js";
+import { assertMailGuard, purgeMail, setTransport, smtpTransport, startMailWorker } from "./mail.js";
 import { fcmTransport } from "./fcm.js";
 import { apnsTransport, routePush } from "./apns.js";
 import { setPushTransport, startReminderWorker } from "./reminders.js";
@@ -66,6 +66,7 @@ if (cfg.mailEnabled) {
 startBackupTimer(appPool, cfg);
 // Hourly, on the owner connection: the API role cannot delete proofs of acceptance.
 setInterval(() => purgeClosedAcceptances(pool, new Date()).catch((e) => console.error("acceptance purge:", String(e))), 3600_000).unref();
+setInterval(() => purgeMail(pool, new Date()).catch((e) => console.error("mail purge:", String(e))), 3600_000).unref();
 // The support logs keep 2 years (spec §9), also on the owner connection; the end of an expired grant is written on the app connection every minute.
 setInterval(() => pruneLogs(pool, new Date()).catch((e) => console.error("support log prune:", String(e))), 3600_000).unref();
 startGrantWorker(appPool);

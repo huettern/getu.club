@@ -6,7 +6,6 @@ import { isV2 } from "./codes.js";
 import { isV2Api } from "./edge.js";
 import { HttpError } from "./errors.js";
 import { covers } from "./jsScope.js";
-import { actorName } from "./audit.js";
 import { LEADER_ROLES } from "./people.js";
 import { getSeason } from "./season.js";
 import { checkCt, ctProp, idTaken, sealedBody } from "./sealed.js";
@@ -81,10 +80,10 @@ async function loadDay(q: Q, d: string, meId: string, per: boolean) {
   )).rows;
   const rows = (await q.query("SELECT a.person_id AS id, p.name, a.group_id AS gid, a.session_id AS sid FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date = $1", [d])).rows;
   const log = (await q.query(
-    `SELECT l.at, p.id AS pid, p.name AS pname, g.id AS gid, g.name AS gname, l.text, l.detail FROM attendance_log l JOIN person p ON p.id = l.person_id LEFT JOIN training_group g ON g.id = l.group_id WHERE l.date = $1 ORDER BY l.at DESC, l.id`,
+    `SELECT l.at, p.id AS pid, p.name AS pname, g.id AS gid, g.name AS gname, l.detail FROM attendance_log l JOIN person p ON p.id = l.person_id LEFT JOIN training_group g ON g.id = l.group_id WHERE l.date = $1 ORDER BY l.at DESC, l.id`,
     [d],
   )).rows;
-  const detailIds = [...new Set(log.flatMap((l) => [...(l.detail?.added ?? []), ...(l.detail?.removed ?? []), ...(l.detail?.drivers ?? [])] as string[]))];
+  const detailIds = [...new Set(log.flatMap((l) => [...(l.detail?.leaders ?? []), ...(l.detail?.drivers ?? []), ...(l.detail?.actingPersonId ? [l.detail.actingPersonId] : [])] as string[]))];
   const detailNames = new Map((await q.query("SELECT id, name FROM person WHERE id = ANY($1)", [detailIds])).rows.map((r) => [r.id, r.name as string]));
   const named = (ids: string[] | undefined) => (ids ?? []).flatMap((i) => detailNames.get(i) ?? []).sort((a, b) => a.localeCompare(b, "de"));
   return {
@@ -112,9 +111,22 @@ async function loadDay(q: Q, d: string, meId: string, per: boolean) {
         members: members.sort(byName),
       };
     }),
-    log: log.map((l) => ({ at: l.at, by: { id: l.pid, name: l.pname }, group: l.gid ? { id: l.gid, name: l.gname } : null, text: l.text,
-      entryKind: l.detail?.drivers ? "drivers" : "group", added: named(l.detail?.added), removed: named(l.detail?.removed), empty: !!l.detail?.empty, ...(isV2() && { skipped: !!l.detail?.skipped }),
-      ...(l.detail?.leaders && { leaders: l.detail.leaders }), ...(l.detail?.drivers && { drivers: named(l.detail.drivers) }) })),
+    log: log.map((l) => {
+      const e = l.detail;
+      const leaders = e.leaders && named(e.leaders), drove = e.drivers && named(e.drivers);
+      // shortcut: the German line only serves apps that do not know `present` yet, drop it with the contract release.
+      const who = e.actingPersonId ? `${l.pname} als ${detailNames.get(e.actingPersonId) ?? "?"}` : l.pname;
+      const what = drove ? `Fahrt: ${drove.join(", ") || "niemand"}` : `${l.gname}: ${[
+        e.present > 0 && `${e.present} anwesend`, e.empty && "Kein Training / niemand da", e.skipped && "nicht erfasst", e.present === 0 && !e.empty && !e.skipped && "Erfassung aufgehoben",
+        leaders && (leaders.length ? `Leitung ${leaders.join(", ")}` : "Leitung entfernt"),
+      ].filter(Boolean).join(", ")}`;
+      return {
+        at: l.at, by: { id: l.pid, name: l.pname }, group: l.gid ? { id: l.gid, name: l.gname } : null, text: `${who} · ${what}`,
+        entryKind: drove ? "drivers" : "group", added: [], removed: [], empty: !!e.empty, ...(isV2() && { skipped: !!e.skipped }),
+        ...(leaders && { leaders }), ...(drove && { drivers: drove }),
+        ...(isV2() && { ...(e.actingPersonId && { actingPersonId: e.actingPersonId }), ...(e.present !== undefined && { present: e.present }), ...(e.leaders && { leaderIds: e.leaders }), ...(e.drivers && { driverIds: e.drivers }) }),
+      };
+    }),
   };
 }
 
@@ -200,8 +212,6 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
         const at = g.recordedAt ? new Date(g.recordedAt).getTime() : null;
         if (row ? row.id !== g.rowId || row.recorded_at?.getTime() !== at : at !== null) throw new HttpError(409, "list_stale");
       }
-      const names = new Map((await c.query("SELECT id, name FROM person WHERE id = ANY($1)", [uniq([...everyone, ...leaderIds, ...drivers])])).rows.map((r) => [r.id, r.name as string]));
-      const gnames = new Map((await c.query("SELECT id, name FROM training_group")).rows.map((r) => [r.id, r.name as string]));
       // A v1 save writes to the group's v1 session, or to the day rows (null) when it has none; per session, an entry names its session, or the day rows of a group with no planned session.
       const v1 = new Map((await c.query(`SELECT group_id, session_id FROM (${PLANNED}) v`, [d])).rows.map((r) => [r.group_id as string, r.session_id as string]));
       if (per) {
@@ -217,15 +227,14 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
       // `K` names a recorded row (group and session) and remembers its parts for the loop below.
       const tgt = new Map<string, { gid: string; sid: string | null }>();
       const K = (g: string, s: string | null) => { const k = `${g}|${s ?? ""}`; tgt.set(k, { gid: g, sid: s }); return k; };
-      const plus = new Map<string, string[]>(), minus = new Map<string, string[]>();
-      const note = (m: Map<string, string[]>, k: string, p: string, label: string) => m.set(k, [...(m.get(k) ?? []), `${names.get(p)}${label}`].sort((a, b) => a.localeCompare(b, "de")));
-      const detail = new Map<string, { added: string[]; removed: string[] }>();
-      const track = (k: string, w: "added" | "removed", p: string) => { const e = detail.get(k) ?? { added: [], removed: [] }; e[w].push(p); detail.set(k, e); };
+      // Entries whose attendance this save changes, and those among them that gained or lost a person.
+      const changed = new Set<string>(), moved = new Set<string>();
+      const track = (k: string) => { changed.add(k); moved.add(k); };
       const here = (g: { groupId: string; sessionId?: string | null }) => count("SELECT count(*)::int AS n FROM attendance WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g.groupId, sid(g)]);
 
       // Removes come first, so a move (a remove and an add) logs both sides plainly.
       for (const g of b.groups) for (const p of uniq(g.removed))
-        if ((await c.query("DELETE FROM attendance WHERE date = $1 AND person_id = $2 AND group_id = $3 AND session_id IS NOT DISTINCT FROM $4::uuid", [d, p, g.groupId, sid(g)])).rowCount) { note(minus, K(g.groupId, sid(g)), p, ""); track(K(g.groupId, sid(g)), "removed", p); }
+        if ((await c.query("DELETE FROM attendance WHERE date = $1 AND person_id = $2 AND group_id = $3 AND session_id IS NOT DISTINCT FROM $4::uuid", [d, p, g.groupId, sid(g)])).rowCount) track(K(g.groupId, sid(g)));
       for (const g of b.groups) for (const p of uniq(g.added)) {
         const s = sid(g);
         if ((await c.query("SELECT 1 FROM attendance WHERE date = $1 AND person_id = $2 AND group_id = $3 AND session_id IS NOT DISTINCT FROM $4::uuid", [d, p, g.groupId, s])).rowCount) continue;
@@ -240,26 +249,24 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
         )).rows as { gid: string; sid: string | null }[];
         for (const o of old) {
           await c.query("DELETE FROM attendance WHERE date = $1 AND person_id = $2 AND group_id = $3 AND session_id IS NOT DISTINCT FROM $4::uuid", [d, p, o.gid, o.sid]);
-          note(minus, K(o.gid, o.sid), p, ` nach ${gnames.get(g.groupId)}`);
-          track(K(o.gid, o.sid), "removed", p);
+          track(K(o.gid, o.sid));
         }
         await c.query("INSERT INTO attendance (date, session_id, person_id, group_id) VALUES ($1, $2, $3, $4)", [d, s, p, g.groupId]);
-        note(plus, K(g.groupId, sid(g)), p, old.length ? ` von ${[...new Set(old.map((o) => gnames.get(o.gid)))].join(", ")}` : "");
-        track(K(g.groupId, sid(g)), "added", p);
+        track(K(g.groupId, sid(g)));
       }
       // «Kein Training / niemand da» (no training, nobody there): nobody may be present in the group afterwards.
       const flagged = async (flag: "empty" | "skipped") => new Set((await c.query(`SELECT group_id, session_id FROM attendance_group WHERE date = $1 AND ${flag}`, [d])).rows.map((r) => K(r.group_id, r.session_id)));
       const wasEmpty = await flagged("empty");
       const nowEmpty = new Set(b.groups.filter((g) => g.empty).map((g) => K(g.groupId, sid(g))));
       for (const g of b.groups) if (g.empty && await here(g)) throw new HttpError(400, "validation");
-      for (const k of nowEmpty) if (!wasEmpty.has(k) && !detail.has(k)) detail.set(k, { added: [], removed: [] });
+      for (const k of nowEmpty) if (!wasEmpty.has(k)) changed.add(k);
 
       // «Nicht erfasst» (not recorded): the flag as stored, and what this save makes of it. Adding names, or sending `empty: true` or `skipped: false`, clears it. Emptying the group makes it open again. Anything else leaves it, and groups outside the save are not touched.
       const wasSkipped = await flagged("skipped");
       if (b.groups.some((g) => g.skipped && g.empty)) throw new HttpError(400, "validation");
-      const nowSkipped = new Set(b.groups.filter((g) => g.skipped ?? (!g.empty && !detail.get(K(g.groupId, sid(g)))?.added.length && !detail.get(K(g.groupId, sid(g)))?.removed.length && wasSkipped.has(K(g.groupId, sid(g))))).map((g) => K(g.groupId, sid(g))));
+      const nowSkipped = new Set(b.groups.filter((g) => g.skipped ?? (!g.empty && !moved.has(K(g.groupId, sid(g))) && wasSkipped.has(K(g.groupId, sid(g))))).map((g) => K(g.groupId, sid(g))));
       for (const g of b.groups) if (g.skipped && await here(g)) throw new HttpError(400, "validation");
-      for (const g of b.groups) if (g.skipped !== undefined && wasSkipped.has(K(g.groupId, sid(g))) !== nowSkipped.has(K(g.groupId, sid(g))) && !detail.has(K(g.groupId, sid(g)))) detail.set(K(g.groupId, sid(g)), { added: [], removed: [] });
+      for (const g of b.groups) if (g.skipped !== undefined && wasSkipped.has(K(g.groupId, sid(g))) !== nowSkipped.has(K(g.groupId, sid(g)))) changed.add(K(g.groupId, sid(g)));
 
       // Leitung per group: a sent list replaces the group's saved one; a person already saved keeps their stored function, the snapshot of the day they were saved. A new one gets their function in the active course covering the session, else their own.
       const leaderLog = new Map<string, string[]>();
@@ -285,31 +292,30 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
            FROM person p WHERE p.id = ANY($4)`, [d, s, g.groupId, fresh, ids]));
         for (const [p, f] of fns) if (!(await c.query("UPDATE attendance_leader SET function_ct = $5 WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid AND person_id = $4 AND id = $6 AND function IS NOT NULL", [d, g.groupId, s, p, f.functionCt, f.rowId])).rowCount) throw new HttpError(400, "validation"); // A function sealed for a row without one.
         if (!gone.length && !fresh.length) continue;
-        leaderLog.set(K(g.groupId, sid(g)), want.map((p) => names.get(p)!).sort((x, y) => x.localeCompare(y, "de")));
+        leaderLog.set(K(g.groupId, sid(g)), want);
       }
       // Sealed lists: the count the client sent is the rows' count after this save; an entry whose rows did not change only gets its list stored (the row must exist, 400 otherwise).
       const entryOf = new Map(b.groups.map((g) => [K(g.groupId, sid(g)), g]));
       for (const [k, g] of entryOf) {
         if (g.presentCt === undefined) continue;
         if (g.presentCount !== await here(g)) throw new HttpError(400, "validation");
-        if (!detail.has(k) && !(await c.query("UPDATE attendance_group SET present_ct = $4 WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g.groupId, sid(g), g.presentCt])).rowCount) throw new HttpError(400, "validation");
+        if (!changed.has(k) && !(await c.query("UPDATE attendance_group SET present_ct = $4 WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g.groupId, sid(g), g.presentCt])).rowCount) throw new HttpError(400, "validation");
       }
-      for (const k of new Set([...detail.keys(), ...leaderLog.keys()])) {
+      for (const k of new Set([...changed, ...leaderLog.keys()])) {
         const { gid: g, sid: s } = tgt.get(k)!;
         const lead = leaderLog.get(k);
-        const parts = [plus.get(k) && `+${plus.get(k)!.length} (${plus.get(k)!.join(", ")})`, minus.get(k) && `−${minus.get(k)!.length} (${minus.get(k)!.join(", ")})`, nowEmpty.has(k) && "Kein Training / niemand da", nowSkipped.has(k) && "nicht erfasst", lead && (lead.length ? `Leitung ${lead.join(", ")}` : "Leitung entfernt")].filter(Boolean);
-        if (!parts.length) parts.push("nicht erfasst aufgehoben"); // skipped: false on a skipped group, with nothing else changed.
         // A group left with nobody and not marked «Kein Training» or «nicht erfasst» is not recorded. A Leitung lives in attendance_leader, so it stays.
-        if (detail.has(k) && !nowEmpty.has(k) && !nowSkipped.has(k) && !(await count("SELECT count(*)::int AS n FROM attendance WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g, s]))) {
+        const present = changed.has(k) ? await count("SELECT count(*)::int AS n FROM attendance WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g, s]) : undefined;
+        if (present === 0 && !nowEmpty.has(k) && !nowSkipped.has(k)) {
           if (entryOf.get(k)?.presentCt) throw new HttpError(400, "validation"); // A list for a group that ends up not recorded.
           await c.query("DELETE FROM attendance_group WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid", [d, g, s]);
         }
-        else if (detail.has(k)) {
+        else if (changed.has(k)) {
           // `present_count` is set by the INSERT trigger and follows the rows (the AFTER trigger on `attendance` clears `present_ct` when they change); a sent `presentCt` is stored after them.
           const ct = entryOf.get(k)?.presentCt ?? null;
           await idTaken(() => c.query("INSERT INTO attendance_group (id, date, session_id, group_id, recorded_by, recorded_at, empty, skipped, present_ct) VALUES (COALESCE($7::uuid, gen_random_uuid()), $1, $2, $3, $4, now(), $5, $6, $8) ON CONFLICT (club_id, date, session_id, group_id) DO UPDATE SET recorded_by = EXCLUDED.recorded_by, recorded_at = EXCLUDED.recorded_at, empty = EXCLUDED.empty, skipped = EXCLUDED.skipped, present_ct = COALESCE(EXCLUDED.present_ct, attendance_group.present_ct), present_count = EXCLUDED.present_count", [d, s, g, by, nowEmpty.has(k), nowSkipped.has(k), entryOf.get(k)?.rowId ?? null, ct]));
         }
-        await c.query("INSERT INTO attendance_log (date, person_id, group_id, text, detail) VALUES ($1, $2, $3, $4, $5)", [d, by, g, `${actorName(me)} · ${gnames.get(g)}: ${parts.join(", ")}`, { ...acting, ...(detail.get(k) ?? { added: [], removed: [] }), empty: nowEmpty.has(k), skipped: nowSkipped.has(k), ...(lead && { leaders: lead }) }]);
+        await c.query("INSERT INTO attendance_log (date, person_id, group_id, detail) VALUES ($1, $2, $3, $4)", [d, by, g, { ...acting, ...(present !== undefined && { present }), empty: nowEmpty.has(k), skipped: nowSkipped.has(k), ...(lead && { leaders: lead }) }]);
       }
 
       // Fahrt (a trip with a driver): only people who lead a group that day; written as a whole, so the last write wins.
@@ -324,12 +330,12 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
       if (driversChanged) {
         await c.query("DELETE FROM attendance_driver WHERE date = $1", [d]);
         await c.query("INSERT INTO attendance_driver (date, person_id) SELECT $1, unnest($2::uuid[])", [d, drivers]);
-        await c.query("INSERT INTO attendance_log (date, person_id, text, detail) VALUES ($1, $2, $3, $4)", [d, by, `${actorName(me)} · Fahrt: ${drivers.length ? drivers.map((p) => names.get(p)).sort((x, y) => x!.localeCompare(y!, "de")).join(", ") : "niemand"}`, { ...acting, drivers }]);
+        await c.query("INSERT INTO attendance_log (date, person_id, detail) VALUES ($1, $2, $3)", [d, by, { ...acting, drivers }]);
       }
 
       // Kind and duration: last write wins; written only when they differ from what the day shows now, or when something else changed.
       const cur = (await c.query('SELECT kind, duration_min AS "durationMin" FROM attendance_day WHERE date = $1', [d])).rows[0] ?? { kind: "Training", durationMin: null };
-      if (detail.size || leaderLog.size || driversChanged || cur.kind !== b.kind || cur.durationMin !== b.durationMin)
+      if (changed.size || leaderLog.size || driversChanged || cur.kind !== b.kind || cur.durationMin !== b.durationMin)
         await c.query("INSERT INTO attendance_day (date, kind, duration_min, saved_by, saved_at) VALUES ($1, $2, $3, $4, now()) ON CONFLICT (club_id, date) DO UPDATE SET kind = EXCLUDED.kind, duration_min = EXCLUDED.duration_min, saved_by = EXCLUDED.saved_by, saved_at = EXCLUDED.saved_at", [d, b.kind, b.durationMin, by]);
       return loadDay(c, d, me.id, per);
     });

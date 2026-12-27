@@ -80,7 +80,7 @@ describe("skipped on save", () => {
     expect(await row(D2, c.id)).toEqual({ skipped: false, empty: true });
     // skipped: false clears it and the group is open again
     const r = await put(marco2, D2, [{ groupId: e.id, added: [], removed: [], skipped: false }]);
-    expect(r.json().log[0].text).toBe(`Marco · ${e.name}: nicht erfasst aufgehoben`);
+    expect(r.json().log[0].text).toBe(`Marco · ${e.name}: Erfassung aufgehoben`);
     expect(await row(D2, e.id)).toBeUndefined();
     expect(await open(D2, "2020-05-07T12:00:00+02:00")).toEqual([e.id]);
   });

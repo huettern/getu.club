@@ -5,7 +5,7 @@ let s: Awaited<ReturnType<typeof setup>>;
 let lea: Awaited<ReturnType<typeof as>>, marco: Awaited<ReturnType<typeof as>>;
 const group = async (name: string) => (await s.db.query("SELECT id FROM training_group WHERE name = $1", [name])).rows[0].id;
 const rowsOf = async (id: string) => (await s.db.query("SELECT count(*)::int AS n FROM participation WHERE person_id = $1", [id])).rows[0].n;
-const audits = async (action: string) => (await s.db.query("SELECT text FROM audit_log WHERE action = $1 ORDER BY id", [action])).rows.map((r) => r.text);
+const audits = async (action: string) => (await s.db.query("SELECT detail FROM audit_log WHERE action = $1 ORDER BY id", [action])).rows.map((r) => r.detail);
 beforeAll(async () => {
   s = await setup();
   lea = await as(s.app, "lea");
@@ -32,7 +32,7 @@ describe("gymnasts", () => {
     const sec = async (id: string) => (await s.db.query("SELECT section FROM person WHERE id = $1", [id])).rows[0].section;
     expect([await sec(ti.id), await sec(tu.id)]).toEqual(["Ti", "Tu"]);
     expect([await rowsOf(ti.id), await rowsOf(tu.id)]).toEqual([1, 1]);
-    expect(await audits("gymnast.create")).toEqual(["Turner:in «Neu Ti» in «Ti 4» angelegt", "Turner:in «Neu Tu» in «Tu 2» angelegt"]);
+    expect(await audits("gymnast.create")).toEqual([{ personId: ti.id, groupId: await group("Ti 4") }, { personId: tu.id, groupId: await group("Tu 2") }]);
   });
 
   it("gives an existing person the role and group, once", async () => {
@@ -71,7 +71,7 @@ describe("gymnasts", () => {
     expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: await group("Tu 2") })).json().groupId).toBe(await group("Tu 2"));
     expect([await count("Tu 1"), await count("Tu 2")]).toEqual([7, 8]);
     expect(await rowsOf(noe.id)).toBe(1);
-    expect(await audits("gymnast.move")).toEqual(["Turner:in «Noel» von «Tu 1» nach «Tu 2» verschoben"]);
+    expect(await audits("gymnast.move")).toEqual([{ personId: noe.id, from: await group("Tu 1"), to: await group("Tu 2") }]);
     expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: await group("Tu 2"), name: "Noe" })).json().name).toBe("Noe");
 
     expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: await group("Tu 2"), archived: true })).json().archived).toBe(true);
@@ -79,7 +79,7 @@ describe("gymnasts", () => {
     expect((await lea("GET", "/gymnasts")).json().some((g: any) => g.id === noe.id)).toBe(false);
     expect((await lea("GET", "/gymnasts?archived=true")).json().find((g: any) => g.id === noe.id).archived).toBe(true);
     expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: await group("Tu 2"), archived: false })).json().archived).toBe(false);
-    expect(await audits("gymnast.archive")).toEqual(["Turner:in «Noe» archiviert", "Turner:in «Noe» wiederhergestellt"]);
+    expect(await audits("gymnast.archive")).toEqual([{ personId: noe.id, archived: true }, { personId: noe.id, archived: false }]);
     expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: await group("Ti 3") })).statusCode).toBe(200);
     s.db.query("UPDATE training_group SET archived = true WHERE name = 'Ti 1'");
     expect((await lea("PATCH", `/gymnasts/${noe.id}`, { groupId: "00000000-0000-4000-8000-000000000000" })).statusCode).toBe(400);

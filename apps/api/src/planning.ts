@@ -1,7 +1,7 @@
 import { zurichToday } from "./clock.js";
 import type { FastifyInstance } from "fastify";
 import { auth } from "./auth.js";
-import { audit, dmy } from "./audit.js";
+import { audit } from "./audit.js";
 import type { Config } from "./app.js";
 import { runBackup } from "./backup.js";
 import { tx, type Db, type Q } from "./db.js";
@@ -96,8 +96,7 @@ export function planRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       await runBackup(db, cfg, "before_generate"); // A failed backup fails the generation, so nothing changes without a way back.
       await apply(c, d.ops);
       const { from, to, mode } = req.body as { from: string; to: string; mode?: string };
-      const m = d.summary;
-      await audit(c, req.user!, "plan", "plan.generate", `Plan generiert: ${dmy(from)} bis ${dmy(to)} (${mode === "rebuild" ? "an die Regeln angepasst" : "fehlende Termine ergänzt"}): ${m.create} neu, ${m.update} überschrieben, ${m.remove} entfernt`, { from, to, mode: mode ?? "fill", summary: m });
+      await audit(c, req.user!, "plan", "plan.generate", { from, to, mode: mode ?? "fill", summary: d.summary });
       return d.summary;
     }),
   );

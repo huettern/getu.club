@@ -440,12 +440,9 @@
         "id": "<id 0>",
         "name": "Tu 3"
       },
-      "text": "Lea · Tu 3: +2 (Golden O., Joel)",
+      "text": "Lea · Tu 3: 2 anwesend",
       "entryKind": "group",
-      "added": [
-        "Golden O.",
-        "Joel"
-      ],
+      "added": [],
       "removed": [],
       "empty": false
     }

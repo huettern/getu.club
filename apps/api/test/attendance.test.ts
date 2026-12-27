@@ -66,9 +66,9 @@ describe("attendance", () => {
     expect(present(d, "Tu 2")).toEqual(["Andreas", "Marcel", "Simon"]);
     expect(grp(d, "Tu 2")).toMatchObject({ recordedBy: { name: "Marco" } });
     expect(grp(d, "Tu 2").recordedAt).toBeTruthy();
-    expect(d.log).toMatchObject([{ by: { name: "Marco" }, group: { name: "Tu 2" }, text: "Marco · Tu 2: +3 (Andreas, Marcel, Simon), Leitung Marco", entryKind: "group", added: ["Andreas", "Marcel", "Simon"], removed: [], empty: false, leaders: ["Marco"] }]);
+    expect(d.log).toMatchObject([{ by: { name: "Marco" }, group: { name: "Tu 2" }, text: "Marco · Tu 2: 3 anwesend, Leitung Marco", entryKind: "group", added: [], removed: [], empty: false, leaders: ["Marco"] }]);
     const d2 = (await put(marco, NONE, [{ groupId: tu2, added: [], removed: [andreas], leaders: [await pid("Marco")] }], { kind: "Wettkampf" })).json();
-    expect(d2.log[0].text).toBe("Marco · Tu 2: −1 (Andreas)");
+    expect(d2.log[0].text).toBe("Marco · Tu 2: 2 anwesend");
     expect(present(d2, "Tu 2")).toEqual(["Marcel", "Simon"]);
   });
 
@@ -102,7 +102,7 @@ describe("attendance", () => {
     const d = (await put(lea, date, [{ groupId: tu1, added: [marcel], removed: [] }])).json();
     expect(present(d, "Tu 2")).toEqual([]); // Marcel is now in Tu 1, shown there (moved)
     expect(grp(d, "Tu 1").members.find((m: any) => m.name === "Marcel")).toMatchObject({ present: true, moved: true });
-    expect(d.log.slice(0, 2).map((l: any) => l.text).sort()).toEqual(["Lea · Tu 1: +1 (Marcel von Tu 2)", "Lea · Tu 2: −1 (Marcel nach Tu 1)"]);
+    expect(d.log.slice(0, 2).map((l: any) => l.text).sort()).toEqual(["Lea · Tu 1: 1 anwesend", "Lea · Tu 2: Erfassung aufgehoben"]);
     expect((await s.db.query("SELECT count(*)::int AS n FROM attendance WHERE date = $1 AND person_id = $2", [date, marcel])).rows[0].n).toBe(1);
   });
 
@@ -239,7 +239,7 @@ describe("a group left with nobody", () => {
     const off = (await put(marco, date, [{ groupId: ga, added: [], removed: [marcel] }])).json();
     expect(g(off)).toMatchObject({ recordedBy: null, recordedAt: null, empty: false, leaders: [{ name: "Marco" }], leadersPrefilled: false });
     expect(off).toMatchObject({ recorded: false });
-    expect(off.log.map((l: any) => l.text)).toContain("Marco · " + g(off).group.name + ": −1 (Marcel)");
+    expect(off.log.map((l: any) => l.text)).toContain("Marco · " + g(off).group.name + ": Erfassung aufgehoben");
     expect(await cal()).toMatchObject({ open: 1, recorded: 0 });
     expect((await put(marco, date, [{ groupId: ga, added: [], removed: [], empty: true }])).json().groups.find((x: any) => x.group.id === ga)).toMatchObject({ empty: true });
     expect(await cal()).toMatchObject({ open: 0, recorded: 1 });

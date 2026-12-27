@@ -57,7 +57,9 @@ describe("login by e-mail and the username transition", () => {
     const r = await post({ login: "lock@getu.test", password: "getu-dev" });
     expect(r.json().code).toBe("login_locked");
     expect((await s.db.query("SELECT login FROM login_attempt WHERE login ILIKE 'lock@%'")).rows).toEqual([{ login: "lock@getu.test" }]);
-    expect((await s.db.query("SELECT actor FROM audit_log WHERE action = 'auth.lockout' AND actor ILIKE 'lock@%'")).rows).toEqual([{ actor: "lock@getu.test" }]);
+    // The entry names the locked member, never the tried login.
+    expect((await s.db.query("SELECT person_id, detail FROM audit_log WHERE action = 'auth.lockout'")).rows).toContainEqual({ person_id: null, detail: expect.objectContaining({ by: "system", failures: max, personId: expect.any(String) }) });
+    expect(JSON.stringify((await s.db.query("SELECT * FROM audit_log WHERE action = 'auth.lockout'")).rows)).not.toContain("lock@");
   });
 
   it("/me has email, emailVerified and usernameLoginUntil", async () => {
@@ -85,7 +87,7 @@ describe("POST /me/email and the verify link", () => {
     expect(m).toMatchObject({ to: "vf1@getu.test", subject: "Bestätige deine E-Mail-Adresse für GeTu.club" });
     expect(m.text).toContain("http://localhost:8080/einladung/");
     expect((await s.db.query("SELECT text_body FROM mail_outbox WHERE to_addr = 'vf1@getu.test'")).rows[0].text_body).not.toMatch(/einladung\/[\w-]{20}/);
-    const audit = (await s.db.query("SELECT text, detail FROM audit_log WHERE action = 'mail.verify_queued'")).rows.at(-1);
+    const audit = (await s.db.query("SELECT detail FROM audit_log WHERE action = 'mail.verify_queued'")).rows.at(-1);
     expect(JSON.stringify(audit)).not.toMatch(/vf1@|einladung/);
 
     const t = tokenOf(m.text);
@@ -99,7 +101,7 @@ describe("POST /me/email and the verify link", () => {
     expect((await s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${t}` })).json().code).toBe("invite_invalid");
     expect((await post({ login: "vf1", password: "getu-dev" })).statusCode).toBe(401);
     expect((await post({ login: "vf1@getu.test", password: "getu-dev" })).statusCode).toBe(200);
-    expect((await s.db.query("SELECT text FROM audit_log WHERE action = 'email.confirmed' AND actor = (SELECT name FROM person WHERE id = $1)", [id])).rowCount).toBe(1);
+    expect((await s.db.query("SELECT 1 FROM audit_log WHERE action = 'email.confirmed' AND person_id = $1", [id])).rowCount).toBe(1);
   });
 
   it("is 429 within 60 s, 409 for a taken address (case variant), 400 for junk", async () => {

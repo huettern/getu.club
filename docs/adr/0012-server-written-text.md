@@ -30,7 +30,7 @@ After the contract release (ADR 0020 pull request 11) the server holds no person
 
 `audit(c, who, area, action, detail)` loses its `text` parameter. `who` is the user, or `platform` (a platform admin or the command line) or `system` (mail worker, backup timer, lockout); for the last two it writes `person_id` null and `detail.by`.
 
-Person column: `personId` resolved; `by: platform` → «Plattform»; `by: system` → «System»; none of them → «Gelöschte Person».
+Person column: `personId` resolved, with `detail.actingPersonId` (the person acted for, [ADR 0025](0025-acting-person.md) decision 6) as «N als P»; any action done while acting carries that key; `by: platform` → «Plattform»; `by: system` → «System»; none of them → «Gelöschte Person».
 
 Keys marked + are new; the others are written today. `fields` is the list of changed request field names without `…Ct` and `…Bidx`; the client translates them with the `FIELDS` dictionary that moves from `audit.ts` to the web, and shows an unknown one as it is. T, G, H, P stand for the resolved training, group, facility and person.
 
@@ -53,7 +53,7 @@ Keys marked + are new; the others are written today. `fields` is the list of cha
 | `calendar.create`, `calendar.update`, `calendar.delete` | `entryId`, `from`+, `to`+ (after the change; of the deleted entry), `fields`+ on update | Kalendereintrag 01.02.2027 bis 14.02.2027 angelegt / geändert: Bezeichnung / entfernt |
 | `person.create` | `personId`, `roles`+ | Person «P» angelegt (Hauptleitung, J+S-Coach) |
 | `person.update` | `personId`, `fields`+, `roles`+ and `loginLocked`+ when changed | Person «P» geändert: Name, E-Mail, Rolle (Leitung), Login gesperrt |
-| `person.delete` | `personId`+ | Person «P» entfernt (P resolves only when the row stays) |
+| `person.delete` | `personId`+ | Person «P» entfernt while the row stays; else Eine Person entfernt |
 | `person.reset`, `invite.create`, `invite.revoke` | `personId` | Passwort von «P» zurückgesetzt, neuer Einmal-Link erzeugt / Einmal-Link für «P» erzeugt / widerrufen |
 | `person.js_import` | `count` | J+S-Nummern eingelesen: 12 gesetzt |
 | `gymnast.create` | `personId`, `groupId` | Turner:in «P» in «G» angelegt |
@@ -66,10 +66,12 @@ Keys marked + are new; the others are written today. `fields` is the list of cha
 | `club.logo_set`, `club.logo_delete` | `type`, `bytes` / – | Vereinslogo geändert / entfernt |
 | `settings.update` | `keys` | Einstellungen geändert: Vereinsname |
 | `season.update` | `from`, `to` (`startMonth`, `startDay`) | Saisonbeginn geändert: 1. August zu 1. September |
-| `pay.rates` | `fields`+ (`leiter`, `hilfsleiter`, `fahrt`); `from`, `to` with the amounts removed | Ansätze geändert: Leitung, Fahrt |
+| `pay.rates` | `fields`+ (`leiter`, `hilfsleiter`, `fahrt`), never the amounts | Ansätze geändert: Leitung, Fahrt |
 | `escrow.on`, `escrow.off` | – | Hinterlegung des Wiederherstellungsschlüssels bei der Plattform eingeschaltet / ausgeschaltet |
 | `backup.auto` | `ok` | Automatische Sicherung: erfolgreich / fehlgeschlagen |
 | `sessions.logout_all` | `removed` | Alle anderen Sitzungen abgemeldet (4) |
+| `acting.start`, `acting.end` | `actingPersonId` | Handelt als «P» / Ansicht als «P» beendet |
+| `acting.write` | `method`, `route`, `params` (ids and dates), `actingPersonId` | by `route`: Abwesenheit geändert (`absences`), Hinweis geändert (`hints`), Liste geändert (`element-lists`), Wettkampf geändert (`/contests…`), Anwesenheit gespeichert (`/attendance…`); else `method` and `route` |
 | `auth.lockout` | `personId`+, `failures`, `lockMinutes` | Login von «P» nach 5 Fehlversuchen für 15 Minuten gesperrt |
 | `mail.failed` | `mailId`, `kind`+, `attempts`+ | E-Mail (Einladung) konnte nach 4 Versuchen nicht gesendet werden |
 | `mail.verify_queued`, `mail.invite_queued`, `mail.reset_queued`, `mail.member_queued` | `personId` | E-Mail-Bestätigung an «P» / Einladung an «P» / Passwort-Link an «P» / Hinweis auf die Mitgliedschaft an «P» in die Warteschlange gestellt |
@@ -91,6 +93,8 @@ What does not resolve:
 ### Attendance log
 
 The presence of a person is sealed (`attendance_group.present_ct`), and after the contract release the server receives only a list it cannot read and its count. So the log says how many were present after a save, not who was added or removed. Leaders and drivers stay ids, like the rows they describe (ADR 0020 decision for Noah 1).
+
+Both kinds carry `actingPersonId` when saved while acting; the sentences with P then read «N als P», as in the change log (the Fahrt sentence names no actor).
 
 `detail` of a group entry: `present` (only when the save changed the group's attendance), `empty`, `skipped`, `leaders` (person ids, only when the Leitung changed). Of a Fahrt entry: `drivers` (person ids).
 
@@ -114,7 +118,7 @@ The presence of a person is sealed (`attendance_group.present_ct`), and after th
 In `api/v2/core.yaml` and `platform.yaml` with this record; only additions, deprecations and descriptions. Requests do not change.
 
 - `AuditEntry.actor` and `text`: deprecated, always empty. `detail` described and classed.
-- `AttendanceDay.log[]`: new `present`, `leaderIds`, `driverIds`. `added` and `removed` deprecated and always empty; `leaders`, `drivers` and `text` deprecated and built from the ids when the day is read, for apps that do not know the new fields.
+- `AttendanceDay.log[]`: new `present`, `leaderIds`, `driverIds`, `actingPersonId`. `added` and `removed` deprecated and always empty; `leaders`, `drivers` and `text` deprecated and built from the ids when the day is read, for apps that do not know the new fields.
 - `/audit.csv` deprecated.
 - `Backup.person`, `PlatformAdmin.name`, `PlatformAuditEntry.actor`: descriptions only.
 
@@ -126,6 +130,7 @@ In `api/v2/core.yaml` and `platform.yaml` with this record; only additions, depr
 | `attendance_log.detail` | structure | was personal; count and ids of leaders and drivers |
 | API `AttendanceDay.log[].present` | structure | as `attendance_group.present_count` |
 | API `AttendanceDay.log[].leaderIds`, `driverIds` | structure | as `attendance_leader.person_id`, `attendance_driver.person_id` |
+| API `AttendanceDay.log[].actingPersonId` | structure | as `attendance_log.detail.actingPersonId` |
 | `audit_log.actor`, `audit_log.text`, `attendance_log.text` | structure | always empty from `053` on; dropped by the contract release |
 | `mail_outbox.*` | meta | was meta / personal; no names, rows deleted 7 days after the last attempt |
 | `platform_audit.actor`, `text`; API `Backup.person` | meta | e-mail addresses and club names |

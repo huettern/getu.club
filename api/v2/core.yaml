@@ -2689,6 +2689,7 @@ components:
             properties:
               at: { type: string, format: date-time }
               by: { $ref: '#/components/schemas/PersonRef' }
+              actingPersonId: { type: string, format: uuid, description: 'Present only when `by` saved while acting as somebody else: the id of the person acted for (ADR 0025), shown as «N als P».', x-data-class: structure }
               group:
                 description: Id and name of the group, always sent; null for day-level changes.
                 $ref: '#/components/schemas/PersonRef'

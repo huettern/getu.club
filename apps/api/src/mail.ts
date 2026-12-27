@@ -29,13 +29,12 @@ export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(
 export const ACCOUNT_FOOTER = "Gesendet von GeTu.club";
 /** Brand header image above the content, footer line below it. */
 export const wrapHtml = (publicUrl: string, body: string, footer = ACCOUNT_FOOTER) => `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"><img src="${publicUrl}/email-header.png" width="600" height="120" alt="GeTu.club">${body}<p>${esc(footer)}</p></div>`;
-/** The one mail shape of the app: greeting, intro, one button-link, outro (plain text and minimal HTML with the same words). */
-export const linkMail = (m: { kind: string; to: string; subject: string; name: string; publicUrl: string; intro: string; button: string; link: string; outro: string }): Mail => {
-  const first = m.name.split(" ")[0];
+/** The one mail shape of the app: greeting (never with a name, ADR 0012 decision 3), intro, one button-link, outro (plain text and minimal HTML with the same words). */
+export const linkMail = (m: { kind: string; to: string; subject: string; publicUrl: string; intro: string; button: string; link: string; outro: string }): Mail => {
   return {
     kind: m.kind, to: m.to, subject: m.subject,
-    text: `Hoi ${first}\n\n${m.intro}\n\n${m.link}\n\n${m.outro}\n\n${ACCOUNT_FOOTER}\n`,
-    html: wrapHtml(m.publicUrl, `<p>Hoi ${esc(first)}</p><p>${esc(m.intro).replace(/\n/g, "<br>")}</p><p><a href="${m.link}">${esc(m.button)}</a></p><p>Funktioniert der Knopf nicht: ${m.link}</p><p>${esc(m.outro).replace(/\n/g, "<br>")}</p>`),
+    text: `Hoi\n\n${m.intro}\n\n${m.link}\n\n${m.outro}\n\n${ACCOUNT_FOOTER}\n`,
+    html: wrapHtml(m.publicUrl, `<p>Hoi</p><p>${esc(m.intro).replace(/\n/g, "<br>")}</p><p><a href="${m.link}">${esc(m.button)}</a></p><p>Funktioniert der Knopf nicht: ${m.link}</p><p>${esc(m.outro).replace(/\n/g, "<br>")}</p>`),
   };
 };
 
@@ -78,10 +77,17 @@ async function processClub(db: Db, cfg: Pick<Config, "mailFrom">, clubId: string
       const final = n > RETRY_MINUTES.length;
       await inClub(async (c) => {
         await c.query("UPDATE mail_outbox SET attempts = $2, last_error = $3, last_attempt_at = now(), status = $4, next_at = now() + make_interval(mins => $5) WHERE id = $1", [m.id, n, String((e as Error).message ?? e).slice(0, 500), final ? "failed" : "pending", RETRY_MINUTES[n - 1] ?? 0]);
-        if (final) await audit(c, "System", "mail", "mail.failed", `E-Mail (${m.kind}) konnte nach ${n} Versuchen nicht gesendet werden`, { mailId: m.id });
+        if (final) await audit(c, "system", "mail", "mail.failed", { mailId: m.id, kind: m.kind, attempts: n });
       });
     }
   }
+}
+
+/** Deletes sent and failed mails 7 days after their last attempt, club by club, on the owner connection like the other retention jobs; pending ones stay. */
+export async function purgeMail(owner: Db, at: Date) {
+  // The owner may be a superuser, which row-level security does not bind, so the statement names the club.
+  for (const { id } of (await owner.query("SELECT id FROM club")).rows)
+    await withClub(owner, id, (c) => c.query("DELETE FROM mail_outbox WHERE club_id = $1 AND status <> 'pending' AND last_attempt_at < $2::timestamptz - interval '7 days'", [id, at]));
 }
 
 /** shortcut: one API instance, so one worker and no row locking; upgrade with FOR UPDATE SKIP LOCKED (a row lock that skips rows another worker holds) when there are several instances. */

@@ -118,7 +118,7 @@ describe("platform users (v2)", () => {
     for (const u of users) expect(Object.keys(u).sort()).toEqual(Object.keys(contract.properties).sort());
     for (const c of l.clubs) expect(Object.keys(c).sort()).toEqual(Object.keys(contract.properties.clubs.items.properties).sort());
     expect(await logLines()).toBe(before + 1);
-    expect((await s.db.query("SELECT actor, text, target_club_id, detail FROM platform_audit WHERE action = 'users.list' ORDER BY id DESC LIMIT 1")).rows[0]).toMatchObject({ actor: "Lea", text: "Benutzerliste geöffnet", target_club_id: null, detail: {} });
+    expect((await s.db.query("SELECT actor, text, target_club_id, detail FROM platform_audit WHERE action = 'users.list' ORDER BY id DESC LIMIT 1")).rows[0]).toMatchObject({ actor: "lea@getu.test", text: "Benutzerliste geöffnet", target_club_id: null, detail: {} });
     await lea("GET", "/platform/users");
     expect(await logLines()).toBe(before + 2);
   });

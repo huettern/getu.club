@@ -1,7 +1,7 @@
 import { now, zurichToday } from "./clock.js";
 import type { FastifyInstance } from "fastify";
 import { auth } from "./auth.js";
-import { audit, groupSessionLabel, nameOf } from "./audit.js";
+import { audit, slotOf } from "./audit.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { loadGroupSessions, loadSessionBases, markEdited, slotById } from "./schedule.js";
@@ -21,7 +21,6 @@ const coachesAtThatTime = async (c: import("pg").PoolClient, personId: string, s
     [personId, slotId],
   )).rowCount;
 
-const personName = async (c: import("pg").PoolClient, id: string) => `«${await nameOf(c, "person", id)}»`;
 const lockPerson = (c: import("pg").PoolClient, id: string) => c.query("SELECT 1 FROM person WHERE id = $1 FOR UPDATE", [id]);
 
 export function boardRoutes(api: FastifyInstance, db: Db) {
@@ -66,7 +65,7 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
       const n = (await c.query("UPDATE coach_slot SET person_id = $2, origin = 'claimed', until_time = NULL WHERE id = $1 AND person_id IS NULL", [id, meId])).rowCount;
       if (!n) throw new HttpError(409, "slot_taken");
       // One's own claim is not logged, but one made while acting is.
-      if (req.user!.actor) await audit(c, req.user!, "plan", "slot.assign", `${await personName(c, meId)} in ${await groupSessionLabel(c, s.group_session_id)} eingeteilt`, { slotId: id, personId: meId });
+      if (req.user!.actor) await audit(c, req.user!, "plan", "slot.assign", { slotId: id, personId: meId, ...(await slotOf(c, s.group_session_id)) });
       return slotById(c, id);
     });
   });
@@ -86,7 +85,7 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
       await c.query("UPDATE coach_slot SET person_id = NULL, origin = NULL, until_time = NULL WHERE id = $1", [id]);
       if (s.origin === "regular") await markEdited(c, s.group_session_id); // Marked as edited, so a rebuild does not put the regular coach back.
       // A coach's own release is not logged, but a head coach emptying someone else's slot is, and any release while acting.
-      if (s.person_id && (s.person_id !== u.id || u.actor)) await audit(c, u, "plan", "slot.unassign", `${await personName(c, s.person_id)} aus ${await groupSessionLabel(c, s.group_session_id)} ausgetragen`, { slotId: id });
+      if (s.person_id && (s.person_id !== u.id || u.actor)) await audit(c, u, "plan", "slot.unassign", { slotId: id, personId: s.person_id, ...(await slotOf(c, s.group_session_id)) });
       return slotById(c, id);
     });
   });
@@ -104,9 +103,9 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
       if (personId && (await coachesAtThatTime(c, personId, id))) throw new HttpError(409, "already_coaching");
       await c.query("UPDATE coach_slot SET person_id = $2, origin = $3, until_time = NULL WHERE id = $1", [id, personId, personId && "assigned"]);
       await markEdited(c, s.group_session_id);
-      const where = await groupSessionLabel(c, s.group_session_id);
-      if (personId) await audit(c, req.user!, "plan", "slot.assign", `${await personName(c, personId)} in ${where} eingeteilt`, { slotId: id, personId });
-      else if (s.person_id) await audit(c, req.user!, "plan", "slot.unassign", `${await personName(c, s.person_id)} aus ${where} ausgetragen`, { slotId: id });
+      const at = await slotOf(c, s.group_session_id);
+      if (personId) await audit(c, req.user!, "plan", "slot.assign", { slotId: id, personId, ...at });
+      else if (s.person_id) await audit(c, req.user!, "plan", "slot.unassign", { slotId: id, personId: s.person_id, ...at });
       return slotById(c, id);
     });
   });
@@ -127,7 +126,7 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
       if (until && !s.inside) throw new HttpError(400, "validation");
       await c.query("UPDATE coach_slot SET until_time = $2 WHERE id = $1", [id, until]);
       await markEdited(c, s.group_session_id);
-      if (s.person_id !== u.id || u.actor) await audit(c, u, "plan", "slot.until", `Leitung von ${await personName(c, s.person_id)} in ${await groupSessionLabel(c, s.group_session_id)} ${until ? `bis ${until}` : "ohne Endzeit"}`, { slotId: id });
+      if (s.person_id !== u.id || u.actor) await audit(c, u, "plan", "slot.until", { slotId: id, personId: s.person_id, until, ...(await slotOf(c, s.group_session_id)) });
       return slotById(c, id);
     });
   });

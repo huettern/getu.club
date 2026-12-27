@@ -48,12 +48,11 @@ describe("POST /auth/password-reset", () => {
     expect(await outbox()).toBe(before + 1);
     await processOutbox(s.db, s.cfg);
     expect(sent.at(-1)).toMatchObject({ to: ok.e, subject: "Neues Passwort für GeTu.club" });
-    expect(sent.at(-1).text).toMatch(/^Hoi Rita\n/);
+    expect(sent.at(-1).text).toMatch(/^Hoi\n/);
     expect(sent.at(-1).text).toContain("http://localhost:8080/einladung/");
-    const a = (await s.db.query("SELECT actor, text, detail FROM audit_log WHERE action = 'password_reset.requested'")).rows;
+    const a = (await s.db.query("SELECT person_id, detail FROM audit_log WHERE action = 'password_reset.requested'")).rows;
     expect(a).toHaveLength(1);
-    expect(a[0].actor).toMatch(/^Rita Test\d+$/);
-    expect(a[0].text).toBe("«Passwort vergessen» angefordert, Link gesendet");
+    expect(a[0]).toEqual({ person_id: expect.any(String), detail: { personId: a[0].person_id } });
     expect(JSON.stringify(a)).not.toContain(tokenOf(sent.at(-1).text));
     expect((await s.db.query("SELECT area FROM audit_log WHERE action = 'password_reset.requested'")).rows[0].area).toBe("mail");
     // the password stays until the link is used
@@ -142,17 +141,18 @@ describe("admin invite and reset by mail", () => {
     await processOutbox(s.db, s.cfg);
     const m = sent.at(-1);
     expect(m).toMatchObject({ to: "jasmin@getu.test", subject: "Dein Login für GeTu.club" });
-    expect(m.text).toContain("Hoi Jasmin");
+    expect(m.text).toMatch(/^Hoi\n/);
+    expect(m.text + m.html).not.toContain("Jasmin N.");
     expect(m.from).toBe('"GeTu.club" <noreply@getu.test>');
     expect(m.html).toMatch(/^<div style="[^"]*"><img src="http:\/\/localhost:8080\/email-header\.png" width="600" height="120" alt="GeTu\.club">/);
     expect(m.html).toContain("Gesendet von GeTu.club");
     expect(m.from + m.subject + m.text + m.html).not.toMatch(/Musterdorf|Turnverein/);
-    expect(m.text).toContain("Lea hat dir ein Login");
+    expect(m.text).toContain("Ein Vereinsadmin hat dir ein Login");
     expect(tokenOf(m.text)).toBe(r.url.split("/").pop());
     expect((await accept(tokenOf(m.text))).statusCode).toBe(200);
     expect((await s.db.query("SELECT text_body, html_body FROM mail_outbox ORDER BY id DESC LIMIT 1")).rows[0]).toEqual({ text_body: expect.stringContaining("[Link entfernt]"), html_body: expect.not.stringContaining(r.url) });
-    const au = (await s.db.query("SELECT text, detail FROM audit_log WHERE action = 'mail.invite_queued'")).rows;
-    expect(au.at(-1).text).toBe("Einladung an «Jasmin N.» in die Warteschlange gestellt");
+    const au = (await s.db.query("SELECT detail FROM audit_log WHERE action = 'mail.invite_queued'")).rows;
+    expect(au.at(-1).detail).toEqual({ personId: expect.any(String) });
     expect(JSON.stringify(au)).not.toContain(r.url.split("/").pop());
   });
 
@@ -194,7 +194,7 @@ describe("people admin e-mail", () => {
     expect(ch.json()).toMatchObject({ email: `neu-${p.e}`, emailState: "suggested" });
     expect((await s.app.inject({ method: "GET", url: "/api/v1/me", cookies: cookie })).statusCode).toBe(401);
     expect(await lastLink(p.id, "verify_email")).toBe(0);
-    expect((await s.db.query("SELECT text FROM audit_log WHERE action = 'person.update' ORDER BY id DESC LIMIT 1")).rows[0].text).toContain("E-Mail zu «neu-");
+    expect((await s.db.query("SELECT detail FROM audit_log WHERE action = 'person.update' ORDER BY id DESC LIMIT 1")).rows[0].detail).toEqual({ personId: p.id, fields: ["email"] });
   });
 
   it("a verify_email link does not make a person invited", async () => {

@@ -100,7 +100,7 @@ describe("J+S courses", () => {
     expect((await lea("GET", "/js/missing-numbers")).json()).toEqual({ personIds: [] });
     await jsOnly("PUT", `/js/people/${moritz}/number`, { jsNumber: null });
     expect((await lea("GET", "/js/missing-numbers")).json()).toEqual({ personIds: [moritz] });
-    expect((await s.db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'person.update' AND text LIKE '%J+S-Nummer'")).rows[0].n).toBe(2);
+    expect((await s.db.query("SELECT count(*)::int AS n FROM audit_log WHERE action = 'person.update' AND detail->'fields' = '[\"jsNumber\"]'")).rows[0].n).toBe(2);
   });
 
   it("previews: counts per kind, and the warnings for a missing number, no Leitung and a day not recorded", async () => {
@@ -132,7 +132,7 @@ describe("J+S courses", () => {
     const gcName = (await s.db.query("SELECT name FROM training_group WHERE id = $1", [gc])).rows[0].name;
     expect(sheet.body.includes(`;${gcName};`)).toBe(false); // group C is not in the course
     expect((await marco("GET", `/js/courses/${course.id}/export.csv`)).statusCode).toBe(403);
-    const log = (await s.db.query("SELECT text, detail FROM audit_log WHERE action = 'js.export' ORDER BY at")).rows;
+    const log = (await s.db.query("SELECT detail FROM audit_log WHERE action = 'js.export' ORDER BY at")).rows;
     expect(log).toHaveLength(2);
     expect(log[0].detail).toMatchObject({ courseId: course.id, format: "nds", lines: 2 });
   });

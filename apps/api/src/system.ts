@@ -7,7 +7,7 @@ import type { Config } from "./app.js";
 import { tx, type Db } from "./db.js";
 import { queueMail, wrapHtml } from "./mail.js";
 import { sha256 } from "./password.js";
-import { getSettings, LABELS, PLATFORM_KEYS, SETTING_PROPS, storePlatform, type Settings } from "./settings.js";
+import { getSettings, PLATFORM_KEYS, SETTING_PROPS, storePlatform, type Settings } from "./settings.js";
 
 const MAX_LOGO = 1024 * 1024;
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -37,7 +37,7 @@ const AUDIT_SQL = `SELECT id::text, at, person_id AS "personId", actor, area, ac
     AND ($3::date IS NULL OR at >= $3::date::timestamp AT TIME ZONE 'Europe/Zurich')
     AND ($4::date IS NULL OR at < ($4::date + 1)::timestamp AT TIME ZONE 'Europe/Zurich')
     AND ($5::bigint IS NULL OR id < $5) ORDER BY audit_log.id DESC LIMIT $6`;
-// A leading =, +, - or @ would run as a formula in a spreadsheet; the actor of a lockout is text an anonymous visitor chose.
+// A leading =, +, - or @ would run as a formula in a spreadsheet.
 export const csv = (v: string) => `"${(/^[=+\-@\t\r]/.test(v) ? `'${v}` : v).replaceAll('"', '""')}"`;
 
 export function systemRoutes(api: FastifyInstance, db: Db, cfg: Config) {
@@ -72,7 +72,7 @@ export function systemRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       const { body, type } = readLogo(req);
       await tx(db, async (c) => {
         await c.query(`UPDATE club SET logo = $1, logo_type = $2 WHERE id = ${clubId}`, [body, type]);
-        await audit(c, req.user!, "system", "club.logo_set", "Vereinslogo geändert", { type, bytes: body.length });
+        await audit(c, req.user!, "system", "club.logo_set", { type, bytes: body.length });
       });
       return reply.code(204).send();
     });
@@ -80,7 +80,7 @@ export function systemRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     r.delete("/club/logo", { onRequest: auth(db, "club_admin") }, async (req, reply) => {
       await tx(db, async (c) => {
         if ((await c.query(`UPDATE club SET logo = NULL, logo_type = NULL WHERE id = ${clubId} AND logo IS NOT NULL`)).rowCount)
-          await audit(c, req.user!, "system", "club.logo_delete", "Vereinslogo entfernt");
+          await audit(c, req.user!, "system", "club.logo_delete");
       });
       return reply.code(204).send();
     });
@@ -102,9 +102,7 @@ export function systemRoutes(api: FastifyInstance, db: Db, cfg: Config) {
         await store("setting", changed.filter((e) => !isPlatform(e) && e[0] !== "clubName"), "club_id, key");
         const name = changed.find(([k]) => k === "clubName");
         if (name) await c.query("UPDATE club SET name = $1 WHERE id = nullif(current_setting('app.club_id', true), '')::uuid", [name[1]]);
-        // Texts of the login page can be long, so the audit entry names only the field.
-        const part = ([k, v]: (typeof changed)[number]) => (typeof v === "string" ? LABELS[k] : `${LABELS[k]} ${old[k]} → ${v}`);
-        await audit(c, req.user!, "system", "settings.update", `Einstellungen geändert: ${changed.map(part).join(", ")}`, { keys: changed.map(([k]) => k) });
+        await audit(c, req.user!, "system", "settings.update", { keys: changed.map(([k]) => k) });
       }
       return getSettings(c);
     });
@@ -132,7 +130,7 @@ export function systemRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   api.delete("/auth/sessions", admin, async (req) =>
     tx(db, async (c) => {
       const removed = (await c.query("DELETE FROM login_session WHERE club_id = nullif(current_setting('app.club_id', true), '')::uuid AND token_hash <> $1", [sha256(req.cookies[COOKIE]!)])).rowCount ?? 0;
-      await audit(c, req.user!, "auth", "sessions.logout_all", `Alle anderen Sitzungen abgemeldet (${removed})`, { removed });
+      await audit(c, req.user!, "auth", "sessions.logout_all", { removed });
       return { removed };
     }),
   );

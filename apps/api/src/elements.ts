@@ -194,7 +194,7 @@ export function elementRoutes(api: FastifyInstance, db: Db) {
       const q = req.query as { token: string; allowMassWithdrawal?: string };
       return tx(db, async (c) => {
         const s = await applyElements(c, file, req.user!.id, (req as Req).fileSha256!, { token: q.token, allowMassWithdrawal: q.allowMassWithdrawal === "true" });
-        if (sum(s)) await audit(c, req.user!, "elements", "elements.import", `Elemente importiert: ${s.created} neu, ${s.changed} geändert, ${s.withdrawn} zurückgezogen, ${s.restored} wiederhergestellt`, s);
+        if (sum(s)) await audit(c, req.user!, "elements", "elements.import", s);
         return s;
       });
     });

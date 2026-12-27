@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { audit, fields, nameOf } from "./audit.js";
+import { audit, fields } from "./audit.js";
 import { auth } from "./auth.js";
 import { tx, type Db } from "./db.js";
 import { HttpError } from "./errors.js";
@@ -26,7 +26,7 @@ export function getuGroupRoutes(api: FastifyInstance, db: Db) {
          ON CONFLICT (club_id, group_id) DO UPDATE SET rotation = EXCLUDED.rotation, per_session = EXCLUDED.per_session`,
         [id, b.rotation, b.perSession],
       );
-      await audit(c, req.user!, "plan", "group.update", `Gruppe «${await nameOf(c, "training_group", id)}» geändert: ${fields(b)}`, { groupId: id });
+      await audit(c, req.user!, "plan", "group.update", { groupId: id, fields: fields(b) });
     });
     return (await db.query(`${SQL} AND g.id = $1`, [id])).rows[0];
   });

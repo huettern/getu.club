@@ -144,7 +144,7 @@ describe("the move rule and the save lock", () => {
     await add(marco, D, b, p0);
     expect([(await rowsOf(D, a)).length, (await rowsOf(D, b)).length]).toEqual([1, 1]);
     const r = await add(marco, D, c, p0);
-    expect(r.json().log.some((l: any) => l.text.includes(": +1 (") && l.text.includes(" von "))).toBe(true);
+    expect(r.json().log.some((l: any) => l.text.endsWith(": 1 anwesend"))).toBe(true);
     expect([(await rowsOf(D, a)).length, (await rowsOf(D, b)).length, (await rowsOf(D, c)).length]).toEqual([0, 0, 1]);
     // a day row of another group goes when the person is added to a session
     await s.db.query("INSERT INTO attendance (date, person_id, group_id) VALUES ($1, $2, $3)", [D, p0, a]);
@@ -230,7 +230,7 @@ describe("v1 writes", () => {
     expect(r.statusCode).toBe(200);
     expect(await rowsOf(D, a)).toEqual([]);
     expect(await rowsOf(D, b)).toEqual([{ session_id: t.sessionId, person_id: p0 }]);
-    expect(r.json().log.some((l: any) => l.text.includes(" nach "))).toBe(true);
+    expect(r.json().log.some((l: any) => l.text.endsWith(": Erfassung aufgehoben"))).toBe(true);
   });
 
   it("added to a group with no planned session that date, a person leaves their planned session and keeps a cancelled-session row", async () => {

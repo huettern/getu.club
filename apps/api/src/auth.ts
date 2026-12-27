@@ -8,7 +8,7 @@ import { requestScope, tx, withAccount, withClub, type Db, type Q } from "./db.j
 import { HttpError } from "./errors.js";
 import { getSodium, hashAuthKey, hashPassword, isAuthKeyHash, KDF, newToken, passwordProblem, sha256, verifyAuthKey, verifyPassword } from "./password.js";
 import { accountName } from "./clubs.js";
-import { CLUB, fullName, invitePerson, LEADER_ROLES, lockNames, namePart, removePerson, roleText, taken, updatePerson, when } from "./people.js";
+import { CLUB, invitePerson, LEADER_ROLES, lockNames, namePart, removePerson, roleText, taken, updatePerson, when } from "./people.js";
 import { isV2Api } from "./edge.js";
 import { bidxProp, ctCols, ctProp, idTaken, sealedBody, sealedPerson } from "./sealed.js";
 import { isV2, rolesFromV1, rolesToV1 } from "./codes.js";
@@ -75,10 +75,9 @@ const withRole = (role: string) => (role === "js_coach" ? ["coach", "js_coach"] 
 const endActing = async (c: Q, tokenHash: string) => {
   const s = (await c.query("SELECT account_id, club_id, acting_person_id AS target FROM login_session WHERE token_hash = $1 FOR UPDATE", [tokenHash])).rows[0];
   if (!s?.target) return;
-  const real = (await c.query("SELECT id, name FROM person WHERE account_id = $1 AND club_id = $2", [s.account_id, s.club_id])).rows[0];
-  if (!real) return; // Removed from the club meanwhile: there is nobody to name.
-  const target = (await c.query("SELECT name FROM person WHERE id = $1 AND club_id = $2", [s.target, s.club_id])).rows[0];
-  await audit(c, real, "auth", "acting.end", `Ansicht als ${target?.name ?? "?"} beendet`, { actingPersonId: s.target });
+  const real = (await c.query("SELECT id FROM person WHERE account_id = $1 AND club_id = $2", [s.account_id, s.club_id])).rows[0];
+  if (!real) return; // Removed from the club meanwhile: there is no person to log it for.
+  await audit(c, real, "auth", "acting.end", { actingPersonId: s.target });
 };
 
 /** The person rows of one account in every club (needs the account scope), only those that may act (a coach role). */
@@ -141,7 +140,7 @@ export const auth = (db: Db, role?: string, club: boolean | "optional" = true) =
   if (role === "platform" ? !req.user!.platformAdmin : role === "js_coach" ? !isJs(req.user!) : role && top(req.user!.roles) < RANK[role]) throw new HttpError(403, "forbidden");
 };
 
-/** `auth` for the platform's routes (platform admin, no club needed), with `user.name` filled in: an account has no name of its own, so it is that of its person in the club opened last. */
+/** `auth` for the platform's routes (platform admin, no club needed), with `user.name` filled in: on the platform an account is named by its address (`accountName`). */
 export const platformAuth = (db: Db) => [
   auth(db, "platform", false),
   async (req: FastifyRequest) => void (req.user!.name = await accountName(db, req.user!.accountId)),
@@ -190,8 +189,8 @@ export const countFailure = async (c: Q, login: string, st: Settings): Promise<n
 /** The lockout belongs to the clubs of the account (by e-mail or username, whatever its state); an unknown login has none. */
 export const auditLockout = async (db: Db, login: string, failures: number, st: Settings) => {
   for (const acc of (await db.query("SELECT id FROM account WHERE lower(email) = $1 OR lower(username) = $1", [login])).rows)
-    for (const m of await withAccount(db, acc.id, (c) => c.query("SELECT DISTINCT club_id FROM person WHERE account_id = $1", [acc.id]).then((r) => r.rows)))
-      await withClub(db, m.club_id, (c) => audit(c, login, "auth", "auth.lockout", `Login «${login}» nach ${failures} Fehlversuchen für ${st.lockMinutes} Minuten gesperrt`, { failures, lockMinutes: st.lockMinutes }));
+    for (const m of await withAccount(db, acc.id, (c) => c.query("SELECT DISTINCT ON (club_id) club_id, id FROM person WHERE account_id = $1", [acc.id]).then((r) => r.rows)))
+      await withClub(db, m.club_id, (c) => audit(c, "system", "auth", "auth.lockout", { personId: m.id, failures, lockMinutes: st.lockMinutes })); // Never the tried login, only the member whose account is locked.
 };
 
 export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
@@ -334,7 +333,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       await tx(db, async (c) => {
         await endActing(c, hash);
         await c.query("UPDATE login_session SET acting_role = $2, acting_person_id = $3, acting_until = CASE WHEN $3::uuid IS NOT NULL THEN now() + interval '12 hours' END WHERE token_hash = $1", [hash, role, as?.id ?? null]);
-        if (as) await audit(c, u, "auth", "acting.start", `Handelt als ${as.name}`, { actingPersonId: as.id });
+        if (as) await audit(c, u, "auth", "acting.start", { actingPersonId: as.id });
       });
       return me(db, as ? { ...u, ...as, platformAdmin: false, actor: { id: u.id, name: u.name } } : { ...u, actingRole: role, ...(role && { roles: withRole(role) }) });
     };
@@ -376,7 +375,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     verifyMailAt.set(u.id, Date.now());
     const t = newToken();
     const link = `${cfg.publicUrl}/einladung/${t}`;
-    const gone = u.username ? `, und der Benutzername «${u.username}» gilt nicht mehr` : "";
+    const gone = u.username ? `, und dein Benutzername gilt nicht mehr` : "";
     const intro = `Du hast diese Adresse für dein GeTu.club-Login hinterlegt. Bestätige sie über diesen Link; danach meldest du dich damit an${gone}.`;
     const outro = "Gültig für 24 Stunden und nur einmal.\nWarst du das nicht? Dann ignoriere diese E-Mail; an deinem Login ändert sich nichts.";
     try {
@@ -384,8 +383,8 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
         await c.query("UPDATE account SET email = $2 WHERE id = $1", [u.accountId, email]);
         await c.query("DELETE FROM invite WHERE account_id = $1 AND purpose = 'verify_email' AND used_at IS NULL", [u.accountId]);
         await c.query(`INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at) VALUES ($1, $2, $3, ${CLUB}, 'verify_email', $4, now() + interval '24 hours')`, [sha256(t), u.id, u.accountId, email]);
-        const queued = await queueMail(c, linkMail({ kind: "verify_email", to: email, subject: "Bestätige deine E-Mail-Adresse für GeTu.club", name: u.name, publicUrl: cfg.publicUrl, intro, button: "Adresse bestätigen", link, outro }));
-        if (queued) await audit(c, u, "mail", "mail.verify_queued", `E-Mail-Bestätigung an «${u.name}» in die Warteschlange gestellt`, { personId: u.id });
+        const queued = await queueMail(c, linkMail({ kind: "verify_email", to: email, subject: "Bestätige deine E-Mail-Adresse für GeTu.club", publicUrl: cfg.publicUrl, intro, button: "Adresse bestätigen", link, outro }));
+        if (queued) await audit(c, u, "mail", "mail.verify_queued", { personId: u.id });
       });
     } catch (e: any) {
       throw e.code === "23505" ? new HttpError(409, "email_taken") : e;
@@ -442,7 +441,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       const a = (await c.query(`SELECT ${ACCOUNT}, a.login_locked AS "loginLocked" FROM account a WHERE a.id = $1`, [account_id])).rows[0];
       const p = (await c.query('SELECT id AS "personId", name, roles, section, $2::uuid AS "clubId" FROM person WHERE id = $1', [person_id, club])).rows[0];
       const ms = canLogin(p.roles) ? [p] : [];
-      if (email) await audit(c, { id: p.personId, name: p.name }, "mail", "email.confirmed", "E-Mail-Adresse bestätigt");
+      if (email) await audit(c, { id: p.personId }, "mail", "email.confirmed");
       await startSession(c, a, ms, st, reply);
       return userOf(a, ms, p);
     });
@@ -494,7 +493,6 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const b = req.body as { id?: string; firstNameCt?: Buffer; lastNameCt?: Buffer; name?: string; firstName?: string; lastName?: string; roles: string[]; email?: string };
     // v2 sends both name parts; v1 sends one name, which a database trigger splits.
     const [first, last] = v2 ? [namePart(b.firstName!), namePart(b.lastName!)] : [undefined, undefined];
-    const shown = first ? fullName(first, last!) : b.name!;
     b.roles = rolesFromV1(b.roles);
     const addr = b.email === undefined ? null : cleanEmail(b.email);
     if (b.roles.includes("js_coach") && !b.roles.some((r) => LEADER_ROLES.includes(r))) throw new HttpError(400, "validation");
@@ -506,7 +504,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
         await sealedBody(c, o, [["firstName", "firstNameCt", "person.first_name"], ["lastName", "lastNameCt", "person.last_name"]], true);
         const acc = addr ? (await c.query("INSERT INTO account (email) VALUES ($1) RETURNING id", [addr])).rows[0].id : null;
         const { rows } = await idTaken(() => c.query("INSERT INTO person (id, name, first_name, first_name_ct, last_name, last_name_ct, roles, section, account_id) VALUES (COALESCE($6::uuid, gen_random_uuid()), $1, $2, $7, $3, $8, $4, 'Tu', $5) RETURNING id", [first ?? b.name, first ?? "", last ?? "", b.roles, acc, o.id ?? null, o.firstNameCt ?? null, o.lastNameCt ?? null]));
-        await audit(c, req.user!, "people", "person.create", `Person «${shown}» angelegt (${roleText(b.roles)})`, { personId: rows[0].id });
+        await audit(c, req.user!, "people", "person.create", { personId: rows[0].id, roles: b.roles });
         return adminPerson(c, rows[0].id, req.user!);
       });
       reply.status(201);
@@ -542,15 +540,15 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   api.delete("/people/:id/invite", admin, async (req, reply) => {
     const id = (req.params as any).id;
     await tx(db, async (c) => {
-      const p = (await c.query("SELECT name FROM person WHERE id = $1", [id])).rows[0];
+      const p = (await c.query("SELECT 1 FROM person WHERE id = $1", [id])).rows[0];
       if (!p) throw new HttpError(404, "not_found");
-      if ((await c.query("DELETE FROM invite WHERE person_id = $1 AND used_at IS NULL", [id])).rowCount) await audit(c, req.user!, "people", "invite.revoke", `Einmal-Link für «${p.name}» widerrufen`, { personId: id });
+      if ((await c.query("DELETE FROM invite WHERE person_id = $1 AND used_at IS NULL", [id])).rowCount) await audit(c, req.user!, "people", "invite.revoke", { personId: id });
     });
     return reply.status(204).send();
   });
 
   api.post("/people/:id/invite", { ...admin, schema: { body: { type: ["object", "null"], additionalProperties: false, properties: { send: { type: "boolean" } } } } }, async (req) => {
-    const intro = `${req.user!.name.split(" ")[0]} hat dir ein Login für GeTu.club eingerichtet, die Plattform der Geräteturnen-Leiter:innen.\nSetze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.`;
+    const intro = `Ein Vereinsadmin hat dir ein Login für GeTu.club eingerichtet, die Plattform der Geräteturnen-Leiter:innen.\nSetze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.`;
     return tx(db, (c) => invitePerson(c, cfg.publicUrl, (req.params as any).id, { by: req.user!, send: (req.body as { send?: boolean } | null)?.send, intro }));
   });
 
@@ -577,8 +575,8 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
         await withClub(db, m.clubId, async (c) => {
           await c.query("DELETE FROM invite WHERE account_id = $1 AND used_at IS NULL AND purpose = 'reset'", [a.id]);
           await c.query(`INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at) VALUES ($1, $2, $3, ${CLUB}, 'reset', $4, now() + make_interval(mins => $5))`, [sha256(t), m.personId, a.id, a.email, st.resetMinutes]);
-          await queueMail(c, linkMail({ kind: "reset", to: a.email, subject: "Neues Passwort für GeTu.club", name: m.name, publicUrl: cfg.publicUrl, intro: "Für dein Login wurde ein neues Passwort angefordert. Über diesen Link setzt du es:", button: "Neues Passwort setzen", link: `${cfg.publicUrl}/einladung/${t}`, outro: `Gültig für ${st.resetMinutes} Minuten und nur einmal.\nWarst du das nicht? Dann ignoriere diese E-Mail, dein Passwort bleibt wie es ist. Angefordert am ${when(new Date())}.` }));
-          await audit(c, { id: m.personId, name: m.name }, "mail", "password_reset.requested", "«Passwort vergessen» angefordert, Link gesendet", { personId: m.personId });
+          await queueMail(c, linkMail({ kind: "reset", to: a.email, subject: "Neues Passwort für GeTu.club", publicUrl: cfg.publicUrl, intro: "Für dein Login wurde ein neues Passwort angefordert. Über diesen Link setzt du es:", button: "Neues Passwort setzen", link: `${cfg.publicUrl}/einladung/${t}`, outro: `Gültig für ${st.resetMinutes} Minuten und nur einmal.\nWarst du das nicht? Dann ignoriere diese E-Mail, dein Passwort bleibt wie es ist. Angefordert am ${when(new Date())}.` }));
+          await audit(c, { id: m.personId }, "mail", "password_reset.requested", { personId: m.personId });
         });
       }
     }

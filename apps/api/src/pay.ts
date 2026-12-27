@@ -128,8 +128,8 @@ export function payRoutes(api: FastifyInstance, db: Db) {
       if (ct.valueCt && row && ct.id !== row.id) throw new HttpError(409, "list_stale");
       // An upsert, so two first writes of a club cannot fail on the key; on a race the stored ciphertext is cleared when the `Ct`'s id is not the stored row's, so plaintext and ciphertext match.
       await idTaken(() => c.query("INSERT INTO setting (id, key, value, value_ct) VALUES (COALESCE($3::uuid, gen_random_uuid()), 'payRates', $1, $2) ON CONFLICT (club_id, key) DO UPDATE SET value = EXCLUDED.value, value_ct = CASE WHEN EXCLUDED.value_ct IS NULL THEN setting.value_ct WHEN setting.id = EXCLUDED.id THEN EXCLUDED.value_ct END", [r, ct.valueCt ?? null, ct.id ?? null]));
-      if (old.leiter !== r.leiter || old.hilfsleiter !== r.hilfsleiter || old.fahrt !== r.fahrt)
-        await audit(c, req.user!, "pay", "pay.rates", `Ansätze geändert: Leiter/in ${chf(cents(r.leiter))}, Hilfsleiter/in ${chf(cents(r.hilfsleiter))}, Fahrt ${chf(cents(r.fahrt))} (vorher ${chf(cents(old.leiter))}, ${chf(cents(old.hilfsleiter))}, ${chf(cents(old.fahrt))})`, { from: old, to: r });
+      const changed = (["leiter", "hilfsleiter", "fahrt"] as const).filter((k) => old[k] !== r[k]);
+        if (changed.length) await audit(c, req.user!, "pay", "pay.rates", { fields: changed }); // Never the amounts.
       return sealedRates(c);
     });
   });

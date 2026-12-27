@@ -205,28 +205,29 @@ describe("audit log", () => {
     expect((await lea("GET", "/plan?from=2026-11-13&to=2026-11-13")).statusCode).toBe(200);
     expect(await count()).toBe(n);
 
-    // lockout: area auth, actor = username tried
+    // lockout: area auth, by the system
     for (let i = 0; i < 5; i++) await post({ login: "timo", password: "x" }, "198.51.100.9");
 
     const all = (await audits()).items;
-    const has = (area: string, action: string, text: RegExp) => expect(all.find((e: any) => e.area === area && e.action === action && text.test(e.text)), `${area} ${action}`).toBeTruthy();
-    has("plan", "plan.generate", /^Plan generiert: .* \d+ neu/);
-    has("plan", "session.update", /Beginn/);
-    has("plan", "slot.assign", /«Audit-Trainer» in .* eingeteilt/);
-    has("plan", "hall.update", /«Audit-Halle» geändert: Geräte/);
-    has("calendar", "calendar.create", /«Ferien»/);
-    has("calendar", "calendar.delete", /«Ferien»/);
-    has("people", "person.create", /«Neu Person» angelegt \(Leiter\)/);
-    has("people", "invite.create", /«Neu»/);
-    has("people", "person.update", /Login gesperrt/);
-    has("system", "settings.update", /Dauer der Sperre \(Minuten\) 15 → 20/);
+    const has = (area: string, action: string, detail: object) => expect(all.find((e: any) => e.area === area && e.action === action), `${area} ${action}`).toMatchObject({ text: "", actor: "", detail });
+    has("plan", "plan.generate", { summary: { create: expect.any(Number) } });
+    has("plan", "session.update", { fields: expect.arrayContaining(["startTime"]), trainingId: expect.any(String), date: expect.any(String) });
+    has("plan", "slot.assign", { personId: expect.any(String), trainingId: expect.any(String), groupId: expect.any(String), date: expect.any(String) });
+    has("plan", "hall.update", { hallId: expect.any(String), fields: ["resources"] });
+    has("calendar", "calendar.create", { entryId: expect.any(String), from: expect.any(String), to: expect.any(String) });
+    has("calendar", "calendar.delete", { entryId: expect.any(String), from: expect.any(String), to: expect.any(String) });
+    has("people", "person.create", { roles: ["coach"] });
+    has("people", "invite.create", { personId: expect.any(String) });
+    expect(all.some((e: any) => e.action === "person.update" && e.detail.loginLocked === true)).toBe(true);
+    expect(all.some((e: any) => e.action === "settings.update" && e.detail.keys.includes("lockMinutes"))).toBe(true);
     const lock = all.find((e: any) => e.action === "auth.lockout");
-    expect(lock).toMatchObject({ area: "auth", actor: "timo", personId: null });
+    expect(lock).toMatchObject({ area: "auth", actor: "", personId: null, detail: { by: "system" } });
+    expect(JSON.stringify(lock)).not.toContain("timo");
     expect(all.find((e: any) => e.action === "plan.generate").personId).toBeTruthy();
     expect(JSON.stringify(all)).not.toContain(link.split("/").pop());
     expect((await audits("?area=plan")).items.length).toBeGreaterThan(before);
     expect((await audits("?area=auth")).items.every((e: any) => e.area === "auth")).toBe(true);
-    expect((await audits(`?personId=${(await lea("GET", "/me")).json().id}`)).items.every((e: any) => e.actor === "Lea")).toBe(true);
+    expect((await audits(`?personId=${(await lea("GET", "/me")).json().id}`)).items.every((e: any) => e.personId)).toBe(true);
     // entries are stamped by the database clock, so the day filters are checked against the stamps themselves
     const [{ after, before: day0 }] = (await s.db.query("SELECT ((max(at) AT TIME ZONE 'Europe/Zurich')::date + 1)::text AS after, ((min(at) AT TIME ZONE 'Europe/Zurich')::date - 1)::text AS before FROM audit_log")).rows;
     expect((await audits(`?from=${after}`)).items).toHaveLength(0);

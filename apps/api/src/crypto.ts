@@ -438,14 +438,14 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
     await tx(db, async (c) => {
       await lockSigner(c, key, u.accountId);
       await c.query("INSERT INTO club_escrow (sealed_crk, signer_account_id, sig) VALUES ($1, $2, $3) ON CONFLICT (club_id) DO UPDATE SET sealed_crk = EXCLUDED.sealed_crk, signer_account_id = EXCLUDED.signer_account_id, sig = EXCLUDED.sig, created_at = now()", [sealed, u.accountId, sig]);
-      await audit(c, u, "system", "escrow.on", "Hinterlegung des Wiederherstellungsschlüssels bei der Plattform eingeschaltet");
+      await audit(c, u, "system", "escrow.on");
     });
     return reply.status(204).send();
   });
 
   api.delete("/club/escrow", admin, async (req, reply) => {
     await tx(db, async (c) => {
-      if ((await c.query("DELETE FROM club_escrow")).rowCount) await audit(c, req.user!, "system", "escrow.off", "Hinterlegung des Wiederherstellungsschlüssels bei der Plattform ausgeschaltet");
+      if ((await c.query("DELETE FROM club_escrow")).rowCount) await audit(c, req.user!, "system", "escrow.off");
     });
     return reply.status(204).send();
   });

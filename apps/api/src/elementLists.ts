@@ -138,12 +138,12 @@ export function elementListRoutes(api: FastifyInstance, db: Db) {
   api.delete("/element-hints/:id", coach, async (req, reply) => {
     const id = (req.params as any).id;
     await tx(db, async (c) => {
-      const h = (await c.query("SELECT h.author_id, h.element_id, a.name FROM packet_getu_element_hint h JOIN person a ON a.id = h.author_id WHERE h.id = $1 FOR UPDATE OF h", [id])).rows[0];
+      const h = (await c.query("SELECT author_id, element_id FROM packet_getu_element_hint WHERE id = $1 FOR UPDATE", [id])).rows[0];
       if (!h) throw notFound();
       const own = h.author_id === req.user!.id;
       if (!own && !req.user!.roles.includes("club_admin")) throw new HttpError(403, "forbidden");
       await c.query("DELETE FROM packet_getu_element_hint WHERE id = $1", [id]);
-      if (!own) await audit(c, req.user!, "elements", "hint.delete", `Hinweis von «${h.name}» zu Element ${h.element_id} gelöscht`, { hintId: id, elementId: h.element_id, authorId: h.author_id });
+      if (!own) await audit(c, req.user!, "elements", "hint.delete", { hintId: id, elementId: h.element_id, authorId: h.author_id });
     });
     return reply.status(204).send();
   });
@@ -160,7 +160,7 @@ export function elementListRoutes(api: FastifyInstance, db: Db) {
       return tx(db, async (c) => {
         await c.query("DELETE FROM packet_getu_element_abbreviation");
         await c.query("INSERT INTO packet_getu_element_abbreviation (abbr, expansion) SELECT * FROM unnest($1::text[], $2::text[])", [b.map((x) => x.abbr), b.map((x) => x.expansion)]);
-        await audit(c, req.user!, "elements", "abbreviations.update", `Abkürzungen geändert (${b.length} Einträge)`, { count: b.length });
+        await audit(c, req.user!, "elements", "abbreviations.update", { count: b.length });
         return abbrs(c);
       });
     },
@@ -175,7 +175,7 @@ export function elementListRoutes(api: FastifyInstance, db: Db) {
       await sealList(c, b, true);
       const id = (await idTaken(() => c.query("INSERT INTO packet_getu_element_list (id, kind, name, name_ct, apparatus, category, updated_by) VALUES (COALESCE($6::uuid, gen_random_uuid()), $1, $2, $7, $3, $4, $5) RETURNING id", [b.kind, b.name, b.apparatus && fromV1(b.apparatus), b.category, req.user!.id, b.id ?? null, b.nameCt ?? null]))).rows[0].id;
       await writeChildren(c, id, b, a);
-      await audit(c, req.user!, "elements", "list.create", `${b.kind === "routine" ? "Übung" : "Liste"} «${b.name}» angelegt`, { listId: id });
+      await audit(c, req.user!, "elements", "list.create", { listId: id, kind: b.kind });
       return oneList(c, id);
     });
     reply.status(201);
@@ -218,9 +218,9 @@ export function elementListRoutes(api: FastifyInstance, db: Db) {
   api.delete("/element-lists/:id", coach, async (req, reply) => {
     const id = (req.params as any).id;
     await tx(db, async (c) => {
-      const l = (await c.query("DELETE FROM packet_getu_element_list WHERE id = $1 RETURNING kind, name", [id])).rows[0];
+      const l = (await c.query("DELETE FROM packet_getu_element_list WHERE id = $1 RETURNING kind", [id])).rows[0];
       if (!l) throw notFound();
-      await audit(c, req.user!, "elements", "list.delete", `${l.kind === "routine" ? "Übung" : "Liste"} «${l.name}» gelöscht`, { listId: id });
+      await audit(c, req.user!, "elements", "list.delete", { listId: id, kind: l.kind });
     });
     return reply.status(204).send();
   });

@@ -59,16 +59,14 @@ export const logReq = (req: any) => ({
   remotePort: req.socket?.remotePort,
 });
 
-const WRITTEN: [RegExp, string][] = [[/absences/, "Abwesenheit geändert"], [/hints/, "Hinweis geändert"], [/element-lists/, "Liste geändert"], [/^\/contests/, "Wettkampf geändert"], [/^\/attendance/, "Anwesenheit gespeichert"]];
-
-/** Every change made while acting as a person gets a log line (ADR 0025): the route's own, else this one, without the body. A line that cannot be written turns the answer into 500. */
+/** Every change made while acting as a person gets a log line (ADR 0025): the route's own, else this one (route and ids), without the body. A line that cannot be written turns the answer into 500. */
 function actingHook(app: FastifyInstance, db: Db) {
   app.addHook("onSend", async (req, reply, payload) => {
     const u = req.user;
     const route = (req.routeOptions.url ?? "").replace(/^\/api\/v2/, "");
     if (!u?.actor || u.actor.logged || req.method === "GET" || req.method === "HEAD" || reply.statusCode < 200 || reply.statusCode >= 300 || route.endsWith("/preview")) return payload;
     try {
-      await tx(db, (c) => audit(c, u, "auth", "acting.write", WRITTEN.find(([re]) => re.test(route))?.[1] ?? `${req.method} ${route}`, { method: req.method, route, params: req.params ?? {} }), { clubId: u.clubId! });
+      await tx(db, (c) => audit(c, u, "auth", "acting.write", { method: req.method, route, params: req.params ?? {} }), { clubId: u.clubId! });
     } catch (e) {
       req.log.error(e);
       reply.status(500).removeHeader("content-type");

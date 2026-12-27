@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { auth } from "./auth.js";
-import { audit, fields, groupSessionLabel, sessionLabel } from "./audit.js";
+import { audit, fields, slotOf } from "./audit.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { findClashes, type Resources } from "./plan.js";
@@ -91,6 +91,9 @@ const time = { type: "string", pattern: "^([01]\\d|2[0-3]):[0-5]\\d$" };
 const disciplines = { type: "array", uniqueItems: true, items: { type: "string", enum: ["Ba", "Re", "Bo", "SSB", "SR", "Sp"] } };
 const status = { type: "string", enum: ["planned", "cancelled"] };
 
+/** A session as a log entry holds it: by ids and date, because a plan rebuild can delete the row itself. */
+const sessionOf = async (c: Q, id: string) => (await c.query(`SELECT id AS "sessionId", training_id AS "trainingId", date::text AS date FROM session WHERE id = $1`, [id])).rows[0];
+
 export function scheduleRoutes(api: FastifyInstance, db: Db) {
   const coach = { preValidation: auth(db, "coach") };
   const head = auth(db, "head_coach");
@@ -133,7 +136,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
       const sid = (await c.query("INSERT INTO session (training_id, date, start_time, end_time, facility_id, edited) VALUES ($1, $2, $3, $4, $5, true) RETURNING id", [b.trainingId, b.date, b.startTime, b.endTime, b.hallId])).rows[0].id;
       await c.query("INSERT INTO group_session (session_id, group_id) SELECT $1, id FROM training_group WHERE training_id = $2 AND NOT archived", [sid, b.trainingId]);
       await c.query("INSERT INTO coach_slot (group_session_id) SELECT gs.id FROM group_session gs JOIN training_group g ON g.id = gs.group_id, generate_series(1, g.coaches_needed) WHERE gs.session_id = $1", [sid]);
-      await audit(c, req.user!, "plan", "session.create", `Termin ${await sessionLabel(c, sid)} angelegt`);
+      await audit(c, req.user!, "plan", "session.create", await sessionOf(c, sid));
       return sid as string;
     });
     reply.status(201);
@@ -149,7 +152,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
     const body = req.body as object;
     await tx(db, async (c) => {
       await patchRow(c, "session", id, body, { startTime: "start_time", endTime: "end_time", hallId: "facility_id", status: "status" }, Object.keys(body).length ? ", edited = true" : "");
-      if (Object.keys(body).length) await audit(c, req.user!, "plan", "session.update", `Termin ${await sessionLabel(c, id)} geändert: ${fields(body)}`, { sessionId: id });
+      if (Object.keys(body).length) await audit(c, req.user!, "plan", "session.update", { ...(await sessionOf(c, id)), fields: fields(body) });
     });
     const session = await sessionById(db, id);
     return { ...session, clashes: await clashesOn(db, session.date) };
@@ -160,7 +163,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
     const body = req.body as { disciplines?: string[] };
     await tx(db, async (c) => {
       await patchRow(c, "group_session", id, body.disciplines ? { ...body, disciplines: body.disciplines.map(fromV1) } : body, { disciplines: "resources", status: "status" }, Object.keys(body).length ? ", edited = true" : "");
-      if (Object.keys(body).length) await audit(c, req.user!, "plan", "group_session.update", `Gruppentermin ${await groupSessionLabel(c, id)} geändert: ${fields(body)}`, { groupSessionId: id });
+      if (Object.keys(body).length) await audit(c, req.user!, "plan", "group_session.update", { groupSessionId: id, ...(await slotOf(c, id)), fields: fields(body) });
     });
     const date = (await db.query("SELECT x.date::text AS date FROM group_session gs JOIN session x ON x.id = gs.session_id WHERE gs.id = $1", [id])).rows[0].date;
     return { ...(await groupSessionById(db, id)), clashes: await clashesOn(db, date) };
@@ -171,7 +174,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
     await tx(db, async (c) => {
       if (!(await c.query("INSERT INTO coach_slot (group_session_id) SELECT id FROM group_session WHERE id = $1", [id])).rowCount) throw new HttpError(404, "not_found");
       await markEdited(c, id);
-      await audit(c, req.user!, "plan", "slot.add", `Leiterplatz zu ${await groupSessionLabel(c, id)} hinzugefügt`, { groupSessionId: id });
+      await audit(c, req.user!, "plan", "slot.add", { groupSessionId: id, ...(await slotOf(c, id)) });
     });
     reply.status(201);
     return groupSessionById(db, id);
@@ -183,7 +186,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
       const gone = (await c.query("DELETE FROM coach_slot WHERE id = $1 AND person_id IS NULL RETURNING group_session_id", [id])).rows[0];
       if (!gone) throw await slotById(c, id) ? new HttpError(409, "slot_taken") : new HttpError(404, "not_found");
       await markEdited(c, gone.group_session_id);
-      await audit(c, req.user!, "plan", "slot.remove", `Leiterplatz von ${await groupSessionLabel(c, gone.group_session_id)} entfernt`, { groupSessionId: gone.group_session_id });
+      await audit(c, req.user!, "plan", "slot.remove", { groupSessionId: gone.group_session_id, ...(await slotOf(c, gone.group_session_id)) });
     });
     return reply.status(204).send();
   });

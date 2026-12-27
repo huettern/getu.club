@@ -1,5 +1,5 @@
 import type { FastifyInstance } from "fastify";
-import { audit, nameOf } from "./audit.js";
+import { audit } from "./audit.js";
 import { auth, isJs } from "./auth.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
@@ -40,9 +40,7 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
     return wire(r);
   };
   const activeGroup = async (q: Q, id: string) => {
-    const g = (await q.query("SELECT name FROM training_group WHERE id = $1 AND NOT archived", [id])).rows[0];
-    if (!g) throw new HttpError(400, "validation");
-    return g.name as string;
+    if (!(await q.query("SELECT 1 FROM training_group WHERE id = $1 AND NOT archived", [id])).rowCount) throw new HttpError(400, "validation");
   };
 
   api.get(base, { ...coach, schema: { querystring: { type: "object", properties: { groupId: uuid, archived: { type: "string", enum: ["true", "false"] } } } } }, async (req) => {
@@ -59,14 +57,13 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
     const last = b.lastName === undefined ? undefined : namePart(b.lastName);
     const g = await tx(db, async (c) => {
       await lockNames(c); // person_names before club_keys, as removePerson takes them.
-      const group = await activeGroup(c, b.groupId);
-      let id = b.personId, who = first ? fullName(first, last!) : b.name;
+      await activeGroup(c, b.groupId);
+      let id = b.personId;
       if (id) {
         await lockNames(c);
-        const p = (await c.query("SELECT name, roles FROM person WHERE id = $1 FOR UPDATE", [id])).rows[0];
+        const p = (await c.query("SELECT roles FROM person WHERE id = $1 FOR UPDATE", [id])).rows[0];
         if (!p) throw new HttpError(400, "validation");
         if (p.roles.includes("participant")) throw new HttpError(400, "validation");
-        who = p.name;
         await c.query("UPDATE person SET roles = array_append(roles, 'participant'), participant_archived = false WHERE id = $1", [id]);
         await c.query("DELETE FROM participation WHERE person_id = $1", [id]); // Removes a left-over row of a person who lost the participant role.
         await c.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [id, b.groupId]);
@@ -77,7 +74,7 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
         id = (await idTaken(() => c.query("INSERT INTO person (id, name, first_name, first_name_ct, last_name, last_name_ct, roles, section) SELECT COALESCE($5::uuid, gen_random_uuid()), $1, $3, $6, $4, $7, '{participant}', CASE WHEN t.name LIKE 'Turnerinnen%' THEN 'Ti' ELSE 'Tu' END FROM training_group g JOIN training t ON t.id = g.training_id WHERE g.id = $2 RETURNING id", [first ?? b.name, b.groupId, first ?? "", last ?? "", o.id ?? null, o.firstNameCt ?? null, o.lastNameCt ?? null]))).rows[0].id;
         await c.query("INSERT INTO participation (person_id, group_id) VALUES ($1, $2)", [id, b.groupId]);
       }
-      await audit(c, req.user!, "people", "gymnast.create", `Turner:in «${who}» in «${group}» angelegt`, { personId: id, groupId: b.groupId });
+      await audit(c, req.user!, "people", "gymnast.create", { personId: id, groupId: b.groupId });
       return gymnast(c, id!);
     });
     reply.status(201);
@@ -100,8 +97,7 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
       if (sent !== undefined && [cur.name, cur.first_name, fullName(cur.first_name, cur.last_name)].some((x: string) => x.toLowerCase() === sent)) b.name = undefined;
       const oldFull = fullName(cur.first_name, cur.last_name), newFull = fullName(b.firstName ?? cur.first_name, b.lastName ?? cur.last_name);
       const moved = b.groupId !== undefined && b.groupId !== cur.groupId;
-      let to = "";
-      if (moved && b.groupId) to = await activeGroup(c, b.groupId);
+      if (moved && b.groupId) await activeGroup(c, b.groupId);
       if (moved && !b.groupId && cur.roles.length < 2) throw new HttpError(400, "validation"); // A gymnast with no other role keeps a group.
       if (moved && !b.groupId) {
         await c.query("UPDATE person SET roles = array_remove(roles, 'participant'), participant_archived = false WHERE id = $1", [id]);
@@ -114,13 +110,12 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
         }
       }
       const [oldN, newN] = b.name ? [cur.name, b.name] : [oldFull, newFull];
-      if ((b.name || b.firstName !== undefined || b.lastName !== undefined) && oldN !== newN && !(moved && !b.groupId)) await audit(c, req.user!, "people", "person.update", `Person «${cur.name}» geändert: Name «${oldN}» zu «${newN}»`, { personId: id });
+      if ((b.name || b.firstName !== undefined || b.lastName !== undefined) && oldN !== newN && !(moved && !b.groupId)) await audit(c, req.user!, "people", "person.update", { personId: id, fields: b.name ? ["name"] : [b.firstName !== undefined && b.firstName !== cur.first_name && "firstName", b.lastName !== undefined && b.lastName !== cur.last_name && "lastName"].filter(Boolean) });
       if (moved) {
-        const from = cur.groupId ? await nameOf(c, "training_group", cur.groupId) : "–";
-        await audit(c, req.user!, "people", "gymnast.move", `Turner:in «${cur.name}» von «${from}» nach «${b.groupId ? to : "–"}» verschoben`, { personId: id, from: cur.groupId, to: b.groupId });
+        await audit(c, req.user!, "people", "gymnast.move", { personId: id, from: cur.groupId, to: b.groupId });
       }
-      if (b.jsNumber !== undefined && b.jsNumber !== cur.jsNumber) await audit(c, req.user!, "people", "person.update", `Person «${cur.name}» geändert: J+S-Nummer`, { personId: id });
-      if (b.archived !== undefined && b.archived !== cur.archived) await audit(c, req.user!, "people", "gymnast.archive", `Turner:in «${cur.name}» ${b.archived ? "archiviert" : "wiederhergestellt"}`, { personId: id });
+      if (b.jsNumber !== undefined && b.jsNumber !== cur.jsNumber) await audit(c, req.user!, "people", "person.update", { personId: id, fields: ["jsNumber"] });
+      if (b.archived !== undefined && b.archived !== cur.archived) await audit(c, req.user!, "people", "gymnast.archive", { personId: id, archived: b.archived });
       const r = (await c.query(`${sql()} WHERE p.id = $1`, [id])).rows[0];
       return wire(isJs(req.user!) ? r : noJs(r));
     });

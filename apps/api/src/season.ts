@@ -26,7 +26,7 @@ export function seasonRoutes(api: FastifyInstance, db: Db) {
     return tx(db, async (c) => {
       const old = await getSeason(c);
       await c.query("INSERT INTO setting (key, value) VALUES ('season', $1) ON CONFLICT (club_id, key) DO UPDATE SET value = EXCLUDED.value", [b]);
-      if (old.startMonth !== b.startMonth || old.startDay !== b.startDay) await audit(c, req.user!, "settings", "season.update", `Saisonbeginn geändert: ${label(old)} zu ${label(b)}`, { from: old, to: b });
+      if (old.startMonth !== b.startMonth || old.startDay !== b.startDay) await audit(c, req.user!, "settings", "season.update", { from: old, to: b });
       return b;
     });
   });

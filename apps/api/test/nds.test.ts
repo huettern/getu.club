@@ -217,7 +217,7 @@ describe("J+S-Coach role and coach function", () => {
     expect(r.json()).toMatchObject({ roles: ["coach", "js_coach"], coachFunction: "hilfsleiter" });
     expect((await lea("GET", "/people")).json().find((p: any) => p.id === who.id)).toMatchObject({ coachFunction: "hilfsleiter" });
     expect((await marco("GET", "/people")).json().find((p: any) => p.id === who.id)).toMatchObject({ roles: ["coach", "js_coach"], coachFunction: "hilfsleiter" });
-    expect((await s.db.query("SELECT text FROM audit_log WHERE area = 'people' ORDER BY at DESC, id LIMIT 1")).rows[0].text).toBe("Person «jsperson» geändert: J+S-Coach gesetzt, Funktion zu Hilfsleiter/in");
+    expect((await s.db.query("SELECT detail FROM audit_log WHERE area = 'people' ORDER BY at DESC, id LIMIT 1")).rows[0].detail).toEqual({ personId: who.id, fields: ["roles", "coachFunction"], roles: ["coach", "js_coach"] });
     // the new J+S-Coach can export; without a coach role the flag is refused; a plain coach cannot give it to themselves
     expect((await (await as(s.app, "jsperson"))("GET", `/attendance/export/check?format=sheet&from=${DAY}&to=${DAY}`)).statusCode).toBe(200);
     expect((await lea("PATCH", `/people/${who.id}`, { roles: ["gymnast", "js_coach"] })).statusCode).toBe(400);

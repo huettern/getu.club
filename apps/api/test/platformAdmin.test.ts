@@ -145,13 +145,13 @@ describe("members", () => {
   });
 
   it("member changes are in the club's log as the platform admin, and in the platform log", async () => {
-    const own = (await s.db.query("SELECT actor, area, text FROM audit_log WHERE club_id = $1 AND area = 'people'", [id])).rows;
+    const own = (await s.db.query("SELECT person_id, area, detail FROM audit_log WHERE club_id = $1 AND area = 'people'", [id])).rows;
     expect(own.length).toBeGreaterThan(4);
-    expect(own.every((r) => r.actor === "Plattform-Admin Lea")).toBe(true);
-    expect(own.some((r) => /Rolle zu Admin/.test(r.text))).toBe(true);
+    expect(own.every((r) => r.person_id === null && r.detail.by === "platform")).toBe(true);
+    expect(own.some((r) => r.detail.roles?.includes("club_admin"))).toBe(true);
     const items = (await lea("GET", `/platform/audit?clubId=${id}&area=members`)).json().items;
     expect(items.map((e: any) => e.action)).toEqual(expect.arrayContaining(["member.add", "member.update", "member.invite", "member.remove"]));
-    expect(items[0]).toMatchObject({ actor: "Lea", clubName: "Turnen Muster", area: "members" });
+    expect(items[0]).toMatchObject({ actor: "lea@getu.test", clubName: "Turnen Muster", area: "members" });
   });
 });
 
@@ -247,7 +247,7 @@ describe("platform admins, settings, sessions, log", () => {
     expect((await lea("POST", "/platform/admins", { email: "nobody@getu.test" })).statusCode).toBe(404);
     const add = await lea("POST", "/platform/admins", { email: "marco@getu.test" });
     expect(add.statusCode).toBe(201);
-    expect(add.json()).toMatchObject({ name: "Marco", clubs: ["TV Musterdorf"] });
+    expect(add.json()).toMatchObject({ name: "marco@getu.test", clubs: ["TV Musterdorf"] });
     const admins = (await lea("GET", "/platform/admins")).json();
     const ids = { pia: admins.find((a: any) => a.email === "pia@getu.test").accountId, marco: admins.find((a: any) => a.email === "marco@getu.test").accountId };
     expect((await lea("DELETE", `/platform/admins/${ids.marco}`)).statusCode).toBe(204);

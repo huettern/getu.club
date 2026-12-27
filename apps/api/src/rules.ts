@@ -1,7 +1,7 @@
 import { zurichToday } from "./clock.js";
 import type { FastifyInstance } from "fastify";
 import { auth } from "./auth.js";
-import { audit, dmy, fields, nameOf } from "./audit.js";
+import { audit, fields } from "./audit.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { courseClash } from "./jsScope.js";
@@ -77,8 +77,6 @@ const hallById = async (q: Q, id: string) => {
 
 const calSql = () => `SELECT id, from_date::text AS "from", to_date::text AS "to", label${ctCols("label_ct")}, no_training AS "noTraining", training_id AS "trainingId", facility_id AS "hallId", kind FROM calendar_entry`;
 
-const WEEKDAYS = ["Mo", "Di", "Mi", "Do", "Fr", "Sa", "So"];
-const timeTraining = async (q: Q, timeId: string) => (await q.query("SELECT t.name FROM training_time x JOIN training t ON t.id = x.training_id WHERE x.id = $1", [timeId])).rows[0]?.name ?? "?";
 
 const exists = async (q: Q, table: string, id: string) => {
   if (!(await q.query(`SELECT 1 FROM ${table} WHERE id = $1`, [id])).rowCount) throw new HttpError(404, "not_found");
@@ -99,7 +97,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
       await sealedBody(c, b, [["name", "nameCt", "facility.name"]], true);
       const id = (await idTaken(() => c.query("INSERT INTO facility (id, name, name_ct, resources) VALUES (COALESCE($3::uuid, gen_random_uuid()), $1, $4, $2) RETURNING id", [b.name, v2 ? b.resources ?? Object.fromEntries(RESOURCES.map((r) => [r.code, r.default])) : storedKeys(full(b.resources ?? { Ba: 1, Re: 1, Bo: 1, SSB: 0, SR: 1, Sp: 1 })), b.id ?? null, b.nameCt ?? null]))).rows[0].id;
       // The audit action names stay v1: stored history and v1 are frozen.
-      await audit(c, req.user!, "plan", "hall.create", `Halle «${b.name}» angelegt`);
+      await audit(c, req.user!, "plan", "hall.create", { hallId: id });
       return id;
     });
     reply.status(201);
@@ -114,7 +112,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
       // Older clients, such as the Android app in apps/android, do not send SSB (Schulstufenbarren): keep the stored count instead of zeroing it.
       const old = b.resources && !v2 ? (await c.query("SELECT resources FROM facility WHERE id = $1", [id])).rows[0]?.resources : null;
       await patchRow(c, "facility", id, b.resources && !v2 ? { ...b, resources: storedKeys({ ...full({}), SSB: old?.SSB ?? 0, ...b.resources }) } : b, { name: "name", nameCt: "name_ct", resources: "resources", archived: "archived" });
-      await audit(c, req.user!, "plan", "hall.update", `Halle «${await nameOf(c, "facility", id)}» geändert: ${fields(b)}`, { hallId: id });
+      await audit(c, req.user!, "plan", "hall.update", { hallId: id, fields: fields(b) });
     });
     return hallById(db, id);
   });
@@ -126,7 +124,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     const id = await tx(db, async (c) => {
       await sealedBody(c, b, [["name", "nameCt", "training.name"]], true);
       const id = (await idTaken(() => c.query(`INSERT INTO training (id, name, name_ct, pos, color) VALUES (COALESCE($4::uuid, gen_random_uuid()), $1, $5, COALESCE($2, ${nextPos.replace("%", "training")}), COALESCE($3, 'petrol')) RETURNING id`, [b.name, b.pos ?? null, b.color ?? null, b.id ?? null, b.nameCt ?? null]))).rows[0].id;
-      await audit(c, req.user!, "plan", "training.create", `Training «${b.name}» angelegt`);
+      await audit(c, req.user!, "plan", "training.create", { trainingId: id });
       return id;
     });
     reply.status(201);
@@ -138,7 +136,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     await tx(db, async (c) => {
       await sealedBody(c, req.body as object, [["name", "nameCt", "training.name"]]);
       await patchRow(c, "training", id, req.body as object, { name: "name", nameCt: "name_ct", pos: "pos", archived: "archived", color: "color" });
-      await audit(c, req.user!, "plan", "training.update", `Training «${await nameOf(c, "training", id)}» geändert: ${fields(req.body as object)}`, { trainingId: id });
+      await audit(c, req.user!, "plan", "training.update", { trainingId: id, fields: fields(req.body as object) });
     });
     return trainingById(db, id);
   });
@@ -152,7 +150,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     const tid = await tx(db, async (c) => {
       await exists(c, "training", id);
       const tid = (await c.query("INSERT INTO training_time (training_id, weekday, start_time, end_time, facility_id) VALUES ($1, $2, $3, $4, $5) RETURNING id", [id, b.weekday, b.startTime, b.endTime, b.hallId])).rows[0].id;
-      await audit(c, req.user!, "plan", "training_time.create", `Trainingszeit (${WEEKDAYS[b.weekday - 1]} ${b.startTime}–${b.endTime}) zu «${await nameOf(c, "training", id)}» hinzugefügt`, { trainingId: id });
+      await audit(c, req.user!, "plan", "training_time.create", { trainingId: id, weekday: b.weekday, startTime: b.startTime, endTime: b.endTime });
       return tid;
     });
     reply.status(201);
@@ -172,7 +170,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
         [old.training_id, old.weekday, old.start_time, id]);
       // Only moved rows can clash, and only at their new values: a patch of the hall or end time stays possible on a training with an older clash.
       for (const r of moved?.rows ?? []) if (await courseClash(c, old.training_id, r.weekday, r.start_time)) throw new HttpError(400, "validation");
-      await audit(c, req.user!, "plan", "training_time.update", `Trainingszeit von «${await timeTraining(c, id)}» geändert: ${fields(req.body as object)}`, { timeId: id });
+      await audit(c, req.user!, "plan", "training_time.update", { timeId: id, trainingId: old.training_id, fields: fields(req.body as object) });
     });
     return timeById(db, id);
   });
@@ -181,9 +179,9 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     const { id } = req.params as { id: string };
     // Sessions stay (the foreign key sets their training_time_id to NULL); the regular coaches of the time go with it.
     await tx(db, async (c) => {
-      const name = await timeTraining(c, id);
-      if (!(await c.query("DELETE FROM training_time WHERE id = $1", [id])).rowCount) throw new HttpError(404, "not_found");
-      await audit(c, req.user!, "plan", "training_time.delete", `Trainingszeit von «${name}» entfernt`, { timeId: id });
+      const gone = (await c.query("DELETE FROM training_time WHERE id = $1 RETURNING training_id", [id])).rows[0];
+      if (!gone) throw new HttpError(404, "not_found");
+      await audit(c, req.user!, "plan", "training_time.delete", { timeId: id, trainingId: gone.training_id });
     });
     return reply.status(204).send();
   });
@@ -204,7 +202,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
       [id, b.name, b.level, b.coachesNeeded, b.pos ?? null, b.color ?? null, b.id ?? null, b.nameCt ?? null, b.levelCt ?? null],
       ))).rows[0].id;
       await c.query("INSERT INTO packet_getu_group (group_id, rotation, per_session) VALUES ($1, $2, $3)", [gid, (b.rotation ?? []).map(fromV1), b.perSession ?? 0]);
-      await audit(c, req.user!, "plan", "group.create", `Gruppe «${b.name}» zu «${await nameOf(c, "training", id)}» hinzugefügt`, { groupId: gid });
+      await audit(c, req.user!, "plan", "group.create", { groupId: gid, trainingId: id });
       return gid;
     });
     reply.status(201);
@@ -230,7 +228,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
           [id, rotation?.map(fromV1) ?? null, perSession ?? null],
         );
       }
-      await audit(c, req.user!, "plan", "group.update", `Gruppe «${await nameOf(c, "training_group", id)}» geändert: ${fields(req.body as object)}`, { groupId: id });
+      await audit(c, req.user!, "plan", "group.update", { groupId: id, fields: fields(req.body as object) });
     });
     return groupById(db, id);
   });
@@ -251,7 +249,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
       if (okTimes !== timeIds.length || okPeople !== personIds.length) throw new HttpError(400, "validation");
       await c.query("DELETE FROM regular_coach WHERE group_id = $1", [id]);
       await c.query("INSERT INTO regular_coach (group_id, training_time_id, person_id) SELECT $1, t, p FROM unnest($2::uuid[], $3::uuid[]) AS x(t, p)", [id, list.map((x) => x.timeId), list.map((x) => x.personId)]);
-      await audit(c, req.user!, "plan", "group.regular_coaches", `Stammleiter von Gruppe «${await nameOf(c, "training_group", id)}» geändert (${list.length} Einträge)`, { groupId: id });
+      await audit(c, req.user!, "plan", "group.regular_coaches", { groupId: id, count: list.length });
     });
     return groupById(db, id);
   });
@@ -281,7 +279,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     const id = await tx(db, async (c) => {
       await sealedBody(c, b, [["label", "labelCt", "calendar_entry.label"]], true);
       const id = (await idTaken(() => c.query("INSERT INTO calendar_entry (id, from_date, to_date, label, label_ct, no_training, training_id, facility_id, kind) VALUES (COALESCE($8::uuid, gen_random_uuid()), $1, $2, $3, $9, $4, $5, $6, COALESCE($7, 'event')) RETURNING id", [b.from, b.to, b.label, b.noTraining ?? false, b.trainingId ?? null, b.hallId ?? null, b.kind ?? null, b.id ?? null, b.labelCt ?? null]))).rows[0].id;
-      await audit(c, req.user!, "calendar", "calendar.create", `Kalendereintrag «${b.label}» (${dmy(b.from)} bis ${dmy(b.to)}) angelegt`, { entryId: id });
+      await audit(c, req.user!, "calendar", "calendar.create", { entryId: id, from: b.from, to: b.to });
       return id;
     });
     reply.status(201);
@@ -293,7 +291,8 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     await tx(db, async (c) => {
       await sealedBody(c, req.body as object, [["label", "labelCt", "calendar_entry.label"]]);
       await patchRow(c, "calendar_entry", id, req.body as object, calCols);
-      await audit(c, req.user!, "calendar", "calendar.update", `Kalendereintrag «${(await c.query("SELECT label FROM calendar_entry WHERE id = $1", [id])).rows[0].label}» geändert: ${fields(req.body as object)}`, { entryId: id });
+      const after = (await c.query('SELECT from_date::text AS "from", to_date::text AS "to" FROM calendar_entry WHERE id = $1', [id])).rows[0];
+      await audit(c, req.user!, "calendar", "calendar.update", { entryId: id, ...after, fields: fields(req.body as object) });
     });
     return calById(id);
   });
@@ -301,9 +300,9 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
   api.delete("/calendar/:id", head, async (req, reply) => {
     const id = (req.params as { id: string }).id;
     await tx(db, async (c) => {
-      const gone = (await c.query("DELETE FROM calendar_entry WHERE id = $1 RETURNING label, from_date::text AS f, to_date::text AS t", [id])).rows[0];
+      const gone = (await c.query('DELETE FROM calendar_entry WHERE id = $1 RETURNING from_date::text AS "from", to_date::text AS "to"', [id])).rows[0];
       if (!gone) throw new HttpError(404, "not_found");
-      await audit(c, req.user!, "calendar", "calendar.delete", `Kalendereintrag «${gone.label}» (${dmy(gone.f)} bis ${dmy(gone.t)}) entfernt`, { entryId: id });
+      await audit(c, req.user!, "calendar", "calendar.delete", { entryId: id, ...gone });
     });
     return reply.status(204).send();
   });

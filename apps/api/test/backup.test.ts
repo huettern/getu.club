@@ -15,7 +15,7 @@ describe("backups", () => {
     const r = await lea("POST", "/backups");
     expect(r.statusCode).toBe(201);
     const b = r.json();
-    expect(b).toMatchObject({ trigger: "manual", person: "Lea" });
+    expect(b).toMatchObject({ trigger: "manual", person: "lea@getu.test" });
     expect(b.size).toBeGreaterThan(0);
     const list = (await lea("GET", "/backups")).json();
     expect(list.map((x: { name: string }) => x.name)).toContain(b.name);

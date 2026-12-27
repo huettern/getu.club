@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
-import { assertMailGuard, processOutbox, queueMail, setTransport } from "../src/mail.js";
+import { assertMailGuard, processOutbox, purgeMail, queueMail, setTransport } from "../src/mail.js";
 import { as, setup } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
@@ -75,9 +75,9 @@ describe("outbox", () => {
     await due(id);
     await processOutbox(s.db, cfg);
     expect(await row(id)).toMatchObject({ status: "failed", attempts: 4 });
-    const a = (await s.db.query("SELECT actor, area, action, text, detail FROM audit_log WHERE area = 'mail'")).rows;
+    const a = (await s.db.query("SELECT area, action, detail FROM audit_log WHERE area = 'mail'")).rows;
     expect(a).toHaveLength(1);
-    expect(a[0]).toMatchObject({ actor: "System", action: "mail.failed" });
+    expect(a[0]).toMatchObject({ action: "mail.failed", detail: { by: "system", attempts: 4, kind: expect.any(String) } });
     expect(JSON.stringify(a[0])).not.toMatch(/einladung|AbCdEfGh|Kaputt/);
     const log = (await as(on, "lea").then((f) => f("GET", "/audit?area=mail"))).json();
     expect(log.items).toHaveLength(1);
@@ -123,5 +123,14 @@ describe("startup guard", () => {
       expect(() => assertMailGuard({ appEnv, mailEnabled: false, smtpHost: "smtp-relay.brevo.com" })).not.toThrow();
     }
     expect(() => assertMailGuard({ appEnv: "prod", mailEnabled: true, smtpHost: "smtp-relay.brevo.com" })).not.toThrow();
+  });
+
+  it("deletes a sent and a failed mail 7 days after the last attempt, never a pending one", async () => {
+    await s.db.query("DELETE FROM mail_outbox");
+    const at = new Date("2026-11-14T12:00:00Z");
+    const put = (status: string, age: string) => s.db.query("INSERT INTO mail_outbox (kind, to_addr, subject, text_body, html_body, status, last_attempt_at) VALUES ($1, 'x@getu.test', 's', 't', 'h', $2, $3::timestamptz - $4::interval)", [`${status} ${age}`, status, at, age]);
+    for (const status of ["sent", "failed", "pending"]) for (const age of ["6 days", "8 days"]) await put(status, age);
+    await purgeMail(s.db, at);
+    expect((await s.db.query("SELECT kind FROM mail_outbox ORDER BY kind")).rows.map((r) => r.kind)).toEqual(["failed 6 days", "pending 6 days", "pending 8 days", "sent 6 days"]);
   });
 });

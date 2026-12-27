@@ -73,7 +73,7 @@ export function startBackupTimer(db: Db, cfg: Config) {
       if (s.backupEnabled && time.slice(0, 5) >= s.backupTime && !list.some((b) => b.trigger === "auto" && zurich(new Date(b.at)).startsWith(day))) {
         const ok = await runBackup(db, cfg, "auto").then(() => true, () => false);
         // One dump holds every club, so every club's log records it.
-        for (const c of (await db.query("SELECT id FROM club")).rows) await withClub(db, c.id, (q) => audit(q, "System", "system", "backup.auto", `Automatische Sicherung: ${ok ? "erfolgreich" : "fehlgeschlagen"}`, { ok }));
+        for (const c of (await db.query("SELECT id FROM club")).rows) await withClub(db, c.id, (q) => audit(q, "system", "system", "backup.auto", { ok }));
       }
       for (const b of list) if (Date.parse(b.at) < now.getTime() - s.backupKeepDays * 86400_000) await unlink(`${cfg.backupDir}/${b.name}`);
     } catch (e) {

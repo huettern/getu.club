@@ -20,7 +20,7 @@ const make = async (roles = "{coach}") => {
   return { ...(await addLogin(s.db, { username, name: `Testperson${n}`, roles })), username, name: `Testperson${n}` };
 };
 const one = async (sql: string, p: unknown[] = []) => (await s.db.query(sql, p)).rows[0];
-const logs = async (since: number) => (await s.db.query("SELECT id, person_id, actor, action, text, detail FROM audit_log ORDER BY id OFFSET $1", [since])).rows;
+const logs = async (since: number) => (await s.db.query("SELECT id, person_id, action, detail FROM audit_log ORDER BY id OFFSET $1", [since])).rows;
 const logCount = async () => (await one("SELECT count(*)::int AS n FROM audit_log")).n as number;
 
 beforeAll(async () => {
@@ -63,7 +63,7 @@ describe("acting as a person", () => {
     const expectLine = async (action: string) => {
       const rows = await logs(before);
       expect(rows).toHaveLength(1);
-      expect(rows[0]).toMatchObject({ person_id: lea.id, actor: `${lea.name} als ${coach.name}`, action, detail: { actingPersonId: coach.id } });
+      expect(rows[0]).toMatchObject({ person_id: lea.id, action, detail: { actingPersonId: coach.id } });
       before++;
       return rows[0];
     };
@@ -79,7 +79,6 @@ describe("acting as a person", () => {
     expect((await call("PUT", `/me/absences/${ymd(20)}`, { kind: "E" })).statusCode).toBe(200);
     expect((await one("SELECT kind FROM absence WHERE date = $1 AND person_id = $2", [ymd(20), coach.id])).kind).toBe("E");
     const line = await expectLine("acting.write");
-    expect(line.text).toBe("Abwesenheit geändert");
     expect(line.detail).toEqual({ method: "PUT", route: "/me/absences/:date", params: { date: ymd(20) }, actingPersonId: coach.id });
     expect((await call("DELETE", `/me/absences/${ymd(20)}`)).statusCode).toBe(204);
     await expectLine("acting.write");
@@ -115,9 +114,9 @@ describe("acting as a person", () => {
     expect(put.statusCode, put.body).toBe(200);
     expect((await one("SELECT recorded_by FROM attendance_group WHERE date = $1", [date])).recorded_by).toBe(lea.id);
     expect((await one("SELECT saved_by FROM attendance_day WHERE date = $1", [date])).saved_by).toBe(lea.id);
-    const log = await one("SELECT person_id, text, detail FROM attendance_log WHERE date = $1", [date]);
+    const log = await one("SELECT person_id, detail FROM attendance_log WHERE date = $1", [date]);
     expect(log).toMatchObject({ person_id: lea.id, detail: { actingPersonId: coach.id } });
-    expect(log.text).toMatch(`${lea.name} als ${coach.name} · `);
+    expect((await call("GET", `/attendance?date=${date}`)).json().log[0].text).toMatch(`${lea.name} als ${coach.name} · `);
 
     const sent = await call("POST", "/feedback", { kind: "idea", text: "Eine Idee dazu", client: { version: "1", userAgent: "test", viewportWidth: 390 } });
     expect(sent.statusCode, sent.body).toBe(201);
@@ -220,8 +219,8 @@ describe("acting as a person", () => {
     expect((await call("DELETE", "/auth/session")).statusCode).toBe(204);
     const rows = await logs(before);
     expect(rows.map((r) => [r.action, r.detail.actingPersonId])).toEqual([a, a, b, b, a, a, b, b].map((p, i) => [i % 2 ? "acting.end" : "acting.start", p.id]));
-    expect(rows.every((r) => r.person_id === lea.id && r.actor === lea.name)).toBe(true);
-    expect(rows.slice(0, 2).map((r) => r.text)).toEqual([`Handelt als ${a.name}`, `Ansicht als ${a.name} beendet`]);
+    expect(rows.every((r) => r.person_id === lea.id)).toBe(true);
+    expect(rows.slice(0, 2).map((r) => r.detail)).toEqual([{ actingPersonId: a.id }, { actingPersonId: a.id }]);
   });
 
   it("stops acting in a club that was suspended meanwhile", async () => {

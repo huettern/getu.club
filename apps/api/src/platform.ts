@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import type { Config } from "./app.js";
-import { platformAudit, clubActor, audit, type PlatformArea } from "./audit.js";
+import { platformAudit, audit, type PlatformArea } from "./audit.js";
 import { cleanEmail, COOKIE, platformAuth } from "./auth.js";
 import { accountClubs, accountInfo, accountName, addMember, COACH, createClub, MEMBER_ROLES } from "./clubs.js";
 import { tx, withAccount, withClub, withPlatform, type Q } from "./db.js";
@@ -9,7 +9,7 @@ import { isV2Api } from "./edge.js";
 import { HttpError } from "./errors.js";
 import { select as feedbackSelect } from "./feedback.js";
 import { checkFeatures, FEATURES, PACKET_OF, type Feature } from "./features.js";
-import { fullName, invitePerson, namePart, removePerson, updatePerson } from "./people.js";
+import { fullName, invitePerson, namePart, removePerson, updatePerson, roleText } from "./people.js";
 import { sha256 } from "./password.js";
 import { csv, imageBodies, LOGO_BODY_LIMIT, readLogo } from "./system.js";
 import { CLIENT_MINIMUM_LABELS, CLIENT_MINIMUM_PROPS, getClientMinimums, getSettings, LABELS, PLATFORM_KEYS, SETTING_PROPS, storePlatform } from "./settings.js";
@@ -173,9 +173,9 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   };
   /** The member in the club's scope, 404 when the person has no login here. */
   const member = async (c: Q, personId: string) => {
-    const m = (await c.query(`SELECT p.name, p.roles, p.account_id FROM person p WHERE p.id = $1 AND p.account_id IS NOT NULL AND p.roles && ${COACH}`, [personId])).rows[0];
+    const m = (await c.query(`SELECT COALESCE(a.email, a.username) AS email, p.roles, p.account_id FROM person p JOIN account a ON a.id = p.account_id WHERE p.id = $1 AND p.account_id IS NOT NULL AND p.roles && ${COACH}`, [personId])).rows[0];
     if (!m) throw new HttpError(404, "not_found");
-    return m as { name: string; roles: string[]; account_id: string };
+    return m as { email: string; roles: string[]; account_id: string };
   };
 
   api.get("/platform/clubs/:id/members", pre, async (req) => members((req.params as any).id));
@@ -194,10 +194,9 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const by = actor(req);
     const intro = `Du wurdest zu «${club.name}» auf GeTu.club hinzugefügt.\nSetze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.`;
     const m = await withClub(db, id, async (c) => {
-      const r = await addMember(c, { email, ...who, roles: MEMBER_ROLES[b.role], known, club: club.name, publicUrl: cfg.publicUrl, send: b.send, by: clubActor(by.name), intro });
-      const text = `Mitglied «${personName}» hinzugefügt (${known ? "bestehendes Login" : "neues Login"}, ${{ coach: "Leiter", head_coach: "Hauptleiter", club_admin: "Admin" }[b.role]})`;
-      await audit(c, clubActor(by.name), "people", "person.create", text, { personId: r.personId });
-      await platformAudit(c, by, "members", "member.add", `${text} in «${club.name}»`, id, { personId: r.personId });
+      const r = await addMember(c, { email, ...who, roles: MEMBER_ROLES[b.role], known, club: club.name, publicUrl: cfg.publicUrl, send: b.send, by: "platform", intro });
+      await audit(c, "platform", "people", "person.create", { personId: r.personId, roles: MEMBER_ROLES[b.role] });
+      await platformAudit(c, by, "members", "member.add", `Mitglied ${email} hinzugefügt (${known ? "bestehendes Login" : "neues Login"}, ${{ coach: "Leiter", head_coach: "Hauptleiter", club_admin: "Admin" }[b.role]}) in «${club.name}»`, id, { personId: r.personId });
       return r;
     });
     reply.code(201);
@@ -208,13 +207,15 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const { id, personId } = req.params as { id: string; personId: string };
     const b = req.body as { role?: (typeof ROLES)[number]; loginLocked?: boolean };
     const by = actor(req);
-    await clubRow(id);
+    const club = await clubRow(id);
     await withClub(db, id, async (c) => {
       const cur = await member(c, personId);
       const self = (await c.query("SELECT id FROM person WHERE account_id = $1", [by.accountId])).rows[0]?.id; // The caller's own person in this club, if they are a member.
       const roles = b.role && [...MEMBER_ROLES[b.role], ...cur.roles.filter((r: string) => r === "participant" || r === "js_coach")]; // The club's own flags (participant and js_coach) stay as they are.
-      const text = await updatePerson(c, personId, { roles, loginLocked: b.loginLocked }, clubActor(by.name), self);
-      if (text) await platformAudit(c, by, "members", "member.update", text, id, { personId });
+      const done = await updatePerson(c, personId, { roles, loginLocked: b.loginLocked }, "platform", self);
+      if (!done) return;
+      const what = [done.roles && `Rolle zu ${roleText(done.roles)}`, done.loginLocked !== undefined && (done.loginLocked ? "Login gesperrt" : "Login entsperrt")].filter(Boolean).join(", ");
+      await platformAudit(c, by, "members", "member.update", `Mitglied ${cur.email} in «${club.name}» geändert: ${what}`, id, { personId });
     });
     return (await members(id, personId))[0];
   });
@@ -222,11 +223,11 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   api.delete("/platform/clubs/:id/members/:personId", pre, async (req, reply) => {
     const { id, personId } = req.params as { id: string; personId: string };
     const by = actor(req);
-    await clubRow(id);
+    const club = await clubRow(id);
     await withClub(db, id, async (c) => {
-      await member(c, personId);
-      const n = await removePerson(c, personId, clubActor(by.name), "unlink");
-      await platformAudit(c, by, "members", "member.remove", `Mitglied «${n}» entfernt`, id, { personId });
+      const { email } = await member(c, personId);
+      await removePerson(c, personId, "platform", "unlink");
+      await platformAudit(c, by, "members", "member.remove", `Mitglied ${email} aus «${club.name}» entfernt`, id, { personId });
     });
     return reply.code(204).send();
   });
@@ -236,10 +237,10 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const by = actor(req);
     const club = await clubRow(id);
     return withClub(db, id, async (c) => {
-      await member(c, personId);
+      const { email } = await member(c, personId);
       const intro = `Du wurdest zu «${club.name}» auf GeTu.club hinzugefügt.\nSetze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.`;
-      const r = await invitePerson(c, cfg.publicUrl, personId, { by: clubActor(by.name), send: (req.body as { send?: boolean } | null)?.send, intro });
-      await platformAudit(c, by, "members", "member.invite", `Einmal-Link für ein Mitglied von «${club.name}» erzeugt`, id, { personId });
+      const r = await invitePerson(c, cfg.publicUrl, personId, { by: "platform", send: (req.body as { send?: boolean } | null)?.send, intro });
+      await platformAudit(c, by, "members", "member.invite", `Einmal-Link für ${email} von «${club.name}» erzeugt`, id, { personId });
       return r;
     });
   });

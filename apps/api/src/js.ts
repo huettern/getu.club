@@ -1,6 +1,6 @@
 import { zurichToday } from "./clock.js";
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { audit, dmy } from "./audit.js";
+import { audit } from "./audit.js";
 import { auth } from "./auth.js";
 import { isV2Api } from "./edge.js";
 import { SKIPPED, V1 } from "./attendance.js";
@@ -184,7 +184,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
       await checkAdded(q, times, []);
       const id = (await idTaken(() => q.query("INSERT INTO js_course (id, name, date_from, date_to) VALUES (COALESCE($4::uuid, gen_random_uuid()), $1, $2, $3) RETURNING id", [b.name.trim(), b.from, b.to, b.id ?? null]))).rows[0].id as string;
       await write(q, { id, name: b.name.trim(), ndsNumber: clean(b.ndsNumber), place: clean(b.place), from: b.from, to: b.to, archived: false, groupIds: b.groupIds, times: [], ...ct }, v2 ? times : true);
-      await audit(q, req.user!, "people", "js.course.create", `J+S-Kurs «${b.name.trim()}» angelegt`, { courseId: id });
+      await audit(q, req.user!, "people", "js.course.create", { courseId: id });
       return out(q, await loadCourse(q, id));
     });
     reply.status(201);
@@ -202,8 +202,8 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
       const times = v2 && b.times ? [...new Map(b.times.map((t) => [key(t), t])).values()] : null;
       if (times && b.archived !== true) await checkAdded(q, times, cur.times);
       await write(q, next, v2 ? times ?? false : b.groupIds !== undefined && [...b.groupIds].sort().join() !== cur.groupIds.join());
-      if (b.archived !== undefined && b.archived !== cur.archived) await audit(q, req.user!, "people", "js.course.archive", `J+S-Kurs «${cur.name}» ${b.archived ? "archiviert" : "wiederhergestellt"}`, { courseId: cur.id });
-      else await audit(q, req.user!, "people", "js.course.update", `J+S-Kurs «${cur.name}» geändert`, { courseId: cur.id });
+      if (b.archived !== undefined && b.archived !== cur.archived) await audit(q, req.user!, "people", "js.course.archive", { courseId: cur.id, archived: b.archived });
+      else await audit(q, req.user!, "people", "js.course.update", { courseId: cur.id });
       return out(q, await loadCourse(q, cur.id));
     });
   });
@@ -228,7 +228,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
       // An upsert, so two first writes cannot fail on the key; on a conflict a `Ct` stays only if its id is the stored row's, else the stored one is cleared.
       if (want) await idTaken(() => q.query("INSERT INTO js_course_function (id, course_id, person_id, function, function_ct) VALUES (COALESCE($4::uuid, gen_random_uuid()), $1, $2, $3, $5) ON CONFLICT (club_id, course_id, person_id) DO UPDATE SET function = EXCLUDED.function, function_ct = CASE WHEN EXCLUDED.function_ct IS NULL THEN js_course_function.function_ct WHEN js_course_function.id = EXCLUDED.id THEN EXCLUDED.function_ct END", [id, personId, want, o.id ?? null, o.functionCt ?? null]));
       else await q.query("DELETE FROM js_course_function WHERE course_id = $1 AND person_id = $2", [id, personId]);
-      await audit(q, req.user!, "people", "js.course.function", `J+S-Kurs «${c.name}»: Funktion von «${p.name}» ${want ? `auf ${want === "leiter" ? "Leiter/in" : "Hilfsleiter/in"} gesetzt` : "zurückgesetzt"}`, { courseId: id, personId });
+      await audit(q, req.user!, "people", "js.course.function", { courseId: id, personId });
     });
   };
   if (v2) {
@@ -265,7 +265,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
             .catch((e) => { const t = jsTaken(e); throw t instanceof HttpError ? new HttpError(t.status, t.code, undefined, { personId: r.personId }) : e; });
           set += n.rowCount ?? 0;
         }
-        if (set) await audit(c, req.user!, "people", "person.js_import", `J+S-Nummern eingelesen: ${set} gesetzt`, { count: set });
+        if (set) await audit(c, req.user!, "people", "person.js_import", { count: set });
         return { set, skipped: rows.length - set };
       });
     });
@@ -294,7 +294,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
       const p = await period(c, course, q, true);
       if (v2 && !sheet && !course.place) throw new HttpError(409, "js_place_missing");
       const file = sheet ? formatSheet(await buildSheet(c, p.from, p.to, undefined, course)) : formatAwk((await buildAwk(c, p.from, p.to, undefined, { id: course.id, place: course.place })).lines);
-      await audit(c, req.user!, "people", "js.export", `J+S-Kurs «${course.name}» exportiert (${sheet ? "Tabelle" : "NDS"}, ${dmy(p.from)} bis ${dmy(p.to)})`, { courseId: course.id, format: sheet ? "sheet" : "nds", from: p.from, to: p.to, lines: file.split("\r\n").length - 2 });
+      await audit(c, req.user!, "people", "js.export", { courseId: course.id, format: sheet ? "sheet" : "nds", from: p.from, to: p.to, lines: file.split("\r\n").length - 2 });
       reply.header("Content-Disposition", `attachment; filename="${sheet ? "anwesenheit" : "nds-awk"}-${slug(course.name)}-${p.from}-${p.to}.csv"`).type("text/csv; charset=utf-8");
       return file;
     });
@@ -320,7 +320,7 @@ export function jsRoutes(api: FastifyInstance, db: Db) {
       const cur = (await c.query("SELECT js_number AS js FROM person WHERE id = $1 FOR UPDATE", [id])).rows[0];
       if (!cur) throw new HttpError(404, "not_found");
       await c.query("UPDATE person SET js_number = $2, js_number_ct = COALESCE($3, js_number_ct), js_number_bidx = COALESCE($4, js_number_bidx) WHERE id = $1", [id, jsNumber, b.jsNumberCt ?? null, b.jsNumberBidx ?? null]).catch((e) => { throw jsTaken(e); });
-      if (cur.js !== jsNumber) await audit(c, req.user!, "people", "person.update", `Person geändert: J+S-Nummer`, { personId: id });
+      if (cur.js !== jsNumber) await audit(c, req.user!, "people", "person.update", { personId: id, fields: ["jsNumber"] });
       return { personId: id, jsNumber, ...(v2 && { jsNumberCt: (await c.query("SELECT b64u(js_number_ct) AS ct FROM person WHERE id = $1", [id])).rows[0].ct }) };
     });
   });

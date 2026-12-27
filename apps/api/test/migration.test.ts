@@ -403,7 +403,7 @@ describe("the migration runner", () => {
   it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names).toEqual([...names].sort());
-    expect(names.slice(-6)).toEqual(["047_getu_sealed.sql", "048_privacy_acceptance_closed.sql", "049_support_grants.sql", "050_contests.sql", "051_feedback_sealed.sql", "052_acting_person.sql"]);
+    expect(names.slice(-7)).toEqual(["047_getu_sealed.sql", "048_privacy_acceptance_closed.sql", "049_support_grants.sql", "050_contests.sql", "051_feedback_sealed.sql", "052_acting_person.sql", "053_log_ids.sql"]);
   });
 
   it("refuses a repeated number and a missing packet folder", () => {
@@ -918,10 +918,39 @@ describe("a full migrate", () => {
     try {
       await migrate(p);
       await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
-      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 052_acting_person.sql is already applied/);
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 053_log_ids.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);
     }
+  });
+});
+
+describe("migration 053_log_ids", () => {
+  it("empties the two club logs, keeps the platform log without names, and needs no text any more", async () => {
+    await at030(async () => {}, async (p, q) => {
+      const g = (await q.query("INSERT INTO person (name, roles, section) VALUES ('Lea', '{coach}', 'Tu') RETURNING id")).rows[0].id;
+      await q.query("INSERT INTO audit_log (person_id, actor, area, action, text) VALUES ($1, 'Lea', 'system', 'x', 't')", [g]);
+      await q.query("INSERT INTO attendance_log (date, person_id, text) VALUES ('2026-12-07', $1, 't')", [g]);
+      const acc = (await q.query("INSERT INTO account (email) VALUES ('lea@getu.test') RETURNING id")).rows[0].id;
+      const row = (id: string | null, actor: string, action: string, text: string) => q.query("INSERT INTO platform_audit (account_id, actor, area, action, text) VALUES ($1, $2, 'clubs', $3, $4)", [id, actor, action, text]);
+      await row(acc, "Lea", "member.add", "Mitglied «Tom» hinzugefügt");
+      await row(null, "Plattform (CLI)", "club.create", "Verein «TV Musterdorf» angelegt, erster Admin: «Tom»");
+      await row(null, "Karin", "member.remove", "Mitglied «Tom» entfernt");
+      await row(null, "Karin", "member.update", "Person «Tom» geändert");
+      const people = (await q.query("SELECT count(*)::int AS n FROM person")).rows[0].n;
+
+      await migrate(p);
+
+      expect((await q.query("SELECT (SELECT count(*) FROM audit_log)::int AS a, (SELECT count(*) FROM attendance_log)::int AS b, (SELECT count(*) FROM person)::int AS p")).rows[0]).toEqual({ a: 0, b: 0, p: people });
+      expect((await q.query("SELECT actor, text FROM platform_audit ORDER BY id")).rows).toEqual([
+        { actor: "lea@getu.test", text: "Mitglied hinzugefügt" },
+        { actor: "Plattform (CLI)", text: "Verein «TV Musterdorf» angelegt" },
+        { actor: "Gelöschtes Konto", text: "Mitglied entfernt" },
+        { actor: "Gelöschtes Konto", text: "Mitglied geändert" },
+      ]);
+      await q.query("INSERT INTO audit_log (area, action) VALUES ('system', 'x')");
+      await q.query("INSERT INTO attendance_log (date, person_id) VALUES ('2026-12-07', $1)", [g]);
+    });
   });
 });

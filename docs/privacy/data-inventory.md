@@ -20,7 +20,7 @@ Date: 2026-12-23 · Source: getu migrations `001`–`048` and the planned `049` 
 | club.slug, name, status, features, packets, created_at | club identity | meta | keep; `name` stays plaintext (needed for login and club list) — say so in the processing agreement |
 | club.logo, logo_type | club logo | meta | keep (public-facing) |
 | platform_setting.* | login rules, backup state, privacy URL; `minAndroidVersion`, `minIosVersion` (lowest app version the server answers, ADR 0002 decision 5) | meta | keep; the two version keys are new |
-| platform_audit.text, actor | platform actions | meta | keep; must not contain member names (ADR 0012) |
+| platform_audit.text, actor | platform actions | meta | e-mail addresses and club names, never a person's name (ADR 0012) |
 | feedback_api_key.* | script keys | meta | keep |
 | app_environment, schema_migration | technical | — | keep |
 | *(new)* request_count_day (`038`) | `day`, `prefix` (`/api/v1`, `/api/v2`), `route` (matched pattern such as `GET /plan`, never a concrete path), `client` (`<platform>/<version>` from `X-Client`, or `unknown`), `count`; no person, club, session or address, so no row-level security (ADR 0014 decision 3) | meta | new; operation and capacity planning and the v1 retirement decision |
@@ -72,8 +72,9 @@ The club keys the person holds (`clubKeys`, Android; `KeyModel`, iOS) stay in me
 | attendance (date, person_id, group_id, session_id) | **who was present (M)** | personal | sealed in `attendance_group.present_ct` (one list of member ids per group activity, `046`); the table stays until the contract release, then is dropped |
 | attendance_leader (date, group, session_id, person, function) | who led | personal / js | `function` sealed in `attendance_leader.function_ct` (`046`, personal); `person` by member id stays plaintext, now structure (like the coach slot, ADR 0020 decision for Noah 1) |
 | attendance_driver (date, person) | who drove | structure | by member id stays plaintext, reclassified personal → structure (ADR 0020 decision for Noah 1; `046`) |
-| attendance_log.text, detail | change log with names | personal | structured ids only (ADR 0012) |
-| audit_log.actor, text, detail | change log with names | personal | structured ids only (ADR 0012) |
+| attendance_log.detail | attendance history: count, ids of leaders and drivers | structure | no names; `attendance_log.text` is always empty from `053` on (structure), dropped by the contract release (ADR 0012) |
+| *(new)* API `AttendanceDay.log[].present`, `leaderIds`, `driverIds`, `actingPersonId`; `AuditEntry.detail` (v2) | as `attendance_group.present_count`, `attendance_leader.person_id`, `attendance_driver.person_id`, `audit_log.detail` | structure | new (ADR 0012) |
+| audit_log.detail | change log: ids, codes, counts, dates, field names, acting role codes | structure | no names or amounts; `audit_log.actor` and `text` are always empty from `053` on (structure), dropped by the contract release (ADR 0012) |
 | setting.* (club) | season start, pay rates, texts | js (pay rates) / structure | pay rates sealed in `value_ct` (`046`; only key `payRates` may carry it); the rest stays; plaintext `value` of pay rates stays until R3 |
 | js_course.name, nds_number, place | J+S course, its place (free text) | js | sealed in `name_ct`, `nds_number_ct`, `place_ct` (`046`); plaintext stays until R3 |
 | js_course.date_from, date_to, archived; js_course_time | period, covered training times (training, weekday, start) | structure | keep |
@@ -84,7 +85,7 @@ The club keys the person holds (`clubKeys`, Android; `KeyModel`, iOS) stay in me
 | packet_getu_element_list_assignee.person_id/group_id | who practises a list **(M)** | personal | sealed in `packet_getu_element_list.assignees_ct` (`047`); the table stays until the contract release, then is dropped |
 | packet_getu_element_import.summary, file_sha256 | import record | structure | keep |
 | packet_getu_element_abbreviation | search abbreviations | structure (generic terms; was club_words, reclassified in `047`) | keep plaintext |
-| mail_outbox.to_addr, subject, bodies | outgoing mail | meta / personal | bodies minimised and deleted after 7 days (ADR 0012) |
+| mail_outbox.* | outgoing mail | meta | no names; a sent or failed row is deleted 7 days after its last attempt (ADR 0012) |
 | feedback.text, page_title, client, screenshot | user feedback | personal | `text` and `screenshot` sealed to the platform feedback key in `text_sealed`, `screenshot_sealed` (`051`, ADR 0024 decision 5); opt-in screenshot; club admins no longer read them; plaintext columns dropped by the feedback contract migration |
 | *(new)* feedback.text_sealed, screenshot_sealed (`051`) | the message and the opted-in screenshot as sealed boxes to the platform feedback key (ADR 0024); only the maintainers' feedback key opens them | personal | new; kept as long as the feedback row |
 | *(new)* club_grant_log (`049`, the «grant log») | per club: hash-chained, append-only entries `grant` (signed grant: scopes, end time, the reason written for the platform team, the support public key; the granting admin's account id) and `end` (who ended it, or expiry); `seq`, `at`, `entry`, `hash`. No foreign key to `account`; the API role has no update or delete | meta | new; each entry kept 2 years from `at`, then deleted by the owner-role job (anchor kept); part of the club export; deleted with the club |

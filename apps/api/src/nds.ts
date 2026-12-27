@@ -241,7 +241,7 @@ export function ndsRoutes(api: FastifyInstance, db: Db) {
       if (courseId && !course) throw new HttpError(404, "not_found");
       const period = await buildPeriod(c, from, to);
       // The export of a course is audited like the file of `GET /js/courses/{id}/export.csv`; the client builds the file, so there is no format.
-      if (course) await audit(c, req.user!, "people", "js.export", `J+S-Kurs «${course.name}» exportiert (${dmy(from)} bis ${dmy(to)})`, { courseId, from, to, lines: period.entries.length });
+      if (course) await audit(c, req.user!, "people", "js.export", { courseId, from, to, lines: period.entries.length });
       return period;
     });
   });
@@ -268,7 +268,7 @@ export function ndsRoutes(api: FastifyInstance, db: Db) {
         // The unique index decides a race with another save: the whole import then fails.
         try { for (const e of set) await c.query("UPDATE person SET js_number = $2 WHERE id = $1 AND js_number IS NULL", [e.personId, e.jsNumber]); }
         catch (e) { throw jsTaken(e); }
-        await audit(c, req.user!, "people", "person.js_import", `J+S-Nummern aus der NDS eingelesen: ${set.length} gesetzt`, { count: set.length });
+        await audit(c, req.user!, "people", "person.js_import", { count: set.length });
       }
       return { applied: !b.dryRun, entries };
     });
