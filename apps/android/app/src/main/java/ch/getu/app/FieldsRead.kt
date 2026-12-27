@@ -104,7 +104,7 @@ suspend fun planDays(api: Api, keys: KeyFlow, from: LocalDate, to: LocalDate, o:
 }
 
 /** The present lists and Leitung functions of a day, opened; a failed open throws [ch.getu.app.crypto.CryptoRefused]: the day shows as an error. */
-fun KeyFlow.openDay(a: AttendanceDay, o: Owners = Owners()): AttendanceDay = a.copy(log = a.log.map { e -> e.copy(by = o.ref(e.by), group = e.group?.let(o::groupRef)) }, groups = a.groups.map { g ->
+fun KeyFlow.openDay(a: AttendanceDay, o: Owners = Owners()): AttendanceDay = a.copy(log = a.log.map { e -> e.copy(group = e.group?.let(o::groupRef)) }, groups = a.groups.map { g ->
     val present = if (g.presentCt != null && g.rowId != null) Json.parseToJsonElement(open(Fields.PRESENT, g.rowId, g.presentCt)).jsonArray.map { it.jsonPrimitive.content }.toSet() else null
     val names = o.people
     g.copy(

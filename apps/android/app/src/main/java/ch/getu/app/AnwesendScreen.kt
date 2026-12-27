@@ -123,7 +123,7 @@ private val COACH_ROLES = setOf(ch.getu.app.logic.Role.coach, ch.getu.app.logic.
 private val ZURICH = ZoneId.of("Europe/Zurich")
 private fun time(at: OffsetDateTime) = at.atZoneSameInstant(ZURICH).format(DateTimeFormatter.ofPattern("HH:mm"))
 private fun slot(g: AttendanceDayGroupsInner) = if (g.startTime != null) "${g.startTime}–${g.endTime}" else "Ohne Zeit"
-private fun logKey(e: AttendanceDayLogInner) = "${e.at}|${e.by.id}|${e.text}"
+private fun logKey(e: AttendanceDayLogInner) = "${e.at}|${e.by.id}|${e.group?.id}|${e.entryKind}"
 
 /** The Anwesenheit screen (web: `apps/web/src/Anwesenheit.tsx`). Local edits live here and survive rotation; a load replaces them, and nothing refetches by itself. */
 class AnwesendViewModel : ViewModel() {
@@ -133,6 +133,7 @@ class AnwesendViewModel : ViewModel() {
         val loaded: AttendanceDay? = null, val present: Set<String> = emptySet(), val kind: String = AttendanceKind.Training, val duration: Int? = null,
         val leaders: Map<String, List<UUID>> = emptyMap(), // only the groups whose Leitung was edited here
         val drivers: Set<UUID> = emptySet(),
+        val people: Map<UUID, String> = emptyMap(), // everybody by id, for the names in the log
         val coaches: List<Person> = emptyList(), val empties: Set<String> = emptySet(), val skips: Set<String> = emptySet(), val loading: Boolean = true, val loadError: Boolean = false, val busy: Boolean = false, val error: String = "", val notice: String = "",
     ) {
         val names get() = coaches.associate { it.id to it.name } + loaded?.groups.orEmpty().flatMap { g -> g.leaders.map { it.id to it.name } }
@@ -143,6 +144,7 @@ class AnwesendViewModel : ViewModel() {
         val edits get() = loaded?.let { hasEdits(diff, kind != it.kind || duration != it.durationMin, driving.toSet() != it.drivers.map { d -> d.id }.toSet()) } ?: false
         val dayChanged get() = loaded?.let { kind != it.kind || duration != it.durationMin } ?: false
         val driversChanged get() = loaded?.let { driving.toSet() != it.drivers.map { d -> d.id }.toSet() } ?: false
+        fun personName(id: UUID) = people[id] ?: if (people.isEmpty()) "…" else "gelöschte Person"
         fun leadersOf(g: AttendanceDayGroupsInner) = leaders[entryKey(g)] ?: g.leaders.map { it.id }
     }
 
@@ -163,10 +165,12 @@ class AnwesendViewModel : ViewModel() {
                 val day = api.call { api.attendance.getAttendance(LocalDate.parse(date), perSession = true) }
                 val o = owners(api, GetuApp.keys)
                 val a = GetuApp.keys.openDay(day, o)
-                // The leaders list only decorates; a failure must not hide the day.
-                val coaches = try { api.call { api.people.listPeople() }.filter { p -> p.roles.any { it in COACH_ROLES } }.map { p -> p.copy(name = o.people[p.id] ?: p.name) }.let { l -> if (o.people.isEmpty()) l else l.sortedWith { x, y -> ch.getu.app.logic.byName(x.name, y.name) } } } catch (e: ApiError) { state.value.coaches }
+                // The people list only names and offers leaders; a failure must not hide the day.
+                val all = try { api.call { api.people.listPeople() }.map { p -> p.copy(name = o.people[p.id] ?: p.name) } } catch (e: ApiError) { null }
+                val coaches = all?.filter { p -> p.roles.any { it in COACH_ROLES } }?.let { l -> if (o.people.isEmpty()) l else l.sortedWith { x, y -> ch.getu.app.logic.byName(x.name, y.name) } } ?: state.value.coaches
+                val people = all?.let { l -> l.associate { it.id to it.name } + o.people } ?: state.value.people
                 ensureActive() // A replaced load can swallow its wrapped IOException in the inner catch, so check before writing.
-                state.update { fresh(a, State(coaches = coaches)) }
+                state.update { fresh(a, State(people = people, coaches = coaches)) }
             } catch (e: Exception) {
                 ensureActive() // A cancelled load must not report an error: its IOException arrives wrapped as an ApiError. A present list that does not open (CryptoRefused) also shows as an error.
                 // The old day must not stay under the new date: a save would write to the old one.
@@ -199,12 +203,15 @@ class AnwesendViewModel : ViewModel() {
             val diff = s.diff
             val fn = s.coaches.associate { it.id to (it.coachFunctionCt?.let { ct -> runCatching { GetuApp.keys.open(Fields.COACH_FUNCTION, it.id, ct) }.getOrNull() } ?: it.coachFunction) }
             val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), saveGroups(l.groups, s.present, diff, fn::get, GetuApp.keys::seal), s.duration)
-            val a = GetuApp.keys.openDay(api.call { api.attendance.saveAttendance(l.date, body, perSession = true) }, owners(api, GetuApp.keys))
+            val day = api.call { api.attendance.saveAttendance(l.date, body, perSession = true) }
+            val o = owners(api, GetuApp.keys)
+            val a = GetuApp.keys.openDay(day, o)
+            val named = s.copy(people = s.people + o.people)
             val seen = l.log.map(::logKey).toSet()
             val others = a.log.filter { logKey(it) !in seen && it.by.id != meId }
-            val notice = if (others.isEmpty()) "" else "Seit dem Laden geändert: ${others.joinToString("; ") { "${logSentence(it)} (${time(it.at)})" }}"
+            val notice = if (others.isEmpty()) "" else "Seit dem Laden geändert: ${others.joinToString("; ") { "${logSentence(it, named::personName)} (${time(it.at)})" }}"
             // The picked day changed while saving: the answer is for another day.
-            state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else fresh(a, cur).copy(notice = notice) }
+            state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else fresh(a, cur).copy(people = named.people, notice = notice) }
             "Gespeichert · " + diff.mapNotNull { d -> l.groups.find { it.group.id == d.groupId }?.group?.name }.distinct().ifEmpty { listOf(a.kind) }.joinToString(", ")
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
@@ -435,7 +442,7 @@ private fun Day(l: AttendanceDay, st: AnwesendViewModel.State, me: Me, vm: Anwes
                     val now = System.currentTimeMillis()
                     l.log.groupBy { it.group?.name ?: "Fahrten" }.forEach { (title, es) ->
                         Text(title, style = MaterialTheme.typography.titleMedium)
-                        es.forEach { e -> Text("${logSentence(e)} · ${relTime(now - e.at.toInstant().toEpochMilli())}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal), color = Tok.inkMuted) }
+                        es.forEach { e -> Text("${logSentence(e, st::personName)} · ${relTime(now - e.at.toInstant().toEpochMilli())}", style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal), color = Tok.inkMuted) }
                     }
                     Muted("Alle dürfen ergänzen und korrigieren. Gespeicherte Änderungen erscheinen hier mit Name und Zeit.")
                 }

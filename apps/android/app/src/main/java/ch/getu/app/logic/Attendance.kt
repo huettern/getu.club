@@ -168,22 +168,23 @@ fun relTime(ms: Long): String {
     return when { m < 1 -> "gerade eben"; m < 60 -> "vor $m Min."; m < 1440 -> "vor ${m / 60} Std."; else -> "vor ${m / 1440} Tg." }
 }
 
-/** A log entry in plain language, built from the structured fields; `text` is shown only when they are missing. */
-fun logSentence(e: AttendanceDayLogInner): String {
-    val kind = e.entryKind ?: return e.text
-    if (kind == "drivers") {
-        val d = e.drivers ?: return e.text
-        return if (d.isEmpty()) "Fahrt: keine Fahrt erfasst" else "Fahrt: ${d.joinToString(", ")}"
-    }
-    val group = e.group?.name ?: return e.text
-    val who = e.by.name
-    val out = mutableListOf<String>()
-    e.added?.takeIf { it.isNotEmpty() }?.let { out += "$who hat ${it.joinToString(", ")} ($group) als anwesend markiert" }
-    e.removed?.takeIf { it.isNotEmpty() }?.let { out += "$who hat ${it.joinToString(", ")} ($group) als abwesend markiert" }
-    if (e.empty == true) out += "$who hat $group als «Kein Training» erfasst"
-    if (e.skipped == true) out += "$who hat $group als «Nicht erfasst» markiert"
-    e.leaders?.let { out += if (it.isEmpty()) "$who hat die Leitung von $group entfernt" else "$who hat die Leitung von $group auf ${it.joinToString(", ")} gesetzt" }
-    return if (out.isEmpty()) e.text else out.joinToString("; ")
+/**
+ * A log entry in plain language (table in docs/adr/0012-server-written-text.md); `name` resolves a person id.
+ * `entryKind` «drivers» is an entry of the Fahrt (ride) list, «group» one on the attendance, the Leitung or «Kein Training» of `group`.
+ */
+fun logSentence(e: AttendanceDayLogInner, name: (UUID) -> String): String {
+    fun names(ids: List<UUID>) = ids.map(name).sortedWith { a, b -> byName(a, b) }.joinToString(", ")
+    if (e.entryKind == "drivers") return e.driverIds?.takeIf { it.isNotEmpty() }?.let { "Fahrt: ${names(it)}" } ?: "Fahrt: keine Fahrt erfasst"
+    val who = name(e.by.id) + e.actingPersonId?.let { " als ${name(it)}" }.orEmpty()
+    val group = e.group?.name ?: "gelöschte Gruppe"
+    val out = listOfNotNull(
+        e.present?.takeIf { it > 0 }?.let { "$who hat $group erfasst: $it anwesend" },
+        "$who hat die Erfassung von $group aufgehoben".takeIf { e.present == 0 && e.empty != true && e.skipped != true },
+        "$who hat $group als «Kein Training» erfasst".takeIf { e.empty == true },
+        "$who hat $group als «Nicht erfasst» markiert".takeIf { e.skipped == true },
+        e.leaderIds?.let { if (it.isEmpty()) "$who hat die Leitung von $group entfernt" else "$who hat die Leitung von $group auf ${names(it)} gesetzt" },
+    )
+    return if (out.isEmpty()) "$who hat $group gespeichert" else out.joinToString("; ")
 }
 
 /** Example label: "Tu 1 · K1" (name, then level). */

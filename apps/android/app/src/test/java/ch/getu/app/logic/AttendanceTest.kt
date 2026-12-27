@@ -153,19 +153,22 @@ class AttendanceTest {
         assertEquals(GroupStatus(GroupTone.Done, "✓ Erfasst: 2 von 8 da", false), groupStatus(true, false, 2, 8, false, false, skipped = true)) // names win
     }
 
-    @Test fun changeLogInPlainLanguage() {
-        val lea = PersonRef(u("lea"), "Lea Muster")
-        val tu1 = PersonRef(u("tu1"), "Tu 1")
-        fun e(group: PersonRef? = tu1, kind: String? = "group", added: List<String>? = null, removed: List<String>? = null, empty: Boolean? = null, leaders: List<String>? = null, drivers: List<String>? = null, text: String = "anderer Text", skipped: Boolean? = null) =
-            AttendanceDayLogInner(java.time.OffsetDateTime.parse("2026-11-10T10:00:00Z"), lea, text, group, kind, added, removed, empty, leaders = leaders, drivers = drivers, skipped = skipped)
-        assertEquals("Lea Muster hat Kevin (Tu 1) als anwesend markiert; Lea Muster hat Anna, Urs (Tu 1) als abwesend markiert", logSentence(e(added = listOf("Kevin"), removed = listOf("Anna", "Urs"))))
-        assertEquals("Lea Muster hat Tu 1 als «Kein Training» erfasst; Lea Muster hat die Leitung von Tu 1 auf Marco, Timo gesetzt", logSentence(e(empty = true, leaders = listOf("Marco", "Timo"))))
-        assertEquals("Lea Muster hat Tu 1 als «Nicht erfasst» markiert", logSentence(e(skipped = true)))
-        assertEquals("Lea Muster hat die Leitung von Tu 1 entfernt", logSentence(e(leaders = emptyList())))
-        assertEquals("Fahrt: keine Fahrt erfasst", logSentence(e(null, "drivers", drivers = emptyList())))
-        assertEquals("Fahrt: Greta, Urs", logSentence(e(null, "drivers", drivers = listOf("Greta", "Urs"))))
-        assertEquals("anderer Text", logSentence(e(kind = null))) // an older server: the text as it is
-        assertEquals("anderer Text", logSentence(e())) // a group entry without any change
+    private val logNames = mapOf(u("u") to "Lea Muster", u("m") to "Marco", u("t") to "Timo")
+    private fun logEntry(group: PersonRef? = PersonRef(u("g1"), "Tu 1"), kind: String = "group", present: Int? = null, leaders: List<UUID>? = null, drivers: List<UUID>? = null, empty: Boolean? = null, skipped: Boolean? = null, acting: UUID? = null) =
+        AttendanceDayLogInner(java.time.OffsetDateTime.parse("2027-01-05T10:00:00Z"), PersonRef(u("u"), ""), "", group = group, actingPersonId = acting, entryKind = kind, present = present, leaderIds = leaders, driverIds = drivers, empty = empty, skipped = skipped)
+    private fun sentence(e: AttendanceDayLogInner) = logSentence(e) { logNames[it] ?: "gelöschte Person" }
+
+    @Test fun attendanceLogInPlainLanguageFromTheStructuredFields() {
+        assertEquals("Lea Muster hat Tu 1 erfasst: 12 anwesend", sentence(logEntry(present = 12)))
+        assertEquals("Lea Muster hat die Erfassung von Tu 1 aufgehoben", sentence(logEntry(present = 0, empty = false, skipped = false)))
+        assertEquals("Lea Muster hat Tu 1 als «Kein Training» erfasst; Lea Muster hat die Leitung von Tu 1 auf Marco, Timo gesetzt", sentence(logEntry(present = 0, empty = true, leaders = listOf(u("t"), u("m")))))
+        assertEquals("Lea Muster hat Tu 1 als «Nicht erfasst» markiert", sentence(logEntry(present = 0, skipped = true)))
+        assertEquals("Lea Muster hat die Leitung von Tu 1 entfernt", sentence(logEntry(leaders = emptyList())))
+        assertEquals("Fahrt: keine Fahrt erfasst", sentence(logEntry(group = null, kind = "drivers", drivers = emptyList())))
+        assertEquals("Fahrt: gelöschte Person, Timo", sentence(logEntry(group = null, kind = "drivers", drivers = listOf(u("t"), u("gone")))))
+        assertEquals("Lea Muster hat gelöschte Gruppe erfasst: 1 anwesend", sentence(logEntry(group = null, present = 1)))
+        assertEquals("Lea Muster hat Tu 1 gespeichert", sentence(logEntry()))
+        assertEquals("Lea Muster als Marco hat Tu 1 erfasst: 3 anwesend", sentence(logEntry(present = 3, acting = u("m"))))
     }
 
     @Test fun relativeTimeAndOpenCountOfADay() {
