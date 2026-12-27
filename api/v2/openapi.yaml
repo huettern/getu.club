@@ -636,6 +636,13 @@ paths:
 
         `from` and `to` are Europe/Zurich dates, both inclusive. There is no way
         to change or delete entries.
+
+
+        Entries hold ids, codes, counts, dates and field names only (ADR 0012):
+        the client builds the sentence from `action` and `detail`
+
+        (table in ADR 0012) and resolves names from the lists it opens (`GET
+        /people`, `/trainings`, `/groups`, `/facilities`).
       parameters:
         - $ref: '#/components/parameters/AuditArea'
         - $ref: '#/components/parameters/AuditPerson'
@@ -678,12 +685,15 @@ paths:
   /audit.csv:
     get:
       operationId: exportAudit
+      deprecated: true
       tags:
         - system
       summary: Change log as CSV
       description: >-
-        Role club_admin. Same filters as `listAudit` (no cursor), all matching
-        entries, columns Zeit, Person, Bereich, Aktion, Was.
+        Deprecated, the contract release (ADR 0020 pull request 11) removes it;
+        the client builds the file from `listAudit` (ADR 0012), here Person and
+        Was are empty. Role club_admin. Same filters as `listAudit` (no cursor),
+        all matching entries, columns Zeit, Person, Bereich, Aktion, Was.
       parameters:
         - $ref: '#/components/parameters/AuditArea'
         - $ref: '#/components/parameters/AuditPerson'
@@ -8870,13 +8880,15 @@ components:
             - 'null'
           format: uuid
           description: >-
-            The acting person; null for a lockout or when that person was
-            removed.
+            The acting person. Null when `detail.by` is set (`platform`: a
+            platform admin or the platform's command line; `system`: the server
+            itself, lockouts included), else that person was removed.
         actor:
           type: string
+          deprecated: true
           description: >-
-            The acting person's name as it was then, or the login identifier
-            (e-mail or username) tried for a lockout.
+            Deprecated, always empty (ADR 0012); the contract release removes
+            it. Clients resolve `personId`, else `detail.by`.
         area:
           type: string
           x-extensible-enum:
@@ -8894,10 +8906,18 @@ components:
           description: Machine-readable kind, for example `plan.generate`.
         text:
           type: string
-          description: German one-line description built by the server.
+          deprecated: true
+          description: >-
+            Deprecated, always empty (ADR 0012); the contract release removes
+            it. Clients build the sentence from `action` and `detail`.
         detail:
           type: object
           additionalProperties: true
+          description: >-
+            Ids, codes, counts, dates and changed field names per `action`
+            (table in ADR 0012); never a name, an address, an amount or free
+            text.
+          x-data-class: structure
     FeedbackKind:
       type: string
       x-extensible-enum:
@@ -10145,54 +10165,91 @@ components:
                 $ref: '#/components/schemas/PersonRef'
               text:
                 type: string
+                deprecated: true
                 description: >-
-                  German, for example «Marco · Tu 1: +2 (Noel, Moritz), −1
-                  (Sven)». Display text only; the fields below carry the same
-                  facts structured. Optional, always sent by the server:
-                  `entryKind`, `added`, `removed`, `empty`, `leaders`,
-                  `drivers`.
+                  Deprecated, the contract release removes it. A short German
+                  line for clients that do not know `present` yet, built when
+                  the day is read.
               entryKind:
                 type: string
                 x-extensible-enum:
                   - group
                   - drivers
                 description: >-
-                  `group`: attendance, Leitung or «Kein Training» of `group`;
-                  `drivers`: the Fahrt list changed (`group` null).
-              added:
-                type: array
-                items:
-                  type: string
+                  Optional, always sent by the server. `group`: attendance,
+                  Leitung or «Kein Training» of `group`; `drivers`: the Fahrt
+                  list changed (`group` null).
+              present:
+                type: integer
+                minimum: 0
                 description: >-
-                  Names marked present by this save (empty for `drivers`). A
-                  move from another group is an add here and a remove there.
-              removed:
+                  Present only when this save changed the group's attendance:
+                  the number of people present after it. Who was present is
+                  sealed (`presentCt`), so the log never says who was added or
+                  removed (ADR 0012). 0 with neither `empty` nor `skipped`: the
+                  group is not recorded any more.
+                x-data-class: structure
+              leaderIds:
                 type: array
                 items:
                   type: string
-                description: Names no longer present in `group`.
+                  format: uuid
+                description: >-
+                  Present only when this save changed the group's Leitung: the
+                  person ids of the Leitung after it (empty list: Leitung
+                  removed).
+                x-data-class: structure
+              driverIds:
+                type: array
+                items:
+                  type: string
+                  format: uuid
+                description: >-
+                  Present only on `drivers` entries: the person ids on the Fahrt
+                  list after the save (empty list: nobody).
+                x-data-class: structure
               empty:
                 type: boolean
-                description: The group was saved as «Kein Training / niemand da».
+                description: >-
+                  Optional, always sent by the server. The group was saved as
+                  «Kein Training / niemand da».
               skipped:
                 type: boolean
                 description: >-
                   Optional, always sent by the server. The group was saved as
                   «nicht erfasst».
+              added:
+                type: array
+                items:
+                  type: string
+                deprecated: true
+                description: >-
+                  Deprecated, always empty; the contract release removes it. See
+                  `present`.
+              removed:
+                type: array
+                items:
+                  type: string
+                deprecated: true
+                description: >-
+                  Deprecated, always empty; the contract release removes it. See
+                  `present`.
               leaders:
                 type: array
                 items:
                   type: string
+                deprecated: true
                 description: >-
-                  Present only when this save changed the group's Leitung: the
-                  Leitung after it, as names (empty list: Leitung removed).
+                  Deprecated, the contract release removes it: the names of
+                  `leaderIds`.
               drivers:
                 type: array
                 items:
                   type: string
+                deprecated: true
                 description: >-
-                  Present only on `drivers` entries: the names on the Fahrt list
-                  after the save (empty list: nobody).
+                  Deprecated, the contract release removes it: the names of
+                  `driverIds`.
     GroupBase:
       type: object
       description: >-
@@ -12021,9 +12078,7 @@ components:
           format: uuid
         name:
           type: string
-          description: >-
-            Name of the account's person in its last opened club, else the
-            e-mail.
+          description: E-mail address of the account (ADR 0012 decision 7).
         email:
           $ref: '#/components/schemas/NullableString'
         clubs:
@@ -12053,6 +12108,9 @@ components:
           format: date-time
         actor:
           type: string
+          description: >-
+            E-mail address of the acting account (ADR 0012 decision 2),
+            «Plattform (CLI)» for the command line. Never a person's name.
         clubId:
           type:
             - string
@@ -12073,7 +12131,9 @@ components:
           type: string
         text:
           type: string
-          description: German one-line description built by the server.
+          description: >-
+            German one-line description built by the server. Names clubs and
+            e-mail addresses, never a person.
         detail:
           type: object
           additionalProperties: true
@@ -12345,7 +12405,10 @@ components:
           type:
             - string
             - 'null'
-          description: Name of the person for `manual`, else null.
+          description: >-
+            E-mail address of the platform admin who started a `manual` backup
+            (ADR 0012 decision 7), else null; null too when that account is
+            gone.
         size:
           type: integer
           description: Bytes.

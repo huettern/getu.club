@@ -291,6 +291,9 @@ paths:
       description: |
         Role club_admin. Newest first, 50 per page. Pass `nextCursor` as `cursor` for the next page. `personId` is the person who acted;
         `from` and `to` are Europe/Zurich dates, both inclusive. There is no way to change or delete entries.
+
+        Entries hold ids, codes, counts, dates and field names only (ADR 0012): the client builds the sentence from `action` and `detail`
+        (table in ADR 0012) and resolves names from the lists it opens (`GET /people`, `/trainings`, `/groups`, `/facilities`).
       parameters:
         - { $ref: '#/components/parameters/AuditArea' }
         - { $ref: '#/components/parameters/AuditPerson' }
@@ -319,9 +322,10 @@ paths:
   /audit.csv:
     get:
       operationId: exportAudit
+      deprecated: true
       tags: [system]
       summary: Change log as CSV
-      description: Role club_admin. Same filters as `listAudit` (no cursor), all matching entries, columns Zeit, Person, Bereich, Aktion, Was.
+      description: Deprecated, the contract release (ADR 0020 pull request 11) removes it; the client builds the file from `listAudit` (ADR 0012), here Person and Was are empty. Role club_admin. Same filters as `listAudit` (no cursor), all matching entries, columns Zeit, Person, Bereich, Aktion, Was.
       parameters:
         - { $ref: '#/components/parameters/AuditArea' }
         - { $ref: '#/components/parameters/AuditPerson' }
@@ -2259,12 +2263,12 @@ components:
       properties:
         id: { type: string }
         at: { type: string, format: date-time }
-        personId: { type: [string, 'null'], format: uuid, description: 'The acting person; null for a lockout or when that person was removed.' }
-        actor: { type: string, description: "The acting person's name as it was then, or the login identifier (e-mail or username) tried for a lockout." }
+        personId: { type: [string, 'null'], format: uuid, description: 'The acting person. Null when `detail.by` is set (`platform`: a platform admin or the platform''s command line; `system`: the server itself, lockouts included), else that person was removed.' }
+        actor: { type: string, deprecated: true, description: 'Deprecated, always empty (ADR 0012); the contract release removes it. Clients resolve `personId`, else `detail.by`.' }
         area: { type: string, x-extensible-enum: [plan, calendar, people, system, auth, mail, elements, settings, pay] }
         action: { type: string, description: 'Machine-readable kind, for example `plan.generate`.' }
-        text: { type: string, description: German one-line description built by the server. }
-        detail: { type: object, additionalProperties: true }
+        text: { type: string, deprecated: true, description: 'Deprecated, always empty (ADR 0012); the contract release removes it. Clients build the sentence from `action` and `detail`.' }
+        detail: { type: object, additionalProperties: true, description: 'Ids, codes, counts, dates and changed field names per `action` (table in ADR 0012); never a name, an address, an amount or free text.', x-data-class: structure }
     FeedbackKind: { type: string, x-extensible-enum: [bug, idea, question] }
     Feedback:
       type: object
@@ -2688,14 +2692,17 @@ components:
               group:
                 description: Id and name of the group, always sent; null for day-level changes.
                 $ref: '#/components/schemas/PersonRef'
-              text: { type: string, description: 'German, for example «Marco · Tu 1: +2 (Noel, Moritz), −1 (Sven)». Display text only; the fields below carry the same facts structured. Optional, always sent by the server: `entryKind`, `added`, `removed`, `empty`, `leaders`, `drivers`.' }
-              entryKind: { type: string, x-extensible-enum: [group, drivers], description: '`group`: attendance, Leitung or «Kein Training» of `group`; `drivers`: the Fahrt list changed (`group` null).' }
-              added: { type: array, items: { type: string }, description: 'Names marked present by this save (empty for `drivers`). A move from another group is an add here and a remove there.' }
-              removed: { type: array, items: { type: string }, description: Names no longer present in `group`. }
-              empty: { type: boolean, description: 'The group was saved as «Kein Training / niemand da».' }
+              text: { type: string, deprecated: true, description: 'Deprecated, the contract release removes it. A short German line for clients that do not know `present` yet, built when the day is read.' }
+              entryKind: { type: string, x-extensible-enum: [group, drivers], description: 'Optional, always sent by the server. `group`: attendance, Leitung or «Kein Training» of `group`; `drivers`: the Fahrt list changed (`group` null).' }
+              present: { type: integer, minimum: 0, description: 'Present only when this save changed the group''s attendance: the number of people present after it. Who was present is sealed (`presentCt`), so the log never says who was added or removed (ADR 0012). 0 with neither `empty` nor `skipped`: the group is not recorded any more.', x-data-class: structure }
+              leaderIds: { type: array, items: { type: string, format: uuid }, description: 'Present only when this save changed the group''s Leitung: the person ids of the Leitung after it (empty list: Leitung removed).', x-data-class: structure }
+              driverIds: { type: array, items: { type: string, format: uuid }, description: 'Present only on `drivers` entries: the person ids on the Fahrt list after the save (empty list: nobody).', x-data-class: structure }
+              empty: { type: boolean, description: 'Optional, always sent by the server. The group was saved as «Kein Training / niemand da».' }
               skipped: { type: boolean, description: 'Optional, always sent by the server. The group was saved as «nicht erfasst».' }
-              leaders: { type: array, items: { type: string }, description: 'Present only when this save changed the group''s Leitung: the Leitung after it, as names (empty list: Leitung removed).' }
-              drivers: { type: array, items: { type: string }, description: 'Present only on `drivers` entries: the names on the Fahrt list after the save (empty list: nobody).' }
+              added: { type: array, items: { type: string }, deprecated: true, description: 'Deprecated, always empty; the contract release removes it. See `present`.' }
+              removed: { type: array, items: { type: string }, deprecated: true, description: 'Deprecated, always empty; the contract release removes it. See `present`.' }
+              leaders: { type: array, items: { type: string }, deprecated: true, description: 'Deprecated, the contract release removes it: the names of `leaderIds`.' }
+              drivers: { type: array, items: { type: string }, deprecated: true, description: 'Deprecated, the contract release removes it: the names of `driverIds`.' }
     GroupBase:
       type: object
       description: A group belongs to exactly one training. Its GeTu plan settings are `GET /packets/getu/groups`.

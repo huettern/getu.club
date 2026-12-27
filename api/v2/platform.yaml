@@ -682,7 +682,7 @@ components:
       required: [accountId, name, clubs, since]
       properties:
         accountId: { type: string, format: uuid }
-        name: { type: string, description: 'Name of the account''s person in its last opened club, else the e-mail.' }
+        name: { type: string, description: 'E-mail address of the account (ADR 0012 decision 7).' }
         email: { $ref: 'core.yaml#/components/schemas/NullableString' }
         clubs: { type: array, items: { type: string }, description: Names of its clubs. }
         since: { type: string, format: date-time, description: When the account was created. }
@@ -692,12 +692,12 @@ components:
       properties:
         id: { type: string }
         at: { type: string, format: date-time }
-        actor: { type: string }
+        actor: { type: string, description: 'E-mail address of the acting account (ADR 0012 decision 2), «Plattform (CLI)» for the command line. Never a person''s name.' }
         clubId: { type: [string, 'null'], format: uuid }
         clubName: { $ref: 'core.yaml#/components/schemas/NullableString' }
         area: { type: string, x-extensible-enum: [clubs, members, features, admins, system, backup] }
         action: { type: string }
-        text: { type: string, description: German one-line description built by the server. }
+        text: { type: string, description: 'German one-line description built by the server. Names clubs and e-mail addresses, never a person.' }
         detail: { type: object, additionalProperties: true }
     PlatformInviteRequest:
       type: object
@@ -794,5 +794,5 @@ components:
         name: { type: string, description: 'getu-<UTC timestamp>-<trigger>[-<person id>].dump' }
         at: { type: string, format: date-time }
         trigger: { type: string, x-extensible-enum: [auto, before_generate, manual] }
-        person: { type: [string, 'null'], description: 'Name of the person for `manual`, else null.' }
+        person: { type: [string, 'null'], description: 'E-mail address of the platform admin who started a `manual` backup (ADR 0012 decision 7), else null; null too when that account is gone.' }
         size: { type: integer, description: Bytes. }
