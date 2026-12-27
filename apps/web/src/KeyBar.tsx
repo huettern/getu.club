@@ -32,10 +32,13 @@ function Qr({ text }: { text: string }) {
   return <div className="sheet-qr" role="img" aria-label="QR-Code des Blatts" dangerouslySetInnerHTML={{ __html: svg }} />
 }
 
-const unlockError = (e: unknown) =>
+const UPGRADE = 'Dein Konto hat noch ein altes Passwort. Wir haben dir eine E-Mail mit einem Link geschickt, über den du ein neues setzt.'
+
+export const unlockError = (e: unknown) =>
   e instanceof ApiError && (e.code === 'login_locked' || e.code === 'rate_limited') ? 'Zu viele Versuche. Warte kurz und versuche es nochmals.'
     : e instanceof Error && e.message === 'bad_sheet' ? 'Das Blatt stimmt nicht. Prüfe die Zeichen und die letzten zwei.'
-      : 'Das hat nicht geklappt. Prüfe dein Passwort oder dein Blatt.'
+      : e instanceof Error && e.message === 'upgrade' ? UPGRADE
+        : 'Das hat nicht geklappt. Prüfe dein Passwort oder dein Blatt.'
 
 /** Opens the key again after a reload, with the password or the recovery sheet; after a password reset only the sheet works. */
 export function UnlockForm({ me }: { me: Me }) {
@@ -93,7 +96,7 @@ export function KeyBar({ me }: { me: Me }) {
   const club = useClub(me)
   const [unlock, setUnlock] = useState(false)
   useEffect(() => {
-    if (st.pending && !st.acct && !st.recoveryNeeded) settleKeys(me).catch((e) => setKeyState({ error: e instanceof Error && e.message === 'upgrade' ? 'Dein Konto hat noch ein altes Passwort. Wir haben dir eine E-Mail mit einem Link geschickt, über den du ein neues setzt.' : 'Dein Schlüssel konnte nicht eingerichtet oder geöffnet werden. Melde dich neu an.' }))
+    if (st.pending && !st.acct && !st.recoveryNeeded) settleKeys(me).catch((e) => setKeyState({ error: e instanceof Error && e.message === 'upgrade' ? UPGRADE : 'Dein Schlüssel konnte nicht eingerichtet oder geöffnet werden. Melde dich neu an.' }))
   }, [st.pending, st.acct, st.recoveryNeeded]) // `me` stays out: a changed object must not run the setup (and its `currentAuthKey` check) twice
   const admin = me.roles.includes('club_admin')
   const warn = club.error instanceof RosterError ? (club.error.code === 'fork' ? WARN.fork : WARN.bad) : club.data && ownKeyWarning(club.data) ? WARN.own : ''

@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it, vi } from 'vitest'
 import type { Me } from './api'
-import { KeyBar } from './KeyBar'
+import { KeyBar, unlockError } from './KeyBar'
 
 // renderToStaticMarkup has no snapshot for useSyncExternalStore; a fresh tab (nothing unlocked) is `{}`.
 vi.mock('./crypto/store', async (orig) => ({ ...(await orig<object>()), useKeyState: () => ({}) }))
@@ -16,5 +16,12 @@ describe('locked key banner', () => {
     const h = html([role])
     expect(h).toContain('Mit Passwort entsperren')
     expect(h).toContain('/hilfe/schluessel/')
+  })
+})
+
+describe('unlock error text', () => {
+  it('tells a legacy password user that a reset mail was sent', () => {
+    expect(unlockError(new Error('upgrade'))).toContain('E-Mail mit einem Link')
+    expect(unlockError(new Error('wrong'))).toBe('Das hat nicht geklappt. Prüfe dein Passwort oder dein Blatt.')
   })
 })
