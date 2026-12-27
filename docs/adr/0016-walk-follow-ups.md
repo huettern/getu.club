@@ -107,7 +107,7 @@ The API is the authority. The check is in `acceptInvite`, the only place where a
 - Admin lists and edit dialogs (web: Personen, Turner:innen, platform members): the full name, plus a hint «Nachname fehlt» while the last name is empty. `Person` and `Participant` get `firstName` and `lastName`.
 - Files that leave the app use the full name. The NDS sheet export writes Nachname and Vorname from the columns (`splitName` goes). The pay CSV (`buildPayCsv`) writes the full name. The AWK file has no names.
 - NDS import: it matches the file's first and last name against `first_name` and `last_name` (both orders, normalised as today), not against `name`.
-- Mails: «Hoi <first_name>» (ADR 0012 decision 3).
+- Mails: «Hoi» without a name since ADR 0012 decision 3 was accepted (2026-12-27); before that «Hoi <first_name>».
 - Audit and attendance log texts: a snapshot of the display name at write time, as today.
 
 ### 4. Attendance «nicht erfasst»
