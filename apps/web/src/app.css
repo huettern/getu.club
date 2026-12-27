@@ -564,6 +564,10 @@ th.thead .sq { margin-right: var(--space-1); }
 .sdh { margin: var(--space-2) 0 var(--space-1); font-size: 14px; line-height: 20px; color: var(--ink-muted); }
 .stbl .warn { color: var(--amber); }
 .stbl a { color: var(--petrol); font-weight: 500; }
+/* On the sport tile the table is white like the tile's text; the own row is a light tint with ink. */
+.snext:not(.sgaps) .stbl :is(thead th, a, .warn) { color: #fff; }
+.snext:not(.sgaps) .stbl tr.own { background: var(--sport-getu-soft); color: var(--ink); }
+.snext:not(.sgaps) .stbl tr.own :is(a, .muted, .warn) { color: var(--ink); }
 @media (max-width: 767px) { .smain { display: flex; flex-direction: column; gap: var(--space-4); } .snext { padding: var(--space-4); } }
 .sscroll { overflow-x: auto; }
 @media (max-width: 767px) { .rail-link { order: var(--po, 0); } .rail-link.more { order: 9; } .rail-link.ph-hide { display: none; } }

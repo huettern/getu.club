@@ -105,20 +105,25 @@ function Layout() {
     return () => clearTimeout(t)
   }, [toast])
   const switchView = useSwitchView(me.data, setActErr, (name) => setToast(`Du bist wieder ${name}.`))
+  const shown = useRef(false)
   // After a switch the control that had the focus is gone: go to the bar, or without one to the page's heading.
   const view = identity(me.data)
   const lastView = useRef(view)
+  const path = useLocation().pathname
+  const switched = useRef(false) // Stays set for the navigation that may follow a switch and take the heading away again.
   useEffect(() => {
     const was = lastView.current
     lastView.current = view
-    if (!was || !view || was === view) return
-    // Later than the navigation of the switch.
+    const now = !!was && !!view && was !== view
+    if (!now && !switched.current) return
+    switched.current = now
     setTimeout(() => {
+      if (!now && document.activeElement !== document.body) return
       const el = document.querySelector<HTMLElement>('.actbar .actsw') ?? document.querySelector<HTMLElement>('main h1') ?? document.querySelector<HTMLElement>('main')
       if (el && !el.matches('button')) el.tabIndex = -1
       el?.focus()
     })
-  }, [view])
+  }, [view, path])
   // An expired session (or a logout elsewhere) must not leave keys in memory.
   useEffect(() => { if (!me.isLoading && !me.data) resetKeys() }, [me.isLoading, me.data])
   // Support mode is read-only: app.css hides every `data-write` control (also in portals, hence on the root).
@@ -130,7 +135,9 @@ function Layout() {
     // The notice in App offers the retry, a login page would not help.
   if (!me.data && me.error instanceof ApiError && me.error.code === 'acting_ended') return null
   if (!me.data) return <Navigate to="/login" replace />
-  if (binding.isLoading) return null
+  // Only before the shell first shows: a switch drops this answer, and a blank page here would take the focus with it.
+  if (binding.isLoading && !shown.current) return null
+  shown.current = true
   if (sup?.ended) return <SupportEnded />
   if (!sup && binding.data) return <SupportGate s={binding.data} />
   if (!sup && (needsClub(me.data) || me.data.club?.status === 'suspended')) return <Navigate to="/verein" replace />

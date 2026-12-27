@@ -337,12 +337,15 @@ const courses = (archived: boolean) => read(req<JsCourse[]>('GET', `/js/courses?
 const coursePeopleIds = (archived: boolean) => req<{ courseId: string; personIds: string[]; groupIds: string[]; missingPersonIds: string[] }[]>('GET', `/js/course-people?archived=${archived}`)
 const coursePeople = (id: string) => read(req<CoursePerson[]>('GET', `/js/courses/${id}/people`), (d, k, r) => d.openCoursePeople(k, r))
 /** Reads the lists an answer's names resolve from (each only when not read yet), then opens the answer. */
+// Trainings and the calendar are the head coach's (403 for a coach), whose names then stay as the server sent them.
+// shortcut: a coach's names depend on the plaintext beside the envelopes, the server must give coaches these lists before it is dropped.
+const headOnly = (p: Promise<unknown>) => p.catch((e) => { if (!(e instanceof ApiError && e.status === 403)) throw e })
 const planNamed = async <T>(p: Promise<T>, f: (d: D, k: FieldKeys, r: T) => T): Promise<T> => {
   const r = await p
   const k = keyState().fields
   if (!k) return r
   const d = await import('./crypto/data')
-  await Promise.all([!d.namesKnown() && Promise.all([api.people(), api.groups(), api.trainings()]), !d.calendarKnown() && api.calendar(), !d.facilitiesKnown() && api.facilities()])
+  await Promise.all([!d.namesKnown() && Promise.all([api.people(), api.groups(), headOnly(api.trainings())]), !d.calendarKnown() && headOnly(api.calendar()), !d.facilitiesKnown() && api.facilities()])
   return f(d, k, r)
 }
 /** Group regular coaches resolve from the people list, so it is read before groups and trainings. */

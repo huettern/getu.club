@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { api, endActing, ApiError } from './api'
+import { resetKeys, setKeyState } from './crypto/store'
 
 const answer = (status: number, body: string) => vi.stubGlobal('fetch', vi.fn(async () => new Response(body || null, { status })))
 afterEach(() => vi.unstubAllGlobals())
@@ -90,4 +91,11 @@ it('an `acting_ended` for the view before a switch does not end the new one', as
   await expect(old).rejects.toMatchObject({ code: 'acting_ended' })
   expect(f.mock.calls.map(([, i]) => i.method)).toEqual(['GET', 'PUT'])
   expect(seen).not.toHaveBeenCalled()
+})
+
+it('loads the plan for a coach, who gets 403 for trainings and the calendar, with keys open', async () => {
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => (/\/(trainings|calendar)/.test(url) ? new Response('{"code":"forbidden"}', { status: 403 }) : new Response('[]', { status: 200 }))))
+  setKeyState({ fields: { held: new Map() } as never })
+  await expect(api.plan('2026-01-05', '2026-01-19')).resolves.toEqual([])
+  resetKeys()
 })
