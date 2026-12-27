@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Start page and roles
 
 *[Deutsch](../start.md)*

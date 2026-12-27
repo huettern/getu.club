@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # GeTu.club help
 
 *[Deutsch](../index.md)*

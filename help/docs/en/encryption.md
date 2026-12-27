@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Encryption
 
 *[Deutsch](../verschluesselung.md)*

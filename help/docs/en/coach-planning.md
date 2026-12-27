@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Coach planning and availability
 
 *[Deutsch](../leiterplanung.md)*

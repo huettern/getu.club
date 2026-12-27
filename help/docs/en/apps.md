@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Phone apps
 
 *[Deutsch](../apps.md)*

@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Keys and unlocking
 
 *[Deutsch](../schluessel.md)*

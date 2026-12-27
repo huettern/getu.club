@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Sending feedback
 
 *[Deutsch](../feedback.md)*

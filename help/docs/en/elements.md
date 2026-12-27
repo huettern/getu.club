@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Elements and routines
 
 *[Deutsch](../elemente.md)*

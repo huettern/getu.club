@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Setting up the training plan
 
 *[Deutsch](../admin-trainingsplan.md)*

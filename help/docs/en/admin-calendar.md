@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Calendar
 
 *[Deutsch](../admin-kalender.md)*

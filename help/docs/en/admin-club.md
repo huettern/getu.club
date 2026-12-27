@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Club and keys
 
 *[Deutsch](../admin-verein.md)*

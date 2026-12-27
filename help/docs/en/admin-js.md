@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # J+S and NDS export
 
 *[Deutsch](../admin-js.md)*

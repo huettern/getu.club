@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Notifications
 
 *[Deutsch](../benachrichtigungen.md)*

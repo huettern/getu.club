@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # People, roles and logins
 
 *[Deutsch](../admin-personen.md)*

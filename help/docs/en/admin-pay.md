@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Pay
 
 *[Deutsch](../admin-entschaedigung.md)*

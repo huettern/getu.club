@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Contests and season ranking
 
 *[Deutsch](../wettkaempfe.md)*

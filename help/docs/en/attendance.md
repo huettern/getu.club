@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Attendance
 
 *[Deutsch](../anwesenheit.md)*

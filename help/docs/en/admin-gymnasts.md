@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Gymnasts and groups
 
 *[Deutsch](../admin-turnerinnen.md)*

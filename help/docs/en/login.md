@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Login and password
 
 *[Deutsch](../anmelden.md)*

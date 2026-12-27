@@ -1,3 +1,8 @@
+---
+hide:
+  - navigation
+---
+
 # Training plan
 
 *[Deutsch](../trainingsplan.md)*
