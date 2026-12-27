@@ -5,8 +5,11 @@ import Security
 /// The `device` unlock method (crypto spec §4.1): a random wrap key in the Keychain that only this device releases after Face ID, Touch ID or the passcode, and `amk` wrapped under it. Neither leaves the device.
 /// shortcut: the Keychain's access control (backed by the Secure Enclave) guards a libsodium key, because the enclave holds only P-256 keys; move to an enclave-held key (ECIES) if that is wanted.
 enum DeviceKey {
+    /// One Keychain slot per server, so a login on one keeps the other's device unlock; the default server's name must never change.
+    static func service(onProd: Bool) -> String { onProd ? "device-unlock.prod" : "device-unlock" }
+
     private static func item(_ name: String) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: "device-unlock", kSecAttrAccount as String: name]
+        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service(onProd: Api.onProd), kSecAttrAccount as String: name]
     }
 
     /// `account_id (16) || wrapped`; nothing needs the user, so the unlock screen can ask whether to offer it.

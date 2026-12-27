@@ -141,7 +141,8 @@ final class KeyModel {
     func restore(_ me: Components.Schemas.Me?) async {
         guard keyed, me != nil, account == nil else { return }
         // An account without a key cannot be set up here (no password at hand), and a failed call is no reason to stay silent.
-        do { _ = try await fetch(); locked = true } catch { warning = NOT_READY }
+        let server = Api.baseURL
+        do { _ = try await fetch(); if server == Api.baseURL { locked = true } } catch { if server == Api.baseURL { warning = NOT_READY } }
     }
 
     func unlock(password: String, me: Components.Schemas.Me?) async throws {

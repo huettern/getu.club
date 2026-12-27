@@ -82,7 +82,10 @@ enum Api {
     private static func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
     /// The test app (Staging) carries PROD_API_URL and can switch to the production server; Debug cannot.
     static var canSwitchServer: Bool { !info("PROD_API_URL").isEmpty }
-    static func pick(api: String, prod: String, useProd: Bool) -> URL { URL(string: !prod.isEmpty && useProd ? prod : api)! }
+    static func isProd(prod: String, useProd: Bool) -> Bool { !prod.isEmpty && useProd }
+    static func pick(api: String, prod: String, useProd: Bool) -> URL { URL(string: isProd(prod: prod, useProd: useProd) ? prod : api)! }
+    /// The test app is switched to production. That server's Apple push topic is the release app's bundle id, so it can never push to the test app.
+    static var onProd: Bool { isProd(prod: info("PROD_API_URL"), useProd: UserDefaults.standard.bool(forKey: prodKey)) }
     static var baseURL: URL { pick(api: info("API_URL"), prod: info("PROD_API_URL"), useProd: UserDefaults.standard.bool(forKey: prodKey)) }
     static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     static let clientHeader = "ios/" + appVersion

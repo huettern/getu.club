@@ -43,6 +43,7 @@ struct LoginView: View {
             if Api.canSwitchServer {
                 Toggle("Produktiv-Server (getu.club)", isOn: Binding(get: { app.prodServer }, set: { app.useProd($0) }))
                     .tint(Tok.petrol).tok("body").foregroundStyle(Tok.ink).frame(minHeight: 44).accessibilityIdentifier("login.server")
+                    .disabled(m.busy) // A login that finishes after the switch would keep the other server's session and keys.
                 // .id reads app.prodServer so the line follows the toggle (Api.baseURL itself is not observed).
                 Muted("Verbunden mit \(Api.baseURL.host() ?? "")").id(app.prodServer)
             }

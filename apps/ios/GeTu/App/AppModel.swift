@@ -65,7 +65,7 @@ final class AppModel {
         guard !started else { return }
         started = true
         dismissal = UserDefaults.standard.string(forKey: DISMISSAL).flatMap(Dismissal.init)
-        Task { for await _ in NotificationCenter.default.notifications(named: .apiUnauthorized) { me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); contests = ContestsModel(); switching = false; emailRequested = false } }
+        Task { for await _ in NotificationCenter.default.notifications(named: .apiUnauthorized) { endSession() } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiClubRequired) { club = nil; switching = false } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiFeatureOff) { refreshMe() } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiOutdated) { outdated = true } }
@@ -74,19 +74,29 @@ final class AppModel {
         ready = true
     }
 
+    /// Here, in `loadHealth` and in `refreshMe`, an answer that arrives after a server switch is dropped.
     private func load() async {
+        let server = Api.baseURL
         await loadHealth()
-        page = try? await Api.call { try await Api.client.getLoginPage().ok.body.json }
+        let p = try? await Api.call { try await Api.client.getLoginPage().ok.body.json }
+        guard server == Api.baseURL else { return }
+        page = p
         // A network failure here shows the login screen; the stored cookie is kept for the next start.
-        if let s = try? await Api.me() { me = s; club = s.club; await keys.restore(s) }
+        if let s = try? await Api.me(), server == Api.baseURL { me = s; club = s.club; await keys.restore(s) }
     }
 
     /// Test app only: switches between the test and the production server (cookies are per host, so an existing session comes back).
     func useProd(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: Api.prodKey)
         prodServer = on
-        me = nil; club = nil; env = nil; serverVersion = nil; page = nil
+        endSession(); env = nil; serverVersion = nil; page = nil; toast = nil; toastUndo = nil
+        logoRev += 1 // The logo cache is keyed by club id, which both servers can share.
         Task { await load() }
+    }
+
+    /// Forgets what belongs to the session: the next one may be another person or another server.
+    private func endSession() {
+        me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); contests = ContestsModel(); switching = false; emailRequested = false; registeredToken = nil
     }
 
     func setMe(_ s: Components.Schemas.Me?) {
@@ -98,7 +108,9 @@ final class AppModel {
     }
 
     private func loadHealth() async {
+        let server = Api.baseURL
         let h = try? await Api.call { try await Api.client.getHealth().ok.body.json }
+        guard server == Api.baseURL else { return }
         env = h?.env; serverVersion = h?.version
     }
 
@@ -116,6 +128,7 @@ final class AppModel {
 
     /// Asks the system for a token when notifications are allowed; the token arrives in `pushToken`. Silent without a signing team (simulator) or permission.
     func syncPush() {
+        guard !Api.onProd else { return }
         Task {
             let st = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
             if st == .authorized || st == .provisional { UIApplication.shared.registerForRemoteNotifications() }
@@ -124,6 +137,7 @@ final class AppModel {
 
     /// Asks for the permission (when a notification setting is turned on); true when granted.
     func askPush() async -> Bool {
+        if Api.onProd { return true } // Nothing to ask for, and false would send the person to the iOS settings.
         let ok = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
         if ok { UIApplication.shared.registerForRemoteNotifications() }
         return ok
@@ -131,7 +145,7 @@ final class AppModel {
 
     func pushToken(_ t: String) {
         apnsToken = t
-        guard me != nil, registeredToken != t else { return }
+        guard !Api.onProd, me != nil, registeredToken != t else { return }
         Task {
             // Not a coach: the API answers 403, which is fine; the next login retries.
             if (try? await Api.call { try await Api.client.registerMyDevice(body: .json(.init(token: t, platform: "ios"))).noContent }) != nil { registeredToken = t }
@@ -156,7 +170,7 @@ final class AppModel {
 
     func logoChanged() { logoRev += 1; refreshMe() }
 
-    func refreshMe() { Task { if let s = try? await Api.me() { setMe(s) } } }
+    func refreshMe() { let server = Api.baseURL; Task { if let s = try? await Api.me(), server == Api.baseURL { setMe(s) } } }
 
     /// «Verein wechseln»: show the selection again; the server only changes on the next choice.
     func leaveClub() { switching = true }
