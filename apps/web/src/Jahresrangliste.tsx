@@ -80,7 +80,7 @@ export function Jahresrangliste() {
               <section className="card ct-empty">
                 <h2>Noch kein abgeschlossener Wettkampf in dieser Saison</h2>
                 <p>Sobald ein Wettkampf abgeschlossen ist, stehen seine Resultate hier. Frühere Wettkämpfe kannst du jederzeit nachtragen.</p>
-                <div className="bar"><Link className="btn primary" to="/wettkaempfe/neu">Wettkampf anlegen</Link>{season.data && year !== '' && <button type="button" className="btn" onClick={() => setYear('')}>Saison {seasonOf(season.data, now).label} ansehen</button>}</div>
+                <div className="bar"><Link data-write className="btn primary" to="/wettkaempfe/neu">Wettkampf anlegen</Link>{season.data && year !== '' && <button type="button" className="btn" onClick={() => setYear('')}>Saison {seasonOf(season.data, now).label} ansehen</button>}</div>
               </section>
             </>
           ) : (

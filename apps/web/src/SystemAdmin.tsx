@@ -3,7 +3,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, AuditArea, auditQuery, Backup, Me, Settings } from './api'
 import { bumpLogo, logoProblem, logoUrl } from './club'
-import { errText, Live, useAct } from './act'
+import { errText, Frozen, Live, useAct } from './act'
 import { opts, Select } from './Select'
 import { MAIL_CHIP, MAIL_CHIP_CLASS, mailRows } from './mail'
 
@@ -24,8 +24,8 @@ export function SettingsCard<S extends object>({ s, patch, title, hint, children
     <form className="card" onSubmit={submit} hidden={hidden}>
       <h2>{title}</h2>
       <p className="muted">{hint}</p>
-      {children(s)}
-      <div className="seg" style={{ justifyContent: 'space-between', alignItems: 'center' }}>{extra ?? <span />}<button className="btn primary">Speichern</button></div>
+      <Frozen>{children(s)}</Frozen>
+      <div className="seg" style={{ justifyContent: 'space-between', alignItems: 'center' }}>{extra ?? <span />}<button data-write className="btn primary">Speichern</button></div>
       {msg && <Live msg={msg} />}
     </form>
   )
@@ -88,7 +88,7 @@ export function TestMail() {
     }
     qc.invalidateQueries({ queryKey: ['mailStatus'] })
   }
-  return <span><button type="button" className="btn" onClick={sendTest}>Test-E-Mail an mich senden</button>{test && <small role="status" className="muted block">{test}</small>}</span>
+  return <span data-write><button type="button" className="btn" onClick={sendTest}>Test-E-Mail an mich senden</button>{test && <small role="status" className="muted block">{test}</small>}</span>
 }
 
 export const MAIL_HINT = 'Zugangsdaten des Mail-Anbieters stehen in der Server-Konfiguration, nicht hier. In der Testumgebung landen alle E-Mails im Test-Postfach und gehen nie nach aussen.'
@@ -111,8 +111,8 @@ function LogoCard() {
       <p className="muted">PNG oder SVG, höchstens 1 MB. Das Logo erscheint oben in der App, so wie du es hochlädst.</p>
       {club?.hasLogo ? <img className="logo-preview" src={logoUrl()} alt={`Logo ${club.name}`} /> : <p className="muted">Noch kein Logo: oben steht der Vereinsname.</p>}
       <div className="seg">
-        <label className="btn">{club?.hasLogo ? 'Logo ersetzen' : 'Logo hochladen'}<input className="sr" type="file" accept="image/png,image/svg+xml" onChange={pick} /></label>
-        {club?.hasLogo && <button type="button" className="btn danger" onClick={() => run(async () => (await api.deleteLogo(), bumpLogo()), 'Logo entfernt.')}>Logo entfernen</button>}
+        <label data-write className="btn">{club?.hasLogo ? 'Logo ersetzen' : 'Logo hochladen'}<input className="sr" type="file" accept="image/png,image/svg+xml" onChange={pick} /></label>
+        {club?.hasLogo && <button data-write type="button" className="btn danger" onClick={() => run(async () => (await api.deleteLogo(), bumpLogo()), 'Logo entfernt.')}>Logo entfernen</button>}
       </div>
       {err && <p role="alert" className="error">{err}</p>}
       {msg && <Live msg={msg} />}
@@ -185,7 +185,7 @@ export function AdminSystem() {
         <section className="card">
           <h2>Sitzungen</h2>
           <p className="muted">Meldet alle anderen Personen dieses Vereins ab. Deine eigene Sitzung bleibt bestehen.</p>
-          <div className="seg"><button type="button" className="btn danger" onClick={() => confirm('Alle anderen Personen abmelden? Deine eigene Sitzung bleibt bestehen.') && run(api.logoutAll, (r) => `${r.removed} Sitzungen abgemeldet.`)}>Alle Sitzungen abmelden</button></div>
+          <div data-write className="seg"><button type="button" className="btn danger" onClick={() => confirm('Alle anderen Personen abmelden? Deine eigene Sitzung bleibt bestehen.') && run(api.logoutAll, (r) => `${r.removed} Sitzungen abgemeldet.`)}>Alle Sitzungen abmelden</button></div>
         </section>
         {s && (
           <SettingsCard s={s} patch={(b) => api.patchSettings({ usernameLoginUntil: s.usernameLoginUntil, ...b })} title="Verein" hint="Der Name erscheint oben in der App und auf Ausdrucken."

@@ -1,3 +1,4 @@
+import { keyState } from './crypto/store'
 import { useState } from 'react'
 import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -212,7 +213,7 @@ export function WettkampfPage() {
   if (problem) return <div className="ct">{head}<KeyNotice problem={problem} me={me} /></div>
   if (!c) return <div className="ct">{head}{q.isError ? <p role="alert" className="error">Der Wettkampf konnte nicht geladen werden.</p> : null}</div>
 
-  const writable = manager || c.status === 'live'
+  const writable = !keyState().support && (manager || c.status === 'live')
   const tab = search.get('tab') ?? (c.status === 'planned' ? 'noten' : 'rangliste')
   const p = progress(c)
   const tabs = c.status !== 'planned' && (

@@ -1,7 +1,7 @@
 import type { AttendanceDay, AttendanceGroup, AttendanceSave } from '../api'
 import { entryKey } from '../attendance'
-import { byName, displayNames, UNREADABLE } from '../names'
-import { bidxOf, canonAssignees, canonIds, canonRates, openCt, ratesOf, sealCt, type FieldKeys } from './fields'
+import { byName, displayNames, isHidden, NOT_GRANTED, UNREADABLE } from '../names'
+import { bidxOf, canonAssignees, canonIds, canonRates, fieldOf, openCt, ratesOf, sealCt, type FieldKeys } from './fields'
 
 // Opens the sealed properties of answers and seals those of writes (ADR 0020 decision 6, spec §5). Loaded lazily by api.ts once this tab holds the club keys.
 export { UNREADABLE }
@@ -9,6 +9,7 @@ export { UNREADABLE }
 type Cols = Record<string, [column: string, ct: string]>
 type O = Record<string, any>
 const text = (k: FieldKeys, table: string, column: string, id: string, ct: string) => {
+  if (k.granted && !k.granted.includes(fieldOf(table, column).scope)) return NOT_GRANTED
   try {
     return openCt(k, table, column, id, ct)
   } catch {
@@ -26,7 +27,7 @@ const put = <B extends object>(k: FieldKeys, table: string, id: string, body: B,
   const r: O = { ...body }
   for (const [p, [c, ct]] of Object.entries(m)) {
     if (typeof r[p] !== 'string' || !r[p].trim()) continue
-    if (r[p] === UNREADABLE) throw new Error('unreadable') // never saved back over the stored value
+    if (isHidden(r[p])) throw new Error('unreadable') // never saved back over the stored value
     const s = sealCt(k, table, c, id, r[p].trim())
     if (s) r[ct] = s
   }
@@ -56,9 +57,10 @@ let day: AttendanceDay | null = null
 /** The whole club's people: the display names are computed here (a person with an unreadable part shows as unreadable and sets nobody apart) and the list is ordered by them. */
 export const openPeople = <T extends O>(k: FieldKeys, l: T[]): T[] => {
   let r = l.map((p) => fill(k, 'person', p.id, p, { ...PERSON, ...FN }))
-  const ok = (p: O) => p.firstName !== UNREADABLE && p.lastName !== UNREADABLE
+  const ok = (p: O) => !isHidden(p.firstName) && !isHidden(p.lastName)
+  const why = (p: O) => (p.firstName === NOT_GRANTED || p.lastName === NOT_GRANTED ? NOT_GRANTED : UNREADABLE)
   const d = displayNames(r.filter(ok) as any)
-  r = r.map((p) => ({ ...p, name: ok(p) ? d.get(p.id)! : UNREADABLE })).sort((a, b) => byName(a.name, b.name) || a.id.localeCompare(b.id))
+  r = r.map((p) => ({ ...p, name: ok(p) ? d.get(p.id)! : why(p) })).sort((a, b) => byName(a.name, b.name) || a.id.localeCompare(b.id))
   names = new Map(r.map((p) => [p.id, p.name]))
   functions = new Map(r.filter((p) => p.coachFunction).map((p) => [p.id, p.coachFunction]))
   return r
@@ -66,7 +68,7 @@ export const openPeople = <T extends O>(k: FieldKeys, l: T[]): T[] => {
 /** One person of a write's answer: the display name stays the one of the last people list. */
 export const openPerson = <T extends O>(k: FieldKeys, p: T): T => {
   const r = fill(k, 'person', p.id, p, { ...PERSON, ...FN })
-  return { ...r, name: names.get(p.id) ?? (r.firstName === UNREADABLE || r.lastName === UNREADABLE ? UNREADABLE : r.firstName) }
+  return { ...r, name: names.get(p.id) ?? (isHidden(r.firstName) ? r.firstName : isHidden(r.lastName) ? r.lastName : r.firstName) }
 }
 export const openParticipants = <T extends O>(k: FieldKeys, l: T[]): T[] => l.map((p) => ({ ...fill(k, 'person', p.id, p, PERSON), name: nm(names, p.id, p.name) }))
 export const openGroup = <T extends O>(k: FieldKeys, g: T): T => {
@@ -151,7 +153,7 @@ const NIL = '00000000-0000-0000-0000-000000000000'
 function assignees(k: FieldKeys, l: O, r: O) {
   if (l.assigneesCt == null) return
   const t = text(k, 'packet_getu_element_list', 'assignees', l.id, l.assigneesCt)
-  if (t === UNREADABLE) return Object.assign(r, { people: [{ id: NIL, name: UNREADABLE }], groups: [] })
+  if (isHidden(t)) return Object.assign(r, { people: [{ id: NIL, name: t }], groups: [] })
   const a = JSON.parse(t)
   Object.assign(r, { people: l.people.filter((p: O) => a.people.includes(p.id)), groups: l.groups.filter((g: O) => a.groups.includes(g.id)) })
 }
@@ -186,7 +188,7 @@ export function openAttendance<T extends AttendanceDay>(k: FieldKeys, d: T): T {
     if (g.courseFunctions) r.courseFunctions = g.courseFunctions.map((c: O) => (c.functionCt != null ? { ...c, function: text(k, 'js_course_function', 'function', c.rowId, c.functionCt) } : c))
     if (g.presentCt != null && g.rowId) {
       const t = text(k, 'attendance_group', 'present', g.rowId, g.presentCt)
-      if (t === UNREADABLE) Object.assign(r, { readOnly: true, unreadable: true }) // the card is shown but never saved: a save would null the stored list
+      if (isHidden(t)) Object.assign(r, { readOnly: true, unreadable: t === UNREADABLE }) // the card is shown but never saved: a save would null the stored list
       else {
         const ids = new Set<string>(JSON.parse(t))
         r.members = r.members.map((m: O) => ({ ...m, present: ids.has(m.id) }))
@@ -301,7 +303,7 @@ export function sealAttendance(k: FieldKeys, date: string, body: AttendanceSave)
     const l: O | undefined = g.leaders.find((x) => x.id === personId)
     // A saved row keeps its function; a new one takes the person's course function, else their own.
     const fn = l?.rowId ? l.function : (g.courseFunctions?.find((c: O) => c.personId === personId)?.function ?? l?.function ?? functions.get(personId))
-    if (fn === UNREADABLE) throw new Error('unreadable')
+    if (isHidden(fn)) throw new Error('unreadable')
     if (!fn) return []
     const rowId = l?.rowId ?? newId()
     const functionCt = sealCt(k, 'attendance_leader', 'function', rowId, fn)
@@ -330,8 +332,8 @@ export const openContest = <T extends O>(k: FieldKeys, c: T): T & O => {
     category: text(k, 'contest_entry', 'category', e.id, e.categoryCt),
     scores: e.scores.flatMap((s: O) => {
       const t = text(k, 'contest_score', 'value', s.id, s.valueCt)
-      if (t === UNREADABLE) {
-        unreadable++
+      if (isHidden(t)) {
+        if (t === UNREADABLE) unreadable++
         return []
       }
       return [{ ...s, value: Number(t) }]

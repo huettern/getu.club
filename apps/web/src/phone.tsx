@@ -1,3 +1,4 @@
+import { keyState } from './crypto/store'
 import { MouseEvent, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, Day, GroupSession, Me, Session } from './api'
@@ -49,7 +50,7 @@ function Row({ d, s, g, me, run, pick }: { d: Day; s: Session; g: GroupSession; 
         </span>
         {!take && <span className="chev" aria-hidden="true">›</span>}
       </button>
-      {take && open && <button className="btn primary" aria-label={`Übernehmen, ${g.group.name}, ${formatDay(s.date)}`} onClick={() => run(() => api.claim(open.id), 'Übernommen.')}>Übernehmen</button>}
+      {take && open && <button data-write className="btn primary" aria-label={`Übernehmen, ${g.group.name}, ${formatDay(s.date)}`} onClick={() => run(() => api.claim(open.id), 'Übernommen.')}>Übernehmen</button>}
     </div>
   )
 }
@@ -94,14 +95,15 @@ function GroupSheet({ d, s, g, me, run, dname, onClose, onEdit }: { d: Day; s: S
                 {!cancelled && <LeaderUntil x={x} s={s} me={me} run={run} ended={ended} />}
                 {own && !cancelled && !ended && <small>{ok ? `Abgeben möglich bis ${releaseDeadline(s.date, s.startTime)}` : 'Abgeben nicht mehr möglich. Melde dich bei der Hauptleitung.'}</small>}
               </span>
-              {own && !cancelled && !ended && ok && <button className="btn" aria-label={`Abgeben, ${what}`} onClick={() => act(() => api.release(x.id), 'Abgegeben.')}>Abgeben</button>}
-              {!x.person && take && <button className="btn primary" aria-label={`Übernehmen, ${what}`} onClick={() => act(() => api.claim(x.id), 'Übernommen.')}>Übernehmen</button>}
+              {own && !cancelled && !ended && ok && <button data-write className="btn" aria-label={`Abgeben, ${what}`} onClick={() => act(() => api.release(x.id), 'Abgegeben.')}>Abgeben</button>}
+              {!x.person && take && <button data-write className="btn primary" aria-label={`Übernehmen, ${what}`} onClick={() => act(() => api.claim(x.id), 'Übernommen.')}>Übernehmen</button>}
             </div>
           )
         })}
       </div>
       {holdsToday && !ended && (
         <button
+          data-write
           type="button"
           className="link"
           onClick={() => window.confirm('Alle deine Trainings an diesem Tag werden freigegeben.') && act(async () => (await api.setAbsence(s.date, 'A')).releasedSlots, (n) => `Abwesend gesetzt. ${n} Trainings freigegeben.`)}
@@ -109,7 +111,7 @@ function GroupSheet({ d, s, g, me, run, dname, onClose, onEdit }: { d: Day; s: S
           Ich bin an diesem Tag abwesend
         </button>
       )}
-      {manager && !ended && (
+      {manager && !ended && !keyState().support && (
         <div className="stack mgr">
           <p className="lab">Nur für die Hauptleitung</p>
           <div className="row2">

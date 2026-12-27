@@ -152,7 +152,7 @@ export function Start() {
           {done && (
             <p role="status" className="sdone">
               Übernommen: {done.label}.{' '}
-              {done.undo && <button type="button" className="link" onClick={() => run(async () => { await api.release(done.id); setDone(null) }, 'Rückgängig gemacht.')}>Rückgängig</button>}
+              {done.undo && <button data-write type="button" className="link" onClick={() => run(async () => { await api.release(done.id); setDone(null) }, 'Rückgängig gemacht.')}>Rückgängig</button>}
             </p>
           )}
           {open.length > 0 ? (
@@ -162,7 +162,7 @@ export function Start() {
                 {open.slice(0, 3).map(({ slot, session: t, groupSession: g, myConflict }) => (
                   <div key={slot.id} className="sopen">
                     <span><b>{formatDay(t.date)} · {groupLabel(g.group)}</b><small>{t.startTime}–{t.endTime} · {t.training.name}</small>{myConflict && <small className="open">Du leitest dann schon {myConflict.group.name}</small>}</span>
-                    <button className="btn take" disabled={!!myConflict} aria-label={`Übernehmen, ${groupLabel(g.group)}, ${formatDay(t.date)}`} onClick={() => run(async () => { await api.claim(slot.id); setDone({ id: slot.id, label: `${formatDay(t.date)} · ${groupLabel(g.group)}`, undo: canUndo(t.date, t.startTime) }) })}>Übernehmen</button>
+                    <button data-write className="btn take" disabled={!!myConflict} aria-label={`Übernehmen, ${groupLabel(g.group)}, ${formatDay(t.date)}`} onClick={() => run(async () => { await api.claim(slot.id); setDone({ id: slot.id, label: `${formatDay(t.date)} · ${groupLabel(g.group)}`, undo: canUndo(t.date, t.startTime) }) })}>Übernehmen</button>
                   </div>
                 ))}
                 <Link to="/leiterplanung"><b>Alle in der Leiterplanung</b><Chev /></Link>

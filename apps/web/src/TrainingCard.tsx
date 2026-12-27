@@ -4,7 +4,7 @@ import { api, CoachSlot, ResourceCode, GroupSession, Me, Session, SessionBase } 
 import { untilError, untilWarning } from './availability'
 import { formatDay } from './dates'
 import { hasEnded } from './leiterplanung'
-import { Run } from './act'
+import { Run, Frozen } from './act'
 import { abbr, DNAME, RESOURCE_CODES } from './planTable'
 import { Gdot } from './Gdot'
 import { Select } from './Select'
@@ -25,8 +25,8 @@ export function LeaderUntil({ x, s, me, run, ended }: { x: CoachSlot; s: Session
   return (
     <>
       {warning && <b className="until">{warning}</b>}
-      {warning && own && !ended && <button type="button" className="link" aria-label={`Ersatz suchen, ${s.date}`} onClick={() => run(() => api.release(x.id), 'Abgegeben.')}>Ersatz suchen</button>}
-      {may && !open && <button type="button" className={own ? 'btn early' : 'link'} onClick={() => { setValue(x.until ?? ''); setOpen(true) }}>{own ? 'Früher gehen…' : `Leitung von ${x.person.name} nur bis …`}</button>}
+      {warning && own && !ended && <button data-write type="button" className="link" aria-label={`Ersatz suchen, ${s.date}`} onClick={() => run(() => api.release(x.id), 'Abgegeben.')}>Ersatz suchen</button>}
+      {may && !open && <button data-write type="button" className={own ? 'btn early' : 'link'} onClick={() => { setValue(x.until ?? ''); setOpen(true) }}>{own ? 'Früher gehen…' : `Leitung von ${x.person.name} nur bis …`}</button>}
       {may && open && (
         <span className="uedit">
           <input type="time" aria-label="Leitung bis" value={value} min={s.startTime} max={s.endTime} onChange={(e) => setValue(e.target.value)} />
@@ -77,10 +77,10 @@ function GroupCard({ s, g, me, run }: { s: Session; g: GroupSession; me: Me; run
           <li key={x.id}>
             {x.person ? <span className={'chip' + (x.person.id === me.id ? ' me' : '')}>{x.person.name}{x.person.id === me.id && ' (Du)'}</span> : <span className="chip open">Offen</span>}
             {!cancelled && !ended && !x.person && (
-              <button className="btn primary" aria-label={`Übernehmen, ${what}`} onClick={() => run(() => api.claim(x.id), 'Übernommen.')}>Übernehmen</button>
+              <button data-write className="btn primary" aria-label={`Übernehmen, ${what}`} onClick={() => run(() => api.claim(x.id), 'Übernommen.')}>Übernehmen</button>
             )}
             {!cancelled && !ended && x.person?.id === me.id && (
-              <button className="btn" aria-label={`Abgeben, ${what}`} onClick={() => run(() => api.release(x.id), 'Abgegeben.')}>Abgeben</button>
+              <button data-write className="btn" aria-label={`Abgeben, ${what}`} onClick={() => run(() => api.release(x.id), 'Abgegeben.')}>Abgeben</button>
             )}
             {!cancelled && <LeaderUntil x={x} s={s} me={me} run={run} ended={ended} />}
           </li>
@@ -98,15 +98,15 @@ export function EditForm({ g, run }: { g: GroupSession; run: Run }) {
   const toggle = (code: ResourceCode) =>
     run(() => api.patchGroupSession(g.id, { resources: g.resources.includes(code) ? g.resources.filter((c) => c !== code) : [...g.resources, code] }))
   return (
-    <div className="stack">
+    <Frozen><div className="stack">
       {g.slots.map((x, i) => (
         <div key={x.id} className="row">
           <Select label={`Leitung ${i + 1}`} value={x.person?.id ?? ''} recent="coaches" onChange={(v) => run(() => api.assign(x.id, v || null))} options={[{ value: '', label: 'Offen' }, ...coaches.map((p) => ({ value: p.id, label: p.name }))]} />
-          {!x.person && <button className="btn danger" onClick={() => run(() => api.deleteSlot(x.id))}>Entfernen</button>}
+          {!x.person && <button data-write className="btn danger" onClick={() => run(() => api.deleteSlot(x.id))}>Entfernen</button>}
         </div>
       ))}
-      <button className="btn" onClick={() => run(() => api.addSlot(g.id))}>Offene Stelle hinzufügen</button>
-      <button className="btn" onClick={() => run(() => api.patchGroupSession(g.id, { status: g.status === 'cancelled' ? 'planned' : 'cancelled' }))}>
+      <button data-write className="btn" onClick={() => run(() => api.addSlot(g.id))}>Offene Stelle hinzufügen</button>
+      <button data-write className="btn" onClick={() => run(() => api.patchGroupSession(g.id, { status: g.status === 'cancelled' ? 'planned' : 'cancelled' }))}>
         {g.status === 'cancelled' ? 'Findet statt' : 'Fällt aus'}
       </button>
       <fieldset>
@@ -118,7 +118,7 @@ export function EditForm({ g, run }: { g: GroupSession; run: Run }) {
           </label>
         ))}
       </fieldset>
-    </div>
+    </div></Frozen>
   )
 }
 

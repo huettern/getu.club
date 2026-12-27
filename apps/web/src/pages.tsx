@@ -193,7 +193,7 @@ export function Mine() {
                   key={s.id}
                   title={g.group.name}
                   lines={[`${t.training.name} · ${t.startTime}–${t.endTime}${g.resources.length ? ' · ' + g.resources.map(abbr).join(' ') : ''}`, <>{ok ? <>Abgeben möglich bis {releaseDeadline(t.date, t.startTime)}{deadlineToday(t.date, t.startTime, from) && <b className="until"> · {deadlineToday(t.date, t.startTime, from)}</b>}</> : <>Abgeben nicht mehr möglich. Melde dich bei der Hauptleitung{heads.map((h, i) => <span key={h.id}>{i ? ', ' : ': '}{h.email ? <a href={`mailto:${h.email}`}>{h.name}</a> : h.name}</span>)}.</>} <LeaderUntil x={s} s={t} me={me} run={run} ended={false} /></>]}
-                  action={ok && <button className="btn take" aria-label={`Abgeben, ${g.group.name}, ${formatDay(t.date)}`} onClick={() => run(() => api.release(s.id), 'Abgegeben.')}>Abgeben</button>}
+                  action={ok && <button data-write className="btn take" aria-label={`Abgeben, ${g.group.name}, ${formatDay(t.date)}`} onClick={() => run(() => api.release(s.id), 'Abgegeben.')}>Abgeben</button>}
                 />
               )
             })}
@@ -206,7 +206,7 @@ export function Mine() {
         <div className="row">
           <label>Von <input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></label>
           <label>Bis <input type="date" value={range.to} min={range.from} onChange={(e) => setRange({ ...range, to: e.target.value })} /></label>
-          <button type="button" className="btn" disabled={!!rangeProblem} onClick={() => run(() => api.setAbsences(range.from, range.to, 'A'), (r) => rangeMessage(r.days, r.releasedSlots))}>Abwesend setzen</button>
+          <button data-write type="button" className="btn" disabled={!!rangeProblem} onClick={() => run(() => api.setAbsences(range.from, range.to, 'A'), (r) => rangeMessage(r.days, r.releasedSlots))}>Abwesend setzen</button>
         </div>
         {rangeProblem && range.from && range.to && <small role="alert" className="error">{rangeProblem}</small>}
         <small className="muted">Deine Trainings in diesem Zeitraum werden freigegeben.</small>
@@ -220,11 +220,11 @@ export function Mine() {
           <div key={date} className="card abs">
             <strong>{formatDay(date)}{day?.calendar.map((c) => <small key={c.label} className="muted block">{c.label}</small>)}</strong>
             <div className="seg" role="group" aria-label={`Verfügbarkeit ${formatDay(date)}`}>
-              {(['A', 'E', 'P'] as const).map((x) => <button key={x} className="btn" aria-pressed={k === x} onClick={() => set(date, nextAnswer(k, x))}>{LABELS[x]}</button>)}
+              {(['A', 'E', 'P'] as const).map((x) => <button data-write key={x} className="btn" aria-pressed={k === x} onClick={() => set(date, nextAnswer(k, x))}>{LABELS[x]}</button>)}
             </div>
             <span className="st">
               {leads && <span className="tag">eingeteilt</span>}
-              {k ? <button type="button" className="link" onClick={() => set(date, null)}>zurücksetzen</button> : !leads && <span className="muted">{NO_ANSWER}</span>}
+              {k ? <button data-write type="button" className="link" onClick={() => set(date, null)}>zurücksetzen</button> : !leads && <span className="muted">{NO_ANSWER}</span>}
             </span>
           </div>
         )

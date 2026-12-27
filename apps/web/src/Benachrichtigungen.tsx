@@ -3,6 +3,7 @@ import { useOutletContext } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { api, Me, Preferences } from './api'
 import { errText } from './act'
+import { Frozen } from './act'
 import { Segmented } from './Segmented'
 import { opts, Select } from './Select'
 
@@ -17,7 +18,7 @@ export function Notifications() {
       <h1>Benachrichtigungen</h1>
       {q.isLoading && <p className="muted" role="status">Lädt …</p>}
       {q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
-      {q.data && <Form first={q.data} manager={me.roles.includes('head_coach') || me.roles.includes('club_admin')} />}
+      {q.data && <Frozen><Form first={q.data} manager={me.roles.includes('head_coach') || me.roles.includes('club_admin')} /></Frozen>}
     </div>
   )
 }

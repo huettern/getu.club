@@ -1,8 +1,9 @@
+import { keyState } from './crypto/store'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, Me, Training } from './api'
-import { errText } from './act'
+import { errText, Frozen } from './act'
 import { today } from './dates'
 import { courseStatus, CoursePerson, countsLine, ExportPreview, exportBounds, exportRangeError, JsCourse, PLACE_HINT, timeLabel, toggleTimes, trainingNames, trainingTimeOptions, uncoveredText, JsCourseTime, timeKey, kindTiles, newCourseDefaults, numberError, peopleHead, ROLE_IN_COURSE, Season, shownPeople, warningLink, warningText, formatLong } from './jsCourse'
 import { NdsImport } from './NdsImport'
@@ -36,7 +37,7 @@ function JsPage() {
       <p className="muted">Nur für J+S-Coaches: J+S-Kurse, J+S-Nummern und der Export für die NDS. Admins ohne die Rolle J+S-Coach sehen diesen Tab nicht.</p>
       <SeasonCard elsewhere="Entschädigung" />
 
-      <div className="seg"><h2>J+S-Kurse</h2><button type="button" className="btn" onClick={() => setImporting(true)}>J+S-Nummern aus NDS einlesen</button><button type="button" className="btn primary" disabled={open === 'new'} onClick={() => setOpen('new')}>+ Kurs</button></div>
+      <div className="seg"><h2>J+S-Kurse</h2><button data-write type="button" className="btn" onClick={() => setImporting(true)}>J+S-Nummern aus NDS einlesen</button><button data-write type="button" className="btn primary" disabled={open === 'new'} onClick={() => setOpen('new')}>+ Kurs</button></div>
       <p className="muted">Ein Kurs bündelt Trainingszeiten für einen Zeitraum, so wie er in der NDS angelegt ist. Die Kursnummer kommt aus der NDS.</p>
       <Segmented label="Kurse" hideLabel value={archived ? 'old' : 'active'} onChange={(v) => setArchived(v === 'old')} options={[{ value: 'active', label: `Aktiv (${active.data?.length ?? 0})` }, { value: 'old', label: `Archiviert (${old.data?.length ?? 0})` }]} />
       {(active.isError || old.isError) && <p role="alert" className="error">{errText(active.error ?? old.error)}</p>}
@@ -101,7 +102,7 @@ function CourseForm({ course, trainings, season, close }: { course: JsCourse | n
     }
   }
   return (
-    <form className="card stack editor" onSubmit={save} aria-label="Kurs">
+    <form className="card stack editor" onSubmit={save} aria-label="Kurs"><Frozen>
       <h2>Kurs</h2>
       <div className="row fields">
         <label>Name<input value={name} onChange={(e) => (setName(e.target.value), setOk(false))} required maxLength={100} /></label>
@@ -131,10 +132,10 @@ function CourseForm({ course, trainings, season, close }: { course: JsCourse | n
       {err && <p role="alert" className="error">{err}</p>}
       {ok && <p role="status">Gespeichert.</p>}
       <div className="seg">
-        <button className="btn primary" disabled={!name.trim() || !from || !to || from > to || !times.length}>Speichern</button>
+        <button data-write className="btn primary" disabled={!name.trim() || !from || !to || from > to || !times.length}>Speichern</button>
         {!course && <button type="button" className="btn" onClick={close}>Abbrechen</button>}
       </div>
-    </form>
+    </Frozen></form>
   )
 }
 
@@ -195,7 +196,7 @@ function PersonRow({ courseId, p, saved }: { courseId: string; p: CoursePerson; 
       <td>{p.inCourseAs === 'participant' ? ROLE_IN_COURSE.participant : <FunctionPick courseId={courseId} p={p} />}</td>
       <td>{p.groups.map((g) => g.name).join(', ')}</td>
       <td>
-        <input value={v} placeholder="J+S-Nummer" aria-label={`J+S-Nummer von ${p.name}`} inputMode="numeric" aria-invalid={state === 'error' ? true : undefined} onChange={(e) => setV(e.target.value)} onBlur={commit} />
+        <input disabled={!!keyState().support} value={v} placeholder="J+S-Nummer" aria-label={`J+S-Nummer von ${p.name}`} inputMode="numeric" aria-invalid={state === 'error' ? true : undefined} onChange={(e) => setV(e.target.value)} onBlur={commit} />
         {err && <small role="alert" className="error block">{err}</small>}
       </td>
       <td>{state === 'error' ? <span className="js-bad">Nicht gespeichert</span> : state === 'saved' ? <span className="js-ok">Gespeichert</span> : !p.jsNumber ? <span className="js-warn">Fehlt</span> : '–'}</td>
@@ -218,8 +219,8 @@ function FunctionPick({ courseId, p }: { courseId: string; p: CoursePerson }) {
   }
   return (
     <>
-      <Select label={`Funktion von ${p.name}`} hideLabel value={p.courseFunction ?? p.inCourseAs} options={[{ value: 'leiter', label: ROLE_IN_COURSE.leiter }, { value: 'hilfsleiter', label: ROLE_IN_COURSE.hilfsleiter }]} onChange={(v) => v !== p.inCourseAs && set(v as 'leiter' | 'hilfsleiter')} />
-      {p.courseFunction && <button type="button" className="link" onClick={() => set(null)}>Zurücksetzen</button>}
+      <Frozen><Select label={`Funktion von ${p.name}`} hideLabel value={p.courseFunction ?? p.inCourseAs} options={[{ value: 'leiter', label: ROLE_IN_COURSE.leiter }, { value: 'hilfsleiter', label: ROLE_IN_COURSE.hilfsleiter }]} onChange={(v) => v !== p.inCourseAs && set(v as 'leiter' | 'hilfsleiter')} /></Frozen>
+      {p.courseFunction && <button data-write type="button" className="link" onClick={() => set(null)}>Zurücksetzen</button>}
       {err && <small role="alert" className="error block">{err}</small>}
     </>
   )
@@ -314,7 +315,7 @@ function Archive({ course, close }: { course: JsCourse; close: () => void }) {
     <section className="card stack">
       <p className="muted">Archivierte Kurse bleiben lesbar und lassen sich weiter exportieren. Ihre Gruppen werden frei für einen neuen Kurs.</p>
       {err && <p role="alert" className="error">{err}</p>}
-      <div className="seg"><button type="button" className="btn" onClick={() => go(!course.archived)}>{course.archived ? 'Kurs wieder aktivieren' : 'Kurs archivieren'}</button></div>
+      <div data-write className="seg"><button type="button" className="btn" onClick={() => go(!course.archived)}>{course.archived ? 'Kurs wieder aktivieren' : 'Kurs archivieren'}</button></div>
     </section>
   )
 }

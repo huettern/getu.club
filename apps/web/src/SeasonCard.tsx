@@ -1,7 +1,7 @@
 import { FormEvent, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, Season } from './api'
-import { Live, useAct } from './act'
+import { Frozen, Live, useAct } from './act'
 import { today } from './dates'
 import { MONTH_NAMES, seasonLine } from './pay'
 import { opts, Select } from './Select'
@@ -22,7 +22,7 @@ function SeasonForm({ s, elsewhere }: { s: Season; elsewhere: string }) {
     run(() => api.setSeason({ startMonth: +month, startDay: +day }), 'Gespeichert.')
   }
   return (
-    <form className="card" onSubmit={submit}>
+    <form className="card" onSubmit={submit}><Frozen>
       <h2>Saison</h2>
       <div className="fields">
         <label>Beginnt am, Tag<input type="number" inputMode="numeric" min={1} max={31} required value={day} onChange={(e) => setDay(e.target.value)} /></label>
@@ -30,8 +30,8 @@ function SeasonForm({ s, elsewhere }: { s: Season; elsewhere: string }) {
       </div>
       <p className="muted">{seasonLine(s, today())}</p>
       <p className="muted">Gilt für den ganzen Verein: J+S-Kurse, Entschädigung und «Meine Einsätze». Ändern dürfen J+S-Coaches und Vereinsadmins; dieselbe Einstellung steht unter «{elsewhere}».</p>
-      <div className="row end"><button className="btn primary">Speichern</button></div>
+      <div data-write className="row end"><button className="btn primary">Speichern</button></div>
       {msg && <Live msg={msg} />}
-    </form>
+    </Frozen></form>
   )
 }

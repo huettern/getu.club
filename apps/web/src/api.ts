@@ -1,7 +1,7 @@
 import { buildAwk, buildSheet, formatAwk, formatSheet, type AttendancePeriod } from './ndsExport'
 import { type CoursePerson, type ExportPreview, type JsCourse, type JsCourseTime } from './jsCourse'
 import type { Kdf, Verifier } from './password'
-import { keyState } from './crypto/store'
+import { endSupport, keyState } from './crypto/store'
 import type { FieldKeys } from './crypto/fields'
 /** Resource code of an apparatus in the club's sport packet (`BA`, `RE`, …). The list is in `packets/getu/manifest.json`. */
 export type ResourceCode = string
@@ -229,6 +229,9 @@ export class ApiError extends Error {
 
 /** `raw`: send the body as is; a string value is its content type. */
 async function req<T>(method: string, path: string, body?: unknown, raw?: boolean | string): Promise<T> {
+  // A support session is read-only (ADR 0024): nothing but leaving it is ever sent, not even in the background. The server refuses too.
+  const support = keyState().support
+  if (support && method !== 'GET' && !(method === 'DELETE' && ['/support/session', '/auth/session'].includes(path))) throw new ApiError(403, 'forbidden')
   const res = await fetch('/api/v2' + path, {
     method,
     credentials: 'same-origin',
@@ -238,12 +241,19 @@ async function req<T>(method: string, path: string, body?: unknown, raw?: boolea
   if (!res.ok) {
     if (res.status === 426) globalThis.dispatchEvent(new Event(CLIENT_OUTDATED))
     const p = await res.json().catch(() => null)
+    // The grant ended or ran out: forget its keys.
+    if (keyState().support && !keyState().support!.ended && (p?.code === 'support_inactive' || p?.code === 'club_required')) endSupport()
     throw new ApiError(res.status, p?.code ?? 'unknown', typeof p?.retryAfter === 'number' ? p.retryAfter : undefined, typeof p?.reason === 'string' ? p.reason : undefined)
   }
   // 204 and bodiless 202 answers have no JSON to parse.
   const text = await res.text()
   return (text ? JSON.parse(text) : undefined) as T
 }
+
+type LogPage = { entries: { seq: number; entry: string; personId?: string | null }[]; anchor?: { seq: number; hash: string } | null }
+export type GrantWrap = { scope: number; epoch: number; wrapped: string; sig: string }
+export type SupportGrant = { grantId: string; scopes: number[]; until: string; reason: string; clubId: string; clubName: string }
+export type SupportSession = { clubId: string; clubName: string; active: boolean; grant: string; sig: string; signerAccountId: string; wraps: GrantWrap[] }
 
 type D = typeof import('./crypto/data')
 /** Once this tab holds the club keys, the sealed properties of an answer are opened; until then the plaintext stays (ADR 0020 decision 5). */
@@ -310,6 +320,14 @@ export const api = {
   appendRoster: (entry: string, sig: string) => req<RosterRow>('POST', '/club/roster', { entry, sig }),
   reseal: (limit = 100) => req<{ items: ResealItem[]; remaining: number }>('GET', `/club/reseal?limit=${limit}`),
   putReseal: (items: ResealWrite[]) => req<{ written: number; skipped: number }>('PUT', '/club/reseal', { items }),
+  grantLog: (after?: number) => req<LogPage>('GET', `/club/grants${after ? `?after=${after}` : ''}`),
+  supportLog: (after?: number) => req<LogPage>('GET', `/club/support-log${after ? `?after=${after}` : ''}`),
+  createGrant: (body: { grant: string; sig: string; wraps: GrantWrap[] }) => req<unknown>('POST', '/club/grants', body),
+  endGrant: (id: string) => req<void>('DELETE', `/club/grants/${id}`),
+  supportGrants: () => req<SupportGrant[]>('GET', '/support/grants'),
+  supportSession: () => req<SupportSession>('GET', '/support/session'),
+  openSupportSession: (grantId: string) => req<SupportSession>('POST', '/support/session', { grantId }),
+  closeSupportSession: () => req<void>('DELETE', '/support/session'),
   putEscrow: (sealedCrk: string, sig: string) => req<void>('PUT', '/club/escrow', { sealedCrk, sig }),
   deleteEscrow: () => req<void>('DELETE', '/club/escrow'),
   acceptInvite: (token: string, body: { password?: Verifier }) =>

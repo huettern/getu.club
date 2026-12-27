@@ -1,7 +1,8 @@
 import { Fragment, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, PayRates, Season } from './api'
-import { UNREADABLE } from './names'
+import { keyState } from './crypto/store'
+import { isHidden, UNREADABLE } from './names'
 import { SettingsCard } from './SystemAdmin'
 import { EinsatzTable } from './Einsaetze'
 import { PeriodControl, usePeriod } from './PeriodControl'
@@ -17,6 +18,7 @@ const rateField = (name: keyof PayRates, label: string, value: number) => (
 function Rates() {
   const q = useQuery({ queryKey: ['payRates'], queryFn: api.payRates })
   if (!q.data) return null
+  if (keyState().support && (q.data as { unreadable?: boolean }).unreadable) return <section className="card"><h2>Ansätze</h2><p className="muted">nicht freigegeben</p></section>
   // An unreadable value goes to the server as -1, which comes back as «Diese Eingabe ist nicht erlaubt» (this input is not allowed).
   const get = (f: FormData, k: keyof PayRates) => parseRate(String(f.get(k))) ?? -1
   return (
@@ -60,7 +62,7 @@ function Abrechnung({ season }: { season: Season }) {
   const es = q.data ? einsaetze(q.data, shown, (id) => gname.get(id) ?? UNREADABLE) : []
   const d = rt && q.data && people.data && groups.data ? { ...computePay(es, rt), from: r!.from, to: r!.to } : undefined
   const csv = () => {
-    const full = new Map((people.data ?? []).map((p) => [p.id, p.firstName === undefined || p.lastName === undefined || p.name === UNREADABLE ? UNREADABLE : `${p.firstName} ${p.lastName}`.trim()]))
+    const full = new Map((people.data ?? []).map((p) => [p.id, p.firstName === undefined || p.lastName === undefined || isHidden(p.name) ? p.name : `${p.firstName} ${p.lastName}`.trim()]))
     const url = URL.createObjectURL(new Blob([buildPayCsv(es, rt!, d!.from, d!.to, full)], { type: 'text/csv;charset=utf-8' }))
     Object.assign(document.createElement('a'), { href: url, download: `abrechnung-${d!.from}-${d!.to}.csv` }).click()
     URL.revokeObjectURL(url)

@@ -31,7 +31,7 @@ export const hash = (b: Uint8Array) => s.crypto_generichash(32, b, null)
 export const fingerprint = (b: Uint8Array) => hex(hash(b)).slice(0, 16).match(/.{4}/g)!.join(' ')
 export const wipe = (...bs: (Uint8Array | undefined)[]) => bs.forEach((b) => b && s.memzero(b))
 export const random = (n: number) => s.randombytes_buf(n)
-const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]
+export const u32 = (n: number) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]
 export const verify = (sig: Uint8Array, msg: Uint8Array, pk: Uint8Array) => {
   try {
     return s.crypto_sign_verify_detached(sig, msg, pk)
@@ -42,6 +42,8 @@ export const verify = (sig: Uint8Array, msg: Uint8Array, pk: Uint8Array) => {
 export const sign = (msg: Uint8Array, sSk: Uint8Array) => s.crypto_sign_detached(msg, sSk)
 export const scalarBase = (sk: Uint8Array) => s.crypto_scalarmult_base(sk)
 export const boxKeypair = () => s.crypto_box_keypair()
+export const boxSeal = (msg: Uint8Array, xPk: Uint8Array) => s.crypto_box_seal(msg, xPk)
+export const boxSealOpen = (box: Uint8Array, xPk: Uint8Array, xSk: Uint8Array) => s.crypto_box_seal_open(box, xPk, xSk)
 
 export type Kdf = { salt: Uint8Array; ops: number; mem: number }
 /** Clients refuse parameters below ops 3 / 64 MiB (a server that lowered them would get a cheaper `auth_key` to guess offline) and above 12 / 512 MiB (memory exhaustion), spec §4.2. */
@@ -139,6 +141,9 @@ export function openField(keyOf: (epoch: number) => Uint8Array | undefined, club
 export const envelopeEpoch = (env: Uint8Array) => new DataView(env.buffer, env.byteOffset + 2, 4).getUint32(0)
 /** Blind index (spec §5.1): keyed BLAKE2b-256 of the ASCII digits. */
 export const blindIndex = (bk: Uint8Array, digits: string) => s.crypto_generichash(32, enc.encode(digits), bk)
+
+// Support grants (spec §9). Built in like the escrow key; empty hides the grant button.
+export const SUPPORT_PK: string = (import.meta.env.VITE_SUPPORT_PK ?? '').toLowerCase()
 
 // Platform escrow (spec §7). The public key is built in, never taken from an API response; unset means the switch is not offered.
 export const ESCROW_PK: string = import.meta.env.VITE_ESCROW_PK ?? ''

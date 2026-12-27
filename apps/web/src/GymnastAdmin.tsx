@@ -42,13 +42,13 @@ function Row({ g, groups, run, js: canJs }: { g: Participant; groups: ReturnType
       <td><span className={'chip' + (g.archived ? ' none' : '')}>{g.archived ? 'Archiviert' : 'Aktiv'}</span></td>
       <td>{also(g) ? <span className="chip">{also(g)}</span> : <span className="muted">–</span>}</td>
       <td>
-        {edit === null && <button className="link" onClick={() => (setEdit([g.firstName ?? g.name, g.lastName ?? '']), setJs(g.jsNumber ?? ''), setGid(groupOf(g) ?? ''))}>Bearbeiten</button>}
+        {edit === null && <button data-write className="link" onClick={() => (setEdit([g.firstName ?? g.name, g.lastName ?? '']), setJs(g.jsNumber ?? ''), setGid(groupOf(g) ?? ''))}>Bearbeiten</button>}
         {g.archived ? (
-          <button className="link" onClick={() => run(() => api.patchParticipant(g.id, { groupIds: g.groupIds, archived: false }))}>Wiederherstellen</button>
+          <button data-write className="link" onClick={() => run(() => api.patchParticipant(g.id, { groupIds: g.groupIds, archived: false }))}>Wiederherstellen</button>
         ) : (
           <details className="more">
             <summary aria-label={`Mehr zu ${g.name}`}>⋯</summary>
-            <button type="button" className="link" onClick={() => confirm(`${g.name} archivieren? Die Person verschwindet aus der Anwesenheitsliste; bisherige Anwesenheiten bleiben erhalten.`) && run(() => api.patchParticipant(g.id, { groupIds: g.groupIds, archived: true }), `${g.name} archiviert.`)}>Archivieren</button>
+            <button data-write type="button" className="link" onClick={() => confirm(`${g.name} archivieren? Die Person verschwindet aus der Anwesenheitsliste; bisherige Anwesenheiten bleiben erhalten.`) && run(() => api.patchParticipant(g.id, { groupIds: g.groupIds, archived: true }), `${g.name} archiviert.`)}>Archivieren</button>
           </details>
         )}
       </td>
@@ -112,7 +112,7 @@ export function AdminGymnasts() {
           <summary>Mehr erfahren</summary>
           <p className="muted">Namen lassen sich in der Anwesenheit nicht von Hand eintippen. Die Gruppen kommen aus dem Trainingsplan und werden unter «Gruppen» verwaltet. Eine Person kann Turner:in und Leitung mit Login zugleich sein: Wer schon unter «Personen und Logins» steht, wird hier nur einer Gruppe zugeteilt.</p>
         </details>
-        <form className="fields add-g" onSubmit={add}>
+        <form data-write className="fields add-g" onSubmit={add}>
           <Segmented label="Person" value={existing ? 'old' : 'new'} onChange={(v) => (setExisting(v === 'old'), setFirst(''), setLast(''), setPersonId(''))} options={[{ value: 'new', label: 'Neue Person' }, { value: 'old', label: 'Bestehende Person' }]} />
           {existing
             ? <Select label="Bestehende Person" value={personId} options={personOptions} recent="people" onChange={setPersonId} placeholder="Person wählen …" />

@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "vite --port 5173",
     "build": "tsc --noEmit && vite build",
-    "test": "vitest run"
+    "test": "vitest run",
+    "support-key": "node scripts/support-key.mjs"
   },
   "dependencies": {
     "@tanstack/react-query": "^5.59.0",

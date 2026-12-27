@@ -2,6 +2,9 @@
 
 /** What shows in place of a value that does not open. */
 export const UNREADABLE = '(nicht lesbar)'
+export const NOT_GRANTED = '(nicht freigegeben)'
+/** A value this client cannot show; it must never be parsed or saved. */
+export const isHidden = (v: unknown) => v === UNREADABLE || v === NOT_GRANTED
 export type NameParts = { id: string; firstName: string; lastName: string }
 /** The order of every list by name. */
 export const byName = (a: string, b: string) => a.localeCompare(b, 'de')

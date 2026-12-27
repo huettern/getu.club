@@ -1,9 +1,10 @@
+import { keyState } from './crypto/store'
 import { useEffect, useState } from 'react'
 import { Link, useBlocker, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, AttendanceDay, AttendanceKind, Me } from './api'
 import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, entryKey, presentKey, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveBar, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
-import { errText } from './act'
+import { errText, Frozen } from './act'
 import { untilWarning } from './availability'
 import { addDays, formatDate, formatDay, today } from './dates'
 import { Gdot } from './Gdot'
@@ -177,7 +178,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
           const there = ms.filter((m) => present.has(presentKey(g, m.id))).length
           const all = there === ms.length
           const key = entryKey(g)
-          const ro = !!g.readOnly
+          const ro = !!g.readOnly || !!keyState().support
           const d = diff.find((x) => x.groupId === g.group.id && x.sessionId === (g.sessionId ?? undefined))
           const changed = !!d
           const ids = leadersOf(g)
@@ -275,6 +276,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
       {section('Weitere Gruppen', shown.filter((g) => !g.mine))}
 
       <div className="card">
+        <Frozen>
         <Select label="Tätigkeit" value={kind} options={KINDS.map((k) => ({ value: k.value, label: k.value, sub: k.hint }))} onChange={(v) => pickKind(v as AttendanceKind)} />
         {kind === 'Trainingstag' && (
           <Segmented label="Dauer" value={String(duration)} onChange={(v) => (edit(), setDuration(Number(v)))} options={TRAININGSTAG_MIN.map((m) => ({ value: String(m), label: durationLabel(m) }))} />
@@ -286,6 +288,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
             <small className="muted">Optional. Werte der BASPO-Liste: 60, 75, 90, 120 … 300 Minuten.</small>
           </>
         )}
+        </Frozen>
         <small className="muted">Die Tätigkeit gilt für den ganzen Tag und alle Gruppen.</small>
       </div>
 
@@ -297,7 +300,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
             {rows.map((r) => (
               <div className="drive" key={r.id}>
                 <span>{r.name}<small>Leitung {r.groups}</small></span>
-                <button type="button" className="tg" aria-pressed={drivers.has(r.id)} onClick={() => flipDriver(r.id)} aria-label={`Fahrt, ${r.name}`}>Fahrt</button>
+                <button disabled={!!keyState().support} type="button" className="tg" aria-pressed={drivers.has(r.id)} onClick={() => flipDriver(r.id)} aria-label={`Fahrt, ${r.name}`}>Fahrt</button>
               </div>
             ))}
             <p className="muted">Hier stehen alle, die heute bei einer Gruppe als Leitung erfasst sind.</p>
@@ -332,14 +335,14 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
       {bar && (
         <div className="savebar">
           <span role={bar.kind === 'error' ? 'alert' : 'status'} className={bar.kind === 'error' ? 'error' : ''}>{bar.text}</span>
-          {bar.button && <button type="button" className="btn primary" disabled={busy} onClick={() => save()}>{bar.button}</button>}
+          {bar.button && <button data-write type="button" className="btn primary" disabled={busy} onClick={() => save()}>{bar.button}</button>}
         </div>
       )}
       </>}
       {blocker.state === 'blocked' && (
         <Sheet label="Ungespeicherte Änderungen" modal onClose={() => blocker.reset()} head={<h2>Ungespeicherte Änderungen</h2>}>
           <p>{saveSummary(loaded.groups, diff, dayChanged, driversChanged)}</p>
-          <button type="button" className="btn primary" disabled={busy} onClick={async () => ((await save()) ? blocker.proceed() : blocker.reset())}>Änderungen speichern</button>
+          <button data-write type="button" className="btn primary" disabled={busy} onClick={async () => ((await save()) ? blocker.proceed() : blocker.reset())}>Änderungen speichern</button>
           <button type="button" className="btn danger" onClick={() => blocker.proceed()}>Verwerfen</button>
           <button type="button" className="btn" data-autofocus onClick={() => blocker.reset()}>Abbrechen</button>
         </Sheet>

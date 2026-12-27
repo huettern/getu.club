@@ -1,3 +1,4 @@
+import { keyState } from './crypto/store'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, ElementAbbreviation, ElementsImportSummary, ElementsPreview } from './api'
@@ -100,7 +101,7 @@ function ImportCard() {
     <section className="card">
       <h2>Katalog aktualisieren</h2>
       <p className="muted">Nur Admins, selten, wenn der STV den Katalog ändert. Wähle die Datei elements.json: Die Vorschau zeigt, was sich ändern würde. Noch nichts ist gespeichert.</p>
-      <label>Datei<input type="file" accept="application/json,.json" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} /></label>
+      <label data-write>Datei<input type="file" accept="application/json,.json" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} /></label>
       {file && <p className="muted">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p>}
       {busy && <p role="status" className="muted">Einen Moment …</p>}
       {err && <p role="alert" className="error">{err}</p>}
@@ -165,20 +166,20 @@ function AbbrEditor({ initial }: { initial: ElementAbbreviation[] }) {
           <tbody>
             {rows.map((r, i) => (
               <tr key={i}>
-                <td><input aria-label="Kürzel" value={r.abbr} maxLength={10} autoCapitalize="none" aria-invalid={!!errs[i]} onChange={(e) => set(i, { abbr: e.target.value.toLowerCase() })} /></td>
+                <td><input disabled={!!keyState().support} aria-label="Kürzel" value={r.abbr} maxLength={10} autoCapitalize="none" aria-invalid={!!errs[i]} onChange={(e) => set(i, { abbr: e.target.value.toLowerCase() })} /></td>
                 <td>
-                  <input aria-label="Bedeutung" value={r.expansion} maxLength={60} aria-invalid={!!errs[i]} onChange={(e) => set(i, { expansion: e.target.value })} />
+                  <input disabled={!!keyState().support} aria-label="Bedeutung" value={r.expansion} maxLength={60} aria-invalid={!!errs[i]} onChange={(e) => set(i, { expansion: e.target.value })} />
                   {errs[i] && <small role="alert" className="error block">{errs[i]}</small>}
                 </td>
-                <td><button type="button" className="link" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Entfernen</button></td>
+                <td><button data-write type="button" className="link" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Entfernen</button></td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       <div className="seg">
-        <button type="button" className="btn" disabled={rows.length >= 200} onClick={() => setRows([...rows, { abbr: '', expansion: '' }])}>Zeile hinzufügen</button>
-        <button type="button" className="btn primary" disabled={bad} onClick={save}>Speichern</button>
+        <button data-write type="button" className="btn" disabled={rows.length >= 200} onClick={() => setRows([...rows, { abbr: '', expansion: '' }])}>Zeile hinzufügen</button>
+        <button data-write type="button" className="btn primary" disabled={bad} onClick={save}>Speichern</button>
       </div>
       {msg && <Live msg={msg} />}
     </>

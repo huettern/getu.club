@@ -45,7 +45,7 @@ function HintEditor({ elementId, hint, onDone }: { elementId: number; hint?: Ele
   const bad = !text.trim() || n > MAX
   const id = `hint-${hint?.id ?? 'new'}`
   return (
-    <form className="hedit" onSubmit={(e) => (e.preventDefault(), !bad && save.mutate())}>
+    <form data-write className="hedit" onSubmit={(e) => (e.preventDefault(), !bad && save.mutate())}>
       <Segmented label="Ansicht" value={tab} onChange={setTab} options={[{ value: 'write', label: 'Schreiben' }, { value: 'preview', label: 'Vorschau' }]} />
       {tab === 'write' ? (
         <>
@@ -76,14 +76,14 @@ function Hint({ h, admin }: { h: ElementHint; admin: boolean }) {
       {edit ? <HintEditor elementId={h.elementId} hint={h} onDone={() => setEdit(false)} /> : <div className="md">{miniMarkdown(h.body)}</div>}
       {!edit && (h.mine || admin) && (
         <div className="row2">
-          {h.mine && <button type="button" className="btn" aria-label={`Hinweis von ${h.author.name} bearbeiten`} onClick={() => setEdit(true)}>Bearbeiten</button>}
+          {h.mine && <button data-write type="button" className="btn" aria-label={`Hinweis von ${h.author.name} bearbeiten`} onClick={() => setEdit(true)}>Bearbeiten</button>}
           {sure ? (
             <>
-              <button type="button" className="btn danger" disabled={del.isPending} onClick={() => del.mutate()}>Wirklich löschen</button>
+              <button data-write type="button" className="btn danger" disabled={del.isPending} onClick={() => del.mutate()}>Wirklich löschen</button>
               <button type="button" className="btn" onClick={() => setSure(false)}>Abbrechen</button>
             </>
           ) : (
-            <button type="button" className="link danger" aria-label={`Hinweis von ${h.author.name} löschen`} onClick={() => setSure(true)}>Hinweis löschen</button>
+            <button data-write type="button" className="link danger" aria-label={`Hinweis von ${h.author.name} löschen`} onClick={() => setSure(true)}>Hinweis löschen</button>
           )}
         </div>
       )}
@@ -101,7 +101,7 @@ export function ElementView({ id, add, full, bar }: { id: number; add: (ids: num
   const { element: e, hints, lists } = q.data!
   const listsOn = hasFeature(me, 'lists')
   const addBtn = listsOn && (
-    <button type="button" className="btn primary" onClick={(ev) => (ev.currentTarget.focus(), add([e.id]))}>Zu Übung oder Liste</button>
+    <button data-write type="button" className="btn primary" onClick={(ev) => (ev.currentTarget.focus(), add([e.id]))}>Zu Übung oder Liste</button>
   )
   return (
     <div className="eview">

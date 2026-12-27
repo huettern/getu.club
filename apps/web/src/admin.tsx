@@ -3,7 +3,9 @@ import { Link, Navigate, NavLink, Outlet, useLocation, useOutletContext, useSear
 import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query'
 import { Affected, api, Day, Feature, ApiError, CalendarBody, CalendarEntry, CalendarKind, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Training } from './api'
 import { defaultNoTraining, filterEntries, KINDS, Period, scopeBody, scopeValue } from './calendar'
-import { errText, Live, Run, useAct } from './act'
+import { errText, Frozen, Live, Run, useAct } from './act'
+import { SUPPORT_PK } from './crypto/keys'
+import { keyState } from './crypto/store'
 import { addDays, formatDate, formatDay, mondayOf, seasonEnd, today, weekdayShort } from './dates'
 import { abbr, DNAME, hallSummary, lastHeld, nextClashes, nextSet, previewOccurrences, RESOURCE_CODES } from './planTable'
 import { buildPreview, STATUS, subCells } from './previewTable'
@@ -40,6 +42,7 @@ const GROUPS: { label: string; tabs: Tab[] }[] = [
     { to: 'entschaedigung', label: 'Entschädigung', admin: true, feature: 'attendance' },
     { to: 'verein', label: 'Verein', admin: true },
     { to: 'schluessel', label: 'Schlüssel', admin: true },
+    { to: 'support', label: 'Supportzugriff', admin: true },
     { to: 'elemente', label: 'Elemente-Verwaltung', admin: true, feature: 'elements' },
   ] },
 ]
@@ -54,7 +57,7 @@ export function Admin() {
   const manager = isAdmin || me.roles.includes('head_coach')
   const js = me.roles.includes('js_coach') // A J+S coach (Jugend und Sport) without an admin role sees only the J+S tab.
   if (!manager && !js) return <Navigate to="/" replace />
-  const groups = GROUPS.map((g) => ({ label: g.label, tabs: g.tabs.filter((t) => (t.js ? js : manager && (isAdmin || !t.admin)) && (!t.feature || hasFeature(me, t.feature))) })).filter((g) => g.tabs.length)
+  const groups = GROUPS.map((g) => ({ label: g.label, tabs: g.tabs.filter((t) => (t.js ? js : manager && (isAdmin || !t.admin)) && (!t.feature || hasFeature(me, t.feature)) && !(t.to === 'schluessel' && keyState().support) && !(t.to === 'support' && !SUPPORT_PK)) })).filter((g) => g.tabs.length)
   const tabs = groups.flatMap((g) => g.tabs)
   const current = pathname.split('/')[2]
   // An admin without the role may still open /admin/js, which then shows «Nur für J+S-Coaches» (only for J+S coaches).
@@ -121,9 +124,9 @@ function Auto({ label, value, save, type = 'text', options, bare }: {
   const common = { value: v, 'aria-label': bare ? label : undefined, 'aria-invalid': err ? true : undefined }
   const pick = (x: string) => (setV(x), commit(x))
   const input = options ? (
-    options.length <= 3 ? <Segmented label={label} hideLabel={bare} value={v} options={opts(options)} onChange={pick} /> : <Select label={label} hideLabel={bare} value={v} options={opts(options)} onChange={pick} />
+    <Frozen>{options.length <= 3 ? <Segmented label={label} hideLabel={bare} value={v} options={opts(options)} onChange={pick} /> : <Select label={label} hideLabel={bare} value={v} options={opts(options)} onChange={pick} />}</Frozen>
   ) : (
-    <input {...common} type={type} min={type === 'number' ? 0 : undefined} onChange={(e) => setV(e.target.value)} onBlur={() => commit(v)} />
+    <input disabled={!!keyState().support} {...common} type={type} min={type === 'number' ? 0 : undefined} onChange={(e) => setV(e.target.value)} onBlur={() => commit(v)} />
   )
   const ok = saved && !err ? <small role="status" className="saved">Gespeichert {'\u2713'}</small> : null
   return bare ? <div className="auto">{input}<Err err={err} />{ok}</div> : options ? <div className="stack">{input}<Err err={err} />{ok}</div> : <label>{label}{input}<Err err={err} />{ok}</label>
@@ -153,7 +156,7 @@ function RotationCell({ g, times, plans, last }: { g: Group; times: Training['ti
   if (!plans.data) return <span className="muted">…</span>
   return (
     <div>
-      <button className="rotbtn" aria-haspopup="dialog" aria-label={`Geräte-Rotation von ${g.name}: ${p.rotation.map((c) => DNAME.get(c as ResourceCode) ?? c).join(', ') || 'leer'}, ${p.perSession} pro Training${p.perSession > 0 && p.rotation.length ? `, nächstes: ${nextCodes.map((c) => DNAME.get(c as ResourceCode) ?? c).join(', ')}` : ''}, ändern`} onClick={() => (setRot(p.rotation), setN(p.perSession), setOpen(true))}>
+      <button disabled={!!keyState().support} className="rotbtn" aria-haspopup="dialog" aria-label={`Geräte-Rotation von ${g.name}: ${p.rotation.map((c) => DNAME.get(c as ResourceCode) ?? c).join(', ') || 'leer'}, ${p.perSession} pro Training${p.perSession > 0 && p.rotation.length ? `, nächstes: ${nextCodes.map((c) => DNAME.get(c as ResourceCode) ?? c).join(', ')}` : ''}, ändern`} onClick={() => (setRot(p.rotation), setN(p.perSession), setOpen(true))}>
         <span className="strip" aria-hidden="true">
           {p.rotation.length ? p.rotation.map((c, i) => <span key={c} title={DNAME.get(c as ResourceCode) ?? c} className={nextCodes.includes(c) ? 'on' : ''}>{abbr(c as ResourceCode)}</span>) : '–'}
         </span>
@@ -205,7 +208,7 @@ function CoachCell({ g, timeId, people }: { g: Group; timeId: string; people: { 
     ]))
   return (
     <div>
-      <button className="coachbtn" aria-haspopup="dialog" aria-label={`Stammleitung von ${g.name}: ${own.map((r) => r.person.name).join(', ') || 'keine'}, ändern`} onClick={() => setOpen(true)}>
+      <button disabled={!!keyState().support} className="coachbtn" aria-haspopup="dialog" aria-label={`Stammleitung von ${g.name}: ${own.map((r) => r.person.name).join(', ') || 'keine'}, ändern`} onClick={() => setOpen(true)}>
         {own.length > 0 && <span className="ava" aria-hidden="true">{own[0].person.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>}
         <span className="cn">{own.map((r) => r.person.name).join(', ') || '–'}</span><span className="muted" aria-hidden="true">{'\u25be'}</span>
       </button>
@@ -229,7 +232,7 @@ function Swatch({ g, open, onOpen }: { g: Group; open: boolean; onOpen: (el: HTM
   const dot = groupColor(g.color)
   const name = g.color?.startsWith('#') ? 'Eigene' : GROUP_KEYS.find(([k]) => k === g.color)?.[1] ?? 'keine'
   return (
-    <button className="swatch" aria-haspopup="dialog" aria-expanded={open} aria-label={`Farbe von ${g.name}: ${name}, ändern`} onClick={(e) => onOpen(e.currentTarget)}>
+    <button disabled={!!keyState().support} className="swatch" aria-haspopup="dialog" aria-expanded={open} aria-label={`Farbe von ${g.name}: ${name}, ändern`} onClick={(e) => onOpen(e.currentTarget)}>
       <span className={dot ? '' : 'none'} style={dot ? { background: dot } : undefined}>{dot ? '' : '+'}</span>
     </button>
   )
@@ -287,9 +290,9 @@ function Stepper({ g, run }: { g: Group; run: Run }) {
   }
   return (
     <div className="stepper" role="group" aria-label={`Leitung benötigt, ${g.name}`}>
-      <button aria-label={`Leitung weniger, ${g.name}`} aria-disabled={busy || g.coachesNeeded <= 0} onClick={() => set(g.coachesNeeded - 1)}>{'\u2212'}</button>
+      <button disabled={!!keyState().support} aria-label={`Leitung weniger, ${g.name}`} aria-disabled={busy || g.coachesNeeded <= 0} onClick={() => set(g.coachesNeeded - 1)}>{'\u2212'}</button>
       <output aria-live="polite">{g.coachesNeeded}</output>
-      <button aria-label={`Leitung mehr, ${g.name}`} aria-disabled={busy} onClick={() => set(g.coachesNeeded + 1)}>+</button>
+      <button disabled={!!keyState().support} aria-label={`Leitung mehr, ${g.name}`} aria-disabled={busy} onClick={() => set(g.coachesNeeded + 1)}>+</button>
     </div>
   )
 }
@@ -308,7 +311,7 @@ function RowMenu({ g, run, onArchive }: { g: Group; run: Run; onArchive: (req: (
   }, [at])
   return (
     <>
-      <button ref={btn} id={`gmenu-${g.id}`} className="more-btn" aria-haspopup="menu" aria-expanded={!!at} aria-label={`Weitere Aktionen für ${g.name}`} onClick={() => { const r = btn.current!.getBoundingClientRect(); setAt(at ? null : { top: r.bottom, right: window.innerWidth - r.right }) }}>{'\u22ef'}</button>
+      <button data-write ref={btn} id={`gmenu-${g.id}`} className="more-btn" aria-haspopup="menu" aria-expanded={!!at} aria-label={`Weitere Aktionen für ${g.name}`} onClick={() => { const r = btn.current!.getBoundingClientRect(); setAt(at ? null : { top: r.bottom, right: window.innerWidth - r.right }) }}>{'\u22ef'}</button>
       {at && (
         <>
           <div className="dim clear" onClick={() => setAt(null)} aria-hidden="true" />
@@ -346,7 +349,7 @@ function TrainingEditor({ t, halls, people, plans, days, planFailed, run }: { t:
     <div className="card training">
       <header className="thead edit-head">
         <Auto label="Name des Trainings" value={t.name} save={(name) => api.patchTraining(t.id, { name })} />
-        <button className="link" onClick={() => run(() => api.patchTraining(t.id, { archived: true }), 'Archiviert.')}>Training archivieren</button>
+        <button data-write className="link" onClick={() => run(() => api.patchTraining(t.id, { archived: true }), 'Archiviert.')}>Training archivieren</button>
       </header>
       <div className="pad">
         <h4>Trainingszeiten</h4>
@@ -354,10 +357,10 @@ function TrainingEditor({ t, halls, people, plans, days, planFailed, run }: { t:
           {times.map((y) => (
             <li key={y.id} className="chip">
               <strong>{dayOptions[y.weekday - 1][1]}</strong><span>{y.startTime}–{y.endTime}</span><span className="muted">{y.facility.name}</span>
-              <button className="link" aria-label={`${dayOptions[y.weekday - 1][1]} ${y.startTime} bearbeiten`} onClick={() => setEditing(y.id)}>Bearbeiten</button>
+              <button data-write className="link" aria-label={`${dayOptions[y.weekday - 1][1]} ${y.startTime} bearbeiten`} onClick={() => setEditing(y.id)}>Bearbeiten</button>
             </li>
           ))}
-          <li><button className="chip add" onClick={addTime}>+ Zeit</button></li>
+          <li><button data-write className="chip add" onClick={addTime}>+ Zeit</button></li>
         </ul>
         {x && (
           <Sheet modal label="Trainingszeit" head={<h2>Trainingszeit</h2>} onClose={() => setEditing(null)}>
@@ -365,7 +368,7 @@ function TrainingEditor({ t, halls, people, plans, days, planFailed, run }: { t:
             <Auto label="Von" type="time" value={x.startTime} save={(v) => api.patchTime(x.id, { startTime: v })} />
             <Auto label="Bis" type="time" value={x.endTime} save={(v) => api.patchTime(x.id, { endTime: v })} />
             {hallOptions(x.facility.id).length > 1 ? <Auto label="Halle" value={x.facility.id} options={hallOptions(x.facility.id)} save={(v) => api.patchTime(x.id, { facilityId: v })} /> : <p>Halle: {x.facility.name}</p>}
-            <button className="btn" onClick={() => run(() => api.deleteTime(x.id), 'Entfernt.').then(() => setEditing(null))}>Entfernen</button>
+            <button data-write className="btn" onClick={() => run(() => api.deleteTime(x.id), 'Entfernt.').then(() => setEditing(null))}>Entfernen</button>
           </Sheet>
         )}
       </div>
@@ -373,7 +376,7 @@ function TrainingEditor({ t, halls, people, plans, days, planFailed, run }: { t:
     <section className="card gcard">
       <div className="ghead">
         <div><h2 ref={head} tabIndex={-1}>Gruppen</h2><p className="muted">Felder speichern beim Verlassen. Die Rotation läuft ab dem letzten gehaltenen Training weiter.</p>{planFailed && <p role="alert" className="error">Plan konnte nicht geladen werden.</p>}{clashes !== null && <p role="status" className={clashes ? 'error' : 'muted'}>{clashes === 0 ? 'Keine Gerätekonflikte' : `${clashes} ${clashes === 1 ? 'Gerätekonflikt' : 'Gerätekonflikte'}`}</p>}</div>
-        <button className="btn" onClick={() => run(() => api.createGroup(t.id, { name: `Gruppe ${groups.length + 1}`, level: '', coachesNeeded: 1 }))}>+ Gruppe</button>
+        <button data-write className="btn" onClick={() => run(() => api.createGroup(t.id, { name: `Gruppe ${groups.length + 1}`, level: '', coachesNeeded: 1 }))}>+ Gruppe</button>
       </div>
       <div className="gscroll">
         <table className="gtable">
@@ -441,7 +444,7 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Fa
   }, [live.length, sel])
   return (
     <section>
-      <div className="row"><h2>Trainings</h2><button className="btn" onClick={() => run(async () => pick((await api.createTraining({ name: 'Neues Training' })).id))}>+ Training</button></div>
+      <div className="row"><h2>Trainings</h2><button data-write className="btn" onClick={() => run(async () => pick((await api.createTraining({ name: 'Neues Training' })).id))}>+ Training</button></div>
       <div role="tablist" aria-label="Trainings" className="ttabs">
         {live.map((x, i) => (
           <button key={x.id} id={`ttab-${x.id}`} role="tab" className="ttab" aria-selected={x.id === sel} aria-controls="tpanel" tabIndex={x.id === sel ? 0 : -1} onClick={() => pick(x.id)} onKeyDown={(e) => keys(e, i)}>
@@ -469,11 +472,11 @@ function Halls({ halls, run }: { halls: Facility[]; run: Run }) {
         return (
           <div key={x.id} className="hallrow">
             <div><strong>{x.name}</strong><small className="muted block" title={s.none.map((c) => `${abbr(c as ResourceCode)}: ${DNAME.get(c as ResourceCode) ?? c}`).join(', ') || undefined}>{s.text}{s.none.length > 0 && <span className="sr">. Kein Gerät: {s.none.map((c) => DNAME.get(c as ResourceCode) ?? c).join(', ')}</span>}</small></div>
-            <button className="link" aria-label={`${x.name} bearbeiten`} onClick={() => setEditing(x.id)}>Bearbeiten</button>
+            <button data-write className="link" aria-label={`${x.name} bearbeiten`} onClick={() => setEditing(x.id)}>Bearbeiten</button>
           </div>
         )
       })}
-      <button className="addrot" onClick={() => run(() => api.createFacility({ name: 'Neue Halle' }))}>+ Halle</button>
+      <button data-write className="addrot" onClick={() => run(() => api.createFacility({ name: 'Neue Halle' }))}>+ Halle</button>
       {h && (
         <Sheet modal label={`Halle ${h.name}`} head={<><h2>{h.name}</h2><p className="muted">Der Plan prüft, dass nie mehr Gruppen gleichzeitig an einem Gerät sind, als die Halle davon hat. Felder speichern beim Verlassen.</p></>} onClose={() => setEditing(null)}>
           <Auto label="Name der Halle" value={h.name} save={(name) => api.patchFacility(h.id, { name })} />
@@ -542,7 +545,7 @@ function Generate({ sig, dname, before }: { sig: string; dname: Map<string, stri
     <>
       <div className="cards2">
         {before}
-        <section className="card">
+        <section data-write className="card">
           <div><h2>Plan generieren</h2><p className="muted">Nichts wird automatisch erzeugt. Erst die Vorschau, dann schreiben.</p></div>
           <div className="row gen-inputs">
             <label>Von<input type="date" value={from} min={today()} onChange={(e) => setFrom(e.target.value)} /></label>
@@ -680,7 +683,7 @@ export function AdminCalendar() {
   const patch = (e: CalendarEntry, body: CalendarBody) => api.patchCalendar(e.id, { trainingId: e.trainingId, facilityId: e.facilityId, ...body }).finally(refresh)
   return (
     <section>
-      <div className="row"><h2>Kalendereinträge</h2><button className="btn" onClick={() => run(() => api.createCalendar({ from: today(), to: today(), label: 'Neuer Eintrag', kind: 'event', noTraining: false }).finally(refresh))}>+ Eintrag</button></div>
+      <div className="row"><h2>Kalendereinträge</h2><button data-write className="btn" onClick={() => run(() => api.createCalendar({ from: today(), to: today(), label: 'Neuer Eintrag', kind: 'event', noTraining: false }).finally(refresh))}>+ Eintrag</button></div>
       <p className="muted">Ferien, Feiertage, Hallensperrungen und Anlässe. «Kein Training» lässt die betroffenen Termine beim Generieren aus; «Nur Hinweis» zeigt den Eintrag im Trainingsplan, das Training findet statt.</p>
       <div className="filters">
         <Segmented label="Zeitraum" value={period} onChange={(v) => setPeriod(v as Period)} options={opts(PERIODS)} />
@@ -697,7 +700,7 @@ export function AdminCalendar() {
               <td><Auto bare label="Bis" type="date" value={e.to} save={(to) => patch(e, { to })} /></td>
               <td><Auto bare label="Gilt für" value={scopeValue(e)} options={scopesFor(e)} save={(v) => patch(e, scopeBody(v))} /></td>
               <td><Auto bare label="Wirkung" value={e.noTraining ? 'no' : 'note'} options={[['no', 'Kein Training'], ['note', 'Nur Hinweis']]} save={(v) => patch(e, { noTraining: v === 'no' })} /></td>
-              <td><button className="link" onClick={() => run(() => api.deleteCalendar(e.id).finally(refresh), 'Entfernt.')}>Entfernen</button></td>
+              <td><button data-write className="link" onClick={() => run(() => api.deleteCalendar(e.id).finally(refresh), 'Entfernt.')}>Entfernen</button></td>
             </tr>
           ))}
         </tbody>

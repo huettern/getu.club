@@ -1124,3 +1124,8 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
   .ct-rank .ct-st { display: flex; width: 100%; }
   .ct-rank .ct-st .c { flex: 1 1 0; width: auto; }
 }
+
+/* Support mode (ADR 0024): read-only. */
+.support-ro [data-write] { display: none !important; }
+fieldset.bare { display: contents; }
+.supportbar { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-4); background: var(--petrol-soft); border-bottom: 2px solid var(--petrol); }

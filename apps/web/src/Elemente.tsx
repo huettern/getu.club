@@ -1,3 +1,4 @@
+import { keyState } from './crypto/store'
 import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -73,7 +74,7 @@ type Sheets = 'g' | 'sw' | 'gr' | 'st'
 
 export function Elemente() {
   const phone = usePhone()
-  const canAdd = hasFeature(useOutletContext<Me>(), 'lists') // The element picker needs the lists feature.
+  const canAdd = hasFeature(useOutletContext<Me>(), 'lists') && !keyState().support // The element picker needs the lists feature.
   const { add, ui } = useAddTo()
   const [params, setParams] = useSearchParams()
   const els = useQuery({ queryKey: ['elements'], queryFn: api.elements, staleTime: Infinity })

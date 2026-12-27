@@ -8,6 +8,9 @@ ENV VITE_APP_VERSION=$APP_VERSION
 # Escrow public key (64 hex) is a build input, so the release digest must use the same value (crypto spec §10); empty hides the escrow switch (docs/adr/0020).
 ARG ESCROW_PK=
 ENV VITE_ESCROW_PK=$ESCROW_PK
+# Support public key (64 hex), a build input like ESCROW_PK; empty hides the support grant button (docs/adr/0024).
+ARG SUPPORT_PK=
+ENV VITE_SUPPORT_PK=$SUPPORT_PK
 ENV PUBLIC_URL=$PUBLIC_URL
 RUN corepack enable
 WORKDIR /repo

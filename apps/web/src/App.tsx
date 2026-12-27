@@ -35,7 +35,8 @@ import { errText } from './act'
 import { Sheet } from './Sheet'
 import { KeyBar, OwnFingerprint, SheetPrint } from './KeyBar'
 import { AdminKeys } from './Schluessel'
-import { resetKeys } from './crypto/store'
+import { keyState, resetKeys, useKeyState } from './crypto/store'
+import { AdminSupport, PlatformSupport, SupportBar, SupportEnded, SupportGate, useBinding } from './Support'
 import { PlatformShell } from './PlatformShell'
 import { PlatformClubs, PlatformNewClub } from './PlatformClubs'
 import { PlatformClubPage, PlatformFeatures, PlatformMembers, PlatformSettingsTab } from './PlatformClub'
@@ -64,16 +65,16 @@ function More({ me, manager, switchClub, logout, feedback, actAs }: { me: Me; ma
             {has('contests') && <MoreItem to="/wettkaempfe" icon={ICONS.contest} label="Wettkämpfe" sub="Rangliste, Noten, Jahresrangliste" close={close} />}
             {has('elements') && <MoreItem to="/elemente" icon={ICONS.el} label="Elemente" close={close} />}
             {has('trainingsplan') && <MoreItem to="/meine" icon={ICONS.mine} label="Meine Einsätze" close={close} />}
-            {has('trainingsplan') && <MoreItem to="/benachrichtigungen" icon={<Icon name="bell" />} label="Benachrichtigungen" close={close} />}
+            {has('trainingsplan') && !keyState().support && <MoreItem to="/benachrichtigungen" icon={<Icon name="bell" />} label="Benachrichtigungen" close={close} />}
             {(manager || me.roles.includes('js_coach')) && <MoreItem to="/admin" icon={ICONS.admin} label="Admin" close={close} />}
           </section>
           <section className="more-group" aria-labelledby="more-acc">
             <p className="lab" id="more-acc">Konto</p>
-            {!me.actingRole && lowerRoles(me.roles).map((r) => <button key={r} type="button" className="more-row" onClick={() => (close(), actAs(r))}><span>Als {roleLabels([r])} ansehen</span><Icon name="chevron" size={18} /></button>)}
+            {!me.actingRole && lowerRoles(me.roles).map((r) => <button key={r} data-write type="button" className="more-row" onClick={() => (close(), actAs(r))}><span>Als {roleLabels([r])} ansehen</span><Icon name="chevron" size={18} /></button>)}
             {switchClub && <MoreItem to="/verein" icon={<Icon name="verein" />} label="Verein wechseln" close={close} />}
-            {me.platformAdmin && <MoreItem to="/plattform" icon={<Icon name="verein" />} label="Plattform (alle Vereine)" close={close} />}
+            {me.platformAdmin && !keyState().support && <MoreItem to="/plattform" icon={<Icon name="verein" />} label="Plattform (alle Vereine)" close={close} />}
             <a className="more-row" href="/hilfe/"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 16.5v.01" /></svg><span>Hilfe</span><Icon name="chevron" size={18} /></a>
-            <button type="button" className="more-row" onClick={() => (close(), feedback())}>{ICONS.fb}<span>Feedback senden</span><Icon name="chevron" size={18} /></button>
+            <button type="button" data-write className="more-row" onClick={() => (close(), feedback())}>{ICONS.fb}<span>Feedback senden</span><Icon name="chevron" size={18} /></button>
           </section>
           <button type="button" className="btn more-out" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
           <OwnFingerprint />
@@ -88,20 +89,31 @@ function Layout() {
   const nav = useNavigate()
   const qc = useQueryClient()
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
-  const clubs = useQuery({ queryKey: ['clubs'], queryFn: api.clubs, enabled: !!me.data?.club })
+  const binding = useBinding(me.data)
+  const sup = useKeyState().support
+  const clubs = useQuery({ queryKey: ['clubs'], queryFn: api.clubs, enabled: !!me.data?.club && !binding.isLoading && !binding.data && !sup })
   const feedback = useFeedback(me.data)
   const [actErr, setActErr] = useState('')
   // An expired session (or a logout elsewhere) must not leave keys in memory.
   useEffect(() => { if (!me.isLoading && !me.data) resetKeys() }, [me.isLoading, me.data])
+  // Support mode is read-only: app.css hides every `data-write` control (also in portals, hence on the root).
+  useEffect(() => {
+    document.documentElement.classList.toggle('support-ro', !!sup)
+    return () => document.documentElement.classList.remove('support-ro')
+  }, [!!sup])
   if (me.isLoading) return null
   if (!me.data) return <Navigate to="/login" replace />
-  if (needsClub(me.data) || me.data.club?.status === 'suspended') return <Navigate to="/verein" replace />
-  if (needsEmailStep(me.data, readDismissal(), today())) return <Navigate to="/email-hinterlegen" replace />
+  if (binding.isLoading) return null
+  if (sup?.ended) return <SupportEnded />
+  if (!sup && binding.data) return <SupportGate s={binding.data} />
+  if (!sup && (needsClub(me.data) || me.data.club?.status === 'suspended')) return <Navigate to="/verein" replace />
+  if (!sup && needsEmailStep(me.data, readDismissal(), today())) return <Navigate to="/email-hinterlegen" replace />
   const logout = async () => {
     await api.logout().catch(() => {})
     qc.clear()
     resetKeys()
-    nav('/login')
+    if (sup) location.assign('/login') // the full load also drops what was decrypted
+    else nav('/login')
   }
   // The server now answers as the lowered role: every cached answer may differ.
   const setMe = (next: Me) => (qc.clear(), qc.setQueryData(['me'], next), nav('/'))
@@ -122,18 +134,19 @@ function Layout() {
         {has('contests') && <RailLink to="/wettkaempfe" label="Wettkämpfe" icon={ICONS.contest} ph />}
         {has('trainingsplan') && <RailLink to="/meine" label="Meine Einsätze" icon={ICONS.mine} ph />}
         {has('elements') && <RailLink to="/elemente" label="Elemente" icon={ICONS.el} ph />}
-        <FeedbackLink open={feedback.open} ph />
+        {!sup && <FeedbackLink open={feedback.open} ph />}
         {(manager || me.data.roles.includes('js_coach')) && <RailLink to="/admin" label="Admin" icon={ICONS.admin} ph />}
-        <Account me={me.data} logout={logout} switchClub={several} actAs={actAs} />
+        <Account me={me.data} logout={logout} switchClub={several} actAs={sup ? undefined : actAs} />
         <More me={me.data} manager={manager} switchClub={several} logout={logout} feedback={feedback.open} actAs={actAs} />
       </nav>
       {feedback.dialog}
       <main>
-        {me.data.actingRole && <p className="actbar" role="status">Du siehst GeTu als {roleLabels([me.data.actingRole])}. <button type="button" className="btn" onClick={() => run(api.clearActingRole())}>Zurück</button></p>}
+        <SupportBar />
+        {me.data.actingRole && <p className="actbar" role="status">Du siehst GeTu als {roleLabels([me.data.actingRole])}. <button data-write type="button" className="btn" onClick={() => run(api.clearActingRole())}>Zurück</button></p>}
         {actErr && <p className="error" role="alert">{actErr}</p>}
         {me.data.club && <p className="clubbar" title={me.data.club.name}>{me.data.club.hasLogo && <img src={logoUrl()} alt="" />}{me.data.club.name}</p>}
-        {!me.data.emailVerified && <EmailBanner me={me.data} />}
-        <KeyBar me={me.data} />
+        {!sup && !me.data.emailVerified && <EmailBanner me={me.data} />}
+        {!sup && <KeyBar me={me.data} />}
         <Outlet context={me.data} />
       </main>
     </div>
@@ -216,6 +229,7 @@ export function App() {
             <Route path="elemente" element={<AdminElements />} />
             <Route path="verein" element={<AdminSystem />} />
             <Route path="schluessel" element={<AdminKeys />} />
+            <Route path="support" element={<AdminSupport />} />
           </Route>
         </Route>
         <Route path="/plattform" element={<PlatformShell />}>
@@ -228,6 +242,7 @@ export function App() {
             <Route path="einstellungen" element={<PlatformSettingsTab />} />
           </Route>
           <Route path="benutzer" element={<PlatformUsers />} />
+          <Route path="support" element={<PlatformSupport />} />
           <Route path="system/:tab?" element={<PlatformSystem />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

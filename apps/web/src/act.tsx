@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from './api'
+import { keyState } from './crypto/store'
 
 const TEXT: Record<string, string> = {
   slot_taken: 'Schon vergeben',
@@ -51,5 +52,8 @@ export function useAct() {
   return { msg, run }
 }
 export type Run = ReturnType<typeof useAct>['run']
+
+/** Controls that show a value stay visible in a support session but cannot be changed (ADR 0024). */
+export const Frozen = ({ children }: { children: ReactNode }) => <fieldset className="bare" disabled={!!keyState().support}>{children}</fieldset>
 
 export const Live = ({ msg }: { msg: string }) => <p role="status" className="toast">{msg}</p>

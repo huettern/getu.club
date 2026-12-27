@@ -21,7 +21,7 @@ const ACTION: Record<RosterTodo['action'], string> = {
 /** Admin page «Schlüssel»: the account's recovery sheet, the club's keys and roster, what waits for release, rotation and the escrow switch. */
 export function AdminKeys() {
   const me = useOutletContext<Me>()
-  const { acct } = useKeyState()
+  const { acct, support } = useKeyState()
   const qc = useQueryClient()
   const club = useClub(me)
   const people = useQuery({ queryKey: ['people'], queryFn: api.people, enabled: !!acct })
@@ -43,6 +43,7 @@ export function AdminKeys() {
     }
     setBusy(false)
   }
+  if (support) return <><h1>Schlüssel</h1><p>In einer Supportsitzung lassen sich keine Schlüssel entsperren oder verwalten.</p></>
   if (!acct) return <><h1>Schlüssel</h1><p>Zum Verwalten entsperrst du zuerst deinen Schlüssel.</p><UnlockForm me={me} /></>
   const c = club.data
   const name = (id: string | null) => people.data?.find((p) => p.id === id)?.name ?? 'Unbekannt'

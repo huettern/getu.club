@@ -132,19 +132,19 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
           {link && <label>{`Link, gültig bis ${stamp(link.expiresAt)}`}<input readOnly value={link.url} onFocus={(e) => e.target.select()} /></label>}
           {note && <p role="status" className="muted">{note}</p>}
           <div className="seg">
-            {canSend && <button type="button" className="btn primary" disabled={!person.email} onClick={() => newLink(person.id, true)}>Einladung {expiry ? 'erneut ' : ''}senden</button>}
-            <button type="button" className="btn" disabled={!person.email} onClick={copy}>{copied ? 'Kopiert' : 'Link kopieren'}</button>
-            {expiry && <button type="button" className="btn" onClick={() => go(async () => (await api.revokeInvite(person.id), setLink(), setNote('')))}>Link widerrufen</button>}
+            {canSend && <button data-write type="button" className="btn primary" disabled={!person.email} onClick={() => newLink(person.id, true)}>Einladung {expiry ? 'erneut ' : ''}senden</button>}
+            <button data-write type="button" className="btn" disabled={!person.email} onClick={copy}>{copied ? 'Kopiert' : 'Link kopieren'}</button>
+            {expiry && <button data-write type="button" className="btn" onClick={() => go(async () => (await api.revokeInvite(person.id), setLink(), setNote('')))}>Link widerrufen</button>}
           </div>
         </fieldset>
       )}
       {person && (
         <div className="seg">
           {state !== 'none' && state !== 'invited' && (
-            <button type="button" className="btn" onClick={() => confirm(`Passwort von ${person.name} zurücksetzen? Die Person wird überall abgemeldet.`) && newLink(person.id)}>Passwort zurücksetzen</button>
+            <button data-write type="button" className="btn" onClick={() => confirm(`Passwort von ${person.name} zurücksetzen? Die Person wird überall abgemeldet.`) && newLink(person.id)}>Passwort zurücksetzen</button>
           )}
-          <button type="button" className="btn" onClick={() => go(() => api.patchPerson(person.id, { loginLocked: state !== 'locked' }))}>{state === 'locked' ? 'Login entsperren' : 'Login sperren'}</button>
-          <button type="button" className="btn danger" onClick={() => confirm(`${person.name} entfernen?`) && go(() => api.deletePerson(person.id), true)}>Person entfernen</button>
+          <button data-write type="button" className="btn" onClick={() => go(() => api.patchPerson(person.id, { loginLocked: state !== 'locked' }))}>{state === 'locked' ? 'Login entsperren' : 'Login sperren'}</button>
+          <button data-write type="button" className="btn danger" onClick={() => confirm(`${person.name} entfernen?`) && go(() => api.deletePerson(person.id), true)}>Person entfernen</button>
         </div>
       )}
       {err && <p role="alert" className="error">{err}</p>}
@@ -183,7 +183,7 @@ export function AdminPeople() {
   const missing = new Set(useQuery({ queryKey: ['js-missing'], queryFn: api.jsMissingNumbers, enabled: useOutletContext<Me>().roles.includes('js_coach') }).data?.personIds)
   return (
     <>
-      <div className="row"><h2>Leiterinnen und Leiter</h2><button className="btn" onClick={() => setOpen('new')} disabled={open === 'new'}>+ Person</button></div>
+      <div className="row"><h2>Leiterinnen und Leiter</h2><button data-write className="btn" onClick={() => setOpen('new')} disabled={open === 'new'}>+ Person</button></div>
       <p className="muted">Nur Leiterinnen und Leiter erhalten ein Login. Eine Person ohne Login kann trotzdem als Stammleitung eingeteilt werden. Angemeldet wird mit der E-Mail-Adresse, sie muss eindeutig sein. Eine Person kann auch Turner:in sein: Wähle beim Bearbeiten eine Gruppe unter «Turner:in in Gruppe». «Rolle» bestimmt, was jemand in der App darf; «Funktion» (Leitung oder Hilfsleitung) zählt für J+S und die Entschädigung.</p>
       {err && <p role="alert" className="error">{err}</p>}
       <div className="scroll">
@@ -204,8 +204,8 @@ export function AdminPeople() {
                   <td>{p.lastLoginAt ? stamp(p.lastLoginAt) : 'Noch nie'}</td>
                   <td>
                     {loginState(p) === 'none' && open !== p.id
-                      ? <button className="link" onClick={() => invite(p)}>Einladen</button>
-                      : <button className="link" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? 'Schliessen' : 'Bearbeiten'}</button>}
+                      ? <button data-write className="link" onClick={() => invite(p)}>Einladen</button>
+                      : <button data-write className="link" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? 'Schliessen' : 'Bearbeiten'}</button>}
                   </td>
                 </tr>
                 {open === p.id && (

@@ -55,6 +55,8 @@ export type FieldKeys = {
   readOnly: number[]
   /** Two club admins hold keys, the server's condition for people and js ciphertexts. */
   keyedAdmins: number
+  /** Support sessions only: the scopes of the grant; fields of any other show «nicht freigegeben». */
+  granted?: number[]
 }
 export const heldKey = (k: FieldKeys, scope: number, epoch: number) => k.held.get(`${scope}.${epoch}`)
 

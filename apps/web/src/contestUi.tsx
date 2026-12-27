@@ -3,13 +3,13 @@ import { Link, NavLink } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, ContestEntry, Me } from './api'
 import { fmt, keyProblem, nextDown, parseGrade } from './contest'
-import { useKeyState } from './crypto/store'
+import { keyState, useKeyState } from './crypto/store'
 import { errText } from './act'
 import { Sheet } from './Sheet'
 import { UnlockForm } from './KeyBar'
 
 /** Creating, editing, going live and closing are for the head coach (ADR 0019 §4). */
-export const isManager = (me: Me) => me.roles.some((r) => r === 'head_coach' || r === 'club_admin')
+export const isManager = (me: Me) => !keyState().support && me.roles.some((r) => r === 'head_coach' || r === 'club_admin')
 
 const TEXT: Record<string, string> = {
   keys_locked: 'Dein Schlüssel ist gesperrt. Entsperre ihn und versuche es nochmals.',

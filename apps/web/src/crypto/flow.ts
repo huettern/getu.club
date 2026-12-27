@@ -8,6 +8,10 @@ import { keyState, resetKeys, setKeyState } from './store'
 // The steps of the key flows: derive, set up, unlock, and the club's keys and roster. The UI is in KeyBar.tsx and Schluessel.tsx; the primitives are in keys.ts.
 const NO_ID = new Uint8Array()
 export class KdfRefused extends Error {}
+/** A support session holds the grant's scope keys only (ADR 0024): the own keys stay locked and nothing about the club is written to the device. */
+const notInSupport = () => {
+  if (keyState().support) throw new Error('support_session')
+}
 const now = () => new Date().toISOString().replace(/\.\d+Z$/, 'Z')
 const need = () => keyState().acct ?? (() => { throw new Error('locked') })()
 
@@ -40,11 +44,13 @@ export async function acceptInvite(token: string, password: string) {
 function open(accountId: string, key: Awaited<ReturnType<typeof api.accountKey>>, amk: Uint8Array) {
   const a = k.openAmk(amk, accountId, k.unb64(key.sealAmk))
   if (k.hex(a.xPk) !== k.hex(k.unb64(key.xPk)) || k.hex(a.sPk) !== k.hex(k.unb64(key.sPk)) || !k.selfSigOk(accountId, a.xPk, a.sPk, k.unb64(key.sig))) throw new Error('key_mismatch')
+  notInSupport()
   setKeyState({ acct: a, amk, pending: undefined, recoveryNeeded: false, error: undefined })
 }
 
 /** First setup, or the replacement after a reset: a new key pair, a password row and a recovery row, and the sheet to show once. */
 async function setup(accountId: string, d: k.Derived) {
+  notInSupport()
   const a = k.newAccount(accountId)
   const amk = k.random(32)
   const rec = k.random(32)
@@ -144,6 +150,7 @@ async function loadRoster(me: Me) {
   const clubId = me.club!.id
   const r = await api.roster()
   const roster = verifyRoster(clubId, rowsOf(r.entries), storedHead(clubId))
+  notInSupport()
   if (roster.head) localStorage.setItem(headKey(clubId), JSON.stringify(roster.head))
   return { roster, todo: r.todo, crkAt: r.entries.find((x) => x.seq === roster.crkSeq)?.createdAt ?? null }
 }
@@ -172,6 +179,7 @@ function raiseFloor(me: Me, roster: Roster, keys: Keys) {
     if (w.accountId !== need().accountId || w.scope < 1 || w.scope > 3 || w.epoch < currentOf(keys, w.scope) || w.epoch <= (floor[w.scope] ?? 0)) continue
     if (tryOpen(me, roster, keys, w)) (floor[w.scope] = w.epoch, (up = true))
   }
+  notInSupport()
   if (up) localStorage.setItem(floorKey(clubId), JSON.stringify(floor))
   return floor
 }
@@ -188,6 +196,7 @@ export async function loadClub(me: Me): Promise<ClubCtx> {
     floor = raiseFloor(me, roster, keys)
   }
   const ctx = { roster, keys, todo, crkAt, readOnly: below(keys) }
+  notInSupport()
   setKeyState({ fields: fieldKeysOf(me, ctx) })
   return ctx
 }
@@ -262,7 +271,7 @@ export async function rotate(me: Me, scopes: number[], force = false) {
   for (const s of scopes.filter((x) => x !== 131)) await putWraps(me, (c) => (currentOf(c.keys, s) ? wrapsOf(me.club!.id, c.roster, s, currentOf(c.keys, s) + 1, k.random(32), need()) : []), undefined, force)
 }
 /** After an entry that marks rotation (spec §6.4: the appending client creates the next epochs itself). */
-const rotatePending = async (me: Me) => rotate(me, (await api.clubKeys()).scopes.filter((s) => s.rotate).map((s) => s.scope))
+export const rotatePending = async (me: Me) => rotate(me, (await api.clubKeys()).scopes.filter((s) => s.rotate).map((s) => s.scope))
 
 /**
  * «Schlüssel erneuern» (ADR 0023): for each read-only scope creates next epochs one at a time, at most floor − current of them, and stops at the first error.

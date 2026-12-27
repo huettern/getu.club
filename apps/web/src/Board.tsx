@@ -51,7 +51,7 @@ export function Board() {
           color={g.group.color}
           lines={[`${t.training.name} · ${t.startTime}–${t.endTime} · ${g.resources.length ? g.resources.map(abbr).join(' ') : 'ohne Geräteplan'}`, coLeadersLine(g.slots), ...(myConflict ? [`Du leitest dann schon ${myConflict.group.name}`] : [])]}
           action={
-            <button className="btn take" aria-label={`Übernehmen, ${groupLabel(g.group)}, ${formatDay(t.date)}`} onClick={() => (!myConflict || window.confirm(conflictQuestion(myConflict.group.name))) && run(() => api.claim(slot.id), 'Übernommen.')}>Übernehmen</button>
+            <button data-write className="btn take" aria-label={`Übernehmen, ${groupLabel(g.group)}, ${formatDay(t.date)}`} onClick={() => (!myConflict || window.confirm(conflictQuestion(myConflict.group.name))) && run(() => api.claim(slot.id), 'Übernommen.')}>Übernehmen</button>
           }
         />
       ))}

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, ResourceCode, ElementList, ElementListSummary, ListCategory, PersonRef } from './api'
-import { errText } from './act'
+import { errText, Frozen } from './act'
 import { APPARATUS, buildIndex, cleanTitle, code, searchElements } from './elementSearch'
 import { CAT_LABEL, duplicates, Item, MAX_ITEMS, move, validate, when } from './listEdit'
 import { CATS, checkRoutine } from './routineCheck'
@@ -82,7 +82,7 @@ function NewButton() {
   }
   return (
     <>
-      <button type="button" className="btn primary" onClick={() => (setErr(''), setStep('kind'))}>Neue Übung oder Liste</button>
+      <button data-write type="button" className="btn primary" onClick={() => (setErr(''), setStep('kind'))}>Neue Übung oder Liste</button>
       {err && <p className="error" role="alert">{err}</p>}
       {step && (
         <Sheet label="Neu anlegen" modal={!phone} onClose={() => setStep('')} head={<h2>{step === 'kind' ? 'Was möchtest du anlegen?' : 'Neue Übung: Gerät'}</h2>}>
@@ -245,7 +245,7 @@ function Editor({ list, all }: { list: ElementList; all: ElementListSummary[] })
   const isU = d.kind === 'routine'
 
   const editor = (
-    <section className="ue-ed ecard" aria-label="Editor">
+    <section className="ue-ed ecard" aria-label="Editor"><Frozen>
       <div className="ue-fields">
         <label className="ue-name"><span className="sel-l">Name</span><input type="text" maxLength={120} value={d.name} onChange={(e) => set({ name: e.target.value })} /></label>
         <Segmented label="Art" value={d.kind} options={[{ value: 'routine', label: 'Übung' }, { value: 'list', label: 'Liste' }]} onChange={(v) => set({ kind: v as Draft['kind'] })} />
@@ -290,7 +290,7 @@ function Editor({ list, all }: { list: ElementList; all: ElementListSummary[] })
           </li>
         ))}
       </ol>
-      {phone && <button type="button" className="btn" onClick={() => setAdding(true)}>Element hinzufügen</button>}
+      {phone && <button data-write type="button" className="btn" onClick={() => setAdding(true)}>Element hinzufügen</button>}
 
       <Check d={d} />
 
@@ -303,7 +303,7 @@ function Editor({ list, all }: { list: ElementList; all: ElementListSummary[] })
       {err && <p className="error" role="alert">{err}</p>}
       <p className="sr" role="status">{saved}</p>
       <div className="ue-bar">
-        <button type="button" className="btn primary" disabled={busy || !dirty} onClick={save}>Speichern</button>
+        <button data-write type="button" className="btn primary" disabled={busy || !dirty} onClick={save}>Speichern</button>
         <Link className="btn" to={`/elemente/uebungen/${list.id}/drucken`}>Drucken</Link>
         {saved && <span className="muted">{saved}</span>}
         {dirty && !saved && <span className="muted">Nicht gespeichert</span>}
@@ -313,9 +313,9 @@ function Editor({ list, all }: { list: ElementList; all: ElementListSummary[] })
             <button type="button" className="btn danger" onClick={del}>Ja, löschen</button>
             <button type="button" className="btn" onClick={() => setConfirm(false)}>Abbrechen</button>
           </>
-        ) : <button type="button" className="btn danger" onClick={() => setConfirm(true)}>Löschen</button>}
+        ) : <button data-write type="button" className="btn danger" onClick={() => setConfirm(true)}>Löschen</button>}
       </div>
-    </section>
+    </Frozen></section>
   )
 
   return (
