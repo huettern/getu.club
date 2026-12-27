@@ -58,13 +58,15 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
     const meId = req.user!.id;
     return tx(db, async (c) => {
       await lockPerson(c, meId); // Serialises this person's concurrent claims, so the overlap check is safe.
-      const s = (await c.query("SELECT x.status AS xs, gs.status AS gs FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id WHERE s.id = $1", [id])).rows[0];
+      const s = (await c.query("SELECT s.group_session_id, x.status AS xs, gs.status AS gs FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id WHERE s.id = $1", [id])).rows[0];
       if (!s) throw new HttpError(404, "not_found");
       if (s.xs === "cancelled" || s.gs === "cancelled") throw new HttpError(409, "training_cancelled");
       if (await coachesAtThatTime(c, meId, id)) throw new HttpError(409, "already_coaching");
       // This UPDATE decides the race between concurrent claimers.
       const n = (await c.query("UPDATE coach_slot SET person_id = $2, origin = 'claimed', until_time = NULL WHERE id = $1 AND person_id IS NULL", [id, meId])).rowCount;
       if (!n) throw new HttpError(409, "slot_taken");
+      // One's own claim is not logged, but one made while acting is.
+      if (req.user!.actor) await audit(c, req.user!, "plan", "slot.assign", `${await personName(c, meId)} in ${await groupSessionLabel(c, s.group_session_id)} eingeteilt`, { slotId: id, personId: meId });
       return slotById(c, id);
     });
   });
@@ -83,8 +85,8 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
       if (!head && s.late) throw new HttpError(409, "too_late");
       await c.query("UPDATE coach_slot SET person_id = NULL, origin = NULL, until_time = NULL WHERE id = $1", [id]);
       if (s.origin === "regular") await markEdited(c, s.group_session_id); // Marked as edited, so a rebuild does not put the regular coach back.
-      // A coach's own release is not logged, but a head coach emptying someone else's slot is.
-      if (s.person_id && s.person_id !== u.id) await audit(c, u, "plan", "slot.unassign", `${await personName(c, s.person_id)} aus ${await groupSessionLabel(c, s.group_session_id)} ausgetragen`, { slotId: id });
+      // A coach's own release is not logged, but a head coach emptying someone else's slot is, and any release while acting.
+      if (s.person_id && (s.person_id !== u.id || u.actor)) await audit(c, u, "plan", "slot.unassign", `${await personName(c, s.person_id)} aus ${await groupSessionLabel(c, s.group_session_id)} ausgetragen`, { slotId: id });
       return slotById(c, id);
     });
   });
@@ -125,7 +127,7 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
       if (until && !s.inside) throw new HttpError(400, "validation");
       await c.query("UPDATE coach_slot SET until_time = $2 WHERE id = $1", [id, until]);
       await markEdited(c, s.group_session_id);
-      if (s.person_id !== u.id) await audit(c, u, "plan", "slot.until", `Leitung von ${await personName(c, s.person_id)} in ${await groupSessionLabel(c, s.group_session_id)} ${until ? `bis ${until}` : "ohne Endzeit"}`, { slotId: id });
+      if (s.person_id !== u.id || u.actor) await audit(c, u, "plan", "slot.until", `Leitung von ${await personName(c, s.person_id)} in ${await groupSessionLabel(c, s.group_session_id)} ${until ? `bis ${until}` : "ohne Endzeit"}`, { slotId: id });
       return slotById(c, id);
     });
   });

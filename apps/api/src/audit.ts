@@ -2,9 +2,18 @@ import type { Q } from "./db.js";
 
 export type Area = "plan" | "calendar" | "people" | "system" | "auth" | "mail" | "elements" | "settings" | "pay";
 
-/** Appends to the change log. Pass the transaction `c` of the change itself, so both commit or neither. `who` is a user, or a plain name (a lockout names the username tried). */
-export const audit = (c: Q, who: { id: string; name: string } | string, area: Area, action: string, text: string, detail: object = {}) =>
-  c.query("INSERT INTO audit_log (person_id, actor, area, action, text, detail) VALUES ($1, $2, $3, $4, $5, $6)", [typeof who === "string" ? null : who.id, typeof who === "string" ? who : who.name, area, action, text, detail]);
+/** A user as `req.user` is one; `actor` is the real person while the session acts as that user (ADR 0025). */
+type Who = { id: string; name: string; actor?: { id: string; name: string; logged?: boolean } };
+
+/** How the change log and the attendance log name who did it. */
+export const actorName = (who: Who) => (who.actor ? `${who.actor.name} als ${who.name}` : who.name);
+
+/** Appends to the change log. Pass the transaction `c` of the change itself, so both commit or neither. `who` is a user, or a plain name (a lockout names the username tried). While acting, the row is the actor's and `detail.actingPersonId` the person acted for. */
+export const audit = (c: Q, who: Who | string, area: Area, action: string, text: string, detail: object = {}) => {
+  const u = typeof who === "string" ? undefined : who;
+  if (u?.actor) u.actor.logged = true; // Tells the `acting.write` hook of `app.ts` that this request has its line.
+  return c.query("INSERT INTO audit_log (person_id, actor, area, action, text, detail) VALUES ($1, $2, $3, $4, $5, $6)", [u ? (u.actor ?? u).id : null, u ? actorName(u) : who, area, action, text, u?.actor ? { ...detail, actingPersonId: u.id } : detail]);
+};
 
 export type PlatformArea = "clubs" | "members" | "features" | "admins" | "system" | "backup";
 

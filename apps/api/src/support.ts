@@ -277,7 +277,7 @@ export function supportRoutes(api: FastifyInstance, db: Db, cfg: Pick<Config, "s
     const f = await findGrant((req.body as { grantId: string }).grantId);
     if (!f) throw new HttpError(404, "not_found");
     if (!isActive(f.g)) throw new HttpError(403, "support_inactive");
-    await db.query("UPDATE login_session SET support_grant_id = $2, club_id = $3, acting_role = NULL WHERE token_hash = $1", [sha256(req.cookies[COOKIE]!), f.g.grant_id, f.club.id]);
+    await db.query("UPDATE login_session SET support_grant_id = $2, club_id = $3, acting_role = NULL, acting_person_id = NULL, acting_until = NULL WHERE token_hash = $1", [sha256(req.cookies[COOKIE]!), f.g.grant_id, f.club.id]);
     return session(f.club, f.g);
   });
 

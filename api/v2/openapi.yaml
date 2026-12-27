@@ -10,15 +10,16 @@ info:
     Roles: `coach` < `head_coach` < `club_admin` (administers the club); a
     higher role includes the lower ones; a session may act with a role ranked
     below the highest one held (`PUT /me/acting-role`) and is then checked as
-    that role only. `js_coach` is an additional role next to them (coach +
-    J+S-Coach, admin + J+S-Coach), set only by a club_admin; it alone, not
-    head_coach or club_admin, reads and writes J+S numbers, runs the NDS import
-    and the J+S export and changes the season (`PUT /settings/season`, also
-    club_admin). `Me.platformAdmin` is an account flag, independent of the club
-    roles: it gates the platform routes (`/backups*`, `GET /admin/status`, `GET
-    /platform/clubs`, `POST /platform/clubs`) and the platform keys of `PATCH
-    /settings`. `/backups*` and `/admin/status` also need a chosen club (409
-    `club_required`).
+    that role only; a club_admin's session may act as another person of the club
+    (`PUT /me/acting-person`) and is then checked as that person. `js_coach` is
+    an additional role next to them (coach + J+S-Coach, admin + J+S-Coach), set
+    only by a club_admin; it alone, not head_coach or club_admin, reads and
+    writes J+S numbers, runs the NDS import and the J+S export and changes the
+    season (`PUT /settings/season`, also club_admin). `Me.platformAdmin` is an
+    account flag, independent of the club roles: it gates the platform routes
+    (`/backups*`, `GET /admin/status`, `GET /platform/clubs`, `POST
+    /platform/clubs`) and the platform keys of `PATCH /settings`. `/backups*`
+    and `/admin/status` also need a chosen club (409 `club_required`).
 
 
     Clubs: an account (one e-mail) can be a member of several clubs. After login
@@ -4112,7 +4113,9 @@ paths:
       tags:
         - auth
       summary: The logged-in person
-      description: Any logged-in user.
+      description: >-
+        Any logged-in user. 409 `acting_ended` when the session acted as a
+        person and can no longer (`PUT /me/acting-person`).
       responses:
         '200':
           description: The current person.
@@ -4122,6 +4125,8 @@ paths:
                 $ref: '#/components/schemas/Me'
         '401':
           $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -4451,8 +4456,8 @@ paths:
       summary: Choose the club for this session
       description: >-
         Any logged-in user; no club needs to be chosen yet. Stores the choice in
-        the session and in `lastOpened` and clears the session's acting role.
-        404 when the account has no membership in that club, 409
+        the session and in `lastOpened` and clears the session's acting role and
+        acting person. 404 when the account has no membership in that club, 409
         `club_suspended` when the club is suspended.
       requestBody:
         required: true
@@ -4485,26 +4490,61 @@ paths:
           $ref: '#/components/responses/ClientOutdated'
       security:
         - cookieAuth: []
+  /me/acting-options:
+    get:
+      operationId: getActingOptions
+      tags:
+        - auth
+      summary: Whom this session may act as
+      description: >
+        Any logged-in user with a chosen club (ADR 0025). Computed from the
+        roles the person holds in the club, never from the session's lowered
+        roles, so the answer is the same while acting
+
+        and a session can switch directly. `roles` are the values `PUT
+        /me/acting-role` accepts, `people` the persons `PUT /me/acting-person`
+        accepts; both are empty for a coach, `people` also for a head coach.
+
+        A support session answers 403 `forbidden`.
+      responses:
+        '200':
+          description: The offered roles and persons.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ActingOptions'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
   /me/acting-role:
     put:
       operationId: setActingRole
       tags:
         - auth
-      summary: Act with a lower role in this session
+      summary: Act with a role in this session
       description: >
-        Any logged-in user with a chosen club whose held roles include one
-        ranked above `role` (ADR 0022). Stores `role` in the session; from then
-        on every request of this session
+        Any logged-in user with a chosen club (ADR 0022, ADR 0025). Stores
+        `role` in the session and ends acting as a person; from then on every
+        request of this session is checked as if the person held only that role:
 
-        is checked as if the person held only `role`: `Me.roles` is `[role]`,
-        `js_coach` and the higher roles answer 403 `forbidden`, and answers
-        carry what that role sees.
+        `Me.roles` is `[role]`, or `[coach, js_coach]` for `js_coach`; other
+        roles' routes answer 403 `forbidden`, and answers carry what that role
+        sees.
 
-        `role` is checked against the roles the person holds in the club, so a
-        session already acting may switch to another lower role directly.
+        `role` is checked against the roles the person holds in the club, never
+        the session's current ones, so a session already acting as a role or a
+        person switches directly.
 
-        403 `forbidden` when `role` is not ranked below the person's highest
-        held role (it never raises). Other sessions of the account, `GET
+        `coach` and `head_coach`: 403 `forbidden` unless ranked below the
+        person's highest held role. `js_coach`: 403 `forbidden` unless the
+        person holds `club_admin`. Other sessions of the account, `GET
         /me/clubs`,
 
         notifications and the platform admin flag are unaffected. `PUT /me/club`
@@ -4524,6 +4564,8 @@ paths:
                   x-extensible-enum:
                     - coach
                     - head_coach
+                    - js_coach
+                  x-data-class: meta
       responses:
         '200':
           description: >-
@@ -4551,11 +4593,107 @@ paths:
         - auth
       summary: Back to the held roles
       description: >-
-        Any logged-in user with a chosen club. Clears the session's acting role;
-        also 200 when none was set.
+        Any logged-in user with a chosen club. The same as `DELETE
+        /me/acting-person`; kept for released builds.
       responses:
         '200':
-          description: The person with their held roles (`actingRole` null).
+          description: The person with their held roles (`actingRole` and `actingBy` null).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+  /me/acting-person:
+    put:
+      operationId: setActingPerson
+      tags:
+        - auth
+      summary: Act as another person of the club in this session
+      description: >
+        Held role club_admin, also while acting (ADR 0025). Stores the person in
+        the session for 12 hours and clears the acting role; from then on this
+        session reads and writes as that person: `Me.id`, `name` and `roles` are
+        theirs,
+
+        `Me.actingBy` is the caller, and `Me.accountId`, `email` and
+        `emailVerified` stay the caller's, whose keys stay in use. Every change
+        is logged with both persons. Also the direct switch from another person
+        or a role.
+
+        404 `not_found` for a person that is unknown or of another club; 403
+        `forbidden` for a club_admin, for the caller and for a person without an
+        account or without a coach role. An invited or locked login may be
+        chosen.
+
+        While acting as a person, 403 `forbidden` answers every platform and
+        support route, every route of `/api/v1`, and every change under
+        `/account/`, `POST /me/email`, `PUT /me/preferences` and `POST
+        /me/devices`;
+
+        `PUT /me/privacy` and `DELETE /me/devices/{token}` still act for the
+        caller.
+
+        409 `acting_ended` answers every club route and `GET /me` once the 12
+        hours are over, the caller no longer holds club_admin, or the person
+        could no longer be chosen; nothing was done. The session does not fall
+        back to the
+
+        caller by itself: the client calls `DELETE /me/acting-person` and says
+        so. The acting operations, `GET /me/clubs`, `PUT /me/club` and `DELETE
+        /auth/session` work in that state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - personId
+              properties:
+                personId:
+                  type: string
+                  format: uuid
+                  x-data-class: structure
+      responses:
+        '200':
+          description: The chosen person as this session now sees them (`actingBy` set).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    delete:
+      operationId: clearActingPerson
+      tags:
+        - auth
+      summary: Stop acting
+      description: >-
+        Any logged-in user with a chosen club. Clears the acting person and the
+        acting role; also 200 when none was set or the acting had ended.
+      responses:
+        '200':
+          description: The caller with their held roles (`actingRole` and `actingBy` null).
           content:
             application/json:
               schema:
@@ -8548,8 +8686,8 @@ components:
         `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`,
         `already_member`, `last_platform_admin`, `club_suspended`,
         `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`,
-        `account_shared` or `contest_not_live`, as described on the operation or
-        in «Sealed fields»).
+        `account_shared`, `contest_not_live` or `acting_ended`, as described on
+        the operation or in «Sealed fields»).
       content:
         application/problem+json:
           schema:
@@ -10910,6 +11048,7 @@ components:
             - account_shared
             - support_inactive
             - contest_not_live
+            - acting_ended
     FacilityResources:
       type: object
       description: >-
@@ -10957,6 +11096,75 @@ components:
             $ref: '#/components/schemas/Role'
         lastOpened:
           type: boolean
+    ActingOptions:
+      type: object
+      required:
+        - roles
+        - people
+      properties:
+        roles:
+          type: array
+          items:
+            type: string
+            x-extensible-enum:
+              - coach
+              - head_coach
+              - js_coach
+          description: In the order clients show them; empty for a coach.
+          x-data-class: meta
+        people:
+          type: array
+          items:
+            $ref: '#/components/schemas/ActingPerson'
+          description: >-
+            Held role club_admin only, else empty: every person of the club with
+            an account and a coach role, without club_admins and the caller.
+            Sorted by name.
+          x-data-class: personal
+    ActingPerson:
+      type: object
+      required:
+        - id
+        - name
+        - roles
+        - groupIds
+      properties:
+        id:
+          type: string
+          format: uuid
+          x-data-class: structure
+        name:
+          type: string
+          description: Display name, as `Person.name`.
+          x-data-class: personal
+        firstName:
+          type: string
+          description: Optional, always sent by the server.
+          x-data-class: personal
+        lastName:
+          type: string
+          description: Optional, always sent by the server.
+          x-data-class: personal
+        firstNameCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: personal
+        lastNameCt:
+          $ref: '#/components/schemas/NullableSealed'
+          x-data-class: personal
+        roles:
+          type: array
+          items:
+            $ref: '#/components/schemas/Role'
+          x-data-class: meta
+        groupIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: >-
+            The groups the person regularly coaches (Stammleitung), unlike
+            `Person.groupIds`; names come from `GET /groups`.
+          x-data-class: structure
     Me:
       type: object
       required:
@@ -10971,15 +11179,15 @@ components:
           type: string
           format: uuid
           description: >-
-            The person id in the chosen club; the account id while no club is
-            chosen.
+            The person id in the chosen club, the chosen person while `actingBy`
+            is set; the account id while no club is chosen.
         accountId:
           type: string
           format: uuid
           description: >-
-            The account id, with or without a chosen club: the `account_id` the
-            key setup, unlock wraps and signatures bind (crypto spec §4.1,
-            §6.2).
+            The account id of the login, with or without a chosen club and also
+            while acting as another person: the `account_id` the key setup,
+            unlock wraps and signatures bind (crypto spec §4.1, §6.2).
           x-data-class: meta
         name:
           type: string
@@ -11007,7 +11215,9 @@ components:
             $ref: '#/components/schemas/Role'
           description: >-
             Roles in the chosen club, as this session is checked: `[actingRole]`
-            while one is set; empty while no club is chosen.
+            while one is set (`[coach, js_coach]` for `js_coach`), those of the
+            chosen person while `actingBy` is set; empty while no club is
+            chosen.
         actingRole:
           type:
             - string
@@ -11015,10 +11225,33 @@ components:
           x-extensible-enum:
             - coach
             - head_coach
+            - js_coach
           description: >-
-            The lower role this session acts with (`PUT /me/acting-role`); null
-            or absent when it uses the held roles. Clients show a «back» bar
-            while it is set; the held roles are in `GET /me/clubs`.
+            The role this session acts with (`PUT /me/acting-role`); null or
+            absent when it uses the held roles or acts as a person. Clients show
+            the acting bar while it is set; the held roles are in `GET
+            /me/clubs`.
+          x-data-class: meta
+        actingBy:
+          type:
+            - object
+            - 'null'
+          required:
+            - id
+            - name
+          description: >-
+            The person of the login while this session acts as another person
+            (`PUT /me/acting-person`); null or absent otherwise. Clients show
+            the acting bar while it is set, and compare «who recorded this» with
+            this id instead of `id`.
+          properties:
+            id:
+              type: string
+              format: uuid
+              x-data-class: meta
+            name:
+              type: string
+              x-data-class: personal
         platformAdmin:
           type: boolean
         club:

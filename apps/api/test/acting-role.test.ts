@@ -34,7 +34,17 @@ describe("acting role", () => {
     expect((await c("PUT", "/me/acting-role", { role: "coach" })).statusCode).toBe(403);
     expect((await c("PUT", "/me/acting-role", { role: "head_coach" })).statusCode).toBe(403);
     expect((await c("PUT", "/me/acting-role", { role: "club_admin" })).statusCode).toBe(400);
-    expect((await c("PUT", "/me/acting-role", { role: "js_coach" })).statusCode).toBe(400);
+    expect((await c("PUT", "/me/acting-role", { role: "js_coach" })).statusCode).toBe(403);
+    expect((await hc("PUT", "/me/acting-role", { role: "js_coach" })).statusCode).toBe(403);
+  });
+
+  it("a club admin without js_coach can act as J+S-Coach, until demoted", async () => {
+    const a = await person("jsn", "{club_admin}");
+    expect((await a("GET", "/js/courses")).statusCode).toBe(403);
+    expect((await a("PUT", "/me/acting-role", { role: "js_coach" })).json()).toMatchObject({ roles: ["coach", "js_coach"], actingRole: "js_coach" });
+    expect((await a("GET", "/js/courses")).statusCode).toBe(200);
+    await s.db.query("UPDATE person SET roles = '{head_coach}' WHERE account_id = (SELECT id FROM account WHERE username = 'jsn')");
+    expect((await a("GET", "/me")).json()).toMatchObject({ roles: ["head_coach"], actingRole: null });
   });
 
   it("a person demoted while acting keeps no raise: the value is ignored", async () => {

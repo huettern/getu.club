@@ -16,7 +16,7 @@ import { getSettings, type Settings } from "./settings.js";
 import { supportGate, withOwnLog, type Support } from "./support.js";
 
 /** `id` is the person in the chosen club; while no club is chosen (`clubId` null) it is the account id and `roles` is empty. */
-export type User = { id: string; accountId: string; name: string; username: string | null; email: string | null; emailVerified: boolean; roles: string[]; section: string; platformAdmin: boolean; clubId: string | null; /** The lower role this session acts with (ADR 0022); `roles` is then `[actingRole]`. */ actingRole?: string | null };
+export type User = { id: string; accountId: string; name: string; username: string | null; email: string | null; emailVerified: boolean; roles: string[]; section: string; platformAdmin: boolean; clubId: string | null; /** The role this session acts with (ADR 0022); `roles` is then `[actingRole]`, `[coach, js_coach]` for `js_coach`. */ actingRole?: string | null; /** The real person while this session acts as another one (ADR 0025); `id`, `name`, `roles` and `section` are then the other's. `logged`: `audit` has written a line of this request. */ actor?: { id: string; name: string; logged?: boolean } };
 declare module "fastify" {
   interface FastifyRequest {
     user?: User;
@@ -42,12 +42,16 @@ export const assertPreloginSecret = (cfg: Pick<Config, "appEnv" | "preloginSecre
 const PRIVACY_OPEN = /^\/api\/v2\/(auth\/|me$|me\/privacy$|platform\/settings$|healthz$)/;
 
 const RANK: Record<string, number> = { coach: 1, head_coach: 2, club_admin: 3 };
+/** Routes that see the real person with the held roles while the session acts (ADR 0025), so one can always switch or stop. */
+const OWN = /^(\S+ \/api\/v[12]\/me\/(acting-[^/]+|club)|DELETE \/api\/v[12]\/(me\/devices\/:token|auth\/session))$/;
+/** Changes of the account or of one's own devices, refused while acting as a person. */
+const OWN_ACCOUNT = /^\/api\/v2\/(account\/|me\/(email|preferences|devices)$)/;
 const DAY = 86400_000;
 export const COOKIE = "getu_session";
 const CLUB_SQL = 'SELECT id, slug, name, logo IS NOT NULL AS "hasLogo", features, status FROM club WHERE id = $1';
 const me = async (q: Q, u: User) => ({
   id: u.id, name: u.name, username: u.username, email: u.email, emailVerified: u.emailVerified, usernameLoginUntil: (await getSettings(q)).usernameLoginUntil,
-  roles: rolesToV1(u.roles), ...(isV2() ? { accountId: u.accountId, actingRole: u.actingRole ?? null } : { section: u.section }), platformAdmin: u.platformAdmin, club: u.clubId ? (await q.query(CLUB_SQL, [u.clubId])).rows[0] : null,
+  roles: rolesToV1(u.roles), ...(isV2() ? { accountId: u.accountId, actingRole: u.actingRole ?? null, actingBy: u.actor ? { id: u.actor.id, name: u.actor.name } : null } : { section: u.section }), platformAdmin: u.platformAdmin, club: u.clubId ? (await q.query(CLUB_SQL, [u.clubId])).rows[0] : null,
 });
 const ACCOUNT = 'a.id AS "accountId", a.username, a.email, a.email_verified_at IS NOT NULL AS "emailVerified", a.platform_admin AS "platformAdmin"';
 const EMAIL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -61,6 +65,21 @@ export const cleanEmail = (s: string) => {
 export const isJs = (u: { roles: string[] }) => u.roles.includes("js_coach");
 const top = (roles: string[]) => Math.max(0, ...roles.map((r) => RANK[r] ?? 0));
 const canLogin = (roles: string[]) => roles.some((r) => r in RANK);
+/** Whether a club admin may act as this person (ADR 0025): an account and a coach role, and no club admin (which also excludes oneself). */
+const actable = (p: { accountId: string | null; roles: string[] } | undefined) => !!p?.accountId && canLogin(p.roles) && !p.roles.includes("club_admin");
+/** The roles one may act with, from the held ones, in the order clients show them. */
+const actingRoles = (held: string[]) => [...(top(held) > RANK.coach ? ["coach"] : []), ...(held.includes("club_admin") ? ["head_coach", "js_coach"] : [])];
+const withRole = (role: string) => (role === "js_coach" ? ["coach", "js_coach"] : [role]);
+
+/** Locks the session and, when it acts as a person, appends `acting.end` to that club's log. Call in the transaction of the change that ends the acting, before it, with the club scope of the session. */
+const endActing = async (c: Q, tokenHash: string) => {
+  const s = (await c.query("SELECT account_id, club_id, acting_person_id AS target FROM login_session WHERE token_hash = $1 FOR UPDATE", [tokenHash])).rows[0];
+  if (!s?.target) return;
+  const real = (await c.query("SELECT id, name FROM person WHERE account_id = $1 AND club_id = $2", [s.account_id, s.club_id])).rows[0];
+  if (!real) return; // Removed from the club meanwhile: there is nobody to name.
+  const target = (await c.query("SELECT name FROM person WHERE id = $1 AND club_id = $2", [s.target, s.club_id])).rows[0];
+  await audit(c, real, "auth", "acting.end", `Ansicht als ${target?.name ?? "?"} beendet`, { actingPersonId: s.target });
+};
 
 /** The person rows of one account in every club (needs the account scope), only those that may act (a coach role). */
 const memberships = async (c: Q, accountId: string) =>
@@ -78,31 +97,47 @@ const userOf = (a: Omit<User, "id" | "name" | "roles" | "section" | "clubId">, m
  */
 export const auth = (db: Db, role?: string, club: boolean | "optional" = true) => async (req: FastifyRequest) => {
   const token = req.cookies[COOKIE];
-  const row = token ? (await db.query(`SELECT ${ACCOUNT}, s.club_id AS "clubId", s.acting_role AS "actingRole", s.support_grant_id AS "supportGrantId", c.status AS "clubStatus", c.features, c.packets,
+  const row = token ? (await db.query(`SELECT ${ACCOUNT}, s.club_id AS "clubId", s.acting_role AS "actingRole", s.acting_person_id AS "actingPersonId", s.acting_until <= now() AS "actingOver", s.support_grant_id AS "supportGrantId", c.status AS "clubStatus", c.features, c.packets,
     pv.v AS "privacyVersion", EXISTS (SELECT 1 FROM privacy_acceptance x WHERE x.account_id = a.id AND x.version = pv.v) AS "privacyAccepted"
     FROM login_session s JOIN account a ON a.id = s.account_id LEFT JOIN club c ON c.id = s.club_id
     LEFT JOIN LATERAL (SELECT value #>> '{}' AS v FROM platform_setting WHERE key = 'privacyVersion') pv ON true WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha256(token)])).rows[0] : undefined;
   if (!row) throw new HttpError(401, "unauthenticated");
-  const { clubStatus, features, packets, privacyVersion, privacyAccepted, ...s } = row;
+  const { clubStatus, features, packets, privacyVersion, privacyAccepted, actingRole, actingPersonId, actingOver, ...s } = row;
   if (s.supportGrantId) await supportGate(req, db, s, club);
   const url = req.routeOptions.url ?? "";
   if (privacyVersion && !privacyAccepted && url.startsWith("/api/v2/") && !PRIVACY_OPEN.test(url)) throw new HttpError(403, "privacy_acceptance_required");
+  const own = OWN.test(`${req.method} ${url}`);
+  const actingAs: string | null = own ? null : actingPersonId;
+  if (actingAs) {
+    if (!url.startsWith("/api/v2/")) throw new HttpError(403, "forbidden"); // The v1 `Me` cannot say who acts.
+    s.platformAdmin = false; // Closes every platform route, whatever its path.
+    if (req.method !== "GET" && req.method !== "HEAD" && OWN_ACCOUNT.test(url)) throw new HttpError(403, "forbidden");
+  }
   if (club === false || (club === "optional" && !s.clubId)) {
     req.user = { ...s, id: s.accountId, name: "", roles: [], section: "Tu", actingRole: null };
     if (role === "platform" && !s.platformAdmin) throw new HttpError(403, "forbidden");
     return;
   }
   if (!s.clubId) throw new HttpError(409, "club_required");
-  if (clubStatus !== "active") throw new HttpError(409, "club_suspended"); // The client goes back to the club selection.
+  // The client goes back to the club selection; stopping to act must still work there.
+  if (clubStatus !== "active" && !(req.method === "DELETE" && /\/me\/acting-(person|role)$/.test(url))) throw new HttpError(409, "club_suspended");
   requestScope.getStore()!.clubId = s.clubId;
   req.features = features;
   req.packets = packets;
   // A support session has no person: it acts as club_admin, plus js_coach with scope 3 (spec §9).
-  const p = req.support ? { id: s.accountId, name: req.support.name, roles: ["club_admin", ...(req.support.scopes.includes(3) ? ["js_coach"] : [])], section: "Tu" } : (await db.query("SELECT id, name, roles, section FROM person WHERE account_id = $1", [s.accountId])).rows[0];
+  const persons = req.support ? [{ accountId: s.accountId, id: s.accountId, name: req.support.name, roles: ["club_admin", ...(req.support.scopes.includes(3) ? ["js_coach"] : [])], section: "Tu" }] : (await db.query('SELECT id, name, roles, section, account_id AS "accountId" FROM person WHERE account_id = $1 OR id = $2', [s.accountId, actingAs])).rows;
+  const p = persons.find((x) => x.accountId === s.accountId);
   if (!p) throw new HttpError(401, "unauthenticated"); // The person was removed from the club after the session began.
-  // The acting role only lowers, never raises: a demoted person's value is ignored (ADR 0022).
-  const acting = s.actingRole && RANK[s.actingRole] < top(p.roles) ? s.actingRole : null;
-  req.user = { ...s, ...p, actingRole: acting, ...(acting ? { roles: [acting] } : {}) };
+  if (actingAs) {
+    const t = persons.find((x) => x.id === actingAs);
+    // Never a fallback to the real person: the screen still shows the other one, so the next change would be made under the wrong name.
+    if (actingOver || !p.roles.includes("club_admin") || !actable(t)) throw new HttpError(409, "acting_ended");
+    req.user = { ...s, id: t.id, name: t.name, roles: t.roles, section: t.section, actingRole: null, actor: { id: p.id, name: p.name } };
+  } else {
+    // The acting role only lowers, never raises: a demoted person's value is ignored (ADR 0022).
+    const acting = !own && actingRole && (actingRole === "js_coach" ? p.roles.includes("club_admin") : RANK[actingRole] < top(p.roles)) ? actingRole : null;
+    req.user = { ...s, ...p, actingRole: acting, ...(acting ? { roles: withRole(acting) } : {}) };
+  }
   if (role === "platform" ? !req.user!.platformAdmin : role === "js_coach" ? !isJs(req.user!) : role && top(req.user!.roles) < RANK[role]) throw new HttpError(403, "forbidden");
 };
 
@@ -251,7 +286,12 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   });
 
   api.delete("/auth/session", { preValidation: auth(db, undefined, false) }, async (req, reply) => {
-    await withOwnLog(req, db, 204, (c) => c.query("DELETE FROM login_session WHERE token_hash = $1", [sha256(req.cookies[COOKIE]!)]));
+    const hash = sha256(req.cookies[COOKIE]!);
+    requestScope.getStore()!.clubId ??= req.user!.clubId ?? undefined; // `acting.end` belongs to the session's club.
+    await withOwnLog(req, db, 204, async (c) => {
+      await endActing(c, hash);
+      await c.query("DELETE FROM login_session WHERE token_hash = $1", [hash]);
+    });
     reply.clearCookie(COOKIE, { path: "/" }).status(204).send();
   });
 
@@ -272,30 +312,53 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   api.put("/me/club", { preValidation: auth(db, undefined, false), schema: { body: { type: "object", additionalProperties: false, required: ["clubId"], properties: { clubId: { type: "string", format: "uuid" } } } } }, async (req) => {
     const u = req.user!;
     const clubId = (req.body as { clubId: string }).clubId;
-    const user = await withAccount(db, u.accountId, async (c) => {
+    const user = await tx(db, async (c) => {
       const ms = await memberships(c, u.accountId);
       const m = ms.find((x) => x.clubId === clubId);
       if (!m) throw new HttpError(404, "not_found");
       if (m.status === "suspended") throw new HttpError(409, "club_suspended");
-      await c.query("UPDATE login_session SET club_id = $2, acting_role = NULL WHERE token_hash = $1", [sha256(req.cookies[COOKIE]!), clubId]);
+      const hash = sha256(req.cookies[COOKIE]!);
+      await endActing(c, hash);
+      await c.query("UPDATE login_session SET club_id = $2, acting_role = NULL, acting_person_id = NULL, acting_until = NULL WHERE token_hash = $1", [hash, clubId]);
       await c.query("UPDATE account SET last_club_id = $2 WHERE id = $1", [u.accountId, clubId]);
       return userOf(u, ms, m);
-    });
+    }, { accountId: u.accountId, clubId: u.clubId ?? undefined }); // The club that is left gets `acting.end`.
     return me(db, user);
   });
 
   if (isV2Api(api)) {
-    // Held roles are read from the person: `req.user.roles` is already lowered while acting.
-    const held = async (u: User) => ((await db.query("SELECT roles FROM person WHERE account_id = $1", [u.accountId])).rows[0]?.roles ?? []) as string[];
-    const setActing = async (req: FastifyRequest, role: string | null) => {
+    // These are own routes, so `req.user` is the real person with the held roles.
+    const setActing = async (req: FastifyRequest, role: string | null, as?: { id: string; name: string; roles: string[]; section: string }) => {
       const u = req.user!;
-      const roles = await held(u);
-      if (role && RANK[role] >= top(roles)) throw new HttpError(403, "forbidden");
-      await db.query("UPDATE login_session SET acting_role = $2 WHERE token_hash = $1", [sha256(req.cookies[COOKIE]!), role]);
-      return me(db, { ...u, roles: role ? [role] : roles, actingRole: role });
+      const hash = sha256(req.cookies[COOKIE]!);
+      await tx(db, async (c) => {
+        await endActing(c, hash);
+        await c.query("UPDATE login_session SET acting_role = $2, acting_person_id = $3, acting_until = CASE WHEN $3::uuid IS NOT NULL THEN now() + interval '12 hours' END WHERE token_hash = $1", [hash, role, as?.id ?? null]);
+        if (as) await audit(c, u, "auth", "acting.start", `Handelt als ${as.name}`, { actingPersonId: as.id });
+      });
+      return me(db, as ? { ...u, ...as, platformAdmin: false, actor: { id: u.id, name: u.name } } : { ...u, actingRole: role, ...(role && { roles: withRole(role) }) });
     };
-    api.put("/me/acting-role", { preValidation: auth(db), schema: { body: { type: "object", additionalProperties: false, required: ["role"], properties: { role: { type: "string", enum: ["coach", "head_coach"] } } } } }, (req) => setActing(req, (req.body as { role: string }).role));
+    api.get("/me/acting-options", { preValidation: auth(db) }, async (req) => {
+      const u = req.user!;
+      if (req.support) throw new HttpError(403, "forbidden");
+      const people = !u.roles.includes("club_admin") ? [] : (await db.query(
+        `SELECT p.id, p.name, p.first_name AS "firstName", p.last_name AS "lastName"${ctCols("p.first_name_ct", "p.last_name_ct")}, p.roles, ARRAY(SELECT DISTINCT group_id FROM regular_coach WHERE person_id = p.id) AS "groupIds"
+         FROM person p WHERE p.account_id IS NOT NULL AND p.roles && $1 AND NOT 'club_admin' = ANY(p.roles)`, [LEADER_ROLES])).rows;
+      return { roles: actingRoles(u.roles), people: people.map((p) => ({ ...p, roles: rolesToV1(p.roles) })).sort((a, b) => a.name.localeCompare(b.name, "de")) };
+    });
+    api.put("/me/acting-role", { preValidation: auth(db), schema: { body: { type: "object", additionalProperties: false, required: ["role"], properties: { role: { type: "string", enum: ["coach", "head_coach", "js_coach"] } } } } }, async (req) => {
+      const { role } = req.body as { role: string };
+      if (!actingRoles(req.user!.roles).includes(role)) throw new HttpError(403, "forbidden");
+      return setActing(req, role);
+    });
+    api.put("/me/acting-person", { preValidation: auth(db, "club_admin"), schema: { body: { type: "object", additionalProperties: false, required: ["personId"], properties: { personId: { type: "string", format: "uuid" } } } } }, async (req) => {
+      const p = (await db.query('SELECT id, name, roles, section, account_id AS "accountId" FROM person WHERE id = $1', [(req.body as { personId: string }).personId])).rows[0];
+      if (!p) throw new HttpError(404, "not_found");
+      if (!actable(p)) throw new HttpError(403, "forbidden");
+      return setActing(req, null, { id: p.id, name: p.name, roles: p.roles, section: p.section });
+    });
     api.delete("/me/acting-role", { preValidation: auth(db) }, (req) => setActing(req, null));
+    api.delete("/me/acting-person", { preValidation: auth(db) }, (req) => setActing(req, null));
   }
 
   // shortcut: in-memory like ipLimit (one API instance, reset on restart), upgrade to a shared store with more than one instance.

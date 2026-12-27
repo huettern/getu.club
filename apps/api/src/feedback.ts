@@ -83,6 +83,7 @@ export function feedbackRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   api.post("/feedback", { preValidation: auth(db), bodyLimit: 2 * MAX_SHOT, schema: { body: isV2Api(api) ? bodyV2 : body } }, async (req, reply) => {
     const u = req.user!;
+    const sender = u.actor?.id ?? u.id; // While acting, the sender is the real person (ADR 0025).
     const b = req.body as Body;
     if ((b.text === undefined) === (b.textSealed === undefined) || (b.screenshot && b.screenshotSealed)) throw new HttpError(400, "validation");
     let text = b.text?.trim() ?? null;
@@ -101,9 +102,9 @@ export function feedbackRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       if (!shot || !shot.length || shot.length > MAX_SHOT || !MAGIC[b.screenshot.type].every((x, i) => shot![i] === x)) throw new HttpError(400, "validation");
     }
     const now = Date.now();
-    const h = (hits.get(u.id) ?? []).filter((t) => t > now - 3_600_000);
+    const h = (hits.get(sender) ?? []).filter((t) => t > now - 3_600_000);
     if (h.length >= (cfg.appEnv === "prod" ? 10 : 100)) throw new HttpError(429, "rate_limited", undefined, { retryAfter: Math.ceil((h[0] + 3_600_000 - now) / 1000) });
-    hits.set(u.id, [...h, now]);
+    hits.set(sender, [...h, now]);
 
     const shotType = b.screenshot?.type ?? b.screenshotSealed?.type ?? null;
     // With a key, what an older client sends in clear is sealed before it is stored.
@@ -113,7 +114,7 @@ export function feedbackRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     }
     const id = (await db.query(
       "INSERT INTO feedback (person_id, kind, text, page_path, page_title, client, env, screenshot, screenshot_type, text_sealed, screenshot_sealed) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11) RETURNING id",
-      [u.id, b.kind, text, b.page?.path ?? null, b.page?.title ?? null, b.client, cfg.appEnv, shot, shotType, textSealed, shotSealed],
+      [sender, b.kind, text, b.page?.path ?? null, b.page?.title ?? null, b.client, cfg.appEnv, shot, shotType, textSealed, shotSealed],
     )).rows[0].id;
     // Queued after the insert has committed, and a failure here is swallowed: the stored row is the record, the mail only a copy.
     try {

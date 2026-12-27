@@ -1,6 +1,7 @@
 import cookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
 import { attendanceRoutes } from "./attendance.js";
+import { audit } from "./audit.js";
 import { reminderRoutes } from "./reminders.js";
 import { authRoutes } from "./auth.js";
 import { boardRoutes } from "./board.js";
@@ -9,7 +10,7 @@ import { contestRoutes } from "./contests.js";
 import { cryptoRoutes } from "./crypto.js";
 import { isV2Api, v1Edge, v2Edge } from "./edge.js";
 import { getuGroupRoutes } from "./getuGroups.js";
-import { requestScope, scoped, type Db } from "./db.js";
+import { requestScope, scoped, tx, type Db } from "./db.js";
 import { feedbackRoutes } from "./feedback.js";
 import { elementListRoutes } from "./elementLists.js";
 import { elementRoutes } from "./elements.js";
@@ -43,7 +44,7 @@ export type Config = {
   mailEnabled: boolean; smtpHost: string; smtpPort: number; smtpUser: string; smtpPassword: string; mailFrom: string;
 };
 
-const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", key_missing: "No account key", key_exists: "Account key exists", password_upgrade_required: "Password upgrade required", unlock_exists: "Unlock method exists", last_fallback: "Last fallback unlock", roster_stale: "Roster changed meanwhile", wraps_incomplete: "Key wraps incomplete", key_epoch_stale: "Key epoch stale", privacy_version_stale: "Privacy version stale", privacy_acceptance_required: "Privacy agreement not accepted", account_shared: "Account belongs to other clubs", js_place_missing: "Course has no place", support_inactive: "Support access ended", contest_not_live: "Contest is not live" };
+const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", key_missing: "No account key", key_exists: "Account key exists", password_upgrade_required: "Password upgrade required", unlock_exists: "Unlock method exists", last_fallback: "Last fallback unlock", roster_stale: "Roster changed meanwhile", wraps_incomplete: "Key wraps incomplete", key_epoch_stale: "Key epoch stale", privacy_version_stale: "Privacy version stale", privacy_acceptance_required: "Privacy agreement not accepted", account_shared: "Account belongs to other clubs", js_place_missing: "Course has no place", support_inactive: "Support access ended", contest_not_live: "Contest is not live", acting_ended: "Acting has ended" };
 
 /** Request log fields as Fastify's default, but with the route pattern instead of the URL, because invite, reset and device tokens sit in paths. */
 export const logReq = (req: any) => ({
@@ -58,6 +59,28 @@ export const logReq = (req: any) => ({
   remotePort: req.socket?.remotePort,
 });
 
+const WRITTEN: [RegExp, string][] = [[/absences/, "Abwesenheit geändert"], [/hints/, "Hinweis geändert"], [/element-lists/, "Liste geändert"], [/^\/contests/, "Wettkampf geändert"], [/^\/attendance/, "Anwesenheit gespeichert"]];
+
+/** Every change made while acting as a person gets a log line (ADR 0025): the route's own, else this one, without the body. A line that cannot be written turns the answer into 500. */
+function actingHook(app: FastifyInstance, db: Db) {
+  // A handler that sends without returning `reply` runs `onSend` twice: both runs wait for the same one line.
+  const lines = new WeakMap<object, Promise<unknown>>();
+  app.addHook("onSend", async (req, reply, payload) => {
+    const u = req.user;
+    const route = (req.routeOptions.url ?? "").replace(/^\/api\/v2/, "");
+    if (!u?.actor || (u.actor.logged && !lines.has(req)) || req.method === "GET" || req.method === "HEAD" || reply.statusCode < 200 || reply.statusCode >= 300 || route.endsWith("/preview")) return payload;
+    try {
+      if (!lines.has(req)) lines.set(req, tx(db, (c) => audit(c, u, "auth", "acting.write", WRITTEN.find(([re]) => re.test(route))?.[1] ?? `${req.method} ${route}`, { method: req.method, route, params: req.params ?? {} }), { clubId: u.clubId! }));
+      await lines.get(req);
+    } catch (e) {
+      req.log.error(e);
+      reply.status(500).removeHeader("content-type");
+      return "";
+    }
+    return payload;
+  });
+}
+
 export function buildApp(db: Db, cfg: Config) {
   const app = Fastify({
     logger: (cfg.appEnv !== "test" || !!cfg.logStream) && { serializers: { req: logReq }, ...(cfg.logStream && { stream: cfg.logStream }) },
@@ -71,6 +94,7 @@ export function buildApp(db: Db, cfg: Config) {
   clientHook(app, db); // The plain pool: the request counts have no club.
   db = scoped(db);
   supportHooks(app, db);
+  actingHook(app, db);
 
   app.setErrorHandler((err: any, req, reply) => {
     let status = 500;

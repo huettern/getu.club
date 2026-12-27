@@ -6,6 +6,7 @@ import { isV2 } from "./codes.js";
 import { isV2Api } from "./edge.js";
 import { HttpError } from "./errors.js";
 import { covers } from "./jsScope.js";
+import { actorName } from "./audit.js";
 import { LEADER_ROLES } from "./people.js";
 import { getSeason } from "./season.js";
 import { checkCt, ctProp, idTaken, sealedBody } from "./sealed.js";
@@ -168,6 +169,8 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
     const d = (req.params as { date: string }).date;
     const b = req.body as { kind: string; durationMin: number | null; drivers: string[]; groups: { groupId: string; sessionId?: string | null; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean; rowId?: string; presentCt?: any; presentCount?: number; recordedAt?: string | null; leaderFunctions?: { personId: string; rowId: string; functionCt: any }[] }[] };
     const me = req.user!;
+    const by = me.actor?.id ?? me.id; // The actor records the day; while acting, `me` is the person acted for (ADR 0025).
+    const acting = me.actor && { actingPersonId: me.id };
     const per = perOf(req);
     return tx(db, async (c) => {
       if (d > zurichToday()) throw new HttpError(400, "validation");
@@ -304,9 +307,9 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
         else if (detail.has(k)) {
           // `present_count` is set by the INSERT trigger and follows the rows (the AFTER trigger on `attendance` clears `present_ct` when they change); a sent `presentCt` is stored after them.
           const ct = entryOf.get(k)?.presentCt ?? null;
-          await idTaken(() => c.query("INSERT INTO attendance_group (id, date, session_id, group_id, recorded_by, recorded_at, empty, skipped, present_ct) VALUES (COALESCE($7::uuid, gen_random_uuid()), $1, $2, $3, $4, now(), $5, $6, $8) ON CONFLICT (club_id, date, session_id, group_id) DO UPDATE SET recorded_by = EXCLUDED.recorded_by, recorded_at = EXCLUDED.recorded_at, empty = EXCLUDED.empty, skipped = EXCLUDED.skipped, present_ct = COALESCE(EXCLUDED.present_ct, attendance_group.present_ct), present_count = EXCLUDED.present_count", [d, s, g, me.id, nowEmpty.has(k), nowSkipped.has(k), entryOf.get(k)?.rowId ?? null, ct]));
+          await idTaken(() => c.query("INSERT INTO attendance_group (id, date, session_id, group_id, recorded_by, recorded_at, empty, skipped, present_ct) VALUES (COALESCE($7::uuid, gen_random_uuid()), $1, $2, $3, $4, now(), $5, $6, $8) ON CONFLICT (club_id, date, session_id, group_id) DO UPDATE SET recorded_by = EXCLUDED.recorded_by, recorded_at = EXCLUDED.recorded_at, empty = EXCLUDED.empty, skipped = EXCLUDED.skipped, present_ct = COALESCE(EXCLUDED.present_ct, attendance_group.present_ct), present_count = EXCLUDED.present_count", [d, s, g, by, nowEmpty.has(k), nowSkipped.has(k), entryOf.get(k)?.rowId ?? null, ct]));
         }
-        await c.query("INSERT INTO attendance_log (date, person_id, group_id, text, detail) VALUES ($1, $2, $3, $4, $5)", [d, me.id, g, `${me.name} · ${gnames.get(g)}: ${parts.join(", ")}`, { ...(detail.get(k) ?? { added: [], removed: [] }), empty: nowEmpty.has(k), skipped: nowSkipped.has(k), ...(lead && { leaders: lead }) }]);
+        await c.query("INSERT INTO attendance_log (date, person_id, group_id, text, detail) VALUES ($1, $2, $3, $4, $5)", [d, by, g, `${actorName(me)} · ${gnames.get(g)}: ${parts.join(", ")}`, { ...acting, ...(detail.get(k) ?? { added: [], removed: [] }), empty: nowEmpty.has(k), skipped: nowSkipped.has(k), ...(lead && { leaders: lead }) }]);
       }
 
       // Fahrt (a trip with a driver): only people who lead a group that day; written as a whole, so the last write wins.
@@ -321,13 +324,13 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
       if (driversChanged) {
         await c.query("DELETE FROM attendance_driver WHERE date = $1", [d]);
         await c.query("INSERT INTO attendance_driver (date, person_id) SELECT $1, unnest($2::uuid[])", [d, drivers]);
-        await c.query("INSERT INTO attendance_log (date, person_id, text, detail) VALUES ($1, $2, $3, $4)", [d, me.id, `${me.name} · Fahrt: ${drivers.length ? drivers.map((p) => names.get(p)).sort((x, y) => x!.localeCompare(y!, "de")).join(", ") : "niemand"}`, { drivers }]);
+        await c.query("INSERT INTO attendance_log (date, person_id, text, detail) VALUES ($1, $2, $3, $4)", [d, by, `${actorName(me)} · Fahrt: ${drivers.length ? drivers.map((p) => names.get(p)).sort((x, y) => x!.localeCompare(y!, "de")).join(", ") : "niemand"}`, { ...acting, drivers }]);
       }
 
       // Kind and duration: last write wins; written only when they differ from what the day shows now, or when something else changed.
       const cur = (await c.query('SELECT kind, duration_min AS "durationMin" FROM attendance_day WHERE date = $1', [d])).rows[0] ?? { kind: "Training", durationMin: null };
       if (detail.size || leaderLog.size || driversChanged || cur.kind !== b.kind || cur.durationMin !== b.durationMin)
-        await c.query("INSERT INTO attendance_day (date, kind, duration_min, saved_by, saved_at) VALUES ($1, $2, $3, $4, now()) ON CONFLICT (club_id, date) DO UPDATE SET kind = EXCLUDED.kind, duration_min = EXCLUDED.duration_min, saved_by = EXCLUDED.saved_by, saved_at = EXCLUDED.saved_at", [d, b.kind, b.durationMin, me.id]);
+        await c.query("INSERT INTO attendance_day (date, kind, duration_min, saved_by, saved_at) VALUES ($1, $2, $3, $4, now()) ON CONFLICT (club_id, date) DO UPDATE SET kind = EXCLUDED.kind, duration_min = EXCLUDED.duration_min, saved_by = EXCLUDED.saved_by, saved_at = EXCLUDED.saved_at", [d, b.kind, b.durationMin, by]);
       return loadDay(c, d, me.id, per);
     });
   });

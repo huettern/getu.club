@@ -5,7 +5,7 @@ info:
   description: |
     GeTu demonstrator, training schedule. Dates are plain YYYY-MM-DD and times HH:MM, both in Europe/Zurich.
 
-    Roles: `coach` < `head_coach` < `club_admin` (administers the club); a higher role includes the lower ones; a session may act with a role ranked below the highest one held (`PUT /me/acting-role`) and is then checked as that role only. `js_coach` is an additional role next to them (coach + J+S-Coach, admin + J+S-Coach), set only by a club_admin; it alone, not head_coach or club_admin, reads and writes J+S numbers, runs the NDS import and the J+S export and changes the season (`PUT /settings/season`, also club_admin). `Me.platformAdmin` is an account flag, independent of the club roles: it gates the platform routes (`/backups*`, `GET /admin/status`, `GET /platform/clubs`, `POST /platform/clubs`) and the platform keys of `PATCH /settings`. `/backups*` and `/admin/status` also need a chosen club (409 `club_required`).
+    Roles: `coach` < `head_coach` < `club_admin` (administers the club); a higher role includes the lower ones; a session may act with a role ranked below the highest one held (`PUT /me/acting-role`) and is then checked as that role only; a club_admin's session may act as another person of the club (`PUT /me/acting-person`) and is then checked as that person. `js_coach` is an additional role next to them (coach + J+S-Coach, admin + J+S-Coach), set only by a club_admin; it alone, not head_coach or club_admin, reads and writes J+S numbers, runs the NDS import and the J+S export and changes the season (`PUT /settings/season`, also club_admin). `Me.platformAdmin` is an account flag, independent of the club roles: it gates the platform routes (`/backups*`, `GET /admin/status`, `GET /platform/clubs`, `POST /platform/clubs`) and the platform keys of `PATCH /settings`. `/backups*` and `/admin/status` also need a chosen club (409 `club_required`).
 
     Clubs: an account (one e-mail) can be a member of several clubs. After login the person picks a club (`GET /me/clubs`, `PUT /me/club`); the choice is stored in the session. Every club route answers 409 `club_required` until a club is chosen, and then only ever sees data of that club. Public endpoints (`/auth/*`, `/public/*`, invite pages) never return club data.
 
@@ -2206,7 +2206,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: Conflict (`slot_taken`, `already_coaching`, `too_late`, `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`, `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`, `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`, `already_member`, `last_platform_admin`, `club_suspended`, `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`, `account_shared` or `contest_not_live`, as described on the operation or in «Sealed fields»).
+      description: Conflict (`slot_taken`, `already_coaching`, `too_late`, `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`, `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`, `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`, `already_member`, `last_platform_admin`, `club_suspended`, `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`, `account_shared`, `contest_not_live` or `acting_ended`, as described on the operation or in «Sealed fields»).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -3079,6 +3079,7 @@ components:
             - account_shared
             - support_inactive
             - contest_not_live
+            - acting_ended
     FacilityResources:
       type: object
       description: Count per resource type code of the club's packets; a missing code counts as 0. On write the whole map is replaced, and an unknown code is 400 `validation`.
