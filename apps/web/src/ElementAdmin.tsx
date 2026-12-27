@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, ElementAbbreviation, ElementsImportSummary, ElementsPreview } from './api'
 import { errText, Live, useAct } from './act'
 import { abbrErrors, changeText, firstProblem, massWithdrawal } from './importRules'
+import { WithHelp } from './Help'
 
 const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
 const MAX_BYTES = 64 * 1024 * 1024
@@ -23,7 +24,7 @@ function StatusCard() {
   return (
     <>
       <section className="card">
-        <h2>Katalog</h2>
+        <WithHelp id="katalog"><h2>Katalog</h2></WithHelp>
         {(els.isError || imports.isError) && <p role="alert" className="error">Der Katalog konnte nicht geladen werden.</p>}
         <p className="seg">
           <span className="chip">{active.length} Elemente aktiv</span>
@@ -33,7 +34,7 @@ function StatusCard() {
         <p className="muted">{last ? `Letzter Import ${stamp(last.createdAt)} · ${last.person?.name ?? 'System'} · ${sumText(last.summary)}` : 'Noch kein Import.'}</p>
       </section>
       <section className="card">
-        <h2>Datenqualität</h2>
+        <WithHelp id="datenqualitaet"><h2>Datenqualität</h2></WithHelp>
         <p className="muted">Was im STV-Katalog fehlt oder auffällt.</p>
         <dl className="kv">
           <dt>Elemente ohne Gerät</dt><dd>{active.filter((e) => !e.apparatus).length}</dd>
@@ -190,7 +191,7 @@ function AbbrCard() {
   const q = useQuery({ queryKey: ['element-abbreviations'], queryFn: api.elementAbbreviations })
   return (
     <section className="card">
-      <h2>Abkürzungen</h2>
+      <WithHelp id="abkuerzungen"><h2>Abkürzungen</h2></WithHelp>
       <p className="muted">Die Suche ersetzt ein Kürzel durch seine Bedeutung. «sw» allein = seitwärts; «sw» mit Ziffer ist die Schwierigkeit.</p>
       {q.isError && <p role="alert" className="error">Die Abkürzungen konnten nicht geladen werden.</p>}
       {q.data && <AbbrEditor initial={q.data} />}

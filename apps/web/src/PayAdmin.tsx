@@ -9,6 +9,7 @@ import { PeriodControl, usePeriod } from './PeriodControl'
 import { SeasonCard } from './SeasonCard'
 import { today } from './dates'
 import { buildPayCsv, chf, computePay, count, einsatzDay, einsaetze, formula, parseRate, total, type PersonEinsatz } from './pay'
+import { WithHelp } from './Help'
 
 const SHOWN = 6
 const rateField = (name: keyof PayRates, label: string, value: number) => (
@@ -18,12 +19,12 @@ const rateField = (name: keyof PayRates, label: string, value: number) => (
 function Rates() {
   const q = useQuery({ queryKey: ['payRates'], queryFn: api.payRates })
   if (!q.data) return null
-  if (keyState().support && (q.data as { unreadable?: boolean }).unreadable) return <section className="card"><h2>Ansätze</h2><p className="muted">nicht freigegeben</p></section>
+  if (keyState().support && (q.data as { unreadable?: boolean }).unreadable) return <section className="card"><WithHelp id="ansaetze"><h2>Ansätze</h2></WithHelp><p className="muted">nicht freigegeben</p></section>
   // An unreadable value goes to the server as -1, which comes back as «Diese Eingabe ist nicht erlaubt» (this input is not allowed).
   const get = (f: FormData, k: keyof PayRates) => parseRate(String(f.get(k))) ?? -1
   return (
     <SettingsCard<PayRates>
-      s={q.data} title="Ansätze" patch={(b) => api.setPayRates(b as PayRates)}
+      s={q.data} title="Ansätze" help="ansaetze" patch={(b) => api.setPayRates(b as PayRates)}
       hint="Ein Einsatz ist eine Trainingszeit, in der jemand mindestens eine Gruppe leitet: zwei Gruppen zur selben Zeit zählen einmal, 17:15 und 18:00 am selben Abend zweimal. Wettkampf, Trainingstag und Lagertag zählen einmal pro Tag. Ob Leitung oder Hilfsleitung, steht bei der Person unter «Personen und Logins»."
       parse={(f) => ({ leiter: get(f, 'leiter'), hilfsleiter: get(f, 'hilfsleiter'), fahrt: get(f, 'fahrt') })}
     >
@@ -69,7 +70,7 @@ function Abrechnung({ season }: { season: Season }) {
   }
   return (
     <section className="card">
-      <div className="row"><h2>Abrechnung</h2>{d && <button type="button" className="btn" onClick={csv}>CSV herunterladen</button>}</div>
+      <div className="row"><WithHelp id="abrechnung"><h2>Abrechnung</h2></WithHelp>{d && <button type="button" className="btn" onClick={csv}>CSV herunterladen</button>}</div>
       <PeriodControl state={state} />
       <p className="muted">Stand: Anwesenheit bis {einsatzDay(today())}. Gezählt werden nur gespeicherte Tage.</p>
       {d && (

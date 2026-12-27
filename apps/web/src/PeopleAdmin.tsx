@@ -9,6 +9,7 @@ import { errText } from './act'
 import { NameFields } from './NameFields'
 import { FUNCTION_LABEL, inviteLine, LOGIN_LABEL, loginState, nameBody, noLast, ROLE_LABEL, rolesFor, UiRole, uiRole } from './people'
 import { Segmented } from './Segmented'
+import { WithHelp } from './Help'
 
 const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
 const ROLE_OPTIONS = Object.keys(ROLE_LABEL) as UiRole[]
@@ -217,7 +218,7 @@ export function AdminPeople() {
         </table>
       </div>
       <p className="muted">Mindestens ein Admin muss aktiv bleiben; das eigene Login lässt sich nicht sperren.</p>
-      <h2>Rollen</h2>
+      <WithHelp id="rollen"><h2>Rollen</h2></WithHelp>
       <div className="scroll">
         <table className="plan">
           <thead><tr><th scope="col">Darf</th><th scope="col">Leitung</th><th scope="col">Hauptleitung</th><th scope="col">Admin</th><th scope="col">+ J+S-Coach</th></tr></thead>

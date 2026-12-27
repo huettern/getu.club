@@ -10,6 +10,7 @@ import { apparatusName } from './planTable'
 import { seasonOf, seasonOptions, seasonStarting } from './pay'
 import { Select } from './Select'
 import { useSeason } from './Wettkaempfe'
+import { WithHelp } from './Help'
 
 const usePeople = (on: boolean) => useQuery({ queryKey: ['participants'], queryFn: api.participants, enabled: on })
 const cellsOf = (c: ContestData | undefined, personId: string) => {
@@ -70,7 +71,7 @@ export function Jahresrangliste() {
   const persons = new Set(r.club.map((p) => p.personId)).size
   return (
     <div className="ct">
-      <header className="ct-head"><h1>Wettkämpfe</h1></header>
+      <header className="ct-head"><WithHelp id="jahresrangliste"><h1>Wettkämpfe</h1></WithHelp></header>
       <ContestTabs />
       {problem ? <KeyNotice problem={problem} me={me} /> : (
         <>

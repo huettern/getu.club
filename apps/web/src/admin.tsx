@@ -18,6 +18,7 @@ import { Gdot } from './Gdot'
 import { contrastRatio, GROUP_KEYS, groupColor } from './groupColor'
 import { hasFeature } from './club'
 import { generateLabel } from './gymnasts'
+import { WithHelp } from './Help'
 
 const CODES = RESOURCE_CODES
 /** Shows an apparatus code (Gerät) with its full name as a tooltip. */
@@ -163,7 +164,7 @@ function RotationCell({ g, times, plans, last }: { g: Group; times: Training['ti
         <small className="muted" aria-hidden="true">{p.perSession} pro Training{p.perSession > 0 && p.rotation.length > 0 && ` · nächstes: ${nextCodes.map((c) => abbr(c as ResourceCode)).join(' ')}`}</small>
       </button>
       {open && (
-        <Sheet modal label={`Geräte-Rotation, ${g.name}`} head={<><h2>Geräte-Rotation, {g.name}</h2><p className="muted">Reihenfolge, in der die Gruppe die Geräte durchläuft.</p></>} onClose={() => setOpen(false)}>
+        <Sheet modal label={`Geräte-Rotation, ${g.name}`} head={<><WithHelp id="rotation"><h2>Geräte-Rotation, {g.name}</h2></WithHelp><p className="muted">Reihenfolge, in der die Gruppe die Geräte durchläuft.</p></>} onClose={() => setOpen(false)}>
           <ol className="rot">
             {rot.map((c, i) => (
               <li key={c} className={nextEdit.includes(c) ? 'next' : ''}>
@@ -213,7 +214,7 @@ function CoachCell({ g, timeId, people }: { g: Group; timeId: string; people: { 
         <span className="cn">{own.map((r) => r.person.name).join(', ') || '–'}</span><span className="muted" aria-hidden="true">{'\u25be'}</span>
       </button>
       {open && (
-        <Sheet modal label={`Stammleitung, ${g.name}`} head={<h2>Stammleitung, {g.name}</h2>} onClose={() => setOpen(false)}>
+        <Sheet modal label={`Stammleitung, ${g.name}`} head={<WithHelp id="stammleitung"><h2>Stammleitung, {g.name}</h2></WithHelp>} onClose={() => setOpen(false)}>
           {people.map((p) => (
             <label key={p.id} className="check"><input type="checkbox" checked={own.some((r) => r.person.id === p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />{p.name}</label>
           ))}
@@ -546,7 +547,7 @@ function Generate({ sig, dname, before }: { sig: string; dname: Map<string, stri
       <div className="cards2">
         {before}
         <section data-write className="card">
-          <div><h2>Plan generieren</h2><p className="muted">Nichts wird automatisch erzeugt. Erst die Vorschau, dann schreiben.</p></div>
+          <div><WithHelp id="plan-generieren"><h2>Plan generieren</h2></WithHelp><p className="muted">Nichts wird automatisch erzeugt. Erst die Vorschau, dann schreiben.</p></div>
           <div className="row gen-inputs">
             <label>Von<input type="date" value={from} min={today()} onChange={(e) => setFrom(e.target.value)} /></label>
             <label>Bis<input type="date" value={to} min={from} max={addDays(from, 365)} onChange={(e) => setTo(e.target.value)} /></label>

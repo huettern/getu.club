@@ -7,6 +7,7 @@ import { loadClub, newKeyAfterReset, ownKeyWarning, settleKeys, unlockWithPasswo
 import { fingerprint } from './crypto/keys'
 import { setKeyState, useKeyState } from './crypto/store'
 import { Sheet } from './Sheet'
+import { HelpLink, WithHelp } from './Help'
 
 /** The club's verified roster, keys and the admin's todo; only while this tab has the account key open. Fails with a RosterError for a fork or a bad chain. */
 export function useClub(me: Me) {
@@ -66,7 +67,7 @@ export function UnlockForm({ me }: { me: Me }) {
     <form className="auth-form" onSubmit={submit}>
       {recoveryNeeded && <p>Du hast ein neues Passwort gesetzt. Um deine Schlüssel zu öffnen, brauchst du dein Wiederherstellungsblatt.</p>}
       <label>{byPassword ? 'Passwort' : 'Wiederherstellungsblatt (alle Zeichen)'}<input name="v" type={byPassword ? 'password' : 'text'} autoComplete={byPassword ? 'current-password' : 'off'} autoCapitalize="none" spellCheck={false} required aria-describedby="unlock-err" /></label>
-      <p id="unlock-err" role="alert" className="error">{err}</p>
+      <p id="unlock-err" role="alert" className="error">{err}{err === UPGRADE && <> <HelpLink id="altes-passwort" /></>}</p>
       <button className="btn primary" disabled={busy}>{busy ? 'Einen Moment …' : 'Entsperren'}</button>
       {!recoveryNeeded && <button type="button" className="btn" onClick={() => setBySheet(byPassword)}>{byPassword ? 'Mit dem Blatt entsperren' : 'Mit dem Passwort entsperren'}</button>}
       {recoveryNeeded && (
@@ -105,20 +106,20 @@ export function KeyBar({ me }: { me: Me }) {
   const close = () => confirm('Hast du das Blatt gesichert? Es wird nicht noch einmal angezeigt.') && setKeyState({ sheet: undefined })
   return (
     <>
-      {st.error && <div className="email-banner" role="alert"><p>{st.error}</p></div>}
+      {st.error && <div className="email-banner" role="alert"><p>{st.error}{st.error === UPGRADE && <> <HelpLink id="altes-passwort" /></>}</p></div>}
       {c && c.readOnly.length > 0 && <div className="email-banner" role="alert"><p>Der Server bietet für deinen Verein einen älteren Schlüssel an, als dieses Gerät schon kannte. Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das in der Web-App mit «Schlüssel erneuern» beheben.</p>{admin && <Link className="btn" to="/admin/schluessel">Schlüssel erneuern</Link>}</div>}
       {warn && <div className="email-banner" role="alert"><p><strong>Warnung.</strong> {warn} Gib vorerst keine Daten ein und sprich mit deinem Admin.</p></div>}
       {/* shortcut: a locked key is assumed to mean an account key exists (the server is not asked), so a member who never set one up sees this too; ask `GET /account/key` if that matters */}
       {!st.acct && !st.pending && !st.recoveryNeeded && (
         <div className="email-banner" role="region" aria-label="Schlüssel">
           {/* While locked, reads show plaintext and writes go out without ciphertext (api.ts `read`/`seal`, ADR 0020 §5); both change with the contract, then reword. */}
-          <p>Dein Schlüssel ist gesperrt, zum Beispiel nach dem Neuladen. Entsperre ihn mit deinem Login-Passwort, damit neue Einträge verschlüsselt gespeichert werden. <a href="/hilfe/schluessel/">Was ist das?</a></p>
+          <p>Dein Schlüssel ist gesperrt, zum Beispiel nach dem Neuladen. Entsperre ihn mit deinem Login-Passwort, damit neue Einträge verschlüsselt gespeichert werden. <HelpLink id="entsperren">Was ist das?</HelpLink></p>
           <button type="button" className="btn" onClick={() => setUnlock(true)}>Mit Passwort entsperren</button>
         </div>
       )}
       {st.recoveryNeeded && <div className="email-banner" role="region" aria-label="Schlüssel"><p>Dein Schlüssel ist noch gesperrt.</p><button type="button" className="btn" onClick={() => setUnlock(true)}>Mit dem Blatt entsperren</button></div>}
       {todo && <div className="email-banner" role="region" aria-label="Schlüssel"><p>Bei den Vereinsschlüsseln wartet etwas auf dich.</p><Link className="btn" to="/admin/schluessel">Schlüssel verwalten</Link></div>}
-      {unlock && !st.acct && <Sheet label="Entsperren" modal head={<h2>Schlüssel entsperren</h2>} onClose={() => setUnlock(false)}><UnlockForm me={me} /></Sheet>}
+      {unlock && !st.acct && <Sheet label="Entsperren" modal head={<WithHelp id="entsperren"><h2>Schlüssel entsperren</h2></WithHelp>} onClose={() => setUnlock(false)}><UnlockForm me={me} /></Sheet>}
       {st.sheet && (
         <Sheet label="Wiederherstellungsblatt" modal head={<h2>{st.sheet.club ? 'Wiederherstellungsblatt des Vereins' : 'Dein Wiederherstellungsblatt'}</h2>} onClose={close}>
           <div className="auth-form">

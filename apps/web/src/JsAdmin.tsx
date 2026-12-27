@@ -12,6 +12,7 @@ import { Segmented } from './Segmented'
 import { Select } from './Select'
 import { Sheet } from './Sheet'
 import { usePhone } from './phone'
+import { WithHelp } from './Help'
 
 /** The J+S (Jugend und Sport) admin page: season, courses, people of a course with their numbers, and the NDS (Nationale Datenbank Sport) export. Only for J+S coaches. */
 export function AdminJs() {
@@ -37,7 +38,7 @@ function JsPage() {
       <p className="muted">Nur für J+S-Coaches: J+S-Kurse, J+S-Nummern und der Export für die NDS. Admins ohne die Rolle J+S-Coach sehen diesen Tab nicht.</p>
       <SeasonCard elsewhere="Entschädigung" />
 
-      <div className="seg"><h2>J+S-Kurse</h2><button data-write type="button" className="btn" onClick={() => setImporting(true)}>J+S-Nummern aus NDS einlesen</button><button data-write type="button" className="btn primary" disabled={open === 'new'} onClick={() => setOpen('new')}>+ Kurs</button></div>
+      <div className="seg"><WithHelp id="js-kurs"><h2>J+S-Kurse</h2></WithHelp><button data-write type="button" className="btn" onClick={() => setImporting(true)}>J+S-Nummern aus NDS einlesen</button><button data-write type="button" className="btn primary" disabled={open === 'new'} onClick={() => setOpen('new')}>+ Kurs</button></div>
       <p className="muted">Ein Kurs bündelt Trainingszeiten für einen Zeitraum, so wie er in der NDS angelegt ist. Die Kursnummer kommt aus der NDS.</p>
       <Segmented label="Kurse" hideLabel value={archived ? 'old' : 'active'} onChange={(v) => setArchived(v === 'old')} options={[{ value: 'active', label: `Aktiv (${active.data?.length ?? 0})` }, { value: 'old', label: `Archiviert (${old.data?.length ?? 0})` }]} />
       {(active.isError || old.isError) && <p role="alert" className="error">{errText(active.error ?? old.error)}</p>}
@@ -148,7 +149,7 @@ function CoursePeople({ course }: { course: JsCourse }) {
   const onlyGaps = gaps ?? missing > 0
   return (
     <section className="card stack js-people" id="js-people" aria-labelledby="js-people-h">
-      <h2 id="js-people-h">Personen im Kurs</h2>
+      <WithHelp id="js-nummern"><h2 id="js-people-h">Personen im Kurs</h2></WithHelp>
       {people.isError && <p role="alert" className="error">{errText(people.error)}</p>}
       <p className="muted">{peopleHead(all.length, missing)}</p>
       <Segmented label="Anzeige" hideLabel value={onlyGaps ? 'gaps' : 'all'} onChange={(v) => setGaps(v === 'gaps')} options={[{ value: 'gaps', label: `Nur Lücken (${missing})` }, { value: 'all', label: `Alle (${all.length})` }]} />
@@ -259,7 +260,7 @@ function CourseExport({ course }: { course: JsCourse }) {
   const noPlace = !course.place
   return (
     <section className="card stack" ref={top} aria-labelledby="js-export">
-      <h2 id="js-export">NDS-Export</h2>
+      <WithHelp id="nds-export"><h2 id="js-export">NDS-Export</h2></WithHelp>
       <p className="muted">Exportiert die Anwesenheit dieses Kurses für die NDS. Der Zeitraum liegt innerhalb des Kurses.</p>
       <div className="row fields">
         <label className="sel"><span className="sel-l">Von</span><input type="date" value={from} onChange={change(setFrom)} /></label>

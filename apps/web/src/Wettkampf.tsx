@@ -14,6 +14,7 @@ import { seasonOf } from './pay'
 import { useSeason } from './Wettkaempfe'
 import { Live } from './act'
 import { Sheet } from './Sheet'
+import { WithHelp } from './Help'
 
 type Who = { name: (id: string) => string; group: (id: string) => string }
 
@@ -238,7 +239,7 @@ export function WettkampfPage() {
       ) : <Ranking c={c} who={who} updatedAt={q.dataUpdatedAt} best={(pid) => (all.data && season.data ? bestLabel(all.data, c, pid, seasonOf(season.data, c.date)) : '')} />}
       {sheet === 'close' && <CloseSheet c={c} who={who} onClose={() => setSheet(null)} onDone={() => status('closed', 'Der Wettkampf ist in der Jahresrangliste.')} />}
       {sheet === 'reopen' && (
-        <Sheet label="Wieder öffnen" modal head={<h2>Wettkampf wieder öffnen</h2>} onClose={() => setSheet(null)}>
+        <Sheet label="Wieder öffnen" modal head={<WithHelp id="wieder-oeffnen"><h2>Wettkampf wieder öffnen</h2></WithHelp>} onClose={() => setSheet(null)}>
           <p>Der Wettkampf verschwindet aus der Jahresrangliste, bis du ihn wieder abschliesst.</p>
           <div className="bar">
             <button type="button" className="btn primary" onClick={() => status('live', 'Der Wettkampf ist live.')}>Wieder live schalten</button>

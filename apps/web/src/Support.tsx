@@ -11,6 +11,7 @@ import { errText, Live, useAct } from './act'
 import { stamp } from './SystemAdmin'
 import { Select } from './Select'
 import { Sheet } from './Sheet'
+import { WithHelp } from './Help'
 
 // Admin › Supportzugriff and support mode (ADR 0024 «Web screens»).
 
@@ -53,7 +54,7 @@ export function AdminSupport() {
   return (
     <section className="card stack">
       <div className="row">
-        <h2>Supportzugriffe</h2>
+        <WithHelp id="supportzugriff"><h2>Supportzugriffe</h2></WithHelp>
         {SUPPORT_PK && <button type="button" data-write className="btn primary" onClick={() => setDialog(true)}>Supportzugriff erlauben</button>}
       </div>
       <p className="muted">Alle Admins sehen dieses Protokoll, auch jeden Lesezugriff des Support-Teams.</p>

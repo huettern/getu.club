@@ -6,6 +6,7 @@ import { bumpLogo, logoProblem, logoUrl } from './club'
 import { errText, Frozen, Live, useAct } from './act'
 import { opts, Select } from './Select'
 import { MAIL_CHIP, MAIL_CHIP_CLASS, mailRows } from './mail'
+import { TopicId, WithHelp } from './Help'
 
 export const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
 export const ENV = { prod: 'Produktion', test: 'Test', dev: 'Entwicklung' }
@@ -14,7 +15,7 @@ export const size = (b: number) => (b < 1024 * 1024 ? `${Math.max(1, Math.round(
 export const trigger = (b: Backup) => (b.trigger === 'auto' ? 'Automatisch' : b.trigger === 'before_generate' ? 'Vor «Plan generieren»' : `Von Hand${b.person ? `: ${b.person}` : ''}`)
 
 /** A card that saves explicitly: reads its fields from the form, sends only the keys it owns. `patch` is the club or the platform endpoint. */
-export function SettingsCard<S extends object>({ s, patch, title, hint, children, extra, parse, hidden }: { hidden?: boolean; s: S; patch: (b: Partial<S>) => Promise<unknown>; title: string; hint: string; children: (s: S) => ReactNode; extra?: ReactNode; parse: (f: FormData) => Partial<S> }) {
+export function SettingsCard<S extends object>({ s, patch, title, hint, children, extra, parse, hidden, help }: { help?: TopicId; hidden?: boolean; s: S; patch: (b: Partial<S>) => Promise<unknown>; title: string; hint: string; children: (s: S) => ReactNode; extra?: ReactNode; parse: (f: FormData) => Partial<S> }) {
   const { msg, run } = useAct()
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
@@ -22,7 +23,7 @@ export function SettingsCard<S extends object>({ s, patch, title, hint, children
   }
   return (
     <form className="card" onSubmit={submit} hidden={hidden}>
-      <h2>{title}</h2>
+      <WithHelp id={help}><h2>{title}</h2></WithHelp>
       <p className="muted">{hint}</p>
       <Frozen>{children(s)}</Frozen>
       <div className="seg" style={{ justifyContent: 'space-between', alignItems: 'center' }}>{extra ?? <span />}<button data-write className="btn primary">Speichern</button></div>
@@ -148,7 +149,7 @@ function AuditLog() {
   const rows = log.data?.pages.flatMap((p) => p.items) ?? []
   return (
     <section className="card">
-      <h2>Protokoll</h2>
+      <WithHelp id="protokoll"><h2>Protokoll</h2></WithHelp>
       <p className="muted">Wer hat was geändert. Einträge lassen sich nicht bearbeiten oder löschen.</p>
       <div className="fields">
         <Select label="Bereich" value={f.area ?? ''} onChange={(v) => set('area', v)} options={[{ value: '', label: 'Alle Bereiche' }, ...opts(AREAS)]} />
@@ -183,7 +184,7 @@ export function AdminSystem() {
       {platform && <p className="muted">Sicherungen und Anmelderegeln: <Link to="/plattform/system/sicherung">GeTu.club Plattform › System</Link></p>}
       <div className="cards">
         <section className="card">
-          <h2>Sitzungen</h2>
+          <WithHelp id="sitzungen"><h2>Sitzungen</h2></WithHelp>
           <p className="muted">Meldet alle anderen Personen dieses Vereins ab. Deine eigene Sitzung bleibt bestehen.</p>
           <div data-write className="seg"><button type="button" className="btn danger" onClick={() => confirm('Alle anderen Personen abmelden? Deine eigene Sitzung bleibt bestehen.') && run(api.logoutAll, (r) => `${r.removed} Sitzungen abgemeldet.`)}>Alle Sitzungen abmelden</button></div>
         </section>

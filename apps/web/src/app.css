@@ -1129,3 +1129,13 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
 .support-ro [data-write] { display: none !important; }
 fieldset.bare { display: contents; }
 .supportbar { position: sticky; top: 0; z-index: 30; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); margin: 0 0 var(--space-2); padding: var(--space-2) var(--space-4); background: var(--petrol-soft); border-bottom: 2px solid var(--petrol); }
+
+/* The «?» badge (Help.tsx): 24px to see, 44px to touch, without making a heading taller. */
+.headhelp > :first-child { display: inline-block; max-width: calc(100% - 32px); }
+.help { display: inline-block; margin-left: var(--space-2); }
+.help-btn { position: relative; width: 24px; height: 24px; padding: 0; border: 1px solid var(--petrol); border-radius: 50%; background: var(--surface-raised); color: var(--petrol); font: 700 14px/22px var(--font-sans); cursor: pointer; }
+.help-btn::after { content: ''; position: absolute; inset: -11px; }
+.help-btn[aria-expanded='true'] { background: var(--petrol); color: #fff; }
+.help-pop { display: block; position: fixed; inset: auto; z-index: 60; margin: 0; width: min(280px, calc(100vw - 16px)); padding: var(--space-2) var(--space-4); background: var(--surface-raised); color: var(--ink); border: 1.5px solid var(--ink); border-radius: var(--radius-md); font: 400 14px/20px var(--font-sans); text-align: left; text-transform: none; letter-spacing: normal; white-space: normal; }
+.help-pop a { display: block; padding: var(--space-2) 0; }
+@media print { .help { display: none; } }

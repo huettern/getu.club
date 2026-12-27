@@ -10,6 +10,7 @@ import { RosterError } from './crypto/roster'
 import { useKeyState } from './crypto/store'
 import { roleLabels } from './club'
 import { UnlockForm, useClub } from './KeyBar'
+import { Help, WithHelp } from './Help'
 
 const ACTION: Record<RosterTodo['action'], string> = {
   add: 'Neuer Schlüssel, noch nicht in der Mitgliederliste',
@@ -58,13 +59,13 @@ export function AdminKeys() {
       {err && <p role="alert" className="error">{err}</p>}
 
       <section>
-        <h2>Dein Wiederherstellungsblatt</h2>
+        <WithHelp id="wiederherstellungsblatt"><h2>Dein Wiederherstellungsblatt</h2></WithHelp>
         <p>Es öffnet deine Schlüssel, wenn du dein Passwort vergisst. Ein neues Blatt macht das alte wertlos.</p>
         <button type="button" className="btn" disabled={busy} onClick={() => run(() => newSheet(me))}>Neues Blatt erstellen</button>
       </section>
 
       <section>
-        <h2>Vereinsschlüssel</h2>
+        <WithHelp id="vereinsschluessel"><h2>Vereinsschlüssel</h2></WithHelp>
         {club.isLoading && <p role="status">Lädt …</p>}
         {c && !setUp && (
           <>
@@ -75,10 +76,10 @@ export function AdminKeys() {
         {c && setUp && (
           <>
             <p>Die Mitgliederliste ist geprüft: {[...c.roster.members.values()].filter((m) => !m.removed).length} Mitglieder, Stand Eintrag {c.roster.head!.seq}, Prüfsumme <code>{c.roster.head!.hash.slice(0, 16).match(/.{4}/g)!.join(' ')}</code>.</p>
-            <p>{c.keys.keyedAdmins >= 2 ? `Admins mit Schlüssel: ${c.keys.keyedAdmins}.` : `Admins mit Schlüssel: ${c.keys.keyedAdmins}. Für persönliche Daten braucht der Verein mindestens zwei, bitte richte den zweiten Admin ein.`}</p>
+            <p>{c.keys.keyedAdmins >= 2 ? `Admins mit Schlüssel: ${c.keys.keyedAdmins}.` : <>Admins mit Schlüssel: {c.keys.keyedAdmins}. Für persönliche Daten braucht der Verein mindestens zwei, bitte richte den zweiten Admin ein.<Help id="zwei-admins" /></>}</p>
             {rotating.length > 0 && (
               <>
-                <p>Es braucht neue Schlüssel, weil jemand einen Zugang verloren hat.</p>
+                <p>Es braucht neue Schlüssel, weil jemand einen Zugang verloren hat.<Help id="neue-schluessel" /></p>
                 <button type="button" className="btn primary" disabled={busy || c.todo.length > 0} onClick={() => run(() => rotate(me, rotating))}>Neue Schlüssel erstellen</button>
                 {c.todo.length > 0 && <p className="muted sm">Gib zuerst die wartenden Mitglieder frei.</p>}
               </>
@@ -89,7 +90,7 @@ export function AdminKeys() {
 
       {c && setUp && (
         <section>
-          <h2>Wartet auf Freigabe</h2>
+          <WithHelp id="freigabe"><h2>Wartet auf Freigabe</h2></WithHelp>
           {!c.todo.length && <p>Nichts offen.</p>}
           <ul>
             {c.todo.map((t) => (
@@ -105,7 +106,7 @@ export function AdminKeys() {
 
       {c && setUp && c.readOnly.length > 0 && (
         <section>
-          <h2>Älterer Schlüssel</h2>
+          <WithHelp id="aelterer-schluessel"><h2>Älterer Schlüssel</h2></WithHelp>
           <p>Der Server bietet einen älteren Schlüssel an, als dieses Gerät schon kannte. Mit «Schlüssel erneuern» erstellst du neue Vereinsschlüssel, bis dieses Gerät wieder speichern darf. Das hilft auch nach einer Wiederherstellung aus einer Sicherung, die Schlüssel verloren hat.</p>
           <button type="button" className="btn primary" disabled={busy} onClick={() => run(() => renewKeys(me))}>Schlüssel erneuern</button>
         </section>
@@ -115,7 +116,7 @@ export function AdminKeys() {
 
       {c && setUp && crkIncomplete(c) && (
         <section>
-          <h2>Fehlende Schlüssel</h2>
+          <WithHelp id="fehlende-schluessel"><h2>Fehlende Schlüssel</h2></WithHelp>
           <p>Der Wiederherstellungsschlüssel des Vereins ist noch nicht überall eingetragen.</p>
           <button type="button" className="btn" disabled={busy} onClick={() => run(() => wrapCrk(me))}>Fertigstellen</button>
         </section>
@@ -123,7 +124,7 @@ export function AdminKeys() {
 
       {c && setUp && (
         <section>
-          <h2>Mit dem Vereinsblatt öffnen</h2>
+          <WithHelp id="vereinsblatt"><h2>Mit dem Vereinsblatt öffnen</h2></WithHelp>
           <form className="auth-form" onSubmit={(e) => (e.preventDefault(), run(async () => void (await recoverClubKeys(me, String(new FormData(e.currentTarget).get('club-sheet'))))))}>
             <p>Hast du alle Schlüssel verloren, öffnet das Wiederherstellungsblatt des Vereins die Vereinsschlüssel in diesem Tab. Ein Admin mit gültigem Schlüssel muss dir sie danach neu freigeben.</p>
             <label>Wiederherstellungsblatt des Vereins<input name="club-sheet" autoComplete="off" autoCapitalize="none" spellCheck={false} required /></label>
@@ -134,7 +135,7 @@ export function AdminKeys() {
 
       {c && setUp && ESCROW_PK && (
         <section>
-          <h2>Treuhand</h2>
+          <WithHelp id="treuhand"><h2>Treuhand</h2></WithHelp>
           {escrowOnNow ? (
             <>
               <p>Die Treuhand ist eingeschaltet. Die Plattform kann den Wiederherstellungsschlüssel des Vereins öffnen und damit alle Vereinsdaten.</p>
@@ -180,7 +181,7 @@ function Reseal({ me }: { me: Me }) {
   const n = r ? r.remaining : left.data && left.data.remaining + left.data.items.length
   return (
     <section>
-      <h2>Daten verschlüsseln</h2>
+      <WithHelp id="daten-verschluesseln"><h2>Daten verschlüsseln</h2></WithHelp>
       {n === 0 && !r?.failed && <p>Alle Daten sind mit dem aktuellen Schlüssel verschlüsselt.</p>}
       {(n === undefined || n > 0 || !!r?.failed) && (
         <>
