@@ -16,7 +16,7 @@ export type ContestData = { id: string; packet: string; name: string; date: stri
 export type ContestEntryInput = { id?: string; personId: string; category: string; disciplines: ResourceCode[] }
 export type ClubStatus = 'active' | 'suspended'
 export type Club = { id: string; slug: string; name: string; hasLogo: boolean; features: Feature[]; status: ClubStatus }
-export type Me = { id: string; accountId: string; name: string; username: string | null; email: string | null; emailVerified: boolean; usernameLoginUntil: string | null; roles: Role[]; actingRole?: MemberRole | null; platformAdmin: boolean; club: Club | null }
+export type Me = { id: string; accountId: string; name: string; username: string | null; email: string | null; emailVerified: boolean; usernameLoginUntil: string | null; roles: Role[]; actingRole?: ActingRole | null; actingBy?: { id: string; name: string } | null; platformAdmin: boolean; club: Club | null }
 /** Byte strings are base64url without padding (api/v2/crypto.yaml). */
 export type UnlockInput = { method: 'password' | 'passkey' | 'recovery'; methodId: string; wrapped: string }
 export type Unlock = UnlockInput & { id: string; createdAt: string }
@@ -28,6 +28,9 @@ export type RosterRow = { seq: number; entry: string; sig: string; signerAccount
 export type RosterTodo = { personId: string | null; accountId: string; action: 'add' | 'key' | 'role' | 'remove'; roles: Role[]; xPk: string | null; sPk: string | null; sig: string | null }
 export type ResealItem = { field: string; rowId: string; plain: string | null; ct: string | null; token: string }
 export type ResealWrite = { field: string; rowId: string; token: string; ct: string; bidx?: string }
+export type ActingRole = 'coach' | 'head_coach' | 'js_coach'
+/** `groupIds` are the groups the person regularly coaches. */
+export type ActingOptions = { roles: ActingRole[]; people: { id: string; name: string; roles: Role[]; groupIds: string[] }[] }
 export type Membership = { club: Club; roles: Role[]; lastOpened: boolean }
 export type LoginState = 'active' | 'invited' | 'none' | 'locked'
 export type Person = {
@@ -227,11 +230,55 @@ export class ApiError extends Error {
   }
 }
 
+/** Fired when the view changed without this tab asking: acting ended on the server (409 `acting_ended`, ADR 0025) or another tab switched. */
+export const ACTING_ENDED = 'acting-ended'
+/** `me` is missing when the server could not be told to stop acting; `was` is the view before, when the sender knows it. */
+export type ActingEnded = { me?: Me; was?: Me; lost: boolean }
+// Changes of the view run one after the other, so that the shown `Me` comes from the last answer.
+let turn: Promise<unknown> = Promise.resolve()
+const inTurn = <T>(f: () => Promise<T>) => {
+  const p = turn.then(f)
+  turn = p.catch(() => {})
+  return p
+}
+let switches = 0
+const switchActing = (method: string, path: string, body?: unknown) => inTurn(async () => {
+  const me = await req<Me>(method, path, body)
+  switches++
+  return me
+})
+let ending: Promise<Me | undefined> | undefined
+let lost = false // A call of this round was a change, so it was not saved.
+/** Parallel failures share one DELETE and one event. `since` is the number of switches when the failed request was sent. */
+export function endActing(wrote = false, since = switches) {
+  lost ||= wrote
+  return (ending ??= inTurn(async () => {
+    // A switch since then already replaced the view that ended.
+    if (since !== switches) return void (lost = false)
+    try {
+      const me = await req<Me>('DELETE', '/me/acting-person')
+      switches++
+      globalThis.dispatchEvent(new CustomEvent<ActingEnded>(ACTING_ENDED, { detail: { me, lost } }))
+      lost = false
+      return me
+    } catch {
+      // Still acting, so the next request tries again.
+      globalThis.dispatchEvent(new CustomEvent<ActingEnded>(ACTING_ENDED, { detail: { lost } }))
+    }
+  }).finally(() => (ending = undefined)))
+}
+
 /** `raw`: send the body as is; a string value is its content type. */
 async function req<T>(method: string, path: string, body?: unknown, raw?: boolean | string): Promise<T> {
   // A support session is read-only (ADR 0024): nothing but leaving it is ever sent, not even in the background. The server refuses too.
   const support = keyState().support
   if (support && method !== 'GET' && !(method === 'DELETE' && ['/support/session', '/auth/session'].includes(path))) throw new ApiError(403, 'forbidden')
+  // While acting ends, a change could arrive as the real person: it is not sent.
+  if (ending && method !== 'GET' && !path.startsWith('/me/acting-') && path !== '/auth/session') {
+    lost = true
+    throw new ApiError(409, 'acting_ended')
+  }
+  const since = switches
   const res = await fetch('/api/v2' + path, {
     method,
     credentials: 'same-origin',
@@ -243,6 +290,11 @@ async function req<T>(method: string, path: string, body?: unknown, raw?: boolea
     const p = await res.json().catch(() => null)
     // The grant ended or ran out: forget its keys.
     if (keyState().support && !keyState().support!.ended && (p?.code === 'support_inactive' || p?.code === 'club_required')) endSupport()
+    if (p?.code === 'acting_ended' && path !== '/me/acting-person') {
+      const me = await endActing(method !== 'GET', since)
+      // `/me` answers with the real person, else a reload would land on the login page.
+      if (me && method === 'GET' && path === '/me') return me as T
+    }
     throw new ApiError(res.status, p?.code ?? 'unknown', typeof p?.retryAfter === 'number' ? p.retryAfter : undefined, typeof p?.reason === 'string' ? p.reason : undefined)
   }
   // 204 and bodiless 202 answers have no JSON to parse.
@@ -335,8 +387,10 @@ export const api = {
   passwordReset: (email: string) => req<void>('POST', '/auth/password-reset', { email }),
   setEmail: (email: string) => req<void>('POST', '/me/email', { email }),
   clubs: () => req<Membership[]>('GET', '/me/clubs'),
-  setActingRole: (role: MemberRole) => req<Me>('PUT', '/me/acting-role', { role }),
-  clearActingRole: () => req<Me>('DELETE', '/me/acting-role'),
+  actingOptions: () => req<ActingOptions>('GET', '/me/acting-options'),
+  setActingRole: (role: ActingRole) => switchActing('PUT', '/me/acting-role', { role }),
+  setActingPerson: (personId: string) => switchActing('PUT', '/me/acting-person', { personId }),
+  stopActing: () => switchActing('DELETE', '/me/acting-person'),
   chooseClub: (clubId: string) => req<Me>('PUT', '/me/club', { clubId }),
   putLogo: (file: Blob) => req<void>('PUT', '/club/logo', file, file.type),
   deleteLogo: () => req<void>('DELETE', '/club/logo'),

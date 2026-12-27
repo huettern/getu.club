@@ -1,18 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import { QueryClient } from '@tanstack/react-query'
 import { ApiError, Me } from './api'
-import { initials, isClubRequired, logoProblem, needsClub, lowerRoles, roleLabels } from './club'
+import { initials, isClubRequired, logoProblem, needsClub, roleLabels, watchIdentity } from './club'
 
 describe('club', () => {
   it('labels roles in a fixed order', () => {
     expect(roleLabels(['club_admin', 'coach', 'head_coach'])).toBe('Leitung, Hauptleitung, Vereinsadmin')
     expect(roleLabels(['participant'])).toBe('Turner:in')
     expect(roleLabels(['js_coach', 'coach', 'club_admin'])).toBe('Leitung, Vereinsadmin, J+S-Coach')
-  })
-  it('offers the roles below the highest held one', () => {
-    expect(lowerRoles(['coach', 'club_admin'])).toEqual(['head_coach', 'coach'])
-    expect(lowerRoles(['head_coach'])).toEqual(['coach'])
-    expect(lowerRoles(['coach', 'js_coach'])).toEqual([])
-    expect(lowerRoles(['participant'])).toEqual([])
   })
   it('makes initials', () => {
     expect(initials('TV Musterdorf')).toBe('TM')
@@ -29,5 +24,16 @@ describe('club', () => {
     expect(logoProblem({ type: 'image/png', size: 1000 })).toBe('')
     expect(logoProblem({ type: 'image/gif', size: 1000 })).not.toBe('')
     expect(logoProblem({ type: 'image/svg+xml', size: 1024 * 1024 + 1 })).not.toBe('')
+  })
+  it('drops the cached answers when the identity changes, not when `me` is only read again', () => {
+    const qc = new QueryClient()
+    watchIdentity(qc)
+    const set = (me: Partial<Me>) => (qc.setQueryData(['me'], me), qc.getQueryData(['people']))
+    qc.setQueryData(['me'], { id: 'nora', actingRole: null })
+    qc.setQueryData(['people'], ['Nora'])
+    expect(set({ id: 'nora', actingRole: null, name: 'Nora K.' })).toEqual(['Nora'])
+    expect(set({ id: 'nora', actingRole: 'coach' })).toBeUndefined()
+    qc.setQueryData(['people'], ['Nora'])
+    expect(set({ id: 'lea' })).toBeUndefined()
   })
 })

@@ -68,7 +68,8 @@ let settling: Promise<void> | undefined
 /** After a login or an accepted link: set up the account key, or open it with the password just typed. Rejects with the reason; the caller shows it. */
 export function settleKeys(me: Me) {
   const { pending, acct } = keyState()
-  if (!pending || acct) return Promise.resolve()
+  // While acting as a person no key is set up (ADR 0025); the real person's next own view does it.
+  if (!pending || acct || me.actingBy) return Promise.resolve()
   return (settling ??= run(me, pending, true).finally(() => (settling = undefined)))
 }
 /** `verified`: the keys come from a login or an accepted link, so the server has checked the password; only those may replace a removed password row. */

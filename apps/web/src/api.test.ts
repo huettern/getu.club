@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { api, ApiError } from './api'
+import { api, endActing, ApiError } from './api'
 
 const answer = (status: number, body: string) => vi.stubGlobal('fetch', vi.fn(async () => new Response(body || null, { status })))
 afterEach(() => vi.unstubAllGlobals())
@@ -42,4 +42,52 @@ it('X-Client keeps only the dotted part of the build version', async () => {
   await fresh.me()
   expect(((f.mock.calls[0] as unknown as [string, RequestInit])[1].headers as Record<string, string>)['X-Client']).toBe('web/0.1.31')
   vi.unstubAllEnvs()
+})
+
+it('parallel `acting_ended` answers end acting once, and a failed change is reported', async () => {
+  const f = vi.fn(async (url: string, init: RequestInit) =>
+    init.method === 'DELETE' ? new Response('{"id":"nora"}', { status: 200 }) : new Response('{"code":"acting_ended"}', { status: 409 }))
+  vi.stubGlobal('fetch', f)
+  const seen = vi.fn()
+  vi.stubGlobal('dispatchEvent', seen)
+  const [me] = await Promise.all([api.me(), expect(api.setEmail('a@b.ch')).rejects.toMatchObject({ code: 'acting_ended' })])
+  expect(me).toEqual({ id: 'nora' }) // `/me` answers with the real person
+  expect(f.mock.calls.filter(([, i]) => i.method === 'DELETE').map(([u]) => u)).toEqual(['/api/v2/me/acting-person'])
+  expect(seen).toHaveBeenCalledTimes(1)
+  expect(seen.mock.calls[0][0].detail).toEqual({ me: { id: 'nora' }, lost: true })
+})
+
+it('a failed end of acting is reported, holds back changes meanwhile and can be retried', async () => {
+  let down = true
+  const sent: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    sent.push(`${init.method} ${url}`)
+    if (init.method !== 'DELETE') return new Response('{"code":"acting_ended"}', { status: 409 })
+    // A change made while the DELETE is under way must not be sent: it could arrive as the real person.
+    await expect(api.setEmail('a@b.ch')).rejects.toMatchObject({ code: 'acting_ended' })
+    if (down) throw new TypeError('offline')
+    return new Response('{"id":"nora"}', { status: 200 })
+  }))
+  const seen = vi.fn()
+  vi.stubGlobal('dispatchEvent', seen)
+  await expect(api.me()).rejects.toMatchObject({ code: 'acting_ended' })
+  expect(seen.mock.calls[0][0].detail).toEqual({ lost: true })
+  down = false
+  await expect(endActing()).resolves.toEqual({ id: 'nora' })
+  expect(seen.mock.calls[1][0].detail.me).toEqual({ id: 'nora' })
+  expect(sent.filter((s) => s.startsWith('POST'))).toEqual([])
+})
+
+it('an `acting_ended` for the view before a switch does not end the new one', async () => {
+  let release!: (r: Response) => void
+  const f = vi.fn((_url: string, init: RequestInit) => (init.method === 'GET' ? new Promise<Response>((r) => (release = r)) : Promise.resolve(new Response('{"id":"ueli"}', { status: 200 }))))
+  vi.stubGlobal('fetch', f)
+  const seen = vi.fn()
+  vi.stubGlobal('dispatchEvent', seen)
+  const old = api.people()
+  await api.setActingPerson('ueli')
+  release(new Response('{"code":"acting_ended"}', { status: 409 }))
+  await expect(old).rejects.toMatchObject({ code: 'acting_ended' })
+  expect(f.mock.calls.map(([, i]) => i.method)).toEqual(['GET', 'PUT'])
+  expect(seen).not.toHaveBeenCalled()
 })

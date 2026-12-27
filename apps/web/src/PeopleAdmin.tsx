@@ -6,6 +6,8 @@ import { groupLabel, groupOf, groupRefs } from './gymnasts'
 import { trainingTimes } from './rules'
 import { Select } from './Select'
 import { errText } from './act'
+import { useSwitchView } from './ActingSwitch'
+import { keyState } from './crypto/store'
 import { NameFields } from './NameFields'
 import { FUNCTION_LABEL, inviteLine, LOGIN_LABEL, loginState, nameBody, noLast, ROLE_LABEL, rolesFor, UiRole, uiRole } from './people'
 import { Segmented } from './Segmented'
@@ -178,10 +180,14 @@ export function AdminPeople() {
     }
     qc.invalidateQueries({ queryKey: ['people'] })
   }
+  const me = useOutletContext<Me>()
+  const actAs = useSwitchView(me, setErr)
+  // The server says who may be chosen; only a club admin gets anyone.
+  const actable = new Set(useQuery({ queryKey: ['acting-options'], queryFn: api.actingOptions, enabled: me.roles.includes('club_admin') && !keyState().support }).data?.people.map((p) => p.id))
   const grp = groupRefs(useQuery({ queryKey: ['trainings'], queryFn: api.trainings }).data ?? [], trainingTimes)
   const list = (people.data ?? []).filter((p) => p.roles.includes('coach'))
   // The hint «J+S-Nummer fehlt» (J+S number missing) is shown only to J+S coaches, and only for people in an active course.
-  const missing = new Set(useQuery({ queryKey: ['js-missing'], queryFn: api.jsMissingNumbers, enabled: useOutletContext<Me>().roles.includes('js_coach') }).data?.personIds)
+  const missing = new Set(useQuery({ queryKey: ['js-missing'], queryFn: api.jsMissingNumbers, enabled: me.roles.includes('js_coach') }).data?.personIds)
   return (
     <>
       <div className="row"><h2>Leiterinnen und Leiter</h2><button data-write className="btn" onClick={() => setOpen('new')} disabled={open === 'new'}>+ Person</button></div>
@@ -207,6 +213,7 @@ export function AdminPeople() {
                     {loginState(p) === 'none' && open !== p.id
                       ? <button data-write className="link" onClick={() => invite(p)}>Einladen</button>
                       : <button data-write className="link" aria-expanded={open === p.id} onClick={() => setOpen(open === p.id ? null : p.id)}>{open === p.id ? 'Schliessen' : 'Bearbeiten'}</button>}
+                    {actable.has(p.id) && <button data-write type="button" className="link" aria-label={`Handeln als ${p.name}`} onClick={() => actAs({ personId: p.id })}>Handeln als</button>}
                   </td>
                 </tr>
                 {open === p.id && (

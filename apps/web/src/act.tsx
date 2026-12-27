@@ -25,10 +25,19 @@ const TEXT: Record<string, string> = {
   feature_dependency: 'Diese Funktion braucht eine andere, die ausgeschaltet ist.',
   slug_taken: 'Dieses Kürzel ist schon vergeben. Wähle ein anderes.',
   not_found: 'Das gibt es nicht (mehr).',
+  acting_ended: 'Die Ansicht ist beendet. Das wurde nicht gespeichert.',
   unknown: 'Das hat nicht geklappt. Versuche es nochmals.',
 }
 
 export const errText = (e: unknown) => TEXT[e instanceof ApiError ? e.code : 'unknown'] ?? TEXT.unknown
+/** For a toast: none for `acting_ended`, the notice in App.tsx already says it. */
+export const toastText = (e: unknown) => (e instanceof ApiError && e.code === 'acting_ended' ? '' : errText(e))
+
+type Go = () => Promise<unknown>
+let guard: ((go: Go) => void) | undefined
+/** A page with unsaved edits registers here, so that a switch of view asks first, as a navigation does. */
+export const setUnsavedGuard = (g?: (go: Go) => void) => void (guard = g)
+export const askUnsaved = (go: Go) => (guard ? guard(go) : void go())
 
 /** Runs a mutation, turns API error codes into a message and refreshes all data afterwards. */
 export function useAct() {
@@ -44,7 +53,7 @@ export function useAct() {
       const r = await fn()
       setMsg(typeof ok === 'function' ? ok(r) : ok)
     } catch (e) {
-      setMsg(errText(e))
+      setMsg(toastText(e))
     } finally {
       qc.invalidateQueries()
     }

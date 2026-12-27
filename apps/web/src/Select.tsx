@@ -8,14 +8,14 @@ export type Opt = { value: string; label: string; sub?: string }
 export const opts = (t: readonly (readonly [string, string])[]): Opt[] => t.map(([value, label]) => ({ value, label }))
 
 const KEEP = 3
-const recentsOf = (key?: string): string[] => {
+export const recentsOf = (key?: string): string[] => {
   try {
     return key ? JSON.parse(localStorage.getItem('getu.recent.' + key) ?? '[]') : []
   } catch {
     return []
   }
 }
-const remember = (key: string, v: string) => {
+export const remember = (key: string, v: string) => {
   try {
     localStorage.setItem('getu.recent.' + key, JSON.stringify([v, ...recentsOf(key).filter((x) => x !== v)].slice(0, KEEP)))
   } catch { /* In private mode the list simply stays empty. */ }

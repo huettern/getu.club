@@ -5,7 +5,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import './tokens.css'
 import './app.css'
 import { App } from './App'
-import { isClubRequired, isClubSuspended, isFeatureOff } from './club'
+import { isClubRequired, isClubSuspended, isFeatureOff, watchIdentity } from './club'
 
 // A 409 club_required means the session has no club. Refetching /me makes the shell route to the club selection.
 // A 409 club_suspended means the chosen club was suspended in the meantime, so the app goes back to the selection. A 403 feature_off means a stale tab, and /me carries the current features.
@@ -14,6 +14,10 @@ const onError = (e: unknown) => {
   else if (isClubSuspended(e) && location.pathname !== '/verein') location.assign('/verein')
 }
 const client: QueryClient = new QueryClient({ queryCache: new QueryCache({ onError }), mutationCache: new MutationCache({ onError }), defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })
+
+watchIdentity(client)
+// Another tab may have switched the view. React Query only watches the tab's visibility, not the window focus.
+for (const e of ['focus', 'visibilitychange']) addEventListener(e, () => void client.refetchQueries({ queryKey: ['me'], type: 'active' }, { cancelRefetch: false }))
 
 // On the phone, .stack tables show a label per cell (see app.css).
 new MutationObserver(() => document.querySelectorAll<HTMLTableElement>('table.stack').forEach((t) => {

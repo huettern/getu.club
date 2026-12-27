@@ -1,15 +1,39 @@
-import { ApiError, Feature, Me, MemberRole, Role } from './api'
+import type { QueryClient } from '@tanstack/react-query'
+import { ACTING_ENDED, ActingEnded, ApiError, Feature, Me, Role } from './api'
+import { dropDrafts, hasDrafts } from './drafts'
 
 const LABEL: Record<Role, string> = { coach: 'Leitung', head_coach: 'Hauptleitung', club_admin: 'Vereinsadmin', js_coach: 'J+S-Coach', participant: 'Turner:in' }
 const ORDER: Role[] = ['coach', 'head_coach', 'club_admin', 'js_coach', 'participant']
 export const roleLabels = (roles: Role[]) => ORDER.filter((r) => roles.includes(r)).map((r) => LABEL[r]).join(', ')
 
-const RANK: Role[] = ['coach', 'head_coach', 'club_admin']
-/** The roles below the highest held one, highest first: what «Mehr» offers to act as (ADR 0022). */
-export const lowerRoles = (roles: Role[]): MemberRole[] => {
-  const top = Math.max(-1, ...roles.map((r) => RANK.indexOf(r)))
-  return RANK.slice(0, Math.max(top, 0)).reverse() as MemberRole[]
+/** Changes when the session starts to act as someone or something else (ADR 0025). */
+export const identity = (me?: Me | null) => (me ? `${me.id} ${me.actingRole ?? ''}` : '')
+/** Drops every cached answer of the previous identity, whether this tab switched or another one did (two tabs share one session). */
+export function watchIdentity(client: QueryClient) {
+  let last: Me | undefined
+  client.getQueryCache().subscribe((e) => {
+    if (e.type !== 'updated' || e.query.queryKey[0] !== 'me' || e.action.type !== 'success') return
+    const me = e.query.state.data as Me | undefined
+    const was = last
+    last = me
+    if (!was || identity(me) === identity(was)) return
+    client.removeQueries({ predicate: (q) => q.queryKey[0] !== 'me' && q.queryKey[0] !== 'env' })
+    // A switch of this tab has sent or discarded its drafts before; any left here are lost.
+    if (!me || !hasDrafts()) return
+    dropDrafts()
+    globalThis.dispatchEvent(new CustomEvent<ActingEnded>(ACTING_ENDED, { detail: { me, was, lost: true } }))
+  })
 }
+
+/** What the notice about a view that changed by itself says; `name` is the person one acted as, `me` the real one once known. */
+export type ActingNotice = { name?: string; me?: string; still: boolean; stuck: boolean; lost: boolean }
+export const actingNotice = ({ me, lost }: ActingEnded, was: Me | undefined, unsaved: boolean, prev?: ActingNotice): ActingNotice => ({
+  name: was?.actingBy ? was.name : prev?.name,
+  me: me?.name,
+  still: !!(me?.actingBy || me?.actingRole),
+  stuck: !me,
+  lost: lost || unsaved || !!prev?.lost,
+})
 
 /** Up to two capital letters for a club tile without a logo, e.g. «TV Musterdorf» gives TM. */
 export const initials = (name: string) => name.split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join('')

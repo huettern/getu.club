@@ -1,8 +1,8 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { api, APP_VERSION, Me, MemberRole } from './api'
-import { hasFeature, lowerRoles, roleLabels } from './club'
+import { api, APP_VERSION, Me } from './api'
+import { hasFeature } from './club'
 import { OwnFingerprint } from './KeyBar'
 import { Icon } from './icons'
 import { Live } from './act'
@@ -74,7 +74,7 @@ export function VersionLine() {
   return <p className="muted">App {APP_VERSION} · Server {server} · API v2 · <a href="/build-pruefen">Prüfsumme prüfen</a></p>
 }
 
-export function Account({ me, switchClub, logout, actAs }: { me: Me; switchClub: boolean; logout: () => void; actAs?: (r: MemberRole) => void }) {
+export function Account({ me, switchClub, logout, openSwitch }: { me: Me; switchClub: boolean; logout: () => void; openSwitch?: () => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const plat = useLocation().pathname.startsWith('/plattform')
@@ -93,13 +93,14 @@ export function Account({ me, switchClub, logout, actAs }: { me: Me; switchClub:
       {open && (
         <div className="menu">
           <strong>{me.name}</strong>
+          {/* The Konto button takes the focus first, so the switcher returns it there: this menu is gone by then. */}
+          {openSwitch && <button type="button" className="btn" aria-haspopup="dialog" onClick={() => (box.current?.querySelector<HTMLElement>('button.rail-link')?.focus(), setOpen(false), openSwitch())}>Ansicht wechseln</button>}
           {hasFeature(me, 'trainingsplan') && <Link data-write className="btn" to="/benachrichtigungen" onClick={() => setOpen(false)}>Benachrichtigungen</Link>}
-          {actAs && !me.actingRole && lowerRoles(me.roles).map((r) => <button key={r} type="button" className="btn" onClick={() => (setOpen(false), actAs(r))}>Als {roleLabels([r])} ansehen</button>)}
           {switchClub && <Link className="btn" to="/verein" onClick={() => setOpen(false)}>Verein wechseln</Link>}
           {me.platformAdmin && !plat && <Link data-write className="btn" to="/plattform" onClick={() => setOpen(false)}>Plattform (alle Vereine)</Link>}
           <a className="btn" href="/hilfe/">Hilfe</a>
           <button className="btn" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
-          <OwnFingerprint />
+          {!me.actingBy && <OwnFingerprint />}
           <VersionLine />
         </div>
       )}

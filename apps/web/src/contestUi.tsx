@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, ContestEntry, Me } from './api'
 import { fmt, keyProblem, nextDown, parseGrade } from './contest'
 import { keyState, useKeyState } from './crypto/store'
-import { errText } from './act'
+import { errText, toastText } from './act'
+import { addDraft } from './drafts'
 import { Sheet } from './Sheet'
 import { UnlockForm } from './KeyBar'
 
@@ -34,7 +35,7 @@ export function useRun() {
       setMsg(ok)
       return r
     } catch (e) {
-      setMsg(contestError(e))
+      setMsg(toastText(e) && contestError(e))
     } finally {
       qc.invalidateQueries({ queryKey: ['contest'] })
       qc.invalidateQueries({ queryKey: ['contests'] })
@@ -83,23 +84,40 @@ export function GradeCell({ entry, discipline, label, pos, save, onEnter, readOn
   const [state, setState] = useState<'idle' | 'saving' | 'failed' | 'invalid'>('idle')
   const [note, setNote] = useState('')
   const sent = useRef<string | null>(null)
+  const flight = useRef<{ t: string; done: Promise<boolean> }>()
+  const dropped = useRef(false)
+  const flush = useRef<() => Promise<boolean>>(async () => true)
+  const unsaved = text !== null && text !== shown
+  // A switch of view sends the typed grade first (drafts.ts).
+  useEffect(() => { if (unsaved) return addDraft({ flush: () => flush.current(), drop: () => (dropped.current = true) }) }, [unsaved])
   if (readOnly) return <span className="ct-val">{shown || '–'}</span>
-  const commit = async (t: string) => {
+  const send = async (t: string) => {
+    if (dropped.current) return false
     const p = parseGrade(t)
-    if ('error' in p) return void (setState('invalid'), setNote(p.error))
+    if ('error' in p) return (setState('invalid'), setNote(p.error), false)
     const v = 'clear' in p ? null : p.value
-    if (v === (stored ?? null)) return void (setText(null), setState('idle'))
+    if (v === (stored ?? null)) return (setText(null), setState('idle'), true)
     sent.current = t
     setState('saving')
     try {
       await save(entry, discipline, v)
       setText(null)
       setState('idle')
+      return true
     } catch (e) {
       setState('failed')
       setNote(known(e) ?? '') // a plain failure (network, server) shows only the retry
+      return false
     }
   }
+  // Leaving the field and a switch of view may ask for the same text at once: it is sent once.
+  const commit = (t: string) => {
+    if (flight.current?.t === t) return flight.current.done
+    const done = send(t).finally(() => (flight.current = undefined))
+    flight.current = { t, done }
+    return done
+  }
+  flush.current = () => (text === null ? Promise.resolve(true) : commit(text))
   const key = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return
     e.preventDefault()

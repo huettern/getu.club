@@ -1,10 +1,11 @@
 import { keyState } from './crypto/store'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, useBlocker, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, AttendanceDay, AttendanceKind, Me } from './api'
 import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, entryKey, presentKey, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveBar, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
-import { errText, Frozen } from './act'
+import { errText, Frozen, setUnsavedGuard } from './act'
+import { addDraft } from './drafts'
 import { untilWarning } from './availability'
 import { addDays, formatDate, formatDay, today } from './dates'
 import { Gdot } from './Gdot'
@@ -78,13 +79,29 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   // In-app navigation with unsaved edits, even to another date, asks first. Closing the tab asks through the browser.
   const edited = hasEdits(diff, dayChanged, driversChanged)
   const bar = saveBar({ edited, busy, saved, error }, saveSummary(loaded.groups, diff, dayChanged, driversChanged))
-  const blocker = useBlocker(() => edited)
+  const [held, setHeld] = useState<{ go: () => Promise<unknown> }>() // A switch of view that waits for the answer.
+  const leaving = useRef(false) // Set while that switch runs: it may navigate although the edits were discarded.
+  const blocker = useBlocker(() => edited && !leaving.current)
+  useEffect(() => {
+    if (!edited) return
+    setUnsavedGuard((go) => setHeld({ go }))
+    return () => setUnsavedGuard()
+  }, [edited])
+  const proceed = async () => {
+    if (!held) return blocker.proceed?.()
+    setHeld(undefined)
+    leaving.current = true
+    await held.go()
+    leaving.current = false
+  }
+  const stay = () => (held ? setHeld(undefined) : blocker.reset?.())
   useEffect(() => {
     if (!edited) return
     const f = (e: BeforeUnloadEvent) => e.preventDefault()
     addEventListener('beforeunload', f)
     return () => removeEventListener('beforeunload', f)
   }, [edited])
+  useEffect(() => { if (edited) return addDraft({}) }, [edited])
   const edit = () => (setError(''), setSaved(false))
   useEffect(() => { if (wanted) document.getElementById(`g-${wanted}`)?.scrollIntoView?.({ block: 'start' }) }, [wanted])
   const markEmpty = (id: string) => {
@@ -142,7 +159,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
       const sent = kind === 'Wettkampf' ? driving : []
       const a = await api.saveAttendance(loaded.date, { kind, durationMin: duration, drivers: sent, groups: diff })
       const seen = new Set(loaded.log.map(logKey))
-      const others = a.log.filter((e) => !seen.has(logKey(e)) && e.by.id !== me.id)
+      const others = a.log.filter((e) => !seen.has(logKey(e)) && e.by.id !== (me.actingBy?.id ?? me.id))
       setNotice(others.length ? `Seit dem Laden geändert: ${others.map((e) => `${e.text} (${time(e.at)})`).join('; ')}` : '')
       setLoaded(a)
       setPresent(presentIds(a.groups))
@@ -339,12 +356,12 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
         </div>
       )}
       </>}
-      {blocker.state === 'blocked' && (
-        <Sheet label="Ungespeicherte Änderungen" modal onClose={() => blocker.reset()} head={<h2>Ungespeicherte Änderungen</h2>}>
+      {(blocker.state === 'blocked' || held) && (
+        <Sheet label="Ungespeicherte Änderungen" modal onClose={stay} head={<h2>Ungespeicherte Änderungen</h2>}>
           <p>{saveSummary(loaded.groups, diff, dayChanged, driversChanged)}</p>
-          <button data-write type="button" className="btn primary" disabled={busy} onClick={async () => ((await save()) ? blocker.proceed() : blocker.reset())}>Änderungen speichern</button>
-          <button type="button" className="btn danger" onClick={() => blocker.proceed()}>Verwerfen</button>
-          <button type="button" className="btn" data-autofocus onClick={() => blocker.reset()}>Abbrechen</button>
+          <button data-write type="button" className="btn primary" disabled={busy} onClick={async () => ((await save()) ? proceed() : stay())}>Änderungen speichern</button>
+          <button type="button" className="btn danger" onClick={proceed}>Verwerfen</button>
+          <button type="button" className="btn" data-autofocus onClick={stay}>Abbrechen</button>
         </Sheet>
       )}
     </>

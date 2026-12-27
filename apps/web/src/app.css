@@ -747,7 +747,7 @@ th.thead .sq { margin-right: var(--space-1); }
 .ph-foot { font-size: 12px; line-height: 16px; color: #555; }
 @page { size: A4; margin: 15mm; }
 @media print {
-  .rail, .env, .toast, .ph-bar { display: none !important; }
+  .rail, .env, .toast, .ph-bar, .actbar, .actend { display: none !important; }
   body, .print-page { background: #fff; }
   .ph { max-width: none; padding: 0; }
   .ph:not(:last-of-type) { break-after: page; }
@@ -962,7 +962,6 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
 /* On the admin Trainingsplan, a plain-text cell lines up with the inputs in its neighbouring cells. */
 .edit-table td > .static { display: block; padding: var(--space-1) 0; }
 
-.actbar { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); margin: 0; padding: var(--space-2) var(--space-4); background: var(--surface-raised); color: var(--ink); font: 500 14px/20px var(--font-sans); }
 
 /* Wettkämpfe and Jahresrangliste (ADR 0019) */
 .ct { display: flex; flex-direction: column; gap: var(--space-2); }
@@ -1140,3 +1139,33 @@ fieldset.bare { display: contents; }
 .help-pop { display: block; position: fixed; inset: auto; z-index: 60; margin: 0; width: min(280px, calc(100vw - 16px)); padding: var(--space-2) var(--space-4); background: var(--surface-raised); color: var(--ink); border: 1.5px solid var(--ink); border-radius: var(--radius-md); font: 400 14px/20px var(--font-sans); text-align: left; text-transform: none; letter-spacing: normal; white-space: normal; }
 .help-pop a { display: block; padding: var(--space-2) 0; }
 @media print { .help { display: none; } }
+
+/* Acting as a role or a person (ADR 0025). `--actbar-h` is the measured height of the bar. */
+.actbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: var(--space-2); min-height: 64px; padding: var(--space-2) var(--space-4); background: var(--petrol); color: #fff; }
+.actbar p { flex: 1; min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.actbar p strong { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.actbar small { display: block; font-size: 14px; line-height: 20px; }
+.actbar .btn { flex: none; display: inline-flex; align-items: center; gap: var(--space-2); min-height: 48px; background: none; border-color: #fff; color: #fff; }
+.actbar .btn.actoff { background: #fff; color: var(--petrol); }
+.actbar :focus-visible { outline-color: var(--sand); }
+.actav { flex: none; width: 36px; height: 36px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; background: var(--sand); color: var(--ink); font: 700 14px/20px var(--font-sans); }
+.actpeople .actav { background: var(--petrol-soft); }
+.actroles button[aria-pressed='true'] { background: var(--petrol); color: #fff; }
+.actpeople { display: flex; flex-direction: column; }
+.actperson { display: flex; align-items: center; gap: var(--space-4); min-height: 52px; padding: 6px var(--space-2); border: 0; border-radius: var(--radius-md); background: none; color: var(--ink); font: 400 16px/24px var(--font-sans); text-align: left; cursor: pointer; }
+.actperson:hover, .actperson[aria-pressed='true'] { background: var(--petrol-soft); }
+.actperson small { display: block; color: var(--ink-muted); }
+.actperson mark { background: var(--petrol-soft); color: inherit; }
+.actend { position: fixed; top: var(--space-2); left: var(--space-2); right: var(--space-2); z-index: 50; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); max-width: 640px; margin: 0 auto; padding: var(--space-4); background: var(--surface-raised); border: 1.5px solid var(--ink); border-radius: var(--radius-md); }
+.actend p { margin: 0; flex: 1 1 260px; }
+@media (max-width: 767px) { .actbar p strong { display: block; } }
+@media (min-width: 768px) {
+  /* The popover takes the place of the Konto menu, or hangs under the bar. */
+  .sw-konto .sheet.anchored { top: auto !important; left: 104px !important; bottom: var(--space-2); }
+  .sw-bar .sheet.anchored { top: calc(var(--actbar-h, 64px) + var(--space-2)) !important; left: auto !important; right: var(--space-6); bottom: auto; }
+  .env ~ .sw-bar .sheet.anchored { top: calc(var(--actbar-h, 64px) + var(--space-2) + 24px) !important; }
+  .sw-konto .sheet.anchored, .sw-bar .sheet.anchored { width: 368px; }
+  .actbar + .shell .rail { top: var(--actbar-h, 64px); height: calc(100vh - var(--actbar-h, 64px)); overflow-y: auto; }
+  .env + .actbar + .shell .rail { height: calc(100vh - var(--actbar-h, 64px) - 24px); }
+  .actbar + .shell :is(.epanel, .ct-side) { top: calc(var(--actbar-h, 64px) + var(--space-4)); }
+}
