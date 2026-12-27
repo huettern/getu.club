@@ -24,7 +24,7 @@ Native iPhone and iPad app with the same scope as `apps/android`. Owner decision
 | Config | Bundle id | API | Signing |
 |---|---|---|---|
 | Debug | `<bundle id>.dev` | `http://localhost:8080` (simulator shares the Mac's network; no `adb reverse`) | none (simulator) |
-| Staging | `<bundle id>.staging` | the test server; the internal repo supplies the `GETU_API_URL` / `GETU_STAGING_API_URL` build settings (Android: `getu.apiUrl` / `getu.stagingApiUrl` Gradle properties), empty in this repository | automatic, App Store Connect API key |
+| Staging | `<bundle id>.staging` | the test server; the internal repo supplies the `GETU_API_URL` / `GETU_STAGING_API_URL` build settings (Android: `getu.apiUrl` / `getu.stagingApiUrl` Gradle properties), empty in this repository; the Staging apps also get the production URL and can switch to it on the login screen | automatic, App Store Connect API key |
 
 ATS: Debug allows `localhost` only (`NSAllowsLocalNetworking`); Staging is https only. Version: `CFBundleShortVersionString` = `0.1.<commit count>`, `CFBundleVersion` = build minute since 2026-01-01 (same rule as Android).
 
