@@ -286,7 +286,11 @@ private fun ContestRow(c: CContest, onOpen: (String) -> Unit) = Row(
 fun ContestScreen(me: Me, id: UUID, tab: String?, onBack: () -> Unit, onGymnast: (UUID) -> Unit, vm: ContestViewModel = viewModel(key = id.toString())) {
     val st by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(id) { vm.load(id) }
-    DisposableEffect(vm) { onDispose { vm.commitAll() } }
+    DisposableEffect(vm) {
+        openGrades = vm
+        // A grade that did not save stays known after a tab change, so that a switch of the view cannot drop it unsaid.
+        onDispose { vm.commitAll(); if (openGrades === vm && vm.drafts.isEmpty()) openGrades = null }
+    }
     val c = st.contest
     val live = c?.status == ContestStatus.live
     val lifecycle = LocalLifecycleOwner.current.lifecycle

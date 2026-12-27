@@ -224,11 +224,11 @@ fun ColorSquare() = Box(Modifier.size(10.dp).background(Tok.sportGetu, RoundedCo
 
 /** 2 to 3 options as one segmented control (the `.seg` of the design wireframes), 48 dp high. */
 @Composable
-fun GSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) =
+fun GSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) =
     SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth()) {
         options.forEachIndexed { i, o ->
             SegmentedButton(
-                i == selected, { onSelect(i) }, SegmentedButtonDefaults.itemShape(i, options.size, MaterialTheme.shapes.medium), Modifier.heightIn(min = 48.dp),
+                i == selected, { onSelect(i) }, SegmentedButtonDefaults.itemShape(i, options.size, MaterialTheme.shapes.medium), Modifier.heightIn(min = 48.dp), enabled,
                 colors = SegmentedButtonDefaults.colors(
                     activeContainerColor = Tok.petrolSoft, activeContentColor = Tok.ink, activeBorderColor = Tok.inkMuted,
                     inactiveContainerColor = Tok.surfaceRaised, inactiveContentColor = Tok.ink, inactiveBorderColor = Tok.inkMuted,

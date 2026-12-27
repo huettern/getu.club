@@ -60,20 +60,26 @@ private fun Root(app: AppViewModel = viewModel()) {
     val st by app.state.collectAsStateWithLifecycle()
     val envName = ENV_NAME[st.env]
     val view = LocalView.current
-    // Page and bars are light, so the status-bar icons stay dark whatever the system theme.
-    SideEffect { WindowCompat.getInsetsController((view.context as ComponentActivity).window, view).isAppearanceLightStatusBars = true }
+    val me = st.me
+    val acting = me != null && (me.actingBy != null || me.actingRole != null)
+    // Page and bars are light, so the status-bar icons stay dark whatever the system theme; only the acting bar (ADR 0025) is dark.
+    SideEffect { WindowCompat.getInsetsController((view.context as ComponentActivity).window, view).isAppearanceLightStatusBars = !acting }
     Column(Modifier.fillMaxSize().background(Tok.surface)) {
-        Box(Modifier.fillMaxWidth().background(Tok.surfaceRaised).statusBarsPadding())
+        Box(Modifier.fillMaxWidth().background(if (acting) Tok.petrol else Tok.surfaceRaised).statusBarsPadding())
         // A 20 dp ink bar under the status bar, only in builds outside production, so test builds are easy to tell apart.
         if (envName != null) Box(Modifier.fillMaxWidth().heightIn(min = 20.dp).background(Tok.ink), Alignment.Center) {
             Text(envName, color = Color.White, style = MaterialTheme.typography.labelSmall.copy(letterSpacing = 0.04.em))
         }
+        if (me != null && acting) ActingBar(me, !st.changingView, { app.openView(true) }, { askingFirst(app::endView) })
+        if (me != null) st.ended?.let { EndedNotice(it, me.name, app::dismissEnded) }
         val outdated by GetuApp.api.outdated.collectAsStateWithLifecycle()
         if (outdated) UpdateNotice()
         KeyWarning(GetuApp.keys.warning.collectAsStateWithLifecycle().value)
         if (!st.ready) Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Tok.petrol) }
         else Box(Modifier.weight(1f)) { Screens(app, st) }
     }
+    // The sheet stays until the switch is done; it only makes way for the question about unsaved attendance.
+    if (me != null && st.pickView) ViewSheet(me, st.changingView, { call -> if (AttendanceGuard.dirty) app.openView(false); askingFirst { app.switchView(call) } }, { app.openView(false) })
 }
 
 /** The server refused this build (426 `client_outdated`): a banner above the screen that cannot be dismissed, so unsaved input stays visible; it links to the store listing. */
@@ -87,7 +93,7 @@ private fun UpdateNotice() {
     }
 }
 
-private fun home(st: AppState) = if (st.keyPhase.blocks) "keys" else if (st.needsClub) "club" else if (st.me != null && needsEmailStep(st.me.emailVerified, st.me.usernameLoginUntil?.toString(), GetuApp.readDismissal(), today())) "email" else "main"
+private fun home(st: AppState) = if (st.keysBlock) "keys" else if (st.needsClub) "club" else if (st.me != null && st.me.actingBy == null && needsEmailStep(st.me.emailVerified, st.me.usernameLoginUntil?.toString(), GetuApp.readDismissal(), today())) "email" else "main"
 
 @Composable
 private fun Screens(app: AppViewModel, st: AppState) {
@@ -103,11 +109,11 @@ private fun Screens(app: AppViewModel, st: AppState) {
     }
     // Login, logout and a 401 anywhere all just change `me`; the route follows.
     // The club selection follows `needsClub` the same way (after login, «Verein wechseln», 409 club_required).
-    LaunchedEffect(st.me == null, st.needsClub, st.keyPhase.blocks) {
+    LaunchedEffect(st.me == null, st.needsClub, st.keysBlock) {
         val route = nav.currentDestination?.route
         if (st.me == null && route != "login" && route != "forgot") nav.navigate("login") { popUpTo(0) }
-        else if (st.me != null && st.keyPhase.blocks && route != "keys") nav.navigate("keys") { popUpTo(0) }
-        else if (st.needsClub && !st.keyPhase.blocks && route != "club") nav.navigate("club") { popUpTo(0) }
-        else if (st.me != null && !st.needsClub && !st.keyPhase.blocks && (route == "login" || route == "forgot" || route == "club" || route == "keys")) nav.navigate(home(st)) { popUpTo(0) }
+        else if (st.me != null && st.keysBlock && route != "keys") nav.navigate("keys") { popUpTo(0) }
+        else if (st.needsClub && !st.keysBlock && route != "club") nav.navigate("club") { popUpTo(0) }
+        else if (st.me != null && !st.needsClub && !st.keysBlock && (route == "login" || route == "forgot" || route == "club" || route == "keys")) nav.navigate(home(st)) { popUpTo(0) }
     }
 }

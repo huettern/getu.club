@@ -25,6 +25,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.util.UUID
@@ -117,6 +119,22 @@ var contestRefreshMs = 15_000L
 /** Clock of «vor N Sekunden»; tests fix it. */
 var contestClock: () -> Long = System::currentTimeMillis
 
+/** The contest on screen, or the last one left with unsaved grades, so that a switch of the view (ADR 0025) can send or drop the typed grades. */
+var openGrades: ContestViewModel? = null
+
+/** True while the view changes: a grade sent now could be saved under the other identity. */
+var gradesHeld = false
+
+/** Sends the typed grades and waits for the saves; false if one is invalid or did not save, which stays in its field. */
+suspend fun sendGrades(): Boolean {
+    openGrades?.commitAll()
+    saves.coroutineContext.job.children.toList().joinAll()
+    return openGrades?.drafts?.isNotEmpty() != true
+}
+
+/** Drops what is still typed, so that it is never sent as someone else; true if there was something. */
+fun dropGrades(): Boolean = openGrades?.drafts?.let { d -> d.isNotEmpty().also { d.clear() } } == true
+
 class ContestViewModel : ViewModel() {
     data class State(val contest: CContest? = null, val who: Map<UUID, Who> = emptyMap(), val notice: String = "", val atMs: Long = 0, val refreshing: Boolean = false)
 
@@ -128,6 +146,8 @@ class ContestViewModel : ViewModel() {
     private var seq = 0
     /** Counts finished saves: an answer that began before one may hold the old grade and is dropped. */
     private var version = 0
+
+    override fun onCleared() { if (openGrades === this) openGrades = null }
 
     suspend fun load(id: UUID, silent: Boolean = false) {
         this.id = id
@@ -152,6 +172,7 @@ class ContestViewModel : ViewModel() {
 
     /** The typed text goes out (after the field was left); empty clears a stored grade, none or a stored equal one drops the draft. */
     fun commit(key: String) {
+        if (gradesHeld) return
         val d = drafts[key]?.takeIf { it.state == GradeState.Editing } ?: return
         val (person, discipline) = key.split('|')
         val old = state.value.contest?.entries?.firstOrNull { it.personId == person }?.scores?.get(discipline)

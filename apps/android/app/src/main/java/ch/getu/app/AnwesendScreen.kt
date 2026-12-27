@@ -223,6 +223,9 @@ object AttendanceGuard {
 }
 private const val NAV = "\u0000nav"
 
+/** Runs `go` at once, or hands it to the attendance screen, which asks about its unsaved edits first. */
+fun askingFirst(go: () -> Unit) = if (AttendanceGuard.dirty) AttendanceGuard.blocked = go else go()
+
 @Composable
 fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null, wantedGroup: UUID? = null, vm: AnwesendViewModel = viewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
@@ -254,7 +257,8 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
     BackHandler(enabled = st.edits && !leaving) { pending = "" }
     LaunchedEffect(leaving) { if (leaving) dispatcher?.onBackPressed() }
     fun save(then: (() -> Unit)? = null) = scope.launch {
-        val text = vm.save(me.id) ?: return@launch
+        // The log names the real person, also while acting as another (ADR 0025).
+        val text = vm.save(me.actingBy?.id ?: me.id) ?: return@launch
         snack.currentSnackbarData?.dismiss()
         then?.invoke()
         // The screen stays editable, so «Anpassen» only closes the note; it replaces the web's result card (`apps/web/src/Anwesenheit.tsx`).

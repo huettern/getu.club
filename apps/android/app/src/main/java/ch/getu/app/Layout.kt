@@ -1,6 +1,7 @@
 package ch.getu.app
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
@@ -57,11 +58,9 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.navigation.NavBackStackEntry
 import ch.getu.api.models.FeedbackPage
 import ch.getu.api.models.Me
-import ch.getu.api.models.SetActingRoleRequest
+import ch.getu.api.models.Membership
 import ch.getu.app.logic.FeedbackDraft
 import ch.getu.app.logic.THANKS
-import ch.getu.app.logic.lowerRoles
-import ch.getu.app.logic.roleLabels
 import ch.getu.app.logic.capturePage
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -89,14 +88,23 @@ private fun capturePage(e: NavBackStackEntry?): FeedbackPage? {
     return capturePage("/" + route.replace(Regex("\\{(\\w+)\\}")) { e.arguments?.get(it.groupValues[1])?.toString().orEmpty() }, "", TITLES[route])
 }
 
+/** Everything below holds data of one identity: a switch of person or role (ADR 0025) rebuilds it all, on Start. */
+@Composable
+fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
+    val me = app.state.collectAsStateWithLifecycle().value.me ?: return
+    key(me.id, me.actingRole) { Shell(app, onSetEmail) }
+}
+
 /** Logged-in shell: bottom bar Start, Anwesenheit, Trainingsplan, Leiterplanung, Mehr (bottom sheet). Mirrors the bottom bar of `apps/web/src/phone.tsx`. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
+private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
     val st = app.state.collectAsStateWithLifecycle().value
     val me = st.me ?: return
-    var clubs by remember { mutableStateOf(0) }
-    LaunchedEffect(me.club?.id) { runCatching { GetuApp.api.call { GetuApp.api.clubs.listMyClubs() } }.onSuccess { clubs = it.size } }
+    var clubs by remember { mutableStateOf(emptyList<Membership>()) }
+    LaunchedEffect(me.club?.id) { runCatching { GetuApp.api.call { GetuApp.api.clubs.listMyClubs() } }.onSuccess { clubs = it } }
+    // «Ansicht wechseln» goes by the roles one holds here, not by those of the current view.
+    val maySwitch = clubs.firstOrNull { it.club.id == me.club?.id }?.roles.orEmpty().any { it == Role.club_admin || it == Role.head_coach }
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     var more by rememberSaveable { mutableStateOf(false) }
@@ -105,26 +113,24 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
     var off by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) { GetuApp.api.featureOff.collect { off = true; app.refreshMe() } }
     LaunchedEffect(route) { off = false }
-    // A role switch changes what the server answers: drop every screen (and its loaded data) and start over, as web clears its query cache.
-    var seenRole by remember { mutableStateOf(me.actingRole) }
-    LaunchedEffect(me.actingRole) { if (seenRole != me.actingRole) { seenRole = me.actingRole; nav.navigate("start") { popUpTo(nav.graph.id) { inclusive = true } } } }
     val manager = me.roles.any { it == Role.head_coach || it == Role.club_admin }
     // A link with arguments (task, notification) must not restore the tab's old state, or it would ignore them.
     val goNow = { to: String -> more = false; nav.navigate(to) { launchSingleTop = true; popUpTo(nav.graph.findStartDestination().id) { saveState = true }; restoreState = '?' !in to } }
     // Unsaved attendance edits: the attendance screen asks first, then runs the navigation.
-    val go = { to: String -> if (AttendanceGuard.dirty) AttendanceGuard.blocked = { goNow(to) } else goNow(to) }
+    val go = { to: String -> askingFirst { goNow(to) } }
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val link by DeepLink.pending.collectAsStateWithLifecycle()
     LaunchedEffect(link, on(Feature.attendance)) { link?.let { if (on(Feature.attendance) || it == "leitung") go(it); DeepLink.pending.value = null } }
-    LaunchedEffect(me.id) { if (on(Feature.trainingsplan)) Push.register(ctx) }
+    // While acting as a person the phone stays subscribed to one's own notifications; «Beenden» rebuilds this and registers again.
+    LaunchedEffect(Unit) { if (me.actingBy == null && on(Feature.trainingsplan)) Push.register(ctx) }
     val snack = remember { SnackbarHostState() }
+    LaunchedEffect(st.toast) { st.toast?.let { snack.showSnackbar(it); app.toastShown() } }
     var feedback by rememberSaveable { mutableStateOf(false) }
     var fbPage by remember { mutableStateOf<FeedbackPage?>(null) }
     var fbDraft by rememberFeedbackDraft()
     var fbShot by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val view = androidx.compose.ui.platform.LocalView.current
     val scope = rememberCoroutineScope()
-    val act = { call: suspend () -> retrofit2.Response<Me> -> scope.launch { runCatching { GetuApp.api.call(call) }.onSuccess(app::setMe).onFailure { snack.showSnackbar(errText(it)) } }; Unit }
     // Design wireframes (`docs/wireframes`): petrol icon on a petrol-soft pill, ink label.
     val colors = NavigationBarItemDefaults.colors(unselectedIconColor = Tok.inkMuted, unselectedTextColor = Tok.inkMuted, selectedIconColor = Tok.petrol, selectedTextColor = Tok.ink, indicatorColor = Tok.petrolSoft)
 
@@ -147,13 +153,7 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
         },
     ) { pad ->
         Column(Modifier.padding(pad)) {
-        if (!me.emailVerified) EmailBanner(me, snack, onSetEmail, app)
-        me.actingRole?.let { r ->
-            Row(Modifier.fillMaxWidth().background(Tok.petrolSoft).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("Du siehst GeTu als ${roleLabels(listOf(r))}.", Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-                androidx.compose.material3.TextButton({ act { GetuApp.api.auth.clearActingRole() } }) { Text("Zurück") }
-            }
-        }
+        if (!me.emailVerified && me.actingBy == null) EmailBanner(me, snack, onSetEmail, app)
         // No animations: tab switches and back are instant, the leaving screen vanishes at once (the default is a 700 ms crossfade, predictive back zooms out).
         if (off) FeatureOff { off = false; go("start") }
         else NavHost(nav, "start", Modifier.weight(1f), enterTransition = { EnterTransition.None }, exitTransition = { exitNow }, popEnterTransition = { EnterTransition.None }, popExitTransition = { exitNow }, predictivePopEnterTransition = { EnterTransition.None }, predictivePopExitTransition = { ExitTransition.None }) {
@@ -162,7 +162,7 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
             composable("anwesend?date={date}&group={group}", listOf(navArgument("date") { type = NavType.StringType; nullable = true; defaultValue = null }, navArgument("group") { type = NavType.StringType; nullable = true; defaultValue = null })) {
                 AnwesendScreen(me, snack, it.arguments?.getString("date"), it.arguments?.getString("group")?.let(UUID::fromString))
             }
-            composable("benachrichtigungen") { NotificationsScreen(snack, manager, onBack = { nav.popBackStack() }) }
+            composable("benachrichtigungen") { NotificationsScreen(snack, manager, onBack = { nav.popBackStack() }, actingAs = me.name.takeIf { me.actingBy != null }) }
             composable("leitung") { LeitungScreen(snack, onMine = { nav.navigate("meine") }) }
             composable("elemente") { ElementeScreen(snack, on(Feature.lists), onBack = { nav.popBackStack() }, onOpen = { nav.navigate("elemente/$it") }, onLists = { nav.navigate("uebungen") { popUpTo("elemente") { inclusive = true } } }) }
             composable("elemente/{id}", listOf(navArgument("id") { type = NavType.IntType })) { ElementScreen(it.arguments!!.getInt("id"), me, snack, onBack = { nav.popBackStack() }, onOpenList = { l -> nav.navigate("uebungen/$l") }) }
@@ -191,7 +191,7 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
             Box(Modifier.size(48.dp).background(Tok.petrolSoft, CircleShape), Alignment.Center) { Text(me.name.take(1), style = MaterialTheme.typography.headlineMedium) }
             Column {
                 Text(me.name, style = MaterialTheme.typography.titleMedium)
-                Text(listOfNotNull(me.email?.ifEmpty { null }, role).joinToString(" · "), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal))
+                Text(listOfNotNull(me.email?.ifEmpty { null }.takeIf { me.actingBy == null }, role).joinToString(" · "), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal))
             }
         }
         HorizontalDivider(color = Tok.line)
@@ -202,11 +202,9 @@ fun Layout(app: AppViewModel, onSetEmail: () -> Unit) {
             if (on(Feature.trainingsplan)) MoreRow(Icons.person, "Meine Einsätze", "Deine Tage als Leitung und deine Fahrten") { go("meine") }
             if (on(Feature.trainingsplan)) MoreRow(Icons.chat, "Benachrichtigungen", "Leitung gesucht und Anwesenheit") { go("benachrichtigungen") }
             if (manager || Role.js_coach in me.roles) MoreRow(Icons.admin, "Admin", "Im Browser öffnen") { more = false; GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/admin") }
-            if (me.actingRole == null) lowerRoles(me.roles).forEach { r ->
-                MoreRow(Icons.person, "Als ${roleLabels(listOf(r))} ansehen") { more = false; act { GetuApp.api.auth.setActingRole(SetActingRoleRequest(r)) } }
-            }
             MoreGroup("Konto")
-            if (clubs > 1) MoreRow(Icons.board, "Verein wechseln", me.club?.name) { more = false; app.leaveClub() }
+            if (maySwitch) MoreRow(Icons.eye, "Ansicht wechseln") { more = false; app.openView(true) }
+            if (clubs.size > 1) MoreRow(Icons.board, "Verein wechseln", me.club?.name) { more = false; app.leaveClub() }
             MoreRow(Icons.chat, "Feedback senden") { fbShot = captureScreen(view); more = false; fbPage = capturePage(nav.currentBackStackEntry); feedback = true }
             HorizontalDivider(Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2), color = Tok.line)
             MoreRow(Icons.logout, "Abmelden", chevron = false) { more = false; app.logout() }

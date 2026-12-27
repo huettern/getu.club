@@ -5,13 +5,17 @@ import androidx.compose.runtime.setValue
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
@@ -27,7 +31,7 @@ private val EVERY = listOf(1 to "Täglich", 2 to "Alle 2 Tage", 7 to "Wöchentli
 
 /** The Benachrichtigungen (notifications) screen of `apps/web/src/Benachrichtigungen.tsx` under Mehr (more), plus the permission prompt and the token registration (only this app receives the push). */
 @Composable
-fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -> Unit) {
+fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -> Unit, actingAs: String? = null) {
     val api = GetuApp.api
     val ctx = LocalContext.current.applicationContext
     val scope = rememberCoroutineScope()
@@ -36,6 +40,14 @@ fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -
     var error by rememberSaveable { mutableStateOf("") }
     var pickHour by rememberSaveable { mutableStateOf(false) }
     var pickOpenHour by rememberSaveable { mutableStateOf(false) }
+    // The settings belong to the other person's account: nothing to load or change while acting as them (ADR 0025).
+    if (actingAs != null) return Column(Modifier.fillMaxSize()) {
+        AppBar("Benachrichtigungen", onBack)
+        Column(Modifier.fillMaxWidth().padding(Tok.space4).background(Tok.surfaceRaised, MaterialTheme.shapes.large).padding(Tok.space4), Arrangement.spacedBy(Tok.space1)) {
+            Text("Nur ${actingAs.substringBefore(' ')} kann das ändern", style = MaterialTheme.typography.titleMedium)
+            Text("Benachrichtigungen, Passwort, E-Mail und Schlüssel gehören zum Konto von ${actingAs.substringBefore(' ')}.", style = MaterialTheme.typography.bodyLarge)
+        }
+    }
     LaunchedEffect(Unit) {
         try { api.call { api.attendance.getMyPreferences() }.also { p = it } } catch (e: ApiError) { failed = true }
     }

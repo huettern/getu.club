@@ -73,6 +73,9 @@ class Api(context: Context, val baseUrl: String = GetuApp.serverUrl()) {
     /** True once any call answered 426 `client_outdated`: the app shows the update notice instead of the screen. */
     val outdated = MutableStateFlow(false)
 
+    /** Emits when a call answers 409 `acting_ended` (ADR 0025); true when that call was a change, which is then lost. */
+    val actingEnded = MutableSharedFlow<Boolean>(extraBufferCapacity = 16)
+
     /** Emits when any call answers 401: the app goes back to login. */
     val unauthorized = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
@@ -87,6 +90,7 @@ class Api(context: Context, val baseUrl: String = GetuApp.serverUrl()) {
         if (r.code() == 401 && code == "unauthenticated") unauthorized.tryEmit(Unit)
         // A suspended club is handled like a lost club: back to the selection, which shows it as «Gesperrt».
         if (r.code() == 409 && (code == "club_required" || code == "club_suspended")) clubRequired.tryEmit(Unit)
+        if (r.code() == 409 && code == "acting_ended") actingEnded.tryEmit(r.raw().request.method != "GET")
         if (r.code() == 403 && code == "feature_off") featureOff.tryEmit(Unit)
         if (r.code() == 426 && code == "client_outdated") outdated.value = true
         throw ApiError(r.code(), code, runCatching { p?.get("retryAfter")?.jsonPrimitive?.int }.getOrNull())
