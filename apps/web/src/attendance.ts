@@ -144,22 +144,22 @@ export const relTime = (ms: number) => {
 }
 
 /**
- * A log entry in plain language, built from the structured fields. An older server sends only `text`, which is then shown as it is.
- * `entryKind` «drivers» is an entry of the Fahrt (ride) list, «group» an entry on the attendance, the Leitung or «Kein Training» of `group`.
+ * A log entry in plain language (table in docs/adr/0012-server-written-text.md); `name` resolves a person id.
+ * `entryKind` «drivers» is an entry of the Fahrt (ride) list, «group» one on the attendance, the Leitung or «Kein Training» of `group`.
  */
-export const logSentence = (e: Pick<AttendanceLogEntry, 'text' | 'by' | 'group' | 'entryKind' | 'added' | 'removed' | 'empty' | 'skipped' | 'leaders' | 'drivers'>) => {
-  const who = e.by.name // The display name tells apart people who share a first name.
-  if (e.entryKind === 'drivers') return e.drivers?.length ? `Fahrt: ${e.drivers.join(', ')}` : 'Fahrt: keine Fahrt erfasst'
-  if (e.entryKind !== 'group' || !e.group) return e.text
-  const g = e.group.name
+export const logSentence = (e: AttendanceLogEntry, name: (id: string) => string) => {
+  const names = (ids: string[]) => ids.map(name).sort((a, b) => a.localeCompare(b, 'de')).join(', ')
+  if (e.entryKind === 'drivers') return e.driverIds?.length ? `Fahrt: ${names(e.driverIds)}` : 'Fahrt: keine Fahrt erfasst'
+  const who = e.actingPersonId ? `${name(e.by.id)} als ${name(e.actingPersonId)}` : name(e.by.id)
+  const g = e.group?.name ?? 'gelöschte Gruppe'
   const out = [
-    e.added?.length && `${who} hat ${e.added.join(', ')} (${g}) als anwesend markiert`,
-    e.removed?.length && `${who} hat ${e.removed.join(', ')} (${g}) als abwesend markiert`,
+    !!e.present && `${who} hat ${g} erfasst: ${e.present} anwesend`,
+    e.present === 0 && !e.empty && !e.skipped && `${who} hat die Erfassung von ${g} aufgehoben`,
     e.empty && `${who} hat ${g} als «Kein Training» erfasst`,
     e.skipped && `${who} hat ${g} als «Nicht erfasst» markiert`,
-    e.leaders && (e.leaders.length ? `${who} hat die Leitung von ${g} auf ${e.leaders.join(', ')} gesetzt` : `${who} hat die Leitung von ${g} entfernt`),
+    e.leaderIds && (e.leaderIds.length ? `${who} hat die Leitung von ${g} auf ${names(e.leaderIds)} gesetzt` : `${who} hat die Leitung von ${g} entfernt`),
   ].filter(Boolean)
-  return out.length ? out.join('; ') : e.text
+  return out.length ? out.join('; ') : `${who} hat ${g} gespeichert`
 }
 
 /** The calendar day as seen with «Nur meine Gruppen» (only my groups): the open and planned counts are the caller's own (`openMine`, `plannedMine`). An older server sends neither, so the totals are kept. A day without own groups is empty. */

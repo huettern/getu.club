@@ -17,7 +17,7 @@ import { Select } from './Select'
 const COACH_ROLES = ['coach', 'head_coach', 'club_admin']
 const time = (at: string) => new Date(at).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
 const slot = (g: AttendanceDay['groups'][number]) => (g.startTime ? `${g.startTime}–${g.endTime}` : 'Ohne Zeit')
-const logKey = (e: AttendanceDay['log'][number]) => `${e.at}|${e.by.id}|${e.text}`
+const logKey = (e: AttendanceDay['log'][number]) => `${e.at}|${e.by.id}|${e.group?.id}`
 const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((x) => b.has(x))
 const Warn = () => <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.5" /></svg>
 
@@ -72,6 +72,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   const coaches = (people.data ?? []).filter((p) => p.roles.some((r) => COACH_ROLES.includes(r)))
   const names = new Map([...coaches.map((p) => [p.id, p.name] as const), ...loaded.groups.flatMap((g) => g.leaders.map((l) => [l.id, l.name] as const))])
   const leadersOf = (g: AttendanceDay['groups'][number]) => leaders[entryKey(g)] ?? g.leaders.map((l) => l.id)
+  const personName = (id: string) => people.data?.find((p) => p.id === id)?.name ?? (people.data ? 'gelöschte Person' : '…')
   const diff = attendanceDiff(loaded.groups, present, empties, leaders, skips)
   const driving = fahrtRows(loaded.groups, leaders, names).map((r) => r.id).filter((id) => drivers.has(id)) // A person who no longer leads a group cannot be a driver.
   const dayChanged = kind !== loaded.kind || duration !== loaded.durationMin
@@ -160,7 +161,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
       const a = await api.saveAttendance(loaded.date, { kind, durationMin: duration, drivers: sent, groups: diff })
       const seen = new Set(loaded.log.map(logKey))
       const others = a.log.filter((e) => !seen.has(logKey(e)) && e.by.id !== (me.actingBy?.id ?? me.id))
-      setNotice(others.length ? `Seit dem Laden geändert: ${others.map((e) => `${e.text} (${time(e.at)})`).join('; ')}` : '')
+      setNotice(others.length ? `Seit dem Laden geändert: ${others.map((e) => `${logSentence(e, personName)} (${time(e.at)})`).join('; ')}` : '')
       setLoaded(a)
       setPresent(presentIds(a.groups))
       setEmpties(new Set())
@@ -339,7 +340,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
               <div key={title}>
                 <h3>{title}</h3>
                 <ul className="muted" style={{ margin: 0, paddingLeft: 'var(--space-4)' }}>
-                  {es.map((e) => <li key={logKey(e)} title={time(e.at)}>{logSentence(e)} · {relTime(Date.now() - new Date(e.at).getTime())}</li>)}
+                  {es.map((e) => <li key={logKey(e)} title={time(e.at)}>{logSentence(e, personName)} · {relTime(Date.now() - new Date(e.at).getTime())}</li>)}
                 </ul>
               </div>
             ))}

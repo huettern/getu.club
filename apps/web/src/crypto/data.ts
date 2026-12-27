@@ -196,7 +196,8 @@ export function openAttendance<T extends AttendanceDay>(k: FieldKeys, d: T): T {
     }
     return r as AttendanceGroup
   })
-  day = { ...d, drivers: d.drivers?.map((x) => pr(x) as AttendanceDay['drivers'][number]), groups }
+  const log = d.log?.map((e) => ({ ...e, by: pr(e.by) as AttendanceDay['drivers'][number], group: gr(e.group) ?? null }))
+  day = { ...d, drivers: d.drivers?.map((x) => pr(x) as AttendanceDay['drivers'][number]), groups, log }
   return day as T
 }
 

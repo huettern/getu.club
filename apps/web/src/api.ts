@@ -59,7 +59,7 @@ export type Status = {
 }
 export type Backup = { name: string; at: string; trigger: 'auto' | 'before_generate' | 'manual'; person: string | null; size: number }
 export type AuditArea = 'plan' | 'calendar' | 'people' | 'system' | 'auth' | 'mail' | 'elements' | 'settings' | 'pay'
-export type AuditEntry = { id: string; at: string; personId: string | null; actor: string; area: AuditArea; action: string; text: string }
+export type AuditEntry = { id: string; at: string; personId: string | null; area: AuditArea; action: string; detail: Record<string, unknown> }
 export type AuditFilter = { area?: AuditArea; personId?: string; from?: string; to?: string }
 /** Query string of `GET /platform/feedback`: only the filters that are set. */
 export const platformFeedbackQuery = (f: { clubId?: string; status?: string }) => new URLSearchParams(Object.entries(f).filter(([, v]) => v) as [string, string][]).toString()
@@ -178,9 +178,10 @@ export type AttendanceGroup = {
   members: { id: string; name: string; present: boolean; moved?: boolean }[]
 }
 export type CalendarDay = { date: string; planned: number; open: number; recorded: number; openMine?: number; plannedMine?: number }
+/** `actingPersonId` is there only when `by` saved as somebody else; `present`, `leaderIds` and `driverIds` only when the save changed them (docs/adr/0012-server-written-text.md). */
 export type AttendanceLogEntry = {
-  at: string; by: PersonRef; group: { id: string; name: string } | null; text: string
-  entryKind?: 'group' | 'drivers'; added?: string[]; removed?: string[]; empty?: boolean; skipped?: boolean; leaders?: string[]; drivers?: string[]
+  at: string; by: PersonRef; actingPersonId?: string; group: { id: string; name: string } | null
+  entryKind?: 'group' | 'drivers'; present?: number; empty?: boolean; skipped?: boolean; leaderIds?: string[]; driverIds?: string[]
 }
 export type AttendanceDay = {
   date: string; kind: AttendanceKind; durationMin: number | null; recorded: boolean; drivers: PersonRef[]; groups: AttendanceGroup[]

@@ -122,19 +122,19 @@ test('group status: one line, never next to the «Kein Training / niemand da» a
 
 const by = { id: 'u', name: 'Lea Muster' }
 const g1 = { id: 'g1', name: 'Tu 1' }
-const entry = (o: object) => ({ text: 'Text vom Server', by, group: g1, entryKind: 'group' as const, ...o })
+const entry = (o: object) => ({ at: '2027-01-05T10:00:00Z', by, group: g1, entryKind: 'group' as const, ...o })
+const who = (id: string) => ({ u: 'Lea Muster', m: 'Marco', t: 'Timo' })[id] ?? 'gelöschte Person'
 
-test('change log in plain language, from the structured fields', () => {
-  expect(logSentence(entry({ added: ['Kevin'], removed: ['Anna', 'Urs'] }))).toBe('Lea Muster hat Kevin (Tu 1) als anwesend markiert; Lea Muster hat Anna, Urs (Tu 1) als abwesend markiert')
-  expect(logSentence(entry({ added: [], removed: [], empty: true, leaders: ['Marco', 'Timo'] }))).toBe('Lea Muster hat Tu 1 als «Kein Training» erfasst; Lea Muster hat die Leitung von Tu 1 auf Marco, Timo gesetzt')
-  expect(logSentence(entry({ added: [], removed: [], leaders: [] }))).toBe('Lea Muster hat die Leitung von Tu 1 entfernt')
-  expect(logSentence({ text: 't', by, group: null, entryKind: 'drivers', drivers: [] })).toBe('Fahrt: keine Fahrt erfasst')
-  expect(logSentence({ text: 't', by, group: null, entryKind: 'drivers', drivers: ['Greta', 'Urs'] })).toBe('Fahrt: Greta, Urs')
-})
-
-test('change log falls back to the server text without fields or without a change', () => {
-  expect(logSentence({ text: 'Lea Muster · Tu 1: +1 (Kevin)', by, group: g1 })).toBe('Lea Muster · Tu 1: +1 (Kevin)')
-  expect(logSentence(entry({ added: [], removed: [] }))).toBe('Text vom Server')
+test('attendance log in plain language, from the structured fields', () => {
+  expect(logSentence(entry({ present: 12 }), who)).toBe('Lea Muster hat Tu 1 erfasst: 12 anwesend')
+  expect(logSentence(entry({ present: 0, empty: false, skipped: false }), who)).toBe('Lea Muster hat die Erfassung von Tu 1 aufgehoben')
+  expect(logSentence(entry({ present: 0, empty: true, leaderIds: ['t', 'm'] }), who)).toBe('Lea Muster hat Tu 1 als «Kein Training» erfasst; Lea Muster hat die Leitung von Tu 1 auf Marco, Timo gesetzt')
+  expect(logSentence(entry({ leaderIds: [] }), who)).toBe('Lea Muster hat die Leitung von Tu 1 entfernt')
+  expect(logSentence(entry({ entryKind: 'drivers', group: null, driverIds: [] }), who)).toBe('Fahrt: keine Fahrt erfasst')
+  expect(logSentence(entry({ entryKind: 'drivers', group: null, driverIds: ['t', 'gone'] }), who)).toBe('Fahrt: gelöschte Person, Timo')
+  expect(logSentence(entry({ group: null, present: 1 }), who)).toBe('Lea Muster hat gelöschte Gruppe erfasst: 1 anwesend')
+  expect(logSentence(entry({}), who)).toBe('Lea Muster hat Tu 1 gespeichert')
+  expect(logSentence(entry({ present: 3, actingPersonId: 'm' }), who)).toBe('Lea Muster als Marco hat Tu 1 erfasst: 3 anwesend')
 })
 
 test('calendar day with «Nur meine Gruppen» uses openMine, an older server keeps open', () => {
@@ -179,7 +179,7 @@ test('«Nicht erfasst»: sent only with nobody present and not again once saved;
   expect(saveSummary([g({})] as never, [{ groupId: 'g1', added: [], removed: [], skipped: true }], false, false)).toBe('Tu 1: Nicht erfasst')
   expect(groupStatus(true, false, 0, 8, false, false, true)).toEqual({ tone: 'skipped', text: 'Nicht erfasst: Training fand statt', action: true })
   expect(groupStatus(true, true, 0, 8, false, false, false).tone).toBe('empty') // Not skipped, so the group stays «Kein Training» and does not become «Nicht erfasst».
-  expect(logSentence(entry({ skipped: true }))).toBe('Lea Muster hat Tu 1 als «Nicht erfasst» markiert')
+  expect(logSentence(entry({ present: 0, skipped: true }), who)).toBe('Lea Muster hat Tu 1 als «Nicht erfasst» markiert')
 })
 
 test('open list: per date in server order, «Nur meine Gruppen» keeps own groups', () => {

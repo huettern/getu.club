@@ -1,7 +1,8 @@
 import { ChangeEvent, FormEvent, Fragment, ReactNode, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError, AuditArea, auditQuery, Backup, Me, Settings } from './api'
+import { api, ApiError, AuditArea, AuditEntry, Backup, Me, Settings } from './api'
+import { auditCsv, AuditNames, auditPerson, auditSentence } from './audit'
 import { bumpLogo, logoProblem, logoUrl } from './club'
 import { errText, Frozen, Live, useAct } from './act'
 import { opts, Select } from './Select'
@@ -144,6 +145,36 @@ export function BackupTable() {
 function AuditLog() {
   const [f, setF] = useState<{ area?: AuditArea; personId?: string; from?: string; to?: string }>({})
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
+  const trainings = useQuery({ queryKey: ['trainings'], queryFn: api.trainings })
+  const groups = useQuery({ queryKey: ['groups'], queryFn: api.groups })
+  const halls = useQuery({ queryKey: ['facilities'], queryFn: api.facilities })
+  const lists = [people, trainings, groups, halls]
+  // A sentence built before its list is there would call a living name deleted.
+  const ready = lists.every((q) => q.isSuccess)
+  const byId = (l: { id: string; name: string }[] = []) => new Map(l.map((x) => [x.id, x.name]))
+  const names: AuditNames = { people: byId(people.data), trainings: byId(trainings.data), groups: byId(groups.data), halls: byId(halls.data) }
+  const [csvError, setCsvError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const download = async () => {
+    setBusy(true)
+    setCsvError('')
+    try {
+      const all: AuditEntry[] = []
+      let cursor: string | undefined
+      do {
+        const page = await api.audit(f, cursor)
+        all.push(...page.items)
+        cursor = page.nextCursor ?? undefined
+      } while (cursor)
+      const url = URL.createObjectURL(new Blob([auditCsv(all, names)], { type: 'text/csv;charset=utf-8' }))
+      Object.assign(document.createElement('a'), { href: url, download: 'protokoll.csv' }).click()
+      URL.revokeObjectURL(url)
+    } catch (e) {
+      setCsvError(errText(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   const log = useInfiniteQuery({ queryKey: ['audit', f], queryFn: ({ pageParam }) => api.audit(f, pageParam), initialPageParam: undefined as string | undefined, getNextPageParam: (p) => p.nextCursor ?? undefined })
   const set = (k: string, v: string) => setF({ ...f, [k]: v || undefined })
   const rows = log.data?.pages.flatMap((p) => p.items) ?? []
@@ -161,15 +192,16 @@ function AuditLog() {
         <table className="plan edit-table wide stack">
           <thead><tr><th scope="col">Zeit</th><th scope="col">Person</th><th scope="col">Bereich</th><th scope="col">Was</th></tr></thead>
           <tbody>
-            {rows.map((r) => <tr key={r.id}><td style={{ whiteSpace: 'nowrap' }}>{stamp(r.at)}</td><td>{r.actor}</td><td>{AREAS.find(([k]) => k === r.area)?.[1]}</td><td>{r.text}</td></tr>)}
+            {ready && rows.map((r) => <tr key={r.id}><td style={{ whiteSpace: 'nowrap' }}>{stamp(r.at)}</td><td>{auditPerson(r, names)}</td><td>{AREAS.find(([k]) => k === r.area)?.[1]}</td><td>{auditSentence(r, names)}</td></tr>)}
             {!log.isLoading && rows.length === 0 && <tr><td colSpan={4} className="muted">Keine Einträge.</td></tr>}
           </tbody>
         </table>
       </div>
       <div className="seg" style={{ justifyContent: 'space-between' }}>
         {log.hasNextPage ? <button className="link" onClick={() => log.fetchNextPage()} disabled={log.isFetchingNextPage}>Ältere Einträge laden</button> : <span />}
-        <a className="link" href={`/api/v2/audit.csv?${auditQuery(f)}`}>Als CSV herunterladen</a>
+        <button type="button" className="link" onClick={download} disabled={!ready || busy}>Als CSV herunterladen</button>
       </div>
+      {(csvError || lists.some((q) => q.isError)) && <p role="alert" className="error">{csvError || 'Das Protokoll konnte nicht geladen werden.'}</p>}
     </section>
   )
 }
