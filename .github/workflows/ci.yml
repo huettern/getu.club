@@ -92,7 +92,7 @@ jobs:
           if (bad.length) { console.error(bad); process.exit(1) }"
 
   # Release tags go on a green main. The digest comes from the production Dockerfile recipe (crypto spec §10); the deploy must build
-  # with the same APP_ENV=prod, APP_VERSION=<tag> and PUBLIC_URL. No token and no cache here: this job runs dependency code.
+  # with the same APP_ENV=prod, APP_VERSION=<tag>, PUBLIC_URL and ESCROW_PK. No token and no cache here: this job runs dependency code.
   web-digest:
     if: github.ref_type == 'tag'
     runs-on: ubuntu-latest
@@ -101,14 +101,16 @@ jobs:
     steps:
       - env:
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}
-        run: test -n "$PUBLIC_URL"
+          ESCROW_PK: ${{ vars.ESCROW_PK }}
+        run: test -n "$PUBLIC_URL" && [[ "$ESCROW_PK" =~ ^([0-9a-f]{64})?$ ]]
       - uses: actions/checkout@v4
         with: { persist-credentials: false }
       - env:
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}
+          ESCROW_PK: ${{ vars.ESCROW_PK }}
         run: |
           docker build --target build -f apps/web/Dockerfile -t web-build \
-            --build-arg APP_ENV=prod --build-arg "APP_VERSION=$GITHUB_REF_NAME" --build-arg "PUBLIC_URL=$PUBLIC_URL" .
+            --build-arg APP_ENV=prod --build-arg "APP_VERSION=$GITHUB_REF_NAME" --build-arg "PUBLIC_URL=$PUBLIC_URL" --build-arg "ESCROW_PK=$ESCROW_PK" .
           docker create --name web-build web-build
           docker cp web-build:/repo/apps/web/dist/build.json build.json
       - uses: actions/upload-artifact@v4

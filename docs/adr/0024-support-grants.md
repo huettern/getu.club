@@ -118,7 +118,7 @@ In this order; each names its owner, files and check. Checks always include the 
 6. **Feedback sealed on Android** (coder-android, Sonnet; `swiss`) and 7. **on iOS** (coder-ios, Sonnet; `swiss`): notice, opt-in screenshot, sealing, the build setting. Check: `pnpm android:test`, `pnpm ios:test`, each with the sealed-box case of `support.json`.
 8. **Feedback contract** (coder-api, Sonnet). Owns `<n>_feedback_plaintext_drop.sql`, the plaintext removed from contract and server, the migration test (a plaintext row stops the start, schema intact). Check: as 2.
 
-Outside the code repository: `pnpm feedback:pull` opens `textSealed` and sealed screenshots with `~/.config/getu/feedback.key`; `SUPPORT_PK` and `FEEDBACK_PK` go to the hosts' env files before pull requests 2 and 3 deploy; the production web build gets `VITE_SUPPORT_PK` and `VITE_FEEDBACK_PK` (and `VITE_ESCROW_PK`, still unset).
+Outside the code repository: `pnpm feedback:pull` opens `textSealed` and sealed screenshots with `~/.config/getu/feedback.key`; `SUPPORT_PK` and `FEEDBACK_PK` go to the hosts' env files before pull requests 2 and 3 deploy; the production web build gets `VITE_SUPPORT_PK` and `VITE_FEEDBACK_PK` (the escrow key is wired: build input `ESCROW_PK`, set in production since 2026-12-27).
 
 Privacy items: inventory rows for the tables above (written with this record); record (`docs/legal/06`): a new activity «Supportzugriff» (purpose, the access log, 2-year retention) and the feedback activity (sealed, club admins no longer read it); `05` §2 and §3 (what the platform sees under a grant; grant reason and access log), `code/docs/transparency.md`.
 
