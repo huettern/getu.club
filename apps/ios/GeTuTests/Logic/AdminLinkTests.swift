@@ -18,11 +18,9 @@ final class AdminLinkTests: XCTestCase {
         XCTAssertEqual("http://localhost:8080/admin", adminURL(URL(string: "http://localhost:8080/")!).absoluteString)
     }
 
-    // Same cases as lowerRoles in the web (ADR 0022).
-    func testLowerRoles() {
-        XCTAssertEqual([V.head_coach, V.coach], lowerRoles([V.coach, V.club_admin]))
-        XCTAssertEqual([V.coach], lowerRoles([V.head_coach]))
-        XCTAssertEqual([], lowerRoles([V.coach, V.js_coach]))
-        XCTAssertEqual([], lowerRoles([V.head_coach], acting: V.head_coach))
+    func testSwitcherShowsForHeldAdminAndHeadCoachOnly() {
+        for r in [V.club_admin, V.head_coach] { XCTAssertTrue(showsSwitcher([V.coach, r]), r) }
+        XCTAssertFalse(showsSwitcher([V.coach, V.js_coach]))
+        XCTAssertFalse(showsSwitcher([]))
     }
 }

@@ -13,8 +13,11 @@ struct RootView: View {
                 Text(name).tok("caption").kerning(0.5).foregroundStyle(.white)
                     .frame(maxWidth: .infinity, minHeight: 20).background(Tok.ink.ignoresSafeArea(edges: .top)).zIndex(1)
             }
+            if app.ready { ActingBar(app: app).zIndex(1); ActingEndedNotice(app: app) }
             if app.outdated { OutdatedBanner() }
-            if !app.keys.warning.isEmpty || !app.keys.clubWarning.isEmpty { KeyWarningBanner(text: [app.keys.warning, app.keys.clubWarning].filter { !$0.isEmpty }.joined(separator: " ")) }
+            // The hint about the account's own key setup is hidden as another person (ADR 0025); warnings about the club's keys stay.
+            let keyWarnings = [app.me?.actingBy == nil ? app.keys.warning : "", app.keys.clubWarning].filter { !$0.isEmpty }
+            if !keyWarnings.isEmpty { KeyWarningBanner(text: keyWarnings.joined(separator: " ")) }
             if !app.ready { ProgressView().tint(Tok.petrol).frame(maxWidth: .infinity, maxHeight: .infinity) }
             else if app.me == nil { LoginFlow(app: app) }
             else if let sheet = app.keys.sheet { RecoverySheetView(app: app, text: sheet) }
@@ -24,6 +27,7 @@ struct RootView: View {
             else { ShellView(app: app) }
         }
         .background(Tok.surface.ignoresSafeArea())
+        .blockedWhileSwitching(app)
         .overlay(alignment: .bottom) {
             if let t = app.toast {
                 HStack(spacing: Tok.space4) {
@@ -38,6 +42,14 @@ struct RootView: View {
         .animation(.default, value: app.toast)
         .task { await app.start() }
         .task(id: KeySync(me: app.me?.id, club: app.club?.id, unlocked: app.keys.unlocked)) { await app.keys.syncClub(me: app.me, club: app.club); await app.nameMe() }
+    }
+}
+
+extension View {
+    /// No input while a switch or the way back runs; covers need it too, as the overlay does not reach them.
+    func blockedWhileSwitching(_ app: AppModel) -> some View {
+        disabled(app.changingView)
+            .overlay { if app.changingView { ProgressView().controlSize(.large).tint(Tok.petrol).padding(Tok.space6).background(Tok.surfaceRaised, in: RoundedRectangle(cornerRadius: Tok.radiusLg)).accessibilityLabel("Ansicht wird gewechselt") } }
     }
 }
 
@@ -79,8 +91,7 @@ struct ShellView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let me = app.me, !me.emailVerified { EmailBanner(app: app, me: me) }
-            if let r = app.me?.actingRole { ActingBar(app: app, role: r) }
+            if let me = app.me, !me.emailVerified, me.actingBy == nil { EmailBanner(app: app, me: me) }
             TabView(selection: $app.tab) {
                 StartView(app: app).tabItem { Label("Start", systemImage: "house") }.tag(AppTab.start)
                 if app.on(V.attendance) { AnwesendView(app: app).tabItem { Label("Anwesenheit", systemImage: "checklist") }.tag(AppTab.anwesend) }
@@ -91,50 +102,13 @@ struct ShellView: View {
                 MoreView(app: app).tabItem { Label("Mehr", systemImage: "ellipsis") }.tag(AppTab.mehr)
             }
             .tint(Tok.petrol)
-            .id(app.me?.actingRole ?? "") // a switch drops the loaded screen state, which was shaped for the other role
+            .id("\(app.me?.id ?? "")|\(app.me?.actingRole ?? "")|\(app.endStuck)") // a switch drops the loaded screen state, which belongs to the other person or role
         }
-    }
-}
-
-extension AppModel {
-    /// PUT or DELETE /me/acting-role; the answer is the person as the session now sees them.
-    func setActing(_ role: String?) async {
-        do {
-            setMe(try await Api.call {
-                if let role { return try await Api.client.setActingRole(body: .json(.init(role: role))).ok.body.json }
-                return try await Api.client.clearActingRole().ok.body.json
-            })
-        }
-        catch { show(errText(error)) }
-    }
-}
-
-/// Shown while the session acts with a lower role; «Zurück» restores the held roles.
-struct ActingBar: View {
-    let app: AppModel
-    let role: String
-    var body: some View {
-        HStack(spacing: Tok.space4) {
-            Text("Du siehst GeTu als \(roleLabel(role)).").tok("label").foregroundStyle(Tok.ink)
-            Spacer()
-            Button("Zurück") { Task { await app.setActing(nil) } }
-                .tok("label").fontWeight(.semibold).foregroundStyle(Tok.petrol).accessibilityIdentifier("acting.back")
-        }
-        .padding(Tok.space4).background(Tok.surfaceRaised)
-        .overlay(alignment: .bottom) { Rectangle().fill(Tok.amber).frame(height: 2) }
     }
 }
 
 /// The Admin row of «Mehr» shows for managers (head_coach, club_admin) and J+S (Jugend+Sport) coaches, as in apps/web/src/App.tsx.
 func showsAdmin(_ roles: [String]) -> Bool { roles.contains(V.head_coach) || roles.contains(V.club_admin) || roles.contains(V.js_coach) }
-/// Roles one may act as in «Mehr» (ADR 0022): coach and head_coach ranked below the highest held role, highest first.
-func lowerRoles(_ roles: [String], acting: String? = nil) -> [String] {
-    if acting != nil { return [] } // «Zurück» comes first, as the held roles are not known while acting
-    let rank = [V.club_admin: 3, V.head_coach: 2, V.coach: 1]
-    let top = roles.compactMap { rank[$0] }.max() ?? 0
-    return [V.head_coach, V.coach].filter { rank[$0]! < top }
-}
-func roleLabel(_ r: String) -> String { r == V.club_admin ? "Admin" : r == V.head_coach ? "Hauptleitung" : "Leitung" }
 /// The admin page (apps/web/src/admin.tsx) lives under the API server's base URL.
 func adminURL(_ base: URL) -> URL { base.appendingPathComponent("admin") }
 
@@ -149,6 +123,10 @@ struct MoreView: View {
     @State private var elemente = false
     @State private var contestsOpen = false
     @State private var clubs = 0
+    /// The roles held in this club, which decide the row «Ansicht wechseln».
+    @State private var held: [String] = []
+    @State private var switching = false
+    @State private var choice: ActingChoice?
     @State private var feedback = false
     @State private var fbDraft = FeedbackDraft()
     @State private var fbPage: Components.Schemas.FeedbackPage?
@@ -193,15 +171,10 @@ struct MoreView: View {
                             .accessibilityIdentifier("more.admin")
                     }
                 }
-                if let me, !lowerRoles(me.roles, acting: me.actingRole).isEmpty {
-                    Section {
-                        ForEach(lowerRoles(me.roles, acting: me.actingRole), id: \.self) { r in
-                            Button { act(r) } label: { rowLabel("Als \(roleLabel(r)) ansehen", "person.crop.circle") }.buttonStyle(.plain)
-                                .accessibilityIdentifier("more.act.\(r)")
-                        }
-                    }
-                }
                 Section {
+                    if showsSwitcher(held) {
+                        Button { switching = true } label: { rowLabel("Ansicht wechseln", "eye") }.buttonStyle(.plain).accessibilityIdentifier("more.acting")
+                    }
                     if clubs > 1 { Button { app.leaveClub() } label: { rowLabel("Verein wechseln", "building.2", sub: app.club?.name) }.buttonStyle(.plain) }
                     Button { fbShot = captureScreen(); fbPage = capturePage("/mehr", "", PAGE_TITLES["/mehr"]); feedback = true } label: { rowLabel("Feedback senden", "bubble.left") }
                         .buttonStyle(.plain).accessibilityIdentifier("more.feedback")
@@ -217,16 +190,13 @@ struct MoreView: View {
             .navigationDestination(isPresented: $contestsOpen) { ContestsView(app: app) }
             .onChange(of: app.contestWish) { _, w in if w != nil { contestsOpen = true } }
             .onAppear { if app.contestWish != nil { contestsOpen = true } }
-            .fullScreenCover(isPresented: $elemente) { ElementeView(app: app) }
+            .fullScreenCover(isPresented: $elemente) { VStack(spacing: 0) { ActingBar(app: app).zIndex(1); ActingEndedNotice(app: app); ElementeView(app: app) }.blockedWhileSwitching(app) }
             .sheet(isPresented: $feedback) {
                 if let me { FeedbackSheet(me: me, page: fbPage, screen: fbShot, draft: $fbDraft, onSent: { feedback = false; fbDraft = FeedbackDraft(); app.show(THANKS) }, onClose: { feedback = false }) }
             }
-            .task(id: app.club?.id) { if let m = try? await Api.call({ try await Api.client.listMyClubs().ok.body.json }) { clubs = m.count } }
+            .task(id: app.club?.id) { if let m = try? await Api.call({ try await Api.client.listMyClubs().ok.body.json }) { clubs = m.count; held = m.first { $0.club.id == app.club?.id }?.roles ?? [] } }
         }
-    }
-
-    private func act(_ r: String) {
-        Task { await app.setActing(r) }
+        .actingFlow(app, open: $switching, choice: $choice)
     }
 
     private func rowLabel(_ title: String, _ icon: String, sub: String? = nil) -> some View {

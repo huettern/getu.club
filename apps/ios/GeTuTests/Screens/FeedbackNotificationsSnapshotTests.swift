@@ -49,13 +49,23 @@ final class FeedbackNotificationsSnapshotTests: XCTestCase {
         shoot(NavigationStack { NotificationsView(app: app(), manager: true, model: NotificationsModel(p: prefs(), denied: true)) }, "benachrichtigungen", a11y: true)
     }
 
-    /// «Mehr» of a club admin: the rows to act as a lower role, and the bar while acting.
-    func testMoreActingRows() { shoot(MoreView(app: app()), "mehr-acting-rows") }
-
-    func testMoreActing() {
+    private func acting() -> AppModel {
         let a = app()
-        a.me = .init(id: u(99), accountId: u(900), name: "Lea Muster", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [V.coach], actingRole: V.coach, platformAdmin: false)
+        a.me = .init(id: u(98), accountId: u(900), name: "Annemarie Hugentobler-Zumstein", email: "lea@example.org", emailVerified: true, usernameLoginUntil: nil, roles: [V.coach], actingBy: .init(id: u(99), name: "Nora Keller"), platformAdmin: false)
         a.tab = .mehr
-        shoot(ShellView(app: a), "mehr-acting")
+        return a
+    }
+
+    /// The bar as a person with a long name, above the tabs.
+    func testActingBarAsPerson() { shoot(RootView(app: acting()), "acting-person") }
+
+    func testActingBarLargestDynamicType() { shoot(ActingBar(app: acting()), "acting-bar", a11y: true) }
+
+    func testNotificationsAsPerson() { shoot(NavigationStack { NotificationsView(app: acting(), manager: false) }, "benachrichtigungen-person") }
+
+    func testActingEndedNotice() {
+        let a = app()
+        a.ended = ActingEnded(name: "Lea Brunner", lost: true)
+        shoot(ActingEndedNotice(app: a), "acting-ended")
     }
 }

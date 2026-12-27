@@ -21,6 +21,8 @@ extension Notification.Name {
     static let apiOutdated = Notification.Name("getu.outdated")
     /// 409 `key_epoch_stale`: the club keys rotated; the keys are loaded again before the next try.
     static let apiKeyEpochStale = Notification.Name("getu.keyEpochStale")
+    /// 409 `acting_ended`: the session can no longer act as the other person (ADR 0025). The object is true when the failed call was not a GET.
+    static let apiActingEnded = Notification.Name("getu.actingEnded")
 }
 
 /// The API's timestamps come from JS `toISOString()` (with milliseconds), but some date-times arrive without a fraction; reads both, writes milliseconds.
@@ -72,7 +74,7 @@ struct ProblemMiddleware: ClientMiddleware {
         guard response.status.code >= 400 else { return (response, responseBody) }
         var data = Data()
         if let responseBody { data = try await Data(collecting: responseBody, upTo: 1 << 20) }
-        throw Api.problem(status: response.status.code, data)
+        throw Api.problem(status: response.status.code, data, write: request.method != .get)
     }
 }
 
@@ -114,12 +116,13 @@ enum Api {
         return e as? ApiError ?? ApiError(status: 0, code: "network")
     }
 
-    static func problem(status: Int, _ data: Data) -> ApiError {
+    static func problem(status: Int, _ data: Data, write: Bool = false) -> ApiError {
         let p = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
         let code = p?["code"] as? String ?? "unknown"
         if status == 401 && code == "unauthenticated" { NotificationCenter.default.post(name: .apiUnauthorized, object: nil) }
         // A suspended club is handled like a lost club: back to the selection, which shows it as «Gesperrt».
         if status == 409 && (code == "club_required" || code == "club_suspended") { NotificationCenter.default.post(name: .apiClubRequired, object: nil) }
+        if status == 409 && code == "acting_ended" { NotificationCenter.default.post(name: .apiActingEnded, object: write) }
         if status == 426 && code == "client_outdated" { NotificationCenter.default.post(name: .apiOutdated, object: nil) }
         if status == 409 && code == "key_epoch_stale" { NotificationCenter.default.post(name: .apiKeyEpochStale, object: nil) }
         if status == 403 && code == "feature_off" { NotificationCenter.default.post(name: .apiFeatureOff, object: nil) }
@@ -147,7 +150,7 @@ enum Api {
         let (data, response): (Data, URLResponse)
         do { (data, response) = try await session.data(for: r) } catch { throw ApiError(status: 0, code: "network") }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
-        if status >= 400 || status == 0 { throw problem(status: status, data) }
+        if status >= 400 || status == 0 { throw problem(status: status, data, write: method != "GET") }
         return (data, (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? "")
     }
 

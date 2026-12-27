@@ -21,7 +21,7 @@ enum Tok {
 
     static func color(_ name: String) -> Color { Color(hex: hex[name]!) }
     static let surface = color("surface"), surfaceRaised = color("surface-raised"), line = color("line"), ink = color("ink"), inkMuted = color("ink-muted")
-    static let petrol = color("petrol"), petrolSoft = color("petrol-soft"), amber = color("amber"), present = color("present"), absent = color("absent")
+    static let petrol = color("petrol"), petrolSoft = color("petrol-soft"), sand = color("sand"), amber = color("amber"), present = color("present"), absent = color("absent")
     static let space1: CGFloat = 4, space2: CGFloat = 8, space4: CGFloat = 16, space6: CGFloat = 24
     static let radiusSm: CGFloat = 4, radiusMd: CGFloat = 8, radiusLg: CGFloat = 16
     static let radiusTile: CGFloat = 24

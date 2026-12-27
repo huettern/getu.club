@@ -70,4 +70,14 @@ private let ACT_TEXT = [
     "feature_off": "Diese Funktion ist für deinen Verein ausgeschaltet.",
 ]
 
-func errText(_ e: Error) -> String { (e as? ApiError).flatMap { ACT_TEXT[$0.code] } ?? GENERIC_ERROR }
+let LOST_CHANGE = "Deine letzte Änderung wurde nicht gespeichert."
+let UNSAVED_GRADE = "Eine Note ist nicht gespeichert."
+/// The notice after 409 `acting_ended`; no name when the app started into the ended session.
+func endedTitle(_ name: String?) -> String { name.map { "Die Ansicht als \($0) ist beendet." } ?? "Die Ansicht ist beendet." }
+func endedText(lost: Bool, me: String?) -> String { [lost ? LOST_CHANGE : nil, me.map { "Du bist wieder \($0)." }].compactMap { $0 }.joined(separator: " ") }
+
+/// Empty for `acting_ended`: the notice says it (`ActingEndedNotice`).
+func errText(_ e: Error) -> String {
+    let code = (e as? ApiError)?.code
+    return code == "acting_ended" ? "" : code.flatMap { ACT_TEXT[$0] } ?? GENERIC_ERROR
+}

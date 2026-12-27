@@ -15,6 +15,8 @@ final class ContestModel {
     private var etag: String?
     /// Counts finished saves; a refresh that started before one is dropped, as it would bring the old grade back.
     private var saves = 0
+    /// Saves under way, which a switch of identity waits for.
+    private var sending = 0
 
     init(_ c: CContest, drafts: [String: GradeDraft] = [:], loadedAt: Date? = nil) { contest = c; self.drafts = drafts; self.loadedAt = loadedAt ?? currentDate() }
 
@@ -35,6 +37,19 @@ final class ContestModel {
         if let s { contest.entries[i].scores.append(s) }
     }
 
+    /// Sends every typed grade and waits until no save is under way.
+    func commitAll() async {
+        var due = drafts.keys.sorted()
+        repeat {
+            for k in due {
+                if let i = k.firstIndex(of: "|") { await commit(String(k[..<i]), String(k[k.index(after: i)...])) }
+            }
+            while sending > 0 { try? await Task.sleep(for: .milliseconds(50)) }
+            // Typed on while a save ran: that text is a new draft.
+            due = drafts.filter { $0.value.state == .idle }.keys.sorted()
+        } while !due.isEmpty
+    }
+
     /// Saves one grade on its own: empty clears it, a text that is no grade stays as «0.00 bis 10.00», a failed save keeps the text (`failed`).
     func commit(_ person: String, _ d: String) async {
         let k = Self.key(person, d)
@@ -46,6 +61,7 @@ final class ContestModel {
         let value = parseGrade(typed)
         let shown = value.map(formatGrade) ?? ""
         drafts[k] = GradeDraft(text: typed.isEmpty ? "" : shown, state: .saving)
+        sending += 1; defer { sending -= 1 }
         do {
             let id = old?.id ?? newId()
             if let value {
@@ -124,6 +140,7 @@ struct ContestView: View {
             .padding(Tok.space4).frame(maxWidth: 720).frame(maxWidth: .infinity)
         }
         .background(Tok.surface)
+        .onAppear { app.openGrades = model }
         .scrollDismissesKeyboard(.interactively)
         .toolbar { ToolbarItemGroup(placement: .keyboard) { Spacer(); Button("Fertig") { focus = nil } } }
         .navigationTitle(c.name ?? "").navigationBarTitleDisplayMode(.inline)

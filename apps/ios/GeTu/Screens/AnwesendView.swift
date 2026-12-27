@@ -280,7 +280,8 @@ struct AnwesendView: View {
         guard let me = app.me else { return }
         let m = model
         Task {
-            guard let text = await m.save(meId: me.id) else { return }
+            // The log names who recorded, which is the real person while acting as another.
+            guard let text = await m.save(meId: me.actingBy?.id ?? me.id) else { return }
             then?()
             // The screen stays editable, so «Anpassen» only closes the note, which replaces the result card of the web page (apps/web/src/Anwesenheit.tsx).
             app.show(text, undo: {}, label: "Anpassen")

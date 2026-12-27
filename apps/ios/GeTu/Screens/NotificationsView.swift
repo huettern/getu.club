@@ -44,7 +44,18 @@ struct NotificationsView: View {
         @Bindable var m = model
         ScrollView {
             VStack(alignment: .leading, spacing: Tok.space4) {
-                if m.failed { ErrorBox("Die Einstellungen konnten nicht geladen werden.") }
+                if let me = app.me, me.actingBy != nil {
+                    // Own-account settings are read-only as another person (ADR 0025).
+                    GCard {
+                        VStack(alignment: .leading, spacing: Tok.space1) {
+                            let first = me.name.split(separator: " ").first.map(String.init) ?? me.name
+                            Text("Nur \(first) kann das ändern").tok("body").fontWeight(.bold).foregroundStyle(Tok.ink)
+                            Text("Benachrichtigungen, Passwort, E-Mail und Schlüssel gehören zum Konto von \(first).").tok("body").foregroundStyle(Tok.ink)
+                        }
+                        .padding(Tok.space4).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                else if m.failed { ErrorBox("Die Einstellungen konnten nicht geladen werden.") }
                 else if let cur = m.p {
                     row("Wenn eine Gruppe keine Leitung hat", (cur.notifyOpenSlots == true)) { v in var n = cur; n.notifyOpenSlots = v; save(n) }
                     if (cur.notifyOpenSlots == true) { PickerField(label: "Uhrzeit am Tag des Trainings", value: hour((cur.notifyOpenHour ?? 0))) { m.pickOpenHour = true } }
@@ -73,7 +84,7 @@ struct NotificationsView: View {
         }
         .background(Tok.surface.ignoresSafeArea())
         .navigationTitle("Benachrichtigungen").lightBar()
-        .task { if m.p == nil && !m.failed { await m.load() } }
+        .task { if app.me?.actingBy == nil && m.p == nil && !m.failed { await m.load() } }
         .sheet(isPresented: $m.pickOpenHour) {
             if let cur = m.p { PickerSheet(title: "Uhrzeit", options: HOURS, selected: String((cur.notifyOpenHour ?? 0)), onPick: { var n = cur; n.notifyOpenHour = Int($0)!; save(n); m.pickOpenHour = false }, onClose: { m.pickOpenHour = false }) }
         }

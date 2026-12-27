@@ -58,6 +58,9 @@ final class KeyModel {
 
     private func dropClubKeys() { generation += 1; scopeKeys = [:]; sealKeys = [:]; readOnly = []; clubId = nil; syncedClub = nil }
 
+    /// Another person in the same club: `clubLoaded` waits again for the sync that follows.
+    func resync() { syncedClub = nil }
+
     func lock() { locks += 1; dropClubKeys(); account = nil; amk = nil; locked = false; warning = ""; clubWarning = ""; checkedUnlockKey = nil; sheet = nil }
 
     // MARK: Login
