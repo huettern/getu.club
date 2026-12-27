@@ -427,6 +427,7 @@ th.thead .sq { margin-right: var(--space-1); }
 
 /* Styles the dropdowns shared by Select.tsx and Segmented.tsx. */
 .sel { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.sel:has(> .segm) { min-width: min-content; } /* `.segm` clips what does not fit, so a narrow field would hide its last options. */
 .sel-l { font-weight: 500; }
 .sel-field { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; min-height: 48px; padding: 6px 12px; border: 1.5px solid var(--ink-muted); border-radius: var(--radius-md); background: var(--surface-raised); color: var(--ink); font: 400 16px/24px var(--font-sans); text-align: left; cursor: pointer; }
 .sel-field.open { border-color: var(--ink); }
