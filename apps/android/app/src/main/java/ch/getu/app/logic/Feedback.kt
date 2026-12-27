@@ -33,10 +33,11 @@ fun textError(text: String): String {
 }
 
 fun buildBody(d: FeedbackDraft, page: FeedbackPage?, client: FeedbackClient, screenshot: FeedbackScreenshot? = null) = CreateFeedbackRequest(
-    d.kind, d.text.trim(),
-    FeedbackClient(client.version.take(100), client.userAgent.take(500), maxOf(0, client.viewportWidth)),
-    if (d.withPage) page else null,
-    screenshot,
+    kind = d.kind,
+    client = FeedbackClient(client.version.take(100), client.userAgent.take(500), maxOf(0, client.viewportWidth)),
+    text = d.text.trim(),
+    page = if (d.withPage) page else null,
+    screenshot = screenshot,
 )
 
 fun sendError(e: Throwable): String =

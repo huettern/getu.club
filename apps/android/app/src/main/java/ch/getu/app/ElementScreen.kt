@@ -73,12 +73,19 @@ class ElementViewModel : ViewModel() {
 
     val state = MutableStateFlow(State())
 
-    suspend fun load(id: Int) {
+    /** The club has the `lists` feature: without it `GET /element-lists` answers 403 `feature_off`, which replaces the whole screen. */
+    private var withLists = false
+
+    suspend fun load(id: Int, lists: Boolean = withLists) {
+        withLists = lists
         val api = GetuApp.api
-        state.update {
-            try { State(GetuApp.keys.shown(api.call { api.elements.getElement(id) })) }
-            catch (e: ApiError) { State(it.detail, if (e.status == 404) "Dieses Element gibt es nicht." else errText(e)) }
-        }
+        try {
+            val d = api.call { api.elements.getElement(id) }
+            val o = owners(api, GetuApp.keys)
+            // The lists of an element are copies without an envelope: their names open from the list of lists.
+            val names = if (!withLists || d.lists.isEmpty()) emptyMap() else try { elementLists(api, GetuApp.keys, o).associate { it.id to it.name } } catch (e: ApiError) { emptyMap() }
+            state.value = State(GetuApp.keys.shown(d, o, names))
+        } catch (e: ApiError) { state.update { State(it.detail, if (e.status == 404) "Dieses Element gibt es nicht." else errText(e)) } }
     }
 
     /** Creates (`hint == null`) or edits a Hinweis; the error text, or null when it worked. */
@@ -104,9 +111,9 @@ class ElementViewModel : ViewModel() {
 @Composable
 fun ElementScreen(id: Int, me: Me, snack: SnackbarHostState, onBack: () -> Unit, onOpenList: (java.util.UUID) -> Unit, vm: ElementViewModel = viewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(id) { vm.load(id) }
-    val d = st.detail?.takeIf { it.element.id == id }
     val lists = ch.getu.app.logic.isOn(me.club?.features.orEmpty(), ch.getu.app.logic.Feature.lists)
+    LaunchedEffect(id, lists) { vm.load(id, lists) }
+    val d = st.detail?.takeIf { it.element.id == id }
     var adding by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {

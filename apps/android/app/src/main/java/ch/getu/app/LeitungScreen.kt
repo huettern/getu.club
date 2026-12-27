@@ -68,11 +68,7 @@ class LeitungViewModel : ViewModel() {
         val from = LocalDate.parse(today())
         val api = GetuApp.api
         try {
-            val names = peopleNames(api, GetuApp.keys)
-            val all = api.call { api.board.listBoard("open", from, from.plusDays(60)) }.map { e ->
-                fun GroupSession.named() = copy(slots = slots.map { x -> x.copy(person = x.person?.let(names::ref)) })
-                e.copy(slot = e.slot.copy(person = e.slot.person?.let(names::ref)), groupSession = e.groupSession.named())
-            }
+            val all = api.call { api.board.listBoard("open", from, from.plusDays(60)) }.map(owners(api, GetuApp.keys)::board)
             state.update { State(all) }
         } catch (e: ApiError) { state.update { it.copy(error = true, refreshing = false) } }
     }

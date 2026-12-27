@@ -160,10 +160,11 @@ class AnwesendViewModel : ViewModel() {
         loadJob?.cancel() // A slow answer for the previously picked day must not overwrite the current one.
         loadJob = viewModelScope.launch {
             try {
-                val names = peopleNames(api, GetuApp.keys)
-                val a = GetuApp.keys.openDay(api.call { api.attendance.getAttendance(LocalDate.parse(date), perSession = true) }, names)
+                val day = api.call { api.attendance.getAttendance(LocalDate.parse(date), perSession = true) }
+                val o = owners(api, GetuApp.keys)
+                val a = GetuApp.keys.openDay(day, o)
                 // The leaders list only decorates; a failure must not hide the day.
-                val coaches = try { api.call { api.people.listPeople() }.filter { p -> p.roles.any { it in COACH_ROLES } }.map { p -> p.copy(name = names[p.id] ?: p.name) } } catch (e: ApiError) { state.value.coaches }
+                val coaches = try { api.call { api.people.listPeople() }.filter { p -> p.roles.any { it in COACH_ROLES } }.map { p -> p.copy(name = o.people[p.id] ?: p.name) }.let { l -> if (o.people.isEmpty()) l else l.sortedWith { x, y -> ch.getu.app.logic.byName(x.name, y.name) } } } catch (e: ApiError) { state.value.coaches }
                 ensureActive() // A replaced load can swallow its wrapped IOException in the inner catch, so check before writing.
                 state.update { fresh(a, State(coaches = coaches)) }
             } catch (e: Exception) {
@@ -198,7 +199,7 @@ class AnwesendViewModel : ViewModel() {
             val diff = s.diff
             val fn = s.coaches.associate { it.id to (it.coachFunctionCt?.let { ct -> runCatching { GetuApp.keys.open(Fields.COACH_FUNCTION, it.id, ct) }.getOrNull() } ?: it.coachFunction) }
             val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), saveGroups(l.groups, s.present, diff, fn::get, GetuApp.keys::seal), s.duration)
-            val a = GetuApp.keys.openDay(api.call { api.attendance.saveAttendance(l.date, body, perSession = true) }, peopleNames(api, GetuApp.keys))
+            val a = GetuApp.keys.openDay(api.call { api.attendance.saveAttendance(l.date, body, perSession = true) }, owners(api, GetuApp.keys))
             val seen = l.log.map(::logKey).toSet()
             val others = a.log.filter { logKey(it) !in seen && it.by.id != meId }
             val notice = if (others.isEmpty()) "" else "Seit dem Laden geändert: ${others.joinToString("; ") { "${logSentence(it)} (${time(it.at)})" }}"

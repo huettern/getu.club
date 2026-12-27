@@ -8,6 +8,8 @@ import ch.getu.api.models.RequestPasswordResetRequest
 import ch.getu.api.models.UnlockInput
 import ch.getu.app.Api
 import ch.getu.app.ApiError
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -125,7 +127,7 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
     fun sheetSaved() { phase.value = KeyPhase.Ready }
 
     fun lock() {
-        key = null; amk = null; secrets = null; pendingPassword = null; clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); warning.value = ""
+        key = null; amk = null; secrets = null; pendingPassword = null; loadedClub = null; clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); warning.value = ""
         phase.value = KeyPhase.Off
     }
 
@@ -182,15 +184,33 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
         }
     }
 
-    /** Roster check, own-key check and the caller's wraps for the chosen club (spec §6.2 and §6.3); problems go to [warning], never to a crash. */
-    suspend fun loadClub(clubId: String) {
+    /** The chosen club, set together with `me`, before a screen of it loads. */
+    var chosenClub: String? = null
+        set(v) { if (field != v) { field = v; loadedClub = null } }
+    private var loadedClub: String? = null
+    private val loading = Mutex()
+
+    /**
+     * Returns once the chosen club's keys are loaded, loading them if nobody has yet: a screen that asks first after an unlock or a club change would
+     * else show every sealed name as unreadable. Returns at once without an unlocked key or a club; an offline load counts as done.
+     */
+    suspend fun clubLoaded() = loading.withLock {
+        val id = chosenClub
+        val s = secrets
+        if (phase.value != KeyPhase.Ready || id == null || s == null || id == loadedClub) return@withLock
+        openClub(id, s)
+        if (secrets === s) loadedClub = id
+    }
+
+    /** Roster check, own-key check and the caller's wraps for a club (spec §6.2 and §6.3); problems go to [warning], never to a crash. A [lock] meanwhile leaves nothing behind. */
+    private suspend fun openClub(clubId: String, s: AccountSecrets) {
         clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); warning.value = ""
-        val s = secrets ?: return
         try {
             withContext(Dispatchers.Default) { Sodium.init() }
             var keys = api.call { api.keys.getClubKeys() }
             if (keys.scopes.isEmpty()) return // The club has no keys yet; a club_admin sets them up in the web.
             val raw = api.call { api.keys.getRoster(0) }.propertyEntries.map { RawEntry(it.seq, unb64(it.entry), unb64(it.sig), it.signerAccountId.toString()) }
+            if (secrets !== s) return
             club = uuidBytes(clubId)
             val roster = RosterCheck.verify(club, raw)
             val stored = prefs.getString(HEAD + clubId, null)?.split(":")
@@ -198,9 +218,10 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
             prefs.edit().putString(HEAD + clubId, "${roster.seq}:${roster.hashes.last().toHexString()}").apply()
             if (roster.ownKeyMismatch(accountId, s.xPk, s.sPk)) warning.value = OWN_KEY
             var opened = openWraps(keys, roster, s)
+            if (secrets !== s) return
             raiseFloor(clubId, keys, opened)
             // A rotation can land between the server's two queries: below the floor, read once more before the scope goes read-only (ADR 0023).
-            if (below(clubId, keys).isNotEmpty()) { keys = api.call { api.keys.getClubKeys() }; opened = openWraps(keys, roster, s); raiseFloor(clubId, keys, opened) }
+            if (below(clubId, keys).isNotEmpty()) { keys = api.call { api.keys.getClubKeys() }; opened = openWraps(keys, roster, s); if (secrets !== s) return; raiseFloor(clubId, keys, opened) }
             current = keys.scopes.associate { it.scope to it.epoch }
             readOnly = below(clubId, keys)
             if (readOnly.isNotEmpty()) warning.value = FLOOR_BANNER

@@ -118,7 +118,7 @@ class UebungViewModel : ViewModel() {
 
     suspend fun load(id: UUID) {
         val api = GetuApp.api
-        try { adopt(GetuApp.keys.shown(api.call { api.elements.getElementList(id) })) }
+        try { adopt(api.call { api.elements.getElementList(id) }.let { GetuApp.keys.shown(it, owners(api, GetuApp.keys)) }) }
         catch (e: ApiError) { state.update { it.copy(loadError = if (e.status == 404) "Diese Übung gibt es nicht (mehr)." else errText(e)) } }
     }
 
@@ -128,8 +128,8 @@ class UebungViewModel : ViewModel() {
         if (state.value.people.isNotEmpty()) return
         try {
             val names = peopleNames(api, GetuApp.keys)
-            val p = api.call { api.participants.listParticipants() }.filter { !it.archived }.map { it.copy(name = names[it.id] ?: it.name) }
-            val g = api.call { api.schedule.listGroups() }.filter { !it.archived }
+            val p = api.call { api.participants.listParticipants() }.filter { !it.archived }.map { it.copy(name = names[it.id] ?: it.name) }.let { l -> if (names.isEmpty()) l else l.sortedWith { a, b -> ch.getu.app.logic.byName(a.name, b.name) } }
+            val g = api.call { api.schedule.listGroups() }.filter { !it.archived }.map(GetuApp.keys::shown)
             state.update { it.copy(people = p, groups = g) }
         } catch (e: ApiError) { state.update { it.copy(err = errText(e)) } }
     }
@@ -166,7 +166,7 @@ class UebungViewModel : ViewModel() {
                 items = itemsOf(d), people = d.people.map { it.id }, groups = d.groups.map { it.id }, updatedAt = base.updatedAt,
                 apparatus = d.apparatus, category = if (d.routine) d.category else null, nameCt = nameCt, assigneesCt = assigneesCt,
             )
-            adopt(GetuApp.keys.shown(api.call { api.elements.replaceElementList(base.id, req) }), saved = true)
+            adopt(api.call { api.elements.replaceElementList(base.id, req) }.let { GetuApp.keys.shown(it, owners(api, GetuApp.keys)) }, saved = true)
         } catch (e: ch.getu.app.crypto.ReadOnlyScope) {
             state.update { it.copy(err = ch.getu.app.crypto.READ_ONLY_TEXT) }
         } catch (e: ApiError) {

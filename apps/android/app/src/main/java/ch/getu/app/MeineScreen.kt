@@ -67,16 +67,15 @@ class MeineViewModel : ViewModel() {
         state.update { it.copy(refreshing = true) }
         val api = GetuApp.api
         val from = today()
-        state.update {
-            try {
-                val days = planDays(api, GetuApp.keys, LocalDate.parse(from), LocalDate.parse(addDays(from, 30))) +
-                    planDays(api, GetuApp.keys, LocalDate.parse(addDays(from, 31)), LocalDate.parse(addDays(from, 61)))
-                val last = trainingDates(days, count).lastOrNull()
-                // The contact list is optional: the page works without it.
-                val heads = try { api.call { api.people.listHeadCoaches() } } catch (e: ApiError) { emptyList() }
-                State(days, last?.let { api.call { api.absences.listMyAbsences(LocalDate.parse(from), LocalDate.parse(it), true) } }.orEmpty(), heads)
-            } catch (e: ApiError) { it.copy(error = true, refreshing = false) }
-        }
+        try {
+            val o = owners(api, GetuApp.keys)
+            val days = planDays(api, GetuApp.keys, LocalDate.parse(from), LocalDate.parse(addDays(from, 30)), o) +
+                planDays(api, GetuApp.keys, LocalDate.parse(addDays(from, 31)), LocalDate.parse(addDays(from, 61)), o)
+            val last = trainingDates(days, count).lastOrNull()
+            // The contact list is optional: the page works without it.
+            val heads = try { api.call { api.people.listHeadCoaches() }.map { h -> o.people[h.id]?.let { h.copy(name = it) } ?: h }.let { l -> if (o.people.isEmpty()) l else l.sortedWith { a, b -> ch.getu.app.logic.byName(a.name, b.name) } } } catch (e: ApiError) { emptyList() }
+            state.value = State(days, last?.let { api.call { api.absences.listMyAbsences(LocalDate.parse(from), LocalDate.parse(it), true) } }.orEmpty(), heads)
+        } catch (e: ApiError) { state.update { it.copy(error = true, refreshing = false) } }
     }
 }
 

@@ -356,7 +356,7 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
     var f by remember { mutableStateOf("") }
     var showApps by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
-        try { lists = api.call { api.elements.listElementLists() }.map(GetuApp.keys::shown) } catch (e: ApiError) { lists = emptyList(); err = errText(e) }
+        try { lists = elementLists(api, GetuApp.keys) } catch (e: ApiError) { lists = emptyList(); err = errText(e) }
     }
     val sorted = lists.orEmpty().filter { norm(it.name).contains(norm(f)) }.sortedByDescending { it.updatedAt }
     val recent = sorted.take(5)
@@ -372,7 +372,7 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
             val target = if (create != null) {
                 val id = java.util.UUID.randomUUID()
                 val (nameCt, assigneesCt) = GetuApp.keys.listCts(id, create, emptyList(), emptyList())
-                api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = create, items = ids.map { ElementListInputItemsInner(elementId = it) }, people = emptyList(), groups = emptyList(), apparatus = if (routine) app else null, id = id, nameCt = nameCt, assigneesCt = assigneesCt)) }.let { it.id to it.name }
+                api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = create, items = ids.map { ElementListInputItemsInner(elementId = it) }, people = emptyList(), groups = emptyList(), apparatus = if (routine) app else null, id = id, nameCt = nameCt, assigneesCt = assigneesCt)) }.let { it.id to create }
             }
             else { val t = l!!; api.call { api.elements.appendElementListItems(t.id, AppendElementListItemsRequest(ids)) }; t.id to t.name }
             onDone("${if (ids.size == 1) "1 Element" else "${ids.size} Elemente"} zu «${target.second}» hinzugefügt.")

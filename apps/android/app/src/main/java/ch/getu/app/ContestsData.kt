@@ -62,7 +62,7 @@ data class Who(val name: String, val group: String?)
 
 suspend fun loadWho(api: Api, keys: KeyFlow): Map<UUID, Who> {
     val names = peopleNames(api, keys)
-    val groups = runCatching { api.call { api.schedule.listGroups() } }.getOrDefault(emptyList()).associate { it.id to keys.shown(Fields.GROUP_NAME, it.id, it.nameCt, it.name) }
+    val groups = runCatching { api.call { api.schedule.listGroups() } }.getOrDefault(emptyList()).associate { it.id to keys.shown(it).name }
     return runCatching { api.call { api.participants.listParticipants(archived = true) } }.getOrDefault(emptyList())
         .associate { it.id to Who(names[it.id] ?: it.name, it.groupIds.firstNotNullOfOrNull { g -> groups[g] }) }
 }

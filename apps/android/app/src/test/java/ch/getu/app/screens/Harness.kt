@@ -49,8 +49,8 @@ class FakeServer : ExternalResource() {
     val requests = CopyOnWriteArrayList<RecordedRequest>()
 
     /** Bodies are strings; `status` 200 by default. Set before the screen is opened. */
-    fun on(method: String, path: String, body: String = "{}", status: Int = 200) {
-        overrides["$method $path"] = MockResponse.Builder().code(status).addHeader("Content-Type", "application/json").body(body).build()
+    fun on(method: String, path: String, body: String = "{}", status: Int = 200, delayMs: Long = 0) {
+        overrides["$method $path"] = MockResponse.Builder().code(status).addHeader("Content-Type", "application/json").body(body).headersDelay(delayMs, java.util.concurrent.TimeUnit.MILLISECONDS).build()
     }
 
     private val days = HashMap<String, Pair<String, Long>>()

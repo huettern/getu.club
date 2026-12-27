@@ -93,7 +93,7 @@ fun MeineEinsaetzeSection() {
     val r = resolve(p, s)
     LaunchedEffect(p, s) {
         data = null; error = false
-        if (validRange(r.from, r.to)) try { data = api.call { api.pay.getMyEinsaetze(LocalDate.parse(r.from), LocalDate.parse(r.to)) } } catch (_: ApiError) { error = true }
+        if (validRange(r.from, r.to)) try { data = api.call { api.pay.getMyEinsaetze(LocalDate.parse(r.from), LocalDate.parse(r.to)) }.let { d -> val o = owners(api, GetuApp.keys); d.copy(rows = d.rows.map { e -> e.copy(groups = e.groups.map(o::groupRef)) }) } } catch (_: ApiError) { error = true }
     }
     Column(verticalArrangement = Arrangement.spacedBy(Tok.space4)) {
         Text("Statistik und Verlauf", style = MaterialTheme.typography.titleMedium)

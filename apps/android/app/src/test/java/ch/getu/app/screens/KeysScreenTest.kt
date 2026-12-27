@@ -56,7 +56,7 @@ class KeysScreenTest : ScreenTest() {
             server.problem("GET", "/account/key", 404, "key_missing")
             server.on("PUT", "/account/key", accountKeyJson())
         }
-        "rosterWarnsAboutAKeyThatIsNotOurs", "rosterWithAMalformedEntryWarns", "emptyRosterWarns", "theFloorRisesFromAFirstRuleWrapOnly", "aCurrentEpochBelowTheFloorIsReadOnlyAfterOneReload" -> {
+        "rosterWarnsAboutAKeyThatIsNotOurs", "rosterWithAMalformedEntryWarns", "emptyRosterWarns", "theFloorRisesFromAFirstRuleWrapOnly", "aCurrentEpochBelowTheFloorIsReadOnlyAfterOneReload", "aLockDuringTheClubLoadKeepsNoKey" -> {
             // The member of the vectors: roster entry 5 lists another key than the one this device holds, but the wrap to the rotated key is ours.
             val v = Json.parseToJsonElement(javaClass.classLoader!!.getResource("keys.json")!!.readText()).jsonObject
             val ros = v.getValue("club_roster").jsonObject
@@ -87,7 +87,7 @@ class KeysScreenTest : ScreenTest() {
                     put("seq", i + 1); put("entry", b64(if (testName == "rosterWithAMalformedEntryWarns" && i == 1) """{"seq":1e0,"kind":["x"]}""".toByteArray() else entry)); put("sig", b64(c.getValue("sig").jsonPrimitive.content.hexToByteArray()))
                     put("signerAccountId", ids.getValue(c.getValue("signer_pk").jsonPrimitive.content)); put("createdAt", "2026-01-01T10:00:00Z")
                 }) } })
-            }.toString())
+            }.toString(), delayMs = if (testName == "aLockDuringTheClubLoadKeepsNoKey") 1_000 else 0)
         }
         else -> Unit
     }
@@ -284,5 +284,15 @@ class KeysScreenTest : ScreenTest() {
         assertEquals(2, server.sent("GET", "/club/keys").size)
         assertEquals(2, GetuApp.prefs.getInt("epochFloor.$clubId.2", 0)) // never lowered
         org.junit.Assert.assertThrows(ch.getu.app.crypto.ReadOnlyScope::class.java) { GetuApp.keys.seal(ch.getu.app.crypto.Fields.PRESENT, java.util.UUID.randomUUID(), "[]") }
+    }
+
+    @Test fun aLockDuringTheClubLoadKeepsNoKey() {
+        unlockAtStart()
+        // The roster answers late, so the load is still running. `waitForIdle` lets the flow go on between the requests.
+        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent("GET", "/club/roster").isNotEmpty() }
+        GetuApp.keys.lock()
+        repeat(30) { Thread.sleep(100); compose.waitForIdle() }
+        assertTrue(GetuApp.keys.clubKeys.isEmpty())
+        assertEquals(0, GetuApp.prefs.getInt("epochFloor.$clubId.2", 0))
     }
 }

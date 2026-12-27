@@ -95,11 +95,12 @@ class StartViewModel : ViewModel() {
         state.update { it.copy(refreshing = true) }
         val now = LocalDate.parse(today())
         try {
-            val days = planDays(api, GetuApp.keys, now, now.plusDays(14))
+            val o = owners(api, GetuApp.keys)
+            val days = planDays(api, GetuApp.keys, now, now.plusDays(14), o)
             // The open-slot board only decorates; its failure must not hide the plan.
-            val open = try { api.call { api.board.listBoard("open", now, now.plusDays(60)) } } catch (e: ApiError) { null }
+            val open = try { api.call { api.board.listBoard("open", now, now.plusDays(60)) }.map(o::board) } catch (e: ApiError) { null }
             // Like the open-slot board, the tasks only decorate.
-            val gaps = if (withTasks) try { api.call { api.attendance.getMyTasks(perSession = true) }.attendance } catch (e: ApiError) { emptyList() } else emptyList()
+            val gaps = if (withTasks) try { api.call { api.attendance.getMyTasks(perSession = true) }.attendance.map(o::gap) } catch (e: ApiError) { emptyList() } else emptyList()
             state.update { it.copy(days = days, open = open, gaps = gaps, error = false, refreshing = false) }
         } catch (e: ApiError) {
             state.update { it.copy(error = true, refreshing = false) }

@@ -2,6 +2,12 @@ package ch.getu.app
 
 import ch.getu.api.models.AttendanceDay
 import ch.getu.api.models.Day
+import ch.getu.api.models.TrainingRef
+import ch.getu.api.models.TasksAttendanceInner
+import ch.getu.api.models.GroupSession
+import ch.getu.api.models.GroupBase
+import ch.getu.api.models.FacilityRef
+import ch.getu.api.models.BoardEntry
 import ch.getu.api.models.DayCalendarInner
 import ch.getu.api.models.ElementDetail
 import ch.getu.api.models.ElementList
@@ -14,6 +20,8 @@ import ch.getu.app.logic.displayNames
 import ch.getu.app.crypto.Fields
 import ch.getu.app.crypto.KeyFlow
 import ch.getu.app.crypto.UNREADABLE
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -24,13 +32,50 @@ import java.util.UUID
 // Sealed fields of the daily tasks (ADR 0020 pull request 9): opened where a screen loads them, sealed where it saves them.
 // Until the contract release a response carries the plaintext beside the envelope; a value shows the opened envelope, else the plaintext, and a failed open shows as an error.
 
-/** Display names of everybody the club lists, as the web computes them: a person that does not open shows [UNREADABLE] and sets nobody apart; one without an envelope takes part with the plaintext parts. Without keys the map is empty and the server's names stay. */
+/** Display names of everybody the club lists (`GET /people` holds participants and archived ones too), as the web computes them: a person that does not open shows [UNREADABLE] and sets nobody apart; one without an envelope takes part with the plaintext parts. Without any envelope the map is empty: the server's names and order stay. */
 suspend fun peopleNames(api: Api, keys: KeyFlow): Map<UUID, String> {
-    if (keys.clubKeys.isEmpty()) return emptyMap()
-    suspend fun <T> list(f: suspend () -> retrofit2.Response<List<T>>) = try { api.call(f) } catch (e: ApiError) { emptyList() }
-    val rows = list { api.people.listPeople() }.map { NameParts(it.id, keys.shown(Fields.PERSON_FIRST_NAME, it.id, it.firstNameCt, it.firstName ?: it.name), keys.shown(Fields.PERSON_LAST_NAME, it.id, it.lastNameCt, it.lastName.orEmpty())) } +
-        list { api.participants.listParticipants() }.map { NameParts(it.id, keys.shown(Fields.PERSON_FIRST_NAME, it.id, it.firstNameCt, it.firstName ?: it.name), keys.shown(Fields.PERSON_LAST_NAME, it.id, it.lastNameCt, it.lastName.orEmpty())) }
-    return namesOf(rows.distinctBy { it.id })
+    keys.clubLoaded()
+    val people = list(api) { api.people.listPeople() }
+    if (people.all { it.firstNameCt == null && it.lastNameCt == null }) return emptyMap()
+    return namesOf(people.map { NameParts(it.id, keys.shown(Fields.PERSON_FIRST_NAME, it.id, it.firstNameCt, it.firstName ?: it.name), keys.shown(Fields.PERSON_LAST_NAME, it.id, it.lastNameCt, it.lastName.orEmpty())) })
+}
+
+/** An owning list, or nothing where this role may not read it or it does not load: the copies then keep what the server sent. */
+private suspend fun <T> list(api: Api, f: suspend () -> retrofit2.Response<List<T>>) = try { api.call(f) } catch (e: ApiError) { emptyList() }
+
+fun KeyFlow.shown(g: GroupBase) = g.copy(name = shown(Fields.GROUP_NAME, g.id, g.nameCt, g.name), level = shown(Fields.GROUP_LEVEL, g.id, g.levelCt, g.level))
+
+/** The names of the lists that own a sealed value, opened, by id: the copies in other answers carry no envelope (core «Sealed fields»). */
+class Owners(
+    val people: Map<UUID, String> = emptyMap(),
+    val groups: Map<UUID, GroupBase> = emptyMap(),
+    val trainings: Map<UUID, String> = emptyMap(),
+    val facilities: Map<UUID, String> = emptyMap(),
+) {
+    fun ref(p: PersonRef) = people[p.id]?.let { p.copy(name = it) } ?: p
+    fun groupRef(p: PersonRef) = groups[p.id]?.let { p.copy(name = it.name) } ?: p
+    fun training(t: TrainingRef) = trainings[t.id]?.let { t.copy(name = it) } ?: t
+    fun facility(f: FacilityRef) = facilities[f.id]?.let { f.copy(name = it) } ?: f
+    fun groupSession(s: GroupSession) = s.copy(
+        group = groups[s.group.id]?.let { s.group.copy(name = it.name, level = it.level) } ?: s.group,
+        slots = s.slots.map { x -> x.copy(person = x.person?.let(::ref)) },
+    )
+    fun board(e: BoardEntry) = e.copy(
+        slot = e.slot.copy(person = e.slot.person?.let(::ref)),
+        session = e.session.copy(training = training(e.session.training), facility = facility(e.session.facility)),
+        groupSession = groupSession(e.groupSession),
+        myConflict = e.myConflict?.let { c -> c.copy(group = c.group.copy(name = groups[c.group.id]?.name ?: c.group.name)) },
+    )
+    fun gap(t: TasksAttendanceInner) = t.copy(group = groupRef(t.group), training = trainings[t.training.id]?.let { t.training.copy(name = it) } ?: t.training)
+}
+
+suspend fun owners(api: Api, keys: KeyFlow) = coroutineScope {
+    keys.clubLoaded()
+    val people = async { peopleNames(api, keys) }
+    val groups = async { list(api) { api.schedule.listGroups() }.filter { it.nameCt != null || it.levelCt != null }.associate { it.id to keys.shown(it) } }
+    val trainings = async { list(api) { api.rules.listTrainings() }.filter { it.nameCt != null }.associate { it.id to keys.shown(Fields.TRAINING_NAME, it.id, it.nameCt, it.name) } }
+    val facilities = async { list(api) { api.rules.listFacilities() }.filter { it.nameCt != null }.associate { it.id to keys.shown(Fields.FACILITY_NAME, it.id, it.nameCt, it.name) } }
+    Owners(people.await(), groups.await(), trainings.await(), facilities.await())
 }
 
 /** [displayNames] over the people whose parts opened; the others show [UNREADABLE]. */
@@ -42,70 +87,74 @@ fun namesOf(rows: List<NameParts>): Map<UUID, String> {
 /** The calendar copies of a day with the label of their owning entry; a copy without an opened entry keeps its label. */
 fun List<DayCalendarInner>.labelled(labels: Map<UUID, String>) = map { c -> c.copy(label = labels[c.id] ?: c.label) }
 
-fun Map<UUID, String>.ref(p: PersonRef) = this[p.id]?.let { p.copy(name = it) } ?: p
-
-/** The plan with the names the owning lists seal opened: copies in the plan carry no envelope (core «Sealed fields»). A list that fails to load leaves the plaintext copies. */
-suspend fun planDays(api: Api, keys: KeyFlow, from: LocalDate, to: LocalDate): List<Day> {
+/** The plan with the names the owning lists seal opened. */
+suspend fun planDays(api: Api, keys: KeyFlow, from: LocalDate, to: LocalDate, o: Owners? = null): List<Day> {
     val days = api.call { api.schedule.getPlan(from, to) }
-    if (keys.clubKeys.isEmpty()) return days
-    suspend fun <T> list(f: suspend () -> retrofit2.Response<List<T>>) = runCatching { api.call(f) }.getOrDefault(emptyList())
-    val trainings = list { api.rules.listTrainings() }.filter { it.nameCt != null }.associate { it.id to keys.shown(Fields.TRAINING_NAME, it.id, it.nameCt, it.name) }
-    val facilities = list { api.rules.listFacilities() }.filter { it.nameCt != null }.associate { it.id to keys.shown(Fields.FACILITY_NAME, it.id, it.nameCt, it.name) }
-    val groups = list { api.schedule.listGroups() }.associateBy { it.id }
-    val names = peopleNames(api, keys)
+    val names = o ?: owners(api, keys)
     // The calendar copies carry the entry id: the label opens from the owning entry (`GET /calendar` over the days shown).
-    val labels = list { api.rules.listCalendar(from, to) }.filter { it.labelCt != null }.associate { it.id to keys.shown(Fields.CALENDAR_LABEL, it.id, it.labelCt, it.label) }
+    val labels = list(api) { api.rules.listCalendar(from, to) }.filter { it.labelCt != null }.associate { it.id to keys.shown(Fields.CALENDAR_LABEL, it.id, it.labelCt, it.label) }
     return days.map { d ->
-        d.copy(calendar = d.calendar.labelled(labels),
+        d.copy(
+            calendar = d.calendar.labelled(labels),
             absences = d.absences.map { a -> a.copy(person = names.ref(a.person)) },
-            sessions = d.sessions.map { s ->
-            s.copy(
-                training = s.training.copy(name = trainings[s.training.id] ?: s.training.name),
-                facility = s.facility.copy(name = facilities[s.facility.id] ?: s.facility.name),
-                groups = s.groups.map { g0 ->
-                    val g = g0.copy(slots = g0.slots.map { x -> x.copy(person = x.person?.let(names::ref)) })
-                    val o = groups[g.group.id]
-                    if (o == null || (o.nameCt == null && o.levelCt == null)) g
-                    else g.copy(group = g.group.copy(name = keys.shown(Fields.GROUP_NAME, o.id, o.nameCt, g.group.name), level = keys.shown(Fields.GROUP_LEVEL, o.id, o.levelCt, g.group.level)))
-                },
-            )
-        })
+            sessions = d.sessions.map { s -> s.copy(training = names.training(s.training), facility = names.facility(s.facility), groups = s.groups.map(names::groupSession)) },
+            clashes = d.clashes.map { c -> c.copy(facility = names.facility(c.facility), groups = c.groups.map { g -> g.copy(group = names.groups[g.groupId]?.name ?: g.group) }) },
+        )
     }
 }
 
 /** The present lists and Leitung functions of a day, opened; a failed open throws [ch.getu.app.crypto.CryptoRefused]: the day shows as an error. */
-fun KeyFlow.openDay(a: AttendanceDay, names: Map<UUID, String> = emptyMap()): AttendanceDay = a.copy(groups = a.groups.map { g ->
+fun KeyFlow.openDay(a: AttendanceDay, o: Owners = Owners()): AttendanceDay = a.copy(log = a.log.map { e -> e.copy(by = o.ref(e.by), group = e.group?.let(o::groupRef)) }, groups = a.groups.map { g ->
     val present = if (g.presentCt != null && g.rowId != null) Json.parseToJsonElement(open(Fields.PRESENT, g.rowId, g.presentCt)).jsonArray.map { it.jsonPrimitive.content }.toSet() else null
+    val names = o.people
     g.copy(
+        group = g.group.let { x -> o.groups[x.id].let { s -> x.copy(name = s?.name ?: x.name, level = s?.level ?: x.level, training = o.training(x.training)) } },
         members = (if (present == null) g.members else g.members.map { it.copy(present = it.id.toString() in present) })
             .map { m -> m.copy(name = names[m.id] ?: m.name) }.let { ms -> if (names.isEmpty()) ms else ms.sortedWith { x, y -> byName(x.name, y.name) } },
         leaders = g.leaders.map { l -> (if (l.functionCt != null && l.rowId != null) l.copy(function = open(Fields.LEADER_FUNCTION, l.rowId, l.functionCt)) else l).let { it.copy(name = names[it.id] ?: it.name) } },
         courseFunctions = g.courseFunctions?.map { c -> if (c.functionCt == null) c else c.copy(function = runCatching { open(Fields.COURSE_FUNCTION, c.rowId, c.functionCt) }.getOrDefault(c.function)) },
-        recordedBy = g.recordedBy?.let(names::ref),
+        recordedBy = g.recordedBy?.let(o::ref),
     )
 })
 
-private fun KeyFlow.assignees(ct: String?, rowId: UUID, people: List<PersonRef>, groups: List<PersonRef>): Pair<List<PersonRef>, List<PersonRef>> {
-    if (ct == null) return people to groups
-    val o = try { Json.parseToJsonElement(open(Fields.ASSIGNEES, rowId, ct)).jsonObject } catch (e: Exception) { return listOf(PersonRef(UUID(0, 0), UNREADABLE)) to emptyList() }
-    fun ids(k: String) = o.getValue(k).jsonArray.map { it.jsonPrimitive.content }.toSet()
-    return people.filter { it.id.toString() in ids("people") } to groups.filter { it.id.toString() in ids("groups") }
+/** The assignees an envelope names, with the owning lists' names; an id that neither the server's copy nor a list names shows [UNREADABLE], which blocks a save. */
+private fun KeyFlow.assignees(ct: String?, rowId: UUID, people: List<PersonRef>, groups: List<PersonRef>, o: Owners): Pair<List<PersonRef>, List<PersonRef>> {
+    if (ct == null) return people.map(o::ref) to groups.map(o::groupRef)
+    val (peopleIds, groupIds) = try {
+        val v = Json.parseToJsonElement(open(Fields.ASSIGNEES, rowId, ct)).jsonObject
+        listOf("people", "groups").map { k -> v.getValue(k).jsonArray.map { UUID.fromString(it.jsonPrimitive.content) }.toSet() }
+    } catch (e: Exception) { return listOf(PersonRef(UUID(0, 0), UNREADABLE)) to emptyList() }
+    fun pick(ids: Set<UUID>, served: List<PersonRef>, name: (PersonRef) -> PersonRef): List<PersonRef> {
+        val kept = served.filter { it.id in ids }
+        return (kept + (ids - kept.map { it.id }.toSet()).map { PersonRef(it, UNREADABLE) }).map(name)
+    }
+    return pick(peopleIds, people, o::ref) to pick(groupIds, groups, o::groupRef)
 }
 
-fun KeyFlow.shown(l: ElementListSummary): ElementListSummary {
-    val (p, g) = assignees(l.assigneesCt, l.id, l.people, l.groups)
-    return l.copy(name = shown(Fields.LIST_NAME, l.id, l.nameCt, l.name), people = p, groups = g)
+fun KeyFlow.shown(l: ElementListSummary, o: Owners = Owners()): ElementListSummary {
+    val (p, g) = assignees(l.assigneesCt, l.id, l.people, l.groups, o)
+    return l.copy(name = shown(Fields.LIST_NAME, l.id, l.nameCt, l.name), people = p, groups = g, updatedBy = o.ref(l.updatedBy))
 }
 
-fun KeyFlow.shown(l: ElementList): ElementList {
-    val (p, g) = assignees(l.assigneesCt, l.id, l.people, l.groups)
+fun KeyFlow.shown(l: ElementList, o: Owners = Owners()): ElementList {
+    val (p, g) = assignees(l.assigneesCt, l.id, l.people, l.groups, o)
     return l.copy(
-        name = shown(Fields.LIST_NAME, l.id, l.nameCt, l.name), people = p, groups = g,
+        name = shown(Fields.LIST_NAME, l.id, l.nameCt, l.name), people = p, groups = g, updatedBy = o.ref(l.updatedBy),
         items = l.items.map { it.copy(note = if (it.noteCt == null || it.id == null) it.note else shown(Fields.ITEM_NOTE, it.id, it.noteCt, it.note.orEmpty())) },
     )
 }
 
-fun KeyFlow.shown(d: ElementDetail): ElementDetail = d.copy(hints = d.hints.map { it.copy(body = shown(Fields.HINT_BODY, it.id, it.bodyCt, it.body)) })
+fun KeyFlow.shown(d: ElementDetail, o: Owners = Owners(), lists: Map<UUID, String> = emptyMap()): ElementDetail = d.copy(
+    hints = d.hints.map { it.copy(body = shown(Fields.HINT_BODY, it.id, it.bodyCt, it.body), author = o.ref(it.author)) },
+    lists = d.lists.map { it.copy(name = lists[it.id] ?: it.name) },
+)
+
+/** The Uebungen and Listen of the club, opened. */
+suspend fun elementLists(api: Api, keys: KeyFlow, o: Owners? = null): List<ElementListSummary> {
+    val l = api.call { api.elements.listElementLists() }
+    val names = o ?: owners(api, keys)
+    return l.map { keys.shown(it, names) }
+}
 
 /** True where a shown value stands for an envelope that did not open: it is never saved back (ADR 0020 «Readers»). */
 fun unreadable(vararg v: String) = v.any { it == UNREADABLE }

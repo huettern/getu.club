@@ -70,7 +70,7 @@ class UebungenViewModel : ViewModel() {
     suspend fun load() {
         val api = GetuApp.api
         state.update { it.copy(error = "") }
-        state.update { try { State(api.call { api.elements.listElementLists() }.map(GetuApp.keys::shown)) } catch (e: ApiError) { it.copy(error = errText(e)) } }
+        state.update { try { State(elementLists(api, GetuApp.keys)) } catch (e: ApiError) { it.copy(error = errText(e)) } }
     }
 
     /** «Neue Übung oder Liste» (new routine or list): an empty one called «Neue Übung» (with its Gerät) or «Neue Liste»; the new id, or null with the error in the state. */
