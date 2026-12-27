@@ -1,6 +1,6 @@
 # Data inventory: every stored field today, its class and its fate
 
-Date: 2026-12-23 · Source: getu migrations `001`–`048` and the planned `049`–`050` (ADR 0024), plus the on-device storage of the phone key work (section «On the device») · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
+Date: 2026-12-23 · Source: getu migrations `001`–`048` and the planned `049` and `051` (ADR 0024), plus the on-device storage of the phone key work (section «On the device») · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
 
 ## Platform (global, no club_id)
 
@@ -85,8 +85,8 @@ The club keys the person holds (`clubKeys`, Android; `KeyModel`, iOS) stay in me
 | packet_getu_element_import.summary, file_sha256 | import record | structure | keep |
 | packet_getu_element_abbreviation | search abbreviations | structure (generic terms; was club_words, reclassified in `047`) | keep plaintext |
 | mail_outbox.to_addr, subject, bodies | outgoing mail | meta / personal | bodies minimised and deleted after 7 days (ADR 0012) |
-| feedback.text, page_title, client, screenshot | user feedback | personal | `text` and `screenshot` sealed to the platform feedback key in `text_sealed`, `screenshot_sealed` (`050`, ADR 0024 decision 5); opt-in screenshot; club admins no longer read them; plaintext columns dropped by the feedback contract migration |
-| *(new)* feedback.text_sealed, screenshot_sealed (`050`) | the message and the opted-in screenshot as sealed boxes to the platform feedback key (ADR 0024); only the maintainers' feedback key opens them | personal | new; kept as long as the feedback row |
+| feedback.text, page_title, client, screenshot | user feedback | personal | `text` and `screenshot` sealed to the platform feedback key in `text_sealed`, `screenshot_sealed` (`051`, ADR 0024 decision 5); opt-in screenshot; club admins no longer read them; plaintext columns dropped by the feedback contract migration |
+| *(new)* feedback.text_sealed, screenshot_sealed (`051`) | the message and the opted-in screenshot as sealed boxes to the platform feedback key (ADR 0024); only the maintainers' feedback key opens them | personal | new; kept as long as the feedback row |
 | *(new)* club_grant_log (`049`, the «grant log») | per club: hash-chained, append-only entries `grant` (signed grant: scopes, end time, the reason written for the platform team, the support public key; the granting admin's account id) and `end` (who ended it, or expiry); `seq`, `at`, `entry`, `hash`. No foreign key to `account`; the API role has no update or delete | meta | new; each entry kept 2 years from `at`, then deleted by the owner-role job (anchor kept); part of the club export; deleted with the club |
 | *(new)* club_grant_wrap (`049`) | per grant and scope: the scope key of the current epoch sealed to the support key (`wrapped`), the admin's signature | meta | new; deleted when the grant ends or expires (at most 7 days) |
 | *(new)* club_support_access_log (`049`) | one row per request under a support session: `grant_id`, the support person's `account_id` and name, time, method, route pattern, path ids, query parameter names, status, row count, `hash`; never bodies, content, query values or headers | structure (ids, times), meta (account and entry) | new; each entry kept 2 years from `at`, then deleted by the owner-role job (anchor kept); part of the club export; deleted with the club |

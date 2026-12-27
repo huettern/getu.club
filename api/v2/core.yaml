@@ -185,7 +185,9 @@ paths:
         Any logged-in user. Stored first, then queued by mail to setting `webmasterEmail` (store only when it is empty), with `Reply-To` the sender's verified e-mail if any.
         `page.path` must be a relative app path: it starts with `/`, not `//`, has no scheme and at most 500 characters, otherwise 400 `validation`.
         At most 10 per person per hour (429 `rate_limited`).
-        Optional `screenshot`: JPEG or PNG as base64, at most 1 MiB decoded, the bytes must match `type` (400 `validation` otherwise). Stored with the feedback; the mail only says «mit Bildschirmfoto».
+        The message is sealed on the device to the platform's feedback sealing key (crypto spec §9): `textSealed`, and `screenshotSealed` for an opted-in screenshot. Exactly one of `text` and `textSealed`, at most one of `screenshot` and `screenshotSealed` (400 `validation`).
+        `text` and `screenshot` are deprecated; while the server has a feedback sealing key it seals them before storing. `screenshot`: JPEG or PNG as base64, at most 1 MiB decoded, the bytes must match `type` (400 `validation` otherwise). A sealed box is checked for its suite byte and length only.
+        The mail carries no message, screenshot or sender name; it only says «mit Bildschirmfoto».
       requestBody:
         required: true
         content:
@@ -193,13 +195,15 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [kind, text, client]
+              required: [kind, client]
               properties:
                 kind: { $ref: '#/components/schemas/FeedbackKind' }
-                text: { type: string, minLength: 5, maxLength: 5000 }
+                text: { type: string, minLength: 5, maxLength: 5000, deprecated: true }
+                textSealed: { $ref: 'crypto.yaml#/components/schemas/Bytes', minLength: 67, maxLength: 26734, description: '`0x01 || crypto_box_seal(utf8(text), feedback_pk)`, 50 to 20 050 bytes decoded.', x-data-class: personal }
                 page: { $ref: '#/components/schemas/FeedbackPage' }
                 client: { $ref: '#/components/schemas/FeedbackClient' }
-                screenshot: { $ref: '#/components/schemas/FeedbackScreenshot' }
+                screenshot: { $ref: '#/components/schemas/FeedbackScreenshot', deprecated: true }
+                screenshotSealed: { $ref: '#/components/schemas/FeedbackScreenshotSealed' }
       responses:
         '201':
           description: Stored.
@@ -267,7 +271,8 @@ paths:
       operationId: getFeedbackScreenshot
       tags: [feedback]
       summary: Screenshot of a feedback item
-      description: Role club_admin. 404 when the item has no screenshot (`Feedback.hasScreenshot` is false).
+      deprecated: true
+      description: Role club_admin. 404 when the item has no screenshot (`Feedback.hasScreenshot` is false) or it is sealed.
       responses:
         '200':
           description: The image.
@@ -2271,7 +2276,8 @@ components:
           description: Always sent; null when the sender was removed.
           $ref: '#/components/schemas/PersonRef'
         kind: { $ref: '#/components/schemas/FeedbackKind' }
-        text: { type: string }
+        text: { type: string, deprecated: true, description: '`""` when the message is sealed.' }
+        textSealed: { type: [string, 'null'], description: 'Optional; always sent: the sealed message (base64url), only the feedback sealing key opens it. Null while it is stored in plaintext.', x-data-class: personal }
         page: { $ref: '#/components/schemas/FeedbackPage', description: Null when no page was recorded. }
         client: { $ref: '#/components/schemas/FeedbackClient' }
         status: { type: string, x-extensible-enum: [new, done] }
@@ -2283,6 +2289,13 @@ components:
       properties:
         type: { type: string, x-extensible-enum: [image/jpeg, image/png] }
         data: { type: string, description: 'Base64 (standard alphabet, padded) of the image; at most 1 MiB decoded.' }
+    FeedbackScreenshotSealed:
+      type: object
+      additionalProperties: false
+      required: [type, data]
+      properties:
+        type: { type: string, x-extensible-enum: [image/jpeg, image/png] }
+        data: { $ref: 'crypto.yaml#/components/schemas/Bytes', maxLength: 1398167, description: '`0x01 || crypto_box_seal(image bytes, feedback_pk)`, at most 1 MiB plus 49 bytes decoded.', x-data-class: personal }
     FeedbackPage:
       type: object
       additionalProperties: false

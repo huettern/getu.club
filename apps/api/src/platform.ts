@@ -7,7 +7,7 @@ import { tx, withAccount, withClub, withPlatform, type Q } from "./db.js";
 import type { Db } from "./db.js";
 import { isV2Api } from "./edge.js";
 import { HttpError } from "./errors.js";
-import { SELECT as FEEDBACK_SELECT } from "./feedback.js";
+import { select as feedbackSelect } from "./feedback.js";
 import { checkFeatures, FEATURES, PACKET_OF, type Feature } from "./features.js";
 import { fullName, invitePerson, namePart, removePerson, updatePerson } from "./people.js";
 import { sha256 } from "./password.js";
@@ -39,7 +39,7 @@ export type FeedbackQuery = { clubId?: string; status?: string };
 /** Feedback of all clubs: the club tables are closed to the platform scope, so read each club in its own scope. */
 export async function allFeedback(db: Db, q: FeedbackQuery) {
   const clubs = (await withPlatform(db, (c) => c.query('SELECT id, name FROM club WHERE ($1::uuid IS NULL OR id = $1)', [q.clubId ?? null]))).rows;
-  const rows = await Promise.all(clubs.map(async (k) => (await withClub(db, k.id, (c) => c.query(`${FEEDBACK_SELECT} WHERE ($1::text IS NULL OR f.status = $1) ORDER BY f.at DESC, f.id LIMIT 200`, [q.status ?? null]))).rows.map((r) => ({ ...r, clubId: k.id, clubName: k.name }))));
+  const rows = await Promise.all(clubs.map(async (k) => (await withClub(db, k.id, (c) => c.query(`${feedbackSelect()} WHERE ($1::text IS NULL OR f.status = $1) ORDER BY f.at DESC, f.id LIMIT 200`, [q.status ?? null]))).rows.map((r) => ({ ...r, clubId: k.id, clubName: k.name }))));
   return rows.flat().sort((a, b) => +b.at - +a.at).slice(0, 200);
 }
 
@@ -311,9 +311,9 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   api.get("/feedback-export", { preValidation: keyAuth(db), schema: { querystring: feedbackQuery } }, async (req) => allFeedback(db, req.query as FeedbackQuery));
   api.get("/feedback-export/:id/screenshot", { preValidation: keyAuth(db), schema: { querystring: { type: "object", required: ["clubId"], properties: { clubId: { type: "string", format: "uuid" } } } } }, async (req, reply) => {
-    const row = (await withClub(db, (req.query as { clubId: string }).clubId, (c) => c.query("SELECT screenshot, screenshot_type FROM feedback WHERE id::text = $1", [(req.params as { id: string }).id]))).rows[0];
-    if (!row?.screenshot) throw new HttpError(404, "not_found");
-    return reply.header("Content-Security-Policy", "default-src 'none'").header("X-Content-Type-Options", "nosniff").type(row.screenshot_type).send(row.screenshot);
+    const row = (await withClub(db, (req.query as { clubId: string }).clubId, (c) => c.query("SELECT screenshot, screenshot_type, screenshot_sealed FROM feedback WHERE id::text = $1", [(req.params as { id: string }).id]))).rows[0];
+    if (!row?.screenshot && !row?.screenshot_sealed) throw new HttpError(404, "not_found");
+    return reply.header("Content-Security-Policy", "default-src 'none'").header("X-Content-Type-Options", "nosniff").type(row.screenshot ? row.screenshot_type : "application/octet-stream").send(row.screenshot ?? row.screenshot_sealed);
   });
 
   const args = (q: { clubId?: string; area?: string; from?: string; to?: string }, cursor: string | null, limit: number) => [q.clubId ?? null, q.area ?? null, q.from ?? null, q.to ?? null, cursor, limit];

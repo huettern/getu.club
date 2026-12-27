@@ -1,4 +1,7 @@
+import sodium from "libsodium-wrappers-sumo";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createKey } from "../src/feedback-key-cli.js";
+import { sealStoredFeedback } from "../src/feedback.js";
 import { processOutbox, setTransport } from "../src/mail.js";
 import { addLogin, as, setup } from "./helpers.js";
 
@@ -35,15 +38,16 @@ describe("storing", () => {
     expect((await outbox())[0].status).toBe("pending"); // retry scheduled, not lost
   });
 
-  it("mails the webmaster with Reply-To for a verified sender, none otherwise; html escapes the text", async () => {
+  it("mails the webmaster with Reply-To for a verified sender, none otherwise; no message and no sender name, html escapes the page title", async () => {
     setTransport({ sendMail: async (m) => void sent.push(m) });
     await s.db.query("DELETE FROM mail_outbox");
-    await (await as(s.app, "marco"))("POST", "/feedback", { ...ok, text: "<script>alert(1)</script> & mehr", page: { path: "/anwesenheit", title: "Anwesenheit" } });
+    await (await as(s.app, "marco"))("POST", "/feedback", { ...ok, text: "Geheime Nachricht", page: { path: "/anwesenheit", title: "<script>" } });
     await (await as(s.app, "umsteiger"))("POST", "/feedback", { kind: "idea", text: "Ohne Seite bitte", client });
     await processOutbox(s.db, s.cfg);
     const [a, u] = sent.slice(-2);
-    expect(a).toMatchObject({ to: "webmaster@getu.test", replyTo: "marco@getu.test", subject: "[GeTu.club Feedback] Fehler · Anwesenheit" });
-    expect(a.text).toContain("<script>alert(1)</script> & mehr");
+    expect(a).toMatchObject({ to: "webmaster@getu.test", replyTo: "marco@getu.test", subject: "[GeTu.club Feedback] Fehler · <script>" });
+    expect(a.text).toContain("Neues Feedback (Fehler, <script>) – lesen auf der Plattform-Seite Feedback");
+    for (const body of [a.text, a.html]) expect(body).not.toMatch(/Geheime Nachricht|Marco|marco@/);
     expect(a.text).toContain("http://localhost:8080/anwesenheit"); // redact() leaves an ordinary path alone
     expect(a.html).toContain("&#60;script&#62;");
     expect(a.html).not.toContain("<script>");
@@ -53,7 +57,7 @@ describe("storing", () => {
     expect(u.replyTo).toBeUndefined();
     expect(u.subject).toBe("[GeTu.club Feedback] Verbesserung · ohne Seite");
     const rows = await outbox();
-    expect(rows[0].text_body).toContain("<script>"); // the stored body keeps the text; only links are redacted
+    expect(rows[0].text_body).not.toContain("Geheime Nachricht");
     expect(rows[0].text_body).toContain("/anwesenheit");
   });
 
@@ -188,5 +192,95 @@ describe("screenshot", () => {
     const m = sent[sent.length - 1];
     expect(m.text).toContain("mit Bildschirmfoto");
     expect(m.attachments).toBeUndefined();
+  });
+});
+
+describe("sealed (FEEDBACK_PK)", () => {
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.alloc(100, 7)]);
+  const plainRows = async () => (await s.db.query("SELECT count(*)::int AS n FROM feedback WHERE text IS NOT NULL OR screenshot IS NOT NULL")).rows[0].n;
+  let keys: { publicKey: Uint8Array; privateKey: Uint8Array };
+  let pk = "";
+  const box = (plain: Buffer) => Buffer.concat([Buffer.from([1]), sodium.crypto_box_seal(plain, keys.publicKey)]);
+  const open = (b: Buffer) => {
+    expect(b[0]).toBe(1);
+    return Buffer.from(sodium.crypto_box_seal_open(b.subarray(1), keys.publicKey, keys.privateKey));
+  };
+  const row = async (id: string) => (await s.db.query("SELECT * FROM feedback WHERE id = $1", [id])).rows[0];
+
+  beforeAll(async () => {
+    await sodium.ready;
+    keys = sodium.crypto_box_keypair();
+    pk = Buffer.from(keys.publicKey).toString("hex");
+  });
+  afterAll(() => void (s.cfg.feedbackPk = undefined));
+
+  it("the start-up step seals stored rows once and refuses a malformed key", async () => {
+    const marco = await as(s.app, "marco");
+    const id = (await marco("POST", "/feedback", { ...ok, text: "Vor dem Schlüssel", screenshot: { type: "image/png", data: png.toString("base64") } })).json().id;
+    const n = await plainRows();
+    await expect(sealStoredFeedback(s.db, "abc")).rejects.toThrow("FEEDBACK_PK");
+    expect(await plainRows()).toBe(n);
+    expect(await sealStoredFeedback(s.db, pk)).toBe(n);
+    expect(await plainRows()).toBe(0);
+    const r = await row(id);
+    expect(open(r.text_sealed).toString()).toBe("Vor dem Schlüssel");
+    expect(open(r.screenshot_sealed).equals(png)).toBe(true);
+    expect(await sealStoredFeedback(s.db, pk)).toBe(0);
+    expect((await row(id)).text_sealed.equals(r.text_sealed)).toBe(true);
+  });
+
+  it("seals what a v1 or v2 client sends in clear; neither list carries the message", async () => {
+    s.cfg.feedbackPk = pk;
+    const admin = await as(s.app, "lea", "v2");
+    for (const version of ["v1", "v2"] as const) {
+      const r = await (await as(s.app, "marco", version))("POST", "/feedback", { ...ok, text: "  Alter Client  ", screenshot: { type: "image/png", data: png.toString("base64") } });
+      expect(r.statusCode).toBe(201);
+      expect(r.json()).toMatchObject({ text: "", hasScreenshot: true });
+      expect("textSealed" in r.json()).toBe(version === "v2");
+      const stored = await row(r.json().id);
+      expect([stored.text, stored.screenshot, stored.screenshot_type]).toEqual([null, null, "image/png"]);
+      expect(open(stored.text_sealed).toString()).toBe("Alter Client");
+      expect(open(stored.screenshot_sealed).equals(png)).toBe(true);
+      expect((await admin("GET", `/feedback/${r.json().id}/screenshot`)).statusCode).toBe(404);
+    }
+    expect(await plainRows()).toBe(0);
+    const list = (await admin("GET", "/feedback")).json();
+    expect(list.every((f: any) => f.text === "" && f.textSealed)).toBe(true);
+    expect(JSON.stringify(list)).not.toContain("Alter Client");
+    expect((await (await as(s.app, "lea"))("GET", "/feedback")).json()[0]).not.toHaveProperty("textSealed");
+  });
+
+  it("stores a client's sealed boxes as sent and serves the screenshot box to the export key", async () => {
+    const marco = await as(s.app, "marco", "v2");
+    const [t, shot] = [box(Buffer.from("Neu")), box(png)];
+    const r = await marco("POST", "/feedback", { kind: "idea", client, textSealed: t.toString("base64url"), screenshotSealed: { type: "image/png", data: shot.toString("base64url") } });
+    expect(r.statusCode).toBe(201);
+    expect(r.json()).toMatchObject({ text: "", textSealed: t.toString("base64url"), hasScreenshot: true });
+    expect((await row(r.json().id)).screenshot_sealed.equals(shot)).toBe(true);
+    const headers = { authorization: `Bearer ${await createKey(s.db, "test")}` };
+    const list = (await s.app.inject({ method: "GET", url: "/api/v2/feedback-export", headers })).json();
+    expect(list.find((f: any) => f.id === r.json().id)).toMatchObject({ textSealed: t.toString("base64url"), clubId: s.clubId });
+    const img = await s.app.inject({ method: "GET", url: `/api/v2/feedback-export/${r.json().id}/screenshot?clubId=${s.clubId}`, headers });
+    expect(img.headers["content-type"]).toBe("application/octet-stream");
+    expect(img.rawPayload.equals(shot)).toBe(true);
+  });
+
+  it("needs exactly one of text and textSealed, a suite byte 1 box of legal length, and v1 knows no sealed field", async () => {
+    const marco = await as(s.app, "marco", "v2");
+    const n = await count();
+    const textSealed = box(Buffer.from("x")).toString("base64url");
+    const data = box(png).toString("base64url");
+    const base = { kind: "bug", client };
+    for (const b of [
+      base, { ...ok, textSealed },
+      { ...ok, screenshot: { type: "image/png", data: png.toString("base64") }, screenshotSealed: { type: "image/png", data } },
+      { ...base, textSealed: Buffer.concat([Buffer.from([2]), Buffer.alloc(60)]).toString("base64url") },
+      { ...base, textSealed: Buffer.concat([Buffer.from([1]), Buffer.alloc(48)]).toString("base64url") },
+      { ...base, textSealed: Buffer.concat([Buffer.from([1]), Buffer.alloc(20_050)]).toString("base64url") },
+      { ...base, textSealed, screenshotSealed: { type: "image/png", data: Buffer.concat([Buffer.from([1]), Buffer.alloc(1024 * 1024 + 49)]).toString("base64url") } },
+      { ...base, textSealed, screenshotSealed: { type: "image/gif", data } },
+    ]) expect((await marco("POST", "/feedback", b)).statusCode).toBe(400);
+    expect((await (await as(s.app, "marco"))("POST", "/feedback", { ...base, textSealed })).statusCode).toBe(400);
+    expect(await count()).toBe(n);
   });
 });

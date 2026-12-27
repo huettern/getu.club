@@ -36,6 +36,8 @@ export type Config = {
   preloginSecret: string;
   /** Hex of the support team's X25519 public key (`SUPPORT_PK`); empty refuses every grant. */
   supportPk?: string;
+  /** Hex of the feedback sealing key (`FEEDBACK_PK`); empty stores feedback in plaintext. */
+  feedbackPk?: string;
   /** Where the request log goes instead of stdout (a test reads it). */
   logStream?: NodeJS.WritableStream;
   mailEnabled: boolean; smtpHost: string; smtpPort: number; smtpUser: string; smtpPassword: string; mailFrom: string;

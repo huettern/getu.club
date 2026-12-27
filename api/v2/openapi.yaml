@@ -448,9 +448,19 @@ paths:
 
         At most 10 per person per hour (429 `rate_limited`).
 
-        Optional `screenshot`: JPEG or PNG as base64, at most 1 MiB decoded, the
-        bytes must match `type` (400 `validation` otherwise). Stored with the
-        feedback; the mail only says «mit Bildschirmfoto».
+        The message is sealed on the device to the platform's feedback sealing
+        key (crypto spec §9): `textSealed`, and `screenshotSealed` for an
+        opted-in screenshot. Exactly one of `text` and `textSealed`, at most one
+        of `screenshot` and `screenshotSealed` (400 `validation`).
+
+        `text` and `screenshot` are deprecated; while the server has a feedback
+        sealing key it seals them before storing. `screenshot`: JPEG or PNG as
+        base64, at most 1 MiB decoded, the bytes must match `type` (400
+        `validation` otherwise). A sealed box is checked for its suite byte and
+        length only.
+
+        The mail carries no message, screenshot or sender name; it only says
+        «mit Bildschirmfoto».
       requestBody:
         required: true
         content:
@@ -460,7 +470,6 @@ paths:
               additionalProperties: false
               required:
                 - kind
-                - text
                 - client
               properties:
                 kind:
@@ -469,12 +478,24 @@ paths:
                   type: string
                   minLength: 5
                   maxLength: 5000
+                  deprecated: true
+                textSealed:
+                  $ref: '#/components/schemas/Bytes'
+                  minLength: 67
+                  maxLength: 26734
+                  description: >-
+                    `0x01 || crypto_box_seal(utf8(text), feedback_pk)`, 50 to 20
+                    050 bytes decoded.
+                  x-data-class: personal
                 page:
                   $ref: '#/components/schemas/FeedbackPage'
                 client:
                   $ref: '#/components/schemas/FeedbackClient'
                 screenshot:
                   $ref: '#/components/schemas/FeedbackScreenshot'
+                  deprecated: true
+                screenshotSealed:
+                  $ref: '#/components/schemas/FeedbackScreenshotSealed'
       responses:
         '201':
           description: Stored.
@@ -576,9 +597,10 @@ paths:
       tags:
         - feedback
       summary: Screenshot of a feedback item
+      deprecated: true
       description: >-
         Role club_admin. 404 when the item has no screenshot
-        (`Feedback.hasScreenshot` is false).
+        (`Feedback.hasScreenshot` is false) or it is sealed.
       responses:
         '200':
           description: The image.
@@ -6243,7 +6265,8 @@ paths:
       description: >-
         Platform admin only (403 otherwise). Read only. Newest first, at most
         200 over all clubs. `hasScreenshot` says whether one exists; the image
-        itself is only served to the club's own admins.
+        is served by `exportFeedbackScreenshot`. A sealed message is in
+        `textSealed` (`text` is `""`).
       parameters:
         - name: clubId
           in: query
@@ -6330,7 +6353,8 @@ paths:
       description: >-
         Same key authentication as `exportFeedback`. `clubId` is the `clubId` of
         the item in the feed. 404 when the item has no screenshot or belongs to
-        another club.
+        another club. A sealed screenshot comes as the sealed box,
+        `application/octet-stream`.
       security:
         - bearerAuth: []
       parameters:
@@ -6349,6 +6373,10 @@ paths:
                 type: string
                 format: binary
             image/png:
+              schema:
+                type: string
+                format: binary
+            application/octet-stream:
               schema:
                 type: string
                 format: binary
@@ -8762,6 +8790,16 @@ components:
           $ref: '#/components/schemas/FeedbackKind'
         text:
           type: string
+          deprecated: true
+          description: '`""` when the message is sealed.'
+        textSealed:
+          type:
+            - string
+            - 'null'
+          description: >-
+            Optional; always sent: the sealed message (base64url), only the
+            feedback sealing key opens it. Null while it is stored in plaintext.
+          x-data-class: personal
         page:
           $ref: '#/components/schemas/FeedbackPage'
           description: Null when no page was recorded.
@@ -8791,6 +8829,25 @@ components:
           description: >-
             Base64 (standard alphabet, padded) of the image; at most 1 MiB
             decoded.
+    FeedbackScreenshotSealed:
+      type: object
+      additionalProperties: false
+      required:
+        - type
+        - data
+      properties:
+        type:
+          type: string
+          x-extensible-enum:
+            - image/jpeg
+            - image/png
+        data:
+          $ref: '#/components/schemas/Bytes'
+          maxLength: 1398167
+          description: >-
+            `0x01 || crypto_box_seal(image bytes, feedback_pk)`, at most 1 MiB
+            plus 49 bytes decoded.
+          x-data-class: personal
     FeedbackPage:
       type: object
       additionalProperties: false
@@ -10862,6 +10919,10 @@ components:
       additionalProperties:
         type: integer
         minimum: 0
+    Bytes:
+      type: string
+      pattern: ^[A-Za-z0-9_-]*$
+      description: Bytes, base64url without padding.
     NullableSealed:
       type:
         - string
@@ -10881,10 +10942,6 @@ components:
         A field envelope of crypto spec §5 (suite, scope, epoch, nonce,
         ciphertext with tag), base64url without padding. Every module refers to
         this schema for a sealed property (ADR 0002 decision 4).
-    Bytes:
-      type: string
-      pattern: ^[A-Za-z0-9_-]*$
-      description: Bytes, base64url without padding.
     Membership:
       type: object
       required:

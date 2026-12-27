@@ -3,6 +3,7 @@ import { buildApp } from "./app.js";
 import { startBackupTimer } from "./backup.js";
 import { purgeClosedAcceptances } from "./crypto.js";
 import { assertPreloginSecret } from "./auth.js";
+import { sealStoredFeedback } from "./feedback.js";
 import { pruneLogs, startGrantWorker } from "./support.js";
 import { prepareDatabase } from "./db.js";
 import { assertMailGuard, setTransport, smtpTransport, startMailWorker } from "./mail.js";
@@ -17,6 +18,7 @@ if (!["dev", "test", "prod"].includes(appEnv)) {
   process.exit(1);
 }
 const publicUrl = process.env.PUBLIC_URL ?? "http://localhost:8080";
+const feedbackPk = (process.env.FEEDBACK_PK ?? "").toLowerCase();
 // the owner connection migrates, seeds and dumps; requests and workers connect as getu_app, which row-level security binds.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const appPool = new pg.Pool({ connectionString: process.env.DATABASE_APP_URL ?? process.env.DATABASE_URL });
@@ -24,6 +26,8 @@ const appPool = new pg.Pool({ connectionString: process.env.DATABASE_APP_URL ?? 
 try {
   await prepareDatabase(pool, appEnv);
   if (process.env.SEED_ON_START === "true") await seed(pool);
+  // Before listening, so no request sees a plaintext row once the key is set.
+  if (feedbackPk) console.log(`FEEDBACK_PK is set: sealed ${await sealStoredFeedback(pool, feedbackPk)} stored feedback rows.`);
   const role = (await appPool.query("SELECT rolsuper OR rolbypassrls AS bypass FROM pg_roles WHERE rolname = current_user")).rows[0];
   if (role.bypass && appEnv === "prod") throw new Error("Refusing to run: the request path (DATABASE_APP_URL) must connect as a role without superuser and BYPASSRLS.");
 } catch (e) {
@@ -38,6 +42,7 @@ const cfg = {
   buildDate: process.env.APP_BUILD_DATE ?? "",
   trustProxy: process.env.TRUST_PROXY ?? "",
   preloginSecret: process.env.PRELOGIN_SECRET ?? "",
+  feedbackPk,
   supportPk: (process.env.SUPPORT_PK ?? "").toLowerCase(),
   dump: ["pg_dump", "-Fc", "--dbname", process.env.DATABASE_URL ?? ""],
   mailEnabled: process.env.MAIL_ENABLED === "true",

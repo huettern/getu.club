@@ -450,7 +450,7 @@ paths:
       operationId: listPlatformFeedback
       tags: [platform]
       summary: Feedback of all clubs
-      description: Platform admin only (403 otherwise). Read only. Newest first, at most 200 over all clubs. `hasScreenshot` says whether one exists; the image itself is only served to the club's own admins.
+      description: Platform admin only (403 otherwise). Read only. Newest first, at most 200 over all clubs. `hasScreenshot` says whether one exists; the image is served by `exportFeedbackScreenshot`. A sealed message is in `textSealed` (`text` is `""`).
       parameters:
         - name: clubId
           in: query
@@ -503,7 +503,7 @@ paths:
       operationId: exportFeedbackScreenshot
       tags: [feedback]
       summary: Screenshot of a feedback item for scripts
-      description: Same key authentication as `exportFeedback`. `clubId` is the `clubId` of the item in the feed. 404 when the item has no screenshot or belongs to another club.
+      description: Same key authentication as `exportFeedback`. `clubId` is the `clubId` of the item in the feed. 404 when the item has no screenshot or belongs to another club. A sealed screenshot comes as the sealed box, `application/octet-stream`.
       security:
         - bearerAuth: []
       parameters:
@@ -517,6 +517,7 @@ paths:
           content:
             image/jpeg: { schema: { type: string, format: binary } }
             image/png: { schema: { type: string, format: binary } }
+            application/octet-stream: { schema: { type: string, format: binary } }
         '400': { $ref: 'core.yaml#/components/responses/Validation' }
         '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
         '404': { $ref: 'core.yaml#/components/responses/NotFound' }

@@ -36,6 +36,8 @@ services:
       PRELOGIN_SECRET: ${PRELOGIN_SECRET:?set PRELOGIN_SECRET in the env file}
       # hex of the support team's X25519 public key (ADR 0024); empty refuses every support grant
       SUPPORT_PK: ${SUPPORT_PK:-}
+      # hex of the feedback sealing key (ADR 0024); empty stores feedback in plaintext, set it and stored rows are sealed at the next start
+      FEEDBACK_PK: ${FEEDBACK_PK:-}
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       PORT: "3000"
       BACKUP_DIR: /backups
