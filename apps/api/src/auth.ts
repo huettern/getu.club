@@ -292,7 +292,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       await endActing(c, hash);
       await c.query("DELETE FROM login_session WHERE token_hash = $1", [hash]);
     });
-    reply.clearCookie(COOKIE, { path: "/" }).status(204).send();
+    return reply.clearCookie(COOKIE, { path: "/" }).status(204).send();
   });
 
   const lastClub = async (accountId: string) => (await db.query("SELECT last_club_id AS last FROM account WHERE id = $1", [accountId])).rows[0]?.last as string | null;
@@ -390,7 +390,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     } catch (e: any) {
       throw e.code === "23505" ? new HttpError(409, "email_taken") : e;
     }
-    reply.status(202).send();
+    return reply.status(202).send();
   });
 
   // Invite pages are public: the token names the invite, the invite names its club, and only then is the person read.
@@ -536,7 +536,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   api.delete("/people/:id", admin, async (req, reply) => {
     await tx(db, (c) => removePerson(c, (req.params as any).id, req.user!, "delete"));
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   api.delete("/people/:id/invite", admin, async (req, reply) => {
@@ -546,7 +546,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       if (!p) throw new HttpError(404, "not_found");
       if ((await c.query("DELETE FROM invite WHERE person_id = $1 AND used_at IS NULL", [id])).rowCount) await audit(c, req.user!, "people", "invite.revoke", `Einmal-Link für «${p.name}» widerrufen`, { personId: id });
     });
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   api.post("/people/:id/invite", { ...admin, schema: { body: { type: ["object", "null"], additionalProperties: false, properties: { send: { type: "boolean" } } } } }, async (req) => {
@@ -588,5 +588,6 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const email = (req.body as { email: string }).email.trim().toLowerCase();
     reply.status(202).send();
     await requestReset(email).catch((e) => req.log.error({ errClass: e?.constructor?.name }));
+    return reply;
   });
 }

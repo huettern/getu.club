@@ -63,15 +63,12 @@ const WRITTEN: [RegExp, string][] = [[/absences/, "Abwesenheit geändert"], [/hi
 
 /** Every change made while acting as a person gets a log line (ADR 0025): the route's own, else this one, without the body. A line that cannot be written turns the answer into 500. */
 function actingHook(app: FastifyInstance, db: Db) {
-  // A handler that sends without returning `reply` runs `onSend` twice: both runs wait for the same one line.
-  const lines = new WeakMap<object, Promise<unknown>>();
   app.addHook("onSend", async (req, reply, payload) => {
     const u = req.user;
     const route = (req.routeOptions.url ?? "").replace(/^\/api\/v2/, "");
-    if (!u?.actor || (u.actor.logged && !lines.has(req)) || req.method === "GET" || req.method === "HEAD" || reply.statusCode < 200 || reply.statusCode >= 300 || route.endsWith("/preview")) return payload;
+    if (!u?.actor || u.actor.logged || req.method === "GET" || req.method === "HEAD" || reply.statusCode < 200 || reply.statusCode >= 300 || route.endsWith("/preview")) return payload;
     try {
-      if (!lines.has(req)) lines.set(req, tx(db, (c) => audit(c, u, "auth", "acting.write", WRITTEN.find(([re]) => re.test(route))?.[1] ?? `${req.method} ${route}`, { method: req.method, route, params: req.params ?? {} }), { clubId: u.clubId! }));
-      await lines.get(req);
+      await tx(db, (c) => audit(c, u, "auth", "acting.write", WRITTEN.find(([re]) => re.test(route))?.[1] ?? `${req.method} ${route}`, { method: req.method, route, params: req.params ?? {} }), { clubId: u.clubId! });
     } catch (e) {
       req.log.error(e);
       reply.status(500).removeHeader("content-type");

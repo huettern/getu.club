@@ -176,6 +176,6 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
 
   api.delete("/me/absences/:date", { ...coach, schema: day }, async (req, reply) => {
     await db.query("DELETE FROM absence WHERE person_id = $1 AND date = $2", [req.user!.id, (req.params as { date: string }).date]);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

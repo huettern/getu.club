@@ -185,7 +185,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
       if (!(await c.query("DELETE FROM training_time WHERE id = $1", [id])).rowCount) throw new HttpError(404, "not_found");
       await audit(c, req.user!, "plan", "training_time.delete", `Trainingszeit von «${name}» entfernt`, { timeId: id });
     });
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   const groupProps = { name: str, level: { type: "string" }, ...(v2 && { nameCt: ctProp, levelCt: ctProp }), coachesNeeded: { type: "integer", minimum: 0 }, ...(v2 ? { color: groupColor } : { rotation, perSession: { type: "integer", minimum: 0 } }), pos: { type: "integer" } };
@@ -305,6 +305,6 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
       if (!gone) throw new HttpError(404, "not_found");
       await audit(c, req.user!, "calendar", "calendar.delete", `Kalendereintrag «${gone.label}» (${dmy(gone.f)} bis ${dmy(gone.t)}) entfernt`, { entryId: id });
     });
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

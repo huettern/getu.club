@@ -1,5 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
+import { Writable } from "node:stream";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { buildApp } from "../src/app.js";
 import { addLogin, login, makeTraining, setup, ymd } from "./helpers.js";
 
 // ADR 0025: a club admin acts as another person. lea is the seeded club admin and platform admin.
@@ -87,6 +89,20 @@ describe("acting as a person", () => {
     expect((await call("PUT", `/me/absences/${ymd(21)}`, { kind: "E" })).statusCode).toBe(500);
     expect((await call("DELETE", `/me/absences/${ymd(21)}`)).statusCode).toBe(500);
     await s.db.query("ALTER TABLE audit_log DROP CONSTRAINT no_write");
+  });
+
+  it("answers a 204 once, also with the async onSend hooks", async () => {
+    let out = "";
+    const sink = new Writable({ write: (chunk, _e, done) => { out += chunk; done(); } });
+    const app = buildApp(s.appDb, { ...s.cfg, logStream: sink });
+    const coach = await make();
+    const { cookie } = await login(app, "lea");
+    const send = async (method: Method, url: string, payload?: object) => (await app.inject({ method, url: `/api/v2${url}`, cookies: cookie, payload })).statusCode;
+    expect(await send("PUT", "/me/acting-person", { personId: coach.id })).toBe(200);
+    expect(await send("DELETE", `/me/absences/${ymd(40)}`)).toBe(204);
+    expect(await send("DELETE", "/auth/session")).toBe(204);
+    await app.close();
+    expect(out).not.toContain("already sent");
   });
 
   it("attendance and feedback are the admin's", async () => {

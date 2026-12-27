@@ -58,12 +58,12 @@ export function reminderRoutes(api: FastifyInstance, db: Db) {
     // One phone, one person: a token another person left behind (a logout without network) moves to the caller.
     await db.query("DELETE FROM push_device WHERE token = $1 AND person_id <> $2", [b.token, req.user!.id]);
     await db.query("INSERT INTO push_device (person_id, token, platform) VALUES ($1, $2, $3) ON CONFLICT (club_id, token) DO UPDATE SET updated_at = now()", [req.user!.id, b.token, b.platform]);
-    reply.code(204).send();
+    return reply.code(204).send();
   });
 
   api.delete("/me/devices/:token", { ...coach, schema: { params: { type: "object", properties: { token: { type: "string" } } } } }, async (req, reply) => {
     await db.query("DELETE FROM push_device WHERE token = $1 AND person_id = $2", [(req.params as { token: string }).token, req.user!.id]);
-    reply.code(204).send();
+    return reply.code(204).send();
   });
 }
 

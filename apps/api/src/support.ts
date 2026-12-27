@@ -241,7 +241,7 @@ export function supportRoutes(api: FastifyInstance, db: Db, cfg: Pick<Config, "s
 
   api.delete("/club/grants/:id", admin, async (req, reply) => {
     await tx(db, (c) => endGrant(c, (req.params as { id: string }).id, req.user!.accountId, now()));
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // --- the support team
@@ -283,6 +283,6 @@ export function supportRoutes(api: FastifyInstance, db: Db, cfg: Pick<Config, "s
 
   api.delete("/support/session", { preValidation: auth(db, undefined, false) }, async (req, reply) => {
     await withOwnLog(req, db, 204, (c) => c.query("UPDATE login_session SET support_grant_id = NULL, club_id = NULL WHERE token_hash = $1 AND support_grant_id IS NOT NULL", [sha256(req.cookies[COOKIE]!)]));
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

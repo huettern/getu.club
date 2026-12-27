@@ -171,7 +171,7 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
       await upsertUnlock(c, id, { method: "password", methodId: "", wrapped });
       await c.query("DELETE FROM login_session WHERE account_id = $1 AND token_hash <> $2", [id, sha256(req.cookies[COOKIE]!)]);
     }, { accountId: id });
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   api.put("/account/unlocks", { ...account, schema: { body: unlockIn } }, async (req) => {
@@ -196,7 +196,7 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
       if (row.method === "password" || (row.method === "recovery" && (await c.query("SELECT count(*)::int AS n FROM account_unlock WHERE account_id = $1 AND method <> 'passkey'", [accountId])).rows[0].n === 1)) throw new HttpError(409, "last_fallback");
       await c.query("DELETE FROM account_unlock WHERE id = $1", [(req.params as { id: string }).id]);
     }, { accountId });
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // --- club keys
@@ -301,7 +301,7 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
         await insertWraps(c, ws, u.accountId, false);
       }
     });
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // --- reseal (ADR 0020 decision 4): the one-time encryption of plaintext values and the re-sealing of old epochs, by a club admin's client
@@ -440,14 +440,14 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
       await c.query("INSERT INTO club_escrow (sealed_crk, signer_account_id, sig) VALUES ($1, $2, $3) ON CONFLICT (club_id) DO UPDATE SET sealed_crk = EXCLUDED.sealed_crk, signer_account_id = EXCLUDED.signer_account_id, sig = EXCLUDED.sig, created_at = now()", [sealed, u.accountId, sig]);
       await audit(c, u, "system", "escrow.on", "Hinterlegung des Wiederherstellungsschlüssels bei der Plattform eingeschaltet");
     });
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   api.delete("/club/escrow", admin, async (req, reply) => {
     await tx(db, async (c) => {
       if ((await c.query("DELETE FROM club_escrow")).rowCount) await audit(c, req.user!, "system", "escrow.off", "Hinterlegung des Wiederherstellungsschlüssels bei der Plattform ausgeschaltet");
     });
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // --- privacy agreement
@@ -464,7 +464,7 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
     if ((await current()) !== version) throw new HttpError(409, "privacy_version_stale"); // Also while no version is set: there is nothing to accept.
     const channel = /^(web|android|ios)\//.exec(String(req.headers["x-client"] ?? ""))?.[1] ?? "unknown";
     await db.query("INSERT INTO privacy_acceptance (account_id, version, channel) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [req.user!.accountId, version, channel]);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }
 

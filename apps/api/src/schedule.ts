@@ -185,6 +185,6 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
       await markEdited(c, gone.group_session_id);
       await audit(c, req.user!, "plan", "slot.remove", `Leiterplatz von ${await groupSessionLabel(c, gone.group_session_id)} entfernt`, { groupSessionId: gone.group_session_id });
     });
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }
