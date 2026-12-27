@@ -1,5 +1,7 @@
 # Schlüssel und Entsperren
 
+*[English](en/keys.md)*
+
 ## Was ist mein Schlüssel?
 
 Jedes Konto hat einen eigenen Schlüssel. Er gehört nur dir. Mit ihm öffnet GeTu.club die verschlüsselten Daten deines Vereins und schützt, was du neu einträgst. Du musst ihn nie selbst eingeben oder abspeichern: Er wird aus deinem Login-Passwort geöffnet.

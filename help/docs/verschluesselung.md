@@ -4,7 +4,7 @@
 
 ## Kurz gesagt
 
-GeTu.club verschlüsselt die Daten deines Vereins auf deinem Gerät, bevor sie den Server erreichen. Namen, Notizen, J+S-Nummern und Löhne liegen dann auf dem Server nur als unlesbarer Zeichensalat. Lesen können sie nur die Mitglieder deines Vereins, die sie für ihre Aufgabe brauchen. Wir, die Betreiber der Plattform, können sie nicht lesen. Dasselbe gilt für alle, die den Server, die Datenbank oder eine Sicherungskopie in die Hände bekommen. Ausnahme: Ein Admin deines Vereins gibt dem Support ausdrücklich einen befristeten Zugriff (siehe unten).
+GeTu.club verschlüsselt die Daten deines Vereins auf deinem Gerät, bevor sie den Server erreichen. Namen, Notizen, J+S-Nummern und Löhne liegen dann auf dem Server nur als unlesbarer Zeichensalat. Lesen können sie nur die Mitglieder deines Vereins, die sie für ihre Aufgabe brauchen. Wir, die Betreiber der Plattform, können sie nicht lesen. Dasselbe gilt für alle, die den Server, die Datenbank oder eine Sicherungskopie in die Hände bekommen. Ausnahmen gibt es nur, wenn dein Verein sie einschaltet: Ein Admin gibt dem Support ausdrücklich einen befristeten Zugriff, oder der Verein nutzt die Treuhand (siehe unten).
 
 Das nennt man **Ende-zu-Ende-Verschlüsselung**: Die Daten sind nur an den beiden Enden lesbar, auf deinem Gerät und auf den Geräten deiner Vereinskolleginnen und -kollegen, nie dazwischen.
 
@@ -68,7 +68,7 @@ Fragt ein Server nach schwächeren Argon2id-Einstellungen, als die Spezifikation
 
 ### Die Schlüssel des Vereins
 
-- Ein Verein hat je einen Schlüssel pro Bereich: **Verein** (Texte), **Personen** und **J+S**, dazu einen Suchschlüssel für J+S-Nummern. Leitende bekommen Verein und Personen, J+S-Coaches zusätzlich J+S und den Suchschlüssel, Admins alles.
+- Ein Verein hat je einen Schlüssel pro Bereich: **Verein** (Texte), **Personen** und **J+S**, dazu einen Suchschlüssel für J+S-Nummern. Leitende bekommen Verein und Personen, J+S-Coaches zusätzlich J+S und den Suchschlüssel, Admins alle, damit sie die Schlüssel weitergeben können. J+S-Nummern und den NDS-Export zeigt die App trotzdem nur J+S-Coaches.
 - Ein Admin verschlüsselt jeden Bereichsschlüssel in der Web-App an den öffentlichen Schlüssel jedes berechtigten Mitglieds und signiert ihn.
 - Wer welche Schlüssel hat, steht in einer **Mitgliederliste mit Hash-Kette**, deren Einträge Admins signieren. Jede App prüft Kette und Signaturen. Einen Eintrag ohne Admin-Signatur, eine umgeschriebene oder abgeschnittene Liste erkennt sie und warnt. Zudem prüft jede App, ob in der Liste wirklich dein eigener Schlüssel steht.
 - Eine Lücke bleibt beim Beitritt: Mit einer Einladung per E-Mail könnte ein böswilliger Server den Schlüssel eines neuen Mitglieds austauschen, bevor ein Admin ihn signiert. Das erkennt nur die Prüfung des eigenen Schlüssels oder ein Vergleich der Schlüssel-Fingerabdrücke unter Admins. Einladungen ohne diese Lücke kommen später.
@@ -87,7 +87,7 @@ Die **Treuhand** ist eine freiwillige Absicherung für Vereine, die fürchten, i
 - **Wer sie öffnen kann:** Nur wer den privaten Treuhandschlüssel der Plattform hat. Die Betreiber bewahren ihn offline auf, nie auf einem Server oder in einem Repository. Die Web-App bringt den öffentlichen Schlüssel fest eingebaut mit und nimmt ihn nie aus einer Antwort des Servers. Solange die Web-App selbst unverändert ist, kann ein manipulierter Server also keinen eigenen Schlüssel unterschieben (siehe «Grenzen»).
 - **Der Preis:** Mit eingeschalteter Treuhand **können die Betreiber im Notfall alle Daten des Vereins öffnen**. Die Treuhand tauscht also ein Stück Vertraulichkeit gegen die Sicherheit, die Daten nicht zu verlieren. Ohne Treuhand liegt die Verantwortung ganz beim Verein.
 - **Ausschalten:** Die Plattform könnte die Box behalten haben. Darum erstellt die App beim Ausschalten zuerst einen neuen Vereins-Wiederherstellungsschlüssel (mit neuem Blatt) und neue Bereichsschlüssel und löscht die Box erst danach. Was danach geschrieben wird, kann der alte Treuhandschlüssel nicht mehr öffnen. Was vorher geschrieben wurde, bleibt für ihn lesbar. Das gilt auch für den Suchschlüssel der J+S-Nummern, der nie erneuert wird: Mit ihm lassen sich J+S-Nummern durch Ausprobieren herausfinden.
-- **Stand heute:** Die Treuhand wird noch nicht angeboten.
+- **Wo:** Ein Admin schaltet sie unter «Admin», «Schlüssel» mit «Treuhand einschalten» ein.
 
 ### Support-Zugriff
 

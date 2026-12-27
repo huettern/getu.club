@@ -1,0 +1,27 @@
+# Turner:innen und Gruppen
+
+*[English](en/admin-gymnasts.md)*
+
+Das können Hauptleitung und Admins. Turner:innen haben kein Login.
+
+## Turner:in hinzufügen
+
+1. Öffne «Admin», dann «Turner:innen».
+2. Klicke auf «Turner:in hinzufügen».
+3. Wähle «Neue Person» und gib den Namen ein. Hat die Person schon ein Login, wähle «Bestehende Person».
+4. Wähle die Gruppe und klicke auf «Hinzufügen».
+
+Die Person erscheint danach in der [Anwesenheit](anwesenheit.md) ihrer Gruppe.
+
+## Gruppe wechseln oder Namen ändern
+
+1. Klicke bei der Person auf «Bearbeiten».
+2. Ändere den Namen oder die Gruppe.
+
+## Jemand hört auf
+
+Klicke auf «⋯» und dann auf «Archivieren». Die bisherigen Anwesenheiten bleiben erhalten. Mit «Archivierte anzeigen» und «Wiederherstellen» holst du die Person zurück.
+
+## Gruppen
+
+«Admin», «Gruppen» zeigt alle Gruppen mit Training, Zeit und Turner:innen. Neue Gruppen legst du beim [Trainingsplan](admin-trainingsplan.md) an. «+ Gruppe» und «Bearbeiten» führen dich dorthin.

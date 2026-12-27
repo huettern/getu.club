@@ -23,8 +23,47 @@ markdown_extensions:
       permalink: true
 nav:
   - Übersicht: index.md
+  - Für alle:
+      - Anmelden und Passwort: anmelden.md
+      - Start: start.md
+      - Anwesenheit: anwesenheit.md
+      - Leiterplanung und Verfügbarkeit: leiterplanung.md
+      - Trainingsplan: trainingsplan.md
+      - Elemente und Übungen: elemente.md
+      - Wettkämpfe und Jahresrangliste: wettkaempfe.md
+      - Benachrichtigungen: benachrichtigungen.md
+      - Feedback senden: feedback.md
+      - Telefon-Apps: apps.md
+  - Für Admins und Hauptleitung:
+      - Personen, Rollen und Logins: admin-personen.md
+      - Turner:innen und Gruppen: admin-turnerinnen.md
+      - Trainingsplan einrichten: admin-trainingsplan.md
+      - Kalender: admin-kalender.md
+      - J+S und NDS-Export: admin-js.md
+      - Entschädigung: admin-entschaedigung.md
+      - Verein und Schlüssel: admin-verein.md
   - Verschlüsselung: verschluesselung.md
   - Schlüssel und Entsperren: schluessel.md
   - English:
       - Overview: en/index.md
+      - For everyone:
+          - Login and password: en/login.md
+          - Start page and roles: en/start.md
+          - Attendance: en/attendance.md
+          - Coach planning and availability: en/coach-planning.md
+          - Training plan: en/training-plan.md
+          - Elements and routines: en/elements.md
+          - Contests and season ranking: en/contests.md
+          - Notifications: en/notifications.md
+          - Sending feedback: en/feedback.md
+          - Phone apps: en/apps.md
+      - For admins and head coaches:
+          - People, roles and logins: en/admin-people.md
+          - Gymnasts and groups: en/admin-gymnasts.md
+          - Setting up the training plan: en/admin-training-plan.md
+          - Calendar: en/admin-calendar.md
+          - J+S and NDS export: en/admin-js.md
+          - Pay: en/admin-pay.md
+          - Club and keys: en/admin-club.md
       - Encryption: en/encryption.md
+      - Keys and unlocking: en/keys.md

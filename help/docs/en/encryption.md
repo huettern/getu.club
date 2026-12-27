@@ -4,7 +4,7 @@
 
 ## In short
 
-GeTu.club encrypts your club's data on your device before it reaches the server. On the server, names, notes, J+S numbers and pay are then stored only as unreadable scrambled text. Only the members of your club who need them for their role can read them. We, the people who run the platform, cannot read them. Neither can anyone who gets hold of the server, the database or a backup. One exception: an admin of your club explicitly gives support time-limited access (see below).
+GeTu.club encrypts your club's data on your device before it reaches the server. On the server, names, notes, J+S numbers and pay are then stored only as unreadable scrambled text. Only the members of your club who need them for their role can read them. We, the people who run the platform, cannot read them. Neither can anyone who gets hold of the server, the database or a backup. There are exceptions only if your club turns them on: an admin explicitly gives support time-limited access, or the club uses escrow (see below).
 
 This is called **end-to-end encryption**: the data is readable only at the two ends, on your device and on the devices of your fellow club members, never in between.
 
@@ -17,7 +17,7 @@ This is called **end-to-end encryption**: the data is readable only at the two e
 
 ## What does this mean for me?
 
-- **In daily use you notice almost nothing.** You log in with your password as usual. Logging in also opens your key ([Schlüssel und Entsperren](../schluessel.md), German).
+- **In daily use you notice almost nothing.** You log in with your password as usual. Logging in also opens your key ([Keys and unlocking](keys.md)).
 - **Your password matters more than elsewhere.** It opens not only your account but also your key. The server does not know your password and cannot give it back to you.
 - **Keep your recovery sheet.** If you forget your password, an e-mail link lets you log in again. After that, only the sheet or another unlock method you set up can open your key. Without either, you get a new key, and an admin has to share the club's data with you again.
 - **Admins carry a bit more responsibility.** Before a club can store personal data encrypted, it needs at least two admins with a key set up. It should also keep the club recovery sheet printed in a safe place. If every admin loses their key and the sheet is gone, the encrypted data is lost once the switch is complete. We cannot restore it either, unless the club has turned on escrow (see below).
@@ -68,7 +68,7 @@ If a server asks for weaker Argon2id settings than the specification requires, t
 
 ### The club's keys
 
-- A club has one key per area: **club** (texts), **people** and **J+S**, plus a search key for J+S numbers. Coaches get club and people, J+S coaches also J+S and the search key, admins everything.
+- A club has one key per area: **club** (texts), **people** and **J+S**, plus a search key for J+S numbers. Coaches get club and people, J+S coaches also J+S and the search key, admins all of them, so that they can pass the keys on. The app still shows J+S numbers and the NDS export only to J+S coaches.
 - In the web app, an admin encrypts each area key to the public key of every entitled member and signs it.
 - Who holds which keys is recorded in a **hash-chained member list** whose entries admins sign. Every app checks the chain and the signatures. It detects and warns about an entry without an admin signature, or a list that was rewritten or cut short. Every app also checks that the list really holds your own key.
 - One gap remains at joining: with an invitation by e-mail, a malicious server could swap a new member's key before an admin signs it. Only the own-key check or admins comparing key fingerprints catch that. Invitations without this gap come later.
@@ -87,7 +87,7 @@ Every club has a **club recovery key**. All area keys are also encrypted to it. 
 - **Who can open it:** Only whoever holds the platform's private escrow key. The operators keep it offline, never on a server or in a repository. The web app carries the public key built in and never takes it from a server response. As long as the web app itself is unmodified, a tampered server therefore cannot slip in a key of its own (see «Limits»).
 - **The price:** With escrow on, **the operators can open all of the club's data in an emergency**. Escrow trades some confidentiality for the assurance of not losing the data. Without escrow, the responsibility lies entirely with the club.
 - **Turning it off:** The platform may have kept the box. So when escrow is turned off, the app first creates a new club recovery key (with a new sheet) and new area keys, and only then deletes the box. Whatever is written afterwards, the old escrow key can no longer open. Whatever was written before stays readable to it. That includes the search key for J+S numbers, which is never replaced: with it, J+S numbers can be found by trial.
-- **Today:** Escrow is not offered yet.
+- **Where:** An admin turns it on under «Admin», «Schlüssel» (keys) with «Treuhand einschalten» (turn on escrow).
 
 ### Support access
 
