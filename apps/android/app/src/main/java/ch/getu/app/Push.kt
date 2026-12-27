@@ -12,6 +12,7 @@ import android.os.Bundle
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import ch.getu.api.models.RegisterMyDeviceRequest
+import ch.getu.app.logic.onProd
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -43,7 +44,7 @@ object DeepLink {
  */
 object Push {
     const val CHANNEL = "attendance"
-    private const val TOKEN = "pushToken"
+    const val TOKEN = "pushToken"
 
     fun createChannel(ctx: Context) {
         ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Anwesenheit", NotificationManager.IMPORTANCE_DEFAULT))
@@ -62,6 +63,8 @@ object Push {
     }
 
     suspend fun send(token: String) {
+        // The test app's Firebase project cannot reach the production server's pushes, which would then fail there on every retry.
+        if (onProd(GetuApp.prodUrl, GetuApp.prodServer)) return
         runCatching { GetuApp.api.call { GetuApp.api.attendance.registerMyDevice(RegisterMyDeviceRequest(token, "android")) } }
             .onSuccess { GetuApp.prefs.edit().putString(TOKEN, token).apply() }
     }

@@ -32,13 +32,13 @@ import java.io.IOException
 /** `code` is the Problem code from the API (`invalid_credentials`, `rate_limited`, ...); `network` when there was no usable answer. */
 class ApiError(val status: Int, val code: String, val retryAfter: Int? = null) : Exception(code)
 
-class Api(context: Context, val baseUrl: String = BuildConfig.API_URL) {
+class Api(context: Context, val baseUrl: String = GetuApp.serverUrl()) {
     private val cookies = context.getSharedPreferences("getu_cookies", Context.MODE_PRIVATE)
     private val jar = PersistentCookieJar(
         { cookies.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap() },
         { m -> cookies.edit().clear().apply { m.forEach { (k, v) -> putString(k, v) } }.apply() },
     )
-    // The contract's server is /api/v2 (a relative path in `api/openapi.yaml`); the host comes from BuildConfig.
+    // The contract's server is /api/v2 (a relative path in `api/openapi.yaml`); the host comes from [GetuApp.serverUrl].
     /** Shared with Coil, the image loader, because pictograms need the login cookie. Every request names the build. */
     val http: OkHttpClient = OkHttpClient.Builder().cookieJar(jar)
         // The staging suffix `-<sha>` is not part of the dotted version number.

@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.remember
+import androidx.core.net.toUri
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.runtime.Composable
@@ -82,6 +84,7 @@ fun LoginScreen(app: AppViewModel, onForgot: () -> Unit, vm: LoginViewModel = vi
     val s by vm.state.collectAsStateWithLifecycle()
     var login by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
+    val ctx = LocalContext.current
     AuthShell(page) {
         Column(verticalArrangement = Arrangement.spacedBy(Tok.space1)) {
             Title("Anmelden")
@@ -96,6 +99,10 @@ fun LoginScreen(app: AppViewModel, onForgot: () -> Unit, vm: LoginViewModel = vi
         if (page?.passwordResetEnabled == true) GTextButton("Passwort vergessen?", onForgot, Modifier.fillMaxWidth())
         HorizontalDivider(color = Tok.line)
         Muted("Noch kein Login? Du erhältst eine Einladung per E-Mail und setzt dein Passwort selbst.")
+        if (GetuApp.prodUrl.isNotEmpty()) {
+            SwitchRow("Produktiv-Server (getu.club)", GetuApp.prodServer, { GetuApp.useProd(ctx, it) })
+            Muted("Verbunden mit ${GetuApp.api.baseUrl.toUri().host.orEmpty()}")
+        }
     }
 }
 

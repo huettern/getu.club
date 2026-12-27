@@ -30,7 +30,7 @@ fun PrintScreen(id: String, name: String, onBack: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
     val web = remember {
         // The page needs the login: hand the app's session cookie to the WebView.
-        val base = BuildConfig.API_URL
+        val base = GetuApp.api.baseUrl
         CookieManager.getInstance().apply {
             GetuApp.api.http.cookieJar.loadForRequest(base.toHttpUrl()).forEach { setCookie(base, it.toString()) }
             flush()

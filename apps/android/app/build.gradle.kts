@@ -20,6 +20,10 @@ if (isStaging) {
         "Staging build needs getu.stagingApiUrl=https://<host> (https only)"
     }
 }
+// The staging app can switch to the production server (getu.apiUrl); without the property it shows no switch.
+if (isStaging) {
+    require(releaseApiUrl.isNullOrEmpty() || releaseApiUrl.startsWith("https://")) { "getu.apiUrl must be https://<host> (https only)" }
+}
 val shortSha = providers.exec { commandLine("git", "rev-parse", "--short", "HEAD") }.standardOutput.asText.get().trim()
 if (isRelease) {
     require(!releaseApiUrl.isNullOrEmpty() && releaseApiUrl.startsWith("https://")) {
@@ -53,6 +57,7 @@ android {
         targetSdk = 37
         versionCode = buildMinute
         versionName = "0.1.$commitCount"
+        buildConfigField("String", "PROD_API_URL", "\"\"")
     }
     signingConfigs {
         if (uploadProps.exists()) {
@@ -78,6 +83,7 @@ android {
             versionNameSuffix = "-$shortSha"
             resValue("string", "app_label", "GeTu Test")
             buildConfigField("String", "API_URL", "\"${stagingApiUrl ?: ""}\"")
+            buildConfigField("String", "PROD_API_URL", "\"${releaseApiUrl ?: ""}\"")
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("debug")
         }
