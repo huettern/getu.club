@@ -23,14 +23,15 @@ final class StartModel {
         refreshing = true
         let now = today()
         do {
-            let d = try await Api.call { try await Api.client.getPlan(query: .init(from: now, to: addDays(now, 14))).ok.body.json }
+            let names = await owners()
+            let d = try await planDays(now, addDays(now, 14), names)
             // The board only decorates; its failure must not hide the plan. Neither do the tasks.
             let o = try? await Api.call { try await Api.client.listBoard(query: .init(state: "open", from: now, to: addDays(now, 60))).ok.body.json }
             let g = withTasks ? ((try? await Api.call { try await Api.client.getMyTasks(query: .init(perSession: true)).ok.body.json })?.attendance ?? []) : []
-            let n = await peopleNames()
-            days = d.map { named($0, n) }; open = o?.map { named($0, n) }; gaps = g; error = false
+            if Task.isCancelled { refreshing = false; return }
+            days = d; open = o?.map { named($0, names) }; gaps = g.map { named($0, names) }; error = false
         } catch {
-            self.error = true
+            if !Task.isCancelled { self.error = true }
         }
         refreshing = false
     }

@@ -18,8 +18,8 @@ final class AnwesendModel {
     var leaders: [String: [String]] = [:]
     var drivers: Set<String> = []
     var coaches: [Components.Schemas.Person] = []
-    /// From the opened people list: display names of everybody, and the opened function of each person.
-    var peopleNames: [String: String] = [:]
+    /// The opened names of the owning lists, and the opened function of each person of the people list.
+    var owned = Owners()
     var functions: [String: String] = [:]
     var empties: Set<String> = []
     var skips: Set<String> = []
@@ -79,7 +79,7 @@ final class AnwesendModel {
     func leadersOf(_ g: AttGroup) -> [String] { leaders[entryKey(g)] ?? g.leaders.map(\.id) }
 
     private func fresh(_ raw: AttendanceDay) {
-        let a = openedDay(raw, names: peopleNames)
+        let a = openedDay(raw, owned)
         loaded = a; present = presentIds(a.groups); kind = a.kind; duration = a.durationMin; leaders = [:]; drivers = Set(a.drivers.map(\.id))
         empties = []; skips = []; loading = false; loadError = false; busy = false; error = ""; version += 1
     }
@@ -113,17 +113,17 @@ final class AnwesendModel {
             let a = try await Api.call { try await Api.client.getAttendance(query: .init(date: d, perSession: true)).ok.body.json }
             // The leaders list only decorates; a failure must not hide the day.
             let people = try? await Api.call { try await Api.client.listPeople().ok.body.json }
-            guard d == date else { return } // another day was picked meanwhile
+            let o = await owners()
+            guard d == date, !Task.isCancelled else { return } // another day was picked meanwhile
+            owned = o
             if let people {
-                let all = openPeople(people)
-                coaches = all.filter { $0.roles.contains(where: COACH_ROLES.contains) }
-                peopleNames = Dictionary(all.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+                coaches = renamed(people, o.people).filter { $0.roles.contains(where: COACH_ROLES.contains) }
                 let k = KeyModel.current
-                functions = Dictionary(all.map { ($0.id, k?.text($0.coachFunctionCt, plain: $0.coachFunction, .personFunction, row: $0.id) ?? $0.coachFunction) }, uniquingKeysWith: { a, _ in a })
+                functions = Dictionary(people.map { ($0.id, k?.text($0.coachFunctionCt, plain: $0.coachFunction, .personFunction, row: $0.id) ?? $0.coachFunction) }, uniquingKeysWith: { a, _ in a })
             }
             notice = ""; fresh(a)
         } catch {
-            guard d == date else { return }
+            guard d == date, !Task.isCancelled else { return }
             if keep { loading = false; return }
             // The old day must not stay under the new date: a save would write to the old one.
             loading = false; loadError = true; loaded = nil
@@ -161,7 +161,7 @@ final class AnwesendModel {
     /// The open list; a failure keeps an older list and otherwise shows the error box with retry.
     func loadTasks() async {
         tasksError = false
-        if let r = try? await Api.call({ try await Api.client.getMyTasks(query: .init(perSession: true, catchUp: true)).ok.body.json }) { tasks = r.attendance } else { tasksError = tasks == nil }
+        if let r = try? await Api.call({ try await Api.client.getMyTasks(query: .init(perSession: true, catchUp: true)).ok.body.json }) { let o = await owners(); if !Task.isCancelled { tasks = r.attendance.map { named($0, o) } } } else if !Task.isCancelled { tasksError = tasks == nil }
     }
     func setLeaders(_ g: AttGroup, _ ids: [String]) { edit { leaders[entryKey(g)] = ids } }
     func flipDriver(_ id: String) { edit { if drivers.contains(id) { drivers.remove(id) } else { drivers.insert(id) } } }

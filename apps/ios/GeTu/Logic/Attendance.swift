@@ -241,13 +241,18 @@ func presentBefore(_ g: AttGroup, _ k: KeyModel?) -> Set<String>? {
 @MainActor
 func presentUnreadable(_ g: AttGroup) -> Bool { KeyModel.current != nil && g.presentCt != nil && presentBefore(g, KeyModel.current) == nil }
 
-/// Readers show the opened `Ct`, else the plaintext: the present flags of a card with a sealed list come from the list (a card whose list does not open is read-only), a Leitung's function from its envelope; `names` (id to display name, from the opened people list) replace the names of members and leaders.
+/// Readers show the opened `Ct`, else the plaintext: the present flags of a card with a sealed list come from the list (a card whose list does not open is read-only), a Leitung's function from its envelope; the names of `o` replace the copies (core «Sealed fields»).
 @MainActor
-func openedDay(_ a: AttendanceDay, names: [String: String] = [:]) -> AttendanceDay {
+func openedDay(_ a: AttendanceDay, _ o: Owners = Owners()) -> AttendanceDay {
     var a = a
+    for i in a.log.indices { a.log[i].by = o.ref(a.log[i].by); a.log[i].group = a.log[i].group.map(o.groupRef) }
     for i in a.groups.indices {
-        for j in a.groups[i].members.indices { if let n = names[a.groups[i].members[j].id] { a.groups[i].members[j].name = n } }
-        for j in a.groups[i].leaders.indices { if let n = names[a.groups[i].leaders[j].id] { a.groups[i].leaders[j].name = n } }
+        if let g = o.groups[a.groups[i].group.id] { a.groups[i].group.name = g.name; a.groups[i].group.level = g.level }
+        a.groups[i].group.training = o.training(a.groups[i].group.training)
+        for j in a.groups[i].members.indices { if let n = o.people[a.groups[i].members[j].id] { a.groups[i].members[j].name = n } }
+        if !o.people.isEmpty { a.groups[i].members.sort { byName($0.name, $1.name) } }
+        for j in a.groups[i].leaders.indices { if let n = o.people[a.groups[i].leaders[j].id] { a.groups[i].leaders[j].name = n } }
+        a.groups[i].recordedBy = a.groups[i].recordedBy.map(o.ref)
     }
     guard let k = KeyModel.current else { return a }
     for i in a.groups.indices {

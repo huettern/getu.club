@@ -265,4 +265,46 @@ final class KeyModelTests: XCTestCase {
         XCTAssertEqual(m.text(ct, plain: "x", .listName, row: newId()), UNREADABLE)
         XCTAssertEqual(m.text(nil, plain: "x", .listName, row: row), "x")
     }
+
+    func testAClubSwitchDropsTheKeysAtOnceAndReadersWaitForTheNextLoad() async throws {
+        let (m, club, me, serve, _) = try await floorClub()
+        defer { UserDefaults.standard.removeObject(forKey: "getu.epochFloor.\(club.id).1") }
+        serve(1, [1])
+        m.wantedClub = club.id
+        await m.syncClub(me: me, club: club)
+        XCTAssertNotNil(m.seal("Montag", .listName, row: newId()))
+        m.wantedClub = newId()
+        XCTAssertTrue(m.scopeKeys.isEmpty)
+        XCTAssertNil(m.seal("Montag", .listName, row: newId()))
+        m.wantedClub = club.id
+        var done = false
+        let waiter = Task { await m.clubLoaded(); done = true }
+        try await Task.sleep(for: .milliseconds(200))
+        XCTAssertFalse(done, "nothing has loaded this club since the switch")
+        await m.syncClub(me: me, club: club)
+        await waiter.value
+        XCTAssertFalse(m.scopeKeys.isEmpty)
+    }
+
+    func testLogoutDuringTheKeyLoadLeavesNoKeys() async throws {
+        let (m, club, me, serve, loads) = try await floorClub()
+        defer { UserDefaults.standard.removeObject(forKey: "getu.epochFloor.\(club.id).1") }
+        serve(1, [1])
+        let answer = StubURLProtocol.handler!
+        StubURLProtocol.handler = { method, path, body in
+            if path.hasSuffix("/club/keys") { Thread.sleep(forTimeInterval: 0.5) }
+            return answer(method, path, body)
+        }
+        let sync = Task { await m.syncClub(me: me, club: club) }
+        var polls = 0
+        while loads() == 0 && !StubURLProtocol.log.contains(where: { $0.path.hasSuffix("/club/keys") }) {
+            polls += 1
+            if polls > 500 { return XCTFail("the club keys were never asked for") }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        m.forget()
+        await sync.value
+        XCTAssertTrue(m.scopeKeys.isEmpty)
+        XCTAssertNil(m.seal("Montag", .listName, row: newId()))
+    }
 }

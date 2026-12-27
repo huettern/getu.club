@@ -18,7 +18,7 @@ final class AppModel {
     var page: LoginPage?
     var ready: Bool
     var me: Components.Schemas.Me?
-    var club: Components.Schemas.Club?
+    var club: Components.Schemas.Club? { didSet { keys.wantedClub = club?.id } }
     /// «Verein wechseln»: the selection shows although the session still has a club.
     var switching = false
     /// The e-mail step opened from the banner although nothing demands it.
@@ -104,7 +104,14 @@ final class AppModel {
         me = s; club = s?.club; switching = false
         // The start-up health call may fail (stack not up yet); retry once someone is logged in.
         if s != nil { syncPush() }
+        if s?.club != nil && keys.unlocked { Task { await nameMe() } } // A fresh `me` carries the server's copy of the name again.
         if s != nil && env == nil { Task { await loadHealth() } }
+    }
+
+    /// `Me.name` is a copy of the person's name: it opens from the people lists.
+    func nameMe() async {
+        guard let id = me?.id, let club = club?.id, let name = await peopleNames()[id], name != UNREADABLE, me?.id == id, self.club?.id == club else { return }
+        me?.name = name
     }
 
     private func loadHealth() async {

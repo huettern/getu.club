@@ -18,7 +18,8 @@ final class AddToModel {
     init(lists: [ListSummary]? = nil) { self.lists = lists }
 
     func load() async {
-        do { lists = openNames(try await Api.call { try await Api.client.listElementLists().ok.body.json }) } catch { lists = []; err = errText(error) }
+        do { let l = try await elementLists(); if !Task.isCancelled { lists = l } }
+        catch { if !Task.isCancelled { lists = []; err = errText(error) } }
     }
 
     var sorted: [ListSummary] { (lists ?? []).filter { filter.isEmpty || norm($0.name).contains(norm(filter)) }.sorted { $0.updatedAt > $1.updatedAt } }
@@ -34,7 +35,8 @@ final class AddToModel {
             if let create {
                 // A new list is created with its items in one request: two calls once left an empty list behind when the second one failed.
                 let b = try sealedList(listInput(newRoutine ? "routine" : "list", create, newRoutine ? newApp : nil, nil, ids.map { ($0, nil) }, [], []), row: newId(), create: true)
-                name = try await Api.call { try await Api.client.createElementList(body: .json(b)).created.body.json.name }
+                _ = try await Api.call { try await Api.client.createElementList(body: .json(b)).created }
+                name = create
             } else {
                 let t = l!
                 _ = try await Api.call { try await Api.client.appendElementListItems(path: .init(id: t.id), body: .json(.init(elementIds: ids))).ok }

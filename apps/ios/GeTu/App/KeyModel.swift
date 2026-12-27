@@ -36,6 +36,13 @@ final class KeyModel {
     /// The current epoch and key of a scope, only where the key came from a current admin's wrap and the scope may be sealed (ADR 0023, spec §6.2).
     private var sealKeys: [Int: (epoch: Int, key: Bytes)] = [:]
     private var clubId: Bytes?
+    /// The club in view; the keys of another one are dropped at once.
+    var wantedClub: String? { didSet { if wantedClub != oldValue { dropClubKeys() } } }
+    /// The club whose keys the last `syncClub` finished loading (`clubLoaded`).
+    private var syncedClub: String?
+    /// A load that started before the latest drop or lock gives its result to nobody.
+    private var generation = 0
+    private var locks = 0
 #if DEBUG
     func setTestKeys(clubId: Bytes, scope: Int, epoch: Int, key: Bytes) { self.clubId = clubId; sealKeys[scope] = (epoch, key); scopeKeys[scope] = [epoch: key] }
 #endif
@@ -49,7 +56,9 @@ final class KeyModel {
     var keyed: Bool { UserDefaults.standard.bool(forKey: SEEN) }
     var deviceOffered: Bool { DeviceKey.exists }
 
-    func lock() { account = nil; amk = nil; locked = false; scopeKeys = [:]; sealKeys = [:]; readOnly = []; clubId = nil; warning = ""; clubWarning = ""; checkedUnlockKey = nil; sheet = nil }
+    private func dropClubKeys() { generation += 1; scopeKeys = [:]; sealKeys = [:]; readOnly = []; clubId = nil; syncedClub = nil }
+
+    func lock() { locks += 1; dropClubKeys(); account = nil; amk = nil; locked = false; warning = ""; clubWarning = ""; checkedUnlockKey = nil; sheet = nil }
 
     // MARK: Login
 
@@ -146,14 +155,19 @@ final class KeyModel {
     }
 
     func unlock(password: String, me: Components.Schemas.Me?) async throws {
+        let before = locks
         guard let email = me?.email, case .params(let p) = try await prelogin(email) else { throw KeyFailure.wrongPassword }
-        try open(try await fetch(), key: try await derive(password, p).unlockKey, method: "password", me: me)
+        let ak = try await fetch(), key = try await derive(password, p).unlockKey
+        guard before == locks else { return }
+        try open(ak, key: key, method: "password", me: me)
         checkedUnlockKey = nil // the password row exists, so there is nothing to refill
     }
 
     func unlock(sheet text: String, me: Components.Schemas.Me?) async throws {
         guard let secret = Keys.Sheet.parse(text) else { throw KeyFailure.wrongSheet }
+        let before = locks
         let ak = try await fetch()
+        guard before == locks else { return }
         try open(ak, key: Keys.recoveryWrapKey(secret: secret), method: "recovery", me: me)
         // After a reset the account has no password row; this session's login checked the password, so the row can come back.
         if let key = checkedUnlockKey, let amk, let id = accountId(me)?.bytes, !ak.unlocks.contains(where: { $0.method == "password" }) {
@@ -166,7 +180,9 @@ final class KeyModel {
     /// Face ID, Touch ID or the passcode releases `amk`; the account key it opens must be the published one.
     func unlockDevice(me: Components.Schemas.Me?) async throws {
         guard let (amk, id) = DeviceKey.load() else { throw KeyFailure.noDevice }
+        let before = locks
         let ak = try await fetch()
+        guard before == locks else { return }
         guard let sealed = Bytes(b64u: ak.sealAmk), let xPk = Bytes(b64u: ak.xPk), let sPk = Bytes(b64u: ak.sPk), let k = Keys.openAmk(amk, sealAmk: sealed, accountId: id), k.xPk == xPk, k.sPk == sPk else { throw KeyFailure.noDevice }
         opened(k, amk, id, viaDevice: true)
     }
@@ -181,10 +197,17 @@ final class KeyModel {
 
     /// Checks the roster of the club in view (chain, the head stored here, the own-key check) and opens the scope keys wrapped to this account; both need an unlocked key.
     func syncClub(me: Components.Schemas.Me?, club: Components.Schemas.Club?) async {
-        scopeKeys = [:]; sealKeys = [:]; readOnly = []; clubWarning = ""; clubId = nil
-        guard let k = account, let club, let clubId = uuidBytes(club.id), let me, let (mine, _) = accountId(me) else { return }
+        dropClubKeys(); clubWarning = ""
+        guard let k = account, let club, let clubId = uuidBytes(club.id), let me, let (mine, _) = accountId(me) else {
+            // Nothing will load for this club, so nobody waits; without an account the unlock still has to.
+            if account != nil { syncedClub = club?.id }
+            return
+        }
+        let started = generation
+        defer { if started == generation { syncedClub = club.id } }
         do {
             let r = try await Api.call { try await Api.client.getRoster(query: .init(after: 0)).ok.body.json }
+            guard started == generation else { return }
             let chain = r.entries.compactMap { e in Bytes(b64u: e.entry).flatMap { raw in Bytes(b64u: e.sig).map { (raw: raw, sig: $0, signer: e.signerAccountId.lowercased()) } } }
             guard chain.count == r.entries.count, let roster = Keys.Roster.verify(chain, clubId: clubId) else { clubWarning = ROSTER_BAD; return }
             let key = HEAD + club.id, stored = UserDefaults.standard.string(forKey: key)?.split(separator: ":").map(String.init)
@@ -196,6 +219,7 @@ final class KeyModel {
             for _ in 0..<2 {
                 scopeKeys = [:]; sealKeys = [:]
                 let keys = try await Api.call { try await Api.client.getClubKeys().ok.body.json }
+                guard started == generation else { return }
                 let current = Dictionary(keys.scopes.map { ($0.scope, $0) }, uniquingKeysWith: { a, _ in a })
                 for w in keys.wraps where w.accountId?.lowercased() == mine {
                     let scope = current[w.scope]
@@ -222,6 +246,11 @@ final class KeyModel {
             self.clubId = clubId
             if !below.isEmpty { sealKeys = [:]; if clubWarning.isEmpty { clubWarning = READ_ONLY } }
         } catch { /* offline, or the club has no keys yet (409): the next sync tries again */ }
+    }
+
+    /// Waits while the keys of the club in view are still loading, so that screens do not show every sealed value as unreadable; gives up after 10 s, or at once when the caller is cancelled (it then writes nothing).
+    func clubLoaded() async {
+        for _ in 0..<200 where account != nil && wantedClub != nil && wantedClub != syncedClub && !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
     // MARK: Fields (crypto spec §5)

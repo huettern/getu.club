@@ -48,7 +48,9 @@ final class ContestsModel {
     func name(_ id: String) -> String { names[id] ?? "–" }
 
     private func fetch(_ from: String, _ to: String) async throws -> [CContest] {
-        try await Api.call { try await Api.client.listContests(query: .init(from: from, to: to)).ok.body.json }.map(openContest)
+        await KeyModel.current?.clubLoaded()
+        try Task.checkCancellation()
+        return try await Api.call { try await Api.client.listContests(query: .init(from: from, to: to)).ok.body.json }.map(openContest)
     }
 
     func reload() async {
@@ -59,29 +61,29 @@ final class ContestsModel {
             error = ""
             await loadPeople()
             if yearBack != 0 || year != nil { await loadYear(yearBack) }
-        } catch { self.error = contestErrText(error) }
+        } catch { if !Task.isCancelled { self.error = contestErrText(error) } }
     }
 
     func loadYear(_ back: Int) async {
         yearBack = back
         let s = season(back)
-        do { year = try await fetch(s.from, s.to); error = "" } catch { self.error = contestErrText(error) }
+        do { year = try await fetch(s.from, s.to); error = "" } catch { if !Task.isCancelled { self.error = contestErrText(error) } }
     }
 
     /// Every contest of one gymnast, all seasons, with only their entry.
     func gymnast(_ id: String) async -> [CContest]? {
+        await KeyModel.current?.clubLoaded()
         do { return try await Api.call { try await Api.client.listContests(query: .init(personId: id)).ok.body.json }.map(openContest) }
-        catch { self.error = contestErrText(error); return nil }
+        catch { if !Task.isCancelled { self.error = contestErrText(error) }; return nil }
     }
 
     func loadPeople() async {
         guard let parts = try? await Api.call({ try await Api.client.listParticipants(query: .init(archived: true)).ok.body.json }) else { return }
         let people = (try? await Api.call { try await Api.client.listPeople().ok.body.json }) ?? []
+        let groupList = (try? await Api.call { try await Api.client.listGroups().ok.body.json }) ?? []
+        if Task.isCancelled { return }
         names = nameMap(parts + people)
-        let k = KeyModel.current
-        let gs = ((try? await Api.call { try await Api.client.listGroups().ok.body.json }) ?? []).map { g in
-            (g.id, k?.text(g.nameCt, plain: g.name, .groupName, row: g.id) ?? g.name)
-        }
+        let gs = groupList.map { ($0.id, openedGroup($0).name) }
         let byId = Dictionary(gs, uniquingKeysWith: { a, _ in a })
         groups = Dictionary(parts.compactMap { p in p.groupIds.first.flatMap { byId[$0] }.map { (p.id, $0) } }, uniquingKeysWith: { a, _ in a })
     }

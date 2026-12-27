@@ -37,7 +37,7 @@ struct RootView: View {
         }
         .animation(.default, value: app.toast)
         .task { await app.start() }
-        .task(id: KeySync(me: app.me?.id, club: app.club?.id, unlocked: app.keys.unlocked)) { await app.keys.syncClub(me: app.me, club: app.club) }
+        .task(id: KeySync(me: app.me?.id, club: app.club?.id, unlocked: app.keys.unlocked)) { await app.keys.syncClub(me: app.me, club: app.club); await app.nameMe() }
     }
 }
 

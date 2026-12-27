@@ -19,7 +19,8 @@ final class UebungenModel {
 
     func load() async {
         error = ""
-        do { lists = openNames(try await Api.call { try await Api.client.listElementLists().ok.body.json }) } catch { self.error = errText(error) }
+        do { let l = try await elementLists(); if !Task.isCancelled { lists = l } }
+        catch { if !Task.isCancelled { self.error = errText(error) } }
     }
 
     /// «Neue Übung oder Liste»: an empty one called «Neue Übung» (with its Gerät) or «Neue Liste»; the new id, or nil with the error set.

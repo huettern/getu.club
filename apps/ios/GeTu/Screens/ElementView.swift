@@ -14,15 +14,22 @@ typealias ElementDetail = Components.Schemas.ElementDetail
 final class ElementModel {
     var detail: ElementDetail?
     var error = ""
+    /// The club has the lists feature: without it `GET /element-lists` answers 403 `feature_off`, on which the app reads `me` again.
+    var lists = false
 
     init(detail: ElementDetail? = nil, error: String = "") { self.detail = detail; self.error = error }
 
     func load(_ id: Int) async {
         do {
             var d = try await Api.call { try await Api.client.getElement(path: .init(id: id)).ok.body.json }
-            if let k = KeyModel.current { d.hints = d.hints.map { var h = $0; h.body = k.text(h.bodyCt, plain: h.body, .hintBody, row: h.id); return h } }
+            let names = await peopleNames(), k = KeyModel.current
+            d.hints = d.hints.map { var h = $0; h.body = k?.text(h.bodyCt, plain: h.body, .hintBody, row: h.id) ?? h.body; h.author.name = names[h.author.id] ?? h.author.name; return h }
+            // The lists of an element are copies without an envelope: their names open from the list of lists.
+            if lists, !d.lists.isEmpty, let all = try? await elementLists() { d.lists = d.lists.map { var x = $0; x.name = all.first { $0.id == x.id }?.name ?? x.name; return x } }
+            if Task.isCancelled { return }
             detail = d; error = ""
         }
+        catch _ where Task.isCancelled {}
         catch let e as ApiError { error = e.status == 404 ? "Dieses Element gibt es nicht." : errText(e) }
         catch { self.error = errText(error) }
     }
@@ -66,7 +73,7 @@ struct ElementView: View {
         }
         .background(Tok.surface)
         .navigationTitle(d.map { cleanTitle($0.element.title) } ?? "Element").lightBar()
-        .task(id: id) { if model.detail?.element.id != id { await model.load(id) } }
+        .task(id: id) { model.lists = app.on(V.lists); if model.detail?.element.id != id { await model.load(id) } }
         .sheet(isPresented: $adding) {
             AddToSheet(ids: [id], onClose: { adding = false }) { msg in adding = false; app.show(msg); Task { await model.load(id) } }
         }

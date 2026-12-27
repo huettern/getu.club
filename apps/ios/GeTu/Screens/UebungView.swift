@@ -1,7 +1,6 @@
 import SwiftUI
 
 typealias ElementListDoc = Components.Schemas.ElementList
-typealias PersonRef = Components.Schemas.PersonRef
 
 /// The editable copy of a list; apparatus and category are the contract's codes ("BO", "K5").
 struct Draft: Equatable {
@@ -23,11 +22,8 @@ struct Draft: Equatable {
     func shown(_ ct: String?, _ plain: String, _ f: Field, _ row: String) -> String { k?.text(ct, plain: plain, f, row: row) ?? plain }
     // The opened envelope narrows the assignees; one that does not open leaves none and marks the draft, which a save refuses.
     var people = l.people, groups = l.groups, unreadable = false
-    if let ct = l.assigneesCt, let k {
-        if let a = k.open(ct, .listAssignees, row: l.id).flatMap(Fields.parseAssignees) {
-            people = people.filter { a.people.contains($0.id) }; groups = groups.filter { a.groups.contains($0.id) }
-        } else { people = []; groups = []; unreadable = true }
-    }
+    if let a = assignees(l.assigneesCt, row: l.id, people: people, groups: groups, Owners()) { people = a.people; groups = a.groups }
+    else { people = []; groups = []; unreadable = true }
     return Draft(routine: l.kind == V.routine, name: shown(l.nameCt, l.name, .listName, l.id), apparatus: l.apparatus, category: l.category,
           items: l.items.enumerated().map { ListItem(element: $0.element.element, note: shown($0.element.noteCt, $0.element.note ?? "", .itemNote, $0.element.id ?? ""), key: $0.offset, id: $0.element.id ?? "") }, people: people, groups: groups, assigneesUnreadable: unreadable)
 }
@@ -63,7 +59,12 @@ final class UebungModel {
     }
 
     func load(_ id: String) async {
-        do { adopt(try await Api.call { try await Api.client.getElementList(path: .init(id: id)).ok.body.json }) }
+        do {
+            let l = try await Api.call { try await Api.client.getElementList(path: .init(id: id)).ok.body.json }
+            let o = await owners()
+            if !Task.isCancelled { adopt(opened(l, o)) }
+        }
+        catch _ where Task.isCancelled {}
         catch let e as ApiError { loadError = e.status == 404 ? "Diese Übung gibt es nicht (mehr)." : errText(e) }
         catch { loadError = errText(error) }
     }
@@ -72,14 +73,13 @@ final class UebungModel {
     func loadPeople() async {
         if !people.isEmpty { return }
         do {
-            let all = try? await Api.call { try await Api.client.listPeople().ok.body.json }
-            people = openPeople(try await Api.call { try await Api.client.listParticipants().ok.body.json }, club: all ?? []).filter { !$0.archived }
-            let k = KeyModel.current
-            groups = try await Api.call { try await Api.client.listGroups().ok.body.json }.filter { !$0.archived }.map { g in
-                guard let k else { return g }
-                var g = g; g.name = k.text(g.nameCt, plain: g.name, .groupName, row: g.id); g.level = k.text(g.levelCt, plain: g.level, .groupLevel, row: g.id); return g
-            }
-        } catch { err = errText(error) }
+            let names = await peopleNames()
+            let p = try await Api.call { try await Api.client.listParticipants().ok.body.json }
+            let g = try await Api.call { try await Api.client.listGroups().ok.body.json }
+            if Task.isCancelled { return }
+            people = renamed(p, names).filter { !$0.archived }
+            groups = g.filter { !$0.archived }.map(openedGroup)
+        } catch { if !Task.isCancelled { err = errText(error) } }
     }
 
     /// The name of an assignee from the opened people and groups; the draft's own until they are loaded.
@@ -100,14 +100,14 @@ final class UebungModel {
 
     func save() async {
         guard let d = draft, let base else { return }
-        if d.assigneesUnreadable { err = errText(ApiError(status: 0, code: "unreadable")); return }
+        if d.assigneesUnreadable || (d.people + d.groups).contains(where: { $0.name == UNREADABLE }) { err = errText(ApiError(status: 0, code: "unreadable")); return }
         if let m = validate(d.routine ? "routine" : "list", d.name, d.apparatus, d.items.count) { err = m; return }
         busy = true; err = ""
         do {
             let items = d.items.map { ($0.element.id, $0.note.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0.note.trimmingCharacters(in: .whitespaces)) }
             let input = try sealedList(listInput(d.routine ? "routine" : "list", d.name.trimmingCharacters(in: .whitespaces), d.apparatus, d.routine ? d.category : nil, items, d.people.map(\.id), d.groups.map(\.id)), row: base.id, create: false, itemIds: d.items.map(\.id))
             let r = try await Api.call { try await Api.client.replaceElementList(path: .init(id: base.id), body: .json(.init(value1: input, value2: .init(updatedAt: base.updatedAt)))).ok.body.json }
-            adopt(r, saved: true)
+            adopt(opened(r, await owners()), saved: true)
         } catch let e as ApiError { if e.code == "list_stale" { stale = true } else { err = errText(e) } }
         catch { err = errText(error) }
         busy = false
@@ -126,7 +126,9 @@ final class UebungModel {
         guard let l = base else { return nil }
         let routine = l.kind == V.routine && !asList
         do {
-            let d = toDraft(l), name = String((d.name + (asList ? " (Liste)" : " (Kopie)")).prefix(120)), row = newId()
+            let d = toDraft(l)
+            if d.name == UNREADABLE || d.items.contains(where: { $0.note == UNREADABLE }) { throw ApiError(status: 0, code: "unreadable") }
+            let name = String((d.name + (asList ? " (Liste)" : " (Kopie)")).prefix(120)), row = newId()
             let b = try sealedList(listInput(routine ? "routine" : "list", name, routine ? l.apparatus : nil, routine ? l.category : nil, d.items.map { ($0.element.id, $0.note.isEmpty ? nil : $0.note) }, [], []), row: row, create: true)
             return try await Api.call { try await Api.client.createElementList(body: .json(b)).created.body.json.id }
         } catch { err = errText(error); return nil }
@@ -255,10 +257,12 @@ private struct UebungEditor: View {
                     ForEach(d.people.map { ($0, false) } + d.groups.map { ($0, true) }, id: \.0.id) { p, g in
                         HStack(spacing: 0) {
                             Text(m.name(p, group: g) + (g ? " (Gruppe)" : "")).tok("label").foregroundStyle(Tok.ink).padding(.leading, 12)
-                            Button { m.edit { x in if g { x.groups.removeAll { $0.id == p.id } } else { x.people.removeAll { $0.id == p.id } } } } label: {
-                                Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Tok.ink).frame(width: 44, height: 44)
+                            if p.name != UNREADABLE {
+                                Button { m.edit { x in if g { x.groups.removeAll { $0.id == p.id } } else { x.people.removeAll { $0.id == p.id } } } } label: {
+                                    Image(systemName: "xmark").font(.footnote.weight(.semibold)).foregroundStyle(Tok.ink).frame(width: 44, height: 44)
+                                }
+                                .buttonStyle(.plain).accessibilityLabel("\(m.name(p, group: g)) entfernen")
                             }
-                            .buttonStyle(.plain).accessibilityLabel("\(m.name(p, group: g)) entfernen")
                         }
                         .background(Tok.petrolSoft, in: RoundedRectangle(cornerRadius: Tok.radiusMd))
                     }

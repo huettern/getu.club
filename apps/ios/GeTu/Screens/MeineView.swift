@@ -23,18 +23,19 @@ final class MeineModel {
     func reload() async {
         let from = today(), count = count
         do {
-            let days = try await Api.call { try await Api.client.getPlan(query: .init(from: from, to: addDays(from, 30))).ok.body.json }
-                + (try await Api.call { try await Api.client.getPlan(query: .init(from: addDays(from, 31), to: addDays(from, 61))).ok.body.json })
+            let o = await owners()
+            let days = try await planDays(from, addDays(from, 30), o) + (try await planDays(addDays(from, 31), addDays(from, 61), o))
             // the contact list is a nicety: the page works without it
-            let heads = (try? await Api.call { try await Api.client.listHeadCoaches().ok.body.json }) ?? []
+            var heads = (try? await Api.call { try await Api.client.listHeadCoaches().ok.body.json }) ?? []
+            if !o.people.isEmpty { heads = heads.map { var h = $0; h.name = o.people[h.id] ?? h.name; return h }.sorted { byName($0.name, $1.name) } }
             var absences: [Components.Schemas.Absence] = []
             if let last = trainingDates(days, count).last {
                 absences = try await Api.call { try await Api.client.listMyAbsences(query: .init(from: from, to: last, includePresent: true)).ok.body.json }
             }
-            let n = await peopleNames()
-            self.days = days.map { named($0, n) }; self.heads = heads; self.absences = absences; error = false
+            if Task.isCancelled { return }
+            self.days = days; self.heads = heads; self.absences = absences; error = false
         } catch {
-            self.error = true
+            if !Task.isCancelled { self.error = true }
         }
     }
 }
