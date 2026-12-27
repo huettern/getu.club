@@ -100,6 +100,19 @@ test('unknown action shows its code; an unreadable name and missing detail do no
   for (const [action] of CASES) expect(() => auditSentence({ action, detail: {} }, names)).not.toThrow()
 })
 
+test('a missing count is left out of the sentence', () => {
+  const said = (action: string) => auditSentence({ action, detail: { personId: 'p', groupId: 'g', kind: 'invite' } }, names)
+  expect(['group.regular_coaches', 'person.js_import', 'sessions.logout_all', 'auth.lockout', 'mail.failed', 'elements.import', 'abbreviations.update'].map(said)).toEqual([
+    'Stammleitung von Gruppe «Ti 4» geändert',
+    'J+S-Nummern eingelesen',
+    'Alle anderen Sitzungen abgemeldet',
+    'Login von «Lea» gesperrt',
+    'E-Mail (Einladung) konnte nicht gesendet werden',
+    'Elemente importiert',
+    'Abkürzungen geändert',
+  ])
+})
+
 test('person column: acting, platform, system, deleted', () => {
   expect(auditPerson({ personId: 'p', detail: { actingPersonId: 'q' } }, names)).toBe('Lea als Kevin')
   expect(auditPerson({ personId: null, detail: { by: 'platform' } }, names)).toBe('Plattform')

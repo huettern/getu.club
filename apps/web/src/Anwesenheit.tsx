@@ -17,7 +17,7 @@ import { Select } from './Select'
 const COACH_ROLES = ['coach', 'head_coach', 'club_admin']
 const time = (at: string) => new Date(at).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
 const slot = (g: AttendanceDay['groups'][number]) => (g.startTime ? `${g.startTime}–${g.endTime}` : 'Ohne Zeit')
-const logKey = (e: AttendanceDay['log'][number]) => `${e.at}|${e.by.id}|${e.group?.id}`
+const logKey = (e: AttendanceDay['log'][number]) => `${e.at}|${e.by.id}|${e.group?.id}|${e.entryKind}`
 const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((x) => b.has(x))
 const Warn = () => <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.5" /></svg>
 

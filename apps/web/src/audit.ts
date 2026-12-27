@@ -25,7 +25,9 @@ const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'A
 const dmy = (d: unknown) => String(d ?? '').split('-').reverse().join('.')
 const list = (v: unknown): string[] => (Array.isArray(v) ? v : [])
 const label = (m: Record<string, string>, k: string) => m[k] ?? k
-const entries = (n: number) => `${n} ${n === 1 ? 'Eintrag' : 'Einträge'}`
+/** The words around a count, or nothing where the detail has none. */
+const counted = (n: unknown, text: (n: number) => string) => (typeof n === 'number' ? text(n) : '')
+const entries = (n: unknown) => counted(n, (c) => ` (${c} ${c === 1 ? 'Eintrag' : 'Einträge'})`)
 const seasonDay = (s: any) => `${s?.startDay}. ${MONTHS[s?.startMonth - 1]}`
 
 const roleNames = (roles: unknown) => {
@@ -79,7 +81,7 @@ export const auditSentence = (e: Pick<AuditEntry, 'action' | 'detail'>, n: Audit
     case 'training_time.delete': return `Trainingszeit von ${T()} entfernt`
     case 'group.create': return `Gruppe ${G()} zu ${T()} hinzugefügt`
     case 'group.update': return changed(`Gruppe ${G()}`)
-    case 'group.regular_coaches': return `Stammleitung von Gruppe ${G()} geändert (${entries(d.count)})`
+    case 'group.regular_coaches': return `Stammleitung von Gruppe ${G()} geändert${entries(d.count)}`
     case 'calendar.create': return `${calendar()} angelegt`
     case 'calendar.update': return changed(calendar())
     case 'calendar.delete': return `${calendar()} entfernt`
@@ -89,7 +91,7 @@ export const auditSentence = (e: Pick<AuditEntry, 'action' | 'detail'>, n: Audit
     case 'person.reset': return `Passwort von ${P()} zurückgesetzt, neuer Einmal-Link erzeugt`
     case 'invite.create': return `Einmal-Link für ${P()} erzeugt`
     case 'invite.revoke': return `Einmal-Link für ${P()} widerrufen`
-    case 'person.js_import': return `J+S-Nummern eingelesen: ${d.count} gesetzt`
+    case 'person.js_import': return `J+S-Nummern eingelesen${counted(d.count, (c) => `: ${c} gesetzt`)}`
     case 'gymnast.create': return `Turner:in ${P()} in ${G()} angelegt`
     case 'gymnast.move': return `Turner:in ${P()} von ${d.from ? G(d.from) : '–'} nach ${d.to ? G(d.to) : '–'} verschoben`
     case 'gymnast.archive': return `Turner:in ${P()} ${d.archived ? 'archiviert' : 'wiederhergestellt'}`
@@ -107,7 +109,7 @@ export const auditSentence = (e: Pick<AuditEntry, 'action' | 'detail'>, n: Audit
     case 'escrow.on': return 'Hinterlegung des Wiederherstellungsschlüssels bei der Plattform eingeschaltet'
     case 'escrow.off': return 'Hinterlegung des Wiederherstellungsschlüssels bei der Plattform ausgeschaltet'
     case 'backup.auto': return `Automatische Sicherung: ${d.ok ? 'erfolgreich' : 'fehlgeschlagen'}`
-    case 'sessions.logout_all': return `Alle anderen Sitzungen abgemeldet (${d.removed})`
+    case 'sessions.logout_all': return `Alle anderen Sitzungen abgemeldet${counted(d.removed, (c) => ` (${c})`)}`
     case 'acting.start': return `Handelt als ${P(d.actingPersonId)}`
     case 'acting.end': return `Ansicht als ${P(d.actingPersonId)} beendet`
     case 'acting.write': {
@@ -115,16 +117,19 @@ export const auditSentence = (e: Pick<AuditEntry, 'action' | 'detail'>, n: Audit
       return r.includes('absences') ? 'Abwesenheit geändert' : r.includes('hints') ? 'Hinweis geändert' : r.includes('element-lists') ? 'Liste geändert'
         : r.startsWith('/contests') ? 'Wettkampf geändert' : r.startsWith('/attendance') ? 'Anwesenheit gespeichert' : `${d.method ?? ''} ${r}`
     }
-    case 'auth.lockout': return `Login von ${P()} nach ${d.failures} Fehlversuchen für ${d.lockMinutes} Minuten gesperrt`
-    case 'mail.failed': return `E-Mail (${label(MAIL_KINDS, d.kind)}) konnte nach ${d.attempts} Versuchen nicht gesendet werden`
+    case 'auth.lockout': return `Login von ${P()}${counted(d.failures, (c) => ` nach ${c} Fehlversuchen`)}${counted(d.lockMinutes, (c) => ` für ${c} Minuten`)} gesperrt`
+    case 'mail.failed': return `E-Mail (${label(MAIL_KINDS, d.kind)}) konnte${counted(d.attempts, (c) => ` nach ${c} Versuchen`)} nicht gesendet werden`
     case 'mail.verify_queued': return `E-Mail-Bestätigung an ${P()} in die Warteschlange gestellt`
     case 'mail.invite_queued': return `Einladung an ${P()} in die Warteschlange gestellt`
     case 'mail.reset_queued': return `Passwort-Link an ${P()} in die Warteschlange gestellt`
     case 'mail.member_queued': return `Hinweis auf die Mitgliedschaft an ${P()} in die Warteschlange gestellt`
     case 'email.confirmed': return 'E-Mail-Adresse bestätigt'
     case 'password_reset.requested': return '«Passwort vergessen» angefordert, Link gesendet'
-    case 'elements.import': return `Elemente importiert: ${d.created} neu, ${d.changed} geändert, ${d.withdrawn} zurückgezogen, ${d.restored} wiederhergestellt`
-    case 'abbreviations.update': return `Abkürzungen geändert (${entries(d.count)})`
+    case 'elements.import': {
+      const parts = [counted(d.created, (c) => `${c} neu`), counted(d.changed, (c) => `${c} geändert`), counted(d.withdrawn, (c) => `${c} zurückgezogen`), counted(d.restored, (c) => `${c} wiederhergestellt`)].filter(Boolean)
+      return `Elemente importiert${parts.length ? `: ${parts.join(', ')}` : ''}`
+    }
+    case 'abbreviations.update': return `Abkürzungen geändert${entries(d.count)}`
     case 'list.create': return `${listKind()} angelegt`
     case 'list.delete': return `${listKind()} gelöscht`
     case 'hint.delete': return `Hinweis von ${P(d.authorId)} zu Element ${d.elementId} gelöscht`
