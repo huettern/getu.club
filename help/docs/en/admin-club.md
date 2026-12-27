@@ -13,30 +13,47 @@ Only admins see these pages.
 
 Under «Admin», «Verein» (club), you change the club name and upload the logo (PNG or SVG, 1 MB at most).
 
-You also find:
+## Sessions {#sitzungen}
 
-- **«Alle Sitzungen abmelden»** (end all sessions): logs out everyone else in your club.
-- **«Protokoll»** (log): shows who changed what. You can download it as CSV.
+A session is a running login in a browser or an app. «Alle Sitzungen abmelden» (end all sessions) ends all of them except your own. This helps, for example, when someone has lost their phone or stayed logged in on someone else's computer.
 
-## Setting up the club keys
+Under «Admin», «Verein», click «Alle Sitzungen abmelden» and confirm. Everyone must then log in again, also on your own other devices.
 
-Without club keys, contests for example do not work. What the keys are is explained under [Keys and unlocking](keys.md).
+**Without this step** a lost device stays logged in for the time being. If it is only about one person, it is better to block their [login](admin-people.md).
+
+## Log {#protokoll}
+
+The log («Protokoll») shows who changed what and when. You need it when something is suddenly different and you want to know why.
+
+1. Open «Admin», «Verein» and narrow the list with «Bereich» (area), «Person», «Von» (from) and «Bis» (to).
+2. «Als CSV herunterladen» (download as CSV) gives you the entries as a file.
+
+Nobody can change or delete entries in the app. You can only look changes up here, not undo them. What support reads is listed under [Support access](#supportzugriff).
+
+## Setting up the club keys {#vereinsschluessel-einrichten}
+
+Why the club needs keys is explained under [Club key](keys.md#vereinsschluessel). Without them, contests for example do not work.
 
 1. Open «Admin», «Schlüssel» (keys) and unlock your own key.
 2. Click «Vereinsschlüssel einrichten» (set up club keys).
-3. Print the club recovery sheet. It is shown only once. Keep it safe and away from the computer.
-4. Invite a second admin and release them. For personal data the club needs at least two admins with a key.
-5. If something is still open under «Daten verschlüsseln» (encrypt data), click «Jetzt verschlüsseln» (encrypt now). Keep the tab open until it is done.
+3. Print the [club recovery sheet](keys.md#vereinsblatt). It is shown only once.
+4. Bring in a [second admin](keys.md#zwei-admins) and [release](keys.md#freigabe) them.
+5. If something is still open under [«Daten verschlüsseln»](keys.md#daten-verschluesseln) (encrypt data), click «Jetzt verschlüsseln» (encrypt now).
 
-## Releasing new members
+Later you release new members on the same page under [«Wartet auf Freigabe»](keys.md#freigabe) (waiting for release).
 
-New people, and people with a new key, are listed under «Wartet auf Freigabe» (waiting for release).
+## Support access {#supportzugriff}
 
-1. For admins and J+S coaches, first compare the checksums in person. Everyone finds their own checksum under «Konto» (account).
-2. Click «Freigeben» (release).
+With support access («Supportzugriff»), the GeTu.club support team may read encrypted data of your club for a limited time. You need it only if you want help and the team has to see your data for it. It cannot change anything.
 
-If someone has lost access, the page shows «Neue Schlüssel erstellen» (create new keys). Click it once nobody is waiting for release.
+You find it under «Admin», «Supportzugriff». If this page is missing, the platform has not set up support access yet.
 
-## Updating the element catalogue
+1. Unlock your [key](keys.md#entsperren).
+2. Click «Supportzugriff erlauben» (allow support access).
+3. Choose the data: «Vereinstexte und Pläne» (club texts and plans), «Personen und Kontaktangaben» (people and contact details) or «J+S-Angaben» (J+S details). Choose only what is needed.
+4. Choose how long (1 hour to 7 days) and write a reason. Do not name anyone in it.
+5. Click «Zugriff erlauben» (allow access).
 
-Under «Elemente-Verwaltung» (element management) you import a new catalogue file and maintain the search abbreviations. This is rarely needed, only when the STV changes the catalogue.
+On this page, all admins see every access and what the team has read. «Zugriff beenden» (end access) stops it early. After that, the club needs [new keys](keys.md#neue-schluessel). If «Schlüssel» then still shows «Neue Schlüssel erstellen» (create new keys), click it. What the team has already seen stays seen.
+
+**Without support access** the team cannot open encrypted data and can help you less with questions about it. This does not affect what is still [unencrypted on the server](encryption.md).

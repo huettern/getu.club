@@ -30,7 +30,7 @@ These pages explain GeTu.club for coaches and admins. You do not need a login to
 - [Calendar](admin-calendar.md): enter holidays and closed halls.
 - [J+S and NDS export](admin-js.md): courses, J+S numbers and the file for the NDS.
 - [Pay](admin-pay.md): set rates and download the statement.
-- [Club and keys](admin-club.md): name, logo, log and club keys.
+- [Club and keys](admin-club.md): name, logo, sessions, log, setting up the club keys and support access.
 
 ## Protecting the data
 

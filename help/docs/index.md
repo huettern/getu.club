@@ -25,7 +25,7 @@ Diese Seiten erklären GeTu.club für Leiterinnen, Leiter und Admins. Du brauchs
 - [Kalender](admin-kalender.md): Ferien, Feiertage und gesperrte Hallen eintragen.
 - [J+S und NDS-Export](admin-js.md): Kurse, J+S-Nummern und die Datei für die NDS.
 - [Entschädigung](admin-entschaedigung.md): Ansätze festlegen und Abrechnung herunterladen.
-- [Verein und Schlüssel](admin-verein.md): Name, Logo, Protokoll und Vereinsschlüssel.
+- [Verein und Schlüssel](admin-verein.md): Name, Logo, Sitzungen, Protokoll, Vereinsschlüssel einrichten und Supportzugriff.
 
 ## Schutz der Daten
 

@@ -2,7 +2,7 @@
 
 *[English](en/contests.md)*
 
-Unter «Wettkämpfe» erfasst dein Verein Noten und sieht die Rangliste. Dafür muss dein [Schlüssel](schluessel.md) entsperrt sein. Der Verein braucht ausserdem mindestens zwei Admins mit Schlüssel.
+Unter «Wettkämpfe» erfasst dein Verein Noten und sieht die Rangliste. Dafür muss dein [Schlüssel](schluessel.md#entsperren) entsperrt sein. Der Verein braucht ausserdem mindestens [zwei Admins mit Schlüssel](schluessel.md#zwei-admins).
 
 ## Noten erfassen
 
@@ -16,9 +16,9 @@ Jede Note wird sofort gespeichert. Steht dort «Nicht gespeichert, nochmals send
 
 «Rangliste» zeigt die Ränge pro Kategorie. Solange der Wettkampf live ist, erneuert sie sich alle 15 Sekunden.
 
-## Jahresrangliste
+## Jahresrangliste {#jahresrangliste}
 
-Die «Jahresrangliste» zeigt pro Person den besten Wettkampf der Saison. Es zählen nur abgeschlossene Wettkämpfe.
+Die «Jahresrangliste» zeigt pro Person den besten Wettkampf der Saison. So vergleicht ihr Leistungen über mehrere Wettkämpfe. Es zählen nur abgeschlossene Wettkämpfe. Fehlt einer, ist er noch nicht [abgeschlossen](#abschliessen) oder gehört zu einer anderen [Saison](admin-trainingsplan.md#saison).
 
 - «Nach Kategorie» vergleicht das Total, getrennt nach Kategorie und Anzahl Geräte.
 - «Ganzer Verein» vergleicht den Durchschnitt pro Gerät.
@@ -34,14 +34,25 @@ Das geht am Computer, nicht am Telefon.
 3. Wähle bei «Wer startet?» die Turner:innen und ihre Kategorie. Turnt jemand ein Gerät nicht, lass es bei dieser Person weg.
 4. Klicke auf «Wettkampf speichern».
 
-## Durchführen und abschliessen (Hauptleitung und Admin)
+## Durchführen und abschliessen (Hauptleitung und Admin) {#abschliessen}
 
 1. Öffne den Wettkampf und klicke am Wettkampftag auf «Live schalten». Der ganze Verein sieht nun die Rangliste.
 2. Sind alle Noten da, klicke auf «Abschliessen».
 3. Prüfe die fehlenden Noten. Sie zählen als 0.00.
 4. Klicke auf «In Jahresrangliste aufnehmen».
 
-Danach änderst du Noten mit «Noten korrigieren». Mit «Wieder öffnen» verschwindet der Wettkampf aus der Jahresrangliste, bis du ihn wieder abschliesst.
+## Wieder öffnen (Hauptleitung und Admin) {#wieder-oeffnen}
+
+«Wieder öffnen» macht einen abgeschlossenen Wettkampf wieder zu einem offenen. Du brauchst das, wenn du zu früh abgeschlossen hast.
+
+Willst du nur eine Note ändern, nimm «Noten korrigieren». Der Wettkampf bleibt dann in der Jahresrangliste.
+
+1. Öffne den Wettkampf und klicke auf «Wieder öffnen».
+2. Wähle «Wieder live schalten», damit alle Leiterinnen und Leiter Noten erfassen können. Mit «Auf geplant setzen» kann das nur die Hauptleitung oder ein Admin.
+3. Erfasse, was fehlt.
+4. Schliesse den Wettkampf wieder [ab](#abschliessen).
+
+**Bis dahin** fehlt er in der Jahresrangliste.
 
 ## Einen vergangenen Wettkampf nachtragen (Hauptleitung und Admin)
 

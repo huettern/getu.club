@@ -30,3 +30,32 @@ Bei einer Übung wählst du die Kategorie. Die App prüft die Übung dann nach d
 ## Drucken
 
 Speichere zuerst, dann tippe auf «Drucken». Pro zugewiesene Person oder Gruppe entsteht ein Blatt mit Kästchen zum Abhaken.
+
+## Elementkatalog (Admins) {#katalog}
+
+Der Katalog ist die Liste aller Elemente des STV. Suche, Übungen und Listen greifen darauf zu. Du musst ihn nur selten aktualisieren, wenn der STV etwas ändert.
+
+1. Öffne «Admin», «Elemente-Verwaltung».
+2. Wähle bei «Katalog aktualisieren» die Datei «elements.json».
+3. Prüfe in der Vorschau, was neu, geändert oder zurückgezogen ist.
+4. Klicke auf «Importieren».
+
+Würden sehr viele Elemente zurückgezogen, warnt dich die App. Prüfe dann zuerst die Datei.
+
+**Ohne Aktualisierung** suchen alle weiter im alten Stand.
+
+## Datenqualität (Admins) {#datenqualitaet}
+
+Hier siehst du, was im Katalog fehlt: Elemente ohne Gerät, Elemente ohne Piktogramm und Stufen-Codes ohne Namen. So weisst du, warum ein Element beim Filtern nach Gerät fehlt oder kein Bild hat.
+
+Du musst nichts tun, die Zahlen sind nur ein Hinweis. Ändern lassen sie sich nur mit einer neuen Katalogdatei.
+
+## Abkürzungen (Admins) {#abkuerzungen}
+
+Mit Abkürzungen findet ihr Elemente schneller: Die Suche ersetzt ein Kürzel durch seine Bedeutung, zum Beispiel «sw» durch «seitwärts». Steht nach «sw» eine Ziffer, ist die Schwierigkeit gemeint.
+
+1. Öffne «Admin», «Elemente-Verwaltung».
+2. Klicke bei «Abkürzungen» auf «Zeile hinzufügen» und gib «Kürzel» und «Bedeutung» ein. Ein Kürzel hat höchstens 10 Zeichen, nur a–z und 0–9.
+3. Klicke auf «Speichern».
+
+**Ohne Eintrag** sucht die App das Kürzel so, wie du es tippst.

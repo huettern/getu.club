@@ -7,7 +7,7 @@ hide:
 
 *[Deutsch](../wettkaempfe.md)*
 
-Under «Wettkämpfe» (contests) your club records scores and sees the ranking. Your [key](keys.md) must be unlocked. The club also needs at least two admins with a key.
+Under «Wettkämpfe» (contests) your club records scores and sees the ranking. Your [key](keys.md#entsperren) must be unlocked. The club also needs at least [two admins with a key](keys.md#zwei-admins).
 
 ## Recording scores
 
@@ -21,9 +21,9 @@ Each score is saved at once. Does it say «Nicht gespeichert, nochmals senden» 
 
 «Rangliste» (ranking) shows the ranks per category. While the contest is live, it refreshes every 15 seconds.
 
-## Season ranking
+## Season ranking {#jahresrangliste}
 
-The «Jahresrangliste» (season ranking) shows each person's best contest of the season. Only closed contests count.
+The «Jahresrangliste» (season ranking) shows each person's best contest of the season. It lets you compare results across several contests. Only closed contests count. If one is missing, it is not [closed](#abschliessen) yet or belongs to another [season](admin-training-plan.md#saison).
 
 - «Nach Kategorie» (by category) compares totals, separated by category and number of apparatus.
 - «Ganzer Verein» (whole club) compares the average per apparatus.
@@ -39,14 +39,25 @@ This works on a computer, not on the phone.
 3. Under «Wer startet?» (who competes?) choose the gymnasts and their category. If someone skips an apparatus, leave it out for that person.
 4. Click «Wettkampf speichern» (save contest).
 
-## Running and closing it (head coaches and admins)
+## Running and closing it (head coaches and admins) {#abschliessen}
 
 1. On the day, open the contest and click «Live schalten» (go live). The whole club now sees the ranking.
 2. When all scores are in, click «Abschliessen» (close).
 3. Check the missing scores. They count as 0.00.
 4. Click «In Jahresrangliste aufnehmen» (add to the season ranking).
 
-Afterwards you change scores with «Noten korrigieren» (correct scores). «Wieder öffnen» (reopen) removes the contest from the season ranking until you close it again.
+## Reopening (head coaches and admins) {#wieder-oeffnen}
+
+«Wieder öffnen» (reopen) turns a closed contest back into an open one. You need it if you closed it too early.
+
+If you only want to change a score, use «Noten korrigieren» (correct scores). The contest then stays in the season ranking.
+
+1. Open the contest and click «Wieder öffnen».
+2. Choose «Wieder live schalten» (go live again) so that all coaches can record scores. With «Auf geplant setzen» (set to planned), only a head coach or an admin can.
+3. Record what is missing.
+4. [Close](#abschliessen) the contest again.
+
+**Until then** it is missing from the season ranking.
 
 ## Adding a past contest (head coaches and admins)
 

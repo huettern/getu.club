@@ -8,30 +8,47 @@ Diese Seiten sehen nur Admins.
 
 Unter «Admin», «Verein» änderst du den Vereinsnamen und lädst das Logo hoch (PNG oder SVG, höchstens 1 MB).
 
-Dort findest du auch:
+## Sitzungen {#sitzungen}
 
-- **«Alle Sitzungen abmelden»:** meldet alle anderen Personen deines Vereins ab.
-- **«Protokoll»:** zeigt, wer was geändert hat. Du kannst es als CSV herunterladen.
+Eine Sitzung ist eine laufende Anmeldung in einem Browser oder einer App. «Alle Sitzungen abmelden» beendet alle ausser deiner eigenen. Das hilft zum Beispiel, wenn jemand sein Telefon verloren hat oder an einem fremden Computer angemeldet blieb.
 
-## Vereinsschlüssel einrichten
+Klicke unter «Admin», «Verein» auf «Alle Sitzungen abmelden» und bestätige. Alle müssen sich danach neu anmelden, auch deine eigenen anderen Geräte.
 
-Ohne Vereinsschlüssel gehen zum Beispiel keine Wettkämpfe. Was die Schlüssel sind, steht unter [Schlüssel und Entsperren](schluessel.md).
+**Ohne diesen Schritt** bleibt ein verlorenes Gerät vorerst angemeldet. Geht es nur um eine Person, sperre besser ihr [Login](admin-personen.md).
+
+## Protokoll {#protokoll}
+
+Das Protokoll zeigt, wer wann was geändert hat. Du brauchst es, wenn etwas plötzlich anders ist und du wissen willst, warum.
+
+1. Öffne «Admin», «Verein» und schränke die Liste mit «Bereich», «Person», «Von» und «Bis» ein.
+2. Mit «Als CSV herunterladen» bekommst du die Einträge als Datei.
+
+Niemand kann Einträge in der App ändern oder löschen. Du kannst Änderungen hier nur nachlesen, nicht rückgängig machen. Was der Support liest, steht unter [Supportzugriff](#supportzugriff).
+
+## Vereinsschlüssel einrichten {#vereinsschluessel-einrichten}
+
+Wozu der Verein Schlüssel braucht, steht unter [Vereinsschlüssel](schluessel.md#vereinsschluessel). Ohne sie gehen zum Beispiel keine Wettkämpfe.
 
 1. Öffne «Admin», «Schlüssel» und entsperre deinen eigenen Schlüssel.
 2. Klicke auf «Vereinsschlüssel einrichten».
-3. Drucke das Wiederherstellungsblatt des Vereins aus. Es wird nur einmal angezeigt. Bewahre es sicher und getrennt vom Computer auf.
-4. Lade einen zweiten Admin ein und gib ihn frei. Für persönliche Daten braucht der Verein mindestens zwei Admins mit Schlüssel.
-5. Steht bei «Daten verschlüsseln» noch etwas offen, klicke auf «Jetzt verschlüsseln». Lass den Tab offen, bis es fertig ist.
+3. Drucke das [Wiederherstellungsblatt des Vereins](schluessel.md#vereinsblatt) aus. Es wird nur einmal angezeigt.
+4. Hole einen [zweiten Admin](schluessel.md#zwei-admins) dazu und gib ihn [frei](schluessel.md#freigabe).
+5. Steht bei [«Daten verschlüsseln»](schluessel.md#daten-verschluesseln) noch etwas offen, klicke auf «Jetzt verschlüsseln».
 
-## Neue Mitglieder freigeben
+Neue Mitglieder gibst du später auf derselben Seite unter [«Wartet auf Freigabe»](schluessel.md#freigabe) frei.
 
-Neue Personen und Personen mit neuem Schlüssel stehen unter «Wartet auf Freigabe».
+## Supportzugriff {#supportzugriff}
 
-1. Vergleiche bei Admins und J+S-Coaches vorher persönlich die Prüfsummen. Die eigene Prüfsumme steht unter «Konto».
-2. Klicke auf «Freigeben».
+Mit einem Supportzugriff darf das Support-Team von GeTu.club eine Zeit lang verschlüsselte Daten deines Vereins lesen. Du brauchst ihn nur, wenn ihr Hilfe wollt und das Team dafür eure Daten sehen muss. Ändern kann es nichts.
 
-Hat jemand den Zugang verloren, zeigt die Seite «Neue Schlüssel erstellen». Klicke darauf, sobald niemand mehr auf Freigabe wartet.
+Du findest ihn unter «Admin», «Supportzugriff». Fehlt diese Seite, hat die Plattform den Supportzugriff noch nicht eingerichtet.
 
-## Elementkatalog aktualisieren
+1. Entsperre deinen [Schlüssel](schluessel.md#entsperren).
+2. Klicke auf «Supportzugriff erlauben».
+3. Wähle die Daten: «Vereinstexte und Pläne», «Personen und Kontaktangaben» oder «J+S-Angaben». Wähle nur, was nötig ist.
+4. Wähle, wie lange (1 Stunde bis 7 Tage), und schreibe einen Grund. Nenne darin keine Namen.
+5. Klicke auf «Zugriff erlauben».
 
-Unter «Elemente-Verwaltung» liest du eine neue Katalogdatei ein und pflegst die Abkürzungen der Suche. Das ist nur selten nötig, wenn der STV den Katalog ändert.
+Alle Admins sehen auf dieser Seite jeden Zugriff und was das Team gelesen hat. Mit «Zugriff beenden» hörst du früher auf. Danach braucht der Verein [neue Schlüssel](schluessel.md#neue-schluessel). Zeigt «Schlüssel» danach noch «Neue Schlüssel erstellen», klicke darauf. Was das Team schon gesehen hat, bleibt gesehen.
+
+**Ohne Supportzugriff** kann das Team verschlüsselte Daten nicht öffnen und dir bei Fragen dazu weniger helfen. Was noch [unverschlüsselt auf dem Server liegt](verschluesselung.md), ist davon nicht betroffen.

@@ -96,7 +96,7 @@ Braucht ein Verein Hilfe mit seinen Daten, kann ein Admin dem Support einen **be
 - Der Zugriff ist nur lesend. Jede Anfrage des Supports landet in einem Protokoll, das die Admins sehen.
 - Der Admin wählt, welche verschlüsselten Bereiche der Support öffnen darf. Alles Unverschlüsselte (Tabelle oben) sieht der Support unabhängig davon.
 - Endet der Zugriff, erstellt ein Admin neue Bereichsschlüssel. Das schützt, was danach geschrieben wird. Was der Support schon gesehen hat, bleibt gesehen.
-- Dieser Zugriff wird noch nicht angeboten.
+- Es gibt ihn nur, wo die Plattform ihn eingerichtet hat. So geht es: [Supportzugriff](admin-verein.md#supportzugriff).
 
 ### Grenzen
 

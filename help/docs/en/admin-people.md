@@ -20,9 +20,13 @@ Only admins see «Admin», «Personen und Logins» (people and logins). Here you
 
 If the e-mail does not arrive, click «Link kopieren» (copy link) and pass the link on yourself. Only the newest link works.
 
-Once the person has set a password, they may still need you to release the club keys. See [Club and keys](admin-club.md).
+Once the person has set a password, they may still need you to release the club keys. See [Waiting for release](keys.md#freigabe).
 
-## What may each role do?
+## Roles {#rollen}
+
+The role («Rolle») decides what someone may see and change in the app. That way not every coach sees the pay, for example. Give each person only the role they need for their task.
+
+You change it for a person under «Bearbeiten» (edit). The club should have [two admins](keys.md#zwei-admins).
 
 | Task | Coach | Head coach | Admin |
 | --- | --- | --- | --- |
@@ -35,10 +39,12 @@ J+S-Coach is an additional role that you tick for a person under «Bearbeiten» 
 
 The «Funktion» (function: Leitung, coach, or Hilfsleitung, assistant coach) is not a role. It counts for J+S and pay, starting with the next recorded day.
 
+**With the wrong role** someone is missing pages or sees too much. After a change they may be listed under [«Wartet auf Freigabe»](keys.md#freigabe) (waiting for release).
+
 ## Solving login problems
 
-- **Forgotten password:** usually «Passwort vergessen?» on the login page is enough. Otherwise click «Passwort zurücksetzen» (reset password). The person gets a link by e-mail, and you can copy it too. It works once. The person is logged out everywhere and then needs their [recovery sheet](keys.md).
+- **Forgotten password:** usually «Passwort vergessen?» on the login page is enough. Otherwise click «Passwort zurücksetzen» (reset password). The person gets a link by e-mail, and you can copy it too. It works once. The person is logged out everywhere and then needs their [recovery sheet](keys.md#wiederherstellungsblatt).
 - **Access must stop:** click «Login sperren» (block login). «Login entsperren» (unblock) undoes it.
-- **Someone leaves the club:** click «Person entfernen» (remove person). This is refused while they are scheduled in the plan. Block the login instead.
+- **Someone leaves the club:** click «Person entfernen» (remove person). The club then needs [new keys](keys.md#neue-schluessel). This is refused while they are scheduled in the plan. Block the login instead.
 
 A club always needs at least one active admin. You cannot block your own login.

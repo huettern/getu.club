@@ -15,9 +15,13 @@ Nur Admins sehen «Admin», «Personen und Logins». Hier verwaltest du alle, di
 
 Kommt die E-Mail nicht an, klicke auf «Link kopieren» und gib den Link selbst weiter. Es gilt immer nur der neuste Link.
 
-Hat die Person ihr Passwort gesetzt, braucht sie vielleicht noch deine Freigabe für die Vereinsschlüssel. Siehe [Verein und Schlüssel](admin-verein.md).
+Hat die Person ihr Passwort gesetzt, braucht sie vielleicht noch deine Freigabe für die Vereinsschlüssel. Siehe [Wartet auf Freigabe](schluessel.md#freigabe).
 
-## Welche Rolle darf was?
+## Rollen {#rollen}
+
+Die Rolle bestimmt, was jemand in der App sehen und ändern darf. So sieht zum Beispiel nicht jede Leitung die Löhne. Gib jeder Person nur die Rolle, die sie für ihre Aufgabe braucht.
+
+Du änderst sie bei der Person unter «Bearbeiten». Der Verein sollte [zwei Admins](schluessel.md#zwei-admins) haben.
 
 | Aufgabe | Leitung | Hauptleitung | Admin |
 | --- | --- | --- | --- |
@@ -30,10 +34,12 @@ J+S-Coach ist eine zusätzliche Rolle, die du bei der Person unter «Bearbeiten�
 
 Die «Funktion» (Leitung oder Hilfsleitung) ist keine Rolle. Sie zählt für J+S und die Entschädigung und gilt ab dem nächsten erfassten Tag.
 
+**Mit der falschen Rolle** fehlen jemandem Seiten, oder die Person sieht zu viel. Nach einer Änderung steht sie vielleicht unter [«Wartet auf Freigabe»](schluessel.md#freigabe).
+
 ## Probleme mit dem Login lösen
 
-- **Passwort vergessen:** Meist hilft «Passwort vergessen?» auf der Anmeldeseite. Sonst klicke auf «Passwort zurücksetzen». Die Person bekommt einen Link per E-Mail, und du kannst ihn auch kopieren. Er gilt einmal. Die Person wird überall abgemeldet und braucht danach ihr [Wiederherstellungsblatt](schluessel.md).
+- **Passwort vergessen:** Meist hilft «Passwort vergessen?» auf der Anmeldeseite. Sonst klicke auf «Passwort zurücksetzen». Die Person bekommt einen Link per E-Mail, und du kannst ihn auch kopieren. Er gilt einmal. Die Person wird überall abgemeldet und braucht danach ihr [Wiederherstellungsblatt](schluessel.md#wiederherstellungsblatt).
 - **Kein Zugang mehr:** Klicke auf «Login sperren». Mit «Login entsperren» machst du es rückgängig.
-- **Person verlässt den Verein:** Klicke auf «Person entfernen». Ist sie noch im Plan eingeteilt, geht das nicht. Sperre dann das Login.
+- **Person verlässt den Verein:** Klicke auf «Person entfernen». Danach braucht der Verein [neue Schlüssel](schluessel.md#neue-schluessel). Ist sie noch im Plan eingeteilt, geht das nicht. Sperre dann das Login.
 
 Ein Verein braucht immer mindestens einen aktiven Admin. Dein eigenes Login kannst du nicht sperren.

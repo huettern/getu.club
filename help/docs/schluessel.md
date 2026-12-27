@@ -2,36 +2,152 @@
 
 *[English](en/keys.md)*
 
-## Was ist mein Schlüssel?
+Hier steht, wozu die Schlüssel da sind und was du tun musst. Der erste Teil ist für alle, der zweite für Admins. Wie die Technik funktioniert, steht unter [Verschlüsselung](verschluesselung.md).
 
-Jedes Konto hat einen eigenen Schlüssel. Er gehört nur dir. Mit ihm öffnet GeTu.club die verschlüsselten Daten deines Vereins und schützt, was du neu einträgst. Du musst ihn nie selbst eingeben oder abspeichern: Er wird aus deinem Login-Passwort geöffnet.
+## Mein Schlüssel {#eigener-schluessel}
 
-## Warum ist er gesperrt?
+Dein Schlüssel öffnet die verschlüsselten Daten deines Vereins und verschlüsselt, was du neu einträgst. Er gehört nur dir. Du brauchst ihn, damit nur berechtigte Mitglieder diese Daten lesen können.
 
-Die Web-App behält den geöffneten Schlüssel nur im Arbeitsspeicher des Browser-Tabs. Beim Anmelden wird er geöffnet. Lädst du die Seite neu oder öffnest du einen neuen Tab, ist er wieder gesperrt.
+Du musst nichts abtippen oder speichern: Dein Login-Passwort öffnet den Schlüssel. Eine Einstellung, um ihn zu ändern, gibt es nicht.
 
-Das ist normal und kein Fehler. Im Moment kannst du mit gesperrtem Schlüssel weiterarbeiten: Lesen geht, weil der Server die Daten noch zusätzlich im Klartext hält. **Neue Einträge und Änderungen werden aber ohne Verschlüsselung gespeichert, solange der Schlüssel gesperrt ist.** Entsperre ihn darum, bevor du Daten einträgst. Das ändert sich, sobald die Daten ganz verschlüsselt sind; dann musst du den Schlüssel zum Arbeiten entsperren.
+!!! note "Stand heute"
+    Der Server hält die meisten Daten noch zusätzlich im Klartext, bis die Umstellung fertig ist. Mehr dazu: [Verschlüsselung](verschluesselung.md).
 
-Was ohne Verschlüsselung gespeichert wurde, bleibt nicht so: Ein Admin verschlüsselt es später unter «Admin», «Schlüssel» mit «Jetzt verschlüsseln». Bis dahin liegt der Eintrag im Klartext auf dem Server.
+## Entsperren {#entsperren}
 
-## Entsperren
+Entsperren heisst: Du öffnest deinen Schlüssel mit deinem Passwort. Das ist nötig, weil die Web-App den offenen Schlüssel nur im aktuellen Tab behält. Nach dem Neuladen oder in einem neuen Tab ist er wieder gesperrt. Das ist normal.
 
-Tippe im Hinweis auf «Mit Passwort entsperren» und gib dein Login-Passwort ein. Das ist dasselbe Passwort, mit dem du dich anmeldest. Alternativ meldest du dich neu an: Das öffnet den Schlüssel ebenfalls. Der Hinweis erscheint für alle Mitglieder, solange der Schlüssel gesperrt ist.
+1. Tippe im Hinweis auf «Mit Passwort entsperren».
+2. Gib dein Login-Passwort ein und tippe auf «Entsperren».
 
-## Passwort vergessen (Wiederherstellungsblatt)
+Neu anmelden geht auch.
 
-Wenn du dein Passwort per E-Mail-Link neu setzt, kannst du dich anmelden, der Schlüssel bleibt aber gesperrt. Dann brauchst du dein **Wiederherstellungsblatt**: Das ist der Ausdruck mit den Zeichengruppen und dem QR-Code, den die App dir bei der Einrichtung einmal gezeigt hat. Wähle «Mit dem Blatt entsperren» und tippe die Zeichen ab. Gross- und Kleinschreibung, Leerzeichen und Striche spielen keine Rolle.
+**Ohne Entsperren:** Du kannst vieles weiterhin lesen, aber keine Wettkämpfe. Was du einträgst, wird **ohne Verschlüsselung** gespeichert, bis ein Admin es [nachträglich verschlüsselt](#daten-verschluesseln). Entsperre darum, bevor du etwas einträgst.
 
-Hast du das Blatt nicht mehr, bekommst du mit «Ich habe das Blatt nicht mehr» einen neuen Schlüssel. Ein Admin deines Vereins muss dir danach die Vereinsschlüssel neu freigeben.
+## Altes Passwort {#altes-passwort}
 
-Bewahre das Blatt ausgedruckt an einem sicheren Ort auf. Wer es hat, kann deinen Schlüssel öffnen.
+Dein Passwort stammt aus der Zeit vor der Verschlüsselung. Damit lässt sich kein Schlüssel einrichten. Darum schickt dir die App eine E-Mail mit einem Link, über den du ein neues Passwort setzt.
 
-## Vereinsschlüssel und Wiederherstellungsblatt des Vereins (Admins)
+1. Öffne den Link in der E-Mail. Schau auch im Spam-Ordner nach.
+2. Setze ein neues Passwort und tippe auf «Passwort setzen und anmelden». Die App richtet jetzt deinen Schlüssel ein.
+3. Drucke dein [Wiederherstellungsblatt](#wiederherstellungsblatt) aus. Es wird nur einmal angezeigt.
+4. Warte, bis ein Admin dich [freigibt](#freigabe).
 
-Ein Verein hat eigene Schlüssel für seine Bereiche, zum Beispiel für die Personendaten. Admins verwalten sie unter «Admin» und «Schlüssel»; dafür muss dein eigener Schlüssel offen sein.
+Kommt keine E-Mail? Bitte einen Admin, dir unter «Personen und Logins» mit «Passwort zurücksetzen» einen Link zu geben.
 
-Das **Wiederherstellungsblatt des Vereins** öffnet alle Daten des Vereins, wenn alle Admins ihre Schlüssel verlieren. Es wird einmal angezeigt, wenn der Verein eingerichtet ist. Druckt es aus und bewahrt es getrennt vom Computer auf, am besten bei einer Person, der der Vorstand vertraut. Schaltet der Verein die **Treuhand** ein, legt er den Wiederherstellungsschlüssel verschlüsselt bei der Plattform ab; dann kann die Plattform damit alle Vereinsdaten öffnen. Ohne Treuhand, ohne Blatt und ohne Admin-Schlüssel gehen die verschlüsselten Daten des Vereins verloren; die Struktur bleibt.
+**Ohne neues Passwort** hast du keinen Schlüssel. Du kannst keine Wettkämpfe öffnen, und deine Einträge werden nicht verschlüsselt.
 
-## Kann ich den Schlüssel ändern?
+## Mein Wiederherstellungsblatt {#wiederherstellungsblatt}
 
-Nicht direkt. Der Schlüssel ist mit deinem Passwort verbunden und lässt sich nicht getrennt davon einstellen. Setzt du das Passwort per E-Mail-Link zurück, brauchst du danach dein Wiederherstellungsblatt (siehe oben). Eine eigene Einstellung zum Ändern des Schlüssels gibt es nicht.
+Das Blatt ist dein Ersatzschlüssel. Du brauchst es, wenn du dein Passwort vergisst: Ein neues Passwort bringt dich zwar wieder in die App, öffnet aber deinen alten Schlüssel nicht.
+
+Die App zeigt das Blatt einmal, wenn dein Schlüssel eingerichtet wird. Drucke es aus und bewahre es sicher auf. Wer es hat, kann deinen Schlüssel öffnen.
+
+**Passwort vergessen?**
+
+1. Setze ein neues Passwort über [«Passwort vergessen?»](anmelden.md).
+2. Tippe auf «Mit dem Blatt entsperren».
+3. Tippe alle Zeichen ab. Gross- und Kleinschreibung, Leerzeichen und Striche spielen keine Rolle.
+
+**Blatt verloren?** Solange du dein Passwort kennst, funktioniert alles weiter. Hast du auch das Passwort neu gesetzt, wähle «Ich habe das Blatt nicht mehr». Du bekommst einen neuen Schlüssel und ein neues Blatt. Danach muss dich ein Admin neu [freigeben](#freigabe). Klappt es nicht, melde dich ab, melde dich neu an und versuche es nochmals.
+
+Admins können unter «Admin», «Schlüssel» mit «Neues Blatt erstellen» ein neues eigenes Blatt drucken. Das alte ist danach wertlos. Andere Mitglieder können das noch nicht.
+
+## Vereinsschlüssel {#vereinsschluessel}
+
+Der Vereinsschlüssel ist der gemeinsame Schlüssel zu den Daten deines Vereins. Ihr braucht ihn, damit alle Berechtigten dieselben Daten lesen können, ohne dass der Server sie lesen können muss.
+
+Es gibt je einen Schlüssel für die Texte des Vereins, für die Personen und für J+S. Jedes Mitglied bekommt nur die Schlüssel, die zu seiner Rolle gehören.
+
+Der Server kann die Schlüssel nicht selbst verteilen, denn er kennt sie nicht. Darum gibt ein Admin jedes Mitglied einmal [frei](#freigabe).
+
+**Ohne Vereinsschlüssel** kann der Verein nichts verschlüsseln, und Wettkämpfe funktionieren nicht. So richtest du sie ein: [Verein und Schlüssel](admin-verein.md#vereinsschluessel-einrichten).
+
+---
+
+Ab hier geht es um die Seite «Admin», «Schlüssel». Sie ist nur für Admins. Dein eigener Schlüssel muss offen sein.
+
+## Wartet auf Freigabe {#freigabe}
+
+Mit der Freigabe gibst du jemandem die Vereinsschlüssel, die zu seiner Rolle gehören. Das macht ein Mensch und nicht der Server, damit niemand unbemerkt einen fremden Schlüssel einschleusen kann.
+
+In der Liste stehen Personen mit neuem Schlüssel, mit geänderter Rolle oder solche, die nicht mehr im Verein sind.
+
+1. Prüfe Name und Rolle.
+2. Vergleiche bei Admins und J+S-Coaches persönlich die Prüfsumme: Bei dir steht «Prüfsumme des Schlüssels», bei der Person unter «Konto» (am Telefon «Mehr») «Prüfsumme deines Schlüssels». Ihr Schlüssel muss dafür offen sein.
+3. Vergleicht unter Admins auch die Prüfsumme der Mitgliederliste, die unter «Vereinsschlüssel» steht.
+4. Stimmt alles, klicke auf «Freigeben».
+
+Stimmt eine Prüfsumme nicht, gib die Person nicht frei und melde dich bei der Plattform.
+
+**Ohne Freigabe** kann die Person verschlüsselte Daten wie Wettkämpfe nicht lesen. Ihre Einträge werden nicht verschlüsselt.
+
+## Zwei Admins mit Schlüssel {#zwei-admins}
+
+Ein Verein braucht mindestens zwei Admins mit Schlüssel. Verliert einer seinen Schlüssel, kann der andere ihn neu freigeben. Mit nur einem Admin hinge alles an einer Person.
+
+1. Gib einer zweiten Person die [Rolle Admin](admin-personen.md#rollen).
+2. Sie meldet sich an und sichert ihr Wiederherstellungsblatt.
+3. Gib sie unter [«Wartet auf Freigabe»](#freigabe) frei.
+
+**Mit nur einem Admin** verschlüsselt die App keine Personendaten und keine J+S-Angaben. Auch Wettkämpfe funktionieren nicht.
+
+## Neue Schlüssel erstellen {#neue-schluessel}
+
+Verlässt jemand den Verein, kennt diese Person den alten Vereinsschlüssel noch. Neue Schlüssel sorgen dafür, dass sie damit nichts lesen kann, was ihr danach verschlüsselt. Dasselbe gilt, wenn jemand eine Rolle verliert oder ein [Supportzugriff](admin-verein.md#supportzugriff) endet.
+
+1. Gib zuerst alle unter «Wartet auf Freigabe» frei, auch den Eintrag «Ist kein Mitglied mehr». Die App erstellt dabei meist gleich die neuen Schlüssel.
+2. Steht «Neue Schlüssel erstellen» danach noch da, klicke darauf.
+3. Klicke bei [«Daten verschlüsseln»](#daten-verschluesseln) auf «Jetzt verschlüsseln», falls noch etwas offen ist.
+
+**Ohne neue Schlüssel** passt der alte Schlüssel auch auf neue Daten. Was die Person früher gesehen hat, können auch neue Schlüssel nicht zurückholen. Nur das Login zu sperren, erstellt keine neuen Schlüssel.
+
+## Älterer Schlüssel {#aelterer-schluessel}
+
+Dieses Gerät kennt schon einen neueren Vereinsschlüssel, als der Server jetzt anbietet. Die App hält dann an, damit du nichts mit einem veralteten Schlüssel speicherst, den vielleicht ein ehemaliges Mitglied noch hat. Das kann nach dem Einspielen einer Sicherung vorkommen.
+
+1. Frag die anderen Admins, ob sie davon wissen. Weiss niemand etwas, melde es der Plattform.
+2. Klicke auf «Schlüssel erneuern».
+
+**Bis dahin** kannst du auf diesem Gerät lesen, aber nichts Verschlüsseltes speichern.
+
+## Fehlende Schlüssel {#fehlende-schluessel}
+
+Das [Blatt des Vereins](#vereinsblatt) passt noch nicht zu allen Vereinsschlüsseln. Es soll im Notfall alles öffnen, darum muss die App den Rest nachtragen.
+
+Klicke auf «Fertigstellen». Das Blatt bleibt dasselbe.
+
+**Sonst** öffnet das Blatt im Notfall vielleicht nur einen Teil der Daten.
+
+## Wiederherstellungsblatt des Vereins {#vereinsblatt}
+
+Dieses Blatt ist der Notfallschlüssel des ganzen Vereins. Ihr braucht es, wenn Admins ihre Schlüssel verlieren. Es ist nicht dasselbe wie dein eigenes Blatt.
+
+Es wird einmal angezeigt, wenn du die Vereinsschlüssel einrichtest. Drucke es aus und bewahre es getrennt vom Computer auf, am besten bei einer Person, der der Vorstand vertraut. Wer es hat, kann alle Daten des Vereins öffnen. Ein verlorenes Blatt kannst du nicht nochmals anzeigen. Ein neues entsteht nur, wenn ihr eine eingeschaltete Treuhand ausschaltet.
+
+So benutzt du es:
+
+1. Gib die Zeichen bei «Mit dem Vereinsblatt öffnen» ein und klicke auf «Öffnen». Die Schlüssel sind jetzt offen, aber nur in diesem Tab.
+2. Lass dich von einem Admin mit gültigem Schlüssel neu [freigeben](#freigabe). Gibt es keinen mehr, bleibt es bei diesem Tab.
+
+**Ohne Blatt, ohne Admin-Schlüssel und ohne [Treuhand](#treuhand)** lassen sich die verschlüsselten Daten nicht mehr öffnen.
+
+## Treuhand {#treuhand}
+
+Mit der Treuhand legt der Verein seinen Notfallschlüssel verschlüsselt bei der Plattform ab. Das hilft, wenn ihr alle Schlüssel und das Blatt verliert. Dafür **kann die Plattform damit alle Daten des Vereins lesen**.
+
+Die Treuhand ist freiwillig und am Anfang aus. Entscheidet das im Vorstand. Du siehst den Abschnitt nur, wenn die Plattform die Treuhand anbietet.
+
+- **Einschalten:** Gib das Wiederherstellungsblatt des Vereins ein und klicke auf «Treuhand einschalten».
+- **Ausschalten:** Klicke auf «Treuhand ausschalten» und drucke das neue Blatt aus. Das alte ist danach wertlos. Ältere Daten kann die Plattform weiterhin lesen.
+
+**Ohne Treuhand** kann euch die Plattform verschlüsselte Daten nicht zurückholen. Bewahrt dann das Blatt besonders gut auf.
+
+## Daten verschlüsseln {#daten-verschluesseln}
+
+Hier verschlüsselst du nachträglich, was noch unverschlüsselt oder mit einem alten Schlüssel gespeichert ist. Das gibt es bei Daten von früher, bei Einträgen mit gesperrtem Schlüssel und nach [neuen Schlüsseln](#neue-schluessel).
+
+1. Steht dort «Noch offen», klicke auf «Jetzt verschlüsseln».
+2. Lass den Tab offen, bis es fertig ist.
+
+**Sonst** liegen diese Einträge weiter nur im Klartext oder mit dem alten Schlüssel auf dem Server. Auch danach behält der Server vorerst eine Klartext-Kopie, bis die [Umstellung](verschluesselung.md) fertig ist.

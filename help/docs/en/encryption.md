@@ -101,7 +101,7 @@ If a club needs help with its data, an admin can give support **time-limited acc
 - The access is read-only. Every request support makes goes into a log the admins can see.
 - The admin chooses which encrypted areas support may open. Support sees everything unencrypted (table above) regardless.
 - When the access ends, an admin creates new area keys. That protects what is written afterwards. What support has already seen stays seen.
-- This access is not offered yet.
+- It exists only where the platform has set it up. How it works: [Support access](admin-club.md#supportzugriff).
 
 ### Limits
 
