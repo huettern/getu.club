@@ -25,6 +25,7 @@ One record per component or cross-cutting decision. A record is proposed, accept
 | [0019](0019-contests.md) | Contests and Jahresrangliste (accepted) |
 | [0020](0020-encryption-schema.md) | Encryption schema, keys and the crypto contract module (accepted) |
 | [0021](0021-departing-admin.md) | Wraps of a departed admin, escrow-off order, club recovery sheet (accepted; superseded in part by 0023) |
-| [0022](0022-acting-role.md) | Acting with a lower role (accepted) |
+| [0022](0022-acting-role.md) | Acting with a lower role (accepted; client part superseded by 0025) |
 | [0023](0023-epoch-floor.md) | Epoch floor on clients, recovery-key wraps bound to `crk.pk` (accepted) |
 | [0024](0024-support-grants.md) | Support grants, support sessions, their logs and sealed feedback (accepted) |
+| [0025](0025-acting-person.md) | Acting as a role or as another person (accepted) |

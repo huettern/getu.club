@@ -1,6 +1,6 @@
 # ADR 0022: Acting with a lower role
 
-Status: accepted · Date: 2026-12-22 · Deciders: the maintainers · Accepted under Noah's standing approval of ADRs (2026-12-22); the permissions change still needs `security` and Noah's explicit approval before the API push (decision 6)
+Status: accepted; extended by [ADR 0025](0025-acting-person.md), which replaces decision 5 (clients) and adds `js_coach` and acting as a person · Date: 2026-12-22 · Deciders: the maintainers · Accepted under Noah's standing approval of ADRs (2026-12-22); the permissions change still needs `security` and Noah's explicit approval before the API push (decision 6)
 
 ## Context
 
