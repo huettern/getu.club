@@ -114,6 +114,8 @@ describe("deleting one's own account", () => {
     const due = new Date(+NOW + 60 * DAY);
     expect(await q("SELECT status, status_reason, delete_after FROM club WHERE id = $1", a)).toEqual([{ status: "suspended", status_reason: "Vom letzten Admin gelöscht", delete_after: due }]);
     expect(await q("SELECT status, delete_after FROM club WHERE id = $1", b)).toEqual([{ status: "active", delete_after: null }]);
+    expect(await q("SELECT action, account_id, actor, text FROM platform_audit WHERE target_club_id = $1 AND action = 'club.suspend'", a)).toEqual([{ action: "club.suspend", account_id: null, actor: "Gelöschtes Konto", text: "Verein «solo-a» gesperrt: Vom letzten Admin gelöscht, wird nach 60 Tagen gelöscht" }]);
+    expect(await count("platform_audit", "strpos(actor || text || detail::text, $1) > 0", "chef@example.test")).toBe(0);
     await purgeDeletedClubs(s.db, new Date(+due - 1000));
     expect(await count("club", "id = $1", a)).toBe(1);
     await purgeDeletedClubs(s.db, due);

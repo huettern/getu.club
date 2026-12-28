@@ -188,7 +188,11 @@ export async function deleteAccount(db: Db, accountId: string, deleteClubs: stri
     for (const m of mine) {
       await scope(m.club_id);
       await removePerson(c, m.id, { id: m.id }, "leave");
-      if (deleteClubs.includes(m.club_id)) await c.query("UPDATE club SET status = 'suspended', status_reason = 'Vom letzten Admin gelöscht', status_changed_at = now(), delete_after = $2 WHERE id = $1", [m.club_id, new Date(+now() + CLUB_GRACE_MS)]);
+      if (deleteClubs.includes(m.club_id)) {
+        const { name } = (await c.query("UPDATE club SET status = 'suspended', status_reason = 'Vom letzten Admin gelöscht', status_changed_at = now(), delete_after = $2 WHERE id = $1 RETURNING name", [m.club_id, new Date(+now() + CLUB_GRACE_MS)])).rows[0];
+        // The account is named as the trigger of migration 055 would leave it.
+        await platformAudit(c, { name: "Gelöschtes Konto" }, "clubs", "club.suspend", `Verein «${name}» gesperrt: Vom letzten Admin gelöscht, wird nach 60 Tagen gelöscht`, m.club_id);
+      }
     }
     await scope(""); // The mail belongs to no club.
     await c.query("DELETE FROM login_attempt WHERE login = ANY($1)", [[a.email, a.username].filter(Boolean).map((x: string) => x.toLowerCase())]);
