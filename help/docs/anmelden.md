@@ -39,4 +39,4 @@ Fehlt «Passwort vergessen?» oder kommt keine E-Mail? Ein Admin deines Vereins 
 
 ## Passwort ändern
 
-In der Web-App öffnest du «Konto» (am Telefon «Mehr») und tippst auf «Passwort ändern». Mehr dazu: [Passwort ändern](schluessel.md#passwort-aendern).
+Öffne «Konto» (am Telefon «Mehr») und tippe auf «Passwort ändern». Mehr dazu: [Passwort ändern](schluessel.md#passwort-aendern).
