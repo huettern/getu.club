@@ -156,10 +156,11 @@ val generateApi = tasks.register<GenerateTask>("generateApi") {
 android.sourceSets.getByName("main").kotlin.directories.add(layout.buildDirectory.dir("generated/openapi/src/main/kotlin").get().asFile.path)
 tasks.configureEach { if (name.startsWith("compile") && name.contains("Kotlin")) dependsOn(generateApi) }
 
-// The getu packet manifest (resource types: codes and names) is bundled as a Java resource, read by logic/Packet.kt.
+// Files shared with the other apps, bundled as Java resources: the getu packet manifest (resource types: codes and names, logic/Packet.kt) and the common passwords (logic/Password.kt).
 val packetManifest = tasks.register<Copy>("packetManifest") {
-    from(rootProject.file("../../packets/getu/manifest.json"))
-    into(layout.buildDirectory.dir("generated/packets/packets/getu"))
+    into(layout.buildDirectory.dir("generated/packets"))
+    from(rootProject.file("../../packets/getu/manifest.json")) { into("packets/getu") }
+    from(rootProject.file("../api/src/data/common-passwords.txt"))
 }
 android.sourceSets.getByName("main").resources.directories.add(layout.buildDirectory.dir("generated/packets").get().asFile.path)
 tasks.configureEach { if (name.endsWith("JavaRes") || name == "preBuild") dependsOn(packetManifest) }

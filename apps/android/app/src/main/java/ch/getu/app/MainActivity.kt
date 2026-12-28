@@ -76,7 +76,11 @@ private fun Root(app: AppViewModel = viewModel()) {
         if (outdated) UpdateNotice()
         KeyWarning(GetuApp.keys.warning.collectAsStateWithLifecycle().value)
         if (!st.ready) Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Tok.petrol) }
-        else Box(Modifier.weight(1f)) { if (st.deleting && me != null && me.actingBy == null) DeleteAccountScreen(app, me) else Screens(app, st) }
+        else Box(Modifier.weight(1f)) { when {
+            st.deleting && me != null && me.actingBy == null -> DeleteAccountScreen(app, me)
+            st.changingPassword && me != null && me.actingBy == null -> ChangePasswordScreen(app, me)
+            else -> Screens(app, st)
+        } }
     }
     // The sheet stays until the switch is done; it only makes way for the question about unsaved attendance.
     if (me != null && st.pickView) ViewSheet(me, st.changingView, { call -> if (AttendanceGuard.dirty) app.openView(false); askingFirst { app.switchView(call) } }, { app.openView(false) })

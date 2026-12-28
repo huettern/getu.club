@@ -43,6 +43,8 @@ data class AppState(
     val privacy: Boolean = false,
     /** «Konto löschen» is open. */
     val deleting: Boolean = false,
+    /** «Passwort ändern» is open. */
+    val changingPassword: Boolean = false,
     /** The account was just deleted: the login screen says so. */
     val deleted: Boolean = false,
 ) {
@@ -79,7 +81,7 @@ class AppViewModel : ViewModel() {
                     if (p == KeyPhase.Ready && club != null) loadClubKeys()
                 }
         }
-        viewModelScope.launch { api.unauthorized.collect { keys.lock(); state.update { it.copy(me = null, switching = false, pickView = false, ended = null, toast = null, privacy = false, deleting = false) } } }
+        viewModelScope.launch { api.unauthorized.collect { keys.lock(); state.update { it.copy(me = null, switching = false, pickView = false, ended = null, toast = null, privacy = false, deleting = false, changingPassword = false) } } }
         viewModelScope.launch { api.privacyRequired.collect { state.update { it.copy(privacy = true) } } }
         // The start-up below handles its own `GET /me`.
         viewModelScope.launch { api.actingEnded.collect { if (state.value.ready) actingEnded(it) } }
@@ -102,7 +104,7 @@ class AppViewModel : ViewModel() {
 
     fun setMe(me: Me?) {
         keys.chosenClub = me?.club?.id?.toString()
-        if (me == null) state.update { it.copy(pickView = false, ended = null, toast = null, privacy = false, deleting = false) }
+        if (me == null) state.update { it.copy(pickView = false, ended = null, toast = null, privacy = false, deleting = false, changingPassword = false) }
         else state.update { it.copy(deleted = false) }
         state.update { it.copy(me = me, switching = false, logoRev = if (me?.club?.id != it.me?.club?.id) it.logoRev + 1 else it.logoRev) }
         if (keys.clubKeys.isNotEmpty()) viewModelScope.launch { nameMe() } // A fresh `me` carries the server's copy of the name again.
@@ -220,6 +222,8 @@ class AppViewModel : ViewModel() {
         GetuApp.writeDismissal(null)
         setMe(null)
     }
+
+    fun openPassword(open: Boolean) = state.update { it.copy(changingPassword = open) }
 
     fun openDelete(open: Boolean) = state.update { it.copy(deleting = open) }
 

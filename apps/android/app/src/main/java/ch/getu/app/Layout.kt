@@ -1,5 +1,7 @@
 package ch.getu.app
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.setValue
@@ -196,7 +198,8 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
             }
         }
         HorizontalDivider(color = Tok.line)
-        Column(Modifier.padding(top = Tok.space2, bottom = Tok.space6)) {
+        // Scrolls: on a small phone or with large text the rows do not all fit.
+        Column(Modifier.verticalScroll(rememberScrollState()).padding(top = Tok.space2, bottom = Tok.space6)) {
             MoreGroup("Navigation")
             if (on(Feature.contests)) MoreRow(Icons.trophy, "Wettkämpfe", "Rangliste, Noten, Jahresrangliste") { go("wettkaempfe") }
             if (on(Feature.elements)) MoreRow(Icons.gymnast, "Elemente") { go("elemente") }
@@ -205,6 +208,7 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
             if (manager || Role.js_coach in me.roles) MoreRow(Icons.admin, "Admin", "Im Browser öffnen") { more = false; GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/admin") }
             MoreGroup("Konto")
             if (maySwitch) MoreRow(Icons.eye, "Ansicht wechseln") { more = false; app.openView(true) }
+            if (me.actingBy == null) MoreRow(Icons.eye, "Passwort ändern") { askingFirst { more = false; app.openPassword(true) } }
             if (clubs.size > 1) MoreRow(Icons.board, "Verein wechseln", me.club?.name) { more = false; app.leaveClub() }
             MoreRow(Icons.chat, "Feedback senden") { fbShot = captureScreen(view); more = false; fbPage = capturePage(nav.currentBackStackEntry); feedback = true }
             HorizontalDivider(Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2), color = Tok.line)

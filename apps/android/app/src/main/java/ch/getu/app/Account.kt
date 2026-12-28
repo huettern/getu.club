@@ -26,6 +26,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
@@ -40,10 +41,19 @@ import ch.getu.app.crypto.DOWNGRADE_TEXT
 import ch.getu.app.crypto.Downgrade
 import ch.getu.app.crypto.PARAMS_REFUSED_TEXT
 import ch.getu.app.crypto.ParamsRefused
+import ch.getu.app.crypto.RecoveryNeeded
+import ch.getu.app.crypto.WrongPassword
+import ch.getu.app.logic.PASSWORD_MIN
+import ch.getu.app.logic.lengthProblem
+import ch.getu.app.logic.passwordProblem
+import ch.getu.app.logic.passwordRule
+import ch.getu.app.logic.weakText
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.UUID
+import kotlinx.coroutines.withContext
 
 /** Full text of the agreement, served with the help of the chosen server (ADR 0026 §7). */
 const val PRIVACY_PATH = "/hilfe/rechtliches/datenschutzvereinbarung/"
@@ -187,3 +197,72 @@ fun DeleteAccountScreen(app: AppViewModel, me: Me, vm: DeleteAccountViewModel = 
         )
     }
 }
+
+// ---- Passwort ändern ----
+
+private const val WRONG_OLD = "Das alte Passwort stimmt nicht."
+
+class ChangePasswordViewModel : ViewModel() {
+    data class State(val busy: Boolean = false, val error: String = "", val done: Boolean = false)
+    val state = MutableStateFlow(State())
+
+    fun change(me: Me, min: Int, old: String, password: String, again: String) {
+        if (state.value.busy) return
+        val short = if (old.isEmpty()) "Gib dein altes Passwort ein."
+            else lengthProblem(password, min).ifEmpty { if (password != again) "Die beiden neuen Passwörter sind nicht gleich." else "" }
+        if (short.isNotEmpty()) return state.update { State(error = short) }
+        state.value = State(busy = true) // Both passwords are stretched on this device, which takes a moment.
+        viewModelScope.launch {
+            runCatching {
+                // The server never sees the password, so the weak-password rule runs here (ADR 0016 decision 2).
+                val weak = withContext(Dispatchers.Default) { passwordProblem(password, listOf(me.email?.substringBefore('@').orEmpty(), me.name), min) }
+                if (weak == null) GetuApp.keys.changePassword(me.email ?: me.username.orEmpty(), me.accountId.toString(), old, password)
+                weak
+            }
+                .onSuccess { weak -> state.value = if (weak == null) State(done = true) else State(error = weakText(weak)) }
+                .onFailure { e -> state.value = State(error = tooMany(e).ifEmpty { changeError(e) }) }
+        }
+    }
+
+    /** The texts of `failure` in `apps/web/src/changePassword.tsx`. */
+    private fun changeError(e: Throwable) = when {
+        e is ParamsRefused -> "Abgebrochen: Der Server verlangt zu schwache Einstellungen für dein Passwort. Gib es hier nicht ein und melde dich bei uns."
+        e is Downgrade -> DOWNGRADE_TEXT
+        e is WrongPassword -> WRONG_OLD
+        e is RecoveryNeeded -> "Dein Schlüssel ist noch gesperrt. Öffne ihn zuerst mit deinem Wiederherstellungsblatt und ändere dann das Passwort."
+        e !is ApiError -> GENERIC_ERROR
+        e.code == "invalid_credentials" -> WRONG_OLD
+        // The answer can get lost after the server has saved.
+        e.code == "network" -> "Die Verbindung ist abgebrochen, vielleicht gilt das neue Passwort schon."
+        else -> GENERIC_ERROR
+    }
+}
+
+@Composable
+fun ChangePasswordScreen(app: AppViewModel, me: Me, vm: ChangePasswordViewModel = viewModel()) {
+    val s by vm.state.collectAsStateWithLifecycle()
+    var old by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var again by remember { mutableStateOf("") }
+    val min = app.state.collectAsStateWithLifecycle().value.page?.passwordMinLength ?: PASSWORD_MIN
+    // The ViewModel outlives the screen: a new visit starts empty, a rotation keeps the result.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) { if (!opened) { opened = true; if (!vm.state.value.busy) vm.state.value = ChangePasswordViewModel.State() } }
+    val close = { if (!vm.state.value.busy) app.openPassword(false) }
+    BackHandler { close() }
+    AccountPage("Passwort ändern", close) {
+        if (s.done) {
+            Title("Passwort geändert")
+            Text("Ab jetzt meldest du dich mit dem neuen Passwort an. Auf deinen anderen Geräten wurdest du abgemeldet. Dein Wiederherstellungsblatt bleibt gültig.")
+            GButton("Weiter", close, primary = true)
+        } else {
+            GField("Altes Passwort", old, { old = it }, password = true)
+            GField("Neues Passwort", password, { password = it }, password = true, contentType = ContentType.NewPassword, caption = passwordRule(min))
+            GField("Neues Passwort wiederholen", again, { again = it }, password = true, contentType = ContentType.NewPassword)
+            ErrorText(s.error)
+            GButton(if (s.busy) "Einen Moment …" else "Passwort ändern", { vm.change(me, min, old, password, again) }, primary = true, enabled = !s.busy)
+            GButton("Abbrechen", close, enabled = !s.busy)
+        }
+    }
+}
+

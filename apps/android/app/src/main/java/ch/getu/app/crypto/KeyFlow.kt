@@ -3,7 +3,9 @@ package ch.getu.app.crypto
 import android.content.SharedPreferences
 import ch.getu.api.models.AccountKey
 import ch.getu.api.models.AccountKeyInput
+import ch.getu.api.models.ChangePasswordRequest
 import ch.getu.api.models.Me
+import ch.getu.api.models.PasswordVerifier
 import ch.getu.api.models.RequestPasswordResetRequest
 import ch.getu.api.models.UnlockInput
 import ch.getu.app.Api
@@ -19,6 +21,10 @@ import java.util.UUID
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.POST
+
+/** «Passwort ändern»: the old password does not open the account key, or there is no password row to open (reset by e-mail). */
+class WrongPassword : Exception()
+class RecoveryNeeded : Exception()
 
 /** `POST /auth/prelogin` and the key login (`api/v2/crypto.yaml`). */
 @Serializable data class PreloginRequest(val email: String)
@@ -116,6 +122,22 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
     suspend fun authKey(email: String, password: String): String {
         val p = prelogin(email) ?: throw Downgrade()
         return b64(derive(p, password).authKey)
+    }
+
+    /**
+     * «Passwort ändern» (crypto spec §4.4): the account key is opened with the old password and goes to `PUT /account/password` wrapped under the new one, in the
+     * request that carries the new verifier, so the server keeps the old pair or takes the new one. A wrong old password sends nothing.
+     */
+    suspend fun changePassword(login: String, accountId: String, oldPassword: String, newPassword: String) {
+        val old = derive(prelogin(login) ?: throw Downgrade(), oldPassword)
+        val id = uuidBytes(accountId)
+        val row = api.call { api.keys.getAccountKey() }.unlocks.firstOrNull { it.method == "password" } ?: throw RecoveryNeeded()
+        val opened = try { Keys.unwrapAmk(old.unlockKey, unb64(row.wrapped), id, "password") } catch (e: CryptoRefused) { throw WrongPassword() }
+        val salt = Sodium.random(16)
+        val d = withContext(Dispatchers.Default) { Keys.derive(newPassword, salt, MIN_OPS, MIN_MEM) }
+        val verifier = PasswordVerifier(b64(salt), MIN_OPS.toInt(), MIN_MEM.toInt(), b64(d.authKey))
+        api.call { api.keys.changePassword(ChangePasswordRequest(b64(old.authKey), verifier, b64(Keys.wrapAmk(d.unlockKey, opened, id, "password")))) }
+        key = null // Its password row is the old one: the next unlock reads it again.
     }
 
     /** App start with a session: ask for the password or the sheet. */
