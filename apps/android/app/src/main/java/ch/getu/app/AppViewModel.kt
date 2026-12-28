@@ -37,10 +37,15 @@ data class AppState(
     val logoRev: Int = 0,
     /** Account keys (ADR 0020); `Off` until this device has seen `prelogin` answer. */
     val keyPhase: KeyPhase = KeyPhase.Off,
+    /** Whether this device holds a key of the chosen club; null while that is not known yet. */
+    val clubKeyHeld: Boolean? = null,
 ) {
     val needsClub get() = me != null && (me.club == null || switching)
 
     /** Setting up a key changes the account, which the server refuses while acting as a person. */
+    /** An empty name means the server holds no names (core «Sealed fields»): without a club key, the key notice stands in for the club's pages. */
+    val keyNotice get() = me?.club != null && me.name.isEmpty() && clubKeyHeld == false
+
     val keysBlock get() = keyPhase.blocks && !(me?.actingBy != null && keyPhase == KeyPhase.Setup)
 }
 
@@ -62,8 +67,11 @@ class AppViewModel : ViewModel() {
         viewModelScope.launch { keys.phase.collect { p -> state.update { it.copy(keyPhase = p) } } }
         // Once the keys are open and a club is chosen: roster check, own-key check and the club keys.
         viewModelScope.launch {
-            combine(keys.phase, state.map { it.me?.club?.id }.distinctUntilChanged()) { p, club -> if (p == KeyPhase.Ready) club else null }
-                .distinctUntilChanged().collect { club -> if (club != null) { keys.clubLoaded(); nameMe() } }
+            combine(keys.phase, state.map { it.me?.club?.id }.distinctUntilChanged()) { p, club -> p to club }
+                .distinctUntilChanged().collect { (p, club) ->
+                    state.update { it.copy(clubKeyHeld = if (p == KeyPhase.Off) false else null) }
+                    if (p == KeyPhase.Ready && club != null) loadClubKeys()
+                }
         }
         viewModelScope.launch { api.unauthorized.collect { keys.lock(); state.update { it.copy(me = null, switching = false, pickView = false, ended = null, toast = null) } } }
         // The start-up below handles its own `GET /me`.
@@ -94,6 +102,25 @@ class AppViewModel : ViewModel() {
         if (me != null && state.value.env == null) {
             viewModelScope.launch {
                 runCatching { api.call { api.system.getHealth() } }.onSuccess { h -> state.update { it.copy(env = h.env, version = h.version) } }
+            }
+        }
+    }
+
+    private suspend fun loadClubKeys() {
+        keys.clubLoaded()
+        state.update { it.copy(clubKeyHeld = keys.clubKeys.isNotEmpty()) }
+        nameMe()
+    }
+
+    /** «Nochmals versuchen» on the key notice: an admin may have let this account in meanwhile. */
+    fun retryKeys() {
+        val me = state.value.me ?: return
+        viewModelScope.launch {
+            if (state.value.keyPhase == KeyPhase.Off) keys.restore(me)
+            else {
+                keys.chosenClub = null // Forgets that this club was loaded.
+                keys.chosenClub = me.club?.id?.toString()
+                loadClubKeys()
             }
         }
     }
@@ -143,7 +170,7 @@ class AppViewModel : ViewModel() {
     /** «Beenden»: back to oneself, from a role or a person. */
     fun endView() {
         val me = state.value.me ?: return
-        switchView({ api.auth.clearActingPerson() }, "Du bist wieder ${me.actingBy?.name ?: me.name}.")
+        switchView({ api.auth.clearActingPerson() }, (me.actingBy?.name ?: me.name).let { if (it.isEmpty()) "Du bist wieder du selbst." else "Du bist wieder $it." })
     }
 
     /** Runs once for calls that fail together; if ending fails (offline), the next refused call tries again. */

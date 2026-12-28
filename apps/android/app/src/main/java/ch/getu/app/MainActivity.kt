@@ -93,7 +93,7 @@ private fun UpdateNotice() {
     }
 }
 
-private fun home(st: AppState) = if (st.keysBlock) "keys" else if (st.needsClub) "club" else if (st.me != null && st.me.actingBy == null && needsEmailStep(st.me.emailVerified, st.me.usernameLoginUntil?.toString(), GetuApp.readDismissal(), today())) "email" else "main"
+private fun home(st: AppState) = if (st.keysBlock) "keys" else if (st.needsClub) "club" else if (st.keyNotice) "keys" else if (st.me != null && st.me.actingBy == null && needsEmailStep(st.me.emailVerified, st.me.usernameLoginUntil?.toString(), GetuApp.readDismissal(), today())) "email" else "main"
 
 @Composable
 private fun Screens(app: AppViewModel, st: AppState) {
@@ -109,11 +109,12 @@ private fun Screens(app: AppViewModel, st: AppState) {
     }
     // Login, logout and a 401 anywhere all just change `me`; the route follows.
     // The club selection follows `needsClub` the same way (after login, «Verein wechseln», 409 club_required).
-    LaunchedEffect(st.me == null, st.needsClub, st.keysBlock) {
+    LaunchedEffect(st.me == null, st.needsClub, st.keysBlock, st.keyNotice) {
         val route = nav.currentDestination?.route
         if (st.me == null && route != "login" && route != "forgot") nav.navigate("login") { popUpTo(0) }
         else if (st.me != null && st.keysBlock && route != "keys") nav.navigate("keys") { popUpTo(0) }
         else if (st.needsClub && !st.keysBlock && route != "club") nav.navigate("club") { popUpTo(0) }
-        else if (st.me != null && !st.needsClub && !st.keysBlock && (route == "login" || route == "forgot" || route == "club" || route == "keys")) nav.navigate(home(st)) { popUpTo(0) }
+        else if (st.keyNotice && !st.needsClub && !st.keysBlock && route != "keys") nav.navigate("keys") { popUpTo(0) }
+        else if (st.me != null && !st.needsClub && !st.keysBlock && !st.keyNotice && (route == "login" || route == "forgot" || route == "club" || route == "keys")) nav.navigate(home(st)) { popUpTo(0) }
     }
 }

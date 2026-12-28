@@ -171,7 +171,7 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
                 val id = UUID.fromString(it.arguments!!.getString("id"))
                 UebungScreen(id, snack, onBack = { nav.popBackStack() }, onDeleted = { if (!nav.popBackStack("uebungen", false)) nav.navigate("uebungen") { popUpTo("uebungen/{id}") { inclusive = true } } }, onOpenElement = { e -> nav.navigate("elemente/$e") }, onOpenList = { l -> nav.navigate("uebungen/$l") { popUpTo("uebungen/{id}") { inclusive = true } } }, onPrint = { nav.navigate("uebungen/$id/drucken") })
             }
-            composable("uebungen/{id}/drucken") { PrintScreen(it.arguments!!.getString("id")!!, "Übung", onBack = { nav.popBackStack() }) }
+            composable("uebungen/{id}/drucken") { PrintScreen(it.arguments!!.getString("id")!!, me, onBack = { nav.popBackStack() }) }
             composable("meine") { MeineScreen(me, snack, onBack = { nav.popBackStack() }) }
             composable("wettkaempfe") { ContestsScreen(me, onBack = { nav.popBackStack() }, onOpen = { nav.navigate(it) }, onGymnast = { nav.navigate("turnerin/$it") }) }
             composable("wettkampf/{id}?tab={tab}", listOf(navArgument("id") { type = NavType.StringType }, navArgument("tab") { type = NavType.StringType; nullable = true; defaultValue = null })) {
@@ -187,11 +187,12 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
     if (more) ModalBottomSheet({ more = false }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         val role = if (Role.club_admin in me.roles) "Admin" else if (Role.head_coach in me.roles) "Hauptleitung" else "Leitung"
         me.club?.let { ClubMark(it, 40.dp, Modifier.padding(horizontal = 24.dp)) }
+        val email = me.email?.ifEmpty { null }.takeIf { me.actingBy == null }
         Row(Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = Tok.space2, bottom = Tok.space4), Arrangement.spacedBy(Tok.space4), Alignment.CenterVertically) {
-            Box(Modifier.size(48.dp).background(Tok.petrolSoft, CircleShape), Alignment.Center) { Text(me.name.take(1), style = MaterialTheme.typography.headlineMedium) }
+            Box(Modifier.size(48.dp).background(Tok.petrolSoft, CircleShape), Alignment.Center) { if (me.name.isEmpty()) Icon(Icons.person, null) else Text(me.name.take(1), style = MaterialTheme.typography.headlineMedium) }
             Column {
-                Text(me.name, style = MaterialTheme.typography.titleMedium)
-                Text(listOfNotNull(me.email?.ifEmpty { null }.takeIf { me.actingBy == null }, role).joinToString(" · "), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal))
+                Text(me.name.ifEmpty { email ?: "Ohne Namen" }, style = MaterialTheme.typography.titleMedium)
+                Text(listOfNotNull(email.takeIf { me.name.isNotEmpty() }, role).joinToString(" · "), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal))
             }
         }
         HorizontalDivider(color = Tok.line)

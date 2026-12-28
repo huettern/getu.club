@@ -109,7 +109,7 @@ fun ClubSelectScreen(app: AppViewModel, vm: ClubSelectViewModel = viewModel()) {
             if (platformOnly) {
                 Title("Die Plattform verwaltest du im Web auf getu.club.")
                 GButton("Abmelden", app::logout)
-            } else Title("Hoi ${me.name.substringBefore(' ')}, wähle deinen Verein")
+            } else Title("${hoi(me.name)}, wähle deinen Verein")
             ErrorText(s.error)
             if (s.loadError) ErrorText("Die Vereine konnten nicht geladen werden. Versuche es nochmals.")
             else if (s.memberships == null) Box(Modifier.fillMaxWidth().padding(Tok.space6), Alignment.Center) { CircularProgressIndicator(color = Tok.petrol) }
@@ -143,3 +143,6 @@ fun ClubSelectScreen(app: AppViewModel, vm: ClubSelectViewModel = viewModel()) {
         }
     }
 }
+
+/** «Hoi Lea», or «Hoi» alone while no name is resolved (core «Sealed fields»). */
+fun hoi(name: String) = "Hoi ${name.substringBefore(' ')}".trim()

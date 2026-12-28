@@ -203,9 +203,8 @@ private fun overlap(a: AttendanceDayGroupsInner, b: AttendanceDayGroupsInner): B
 class EntryList(val entry: AttendanceDayGroupsInner, val ids: List<UUID>)
 
 /**
- * The lists a save must send sealed (ADR 0020 decision 6): every entry whose list changes, the move rule applied to the entries of the day (a person added to one
+ * The entries whose list a save changes (ADR 0020 decision 6), the move rule applied to the entries of the day (a person added to one
  * entry leaves every entry that overlaps it, `readOnly` entries take no part), and every entry newly marked «Kein Training» or «nicht erfasst» (an empty list).
- * An entry that would end up not recorded is left out: the server then drops its list.
  */
 fun listsAfter(loaded: List<AttendanceDayGroupsInner>, present: Set<String>, diff: List<GroupDiff>): List<EntryList> {
     val live = loaded.filter { it.readOnly != true }
@@ -216,13 +215,14 @@ fun listsAfter(loaded: List<AttendanceDayGroupsInner>, present: Set<String>, dif
         val ids = g.members.map { it.id }.filter { presentKey(g, it) in present && it !in movedOut }
         val marked = d?.empty == true || d?.skipped == true
         val changed = ids.toSet() != g.members.filter { it.present }.map { it.id }.toSet()
-        if ((changed || marked) && (ids.isNotEmpty() || marked)) EntryList(g, ids) else null
+        if (changed || marked) EntryList(g, ids) else null
     }
 }
 
 /**
  * The `groups` of a save: the plain deltas as before, and where [seal] gives a ciphertext (null: no key yet) the present list, its row and count, and the
- * Leitung functions sealed. A new leader's function is the one of the course function in the day, else [functionOf] (the coach's own).
+ * Leitung functions sealed. A new or prefilled leader's function is the one of the course function in the day, else [functionOf] (the coach's own).
+ * An entry that ends up not recorded (nobody left, not marked) has no list: it goes with `presentCount` 0, with or without a key.
  */
 fun saveGroups(loaded: List<AttendanceDayGroupsInner>, present: Set<String>, diff: List<GroupDiff>, functionOf: (UUID) -> String?, seal: (Field, UUID, String) -> String?): List<SaveAttendanceRequestGroupsInner> {
     fun key(groupId: UUID, sessionId: UUID?) = if (sessionId != null) "$groupId:$sessionId" else groupId.toString()
@@ -233,18 +233,20 @@ fun saveGroups(loaded: List<AttendanceDayGroupsInner>, present: Set<String>, dif
         val l = lists[k]
         val g = (l?.entry ?: loaded.first { entryKey(it) == k })
         val row = g.rowId ?: UUID.randomUUID()
-        val ct = l?.let { seal(Fields.PRESENT, row, Fields.idList(it.ids)) }
-        if (d == null && ct == null) return@mapNotNull null
+        val cleared = l != null && l.ids.isEmpty() && d?.empty != true && d?.skipped != true
+        val ct = l?.takeIf { !cleared }?.let { seal(Fields.PRESENT, row, Fields.idList(it.ids)) }
+        val listed = cleared || ct != null
+        if (d == null && !listed) return@mapNotNull null
         val fns = d?.leaders?.mapNotNull { p ->
             val kept = g.leaders.find { it.id == p }
             val lrow = kept?.rowId ?: UUID.randomUUID()
-            val f = (kept?.function ?: g.courseFunctions?.find { it.personId == p }?.function ?: functionOf(p)).orEmpty()
+            val f = (kept?.takeIf { it.rowId != null }?.function ?: g.courseFunctions?.find { it.personId == p }?.function ?: functionOf(p)).orEmpty()
             if (f.isEmpty()) null else seal(Fields.LEADER_FUNCTION, lrow, f)?.let { SaveAttendanceRequestGroupsInnerLeaderFunctionsInner(p, lrow, it) }
         }
         SaveAttendanceRequestGroupsInner(
             groupId = g.group.id, sessionId = g.sessionId, added = d?.added.orEmpty(), removed = d?.removed.orEmpty(), leaders = d?.leaders,
             empty = if (d?.empty == true) true else null, skipped = if (d?.skipped == true) true else null,
-            rowId = row.takeIf { ct != null }, presentCt = ct, presentCount = l?.ids?.size.takeIf { ct != null }, recordedAt = g.recordedAt.takeIf { ct != null },
+            rowId = row.takeIf { listed }, presentCt = ct, presentCount = l?.ids?.size.takeIf { listed }, recordedAt = g.recordedAt.takeIf { listed },
             leaderFunctions = fns?.takeIf { it.isNotEmpty() },
         )
     }

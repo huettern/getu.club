@@ -1,6 +1,10 @@
 package ch.getu.app
 
 import ch.getu.api.models.AttendanceDay
+import ch.getu.api.models.AttendanceDayGroupsInnerMembersInner
+import ch.getu.app.logic.CoachFunction
+import ch.getu.api.models.MyEinsaetze
+import ch.getu.api.models.Person
 import ch.getu.api.models.Day
 import ch.getu.api.models.TrainingRef
 import ch.getu.api.models.TasksAttendanceInner
@@ -35,9 +39,12 @@ import java.util.UUID
 /** Display names of everybody the club lists (`GET /people` holds participants and archived ones too), as the web computes them: a person that does not open shows [UNREADABLE] and sets nobody apart; one without an envelope takes part with the plaintext parts. Without any envelope the map is empty: the server's names and order stay. */
 suspend fun peopleNames(api: Api, keys: KeyFlow): Map<UUID, String> {
     keys.clubLoaded()
-    val people = list(api) { api.people.listPeople() }
+    return keys.peopleNames(list(api) { api.people.listPeople() })
+}
+
+private fun KeyFlow.peopleNames(people: List<Person>): Map<UUID, String> {
     if (people.all { it.firstNameCt == null && it.lastNameCt == null }) return emptyMap()
-    return namesOf(people.map { NameParts(it.id, keys.shown(Fields.PERSON_FIRST_NAME, it.id, it.firstNameCt, it.firstName ?: it.name), keys.shown(Fields.PERSON_LAST_NAME, it.id, it.lastNameCt, it.lastName.orEmpty())) })
+    return namesOf(people.map { NameParts(it.id, shown(Fields.PERSON_FIRST_NAME, it.id, it.firstNameCt, it.firstName ?: it.name), shown(Fields.PERSON_LAST_NAME, it.id, it.lastNameCt, it.lastName.orEmpty())) })
 }
 
 /** An owning list, or nothing where this role may not read it or it does not load: the copies then keep what the server sent. */
@@ -51,6 +58,8 @@ class Owners(
     val groups: Map<UUID, GroupBase> = emptyMap(),
     val trainings: Map<UUID, String> = emptyMap(),
     val facilities: Map<UUID, String> = emptyMap(),
+    /** The people list as served, by id; null while it is not loaded. */
+    val listed: Map<UUID, String>? = null,
 ) {
     fun ref(p: PersonRef) = people[p.id]?.let { p.copy(name = it) } ?: p
     fun groupRef(p: PersonRef) = groups[p.id]?.let { p.copy(name = it.name) } ?: p
@@ -71,11 +80,12 @@ class Owners(
 
 suspend fun owners(api: Api, keys: KeyFlow) = coroutineScope {
     keys.clubLoaded()
-    val people = async { peopleNames(api, keys) }
+    val people = async { try { api.call { api.people.listPeople() } } catch (e: ApiError) { null } }
     val groups = async { list(api) { api.schedule.listGroups() }.filter { it.nameCt != null || it.levelCt != null }.associate { it.id to keys.shown(it) } }
     val trainings = async { list(api) { api.rules.listTrainings() }.filter { it.nameCt != null }.associate { it.id to keys.shown(Fields.TRAINING_NAME, it.id, it.nameCt, it.name) } }
     val facilities = async { list(api) { api.rules.listFacilities() }.filter { it.nameCt != null }.associate { it.id to keys.shown(Fields.FACILITY_NAME, it.id, it.nameCt, it.name) } }
-    Owners(people.await(), groups.await(), trainings.await(), facilities.await())
+    val all = people.await()
+    Owners(keys.peopleNames(all.orEmpty()), groups.await(), trainings.await(), facilities.await(), all?.associate { it.id to it.name })
 }
 
 /** [displayNames] over the people whose parts opened; the others show [UNREADABLE]. */
@@ -107,15 +117,31 @@ suspend fun planDays(api: Api, keys: KeyFlow, from: LocalDate, to: LocalDate, o:
 fun KeyFlow.openDay(a: AttendanceDay, o: Owners = Owners()): AttendanceDay = a.copy(log = a.log.map { e -> e.copy(group = e.group?.let(o::groupRef)) }, groups = a.groups.map { g ->
     val present = if (g.presentCt != null && g.rowId != null) Json.parseToJsonElement(open(Fields.PRESENT, g.rowId, g.presentCt)).jsonArray.map { it.jsonPrimitive.content }.toSet() else null
     val names = o.people
+    // The served members are the active home members only: whoever else the list holds is shown as moved (ADR 0020 «Before the contract release»).
+    // A person the loaded people list lacks was deleted and drops out.
+    val others = present.orEmpty().map(UUID::fromString) - g.members.map { it.id }.toSet()
+    val moved = others.filter { o.listed?.containsKey(it) != false }.map { AttendanceDayGroupsInnerMembersInner(it, o.listed?.get(it) ?: UNREADABLE, present = true, moved = true) }
     g.copy(
         group = g.group.let { x -> o.groups[x.id].let { s -> x.copy(name = s?.name ?: x.name, level = s?.level ?: x.level, training = o.training(x.training)) } },
-        members = (if (present == null) g.members else g.members.map { it.copy(present = it.id.toString() in present) })
-            .map { m -> m.copy(name = names[m.id] ?: m.name) }.let { ms -> if (names.isEmpty()) ms else ms.sortedWith { x, y -> byName(x.name, y.name) } },
+        members = (if (present == null) g.members else g.members.map { it.copy(present = it.id.toString() in present) } + moved)
+            .map { m -> m.copy(name = (names[m.id] ?: m.name).ifEmpty { "Ohne Namen" }) }.let { ms -> if (names.isEmpty()) ms else ms.sortedWith { x, y -> byName(x.name, y.name) } },
         leaders = g.leaders.map { l -> (if (l.functionCt != null && l.rowId != null) l.copy(function = open(Fields.LEADER_FUNCTION, l.rowId, l.functionCt)) else l).let { it.copy(name = names[it.id] ?: it.name) } },
         courseFunctions = g.courseFunctions?.map { c -> if (c.functionCt == null) c else c.copy(function = runCatching { open(Fields.COURSE_FUNCTION, c.rowId, c.functionCt) }.getOrDefault(c.function)) },
         recordedBy = g.recordedBy?.let(o::ref),
     )
 })
+
+/** Function and counts from the saved Leitung rows (core `Einsatz.leaderFunctions`); the server's values stay where a row has no envelope or one does not open. */
+fun KeyFlow.shown(d: MyEinsaetze): MyEinsaetze {
+    var complete = true
+    val rows = d.rows.map { e ->
+        val fns = e.leaderFunctions.orEmpty().map { f -> f.functionCt?.let { runCatching { open(Fields.LEADER_FUNCTION, f.rowId, it) }.getOrNull() } }
+        if (fns.isEmpty() || fns.any { it == null }) { complete = false; e }
+        else e.copy(function = if (CoachFunction.leiter in fns) CoachFunction.leiter else "hilfsleiter")
+    }
+    val leiter = rows.count { it.function == CoachFunction.leiter }
+    return d.copy(rows = rows, counts = if (complete) d.counts.copy(leiter = leiter, hilfsleiter = rows.size - leiter) else d.counts)
+}
 
 /** The assignees an envelope names, with the owning lists' names; an id that neither the server's copy nor a list names shows [UNREADABLE], which blocks a save. */
 private fun KeyFlow.assignees(ct: String?, rowId: UUID, people: List<PersonRef>, groups: List<PersonRef>, o: Owners): Pair<List<PersonRef>, List<PersonRef>> {

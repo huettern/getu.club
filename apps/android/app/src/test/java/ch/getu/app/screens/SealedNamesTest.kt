@@ -1,6 +1,10 @@
 package ch.getu.app.screens
 
+import ch.getu.api.models.Einsatz
+import ch.getu.api.models.EinsatzLeaderFunctionsInner
 import ch.getu.api.models.ElementListSummary
+import ch.getu.api.models.MyEinsaetze
+import ch.getu.api.models.PayCounts
 import ch.getu.api.models.PersonRef
 import ch.getu.app.GetuApp
 import ch.getu.app.crypto.Field
@@ -10,6 +14,7 @@ import ch.getu.app.crypto.Sodium
 import ch.getu.app.crypto.UNREADABLE
 import ch.getu.app.crypto.b64
 import ch.getu.app.crypto.uuidBytes
+import ch.getu.app.openDay
 import ch.getu.app.owners
 import ch.getu.app.peopleNames
 import ch.getu.app.shown
@@ -58,6 +63,14 @@ class SealedNamesTest : ScreenTest() {
             return
         }
         if (testName.startsWith("theClubKeys")) return
+        if (testName == "anEmptyOwnNameGreetsWithoutOne") {
+            server.on("GET", "/me", GET_ME.replace("\"name\":\"Lea Muster\"", "\"name\":\"\"").replace(Regex("\"club\":\\{.*?\\},\"email\""), "\"club\":null,\"email\""))
+            return
+        }
+        if (testName == "anEmptyOwnNameWithoutAKeyShowsTheKeyNotice") {
+            server.on("GET", "/me", GET_ME.replace("\"name\":\"Lea Muster\"", "\"name\":\"\""))
+            return
+        }
         unlock()
         // Marcel's last name is sealed for another row: it does not open.
         server.on("GET", "/people", "[" + person(LEA, "Lina", "Offen") + "," + person(MARCEL, "Moritz", "Fremd").replace(ct(Fields.PERSON_LAST_NAME, MARCEL, "Fremd").take(8), "AAAAAAAA") + "," + person(JASMIN, "Juna", "Siegel") + "]")
@@ -138,6 +151,45 @@ class SealedNamesTest : ScreenTest() {
         assertEquals(listOf("Juna", UNREADABLE), s.people.map { it.name })
         assertEquals(listOf("Adler"), s.groups.map { it.name })
         assertEquals("Lina", s.updatedBy.name)
+    }
+
+    @Test fun anEmptyOwnNameWithoutAKeyShowsTheKeyNotice() {
+        waitFor("Kein Schlüssel für deinen Verein")
+        text("Verein wechseln").assertExists()
+        text("Abmelden").assertExists()
+        text("Feedback senden").assertExists()
+    }
+
+    @Test fun anEmptyOwnNameGreetsWithoutOne() {
+        waitFor("Hoi, wähle deinen Verein")
+    }
+
+    @Test fun aDayShowsAMovedPersonAndNamesEmptyAnswers() {
+        val o = runBlocking { owners(GetuApp.api, GetuApp.keys) }
+        val day = runBlocking { GetuApp.api.call { GetuApp.api.attendance.getAttendance(java.time.LocalDate.now(), perSession = true) } }
+        val home = day.groups.first().let { g -> g.copy(members = listOf(g.members.first().copy(id = UUID.fromString(LEA), name = "", present = false))) }
+        val gone = UUID.randomUUID()
+        val row = UUID.randomUUID()
+        val d = day.copy(groups = listOf(home.copy(rowId = row, presentCt = ct(Fields.PRESENT, row.toString(), Fields.idList(listOf(LEA, JASMIN).map(UUID::fromString) + gone)))), log = emptyList())
+        val opened = GetuApp.keys.openDay(d, o).groups.single().members
+        assertEquals(listOf("Juna" to true, "Lina" to null), opened.map { it.name to it.moved }) // the person the list lacks drops out
+        assertEquals(listOf(true, true), opened.map { it.present })
+        // Without the people list nobody can be told apart from a deleted person: every id stays.
+        val blind = GetuApp.keys.openDay(d, ch.getu.app.Owners()).groups.single().members
+        assertEquals(listOf("Ohne Namen" to null, UNREADABLE to true, UNREADABLE to true), blind.map { it.name to it.moved })
+    }
+
+    @Test fun einsaetzeTakeFunctionAndCountsFromTheSavedRows() {
+        val row = UUID.randomUUID()
+        fun d(ct: String?) = MyEinsaetze(
+            java.time.LocalDate.now(), java.time.LocalDate.now(),
+            listOf(Einsatz(java.time.LocalDate.now(), "Training", emptyList(), "leiter", false, leaderFunctions = listOf(EinsatzLeaderFunctionsInner(row, ct)))),
+            PayCounts(1, 0, 0),
+        )
+        val sealed = GetuApp.keys.shown(d(ct(Fields.LEADER_FUNCTION, row.toString(), "hilfsleiter")))
+        assertEquals("hilfsleiter", sealed.rows.single().function)
+        assertEquals(0 to 1, sealed.counts.leiter to sealed.counts.hilfsleiter)
+        assertEquals(d(null), GetuApp.keys.shown(d(null)))
     }
 
     @Test fun plainNamesStayAsTheServerSendsThem() {

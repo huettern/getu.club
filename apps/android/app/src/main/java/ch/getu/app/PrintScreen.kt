@@ -6,6 +6,9 @@ import android.print.PrintManager
 import android.webkit.CookieManager
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import ch.getu.api.models.Me
+import ch.getu.app.logic.formatDate
+import ch.getu.app.logic.today
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -19,39 +22,47 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.platform.LocalContext
-import kotlinx.coroutines.delay
-import okhttp3.HttpUrl.Companion.toHttpUrl
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import okhttp3.Request
+import okio.ByteString.Companion.toByteString
+import java.io.IOException
+import java.util.UUID
 
-/** The print page `apps/web/src/ElementPrint.tsx` in a WebView (same layout, no second renderer), then the Android print dialog: print or save as PDF. */
+/** The pictograms as `data:` URIs, fetched with the app's client (they need the login); one the server does not give leaves its box empty. */
+private suspend fun dataUris(api: Api, ids: List<String>) = withContext(Dispatchers.IO) {
+    ids.distinct().mapNotNull { sha ->
+        api.http.newCall(Request.Builder().url(api.pictogram(sha)).build()).execute().use { r ->
+            if (!r.isSuccessful) null else sha to "data:${r.body.contentType() ?: "image/png"};base64,${r.body.bytes().toByteString().base64()}"
+        }
+    }.toMap()
+}
+
+/** The handout ([handoutHtml]) of the opened list in a WebView without JavaScript, network or cookies, then the Android print dialog: print or save as PDF. */
 @Composable
-fun PrintScreen(id: String, name: String, onBack: () -> Unit) {
+fun PrintScreen(id: String, me: Me, onBack: () -> Unit) {
     val ctx = LocalContext.current
+    var name by remember { mutableStateOf("") }
     var ready by remember { mutableStateOf(false) }
     var failed by remember { mutableStateOf(false) }
     val web = remember {
-        // The page needs the login: hand the app's session cookie to the WebView.
-        val base = GetuApp.api.baseUrl
-        CookieManager.getInstance().apply {
-            GetuApp.api.http.cookieJar.loadForRequest(base.toHttpUrl()).forEach { setCookie(base, it.toString()) }
-            flush()
-        }
+        CookieManager.getInstance().removeAllCookies(null) // Earlier builds left the session cookie here.
         WebView(ctx).apply {
-            settings.javaScriptEnabled = true
-            settings.domStorageEnabled = true
+            settings.javaScriptEnabled = false
+            settings.blockNetworkLoads = true
             webViewClient = object : WebViewClient() {
-                override fun onReceivedError(view: WebView, request: android.webkit.WebResourceRequest, error: android.webkit.WebResourceError) { if (request.isForMainFrame) failed = true }
+                override fun onPageFinished(view: WebView, url: String?) { ready = name.isNotEmpty() }
             }
-            loadUrl("$base/elemente/uebungen/$id/drucken")
         }
     }
-    // The page loads the list over the API after it has started: wait for the rows, hide the page's own bar.
     LaunchedEffect(Unit) {
-        repeat(40) {
-            web.evaluateJavascript("(function(){var r=document.querySelector('.ph-rows');var b=document.querySelector('.ph-bar');if(b)b.style.display='none';return !!r})()") { if (it == "true") ready = true }
-            if (ready || failed) return@LaunchedEffect
-            delay(500)
-        }
-        failed = true
+        val api = GetuApp.api
+        try {
+            val l = api.call { api.elements.getElementList(UUID.fromString(id)) }.let { GetuApp.keys.shown(it, owners(api, GetuApp.keys)) }
+            val pictograms = dataUris(api, l.items.mapNotNull { it.element.pictogram })
+            name = l.name
+            web.loadDataWithBaseURL(null, handoutHtml(l, me.name, me.club?.name.orEmpty(), formatDate(today()), pictograms), "text/html", "utf-8", null)
+        } catch (e: ApiError) { failed = true } catch (e: IOException) { failed = true }
     }
     Column(Modifier.fillMaxSize()) {
         AppBar("Drucken", onBack)

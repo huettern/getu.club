@@ -23,7 +23,7 @@ class AttendanceTest {
     private fun grp(
         id: String, vararg ms: Triple<String, Boolean, Boolean>, empty: Boolean = false, leaders: List<String> = emptyList(), prefilled: Boolean = false, openSlots: Int = 0, startTime: String? = "18:00", sessionId: UUID? = null, readOnly: Boolean = false,
     ) = AttendanceDayGroupsInner(
-        leaders = leaders.map { AttendanceLeader(u(it), it, CoachFunction.leiter) }, leadersPrefilled = prefilled, openSlots = openSlots,
+        leaders = leaders.map { AttendanceLeader(u(it), it, CoachFunction.leiter, rowId = u("row $it").takeUnless { prefilled }) }, leadersPrefilled = prefilled, openSlots = openSlots,
         group = AttendanceDayGroupsInnerGroup(u(id), id, "", TrainingRef(u("t"), "T")), mine = false, empty = empty,
         members = ms.map { (n, present, moved) -> AttendanceDayGroupsInnerMembersInner(u(n), n, present, moved) }, startTime = startTime, sessionId = sessionId, readOnly = readOnly,
     )
@@ -242,11 +242,14 @@ class AttendanceTest {
         assertEquals(ids("b"), lists[1].ids)
     }
 
-    @Test fun markedEntriesSendAnEmptyListAndAnEntryLeftNotRecordedSendsNone() {
+    @Test fun markedEntriesSendAnEmptyListAndAClearedEntrySendsCountZero() {
         val l = listOf(grp("g1", m("a", false)), grp("g2", m("b", true)))
         val p = presentIds(l) - pk("g2", "b")
         val none = saveGroups(l, p, attendanceDiff(l, p), { null }, fakeSeal)
         assertEquals(null, none.single().presentCt) // nobody, neither empty nor skipped: not recorded
+        assertEquals(0, none.single().presentCount)
+        assertTrue(none.single().rowId != null)
+        assertEquals(listOf(u("b")), none.single().removed)
         val marked = saveGroups(l, p, attendanceDiff(l, p, empties = setOf(k("g1"))), { null }, fakeSeal)
         assertEquals("attendance_group.present|${marked[0].rowId}|[]", marked[0].presentCt)
         assertEquals(0, marked[0].presentCount)
@@ -271,6 +274,13 @@ class AttendanceTest {
         val p = presentIds(l)
         val d = attendanceDiff(l, p, leaders = mapOf(k("g1") to listOf(u("y"))))
         val g = saveGroups(l, p, d, { "leiter" }, fakeSeal).single()
+        assertTrue(g.leaderFunctions!!.single().functionCt.endsWith("|hilfsleiter"))
+    }
+
+    @Test fun aPrefilledLeaderTakesTheCourseOrOwnFunctionNotTheServedOne() {
+        val l = listOf(grp("g1", m("a", true), leaders = listOf("x"), prefilled = true))
+        val p = presentIds(l)
+        val g = saveGroups(l, p, attendanceDiff(l, p, leaders = mapOf(k("g1") to listOf(u("x")))), { "hilfsleiter" }, fakeSeal).single()
         assertTrue(g.leaderFunctions!!.single().functionCt.endsWith("|hilfsleiter"))
     }
 

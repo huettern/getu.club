@@ -91,7 +91,7 @@ fun EmailStepScreen(app: AppViewModel, onDone: () -> Unit, vm: EmailStepViewMode
             GButton("Weiter zu GeTu", { go(Dismissal.sent) }, primary = true)
             contact()
         } else {
-            Title("Hoi ${me.name.substringBefore(' ')}, neu meldest du dich mit E-Mail an")
+            Title("${hoi(me.name)}, neu meldest du dich mit E-Mail an")
             Text("Mit der E-Mail-Adresse kannst du dein Passwort künftig selbst zurücksetzen. Dein Passwort bleibt gleich.")
             GField("E-Mail", email, { email = it }, email = true, caption = if (!me.email.isNullOrEmpty()) "Vom Admin vorgeschlagen; du kannst sie ändern." else "")
             ErrorText(s.error)

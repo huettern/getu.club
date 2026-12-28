@@ -31,6 +31,8 @@ import ch.getu.app.crypto.Downgrade
 import ch.getu.app.crypto.PARAMS_REFUSED_TEXT
 import ch.getu.app.crypto.ParamsRefused
 import ch.getu.app.crypto.KeyPhase
+import ch.getu.app.logic.FeedbackDraft
+import ch.getu.app.logic.THANKS
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
@@ -102,7 +104,20 @@ fun KeyScreen(app: AppViewModel, vm: KeyFormViewModel = viewModel()) {
             }
             GTextButton("Abmelden", app::logout, Modifier.fillMaxWidth())
         }
-        else -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Tok.petrol) }
+        else -> if (!st.keyNotice) Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Tok.petrol) }
+        else AuthShell(st.page, bar = "Schlüssel", footer = false) {
+            var feedback by rememberSaveable { mutableStateOf(false) }
+            var draft by rememberFeedbackDraft()
+            var sent by rememberSaveable { mutableStateOf(false) }
+            Title("Kein Schlüssel für deinen Verein")
+            Muted("Auf diesem Gerät fehlt der Schlüssel für die Vereinsdaten. Warte, bis ein Admin dich freigeschaltet hat, oder melde dich ab und wieder an.")
+            GButton("Nochmals versuchen", app::retryKeys, primary = true)
+            GButton("Verein wechseln", app::leaveClub)
+            GTextButton("Feedback senden", { sent = false; feedback = true }, Modifier.fillMaxWidth())
+            if (sent) Muted(THANKS)
+            GTextButton("Abmelden", app::logout, Modifier.fillMaxWidth())
+            if (feedback) FeedbackSheet(me, null, null, draft, { draft = it }, { feedback = false; draft = FeedbackDraft(); sent = true }) { feedback = false }
+        }
     }
 }
 

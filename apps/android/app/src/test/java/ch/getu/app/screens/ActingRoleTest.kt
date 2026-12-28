@@ -1,3 +1,5 @@
+@file:OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
+
 package ch.getu.app.screens
 
 import androidx.compose.ui.test.assertCountEquals
@@ -78,7 +80,8 @@ class ActingRoleTest : ScreenTest() {
 
     @Test fun searchFindsAPersonByGroupAndSwitches() {
         more("Ansicht wechseln")
-        waitFor("Person suchen")
+        // The field needs the options, the people and the groups; on a busy machine that has taken over the default 10 s.
+        compose.waitUntilAtLeastOneExists(hasText("Person suchen"), 30_000)
         type("Person suchen", "Gruppe")
         waitFor("1 Treffer")
         waitFor("Leitung, Gruppe A")

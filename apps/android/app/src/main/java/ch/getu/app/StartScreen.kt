@@ -140,11 +140,11 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
             me.club?.let { ClubMark(it) }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Hoi ${me.name.substringBefore(' ')}", style = MaterialTheme.typography.displayLarge)
+                    Text(hoi(me.name), style = MaterialTheme.typography.displayLarge)
                     Muted(longDate)
                 }
-                Box(Modifier.size(48.dp).background(Tok.petrolSoft, CircleShape).clickable(role = Role.Button, onClickLabel = "Mehr öffnen") { onMore() }.semantics { contentDescription = "Mehr, ${me.name}" }, Alignment.Center) {
-                    Text(me.name.take(1), style = MaterialTheme.typography.headlineMedium)
+                Box(Modifier.size(48.dp).background(Tok.petrolSoft, CircleShape).clickable(role = Role.Button, onClickLabel = "Mehr öffnen") { onMore() }.semantics { contentDescription = if (me.name.isEmpty()) "Mehr" else "Mehr, ${me.name}" }, Alignment.Center) {
+                    if (me.name.isEmpty()) Icon(Icons.person, null) else Text(me.name.take(1), style = MaterialTheme.typography.headlineMedium)
                 }
             }
             if (st.error) ErrorText("Der Plan konnte nicht geladen werden.")
