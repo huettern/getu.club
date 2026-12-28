@@ -30,7 +30,7 @@ func keyError(_ e: Error) -> String {
     case .downgrade: "Der Server bietet die sichere Anmeldung nicht mehr an. Aus Sicherheitsgründen melden wir dich nicht an."
     case .wrongPassword: "Das Passwort stimmt nicht. Falls du es neu gesetzt hast, nimm das Wiederherstellungsblatt."
     case .wrongSheet: "Das Wiederherstellungsblatt stimmt nicht. Prüfe die Zeichen, auch die letzten zwei."
-    case .derive, .noAccount: GENERIC_ERROR
+    case .derive, .noAccount, .noPasswordRow: GENERIC_ERROR
     case .noDevice: "Das Entsperren mit diesem Gerät hat nicht geklappt. Gib dein Passwort ein."
     case nil: { let t = tooMany(e); return t.isEmpty ? GENERIC_ERROR : t }()
     }

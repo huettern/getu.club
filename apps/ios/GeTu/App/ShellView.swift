@@ -131,6 +131,7 @@ struct MoreView: View {
     @State private var choice: ActingChoice?
     @State private var feedback = false
     @State private var deleting = false
+    @State private var changing = false
     @State private var fbDraft = FeedbackDraft()
     @State private var fbPage: Components.Schemas.FeedbackPage?
     @State private var fbShot: UIImage?
@@ -179,6 +180,7 @@ struct MoreView: View {
                     if showsSwitcher(held) {
                         Button { switching = true } label: { rowLabel("Ansicht wechseln", "eye") }.buttonStyle(.plain).accessibilityIdentifier("more.acting")
                     }
+                    if me?.actingBy == nil { Button { changing = true } label: { rowLabel("Passwort ändern", "key") }.buttonStyle(.plain).accessibilityIdentifier("more.password") }
                     if clubs > 1 { Button { app.leaveClub() } label: { rowLabel("Verein wechseln", "building.2", sub: app.club?.name) }.buttonStyle(.plain) }
                     Button { fbShot = captureScreen(); fbPage = capturePage("/mehr", "", PAGE_TITLES["/mehr"]); feedback = true } label: { rowLabel("Feedback senden", "bubble.left") }
                         .buttonStyle(.plain).accessibilityIdentifier("more.feedback")
@@ -196,6 +198,7 @@ struct MoreView: View {
             .onChange(of: app.contestWish) { _, w in if w != nil { contestsOpen = true } }
             .onAppear { if app.contestWish != nil { contestsOpen = true } }
             .fullScreenCover(isPresented: $elemente) { VStack(spacing: 0) { ActingBar(app: app).zIndex(1); ActingEndedNotice(app: app); ElementeView(app: app) }.blockedWhileSwitching(app) }
+            .sheet(isPresented: $changing) { ChangePasswordView(app: app) { changing = false } }
             .sheet(isPresented: $deleting) { DeleteAccountView(app: app) { deleting = false } }
             .sheet(isPresented: $feedback) {
                 if let me { FeedbackSheet(me: me, page: fbPage, screen: fbShot, draft: $fbDraft, onSent: { feedback = false; fbDraft = FeedbackDraft(); app.show(THANKS) }, onClose: { feedback = false }) }

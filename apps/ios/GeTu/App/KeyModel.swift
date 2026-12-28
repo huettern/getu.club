@@ -8,6 +8,8 @@ enum KeyFailure: Error, Equatable {
     /// `prelogin` is gone for a device that has seen it answer: the old password flow never comes back.
     case downgrade
     case wrongPassword, wrongSheet, noDevice
+    /// The account key has no `password` row (after a reset): only the recovery sheet opens it.
+    case noPasswordRow
     /// Argon2id failed on this device (memory), or the session names no account id.
     case derive, noAccount
 }
@@ -166,6 +168,22 @@ final class KeyModel {
     func authKey(_ login: String, _ password: String) async throws -> Bytes {
         guard case .params(let p) = try await prelogin(login) else { throw KeyFailure.downgrade }
         return try await derive(password, p).authKey
+    }
+
+    /// «Passwort ändern» (crypto spec §4.4): `amk` is opened with the old password and goes to the server wrapped under the new one, with the new verifier in the same request. A wrong old password sends nothing.
+    func changePassword(me: Components.Schemas.Me, old: String, new: String) async throws {
+        guard let login = me.email ?? me.username, let id = accountId(me)?.bytes else { throw KeyFailure.noAccount }
+        guard case .params(let p) = try await prelogin(login) else { throw KeyFailure.downgrade }
+        let current = try await derive(old, p)
+        guard let row = try await fetch().unlocks.first(where: { $0.method == "password" }) else { throw KeyFailure.noPasswordRow }
+        guard let w = Bytes(b64u: row.wrapped), let amk = Keys.unwrapAmk(w, key: current.unlockKey, accountId: id, method: "password") else { throw KeyFailure.wrongPassword }
+        let kdf = KdfParams(salt: Keys.random(16), ops: Keys.opsFloor, mem: Keys.memFloor)
+        let next = try await derive(new, kdf)
+        let body = Operations.changePassword.Input.Body.jsonPayload(
+            currentAuthKey: current.authKey.b64u, password: .init(salt: kdf.salt.b64u, opsLimit: kdf.ops, memLimit: kdf.mem, authKey: next.authKey.b64u),
+            wrapped: Keys.wrapAmk(amk, key: next.unlockKey, accountId: id, method: "password").b64u)
+        try await Api.call { _ = try await Api.client.changePassword(body: .json(body)).noContent }
+        checkedUnlockKey = nil // it is the old password's: it must not refill a password row
     }
 
     // MARK: Unlock

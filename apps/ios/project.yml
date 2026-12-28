@@ -30,6 +30,7 @@ targets:
     sources:
       - GeTu
       - { path: ../../packets/getu/manifest.json, buildPhase: resources }
+      - { path: ../api/src/data/common-passwords.txt, buildPhase: resources }
     entitlements:
       path: GeTu/GeTu.entitlements
       properties:

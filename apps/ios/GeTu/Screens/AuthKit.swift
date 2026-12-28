@@ -65,6 +65,8 @@ struct GField: View {
     let label: String
     @Binding var text: String
     var kind: Kind = .text
+    /// A password being set: iOS then offers to save it, so the keychain does not keep the old one.
+    var isNew = false
     var caption = ""
     var id = ""
     @State private var shown = false
@@ -79,7 +81,7 @@ struct GField: View {
                 .tok("body")
                 .textInputAutocapitalization(.never).autocorrectionDisabled()
                 .keyboardType(kind == .email ? .emailAddress : .default)
-                .textContentType(kind == .password ? .password : kind == .email ? .username : nil)
+                .textContentType(kind == .password ? isNew ? .newPassword : .password : kind == .email ? .username : nil)
                 .accessibilityLabel(label).accessibilityIdentifier(id)
                 if kind == .password {
                     Button { shown.toggle() } label: { Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(Tok.inkMuted).frame(width: 44, height: 44) }
