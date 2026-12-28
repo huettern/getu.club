@@ -74,8 +74,8 @@ Today the plaintext columns still stay beside the sealed ones, so the platform c
 [ADR 0024](adr/0024-support-grants.md) sets the design; the steps listed there build it.
 
 - Support works only with a grant that a club admin creates. The grant names scopes, an end time between 1 hour and 7 days, and a reason written for the platform team, which is stored in plaintext.
-- Support sessions are read-only: only `GET` and `HEAD` requests pass, and every request is refused once the grant has ended.
+- Support sessions are read-only: the only writes that pass end the session. Requests for club data are refused once the grant has ended.
 - Every request adds a row to the club's access log: who, which route, object ids, query parameter names, status and row count, never content. Club admins see the grants and the access log, and the logs are kept 2 years.
 - A grant lets support read all metadata and structure values that a club admin's screens read, whatever scopes were chosen. The scopes bind only the sealed fields, and only from R3 on.
-- Feedback is sealed to a feedback key that is separate from the support key. Club admins no longer read feedback text.
+- Feedback is sealed to a feedback key that is separate from the support key. Once the server runs with that key, club admins no longer read feedback text; until then they do, and older app versions still send it unsealed.
 - Limit: the support secret key is typed into the web client for one session. Anyone with that key and a copy of the database or a backup can read offline, without a log row.
