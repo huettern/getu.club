@@ -155,6 +155,8 @@ final class AppModel {
         try await Api.call { _ = try await Api.client.acceptPrivacy(body: .json(.init(version: version))).noContent }
         await keys.resume(me)
         attendance = AnwesendModel(); contests = ContestsModel()
+        // The load that met the 403 counts as done: new screens must wait for the reload that `agreement = nil` starts.
+        keys.resync()
         agreement = nil
         syncPush()
     }
