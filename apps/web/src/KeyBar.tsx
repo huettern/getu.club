@@ -117,7 +117,7 @@ export function OwnKey({ me }: { me: Me }) {
   return (
     <>
       <p className="muted sm">Prüfsumme deines Schlüssels: <code>{fingerprint(acct.sPk)}</code></p>
-      <button type="button" className="btn" disabled={busy} onClick={sheet}>Neues Blatt erstellen</button>
+      <button data-write type="button" className="btn" disabled={busy} onClick={sheet}>Neues Blatt erstellen</button>
       {err && <p role="alert" className="error">{err}</p>}
     </>
   )
@@ -127,6 +127,18 @@ const WARN = {
   fork: 'Die Mitgliederliste deines Vereins ist nicht mehr dieselbe wie bei deinem letzten Besuch: Sie wurde verändert oder gekürzt.',
   bad: 'Die Mitgliederliste deines Vereins ist ungültig.',
   own: 'Der Schlüssel, den dein Verein für dich verwahrt, ist nicht dein Schlüssel.',
+}
+
+/** In place of the club pages while this device holds none of the club's keys and the server sends no names (ADR 0020); KeyBar above has the buttons. */
+export function KeyNotice({ me }: { me: Me }) {
+  const { acct, pending } = useKeyState()
+  return (
+    <div className="card" role="status">
+      <h2>Vereinsdaten sind verschlüsselt</h2>
+      <p>{acct ? 'Dieses Gerät hat noch keinen Schlüssel deines Vereins. Warte, bis ein Admin ihn dir freigibt, und lade die Seite dann neu.' : pending ? 'Dein Schlüssel wird geöffnet …' : 'Entsperre oder richte zuerst deinen Schlüssel ein.'}</p>
+      {me.roles.includes('club_admin') && <Link className="btn" to="/admin/schluessel">Schlüssel verwalten</Link>}
+    </div>
+  )
 }
 
 /** Key state in the shell: set up or open the key after a login, show a recovery sheet once, warn about a bad roster, and point the admin to what waits. */
@@ -150,7 +162,7 @@ export function KeyBar({ me }: { me: Me }) {
       {/* shortcut: a locked key is assumed to mean an account key exists (the server is not asked), so a member who never set one up sees this too; ask `GET /account/key` if that matters */}
       {!st.acct && !st.pending && !st.recoveryNeeded && (
         <div className="email-banner" role="region" aria-label="Schlüssel">
-          {/* While locked, reads show plaintext and writes go out without ciphertext (api.ts `read`/`seal`, ADR 0020 §5); both change with the contract, then reword. */}
+          {/* Until the contract release a locked tab reads plaintext and writes without ciphertext (api.ts `read`/`seal`); after it the club pages give way to `KeyNotice`. */}
           <p>Dein Schlüssel ist gesperrt, zum Beispiel nach dem Neuladen. Entsperre ihn mit deinem Login-Passwort, damit neue Einträge verschlüsselt gespeichert werden. <HelpLink id="entsperren">Was ist das?</HelpLink></p>
           <button type="button" className="btn" onClick={() => setUnlock(true)}>Mit Passwort entsperren</button>
         </div>

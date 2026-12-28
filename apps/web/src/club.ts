@@ -6,6 +6,12 @@ const LABEL: Record<Role, string> = { coach: 'Leitung', head_coach: 'Hauptleitun
 const ORDER: Role[] = ['coach', 'head_coach', 'club_admin', 'js_coach', 'participant']
 export const roleLabels = (roles: Role[]) => ORDER.filter((r) => roles.includes(r)).map((r) => LABEL[r]).join(', ')
 
+/** One's own names from the opened people list: after the contract release the server sends them empty (ADR 0020). Empty stays when the list lacks the id. */
+export const withOwnNames = (me: Me, people: { id: string; name: string }[] = []): Me => {
+  const name = (p: { id: string; name: string }) => p.name || (people.find((x) => x.id === p.id)?.name ?? '')
+  return { ...me, name: name(me), actingBy: me.actingBy && { ...me.actingBy, name: name(me.actingBy) } }
+}
+
 /** Changes when the session starts to act as someone or something else (ADR 0025). */
 export const identity = (me?: Me | null) => (me ? `${me.id} ${me.actingRole ?? ''}` : '')
 /** Drops every cached answer of the previous identity, whether this tab switched or another one did (two tabs share one session). */

@@ -81,6 +81,7 @@ export type PeriodEntry = {
   date: string; groupId: string; sessionId?: string | null; trainingId: string; dayKind: string; empty: boolean; skipped: boolean; cancelled: boolean
   groupSessionId?: string | null; facilityId?: string | null; start?: string | null; end?: string | null; plannedMinutes?: number | null
   courseIds: string[]; presentIds: string[]; leaders: { personId: string }[]
+  rowId?: string | null; presentCt?: string | null
 }
 export type AttendancePeriod = { from: string; to: string; roster: { groupId: string; personId: string }[]; entries: PeriodEntry[] }
 type Who = { id: string; name: string; firstName?: string; lastName?: string; jsNumber: string | null }
@@ -96,6 +97,13 @@ const cleanText = (s: string) => s.replace(/[;"\r\n]/g, ' ').trim()
 const cmp = (a: string, b: string) => a.localeCompare(b, 'de')
 const who = (n: ExportNames, id: string): Who => n.people.find((p) => p.id === id) ?? { id, name: UNREADABLE, jsNumber: null }
 const covered = (e: PeriodEntry, o: ExportOptions) => !o.course || (!!e.sessionId && e.courseIds.includes(o.course.id))
+
+/** Distinct people present on Training days in the course's sessions who led none of them; the server's count of the export preview. */
+export function participantCount(p: AttendancePeriod, courseId: string) {
+  const es = p.entries.filter((e) => covered(e, { course: { id: courseId } }))
+  const lead = new Set(es.flatMap((e) => e.leaders.map((l) => l.personId)))
+  return new Set(es.filter((e) => e.groupSessionId && !e.cancelled && e.dayKind === 'Training').flatMap((e) => e.presentIds).filter((id) => !lead.has(id))).size
+}
 
 /** Lines (already formatted) and the people left out: recorded, not empty, not cancelled group sessions on a Training day, merged by date, start and hall. */
 export function buildAwk(p: AttendancePeriod, n: ExportNames, o: ExportOptions = {}) {

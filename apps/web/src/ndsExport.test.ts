@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { errText } from './act'
 import { ApiError } from './api'
 import { readFileSync } from 'node:fs'
-import { AttendancePeriod, buildAwk, buildSheet, formatAwk, formatSheet, importSummary, matchImport, parseTeilnehmende, ImportEntry, PeriodEntry } from './ndsExport'
+import { AttendancePeriod, buildAwk, buildSheet, formatAwk, formatSheet, importSummary, matchImport, parseTeilnehmende, participantCount, ImportEntry, PeriodEntry } from './ndsExport'
 
 const e = (result: ImportEntry['result']): ImportEntry => ({ name: 'A B', jsNumber: '1234', personId: null, personName: null, current: null, result })
 
@@ -101,4 +101,10 @@ describe('AWK and sheet built from the period', () => {
     expect(buildSheet(p, names)).toHaveLength(10)
     expect(buildAwk({ ...period, entries: [entry('A', '18:30', '20:00', 90, { leaders: lead('marco') })] }, names).lines).toEqual([])
   })
+})
+
+it('the preview counts distinct gymnasts on the course’s Training days, without whoever led', () => {
+  const e = (o: object) => ({ sessionId: 's', groupSessionId: 'g', dayKind: 'Training', cancelled: false, courseIds: ['c'], presentIds: ['a', 'b'], leaders: [], ...o }) as unknown as PeriodEntry
+  const p = { entries: [e({}), e({ presentIds: ['a', 'l'], leaders: [{ personId: 'l' }] }), e({ dayKind: 'Wettkampf', presentIds: ['w'] }), e({ courseIds: [], presentIds: ['x'] }), e({ cancelled: true, presentIds: ['y'] })] } as AttendancePeriod
+  expect(participantCount(p, 'c')).toBe(2)
 })

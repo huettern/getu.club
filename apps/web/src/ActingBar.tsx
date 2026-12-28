@@ -19,13 +19,13 @@ export function ActingBar({ me, onSwitch, onEnd }: { me: Me; onSwitch?: () => vo
     return () => (ro.disconnect(), void root.removeProperty('--actbar-h'))
   }, [acting])
   if (!acting) return null
-  const name = by ? me.name : roleLabels([me.actingRole!])
+  const name = by ? me.name || me.email || 'Ohne Namen' : roleLabels([me.actingRole!])
   return (
     <div className="actbar" ref={bar}>
-      <span className="actav" aria-hidden="true">{initials(me.name)}</span>
+      <span className="actav" aria-hidden="true">{initials(me.name || me.email || '')}</span>
       <p role="status">
         <span>Du handelst als <strong>{name}</strong></span>
-        <span className="dsk"><small>{by ? `${[roleLabels(me.roles), groups].filter(Boolean).join(', ')}. Im Protokoll steht «${by.name} als ${me.name}».` : `Du bleibst ${me.name}, siehst und darfst aber nur, was diese Rolle darf.`}</small></span>
+        <span className="dsk"><small>{by ? `${[roleLabels(me.roles), groups].filter(Boolean).join(', ')}. Im Protokoll steht «${by.name || 'Ohne Namen'} als ${name}».` : `Du bleibst ${me.name || 'du selbst'}, siehst und darfst aber nur, was diese Rolle darf.`}</small></span>
       </p>
       {onSwitch && <button type="button" className="btn actsw" aria-haspopup="dialog" aria-label="Ansicht wechseln" onClick={(e) => (e.currentTarget.focus(), onSwitch())}>
         <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h14M14 4l4 4-4 4" /><path d="M20 16H6M10 12l-4 4 4 4" /></svg>

@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ACTING_ENDED, ActingEnded, api, ApiError, CLIENT_OUTDATED, endActing, Feature, Me } from './api'
 import { Invite, Login } from './auth'
 import { ClubSelect } from './ClubSelect'
-import { ActingNotice, actingNotice, hasFeature, identity, logoUrl, needsClub, roleLabels } from './club'
+import { ActingNotice, actingNotice, hasFeature, identity, logoUrl, needsClub, roleLabels, withOwnNames } from './club'
 import { dropDrafts, hasDrafts } from './drafts'
 import { Icon } from './icons'
 import { EmailBanner, EmailStep, Forgot } from './email'
@@ -36,7 +36,7 @@ import { Live } from './act'
 import { ActingBar } from './ActingBar'
 import { ActingSwitch, Target, useSwitchView } from './ActingSwitch'
 import { Sheet } from './Sheet'
-import { KeyBar, OwnKey, SheetPrint } from './KeyBar'
+import { KeyBar, KeyNotice, OwnKey, SheetPrint } from './KeyBar'
 import { AdminKeys } from './Schluessel'
 import { keyState, resetKeys, useKeyState } from './crypto/store'
 import { AdminSupport, PlatformSupport, SupportBar, SupportEnded, SupportGate, useBinding } from './Support'
@@ -62,7 +62,7 @@ function More({ me, manager, switchClub, logout, feedback, openSwitch }: { me: M
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span className="lbl">Mehr</span>
       </button>
       {open && (
-        <Sheet label="Mehr" onClose={close} head={<h2>{me.name}</h2>}>
+        <Sheet label="Mehr" onClose={close} head={<h2>{me.name || me.email || 'Ohne Namen'}</h2>}>
           <section className="more-group" aria-labelledby="more-nav">
             <p className="lab" id="more-nav">Navigation</p>
             {has('contests') && <MoreItem to="/wettkaempfe" icon={ICONS.contest} label="Wettkämpfe" sub="Rangliste, Noten, Jahresrangliste" close={close} />}
@@ -93,7 +93,13 @@ function Layout() {
   const qc = useQueryClient()
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
   const binding = useBinding(me.data)
-  const sup = useKeyState().support
+  const { support: sup, fields } = useKeyState()
+  // Keys of the chosen club: without them a served name stays empty and so would the club pages.
+  const held = !!fields?.held.size && fields.clubId === me.data?.club?.id
+  // After the contract release the server sends no names (ADR 0020): one's own come from the opened people list.
+  const unnamed = me.data?.name === '' || me.data?.actingBy?.name === ''
+  const people = useQuery({ queryKey: ['people'], queryFn: api.people, enabled: held && unnamed })
+  const who = me.data && withOwnNames(me.data, people.data)
   const clubs = useQuery({ queryKey: ['clubs'], queryFn: api.clubs, enabled: !!me.data?.club && !binding.isLoading && !binding.data && !sup })
   const feedback = useFeedback(me.data)
   const [actErr, setActErr] = useState('')
@@ -104,12 +110,13 @@ function Layout() {
     const t = setTimeout(() => setToast(''), 8000)
     return () => clearTimeout(t)
   }, [toast])
-  const switchView = useSwitchView(me.data, setActErr, (name) => setToast(`Du bist wieder ${name}.`))
+  const switchView = useSwitchView(who, setActErr, (name) => setToast(`Du bist wieder ${name || 'du selbst'}.`))
   const shown = useRef(false)
   // After a switch the control that had the focus is gone: go to the bar, or without one to the page's heading.
   const view = identity(me.data)
   const lastView = useRef(view)
   const path = useLocation().pathname
+  useEffect(() => { if (me.data && !binding.isLoading) shown.current = true })
   const switched = useRef(false) // Stays set for the navigation that may follow a switch and take the heading away again.
   useEffect(() => {
     const was = lastView.current
@@ -134,10 +141,9 @@ function Layout() {
   if (me.isLoading) return null
     // The notice in App offers the retry, a login page would not help.
   if (!me.data && me.error instanceof ApiError && me.error.code === 'acting_ended') return null
-  if (!me.data) return <Navigate to="/login" replace />
+  if (!me.data || !who) return <Navigate to="/login" replace />
   // Only before the shell first shows: a switch drops this answer, and a blank page here would take the focus with it.
   if (binding.isLoading && !shown.current) return null
-  shown.current = true
   if (sup?.ended) return <SupportEnded />
   if (!sup && binding.data) return <SupportGate s={binding.data} />
   if (!sup && (needsClub(me.data) || me.data.club?.status === 'suspended')) return <Navigate to="/verein" replace />
@@ -154,11 +160,13 @@ function Layout() {
   const manager = me.data.roles.some((r) => r === 'head_coach' || r === 'club_admin')
   // The switcher shows for the held roles of this club, so it stays while acting with fewer.
   const canAct = !sup && !!clubs.data?.find((c) => c.club.id === me.data!.club?.id)?.roles.some((r) => r === 'club_admin' || r === 'head_coach')
+  // Account and key pages stay reachable without the club keys.
+  const locked = !sup && me.data.name === '' && !!me.data.club && !held && !['/email-hinterlegen', '/wiederherstellungsblatt', '/benachrichtigungen', '/admin/schluessel', '/admin/support'].includes(path)
   const openSwitch = canAct ? () => setPicker('konto') : undefined
   const pick = (to: Target) => (setPicker(undefined), switchView(to))
   return (
     <>
-    <ActingBar me={me.data} onSwitch={() => setPicker('bar')} onEnd={() => switchView(null)} />
+    <ActingBar me={who} onSwitch={() => setPicker('bar')} onEnd={() => switchView(null)} />
     {/* A switch of view remounts everything below, so no form state of one identity is saved as another. */}
     <div className="shell" key={identity(me.data)}>
       <nav className="rail" aria-label="Hauptmenü">
@@ -173,23 +181,23 @@ function Layout() {
         {has('elements') && <RailLink to="/elemente" label="Elemente" icon={ICONS.el} ph />}
         {!sup && <FeedbackLink open={feedback.open} ph />}
         {(manager || me.data.roles.includes('js_coach')) && <RailLink to="/admin" label="Admin" icon={ICONS.admin} ph />}
-        <Account me={me.data} logout={logout} switchClub={several} openSwitch={openSwitch} />
-        <More me={me.data} manager={manager} switchClub={several} logout={logout} feedback={feedback.open} openSwitch={openSwitch} />
+        <Account me={who} logout={logout} switchClub={several} openSwitch={openSwitch} />
+        <More me={who} manager={manager} switchClub={several} logout={logout} feedback={feedback.open} openSwitch={openSwitch} />
       </nav>
       {feedback.dialog}
       <main>
         <SupportBar />
         {actErr && <p className="error" role="alert">{actErr}</p>}
         {me.data.club && <p className="clubbar" title={me.data.club.name}>{me.data.club.hasLogo && <img src={logoUrl()} alt="" />}{me.data.club.name}</p>}
-        {!sup && !me.data.actingBy && !me.data.emailVerified && <EmailBanner me={me.data} />}
-        {!sup && <KeyBar me={me.data} />}
-        <Outlet context={me.data} />
+        {!sup && !me.data.actingBy && !me.data.emailVerified && <EmailBanner me={who} />}
+        {!sup && <KeyBar me={who} />}
+        {locked ? <KeyNotice me={who} /> : <Outlet context={who} />}
       </main>
     </div>
     {/* Outside the keyed shell, so the status region stays and «Du bist wieder …» is announced. */}
     <Live msg={toast} />
     {/* After the shell: app.css selects `.env + .actbar + .shell`. */}
-    {picker && <ActingSwitch me={me.data} from={picker} onPick={pick} onClose={() => setPicker(undefined)} />}
+    {picker && <ActingSwitch me={who} from={picker} onPick={pick} onClose={() => setPicker(undefined)} />}
     </>
   )
 }
@@ -263,9 +271,9 @@ export function App() {
       {ended && (
         <div role="alert" className="actend">
           <p>
-            <strong>{ended.still ? 'Die Ansicht wurde gewechselt.' : `Die Ansicht als ${ended.name ?? 'andere Person'} ist beendet.`}</strong><br />
+            <strong>{ended.still ? 'Die Ansicht wurde gewechselt.' : `Die Ansicht als ${ended.name || 'andere Person'} ist beendet.`}</strong><br />
             {ended.lost && 'Deine letzte Änderung wurde nicht gespeichert. '}
-            {ended.stuck ? 'Der Wechsel zurück hat nicht geklappt.' : !ended.still && `Du bist wieder ${ended.me}.`}
+            {ended.stuck ? 'Der Wechsel zurück hat nicht geklappt.' : !ended.still && `Du bist wieder ${ended.me || 'du selbst'}.`}
           </p>
           {ended.stuck && <button type="button" className="btn primary" onClick={() => void endActing()}>Nochmals versuchen</button>}
           <button type="button" className="btn" onClick={() => setEnded(undefined)}>Verstanden</button>

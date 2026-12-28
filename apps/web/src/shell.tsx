@@ -89,10 +89,10 @@ export function Account({ me, switchClub, logout, openSwitch }: { me: Me; switch
   }, [open])
   return (
     <div className="account" ref={box}>
-      <button type="button" className="rail-link" aria-label={`Konto: ${me.name}`} data-tip="Konto" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>{PERSON}<span className="lbl">Konto</span></button>
+      <button type="button" className="rail-link" aria-label={`Konto: ${me.name || me.email || 'Ohne Namen'}`} data-tip="Konto" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>{PERSON}<span className="lbl">Konto</span></button>
       {open && (
         <div className="menu">
-          <strong>{me.name}</strong>
+          <strong>{me.name || me.email || 'Ohne Namen'}</strong>
           {/* The Konto button takes the focus first, so the switcher returns it there: this menu is gone by then. */}
           {openSwitch && <button type="button" className="btn" aria-haspopup="dialog" onClick={() => (box.current?.querySelector<HTMLElement>('button.rail-link')?.focus(), setOpen(false), openSwitch())}>Ansicht wechseln</button>}
           {hasFeature(me, 'trainingsplan') && <Link data-write className="btn" to="/benachrichtigungen" onClick={() => setOpen(false)}>Benachrichtigungen</Link>}

@@ -1,6 +1,6 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { AttendanceDay, ResealItem, ResealWrite } from '../api'
-import { openCt, sealCt, type FieldKeys } from './fields'
+import { canonAssignees, openCt, sealCt, type FieldKeys } from './fields'
 import * as k from './keys'
 import { resetKeys, setKeyState } from './store'
 
@@ -188,5 +188,89 @@ describe('names computed from the opened lists', () => {
     const d = await import('./data')
     const b = d.createPerson(keys(), { firstName: 'Ida', lastName: 'Roth', roles: [] }) as any
     expect((d.openPeople(keys(), [{ ...b, name: 'server', firstNameCt: b.lastNameCt }]) as any[])[0].name).toBe(d.UNREADABLE)
+  })
+})
+
+// Answers as the server sends them after the contract release: every plaintext property empty (api/v2/core.yaml «Sealed fields»).
+describe('answers without plaintext', () => {
+  const ct = (table: string, column: string, id: string, v: string) => sealCt(keys(), table, column, id, v)!
+  const person = (id: number, first: string, last: string, fn: string | null = null) => ({
+    id: u(id), name: '', firstName: '', lastName: '', jsNumber: null, coachFunction: 'leiter', firstNameCt: first ? ct('person', 'first_name', u(id), first) : null, lastNameCt: last ? ct('person', 'last_name', u(id), last) : null,
+    coachFunctionCt: fn && ct('person', 'coach_function', u(id), fn),
+  })
+  const fresh = async () => {
+    const d = await import('./data')
+    d.forClub('')
+    d.forClub(club)
+    return d
+  }
+  const card = (over: object): any => ({
+    group: { id: u(1), name: '', level: '', training: { id: u(99), name: '' } }, sessionId: u(11), startTime: '18:00', endTime: '19:00', readOnly: false, rowId: u(21), presentCt: null, recordedAt: '2027-01-01T10:00:00Z', recordedBy: null, leaders: [], members: [], ...over,
+  })
+  const day = (c: object) => ({ date: '2027-01-05', drivers: [], log: [], groups: [c] }) as unknown as AttendanceDay
+
+  it('a person without a sealed name shows the e-mail, else «Ohne Namen»; another club forgets the lists', async () => {
+    const d = await fresh()
+    expect((d.openPeople(keys(), [{ ...person(1, '', ''), email: 'a@b.ch' }, person(2, '', '')]) as any[]).map((p) => p.name)).toEqual(['a@b.ch', 'Ohne Namen'])
+    expect(d.peopleKnown()).toBe(true)
+    d.forClub(u(7))
+    expect(d.peopleKnown()).toBe(false)
+  })
+  it('day opening adds the present people who are not members, without those the people list lacks', async () => {
+    const d = await fresh()
+    const presentCt = ct('attendance_group', 'present', u(21), JSON.stringify([u(50), u(51), u(52)]))
+    const c = card({ presentCt, members: [{ id: u(50), name: '', present: false }] })
+    expect(d.openAttendance(keys(), day(c)).groups[0].members.map((m) => [m.id, m.name, m.moved])).toEqual([[u(50), d.UNREADABLE, undefined], [u(51), d.UNREADABLE, true], [u(52), d.UNREADABLE, true]])
+    d.openPeople(keys(), [person(50, 'Ida', 'Roth'), person(51, 'Noa', 'Meier')])
+    expect(d.openAttendance(keys(), day(c)).groups[0].members.map((m) => [m.name, m.present])).toEqual([['Ida', true], ['Noa', true]])
+  })
+  it('a cleared entry sends presentCount 0 with the row as read; a prefilled leader takes the own function', async () => {
+    const d = await fresh()
+    d.openPeople(keys(), [person(5, 'Lea', 'Roth', 'hilfsleiter')])
+    d.openAttendance(keys(), day(card({ members: [{ id: u(50), name: '', present: true }], leaders: [{ id: u(5), name: '', function: 'leiter', rowId: null, functionCt: null }] })))
+    const out = d.sealAttendance(keys(), '2027-01-05', { kind: 'Training', durationMin: null, drivers: [], groups: [{ groupId: u(1), sessionId: u(11), added: [], removed: [u(50)], leaders: [u(5)] }] }) as any
+    expect(out.groups[0]).toMatchObject({ removed: [u(50)], presentCount: 0, rowId: u(21), recordedAt: '2027-01-01T10:00:00Z' })
+    expect(out.groups[0].presentCt).toBeUndefined()
+    const [f] = out.groups[0].leaderFunctions
+    expect(openCt(keys(), 'attendance_leader', 'function', f.rowId, f.functionCt)).toBe('hilfsleiter')
+  })
+  it('the period feed takes the sealed list over presentIds, and fails on one that does not open', async () => {
+    const d = await fresh()
+    const presentCt = ct('attendance_group', 'present', u(21), JSON.stringify([u(50)]))
+    const p = d.openPeriod(keys(), { entries: [{ rowId: u(21), presentCt, presentIds: [] }, { rowId: null, presentCt: null, presentIds: [u(9)] }] }) as any
+    expect(p.entries.map((e: any) => e.presentIds)).toEqual([[u(50)], [u(9)]])
+    expect(() => d.openPeriod(keys(), { entries: [{ rowId: u(22), presentCt, presentIds: [] }] })).toThrow('unreadable')
+  })
+  it('Einsätze count from the leader rows, and keep the server values while one is not sealed', async () => {
+    const d = await fresh()
+    const fn = (id: number, v: string) => ({ rowId: u(id), functionCt: ct('attendance_leader', 'function', u(id), v) })
+    const answer = (extra: object[]) => ({ rows: [{ function: 'leiter', groups: [], leaderFunctions: [fn(1, 'hilfsleiter')] }, { function: 'leiter', groups: [], leaderFunctions: [fn(2, 'hilfsleiter'), fn(3, 'leiter'), ...extra] }], counts: { leiter: 2, hilfsleiter: 0, fahrten: 1 } })
+    expect(d.openEinsaetze(keys(), answer([]))).toMatchObject({ rows: [{ function: 'hilfsleiter' }, { function: 'leiter' }], counts: { leiter: 1, hilfsleiter: 1, fahrten: 1 } })
+    expect(d.openEinsaetze(keys(), answer([{ rowId: u(4), functionCt: null }])).counts).toEqual({ leiter: 2, hilfsleiter: 0, fahrten: 1 })
+  })
+  it('list assignees come from the sealed ids, sorted by name', async () => {
+    const d = await fresh()
+    d.openPeople(keys(), [person(5, 'Zoe', 'A'), person(6, 'Ada', 'B')])
+    d.openGroups(keys(), [{ id: u(2), name: '', nameCt: ct('training_group', 'name', u(2), 'Tu 1') }])
+    const assigneesCt = ct('packet_getu_element_list', 'assignees', u(1), canonAssignees([u(2)], [u(5), u(6), u(8)]))
+    expect(d.openElementList(keys(), { id: u(1), name: '', nameCt: null, people: [], groups: [], assigneesCt })).toMatchObject({ people: [{ name: 'Ada' }, { name: 'Zoe' }], groups: [{ name: 'Tu 1' }] })
+  })
+  it('J+S course people take the number from the people list and the leader role from the course, else the own function', async () => {
+    const d = await fresh()
+    d.openPeople(keys(), [{ ...person(5, 'Lea', 'A', 'hilfsleiter'), jsNumberCt: ct('person', 'js_number', u(5), '123456') }, person(6, 'Ueli', 'B', 'hilfsleiter')])
+    const p = (id: number, over: object = {}) => ({ personId: u(id), name: '', inCourseAs: 'leiter', jsNumber: null, groups: [], ...over })
+    const out = d.openCoursePeople(keys(), [p(5), p(6, { courseFunctionId: u(30), courseFunctionCt: ct('js_course_function', 'function', u(30), 'leiter') })]) as any[]
+    expect(out.map((x) => [x.name, x.jsNumber, x.inCourseAs])).toEqual([['Lea', '123456', 'hilfsleiter'], ['Ueli', null, 'leiter']])
+  })
+  it('lists sorted by the server on a name are sorted by the opened one', async () => {
+    const d = await fresh()
+    const named = (table: string, column: string, prop: string, names: string[], over: object = {}) => names.map((n, i) => ({ id: u(i + 1), [prop]: '', [`${prop}Ct`]: ct(table, column, u(i + 1), n), ...over }))
+    expect((d.openFacilities(keys(), named('facility', 'name', 'name', ['Süd', 'Nord'])) as any[]).map((f) => f.name)).toEqual(['Nord', 'Süd'])
+    expect((d.openCourses(keys(), named('js_course', 'name', 'name', ['B', 'A'], { from: '2027-01-01' })) as any[]).map((c) => c.name)).toEqual(['A', 'B'])
+    d.openCalendars(keys(), named('calendar_entry', 'label', 'label', ['Ferien', 'Anlass'], { from: '2027-01-05' }))
+    const [plan] = d.openPlan(keys(), [{ absences: [], clashes: [], sessions: [], calendar: [{ id: u(1), label: '' }, { id: u(2), label: '' }] }]) as any[]
+    expect(plan.calendar.map((c: any) => c.label)).toEqual(['Anlass', 'Ferien'])
+    d.openPeople(keys(), [person(5, 'Zoe', 'A'), person(6, 'Ada', 'B')])
+    expect((d.openHeadCoaches(keys(), [{ id: u(5), name: '' }, { id: u(6), name: '' }]) as any[]).map((p) => p.name)).toEqual(['Ada', 'Zoe'])
   })
 })

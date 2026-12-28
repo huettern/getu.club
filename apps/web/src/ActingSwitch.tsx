@@ -5,6 +5,7 @@ import { ActingRole, api, Me } from './api'
 import { askUnsaved, errText } from './act'
 import { initials, roleLabels } from './club'
 import { dropDrafts, flushDrafts } from './drafts'
+import { byName } from './names'
 import { usePhone } from './phone'
 import { highlight, search } from './search'
 import { recentsOf, remember } from './Select'
@@ -35,7 +36,8 @@ export function useSwitchView(me: Me | undefined, fail: (msg: string) => void, s
       if (!to) {
         go = sessionStorage.getItem(FROM)
         sessionStorage.removeItem(FROM)
-        stopped?.(next.name)
+        // Without a served name, the one the shell resolved.
+        stopped?.(next.name || me?.actingBy?.name || me?.name || '')
       } else {
         if (!me?.actingRole && !me?.actingBy) sessionStorage.setItem(FROM, at.pathname + at.search)
         if ('personId' in to && me) remember(recentKey(me), to.personId)
@@ -62,7 +64,7 @@ export function useActingOptions(enabled = true) {
     people: (options.data?.people ?? []).map((p) => {
       const names = p.groupIds.flatMap((id) => groups.data?.find((g) => g.id === id)?.name ?? [])
       return { id: p.id, name: people.data?.find((x) => x.id === p.id)?.name ?? p.name, groups: names.join(', '), sub: [roleLabels(p.roles), ...names].filter(Boolean).join(', ') }
-    }),
+    }).sort((a, b) => byName(a.name, b.name)),
   }
 }
 

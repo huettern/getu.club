@@ -67,7 +67,7 @@ export function Start() {
   return (
     <div className="start">
       <header>
-        <h1>Hoi {me.name.split(' ')[0]}</h1>
+        <h1>{me.name ? `Hoi ${me.name.split(' ')[0]}` : 'Hoi'}</h1>
         <p className="muted">{new Date().toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       </header>
       {plan.isError && <p role="alert" className="error">Der Plan konnte nicht geladen werden.</p>}

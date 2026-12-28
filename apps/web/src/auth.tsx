@@ -209,7 +209,7 @@ export function Invite() {
     <Shell invite={!reset}>
       <form className="auth-form" onSubmit={submit}>
         <div>
-          <h1>{reset ? 'Neues Passwort setzen' : `Hoi ${invite.data.name.split(' ')[0]}`}</h1>
+          <h1>{reset ? 'Neues Passwort setzen' : invite.data.name ? `Hoi ${invite.data.name.split(' ')[0]}` : 'Hoi'}</h1>
           <p className="muted sm">
             {reset ? 'Wähle ein neues Passwort' : 'Du wurdest zu GeTu.club eingeladen. Wähle ein Passwort'}
             {invite.data.email && <> für <strong>{invite.data.email}</strong></>}.{reset ? '' : ' Nach der Anmeldung wählst du deinen Verein.'}

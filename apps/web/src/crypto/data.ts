@@ -48,35 +48,53 @@ const groupNames = new Map<string, string>() // group id to name, from the group
 const trainingNames = new Map<string, string>()
 const calendarLabels = new Map<string, string>()
 const facilityNames = new Map<string, string>()
+const jsNumbers = new Map<string, string | null>() // person id to J+S number, from the last people lists
+const calendarFrom = new Map<string, string>() // entry id to first day, to order a day's entries
+let peopleRead = false
+let groupsRead = false
+let trainingsRead = false
+let club = ''
 let calendarRead = false
 let facilitiesRead = false
 let payId: string | null = null
 let day: AttendanceDay | null = null
 
 // ---- reads ----
+/** Another club: nothing read so far names its ids. */
+export const forClub = (id: string) => {
+  if (id === club) return
+  club = id
+  ;[names, functions, jsNumbers, groupNames, trainingNames, calendarLabels, calendarFrom, facilityNames].forEach((m) => m.clear())
+  peopleRead = groupsRead = trainingsRead = calendarRead = facilitiesRead = false
+}
+const nameless = (p: O) => p.email || 'Ohne Namen'
+const sortNames = <T extends O>(l: T[]): T[] => l.sort((a, b) => byName(a.name ?? '', b.name ?? '') || String(a.id).localeCompare(String(b.id)))
 /** The whole club's people: the display names are computed here (a person with an unreadable part shows as unreadable and sets nobody apart) and the list is ordered by them. */
 export const openPeople = <T extends O>(k: FieldKeys, l: T[]): T[] => {
   let r = l.map((p) => fill(k, 'person', p.id, p, { ...PERSON, ...FN }))
   const ok = (p: O) => !isHidden(p.firstName) && !isHidden(p.lastName)
   const why = (p: O) => (p.firstName === NOT_GRANTED || p.lastName === NOT_GRANTED ? NOT_GRANTED : UNREADABLE)
   const d = displayNames(r.filter(ok) as any)
-  r = r.map((p) => ({ ...p, name: ok(p) ? d.get(p.id)! : why(p) })).sort((a, b) => byName(a.name, b.name) || a.id.localeCompare(b.id))
+  r = r.map((p) => ({ ...p, name: ok(p) ? d.get(p.id) || nameless(p) : why(p) })).sort((a, b) => byName(a.name, b.name) || a.id.localeCompare(b.id))
   names = new Map(r.map((p) => [p.id, p.name]))
   functions = new Map(r.filter((p) => p.coachFunction).map((p) => [p.id, p.coachFunction]))
+  r.forEach((p: O) => p.jsNumber !== undefined && jsNumbers.set(p.id, p.jsNumber))
+  peopleRead = true
   return r
 }
 /** One person of a write's answer: the display name stays the one of the last people list. */
 export const openPerson = <T extends O>(k: FieldKeys, p: T): T => {
   const r = fill(k, 'person', p.id, p, { ...PERSON, ...FN })
-  return { ...r, name: names.get(p.id) ?? (isHidden(r.firstName) ? r.firstName : isHidden(r.lastName) ? r.lastName : r.firstName) }
+  return { ...r, name: names.get(p.id) ?? (isHidden(r.firstName) ? r.firstName : isHidden(r.lastName) ? r.lastName : r.firstName || nameless(r)) }
 }
-export const openParticipants = <T extends O>(k: FieldKeys, l: T[]): T[] => l.map((p) => ({ ...fill(k, 'person', p.id, p, PERSON), name: nm(names, p.id, p.name) }))
+export const openParticipants = <T extends O>(k: FieldKeys, l: T[]): T[] => sortNames(l.map((p): O => ({ ...fill(k, 'person', p.id, p, PERSON), name: nm(names, p.id, p.name) }))) as T[]
 export const openGroup = <T extends O>(k: FieldKeys, g: T): T => {
   const r: O = fill(k, 'training_group', g.id, g, GROUP)
   groupNames.set(g.id, r.name)
-  if (g.regularCoaches) r.regularCoaches = g.regularCoaches.map((c: O) => ({ ...c, person: pr(c.person) }))
+  if (g.regularCoaches) r.regularCoaches = g.regularCoaches.map((c: O) => ({ ...c, person: pr(c.person) })).sort((a: O, b: O) => byName(a.person.name, b.person.name))
   return r as T
 }
+export const openGroups = <T extends O>(k: FieldKeys, l: T[]): T[] => ((groupsRead = true), l.map((g) => openGroup(k, g)))
 /** The group name from the last opened groups, for names embedded in other answers. */
 export const groupName = (id: string, fallback = UNREADABLE) => groupNames.get(id) ?? fallback
 export const openTraining = <T extends O>(k: FieldKeys, t: T): T => {
@@ -85,22 +103,25 @@ export const openTraining = <T extends O>(k: FieldKeys, t: T): T => {
   if (t.times) (r as O).times = t.times.map((x: O) => ({ ...x, facility: fr(x.facility) }))
   return r
 }
+export const openTrainings = <T extends O>(k: FieldKeys, l: T[]): T[] => ((trainingsRead = true), l.map((t) => openTraining(k, t)))
 export const openFacility = <T extends O>(k: FieldKeys, f: T): T => {
   const r = fill(k, 'facility', f.id, f, NAME)
   facilityNames.set(f.id, r.name)
   return r
 }
-export const openFacilities = <T extends O>(k: FieldKeys, l: T[]): T[] => ((facilitiesRead = true), l.map((f) => openFacility(k, f)))
+export const openFacilities = <T extends O>(k: FieldKeys, l: T[]): T[] => ((facilitiesRead = true), sortNames(l.map((f): O => openFacility(k, f))) as T[])
 export const facilitiesKnown = () => facilitiesRead
 export const openCalendar = <T extends O>(k: FieldKeys, c: T): T => {
   const r = fill(k, 'calendar_entry', c.id, c, { label: ['label', 'labelCt'] })
   calendarLabels.set(c.id, r.label)
+  calendarFrom.set(c.id, c.from)
   return r
 }
 /** Whether the lists the names below resolve from have been read; the plan and the preview read them first when not. */
-export const namesKnown = () => !!(names.size && groupNames.size && trainingNames.size)
-/** The name of `id` from the owning list; the plaintext the server still sends when the id is absent or its list lacks it. */
-const nm = (m: Map<string, string>, id: string | null | undefined, fb: string) => (id && m.get(id)) || fb
+// shortcut: read once per club and tab, so a name added elsewhere shows as unreadable until its list is read again; reread on an unknown id if that bites.
+export const namesKnown = () => peopleRead && groupsRead && trainingsRead
+/** The name of `id` from the owning list; else the plaintext the server still sends, and unreadable once that is empty. */
+const nm = (m: Map<string, string>, id: string | null | undefined, fb: string) => (id && m.get(id)) || fb || (id ? UNREADABLE : fb)
 const clashNames = (c: O[]) => c.map((x) => ({ ...x, facility: fr(x.facility), groups: x.groups.map((g: O) => ({ ...g, training: nm(trainingNames, g.trainingId, g.training), group: nm(groupNames, g.groupId, g.group) })) }))
 const coachNames = (l: O[]) => l.map((c) => ({ ...c, name: c.personId === null ? null : nm(names, c.personId, c.name) }))
 /** The plan preview with training, group, coach and calendar names from the owning lists (calendar read first). */
@@ -119,8 +140,9 @@ const session = (s: O) => ({ ...s, training: tr(s.training), facility: fr(s.faci
 /** The days of the plan with the names of trainings, groups, coaches and absent people from the owning lists. */
 export const openPlan = <T extends O>(_k: FieldKeys, days: T[]): T[] => days.map((d) => ({
   ...d,
-  absences: d.absences.map((a: O) => ({ ...a, person: pr(a.person) })),
-  calendar: d.calendar.map((c: O) => ({ ...c, label: nm(calendarLabels, c.id, c.label) })),
+  absences: d.absences.map((a: O) => ({ ...a, person: pr(a.person)! })).sort((a: O, b: O) => byName(a.person.name, b.person.name)),
+  calendar: d.calendar.map((c: O) => ({ ...c, label: nm(calendarLabels, c.id, c.label) }))
+    .sort((a: O, b: O) => (calendarFrom.get(a.id) ?? '').localeCompare(calendarFrom.get(b.id) ?? '') || byName(a.label, b.label)),
   clashes: clashNames(d.clashes),
   sessions: d.sessions.map((s: O) => ({ ...session(s), groups: s.groups.map(groupSession) })),
 }))
@@ -128,17 +150,42 @@ export const openPlan = <T extends O>(_k: FieldKeys, days: T[]): T[] => days.map
 export const openBoard = <T extends O>(_k: FieldKeys, l: T[]): T[] =>
   l.map((e) => ({ ...e, slot: { ...e.slot, person: pr(e.slot.person) }, session: session(e.session), groupSession: groupSession(e.groupSession), myConflict: e.myConflict && { ...e.myConflict, group: gr(e.myConflict.group) } }))
 export const openTasks = <T extends O>(_k: FieldKeys, t: T): T => ({ ...t, attendance: t.attendance.map((a: O) => ({ ...a, group: gr(a.group), training: tr(a.training) })) })
-export const openEinsaetze = <T extends O>(_k: FieldKeys, r: T): T => ({ ...r, rows: r.rows.map((x: O) => ({ ...x, groups: x.groups.map(gr) })) })
-export const openHeadCoaches = <T extends O>(_k: FieldKeys, l: T[]): T[] => l.map((p) => pr(p)) as unknown as T[]
+/** Function and counts come from the sealed Leitung rows; the server's stay while any of them is missing or does not open. */
+export const openEinsaetze = <T extends O>(k: FieldKeys, r: T): T => {
+  let all = true
+  const rows: O[] = r.rows.map((x: O) => {
+    const o = { ...x, groups: x.groups.map(gr) }
+    const fns: (string | null)[] = (x.leaderFunctions ?? []).map((l: O) => (l.functionCt != null ? text(k, 'attendance_leader', 'function', l.rowId, l.functionCt) : null))
+    if (!fns.length || fns.some((f) => f === null || isHidden(f))) return ((all = false), o)
+    return { ...o, function: fns.includes('leiter') ? 'leiter' : 'hilfsleiter' }
+  })
+  const n = (fn: string) => rows.filter((x) => x.function === fn).length
+  return { ...r, rows, ...(all && { counts: { ...r.counts, leiter: n('leiter'), hilfsleiter: n('hilfsleiter') } }) }
+}
+export const openHeadCoaches = <T extends O>(_k: FieldKeys, l: T[]): T[] => sortNames(l.map((p) => pr(p)!)) as unknown as T[]
+/** The present lists of the period feed; `presentIds` holds only where there is no sealed list. One that does not open fails, an export without it would be wrong. */
+export const openPeriod = <T extends O>(k: FieldKeys, p: T): T => ({
+  ...p,
+  entries: p.entries.map((e: O) => {
+    if (e.presentCt == null || !e.rowId) return e
+    const t = text(k, 'attendance_group', 'present', e.rowId, e.presentCt)
+    if (isHidden(t)) throw new Error('unreadable')
+    return { ...e, presentIds: JSON.parse(t) }
+  }),
+})
 export const openFeedback = <T extends O>(_k: FieldKeys, l: T[]): T[] => l.map((f) => ({ ...f, person: pr(f.person) }))
 export const openAffected = <T extends O>(_k: FieldKeys, l: T[]): T[] => l.map((a) => ({ ...a, training: tr(a.training), entry: { ...a.entry, label: nm(calendarLabels, a.entry.id, a.entry.label) } }))
-export const openCalendars = <T extends O>(k: FieldKeys, l: T[]): T[] => ((calendarRead = true), l.map((c) => openCalendar(k, c)))
+export const openCalendars = <T extends O>(k: FieldKeys, l: T[]): T[] => ((calendarRead = true), l.map((c) => openCalendar(k, c)).sort((a: O, b: O) => String(a.from).localeCompare(String(b.from)) || byName(a.label, b.label)))
 export const calendarKnown = () => calendarRead
-export const peopleKnown = () => names.size > 0
+export const peopleKnown = () => peopleRead
 export const openCourse = <T extends O>(k: FieldKeys, c: T): T => fill(k, 'js_course', c.id, c, COURSE)
+export const openCourses = <T extends O>(k: FieldKeys, l: T[]): T[] => l.map((c) => openCourse(k, c)).sort((a: O, b: O) => String(b.from).localeCompare(String(a.from)) || byName(a.name, b.name))
 export const openCoursePerson = <T extends O>(k: FieldKeys, p: T): T => {
   const r: O = fill(k, 'person', p.personId, p, { jsNumber: ['js_number', 'jsNumberCt'] })
   if (p.courseFunctionCt != null && p.courseFunctionId) r.courseFunction = text(k, 'js_course_function', 'function', p.courseFunctionId, p.courseFunctionCt)
+  if (jsNumbers.has(p.personId)) r.jsNumber = jsNumbers.get(p.personId)
+  const fn = r.courseFunction ?? functions.get(p.personId)
+  if (r.inCourseAs !== 'participant' && fn && !isHidden(fn)) r.inCourseAs = fn
   return r as T
 }
 /** The people of a J+S course with their names and group names from the owning lists, in order by name (the people list and the groups must have been read, else they show as unreadable). */
@@ -155,13 +202,18 @@ function assignees(k: FieldKeys, l: O, r: O) {
   const t = text(k, 'packet_getu_element_list', 'assignees', l.id, l.assigneesCt)
   if (isHidden(t)) return Object.assign(r, { people: [{ id: NIL, name: t }], groups: [] })
   const a = JSON.parse(t)
-  Object.assign(r, { people: l.people.filter((p: O) => a.people.includes(p.id)), groups: l.groups.filter((g: O) => a.groups.includes(g.id)) })
+  // An id the loaded list lacks is gone (a deleted person or group).
+  const of = (ids: string[], served: O[], m: Map<string, string>, read: boolean) => ids.flatMap((id) => {
+    const name = m.get(id) || served.find((x) => x.id === id)?.name
+    return name ? [{ id, name }] : read ? [] : [{ id, name: UNREADABLE }]
+  })
+  Object.assign(r, { people: of(a.people, l.people, names, peopleRead), groups: of(a.groups, l.groups, groupNames, groupsRead) })
 }
 export const openElementList = <T extends O>(k: FieldKeys, l: T): T => {
   const r: O = fill(k, 'packet_getu_element_list', l.id, l, NAME)
   assignees(k, l, r)
-  if (r.people) r.people = r.people.map(pr)
-  if (r.groups) r.groups = r.groups.map(gr)
+  if (r.people) r.people = sortNames(r.people.map(pr))
+  if (r.groups) r.groups = sortNames(r.groups.map(gr))
   if (r.updatedBy) r.updatedBy = pr(r.updatedBy)
   if (l.items) r.items = l.items.map((i: O) => (i.noteCt != null && i.id ? { ...i, note: text(k, 'packet_getu_element_list_item', 'note', i.id, i.noteCt) } : i))
   return r as T
@@ -192,6 +244,9 @@ export function openAttendance<T extends AttendanceDay>(k: FieldKeys, d: T): T {
       else {
         const ids = new Set<string>(JSON.parse(t))
         r.members = r.members.map((m: O) => ({ ...m, present: ids.has(m.id) }))
+        // People present from elsewhere are not `members` after the contract release.
+        const have = new Set(r.members.map((m: O) => m.id))
+        for (const id of ids) if (!have.has(id) && (names.has(id) || !peopleRead)) r.members.push({ id, name: names.get(id) ?? UNREADABLE, present: true, moved: true })
       }
     }
     return r as AttendanceGroup
@@ -269,7 +324,7 @@ const overlaps = (a: AttendanceGroup, b: AttendanceGroup) =>
 /**
  * Seals the lists of one save: the lists of the cards in `body` after their change, and every other card the move rule empties a person from (it is sent with no `added` or `removed`).
  * Built from the day as read last (`openAttendance`); without it, or when nothing can be sealed, the body goes as it is and the server nulls the ciphertext.
- * A card that ends up with nobody present, neither `empty` nor `skipped`, is not recorded and gets no list (the server refuses one).
+ * A card that ends up with nobody present, neither `empty` nor `skipped`, is not recorded: it gets no list (the server refuses one), only `presentCount: 0`.
  */
 export function sealAttendance(k: FieldKeys, date: string, body: AttendanceSave): AttendanceSave {
   if (day?.date !== date) return body
@@ -297,13 +352,14 @@ export function sealAttendance(k: FieldKeys, date: string, body: AttendanceSave)
     const ids = [...sets.get(key)!]
     const rec = ids.length > 0 || d?.empty || d?.skipped
     const rowId = g.rowId ?? newId()
-    const ct = touched.has(key) && rec ? sealCt(k, 'attendance_group', 'present', rowId, canonIds(ids)) : undefined
+    if (touched.has(key) && !rec) return { rowId, presentCount: 0, recordedAt: g.recordedAt }
+    const ct = touched.has(key) ? sealCt(k, 'attendance_group', 'present', rowId, canonIds(ids)) : undefined
     return ct ? { rowId, presentCt: ct, presentCount: ids.length, recordedAt: g.recordedAt } : {}
   }
   const leaderFns = (g: AttendanceGroup & O, ids: string[]) => ids.flatMap((personId) => {
     const l: O | undefined = g.leaders.find((x) => x.id === personId)
-    // A saved row keeps its function; a new one takes the person's course function, else their own.
-    const fn = l?.rowId ? l.function : (g.courseFunctions?.find((c: O) => c.personId === personId)?.function ?? l?.function ?? functions.get(personId))
+    // A saved row keeps its function; a new one takes the person's course function, else their own, and the served one of a prefilled leader last.
+    const fn = l?.rowId ? l.function : (g.courseFunctions?.find((c: O) => c.personId === personId)?.function ?? functions.get(personId) ?? l?.function)
     if (isHidden(fn)) throw new Error('unreadable')
     if (!fn) return []
     const rowId = l?.rowId ?? newId()
@@ -319,7 +375,7 @@ export function sealAttendance(k: FieldKeys, date: string, body: AttendanceSave)
   const sent = new Set(body.groups.map(keyOf))
   for (const g of cards) if (touched.has(entryKey(g)) && !sent.has(entryKey(g))) {
     const it = item(g as AttendanceGroup & O)
-    if ('presentCt' in it) groups.push({ groupId: g.group.id, ...(g.sessionId && { sessionId: g.sessionId }), added: [], removed: [], ...it } as AttendanceSave['groups'][number])
+    if ('presentCount' in it) groups.push({ groupId: g.group.id, ...(g.sessionId && { sessionId: g.sessionId }), added: [], removed: [], ...it } as AttendanceSave['groups'][number])
   }
   return { ...body, groups }
 }

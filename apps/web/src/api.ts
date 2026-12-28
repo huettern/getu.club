@@ -1,4 +1,5 @@
-import { buildAwk, buildSheet, formatAwk, formatSheet, type AttendancePeriod } from './ndsExport'
+import { buildAwk, buildSheet, formatAwk, formatSheet, participantCount, type AttendancePeriod } from './ndsExport'
+import { byName, UNREADABLE } from './names'
 import { type CoursePerson, type ExportPreview, type JsCourse, type JsCourseTime } from './jsCourse'
 import type { Kdf, Verifier } from './password'
 import { endSupport, keyState } from './crypto/store'
@@ -191,7 +192,7 @@ export type AttendanceSave = { kind: AttendanceKind; durationMin: number | null;
 export type Season = { startMonth: number; startDay: number }
 export type PayRates = { leiter: number; hilfsleiter: number; fahrt: number }
 export type PayCounts = { leiter: number; hilfsleiter: number; fahrten: number }
-export type Einsatz = { date: string; kind: AttendanceKind; time: string | null; durationMin: number | null; groups: PersonRef[]; function: CoachFunction; drove: boolean }
+export type Einsatz = { leaderFunctions?: { rowId: string; functionCt?: string | null }[]; date: string; kind: AttendanceKind; time: string | null; durationMin: number | null; groups: PersonRef[]; function: CoachFunction; drove: boolean }
 export type PayLeaders = { from: string; to: string; leaders: { date: string; personId: string; groupId: string; rowId: string; function: CoachFunction; functionCt?: string | null; time: string | null; kind: AttendanceKind; durationMin: number | null }[]; drivers: { date: string; personId: string }[] }
 export type MyEinsaetze = { from: string; to: string; rows: Einsatz[]; counts: PayCounts }
 export type JsCourseInput = { name: string; ndsNumber: string | null; place: string | null; from: string; to: string; times: JsCourseTime[] }
@@ -333,32 +334,33 @@ const contestRead = <T>(p: Promise<T>, f: (d: D, k: FieldKeys, r: T) => T): Prom
 const sealedWith = async <T>(f: (d: D, k: FieldKeys) => T): Promise<T> => f(await import('./crypto/data'), keysOrThrow())
 const range = (from?: string, to?: string) => (from && to ? `?from=${from}&to=${to}` : '')
 
-const courses = (archived: boolean) => read(req<JsCourse[]>('GET', `/js/courses?archived=${archived}`), each<JsCourse>((d, k, c) => d.openCourse(k, c)))
+const courses = (archived: boolean) => read(req<JsCourse[]>('GET', `/js/courses?archived=${archived}`), (d, k, r) => d.openCourses(k, r))
 
-/** Reads the people and groups first, so names embedded in an answer resolve from them. */
 const coursePeopleIds = (archived: boolean) => req<{ courseId: string; personIds: string[]; groupIds: string[]; missingPersonIds: string[] }[]>('GET', `/js/course-people?archived=${archived}`)
 const coursePeople = (id: string) => read(req<CoursePerson[]>('GET', `/js/courses/${id}/people`), (d, k, r) => d.openCoursePeople(k, r))
 /** Reads the lists an answer's names resolve from (each only when not read yet), then opens the answer. */
-// Trainings and the calendar are the head coach's (403 for a coach), whose names then stay as the server sent them.
-// shortcut: a coach's names depend on the plaintext beside the envelopes, the server must give coaches these lists before it is dropped.
-const headOnly = (p: Promise<unknown>) => p.catch((e) => { if (!(e instanceof ApiError && e.status === 403)) throw e })
 const planNamed = async <T>(p: Promise<T>, f: (d: D, k: FieldKeys, r: T) => T): Promise<T> => {
   const r = await p
   const k = keyState().fields
   if (!k) return r
   const d = await import('./crypto/data')
-  await Promise.all([!d.namesKnown() && Promise.all([api.people(), api.groups(), headOnly(api.trainings())]), !d.calendarKnown() && headOnly(api.calendar()), !d.facilitiesKnown() && api.facilities()])
+  d.forClub(k.clubId)
+  await Promise.all([!d.namesKnown() && Promise.all([api.people(), api.groups(), api.trainings()]), !d.calendarKnown() && api.calendar(), !d.facilitiesKnown() && api.facilities()])
   return f(d, k, r)
 }
 /** Group regular coaches resolve from the people list, so it is read before groups and trainings. */
-const peopleFirst = async () => { if (!keyState().fields) return; const d = await import('./crypto/data'); await Promise.all([!d.peopleKnown() && api.people(), !d.facilitiesKnown() && api.facilities()]) }
+const peopleFirst = async () => { const k = keyState().fields; if (!k) return; const d = await import('./crypto/data'); d.forClub(k.clubId); await Promise.all([!d.peopleKnown() && api.people(), !d.facilitiesKnown() && api.facilities()]) }
+/** Reads the people and groups first, so names embedded in an answer resolve from them. */
 const named = () => Promise.all([api.people(), api.groups()])
 
 const exportFiles = async (c: JsCourse, from: string, to: string, audited = false) => {
-  const [period, people, groups, trainings, facilities] = await Promise.all([req<AttendancePeriod>('GET', `/attendance/period?from=${from}&to=${to}${audited ? `&courseId=${c.id}` : ''}`), api.people(), api.groups(), api.trainings(), api.facilities()])
+  const [feed, people, groups, trainings, facilities] = await Promise.all([read(req<AttendancePeriod>('GET', `/attendance/period?from=${from}&to=${to}${audited ? `&courseId=${c.id}` : ''}`), (d, k, r) => d.openPeriod(k, r)), api.people(), api.groups(), api.trainings(), api.facilities()])
+  // A sealed list may still name a deleted person.
+  const known = new Set(people.map((p) => p.id))
+  const period = { ...feed, entries: feed.entries.map((e) => ({ ...e, presentIds: e.presentIds.filter((id) => known.has(id)) })) }
   const names = { people, groups: new Map(groups.map((g) => [g.id, g.name])), trainings: new Map(trainings.map((t) => [t.id, t.name])), facilities: new Map(facilities.map((f) => [f.id, f.name])) }
   const o = { course: { id: c.id, place: c.place } }
-  return { awk: buildAwk(period, names, o), sheet: buildSheet(period, names, o) }
+  return { awk: buildAwk(period, names, o), sheet: buildSheet(period, names, o), participants: participantCount(period, c.id), groups: names.groups }
 }
 
 export const api = {
@@ -451,7 +453,13 @@ export const api = {
   applyImport: (file: string, token: string, allowMassWithdrawal: boolean) => req<ElementsImportSummary>('POST', `/packets/getu/elements/import?token=${encodeURIComponent(token)}${allowMassWithdrawal ? '&allowMassWithdrawal=true' : ''}`, file, true),
   saveElementAbbreviations: (rows: ElementAbbreviation[]) => req<ElementAbbreviation[]>('PUT', '/packets/getu/element-abbreviations', rows),
   elementAbbreviations: () => req<ElementAbbreviation[]>('GET', '/packets/getu/element-abbreviations'),
-  element: async (id: number) => (await peopleFirst(), read(req<ElementDetail>('GET', `/packets/getu/elements/${id}`), (d, k, r) => ({ ...r, hints: r.hints.map((h) => d.openHint(k, h)) }))),
+  element: async (id: number) => {
+    await peopleFirst()
+    const r = await read(req<ElementDetail>('GET', `/packets/getu/elements/${id}`), (d, k, r) => ({ ...r, hints: r.hints.map((h) => d.openHint(k, h)) }))
+    if (!r.lists.some((l) => !l.name)) return r
+    const all = await api.elementLists().catch(() => [])
+    return { ...r, lists: r.lists.map((l) => ({ ...l, name: l.name || all.find((x) => x.id === l.id)?.name || UNREADABLE })).sort((a, b) => byName(a.name, b.name)) }
+  },
   createHint: async (elementId: number, body: string) => read(req<ElementHint>('POST', `/packets/getu/elements/${elementId}/hints`, await seal({ body }, (d, k, b) => d.createHint(k, b))), (d, k, r) => d.openHint(k, r)),
   updateHint: async (id: string, body: string) => read(req<ElementHint>('PATCH', `/packets/getu/element-hints/${id}`, await seal({ body }, (d, k, b) => d.sealHint(k, id, b))), (d, k, r) => d.openHint(k, r)),
   deleteHint: (id: string) => req<void>('DELETE', `/packets/getu/element-hints/${id}`),
@@ -499,23 +507,29 @@ export const api = {
   /** Sets the sealed numbers of people who have none, in one transaction; 409 `js_number_taken` when a number clashes. */
   setJsNumbers: async (rows: { personId: string; jsNumber: string }[]) =>
     req<{ set: number; skipped: number }>('POST', '/js/people/numbers', { rows: await seal<any>(rows, (d, k, r) => r.map((x: { personId: string; jsNumber: string }) => { const b: any = d.sealJsNumber(k, x.personId, { jsNumber: x.jsNumber }); if (!b.jsNumberCt) throw new Error('read_only'); return { personId: x.personId, jsNumber: x.jsNumber.normalize('NFKC').replace(/\D/g, ''), jsNumberCt: b.jsNumberCt, jsNumberBidx: b.jsNumberBidx } })) }),
-  /** The preview of the server for the counts and the other warnings; the rows and the people without a number come from the file built here, so they match it. */
+  /** The preview of the server for the other counts and warnings; rows, gymnasts and people without a number come from the period feed read here, group names by id. */
   jsExportPreview: async (c: JsCourse, from: string, to: string) => {
-    const [pv, { lines, warnings }] = await Promise.all([req<ExportPreview>('GET', `/js/courses/${c.id}/export?from=${from}&to=${to}`), exportFiles(c, from, to).then((f) => f.awk)])
+    const [pv, f] = await Promise.all([req<ExportPreview>('GET', `/js/courses/${c.id}/export?from=${from}&to=${to}`), exportFiles(c, from, to)])
+    const { lines, warnings } = f.awk
     const noNumber = warnings.length ? [{ kind: 'no_number' as const, dates: [], groupId: null, groupName: null, people: warnings.map((w) => ({ id: w.personId, name: w.name })) }] : []
-    return { ...pv, rows: lines.length, warnings: [...noNumber, ...pv.warnings.filter((w) => w.kind !== 'no_number')] }
+    const others = pv.warnings.filter((w) => w.kind !== 'no_number').map((w) => ({ ...w, groupName: (w.groupId && f.groups.get(w.groupId)) || w.groupName }))
+    return { ...pv, rows: lines.length, counts: { ...pv.counts, participants: f.participants }, warnings: [...noNumber, ...others] }
   },
   /** The NDS file (AWK) and the sheet of a course, built from the period feed and the opened names. */
   jsExportFile: async (c: JsCourse, format: 'nds' | 'sheet', from: string, to: string) => { if (format === 'nds' && !c.place) throw new ApiError(409, 'js_place_missing'); const f = await exportFiles(c, from, to, true); return format === 'nds' ? formatAwk(f.awk.lines) : formatSheet(f.sheet) },
   /** `rowId`: the course entry of the person as read (`CoursePerson.courseFunctionId`), absent when it has none. */
-  setJsCourseFunction: async (id: string, personId: string, fn: CoachFunction | null, rowId?: string | null) => (fn ? req<void>('PUT', `/js/courses/${id}/functions/${personId}`, await seal<{ function: string }>({ function: fn }, (d, k, b) => d.sealCourseFunction(k, rowId ?? undefined, b.function))) : req<void>('DELETE', `/js/courses/${id}/functions/${personId}`)),
+  setJsCourseFunction: async (id: string, personId: string, fn: CoachFunction | null, rowId?: string | null) => {
+    // The person's own function is no entry, and the server refuses a sealed one for it.
+    const own = fn && (await api.people()).find((p) => p.id === personId)?.coachFunction
+    return fn && fn !== own ? req<void>('PUT', `/js/courses/${id}/functions/${personId}`, await seal<{ function: string }>({ function: fn }, (d, k, b) => d.sealCourseFunction(k, rowId ?? undefined, b.function))) : req<void>('DELETE', `/js/courses/${id}/functions/${personId}`)
+  },
   setJsNumber: async (personId: string, jsNumber: string | null) => req<{ personId: string; jsNumber: string | null }>('PUT', `/js/people/${personId}/number`, await seal({ jsNumber }, (d, k, b) => d.sealJsNumber(k, personId, b))),
   jsMissingNumbers: async () => ({ personIds: [...new Set((await coursePeopleIds(false)).flatMap((c) => c.missingPersonIds))] }),
   tasks: (catchUp?: boolean) => planNamed(req<Tasks>('GET', `/me/tasks?perSession=true${catchUp ? '&catchUp=true' : ''}`), (d, k, r) => d.openTasks(k, r)),
   preferences: () => req<Preferences>('GET', '/me/preferences'),
   setPreferences: (body: Preferences) => req<Preferences>('PUT', '/me/preferences', body),
-  groups: async () => (await peopleFirst(), read(req<Omit<Group, 'regularCoaches'>[]>('GET', '/groups'), each((d, k, g) => d.openGroup(k, g)))),
-  trainings: async () => (await peopleFirst(), read(req<Training[]>('GET', '/trainings'), each((d, k, x) => d.openTraining(k, x)))),
+  groups: async () => (await peopleFirst(), read(req<Omit<Group, 'regularCoaches'>[]>('GET', '/groups'), (d, k, r) => d.openGroups(k, r))),
+  trainings: async () => (await peopleFirst(), read(req<Training[]>('GET', '/trainings'), (d, k, r) => d.openTrainings(k, r))),
   createTraining: async (body: { name: string }) => read(req<Training>('POST', '/trainings', await seal(body, (d, k, b) => d.createTraining(k, b))), (d, k, r) => d.openTraining(k, r)),
   patchTraining: async (id: string, body: Partial<Pick<Training, 'name' | 'archived'>>) => read(req<Training>('PATCH', `/trainings/${id}`, await seal(body, (d, k, b) => d.sealTraining(k, id, b))), (d, k, r) => d.openTraining(k, r)),
   createTime: (id: string, body: { weekday: number; startTime: string; endTime: string; facilityId: string }) => req<TrainingTime>('POST', `/trainings/${id}/times`, body),

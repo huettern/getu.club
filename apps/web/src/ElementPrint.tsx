@@ -2,6 +2,7 @@ import { Link, Navigate, useParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { needsClub } from './club'
 import { api, ElementList } from './api'
+import { useKeyState } from './crypto/store'
 import { errText } from './act'
 import { cleanTitle, code, isHeld } from './elementSearch'
 import { CAT_LABEL } from './listEdit'
@@ -49,9 +50,15 @@ export function ElementPrint() {
   const { id = '' } = useParams()
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
   const q = useQuery({ queryKey: ['element-list', id], queryFn: () => api.elementList(id) })
+  // Without a served name (after the contract release) one's own comes from the opened people, and a locked tab has nothing to print.
+  const { fields } = useKeyState()
+  const held = !!fields?.held.size && fields.clubId === me.data?.club?.id
+  const people = useQuery({ queryKey: ['people'], queryFn: api.people, enabled: held && me.data?.name === '' })
   if (me.isLoading) return null
   if (!me.data) return <Navigate to="/login" replace />
   if (needsClub(me.data)) return <Navigate to="/verein" replace />
+  if (me.data.name === '' && !held) return <p role="status" className="print-page">Zum Drucken muss dein Schlüssel offen sein. <Link to={`/elemente/uebungen/${id}`}>Zurück zur Übung</Link></p>
+  const leader = me.data.name || (people.data?.find((p) => p.id === me.data!.id)?.name ?? '')
   const l = q.data
   const who = l ? [...l.people, ...l.groups].map((x) => x.name) : []
   return (
@@ -62,7 +69,7 @@ export function ElementPrint() {
       </div>
       {q.isLoading && <p role="status">Lädt …</p>}
       {q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
-      {l && (who.length ? who : ['']).map((w, i) => <Handout key={i} l={l} who={w} leader={me.data.name} club={me.data.club?.name ?? ''} />)}
+      {l && (who.length ? who : ['']).map((w, i) => <Handout key={i} l={l} who={w} leader={leader} club={me.data.club?.name ?? ''} />)}
     </div>
   )
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { QueryClient } from '@tanstack/react-query'
 import { ApiError, Me } from './api'
-import { initials, isClubRequired, logoProblem, needsClub, roleLabels, watchIdentity } from './club'
+import { initials, isClubRequired, logoProblem, needsClub, roleLabels, watchIdentity, withOwnNames } from './club'
 
 describe('club', () => {
   it('labels roles in a fixed order', () => {
@@ -35,5 +35,15 @@ describe('club', () => {
     expect(set({ id: 'nora', actingRole: 'coach' })).toBeUndefined()
     qc.setQueryData(['people'], ['Nora'])
     expect(set({ id: 'lea' })).toBeUndefined()
+  })
+})
+
+describe('own names', () => {
+  it('come from the people list while the server sends them empty', () => {
+    const people = [{ id: 'lea', name: 'Lea' }, { id: 'nora', name: 'Nora' }]
+    const me = { id: 'lea', name: '', actingBy: { id: 'nora', name: '' } } as Me
+    expect(withOwnNames(me, people)).toMatchObject({ name: 'Lea', actingBy: { name: 'Nora' } })
+    expect(withOwnNames({ ...me, actingBy: null }, [])).toMatchObject({ name: '', actingBy: null })
+    expect(withOwnNames({ id: 'lea', name: 'Lea Brunner' } as Me, people).name).toBe('Lea Brunner')
   })
 })
