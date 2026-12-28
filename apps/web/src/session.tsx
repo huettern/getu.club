@@ -1,16 +1,20 @@
 import { Navigate, useRouteError } from 'react-router-dom'
 import { api, ApiError } from './api'
+import { hasDrafts, leave } from './drafts'
 
 /**
  * Logs out. The full page load drops everything in memory: keys, decrypted names and cached answers.
+ * With unsaved work it asks first, because afterwards nothing can be saved any more.
  * If the request fails the session cookie is still valid, so the page stays and says so.
  */
 export async function logout() {
+  if (hasDrafts() && !window.confirm('Ungespeicherte Änderungen: Nicht alles ist gespeichert. Beim Abmelden wird es verworfen. Trotzdem abmelden?')) return
   try {
     await api.logout()
   } catch (e) {
     if (!(e instanceof ApiError && e.status === 401)) return window.alert('Abmelden hat nicht geklappt. Du bist noch angemeldet. Prüfe die Verbindung und versuche es nochmals.')
   }
+  leave.confirmed = true
   location.assign('/login')
 }
 

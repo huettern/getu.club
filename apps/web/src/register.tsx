@@ -58,7 +58,8 @@ export function Register() {
     }
     setBusy(false)
   }
-  if (page.isLoading) return null
+  // Not `isLoading`: after a failed request `Shell` fetches again, and hiding it then would repeat that without end.
+  if (!page.isFetched) return null
   if (closed || (page.data && !page.data.registrationEnabled)) return <Closed />
   if (sent) return <Page title="Schau in dein Postfach"><p>Wir haben dir eine E-Mail geschickt an <strong>{sent}</strong>. Der Link darin gilt 24 Stunden.</p></Page>
   return (

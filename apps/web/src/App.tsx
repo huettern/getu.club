@@ -220,7 +220,9 @@ function Gate({ f }: { f: Feature }) {
 export function NotActing() {
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
   if (me.isLoading) return null
-  return me.data?.actingBy ? <Navigate to="/" replace /> : <Outlet />
+  // A page mounted without `me` would fetch it again, turn `isLoading` on and be unmounted here, without end.
+  if (!me.data) return <NoSession q={me} />
+  return me.data.actingBy ? <Navigate to="/" replace /> : <Outlet />
 }
 
 /** The club selection keeps «Beenden»: a suspended club sends an acting session here, where the shell and its bar are not shown. */

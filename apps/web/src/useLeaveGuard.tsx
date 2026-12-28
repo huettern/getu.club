@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useBlocker } from 'react-router-dom'
 import { setUnsavedGuard } from './act'
-import { addDraft, dropDrafts } from './drafts'
+import { addDraft, dropDrafts, leave } from './drafts'
 import { Sheet } from './Sheet'
 
 /**
@@ -26,7 +26,7 @@ export function useLeaveGuard({ dirty, summary, save, busy }: { dirty: boolean |
     return () => (setUnsavedGuard(), remove())
   }, [edited])
   useEffect(() => {
-    const f = (e: BeforeUnloadEvent) => latest.current() && e.preventDefault()
+    const f = (e: BeforeUnloadEvent) => !leave.confirmed && latest.current() && e.preventDefault()
     addEventListener('beforeunload', f)
     return () => removeEventListener('beforeunload', f)
   }, [])

@@ -1,8 +1,9 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, Element, ElementHint, Me } from './api'
 import { errText } from './act'
+import { addDraft } from './drafts'
 import { hasFeature } from './club'
 import { cleanTitle, isHeld, levelName } from './elementSearch'
 import { Apparatus } from './icons'
@@ -36,6 +37,11 @@ function HintEditor({ elementId, hint, onDone }: { elementId: number; hint?: Ele
   const qc = useQueryClient()
   const [text, setText] = useState(hint?.body ?? '')
   const [tab, setTab] = useState('write')
+  const dirty = text !== (hint?.body ?? '')
+  // Registered as unsaved work, so a logout asks first.
+  useEffect(() => {
+    if (dirty) return addDraft({})
+  }, [dirty])
   const save = useMutation({
     mutationFn: () => (hint ? api.updateHint(hint.id, text) : api.createHint(elementId, text)),
     onSuccess: () => (setText(''), onDone()),
