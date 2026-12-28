@@ -213,6 +213,7 @@ describe('answers without plaintext', () => {
     const d = await fresh()
     expect((d.openPeople(keys(), [{ ...person(1, '', ''), email: 'a@b.ch' }, person(2, '', '')]) as any[]).map((p) => p.name)).toEqual(['a@b.ch', 'Ohne Namen'])
     expect(d.peopleKnown()).toBe(true)
+    expect(d.openPerson(keys(), person(3, '', 'Roth'))).toMatchObject({ name: 'Roth' })
     d.forClub(u(7))
     expect(d.peopleKnown()).toBe(false)
   })

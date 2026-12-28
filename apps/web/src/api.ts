@@ -345,7 +345,11 @@ const planNamed = async <T>(p: Promise<T>, f: (d: D, k: FieldKeys, r: T) => T): 
   if (!k) return r
   const d = await import('./crypto/data')
   d.forClub(k.clubId)
-  await Promise.all([!d.namesKnown() && Promise.all([api.people(), api.groups(), api.trainings()]), !d.calendarKnown() && api.calendar(), !d.facilitiesKnown() && api.facilities()])
+  await Promise.all([!d.namesKnown() && Promise.all([api.people(), api.groups(), api.trainings()]), !d.calendarKnown() && api.calendar().catch((e) => {
+    // The calendar belongs to the feature «trainingsplan»; a club without it has no labels to resolve, so it counts as read.
+    if (!(e instanceof ApiError && e.status === 403 && e.code === 'feature_off')) throw e
+    d.openCalendars(k, [])
+  }), !d.facilitiesKnown() && api.facilities()])
   return f(d, k, r)
 }
 /** Group regular coaches resolve from the people list, so it is read before groups and trainings. */

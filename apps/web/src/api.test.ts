@@ -106,3 +106,14 @@ it('choosing the person’s own function in a course sends the DELETE', async ()
   await api.setJsCourseFunction('c', 'p', 'leiter', 'row')
   expect(sent.filter((s) => !s.startsWith('GET'))).toEqual(['DELETE /api/v2/js/courses/c/functions/p', 'PUT /api/v2/js/courses/c/functions/p'])
 })
+
+it('a club without the calendar still opens its lists, and asks for the calendar once', async () => {
+  const sent: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => (sent.push(url.split('?')[0]), url.includes('/calendar')
+    ? new Response('{"code":"feature_off"}', { status: 403 })
+    : new Response('[]', { status: 200 }))))
+  setKeyState({ fields: { clubId: 'no-calendar', held: new Map() } as never })
+  await api.elementLists()
+  await api.elementLists()
+  expect(sent.filter((u) => u.endsWith('/calendar'))).toHaveLength(1)
+})

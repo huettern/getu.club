@@ -67,7 +67,7 @@ export const forClub = (id: string) => {
   ;[names, functions, jsNumbers, groupNames, trainingNames, calendarLabels, calendarFrom, facilityNames].forEach((m) => m.clear())
   peopleRead = groupsRead = trainingsRead = calendarRead = facilitiesRead = false
 }
-const nameless = (p: O) => p.email || 'Ohne Namen'
+const nameless = (p: O) => p.lastName || p.email || 'Ohne Namen'
 const sortNames = <T extends O>(l: T[]): T[] => l.sort((a, b) => byName(a.name ?? '', b.name ?? '') || String(a.id).localeCompare(String(b.id)))
 /** The whole club's people: the display names are computed here (a person with an unreadable part shows as unreadable and sets nobody apart) and the list is ordered by them. */
 export const openPeople = <T extends O>(k: FieldKeys, l: T[]): T[] => {

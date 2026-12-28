@@ -26,7 +26,7 @@ const shapeOk = (e: Entry, recovery: boolean) =>
   !!e && typeof e === 'object' && Number.isInteger(e.seq) && typeof e.at === 'string' && HEX64.test(e.prev_hash) && HEX64.test(e.x_pk) && typeof e.kind === 'string' && KINDS.includes(e.kind) &&
   typeof e.account_id === 'string' && UUID.test(e.account_id) && Array.isArray(e.roles) && e.roles.every((r) => ROLES.includes(r)) &&
   Object.keys(e).every((x) => ['seq', 'prev_hash', 'kind', 'account_id', 'roles', 'at', 'x_pk', 's_pk'].includes(x)) &&
-  (recovery && e.s_pk === undefined ? true : typeof e.s_pk === 'string' && HEX64.test(e.s_pk)) && (!recovery || (e.account_id === NIL && !e.roles.length))
+  (recovery && e.s_pk === undefined ? true : typeof e.s_pk === 'string' && HEX64.test(e.s_pk)) && (recovery ? e.account_id === NIL : e.account_id !== NIL) && (!recovery || !e.roles.length)
 
 /**
  * The signer rule of spec §6.2 and ADR 0021 decision 1. `ok` checks the wrap's signature against one `ik_s.pk`. Scopes 1 to 3 at the current epoch or above need a signer who is a

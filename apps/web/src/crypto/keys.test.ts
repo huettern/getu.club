@@ -131,6 +131,8 @@ describe('keys.json: roster', () => {
     expect(ownKeyProblem(r, { ...y, xPk: x.xPk })).toBe('mismatch') // a key the server put in for a member
     expect(ownKeyProblem(r, k.newAccount('33333333-3333-4333-8333-333333333333'))).toBeNull() // not in the roster yet
     expect(() => verifyRoster(club, rowsOf([makeEntry(club, null, { kind: 'member_added', accountId: y.accountId, roles: ['coach'], xPk: y.xPk, sPk: y.sPk, at: '2026-01-01T00:00:00Z' }, y)]))).toThrow() // a first entry needs a club admin
+    const next = (kind: string, accountId: string, roles: string[]) => makeEntry(club, r.head, { kind, accountId, roles, xPk: y.xPk, sPk: y.sPk, at: '2026-01-01T00:03:00Z' }, x)
+    expect(() => verifyRoster(club, rowsOf([e1, e2, e3, next('member_added', NIL, ['coach'])]))).toThrow(RosterError)
   })
 
   it('maps roles to scopes', () => {
