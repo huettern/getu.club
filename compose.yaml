@@ -8,7 +8,7 @@
 services:
   db:
     image: postgres:17-alpine
-    restart: unless-stopped
+    restart: always
     environment:
       POSTGRES_USER: getu
       POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in the env file}
@@ -23,7 +23,7 @@ services:
 
   api:
     build: { context: ., dockerfile: apps/api/Dockerfile, args: { APP_VERSION: "${APP_VERSION:-dev}", APP_BUILD_DATE: "${APP_BUILD_DATE:-}" } }
-    restart: unless-stopped
+    restart: always
     depends_on:
       db: { condition: service_healthy }
     environment:
@@ -63,7 +63,7 @@ services:
 
   proxy:
     build: { context: ., dockerfile: apps/web/Dockerfile, args: { APP_ENV: "${APP_ENV}", PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}", APP_VERSION: "${APP_VERSION:-0.0.0}", ESCROW_PK: "${ESCROW_PK:-}", SUPPORT_PK: "${SUPPORT_PK:-}", FEEDBACK_PK: "${FEEDBACK_PK:-}" } }
-    restart: unless-stopped
+    restart: always
     depends_on: [api]
     environment:
       TRUSTED_PROXY: ${NET_PREFIX:-172.30.10}.2/32
@@ -75,7 +75,7 @@ services:
   cloudflared:
     image: cloudflare/cloudflared:2026.11.2
     profiles: [tunnel]
-    restart: unless-stopped
+    restart: always
     depends_on: [proxy]
     command: tunnel --no-autoupdate run
     networks:
