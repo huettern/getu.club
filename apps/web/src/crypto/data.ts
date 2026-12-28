@@ -281,6 +281,7 @@ function sealNumber<B extends O>(k: FieldKeys, id: string, b: B, p = 'jsNumber')
     } catch {
       delete r[p + 'Ct'] // no digit: no index, so no ciphertext either
     }
+    if (r[p + 'Ct'] && !k.bk && k.required?.includes(131)) throw new Error('no_key')
     if (!r[p + 'Bidx']) delete r[p + 'Ct']
   }
   return r as B
@@ -405,6 +406,11 @@ export const openContest = <T extends O>(k: FieldKeys, c: T): T & O => {
     }),
   }))
   return { ...c, name: text(k, 'contest', 'name', c.id, c.nameCt), entries, unreadable }
+}
+/** One grade as the server holds it, opened; undefined when it does not open. */
+export const openScore = <T extends O>(k: FieldKeys, s: T): (T & { value: number }) | undefined => {
+  const t = text(k, 'contest_score', 'value', s.id, s.valueCt)
+  return isHidden(t) ? undefined : { ...s, value: Number(t) }
 }
 const must = (s: string | undefined) => {
   if (s === undefined) throw new Error('no_key')

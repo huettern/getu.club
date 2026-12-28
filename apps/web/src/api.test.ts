@@ -1,5 +1,10 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { api, endActing, ApiError, SESSION_ENDED } from './api'
+import { api, endActing, ApiError, SEALED, SESSION_ENDED } from './api'
+import fieldsMap from '../../../crypto/vectors/v1/fields-map.json'
+import * as flow from './crypto/flow'
+import { loadSodium } from './crypto/keys'
+
+await loadSodium() // Resetting the key state wipes the keys a test put there.
 import { keyState, resetKeys, setKeyState } from './crypto/store'
 
 const answer = (status: number, body: string) => vi.stubGlobal('fetch', vi.fn(async () => new Response(body || null, { status })))
@@ -40,10 +45,66 @@ it('every request carries X-Client and a 426 raises the outdated event', async (
   expect(seen).toHaveBeenCalled()
 })
 
+it('a club switched while the dialog waits rejects the save', async () => {
+  let club = 'a'
+  const f = vi.fn(async (url: string, _init?: RequestInit) => new Response(url.endsWith('/club/keys') ? '{"scopes":[{"scope":1,"epoch":1}],"wraps":[]}' : url.endsWith('/me') ? JSON.stringify({ accountId: 'me', club: { id: club } }) : '{}'))
+  vi.stubGlobal('fetch', f)
+  const save = api.createFacility({ name: 'Halle' })
+  await vi.waitFor(() => expect(keyState().unlock).toBe('save'))
+  club = 'b' // Another tab.
+  setKeyState({ acct: { xSk: new Uint8Array(1), sSeed: new Uint8Array(1), sSk: new Uint8Array(1) } as never })
+  await expect(save).rejects.toThrow('club_changed')
+  expect(f.mock.calls.filter((c) => c[1]?.method !== 'GET')).toEqual([])
+})
+
+it('a tab without the current key of a scope reads the club once more, then stops', async () => {
+  const fields = { clubId: 'c', current: new Map(), held: new Map([['1.1', new Uint8Array()]]), required: [1], readOnly: [], keyedAdmins: 2 }
+  setKeyState({ fields: fields as never })
+  const reload = vi.spyOn(flow, 'keysForWrite').mockResolvedValue(fields as never)
+  const f = vi.fn()
+  vi.stubGlobal('fetch', f)
+  await expect(api.createFacility({ name: 'Halle' })).rejects.toThrow('not_released')
+  expect([reload.mock.calls.length, f.mock.calls.length]).toEqual([1, 0])
+  reload.mockRestore()
+})
+
+it('while acting, «not released» is decided for the logged-in account', async () => {
+  // `id` is the person acted for, `accountId` the admin whose wraps the server answers with.
+  vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(url.endsWith('/club/keys') ? '{"scopes":[{"scope":2,"epoch":1}],"wraps":[{"accountId":"admin"}]}' : '{"id":"coach","accountId":"admin","actingBy":{"id":"lea"},"club":{"id":"c"}}')))
+  const save = api.saveAttendance('2026-01-05', { groups: [{ groupId: 'g', added: ['p'], removed: [] }] })
+  await vi.waitFor(() => expect(keyState().unlock).toBe('save'))
+  setKeyState({ unlock: undefined })
+  await expect(save).rejects.toThrow('keys_locked')
+})
+
+it('every sealed column the web writes through `seal()` asks for the key', () => {
+  // The property that carries each column in a request body; contests are not here, they never go out without keys.
+  const sent: Record<string, string[]> = {
+    name: ['name'], level: ['level'], label: ['label'], body: ['body'], note: ['note'], first_name: ['firstName'], last_name: ['lastName'], coach_function: ['coachFunction'],
+    present: ['groups'], function: ['function'], assignees: ['groups', 'people'], js_number: ['jsNumber'], nds_number: ['ndsNumber'], place: ['place'], value: ['fahrt', 'hilfsleiter', 'leiter'],
+  }
+  const columns = fieldsMap.fields.filter((f) => !f.table.startsWith('contest')).map((f) => f.column)
+  expect(columns.flatMap((c) => sent[c] ?? [`no property for ${c}`]).filter((p) => !SEALED.includes(p))).toEqual([])
+})
+
+it('a repeated request sends the same new ids until it succeeds', async () => {
+  let status = 500
+  const bodies: string[] = []
+  vi.stubGlobal('fetch', vi.fn(async (_url: string, init: RequestInit) => (bodies.push(init.body as string), new Response('{}', { status }))))
+  const both = () => Promise.allSettled([api.appendToList('l', [1, 2]), api.addSlot('g')])
+  await both() // lost
+  status = 200
+  await both() // the retry
+  await both() // a new addition
+  const sent = [0, 2, 4].map((i) => bodies.slice(i, i + 2).sort().join())
+  expect(sent[1]).toBe(sent[0])
+  expect(sent[2]).not.toBe(sent[0])
+})
+
 // Stays above the test that resets the modules: a later lazy import would see another key store.
 it('a locked tab asks for the unlock before a sealed value is written, and only then', async () => {
   let scopes = [{ scope: 1, epoch: 1, rotate: false }]
-  const f = vi.fn(async (url: string) => new Response(url.endsWith('/club/keys') ? JSON.stringify({ scopes, wraps: [] }) : '{}'))
+  const f = vi.fn(async (url: string) => new Response(url.endsWith('/club/keys') ? JSON.stringify({ scopes, wraps: [] }) : url.endsWith('/me') ? '{"club":{"id":"c"}}' : '{}'))
   vi.stubGlobal('fetch', f)
   const sent = () => f.mock.calls.map((c) => c[0]).filter((u) => !u.endsWith('/club/keys') && !u.endsWith('/me'))
   const save = api.createFacility({ name: 'Halle' })
@@ -61,7 +122,7 @@ it('a locked tab asks for the unlock before a sealed value is written, and only 
 const marks = { groups: [{ groupId: 'g', added: ['p'], removed: [] }] }
 /** A locked tab in a club with keys, whose caller holds the given wraps. */
 const lockedClub = (wraps: { accountId: string }[]) => {
-  const f = vi.fn(async (url: string, _init?: RequestInit) => new Response(url.endsWith('/club/keys') ? JSON.stringify({ scopes: [{ scope: 2, epoch: 1 }], wraps }) : url.endsWith('/me') ? '{"accountId":"me"}' : '{}'))
+  const f = vi.fn(async (url: string, _init?: RequestInit) => new Response(url.endsWith('/club/keys') ? JSON.stringify({ scopes: [{ scope: 2, epoch: 1 }], wraps }) : url.endsWith('/me') ? '{"accountId":"me","club":{"id":"c"}}' : '{}'))
   vi.stubGlobal('fetch', f)
   return () => f.mock.calls.filter((c) => c[1]?.method === 'PUT').length
 }

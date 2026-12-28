@@ -33,7 +33,7 @@ describe('Wettkämpfe page', () => {
 
 describe('grade cell', () => {
   const entry = { id: 'e', personId: 'p', category: 'K3', disciplines: ['RE'], scores: [{ id: 's', discipline: 'RE', value: 935, updatedAt: '' }] }
-  const cell = (readOnly: boolean) => renderToStaticMarkup(<GradeCell entry={entry} discipline="RE" pos="0:0" label="Nadja, Reck" save={async () => {}} onEnter={() => {}} readOnly={readOnly} />)
+  const cell = (readOnly: boolean) => renderToStaticMarkup(<GradeCell entry={entry} discipline="RE" pos="0:0" label="Nadja, Reck" save={async () => null} onEnter={() => {}} readOnly={readOnly} />)
   it('shows the stored grade with two decimals, as input or as text', () => {
     expect(cell(false)).toContain('value="9.35"')
     expect(cell(true)).toContain('9.35')

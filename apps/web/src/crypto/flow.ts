@@ -293,9 +293,15 @@ export async function keysForWrite(sendUnreleased = false) {
   const { scopes, wraps } = await api.clubKeys()
   if (!scopes.length) return keyState().fields
   const me = await api.me()
+  // Also while acting: `accountId` is the account that is logged in, whose wraps these are.
   if (sendUnreleased && !wraps.some((w) => w.accountId === me.accountId)) return keyState().fields
+  // Another tab can switch the club or the view while the dialog waits: the form's values must not be sealed with other keys.
+  const same = clubSession(me.club!.id)
+  const who = (m: Me) => [m.club?.id, m.accountId, m.id, m.actingRole].join()
   await askUnlock()
+  if (who(await api.me()) !== who(me)) throw new Error('club_changed')
   await loadClub(me)
+  if (!same()) throw new Error('club_changed')
   const { fields } = keyState()
   if (!fields?.held.size) throw new Error('not_released')
   return fields
@@ -310,6 +316,8 @@ function fieldKeysOf(me: Me, c: ClubCtx): FieldKeys {
     held: new Map(held.map((h) => [`${h.scope}.${h.epoch}`, h.ck])),
     bk: held.find((h) => h.scope === 131)?.ck,
     readOnly: c.readOnly,
+    // A person without any key is not released yet, which the save gate handles on its own.
+    required: held.length ? c.keys.scopes.map((s) => s.scope).filter((s) => scopesOf(me.roles).includes(s)) : [],
     keyedAdmins: c.keys.keyedAdmins,
   }
 }

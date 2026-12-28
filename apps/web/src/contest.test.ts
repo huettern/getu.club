@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ClubKeys } from './api'
 import { focusBelow } from './contestUi'
-import { average, fmt, agoText, toggled, bestLabel, gymnastBests, topGrades, keyProblem, missing, nextDown, parseGrade, progress, rankContest, rankSeason, type Contest } from './contest'
+import { average, fmt, agoText, toggled, bestLabel, gymnastBests, topGrades, keyProblem, missing, nextDown, parseGrade, progress, rankContest, rankSeason, type Contest , entryChanges, rebase, gradesOn, settle } from './contest'
 
 // The same cases run on Android and iOS (ADR 0019 decision 3).
 const golden = JSON.parse(readFileSync(new URL('../../../packets/getu/golden/contest.json', import.meta.url), 'utf8'))
@@ -120,3 +120,45 @@ describe('Enter in the grade grid', () => {
     expect(f).toEqual(['blur'])
   })
 })
+
+describe('the entries a contest form saves', () => {
+  const loaded = { a: { id: 'ea', category: 'K1', disciplines: ['BA', 'RE'] }, b: { id: 'eb', category: 'K2', disciplines: ['BA'] }, c: { id: 'ec', category: 'K3', disciplines: ['BA'] } }
+  const mine = { a: { category: 'K4', disciplines: ['RE', 'BA'] }, b: { category: 'K2', disciplines: ['BA'] }, d: { category: 'K1', disciplines: ['BA'] } }
+
+  it('are only the added, changed and removed ones', () => {
+    expect(entryChanges(loaded, mine, ['BA', 'RE'], () => 'new')).toEqual({
+      upsert: [{ id: 'ea', personId: 'a', category: 'K4' }, { id: 'new', personId: 'd', category: 'K1', disciplines: ['BA'], added: true }],
+      remove: ['c'],
+    })
+  })
+  it('stay on top of a list somebody else changed', () => {
+    // Meanwhile: «a» was removed, «b» got another category, «e» was added.
+    const fresh = { b: { id: 'eb', category: 'K5', disciplines: ['BA'] }, c: loaded.c, e: { id: 'ee', category: 'K1', disciplines: ['RE'] } }
+    expect(rebase(loaded, mine, fresh)).toEqual({
+      starts: { b: { category: 'K5', disciplines: ['BA'] }, d: mine.d, e: { category: 'K1', disciplines: ['RE'] } },
+      gone: ['a'],
+    })
+  })
+})
+
+describe('the contest form', () => {
+  it('counts the grades of an apparatus over every stored entry', () => {
+    expect(gradesOn([{ scores: [{ discipline: 'BA' }, { discipline: 'RE' }] }, { scores: [{ discipline: 'BA' }] }], 'BA')).toBe(2)
+  })
+  it('removes a person again whose adding got no answer', () => {
+    const loaded = { a: { id: 'ea', category: 'K1', disciplines: ['BA'] } }
+    const added = { d: { category: 'K2', disciplines: ['BA'] } }
+    const sent = entryChanges(loaded, { a: loaded.a, ...added }, ['BA'], () => 'new')
+    const fresh = { ...loaded, d: { id: 'new', ...added.d } }
+    const mine = { a: { category: 'K1', disciplines: ['BA'] } } // «d» removed again
+    const r = settle(loaded, sent, mine, fresh, ['BA'])
+    expect(r.theirs).toBe(false)
+    expect(entryChanges(fresh, r.starts, ['BA'], () => '').remove).toEqual(['d'])
+    // Somebody else changed «a» as well: the user is told, and «d» still goes.
+    const other = settle(loaded, sent, mine, { ...fresh, a: { ...loaded.a, category: 'K5' } }, ['BA'])
+    expect([other.theirs, Object.keys(other.starts)]).toEqual([true, ['a']])
+    // The save never arrived.
+    expect(settle(loaded, sent, mine, loaded, ['BA']).theirs).toBe(false)
+  })
+})
+

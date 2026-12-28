@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, ElementAbbreviation, ElementsImportSummary, ElementsPreview } from './api'
 import { errText, Live, useAct } from './act'
-import { abbrErrors, changeText, firstProblem, massWithdrawal } from './importRules'
+import { abbrErrors, changeText, fileProblem, massWithdrawal } from './importRules'
 import { WithHelp } from './Help'
 import { stamp } from './dates'
 
@@ -60,6 +60,7 @@ function ImportCard() {
   const els = useQuery({ queryKey: ['elements', 'all'], queryFn: api.elementsAll })
   const active = (els.data ?? []).filter((e) => !e.withdrawn).length
 
+  const fileError = (e: unknown) => (e instanceof ApiError && e.code === 'validation' ? fileProblem(e.path, e.reason) : errText(e))
   const reset = () => { setPv(null); setErr(''); setDone(''); setAllow(false); setForced(false) }
   const pick = async (f: File | undefined) => {
     reset()
@@ -72,8 +73,7 @@ function ImportCard() {
     try {
       setPv(await api.previewImport(t))
     } catch (e) {
-      const p = e instanceof ApiError && e.code === 'validation' ? firstProblem(t) : ''
-      setErr(e instanceof ApiError && e.code === 'validation' ? `Die Datei ist ungültig.${p ? ' ' + p : ''}` : errText(e))
+      setErr(fileError(e))
     } finally {
       setBusy(false)
     }
@@ -90,7 +90,7 @@ function ImportCard() {
     } catch (e) {
       const c = e instanceof ApiError ? e.code : ''
       if (c === 'mass_withdrawal') { setForced(true); setErr('Es würden sehr viele Elemente zurückgezogen. Bestätige das unten extra.') }
-      else setErr(c === 'preview_stale' ? 'Der Katalog hat sich inzwischen geändert. Bitte lade die Vorschau neu.' : errText(e))
+      else setErr(c === 'preview_stale' ? 'Der Katalog hat sich inzwischen geändert. Bitte lade die Vorschau neu.' : fileError(e))
     } finally {
       setBusy(false)
     }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { abbrErrors, changeText, firstProblem, massWithdrawal } from './importRules'
+import { abbrErrors, changeText, fileProblem, massWithdrawal } from './importRules'
 
 describe('abbreviation validation', () => {
   it('accepts good rows and rejects the contract cases', () => {
@@ -23,9 +23,10 @@ describe('preview text', () => {
     expect(changeText({ field: 'criteria', from: ['a'], to: ['a', 'b'] })).toBe('Kriterien: 1 → 2 Zeilen')
     expect(changeText({ field: 'apparatus', from: null, to: 'BA' })).toBe('Gerät: – → BA')
   })
-  it('finds the first problem', () => {
-    expect(firstProblem('{')).toMatch(/JSON/)
-    expect(firstProblem('{"schemaVersion":2}')).toMatch(/schemaVersion/)
-    expect(firstProblem('{"schemaVersion":3,"elements":[]}')).toMatch(/elements/)
+  it('names the problem of a refused file and its place', () => {
+    expect(fileProblem('', 'json')).toBe('Die Datei ist keine lesbare JSON-Datei.')
+    expect(fileProblem('/elements/12/apparatus', 'enum')).toBe('Die Datei ist ungültig. Ein Wert in der Datei ist ungültig. Stelle: /elements/12/apparatus')
+    expect(fileProblem('/elements/3', 'required')).toContain('fehlt etwas')
+    expect(fileProblem()).toBe('Die Datei ist ungültig. Ein Wert in der Datei ist ungültig.')
   })
 })

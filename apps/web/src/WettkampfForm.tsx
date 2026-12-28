@@ -1,9 +1,9 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import manifest from '../../../packets/getu/manifest.json'
-import { api, ContestData, Me, Participant } from './api'
-import { CATEGORIES, toggled } from './contest'
+import { api, ApiError, ContestData, Me, Participant } from './api'
+import { CATEGORIES, entryChanges, gradesOn, Loaded, rebase, settle, Start, toggled } from './contest'
 import { Back, contestError, isManager, KeyNotice, useKeyProblem } from './contestUi'
 import { today } from './dates'
 import { Apparatus } from './icons'
@@ -20,13 +20,11 @@ const sortD = (l: Iterable<string>) => [...l].sort((a, b) => ORDER.indexOf(a) - 
 /** The starts by person id, so the same starts serialise the same whatever order they were toggled in. */
 const byId = (s: Record<string, Start>) => Object.keys(s).sort().map((k) => [k, s[k]])
 
-type Start = { category: string; disciplines: string[] }
+const loadedOf = (c: ContestData): Loaded => Object.fromEntries(c.entries.map((e) => [e.personId, { id: e.id, category: e.category, disciplines: e.disciplines }]))
+const startsOf = (l: Loaded) => Object.fromEntries(Object.entries(l).map(([pid, { category, disciplines }]) => [pid, { category, disciplines }]))
 
 /** The accessible name of a device toggle: it must hold the visible code (SR is not part of «Schaukelringe»). */
 const deviceLabel = (d: string) => `${d}, ${apparatusName(d) ?? d}`
-
-/** The grades an entry would lose when it drops `gone` apparatus (or leaves the contest): the web asks first. */
-const lost = (c: ContestData | undefined, personId: string, gone: (d: string) => boolean) => c?.entries.find((e) => e.personId === personId)?.scores.filter((s) => gone(s.discipline)).length ?? 0
 
 export function WettkampfForm() {
   const me = useOutletContext<Me>()
@@ -49,20 +47,22 @@ export function WettkampfForm() {
   const [loaded, setLoaded] = useState(!id)
   const [base, setBase] = useState(() => JSON.stringify(['', '', PRESET, byId({})]))
   const old = existing.data
-  const [known, setKnown] = useState<string[]>([]) // Who was entered when the form was filled, not after a later refetch.
+  const [from, setFrom] = useState<Loaded>({}) // The entries as the form was filled with them, not after a later refetch.
+  const newIds = useRef(new Map<string, string>()) // Ids of added entries, so a repeated save adds nobody twice.
+  const unanswered = useRef<ReturnType<typeof entryChanges>>(undefined) // A save of the entries that may or may not have arrived.
   // The latest category of each person from an earlier contest (the list is by date), to start them in it again.
   const prefill = new Map<string, string>()
   for (const c of all.data ?? []) if (c.id !== id) for (const e of c.entries) if (CATEGORIES.includes(e.category) && e.scores.length) prefill.set(e.personId, e.category)
 
   useEffect(() => {
     if (!old || loaded) return
-    const from = Object.fromEntries(old.entries.map((e) => [e.personId, { category: e.category, disciplines: e.disciplines }]))
+    const entries = loadedOf(old)
     setName(old.name)
     setDate(old.date)
     setDiscs(old.disciplines)
-    setStarts(from)
-    setKnown(Object.keys(from))
-    setBase(JSON.stringify([old.name, old.date, old.disciplines, byId(from)]))
+    setStarts(startsOf(entries))
+    setFrom(entries)
+    setBase(JSON.stringify([old.name, old.date, old.disciplines, byId(startsOf(entries))]))
     setLoaded(true)
   }, [old, loaded])
   const leave = useLeaveGuard({ dirty: loaded && JSON.stringify([name, date, discs, byId(starts)]) !== base, summary: 'Der Wettkampf ist noch nicht gespeichert.' })
@@ -82,7 +82,7 @@ export function WettkampfForm() {
   const toggleDisc = (d: string) => {
     const on = discs.includes(d)
     if (on) {
-      const k = Object.keys(starts).reduce((s, pid) => s + lost(old, pid, (x) => x === d), 0)
+      const k = gradesOn(old?.entries ?? [], d) // The question before the save deletes them.
       if (k && !confirm(`${k} ${k === 1 ? 'Note wird' : 'Noten werden'} gelöscht, weil das Gerät wegfällt. Fortfahren?`)) return
       setStarts(Object.fromEntries(Object.entries(starts).map(([pid, s]) => { const l = s.disciplines.filter((x) => x !== d); return [pid, { ...s, disciplines: l.length ? l : sortD(discs.filter((x) => x !== d)) }] })))
     }
@@ -92,8 +92,6 @@ export function WettkampfForm() {
   const groupState = (l: Participant[], d: string) => { const s = l.filter((p) => starts[p.id]); const k = s.filter((p) => starts[p.id].disciplines.includes(d)).length; return !s.length || !k ? false : k === s.length ? true : 'mixed' as const }
   const toggleGroup = (l: Participant[], d: string) => {
     const on = groupState(l, d) === true
-    const k = on ? l.reduce((s, p) => s + (starts[p.id] ? lost(old, p.id, (x) => x === d) : 0), 0) : 0
-    if (k && !confirm(`${k} ${k === 1 ? 'Note wird' : 'Noten werden'} gelöscht, weil das Gerät bei dieser Gruppe wegfällt. Fortfahren?`)) return
     setStarts(Object.fromEntries(Object.entries(starts).map(([pid, s]) => {
       if (!l.some((p) => p.id === pid)) return [pid, s]
       const next = on ? s.disciplines.filter((x) => x !== d) : sortD([...s.disciplines, d])
@@ -108,21 +106,28 @@ export function WettkampfForm() {
   /** The category of every starter of one group. */
   const setGroupCategory = (l: Participant[], category: string) =>
     setStarts({ ...starts, ...Object.fromEntries(l.filter((p) => starts[p.id]).map((p) => [p.id, { ...starts[p.id], category }])) })
-  /** One apparatus of one person; a person keeps at least one, and a grade on it goes after asking. */
+  /** One apparatus of one person; a person keeps at least one. Grades that would go with it, or with a removed person, are asked about when saving. */
   const togglePerson = (pid: string, d: string) => {
     const s = starts[pid]
-    const on = s.disciplines.includes(d)
-    if (on && s.disciplines.length === 1) return
-    const k = on ? lost(old, pid, (x) => x === d) : 0
-    if (k && !confirm(`${k === 1 ? '1 Note wird' : `${k} Noten werden`} gelöscht, weil das Gerät bei dieser Person wegfällt. Fortfahren?`)) return
+    if (s.disciplines.includes(d) && s.disciplines.length === 1) return
     setStarts({ ...starts, [pid]: { ...s, disciplines: toggled(s.disciplines, d, ORDER) } })
   }
   const setCategory = (pid: string, category: string) => {
     if (category) return setStarts({ ...starts, [pid]: { category, disciplines: starts[pid]?.disciplines ?? discs } })
-    const k = lost(old, pid, () => true)
-    if (k && !confirm(`${k} ${k === 1 ? 'Note wird' : 'Noten werden'} gelöscht, weil die Person nicht startet. Fortfahren?`)) return
     const { [pid]: _gone, ...rest } = starts
     setStarts(rest)
+  }
+
+  /** Shows the user's changes on top of a list somebody else changed. */
+  const show = (fresh: Loaded, r: ReturnType<typeof rebase>) => {
+    const gone = r.gone.map((pid) => people.data?.find((p) => p.id === pid)?.name ?? 'gelöschte Person')
+    setFrom(fresh)
+    setStarts(r.starts)
+    setErr(`Jemand anderes hat die Liste inzwischen geändert. Sie ist neu geladen, deine Änderungen stehen darauf. Prüfe und speichere nochmals.${gone.length ? ` Nicht mehr in der Liste: ${gone.join(', ')}. Deine Änderung dort ist verworfen.` : ''}`)
+  }
+  const reload = async (cid: string) => {
+    const fresh = loadedOf(await api.contest(cid))
+    show(fresh, rebase(from, starts, fresh))
   }
 
   const submit = async (e: FormEvent) => {
@@ -136,15 +141,40 @@ export function WettkampfForm() {
     setBusy(true)
     let cid = id
     try {
+      let loadedNow = from
+      if (id && unanswered.current) {
+        const fresh = loadedOf(await api.contest(id))
+        const r = settle(from, unanswered.current, starts, fresh, discs)
+        unanswered.current = undefined
+        if (r.theirs) return (show(fresh, r), setBusy(false))
+        setFrom((loadedNow = fresh))
+      }
       if (id) await api.patchContest(id, { name: name.trim(), date, disciplines: discs })
       else cid = (await api.createContest({ name: name.trim(), date, disciplines: discs })).id
-      const kept = new Map(old?.entries.map((x) => [x.personId, x.id]))
-      await api.patchContestEntries(cid!, Object.entries(starts).map(([personId, s]) => ({ id: kept.get(personId), personId, category: s.category, disciplines: s.disciplines.filter((d) => discs.includes(d)) })), known)
+      const { upsert, remove } = entryChanges(loadedNow, starts, discs, (pid) => newIds.current.get(pid) ?? newIds.current.set(pid, crypto.randomUUID()).get(pid)!)
+      const patch = (dropGrades?: boolean) => api.patchContestEntries(cid!, upsert, remove, dropGrades).catch((x) => {
+        if (!(x instanceof ApiError) || x.status >= 500) unanswered.current = { upsert, remove }
+        throw x
+      })
+      try {
+        await patch()
+      } catch (x) {
+        if (!(x instanceof ApiError && x.code === 'grades_exist')) throw x
+        if (!confirm('Für eine Person oder ein Gerät, das wegfällt, sind schon Noten erfasst. Diese Noten werden gelöscht. Fortfahren?')) {
+          qc.invalidateQueries({ queryKey: ['contest'] })
+          qc.invalidateQueries({ queryKey: ['contests'] })
+          setErr('Name, Datum und Geräte sind gespeichert, die Liste noch nicht.')
+          return setBusy(false)
+        }
+        await patch(true)
+      }
       qc.invalidateQueries({ queryKey: ['contest'] })
       qc.invalidateQueries({ queryKey: ['contests'] })
       void leave.allow(() => nav(`/wettkaempfe/${cid}`))
     } catch (x) {
-      setErr(contestError(x))
+      // Somebody else changed the list: read it again and put the user's changes on top.
+      if (x instanceof ApiError && x.code === 'list_stale' && cid) await reload(cid).catch((e) => setErr(contestError(e)))
+      else setErr(contestError(x))
       if (cid && !id) void leave.allow(() => nav(`/wettkaempfe/${cid}/bearbeiten`, { replace: true })) // the contest exists now; save the rest here
     }
     setBusy(false)

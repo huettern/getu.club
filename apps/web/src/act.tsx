@@ -33,6 +33,7 @@ const TEXT: Record<string, string> = {
   // The rest are not server codes but the messages of errors thrown in this tab before anything is sent.
   keys_locked: 'Dein Schlüssel ist gesperrt. Entsperre ihn und versuche es nochmals.',
   no_key: 'Der Verein kann das noch nicht speichern. Prüfe die Schlüssel unter Admin, Schlüssel.',
+  club_changed: 'Der Verein oder die Ansicht hat inzwischen gewechselt. Es wurde nichts gespeichert.',
   not_released: 'Ein Admin muss dich noch freigeben. Bis dahin kannst du das nicht speichern.',
   read_only: 'Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das unter Admin, Schlüssel lösen.',
   bad_value: 'Diese Eingabe ist nicht erlaubt.',

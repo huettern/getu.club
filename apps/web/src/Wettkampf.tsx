@@ -2,7 +2,7 @@ import { keyState } from './crypto/store'
 import { useEffect, useState } from 'react'
 import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ContestData, ContestEntry, Me, Participant } from './api'
+import { api, ContestData, ContestEntry, ContestScore, GradeConflict, Me, Participant, ResourceCode } from './api'
 import { agoText, bestLabel, byCategory, fmt, missing, progress, rankContest, stats, topGrades } from './contest'
 import { Back, focusBelow, GradeCell, GradeCells, NotesStrip, RankBadge, useTick, isManager, KeyNotice, SaveGrade, useKeyProblem, useRun } from './contestUi'
 import { formatDate, today } from './dates'
@@ -186,15 +186,21 @@ export function WettkampfPage() {
   const status = (s: 'planned' | 'live' | 'closed', ok: string) => run(async () => (set(await api.patchContest(id, { status: s })), setSheet(null)), ok)
 
   // Each grade alone; a refresh that started before it must not bring the old value back.
-  const save: SaveGrade = async (e: ContestEntry, discipline, value, newId) => {
+  const save: SaveGrade = async (e: ContestEntry, discipline, env, base) => {
     await qc.cancelQueries({ queryKey: ['contest', id] })
-    // The cache, not `e`: a save queued behind another one must see what that one stored.
-    const stored = (qc.getQueryData<ContestData>(['contest', id])?.entries.find((x) => x.id === e.id) ?? e).scores.find((s) => s.discipline === discipline)
-    const saved = value === null ? (stored && (await api.clearContestScore(id, e.personId, discipline)), null) : await api.putContestScore(id, e.personId, discipline, value, stored?.id ?? newId)
-    qc.setQueryData(['contest', id], (old?: ContestData) => old && {
+    const put = (score: ContestScore | null) => qc.setQueryData(['contest', id], (old?: ContestData) => old && {
       ...old,
-      entries: old.entries.map((x) => (x.id === e.id ? { ...x, scores: [...x.scores.filter((s) => s.discipline !== discipline), ...(saved ? [saved] : [])] } : x)),
+      entries: old.entries.map((x) => (x.id === e.id ? { ...x, scores: [...x.scores.filter((s) => s.discipline !== discipline), ...(score ? [score] : [])] } : x)),
     })
+    try {
+      const d = discipline as ResourceCode
+      const saved = env ? await api.putContestScore(id, e.personId, d, env, base?.valueCt ?? null) : (await api.clearContestScore(id, e.personId, d, base?.valueCt), null)
+      put(saved)
+      return saved
+    } catch (x) {
+      if (x instanceof GradeConflict) put(x.current) // The field then shows the newer grade beside the typed one.
+      throw x
+    }
   }
 
   const past = !!c && c.status === 'planned' && c.date < today()

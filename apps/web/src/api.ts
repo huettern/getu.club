@@ -11,10 +11,11 @@ export type CoachFunction = 'leiter' | 'hilfsleiter'
 export type Feature = 'trainingsplan' | 'attendance' | 'elements' | 'lists' | 'contests'
 export type ContestStatus = 'planned' | 'live' | 'closed'
 /** A contest as the client holds it: name, categories and grades opened (they are sealed only, ADR 0019); `unreadable` counts grades that did not open. */
-export type ContestScore = { id: string; discipline: ResourceCode; value: number; updatedAt: string }
+export type ContestScore = { id: string; discipline: ResourceCode; value: number; updatedAt: string; /** The envelope as read, sent back as the expected one. */ valueCt?: string }
+export type GradeEnvelope = { id: string; value: number; valueCt?: string }
 export type ContestEntry = { id: string; personId: string; category: string; disciplines: ResourceCode[]; scores: ContestScore[] }
 export type ContestData = { id: string; packet: string; name: string; date: string; disciplines: ResourceCode[]; status: ContestStatus; entries: ContestEntry[]; updatedAt: string; unreadable: number }
-export type ContestEntryInput = { id?: string; personId: string; category: string; disciplines: ResourceCode[] }
+export type ContestEntryChange = { id: string; personId: string; category: string; disciplines?: ResourceCode[]; added?: boolean }
 export type ClubStatus = 'active' | 'suspended'
 export type Club = { id: string; slug: string; name: string; hasLogo: boolean; features: Feature[]; status: ClubStatus }
 export type Me = { id: string; accountId: string; name: string; username: string | null; email: string | null; emailVerified: boolean; usernameLoginUntil: string | null; roles: Role[]; actingRole?: ActingRole | null; actingBy?: { id: string; name: string } | null; platformAdmin: boolean; club: Club | null }
@@ -234,7 +235,9 @@ export const SESSION_ENDED = 'session-ended'
 
 export class ApiError extends Error {
   /** `clubs`: only with `last_admin` of the account deletion (ADR 0027). */
-  constructor(public status: number, public code: string, public retryAfter?: number, public reason?: string, public clubs?: { id: string; name: string }[]) {
+  constructor(public status: number, public code: string, public retryAfter?: number, public reason?: string, public clubs?: { id: string; name: string }[],
+    /** `path`: the wrong place of a catalogue import. `current`: the stored grade on a `list_stale` of one. */
+    public path?: string, public current?: unknown) {
     super(code)
   }
 }
@@ -309,7 +312,7 @@ async function req<T>(method: string, path: string, body?: unknown, raw?: boolea
     }
     if (p?.code === 'unauthenticated') globalThis.dispatchEvent(new Event(SESSION_ENDED))
     if (p?.code === 'privacy_acceptance_required') globalThis.dispatchEvent(new Event(PRIVACY_REQUIRED))
-    throw new ApiError(res.status, p?.code ?? 'unknown', typeof p?.retryAfter === 'number' ? p.retryAfter : undefined, typeof p?.reason === 'string' ? p.reason : undefined, Array.isArray(p?.clubs) ? p.clubs : undefined)
+    throw new ApiError(res.status, p?.code ?? 'unknown', typeof p?.retryAfter === 'number' ? p.retryAfter : undefined, typeof p?.reason === 'string' ? p.reason : undefined, Array.isArray(p?.clubs) ? p.clubs : undefined, typeof p?.path === 'string' ? p.path : undefined, p?.current)
   }
   if (/^(image\/|application\/octet-stream)/.test(res.headers.get('Content-Type') ?? '')) return (await res.blob()) as T
   // 204 and bodiless 202 answers have no JSON to parse.
@@ -330,7 +333,7 @@ const read = <T>(p: Promise<T>, f: (d: D, k: FieldKeys, r: T) => T): Promise<T> 
     return k ? f(await import('./crypto/data'), k, r) : r
   })
 /** The body's properties that have a sealed column (crypto spec §5); `groups` and `people` are a list's assignees. */
-const SEALED = ['name', 'level', 'label', 'body', 'note', 'firstName', 'lastName', 'coachFunction', 'jsNumber', 'ndsNumber', 'place', 'function', 'fahrt', 'hilfsleiter', 'leiter', 'groups', 'people']
+export const SEALED = ['name', 'level', 'label', 'body', 'note', 'firstName', 'lastName', 'coachFunction', 'jsNumber', 'ndsNumber', 'place', 'function', 'fahrt', 'hilfsleiter', 'leiter', 'groups', 'people']
 const sealable = (b: unknown): boolean =>
   Array.isArray(b) ? b.some(sealable) : Object.entries(b as object).some(([p, v]) => (p === 'items' ? sealable(v) : SEALED.includes(p) && v != null && v !== '' && v.length !== 0))
 /** The body with its envelopes (and client-chosen id on a create); the plaintext stays beside them until the contract. */
@@ -338,7 +341,40 @@ const seal = async <B>(body: B, f: (d: D, k: FieldKeys, b: B) => B | Promise<B>,
   let k = keyState().fields
   // A locked tab, or one without any club key, must not send a sealed value in plaintext.
   if (!k?.held.size && sealable(body)) k = await (await import('./crypto/flow')).keysForWrite(sendUnreleased)
-  return k ? f(await import('./crypto/data'), k, body) : body
+  if (!k) return body
+  const d = await import('./crypto/data')
+  try {
+    return await f(d, k, body)
+  } catch (e) {
+    if (!(e instanceof Error && e.message === 'no_key')) throw e
+  }
+  // A key this person should hold is missing, so a rotation may have landed since the club was loaded: read it once more.
+  k = (await (await import('./crypto/flow')).keysForWrite(sendUnreleased))!
+  try {
+    return await f(d, k, body)
+  } catch (e) {
+    if (!(e instanceof Error && e.message === 'no_key')) throw e
+    // Still missing: the same as not released.
+    if (!sendUnreleased) throw new Error('not_released')
+    return f(d, { ...k, required: [] }, body)
+  }
+}
+/**
+ * Client-made row ids, kept until the request succeeds: sent again after a lost answer it creates nothing twice.
+ * A different request (other list, other elements) gets other ids.
+ */
+const unsent = new Map<string, string[]>()
+const once = async <T>(key: string, n: number, send: (ids: string[]) => Promise<T>) => {
+  const ids = unsent.get(key) ?? Array.from({ length: n }, () => crypto.randomUUID())
+  unsent.set(key, ids)
+  try {
+    const r = await send(ids)
+    unsent.delete(key)
+    return r
+  } catch (e) {
+    if (e instanceof ApiError && e.code === 'id_taken') unsent.delete(key)
+    throw e
+  }
 }
 const each = <T>(f: (d: D, k: FieldKeys, x: any) => any) => (d: D, k: FieldKeys, l: T[]) => l.map((x) => f(d, k, x)) as T[]
 
@@ -350,6 +386,19 @@ const keysOrThrow = () => {
 }
 const contestRead = <T>(p: Promise<T>, f: (d: D, k: FieldKeys, r: T) => T): Promise<T> => p.then(async (r) => f(await import('./crypto/data'), keysOrThrow(), r))
 const sealedWith = async <T>(f: (d: D, k: FieldKeys) => T): Promise<T> => f(await import('./crypto/data'), keysOrThrow())
+/** A grade save refused because somebody else's grade (null: a removed one) is stored there now. */
+export class GradeConflict extends Error {
+  constructor(public current: ContestScore | null) {
+    super('list_stale')
+  }
+}
+/** The error to throw for a refused grade save; `grade_unreadable` when the stored grade does not open, so nobody is asked to overwrite it. */
+const gradeConflict = async (e: unknown) => {
+  if (!(e instanceof ApiError && e.code === 'list_stale' && e.current !== undefined)) return e
+  if (e.current === null) return new GradeConflict(null)
+  const current = await sealedWith((d, k) => d.openScore(k, e.current as ContestScore))
+  return current ? new GradeConflict(current) : new Error('grade_unreadable')
+}
 const range = (from?: string, to?: string) => (from && to ? `?from=${from}&to=${to}` : '')
 
 const courses = (archived: boolean) => read(req<JsCourse[]>('GET', `/js/courses?archived=${archived}`), (d, k, r) => d.openCourses(k, r))
@@ -497,13 +546,13 @@ export const api = {
   elementList: (id: string) => planNamed(req<ElementList>('GET', `/packets/getu/element-lists/${id}`), (d, k, r) => d.openElementList(k, r)),
   saveElementList: async (id: string, body: ElementListInput & { updatedAt: string }) => read(req<ElementList>('PUT', `/packets/getu/element-lists/${id}`, await seal(body, (d, k, b) => d.sealElementList(k, id, b))), (d, k, r) => d.openElementList(k, r)),
   deleteElementList: (id: string) => req<void>('DELETE', `/packets/getu/element-lists/${id}`),
-  appendToList: (id: string, elementIds: number[]) => req<{ id: string; name: string }>('POST', `/packets/getu/element-lists/${id}/items`, { elementIds }),
+  appendToList: (id: string, elementIds: number[]) => once(`items ${id} ${elementIds}`, elementIds.length, (ids) => req<{ id: string; name: string }>('POST', `/packets/getu/element-lists/${id}/items`, { elementIds, ids })),
   plan: (from: string, to: string) => planNamed(req<Day[]>('GET', `/plan?from=${from}&to=${to}`), (d, k, r) => d.openPlan(k, r)),
   patchSession: (id: string, body: Partial<Pick<Session, 'status' | 'startTime' | 'endTime'> & { facilityId: string }>) =>
     req<Session>('PATCH', `/sessions/${id}`, body),
   patchGroupSession: (id: string, body: Partial<Pick<GroupSession, 'resources' | 'status'>>) =>
     req<GroupSession>('PATCH', `/group-sessions/${id}`, body),
-  addSlot: (groupSessionId: string) => req<GroupSession>('POST', `/group-sessions/${groupSessionId}/slots`),
+  addSlot: (groupSessionId: string) => once(`slot ${groupSessionId}`, 1, ([id]) => req<GroupSession>('POST', `/group-sessions/${groupSessionId}/slots`, { id })),
   deleteSlot: (id: string) => req<void>('DELETE', `/coach-slots/${id}`),
   board: (from: string, to: string) => planNamed(req<BoardEntry[]>('GET', `/coach-slots?state=open&from=${from}&to=${to}`), (d, k, r) => d.openBoard(k, r)),
   mySlots: (from: string, to: string) => planNamed(req<BoardEntry[]>('GET', `/coach-slots?state=mine&from=${from}&to=${to}`), (d, k, r) => d.openBoard(k, r)),
@@ -592,17 +641,26 @@ export const api = {
     const { name, ...rest } = body
     return contestRead(req<ContestData>('PATCH', `/contests/${id}`, { ...rest, ...(name !== undefined && { nameCt: await sealedWith((d, k) => d.sealContestName(k, id, name)) }) }), (d, k, c) => d.openContest(k, c))
   },
-  /** A kept person sends the entry id read with the contest, a new one gets its own. Only people in `knownPersonIds` and left out of `items` lose their entry. */
-  patchContestEntries: async (id: string, items: ContestEntryInput[], knownPersonIds: string[]) => {
-    const body = await sealedWith((d, k) => items.map((i) => { const eid = i.id ?? crypto.randomUUID(); return { id: eid, personId: i.personId, disciplines: i.disciplines, categoryCt: d.sealContestCategory(k, eid, i.category) } }))
-    return contestRead(req<ContestData>('PATCH', `/contests/${id}/entries`, { entries: body, knownPersonIds }), (d, k, c) => d.openContest(k, c))
+  /** Only the entries the user added or changed, and the people removed; a changed one without `disciplines` keeps its own. */
+  patchContestEntries: async (id: string, upsert: ContestEntryChange[], remove: string[], dropGrades = false) => {
+    const sealed = await sealedWith((d, k) => upsert.map(({ category, ...e }) => ({ ...e, categoryCt: d.sealContestCategory(k, e.id, category) })))
+    return contestRead(req<ContestData>('PATCH', `/contests/${id}/entries`, { upsert: sealed, remove, ...(dropGrades && { dropGrades }) }), (d, k, c) => d.openContest(k, c))
   },
-  /** One grade on its own; a stored grade keeps its id. */
-  putContestScore: async (id: string, personId: string, discipline: ResourceCode, value: number, scoreId?: string) => {
-    const sid = scoreId ?? crypto.randomUUID()
-    const r = await req<{ id: string; updatedAt: string }>('PUT', `/contests/${id}/entries/${personId}/scores/${discipline}`, { id: sid, valueCt: await sealedWith((d, k) => d.sealContestGrade(k, sid, value)) })
-    return { id: r.id, discipline, value, updatedAt: r.updatedAt } as ContestScore
+  /**
+   * One grade on its own; a stored grade keeps its id. `env` keeps its envelope, so a retry sends the same one and the server knows its own save again.
+   * `expected` is the envelope the user saw, null for none: a newer grade is refused with `GradeConflict`.
+   */
+  putContestScore: async (id: string, personId: string, discipline: ResourceCode, env: GradeEnvelope, expected: string | null) => {
+    env.valueCt ??= await sealedWith((d, k) => d.sealContestGrade(k, env.id, env.value))
+    try {
+      const r = await req<{ id: string; updatedAt: string }>('PUT', `/contests/${id}/entries/${personId}/scores/${discipline}`, { id: env.id, valueCt: env.valueCt, expectedValueCt: expected })
+      return { id: r.id, discipline, value: env.value, valueCt: env.valueCt, updatedAt: r.updatedAt } as ContestScore
+    } catch (e) {
+      if (e instanceof ApiError && e.code === 'key_epoch_stale') env.valueCt = undefined
+      throw await gradeConflict(e)
+    }
   },
-  clearContestScore: (id: string, personId: string, discipline: ResourceCode) => req<void>('DELETE', `/contests/${id}/entries/${personId}/scores/${discipline}`),
+  clearContestScore: (id: string, personId: string, discipline: ResourceCode, expected?: string) =>
+    req<void>('DELETE', `/contests/${id}/entries/${personId}/scores/${discipline}${expected ? `?expectedValueCt=${expected}` : ''}`).catch(async (e) => { throw await gradeConflict(e) }),
   generate: (r: PlanRange & { token: string; allowClashes: boolean }) => req<PlanSummary>('POST', '/plan/generate', r),
 }

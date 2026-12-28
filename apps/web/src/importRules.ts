@@ -30,13 +30,13 @@ export function changeText(c: Change): string {
   return `${FIELD[c.field]}: ${val(c.from)} → ${val(c.to)}`
 }
 
-/** The first problem in a file the server refused. The server gives no detail, so this shows what can be seen in the file itself. */
-export function firstProblem(text: string): string {
-  let j: unknown
-  try { j = JSON.parse(text) } catch (e) { return `Kein gültiges JSON (${(e as Error).message}).` }
-  const o = j as { schemaVersion?: unknown; elements?: unknown }
-  if (!o || typeof o !== 'object') return 'Die Datei enthält kein Objekt.'
-  if (o.schemaVersion !== 3) return `schemaVersion ist ${JSON.stringify(o.schemaVersion) ?? 'nicht gesetzt'}, erwartet wird 3.`
-  if (!Array.isArray(o.elements) || o.elements.length === 0) return 'Die Liste «elements» fehlt oder ist leer.'
-  return ''
+/** What to say about a file the server refused: `path` is a JSON pointer to the wrong place, `reason` its short code (api/v2/core.yaml, `Problem`). */
+export function fileProblem(path?: string, reason?: string): string {
+  if (reason === 'json') return 'Die Datei ist keine lesbare JSON-Datei.'
+  const what = reason === 'required' || reason === 'missing' ? 'In der Datei fehlt etwas.'
+    : reason === 'additionalProperties' || reason === 'propertyNames' || reason === 'unused' ? 'In der Datei steht etwas, das nicht hineingehört.'
+      : reason === 'duplicate' ? 'In der Datei ist etwas doppelt.'
+        : reason && ['encoding', 'not_png', 'not_webp', 'hash_mismatch', 'too_large'].includes(reason) ? 'Ein Bild in der Datei ist beschädigt oder zu gross.'
+          : 'Ein Wert in der Datei ist ungültig.'
+  return `Die Datei ist ungültig. ${what}${path ? ` Stelle: ${path}` : ''}`
 }

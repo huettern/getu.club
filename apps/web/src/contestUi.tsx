@@ -1,7 +1,7 @@
 import { KeyboardEvent, useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, ApiError, ContestEntry, Me } from './api'
+import { api, ApiError, ContestEntry, ContestScore, GradeEnvelope, Me } from './api'
 import { fmt, keyProblem, nextDown } from './contest'
 import { keyState, useKeyState } from './crypto/store'
 import { errText, FAILURES, toastText } from './act'
@@ -13,6 +13,7 @@ import { UnlockForm } from './KeyBar'
 export const isManager = (me: Me) => !keyState().support && me.roles.some((r) => r === 'head_coach' || r === 'club_admin')
 
 const TEXT: Record<string, string> = {
+  grade_unreadable: 'Hier ist schon eine Note gespeichert, die du nicht lesen kannst.',
   keys_locked: 'Dein Schlüssel ist gesperrt. Entsperre ihn und versuche es nochmals.',
   no_key: 'Der Verein kann das noch nicht speichern. Prüfe die Schlüssel unter Admin, Schlüssel.',
   read_only: 'Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das unter Admin, Schlüssel lösen.',
@@ -73,21 +74,22 @@ export const ContestTabs = () => (
   </nav>
 )
 
-export type SaveGrade = (entry: ContestEntry, discipline: string, value: number | null, newId: string) => Promise<void>
+export type SaveGrade = (entry: ContestEntry, discipline: string, env: GradeEnvelope | null, base: ContestScore | null) => Promise<ContestScore | null>
 /** The grade fields of one page by entry and apparatus. */
 export type GradeCells = Map<string, GradeSaver>
 
 /** One grade, saved on its own when the field is left or Enter is pressed. A failed save keeps the text and says so right here. */
 export function GradeCell({ entry, discipline, label, pos, save, onEnter, readOnly, cells }: { entry: ContestEntry; discipline: string; label: string; pos: string; save: SaveGrade; onEnter: () => void; readOnly?: boolean; cells?: GradeCells }) {
-  const stored = entry.scores.find((s) => s.discipline === discipline)?.value
+  const score = entry.scores.find((s) => s.discipline === discipline)
+  const stored = score?.value
   const shown = stored === undefined ? '' : fmt(stored)
   const [own] = useState<GradeCells>(() => new Map())
   const all = cells ?? own
   const key = `${entry.id}:${discipline}`
   const saver = all.get(key) ?? gradeSaver()
   all.set(key, saver)
-  saver.io = { stored: stored ?? null, save: (v, newId) => save(entry, discipline, v, newId), why: (e) => known(e) ?? '' } // a plain failure (network, server) shows only the retry
-  const { text, state, note } = useSyncExternalStore(saver.subscribe, saver.get, saver.get)
+  saver.io = { stored: stored ?? null, base: score ?? null, save: (env, base) => save(entry, discipline, env, base), why: (e) => known(e) ?? '' } // a plain failure (network, server) shows only the retry
+  const { text, state, note, theirs } = useSyncExternalStore(saver.subscribe, saver.get, saver.get)
   if (readOnly) return <span className="ct-val">{shown || '–'}</span>
   const enter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return
@@ -104,7 +106,14 @@ export function GradeCell({ entry, discipline, label, pos, save, onEnter, readOn
         onBlur={saver.blur}
         onKeyDown={enter}
       />
-      {state === 'failed' && <button type="button" className="link ct-retry" onClick={saver.retry}>Nicht gespeichert, nochmals senden</button>}
+      {theirs && (
+        <span role="alert">
+          <small className="error">{theirs.score ? `Jemand anderes hat inzwischen ${fmt(theirs.score.value)} eingetragen.` : 'Jemand anderes hat die Note inzwischen gelöscht.'}</small>
+          <button type="button" className="link ct-retry" onClick={saver.keepMine}>Meine Eingabe speichern</button>
+          <button type="button" className="link ct-retry" onClick={saver.keepTheirs}>So lassen</button>
+        </span>
+      )}
+      {state === 'failed' && !theirs && note !== TEXT.grade_unreadable && <button type="button" className="link ct-retry" onClick={saver.retry}>Nicht gespeichert, nochmals senden</button>}
       {(state === 'failed' || state === 'invalid') && note && <small className="error" role="alert">{note}</small>}
     </span>
   )

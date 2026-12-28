@@ -45,6 +45,8 @@ export function jsDigits(v: string) {
 /** What a client holds of a club: the keys it may seal with, and every key it can open with. */
 export type FieldKeys = {
   clubId: string
+  /** The club's scopes this person's roles are given: without the current key of one, the value must not be saved. */
+  required?: number[]
   /** Current epoch's key per scope, opened under the first rule; absent for a scope this member lacks. */
   current: Map<number, { epoch: number; ck: Uint8Array }>
   /** Every held key by scope and epoch (older ones too, spec §6.4). */
@@ -76,7 +78,11 @@ export function sealCt(k: FieldKeys, table: string, column: string, rowId: strin
   const f = fieldOf(table, column)
   const cur = k.current.get(f.scope)
   if (k.readOnly.includes(f.scope)) throw new Error('read_only') // below the epoch floor (ADR 0023): nothing of the scope is written
-  if (!cur || (f.scope >= 2 && k.keyedAdmins < 2)) return undefined
+  if (f.scope >= 2 && k.keyedAdmins < 2) return undefined
+  if (!cur) {
+    if (k.required?.includes(f.scope)) throw new Error('no_key') // this person should hold it: nothing goes out in plaintext
+    return undefined
+  }
   if (!valueOk(f, value)) throw new Error('bad_value')
   const env = sealField(cur.ck, k.clubId, table, rowId, column, f.scope, cur.epoch, value)
   if (openField((e) => (e === cur.epoch ? cur.ck : undefined), k.clubId, table, rowId, column, f.scope, env) !== value) throw new Error('seal_check')

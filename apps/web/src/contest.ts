@@ -1,5 +1,5 @@
 import manifest from '../../../packets/getu/manifest.json'
-import type { ClubKeys } from './api'
+import type { ClubKeys, ResourceCode } from './api'
 
 // Contest ranking and grade input (ADR 0019). Pure, over opened values: grades are integers in hundredths. The Android and iOS copies run the same cases from packets/getu/golden/contest.json.
 
@@ -192,3 +192,64 @@ export const topGrades = (rows: { code: string; value?: number }[][]) => {
 /** One apparatus switched in a person's list, in `order`; the last one stays. */
 export const toggled = (cur: string[], d: string, order: string[]) =>
   cur.includes(d) ? (cur.length > 1 ? cur.filter((x) => x !== d) : cur) : [...cur, d].sort((a, b) => order.indexOf(a) - order.indexOf(b))
+
+/** An entry as the contest form edits it, and as it was loaded (with the stored entry's id). */
+export type Start = { category: string; disciplines: string[] }
+export type Loaded = Record<string, Start & { id: string }>
+const sameList = (a: string[], b: string[]) => [...a].sort().join() === [...b].sort().join()
+
+/**
+ * What the user did to the loaded list, by person id: only that is sent, so what others changed meanwhile stays.
+ * `discs` are the contest's apparatus; `newId` gives the id of an added entry and keeps it over retries.
+ */
+export function entryChanges(loaded: Loaded, starts: Record<string, Start>, discs: string[], newId: (personId: string) => string) {
+  const upsert = Object.entries(starts).flatMap(([personId, s]) => {
+    const disciplines = s.disciplines.filter((d) => discs.includes(d)) as ResourceCode[]
+    const old = loaded[personId]
+    if (!old) return [{ id: newId(personId), personId, category: s.category, disciplines, added: true }]
+    const moved = !sameList(old.disciplines, disciplines)
+    return moved || old.category !== s.category ? [{ id: old.id, personId, category: s.category, ...(moved && { disciplines }) }] : []
+  })
+  return { upsert, remove: Object.keys(loaded).filter((pid) => !starts[pid]) }
+}
+
+/** The user's changes on top of a freshly read list. `gone`: changed people whom somebody else removed; they stay removed. */
+export function rebase(loaded: Loaded, starts: Record<string, Start>, fresh: Loaded) {
+  const next: Record<string, Start> = Object.fromEntries(Object.entries(fresh).map(([pid, e]) => [pid, { category: e.category, disciplines: e.disciplines }]))
+  const gone: string[] = []
+  for (const [pid, s] of Object.entries(starts)) {
+    const old = loaded[pid]
+    if (!old) next[pid] = s
+    else {
+      const category = s.category !== old.category
+      const disciplines = !sameList(s.disciplines, old.disciplines)
+      if (!category && !disciplines) continue
+      if (!fresh[pid]) gone.push(pid)
+      else next[pid] = { category: category ? s.category : fresh[pid].category, disciplines: disciplines ? s.disciplines : fresh[pid].disciplines }
+    }
+  }
+  for (const pid of Object.keys(loaded)) if (!starts[pid]) delete next[pid]
+  return { starts: next, gone }
+}
+
+/** How many stored grades go when the contest drops an apparatus: of every stored entry, also of people already removed in the form. */
+export const gradesOn = (entries: { scores: { discipline: string }[] }[], discipline: string) => entries.reduce((n, e) => n + e.scores.filter((s) => s.discipline === discipline).length, 0)
+
+type Sent = { upsert: { id: string; personId: string; category: string; disciplines?: string[]; added?: boolean }[]; remove: string[] }
+/**
+ * After a save of the entries whose answer never came: `fresh` is the list read again, `sent` what that save carried. The server applies it as a whole or not at all.
+ * `theirs` is false when `fresh` differs by nothing but our own save: then the form's starts stand as they are on top of it.
+ */
+export function settle(loaded: Loaded, sent: Sent, starts: Record<string, Start>, fresh: Loaded, discs: string[]) {
+  const applied: Loaded = { ...loaded }
+  for (const pid of sent.remove) delete applied[pid]
+  for (const e of sent.upsert) applied[e.personId] = { id: e.id, category: e.category, disciplines: e.disciplines ?? loaded[e.personId]?.disciplines ?? [] }
+  // A removed contest apparatus is gone from every entry, whoever's save that was.
+  const key = (l: Loaded) => Object.keys(l).sort().map((p) => [p, l[p].id, l[p].category, l[p].disciplines.filter((d) => discs.includes(d)).sort()])
+  const same = (a: Loaded, b: Loaded) => JSON.stringify(key(a)) === JSON.stringify(key(b))
+  // An added entry's id is ours alone, so finding it proves the save arrived even if somebody changed the list since.
+  const arrived = same(applied, fresh) || sent.upsert.some((e) => e.added && fresh[e.personId]?.id === e.id)
+  const base = arrived ? applied : loaded
+  return same(base, fresh) ? { starts, gone: [], theirs: false } : { ...rebase(base, starts, fresh), theirs: true }
+}
+
