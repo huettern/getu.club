@@ -1,0 +1,1 @@
+../../../docs/legal/01-datenschutzvereinbarung-registrierung.md

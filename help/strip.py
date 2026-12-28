@@ -2,7 +2,8 @@
 import pathlib, re, shutil, sys
 
 site = pathlib.Path(sys.argv[1])
-CUT = [r'<script\b.*?</script>', r'<input\b[^>]*__search[^>]*>', r'<label\b[^>]*for="__search".*?</label>', r'<div class="md-search".*?</button>\s*</div>']
+# Comments go last: docs/legal opens with internal drafting notes.
+CUT = [r'<script\b.*?</script>', r'<input\b[^>]*__search[^>]*>', r'<label\b[^>]*for="__search".*?</label>', r'<div class="md-search".*?</button>\s*</div>', r'<!--.*?-->']
 for p in site.rglob('*.html'):
     s = p.read_text()
     for c in CUT:

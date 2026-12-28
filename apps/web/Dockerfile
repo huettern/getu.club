@@ -38,6 +38,8 @@ WORKDIR /repo
 COPY requirements-docs.txt ./
 RUN pip install --no-cache-dir -r requirements-docs.txt
 COPY help help
+# help/docs/rechtliches are links to these (one source, ADR 0026 §7)
+COPY docs/legal docs/legal
 # Same origin as the app and outside the build digest: no script may run there (crypto spec §10). help/strip.py cuts the scripts and the search box out, and the build fails if any remains.
 RUN zensical build --strict -f help/mkdocs.yml && python help/strip.py help/site
 

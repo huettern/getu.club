@@ -1,0 +1,1 @@
+../../../docs/legal/05-datenschutzerklaerung-plattform.md
