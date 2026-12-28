@@ -12,7 +12,7 @@ services:
       SEED_ON_START: "true"
   # catches every mail the dev stack sends; UI at http://localhost:8025
   mailpit:
-    image: axllent/mailpit:v1.29.7
+    image: axllent/mailpit:v1.29.7@sha256:757f22b56c1da03570afdb3d259effe5091018008a81bbedc8158cee7e16fdbc
     restart: unless-stopped
     ports:
       - "127.0.0.1:8025:8025"

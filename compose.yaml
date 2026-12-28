@@ -7,7 +7,7 @@
 # Caddy (.3). Environments on one host need a different NET_PREFIX each (a clash fails with «Pool overlaps»).
 services:
   db:
-    image: postgres:17-alpine
+    image: postgres:17-alpine@sha256:84962f84a57fd2e6333de040999ad81cb6497e10bbf428579955fec06c5db325
     restart: always
     environment:
       POSTGRES_USER: getu
@@ -73,7 +73,7 @@ services:
     # client IP cannot be forged by a peer using its own address. Dev publishes a port in compose.dev.yaml.
 
   cloudflared:
-    image: cloudflare/cloudflared:2026.11.2
+    image: cloudflare/cloudflared:2026.11.2@sha256:55c7e3e8d89d5e8d20b75a82f3602cbf98e06db406e73e282073cfdc5a9a3af6
     profiles: [tunnel]
     restart: always
     depends_on: [proxy]

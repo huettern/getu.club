@@ -1,5 +1,5 @@
 # Build context is the repo root (see compose.yaml).
-FROM node:22-alpine AS build
+FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
 ARG APP_ENV
 ENV VITE_APP_ENV=$APP_ENV
 ARG PUBLIC_URL
@@ -33,7 +33,7 @@ COPY packets/getu/manifest.json packets/getu/plan.ts packets/getu/sealed.ts pack
 COPY crypto/vectors/v1/fields-map.json crypto/vectors/v1/
 RUN pnpm --filter @getu/web build
 
-FROM python:3.12-alpine AS help
+FROM python:3.12-alpine@sha256:3ed2b2d6f92e4b4fce1ae0ea0e6759f05799626387ec288962e947565ab7d3dc AS help
 WORKDIR /repo
 COPY requirements-docs.txt ./
 RUN pip install --no-cache-dir -r requirements-docs.txt
@@ -45,7 +45,7 @@ ARG OPERATOR_NAME= OPERATOR_ADDRESS= OPERATOR_EMAIL= OPERATOR_JURISDICTION=
 # Same origin as the app and outside the build digest: no script may run there (crypto spec §10). help/strip.py cuts the scripts and the search box out, and the build fails if any remains.
 RUN zensical build --strict -f help/mkdocs.yml && python help/strip.py help/site
 
-FROM caddy:2-alpine
+FROM caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=help /repo/help/site /srv/hilfe
 COPY --from=build /repo/apps/web/dist /srv
