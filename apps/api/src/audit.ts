@@ -21,6 +21,9 @@ export type PlatformArea = "clubs" | "members" | "features" | "admins" | "system
 export const platformAudit = (c: Q, by: { accountId?: string | null; name: string }, area: PlatformArea, action: string, text: string, clubId: string | null = null, detail: object = {}) =>
   c.query("INSERT INTO platform_audit (account_id, actor, target_club_id, area, action, text, detail) VALUES ($1, $2, $3, $4, $5, $6, $7)", [by.accountId ?? null, by.name, clubId, area, action, text, detail]);
 
+/** Deletes platform log entries after 3 years (record of processing A7); only the owner connection may delete them. */
+export const purgePlatformAudit = (owner: Q, at: Date) => owner.query("DELETE FROM platform_audit WHERE at <= $1::timestamptz - interval '3 years'", [at]);
+
 /** Turns an ISO date (2026-11-13) into the Swiss form (13.11.2026). */
 export const dmy = (d: string) => `${d.slice(8, 10)}.${d.slice(5, 7)}.${d.slice(0, 4)}`;
 

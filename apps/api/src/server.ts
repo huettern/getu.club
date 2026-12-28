@@ -1,10 +1,11 @@
 import pg from "pg";
 import { buildApp } from "./app.js";
 import { startBackupTimer } from "./backup.js";
+import { purgePlatformAudit } from "./audit.js";
 import { purgeDeletedClubs } from "./clubs.js";
 import { purgeClosedAcceptances } from "./crypto.js";
 import { assertPreloginSecret, purgeRegistrations } from "./auth.js";
-import { sealStoredFeedback } from "./feedback.js";
+import { purgeFeedback, sealStoredFeedback } from "./feedback.js";
 import { pruneLogs, startGrantWorker } from "./support.js";
 import { logErr, prepareDatabase } from "./db.js";
 import { assertMailGuard, purgeMail, setTransport, smtpTransport, startMailWorker } from "./mail.js";
@@ -70,6 +71,8 @@ setInterval(() => purgeClosedAcceptances(pool, new Date()).catch((e) => console.
 setInterval(() => purgeMail(pool, new Date()).catch((e) => console.error("mail purge:", logErr(e))), 3600_000).unref();
 setInterval(() => purgeRegistrations(pool, new Date()).catch((e) => console.error("registration purge:", logErr(e))), 3600_000).unref();
 setInterval(() => purgeDeletedClubs(pool, new Date()).catch((e) => console.error("club deletion:", logErr(e))), 3600_000).unref();
+setInterval(() => purgeFeedback(pool, new Date()).catch((e) => console.error("feedback purge:", logErr(e))), 3600_000).unref();
+setInterval(() => purgePlatformAudit(pool, new Date()).catch((e) => console.error("platform log purge:", logErr(e))), 3600_000).unref();
 // The support logs keep 2 years (spec §9), also on the owner connection; the end of an expired grant is written on the app connection every minute.
 setInterval(() => pruneLogs(pool, new Date()).catch((e) => console.error("support log prune:", logErr(e))), 3600_000).unref();
 startGrantWorker(appPool);

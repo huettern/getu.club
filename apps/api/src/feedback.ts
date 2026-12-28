@@ -76,6 +76,13 @@ const bodyV2 = {
 
 type Body = { textSealed?: string; screenshotSealed?: { type: string; data: string }; kind: string; text?: string; page?: { path: string; title: string }; client: { version: string; userAgent: string; viewportWidth: number }; screenshot?: { type: string; data: string } };
 
+/** Deletes feedback, screenshots included, 12 months after it was sent (privacy notice), club by club on the owner connection like the other retention jobs. */
+export async function purgeFeedback(owner: Db, at: Date) {
+  // The owner may be a superuser, which row-level security does not bind, so the statement names the club.
+  for (const { id } of (await owner.query("SELECT id FROM club")).rows)
+    await withClub(owner, id, (c) => c.query("DELETE FROM feedback WHERE club_id = $1 AND at <= $2::timestamptz - interval '12 months'", [id, at]));
+}
+
 export function feedbackRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   const admin = { preValidation: auth(db, "club_admin") };
   // shortcut: in-memory (one API instance, reset on restart), upgrade to a shared store when there is more than one instance.
