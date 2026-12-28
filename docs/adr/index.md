@@ -29,3 +29,4 @@ One record per component or cross-cutting decision. A record is proposed, accept
 | [0023](0023-epoch-floor.md) | Epoch floor on clients, recovery-key wraps bound to `crk.pk` (accepted) |
 | [0024](0024-support-grants.md) | Support grants, support sessions, their logs and sealed feedback (accepted) |
 | [0025](0025-acting-person.md) | Acting as a role or as another person (accepted) |
+| [0028](0028-club-sheet-release.md) | The club recovery sheet releases an admin's new key (accepted) |

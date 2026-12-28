@@ -39,6 +39,7 @@ nav:
       - Acting with a lower role: adr/0022-acting-role.md
       - Epoch floor, recovery-key wraps bound to crk.pk: adr/0023-epoch-floor.md
       - Acting as a role or as another person: adr/0025-acting-person.md
+      - The club recovery sheet releases an admin's new key: adr/0028-club-sheet-release.md
       - Writing a sport packet: packets.md
   - Data model:
       - Data inventory: privacy/data-inventory.md
