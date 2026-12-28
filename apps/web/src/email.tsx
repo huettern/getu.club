@@ -116,7 +116,7 @@ export function EmailStep() {
       <form className="auth-form" onSubmit={(e) => (e.preventDefault(), send(String(new FormData(e.currentTarget).get('email')).trim()))}>
         <h1>Hoi {name.split(' ')[0]}, neu meldest du dich mit E-Mail an</h1>
         <p>
-          Mit der E-Mail-Adresse kannst du dein Passwort künftig selbst zurücksetzen. Dein Passwort bleibt gleich.
+          Mit der E-Mail-Adresse kannst du dein Passwort künftig selbst zurücksetzen. Beim Bestätigen setzt du ein neues Passwort. Leg dein Wiederherstellungsblatt bereit, falls du schon eines hast.
         </p>
         <label>E-Mail<input name="email" type="text" inputMode="email" autoComplete="email" autoCapitalize="none" defaultValue={email ?? ''} autoFocus required aria-describedby={error ? 'em-err' : undefined} />{email && <small className="muted">Vom Admin vorgeschlagen; du kannst sie ändern.</small>}</label>
         {error && <p id="em-err" role="alert" className="error">{error}</p>}

@@ -132,7 +132,7 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
       {person && state !== 'active' && state !== 'locked' && (
         <fieldset className="stack">
           <legend>Einladung</legend>
-          <p className="muted">Die Einladung geht per E-Mail an die Adresse oben. Beim ersten Öffnen setzt die Person ihr Passwort; danach ist der Link verbraucht. Kommt die E-Mail nicht an, Link kopieren und selbst weitergeben, zum Beispiel im Leiter-Chat.</p>
+          <p className="muted">Die Einladung geht per E-Mail an die Adresse oben. Beim ersten Öffnen setzt die Person ihr Passwort; danach ist der Link verbraucht. Kommt die E-Mail nicht an, Link kopieren und selbst weitergeben, zum Beispiel im Leiter-Chat.{canSend && ' Wer den kopierten Link nutzt, bestätigt danach die Adresse per E-Mail und setzt dabei nochmals ein Passwort. Kürzer ist die Einladung per E-Mail.'}</p>
           {!person.email && <p className="muted">Trag zuerst eine E-Mail-Adresse ein und speichere sie.</p>}
           {inviteLine(sent, expiry, stamp) && <p>{inviteLine(sent, expiry, stamp)}</p>}
           {!expiry && person.email && <p className="muted">Kein Link offen.</p>}
