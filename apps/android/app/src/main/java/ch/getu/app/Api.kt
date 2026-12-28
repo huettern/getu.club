@@ -13,6 +13,7 @@ import ch.getu.api.apis.ParticipantsApi
 import ch.getu.api.apis.RulesApi
 import ch.getu.api.apis.PayApi
 import ch.getu.api.apis.PeopleApi
+import ch.getu.api.apis.PrivacyApi
 import ch.getu.api.apis.ScheduleApi
 import ch.getu.api.apis.ElementsApi
 import ch.getu.api.apis.FeedbackApi
@@ -23,14 +24,19 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import retrofit2.Response
 import java.io.IOException
+import java.util.UUID
 
 /** `code` is the Problem code from the API (`invalid_credentials`, `rate_limited`, ...); `network` when there was no usable answer. */
-class ApiError(val status: Int, val code: String, val retryAfter: Int? = null) : Exception(code)
+class ApiError(val status: Int, val code: String, val retryAfter: Int? = null, val clubs: List<ClubRef> = emptyList()) : Exception(code)
+
+/** A club of a `last_admin` answer to the account deletion. */
+data class ClubRef(val id: UUID, val name: String)
 
 class Api(context: Context, val baseUrl: String = GetuApp.serverUrl()) {
     private val cookies = context.getSharedPreferences("getu_cookies", Context.MODE_PRIVATE)
@@ -63,9 +69,13 @@ class Api(context: Context, val baseUrl: String = GetuApp.serverUrl()) {
     val participants: ParticipantsApi = client.createService(ParticipantsApi::class.java)
     val rules: RulesApi = client.createService(RulesApi::class.java)
     val contests: ContestsApi = client.createService(ContestsApi::class.java)
+    val privacy: PrivacyApi = client.createService(PrivacyApi::class.java)
 
     /** Emits when a club route answers 409 club_required: the app goes back to the club selection. */
     val clubRequired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+
+    /** Emits when a call answers 403 `privacy_acceptance_required`: the app shows the agreement screen. */
+    val privacyRequired = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     /** Emits when a call answers 403 feature_off (a stale screen of a feature the club switched off). */
     val featureOff = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
@@ -92,7 +102,9 @@ class Api(context: Context, val baseUrl: String = GetuApp.serverUrl()) {
         if (r.code() == 409 && (code == "club_required" || code == "club_suspended")) clubRequired.tryEmit(Unit)
         if (r.code() == 409 && code == "acting_ended") actingEnded.tryEmit(r.raw().request.method != "GET")
         if (r.code() == 403 && code == "feature_off") featureOff.tryEmit(Unit)
+        if (r.code() == 403 && code == "privacy_acceptance_required") privacyRequired.tryEmit(Unit)
         if (r.code() == 426 && code == "client_outdated") outdated.value = true
-        throw ApiError(r.code(), code, runCatching { p?.get("retryAfter")?.jsonPrimitive?.int }.getOrNull())
+        val clubs = runCatching { p!!["clubs"]!!.jsonArray.map { it.jsonObject.let { c -> ClubRef(UUID.fromString(c["id"]!!.jsonPrimitive.content), c["name"]!!.jsonPrimitive.content) } } }.getOrDefault(emptyList())
+        throw ApiError(r.code(), code, runCatching { p?.get("retryAfter")?.jsonPrimitive?.int }.getOrNull(), clubs)
     }
 }

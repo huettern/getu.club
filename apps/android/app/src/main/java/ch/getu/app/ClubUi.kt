@@ -140,6 +140,7 @@ fun ClubSelectScreen(app: AppViewModel, vm: ClubSelectViewModel = viewModel()) {
                 }
             }
             if (!platformOnly) Muted("Ein Verein fehlt? Der Admin dieses Vereins lädt dich mit deiner E-Mail-Adresse ein.")
+            if (me.actingBy == null) GTextButton("Konto löschen", { app.openDelete(true) }, danger = true)
         }
     }
 }

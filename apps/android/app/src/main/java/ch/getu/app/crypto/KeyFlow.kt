@@ -81,6 +81,9 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
     /** `unlock_key` of a password the server accepted at login, kept only to re-add a deleted password row after a recovery unlock. */
     private var pendingPassword: ByteArray? = null
 
+    /** A login the server answered with `privacy_acceptance_required`: [restore] finishes it, without asking for the password again. */
+    private var unaccepted: Keys.Derived? = null
+
     /** Null only while the server has no `prelogin` (404) and this device never saw it: the old flow. A refused parameter set throws [ParamsRefused], a 404 after one was seen [Downgrade]. */
     suspend fun prelogin(email: String): KdfParams? {
         val p = try { api.call { api.later.prelogin(PreloginRequest(email)) } } catch (e: ApiError) { if (e.status == 404) { if (newFlow) throw Downgrade() else return null } else throw e }
@@ -100,8 +103,19 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
         accountId = me.accountId.toString()
         this.email = email
         pendingPassword = d.unlockKey
-        guarded(interactive = false) { if (fetchKey() == null) setup(d) else unlock(d.unlockKey, "password") }
+        enter(d)
         return me
+    }
+
+    private suspend fun enter(d: Keys.Derived) = guarded(interactive = false) {
+        try { if (fetchKey() == null) setup(d) else unlock(d.unlockKey, "password") }
+        catch (e: ApiError) { if (e.code == "privacy_acceptance_required") unaccepted = d; throw e }
+    }
+
+    /** The password proof for a request that asks for it again (account deletion). */
+    suspend fun authKey(email: String, password: String): String {
+        val p = prelogin(email) ?: throw Downgrade()
+        return b64(derive(p, password).authKey)
     }
 
     /** App start with a session: ask for the password or the sheet. */
@@ -109,6 +123,7 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
         if (!newFlow) return
         accountId = me.accountId.toString()
         email = me.email.orEmpty()
+        unaccepted?.let { unaccepted = null; return enter(it) }
         phase.value = KeyPhase.Checking
         guarded(interactive = false) { phase.value = if (fetchKey() == null) KeyPhase.Setup else KeyPhase.Unlock }
     }
@@ -127,7 +142,7 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
     fun sheetSaved() { phase.value = KeyPhase.Ready }
 
     fun lock() {
-        key = null; amk = null; secrets = null; pendingPassword = null; loadedClub = null; clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); warning.value = ""
+        key = null; amk = null; secrets = null; pendingPassword = null; unaccepted = null; loadedClub = null; clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); warning.value = ""
         phase.value = KeyPhase.Off
     }
 
@@ -178,7 +193,8 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
                 warning.value = if (runCatching { api.call { api.auth.requestPasswordReset(RequestPasswordResetRequest(email)) } }.isSuccess) UPGRADE_MAIL else UPGRADE_RETRY
             } else {
                 if (interactive) throw e
-                warning.value = NOT_READY
+                // Not a failure: the agreement screen comes first.
+                if (!(e is ApiError && e.code == "privacy_acceptance_required")) warning.value = NOT_READY
             }
             phase.value = KeyPhase.Off
         }

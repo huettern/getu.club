@@ -1,7 +1,9 @@
 package ch.getu.app.screens
 
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performTextInput
+import ch.getu.app.GetuApp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -9,6 +11,7 @@ class LoginScreenTest : ScreenTest() {
     override fun stubs() {
         server.problem("GET", "/me", 401, "unauthenticated")
         server.on("POST", "/auth/prelogin", """{"salt":"AAECAwQFBgcICQoLDA0ODw","opsLimit":3,"memLimit":67108864}""") // the login is the key login only
+        if (testName == "registrationLinkOpensTheBrowser") server.on("GET", "/public/login-page", """{"privacyUrl":"","env":"dev","passwordResetEnabled":false,"registrationEnabled":true}""")
     }
 
     private fun fill() {
@@ -24,6 +27,21 @@ class LoginScreenTest : ScreenTest() {
         tap("Anmelden")
         waitFor("Start")
         assertEquals(1, server.sent("POST", "/auth/session").size)
+    }
+
+    @Test fun offersRegistrationOnlyWhileItIsOpen() {
+        waitFor("Anmelden")
+        compose.onNodeWithText("Neuer Verein? Im Browser registrieren").assertDoesNotExist()
+    }
+
+    @Test fun registrationLinkOpensTheBrowser() {
+        var opened = ""
+        val open = GetuApp.openUrl
+        GetuApp.openUrl = { _, u -> opened = u }
+        try {
+            tap("Neuer Verein? Im Browser registrieren")
+            assertEquals(server.url + "/registrieren", opened)
+        } finally { GetuApp.openUrl = open }
     }
 
     @Test fun eyeTogglesPasswordVisibility() {

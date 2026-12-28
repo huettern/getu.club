@@ -76,7 +76,7 @@ private fun Root(app: AppViewModel = viewModel()) {
         if (outdated) UpdateNotice()
         KeyWarning(GetuApp.keys.warning.collectAsStateWithLifecycle().value)
         if (!st.ready) Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Tok.petrol) }
-        else Box(Modifier.weight(1f)) { Screens(app, st) }
+        else Box(Modifier.weight(1f)) { if (st.deleting && me != null && me.actingBy == null) DeleteAccountScreen(app, me) else Screens(app, st) }
     }
     // The sheet stays until the switch is done; it only makes way for the question about unsaved attendance.
     if (me != null && st.pickView) ViewSheet(me, st.changingView, { call -> if (AttendanceGuard.dirty) app.openView(false); askingFirst { app.switchView(call) } }, { app.openView(false) })
@@ -93,7 +93,7 @@ private fun UpdateNotice() {
     }
 }
 
-private fun home(st: AppState) = if (st.keysBlock) "keys" else if (st.needsClub) "club" else if (st.keyNotice) "keys" else if (st.me != null && st.me.actingBy == null && needsEmailStep(st.me.emailVerified, st.me.usernameLoginUntil?.toString(), GetuApp.readDismissal(), today())) "email" else "main"
+private fun home(st: AppState) = if (st.me != null && st.privacy) "privacy" else if (st.keysBlock) "keys" else if (st.needsClub) "club" else if (st.keyNotice) "keys" else if (st.me != null && st.me.actingBy == null && needsEmailStep(st.me.emailVerified, st.me.usernameLoginUntil?.toString(), GetuApp.readDismissal(), today())) "email" else "main"
 
 @Composable
 private fun Screens(app: AppViewModel, st: AppState) {
@@ -103,18 +103,20 @@ private fun Screens(app: AppViewModel, st: AppState) {
         composable("login") { LoginScreen(app, onForgot = { nav.navigate("forgot") }) }
         composable("forgot") { ForgotScreen(app, onBack = { nav.popBackStack() }) }
         composable("keys") { KeyScreen(app) }
+        composable("privacy") { PrivacyScreen(app) }
         composable("club") { ClubSelectScreen(app) }
         composable("email") { EmailStepScreen(app, onDone = { nav.navigate("main") { popUpTo("email") { inclusive = true }; launchSingleTop = true } }) }
         composable("main") { Layout(app, onSetEmail = { nav.navigate("email") }) }
     }
     // Login, logout and a 401 anywhere all just change `me`; the route follows.
     // The club selection follows `needsClub` the same way (after login, «Verein wechseln», 409 club_required).
-    LaunchedEffect(st.me == null, st.needsClub, st.keysBlock, st.keyNotice) {
+    LaunchedEffect(st.me == null, st.privacy, st.needsClub, st.keysBlock, st.keyNotice) {
         val route = nav.currentDestination?.route
         if (st.me == null && route != "login" && route != "forgot") nav.navigate("login") { popUpTo(0) }
+        else if (st.me != null && st.privacy) { if (route != "privacy") nav.navigate("privacy") { popUpTo(0) } }
         else if (st.me != null && st.keysBlock && route != "keys") nav.navigate("keys") { popUpTo(0) }
         else if (st.needsClub && !st.keysBlock && route != "club") nav.navigate("club") { popUpTo(0) }
         else if (st.keyNotice && !st.needsClub && !st.keysBlock && route != "keys") nav.navigate("keys") { popUpTo(0) }
-        else if (st.me != null && !st.needsClub && !st.keysBlock && !st.keyNotice && (route == "login" || route == "forgot" || route == "club" || route == "keys")) nav.navigate(home(st)) { popUpTo(0) }
+        else if (st.me != null && !st.needsClub && !st.keysBlock && !st.keyNotice && (route == "login" || route == "forgot" || route == "club" || route == "keys" || route == "privacy")) nav.navigate(home(st)) { popUpTo(0) }
     }
 }

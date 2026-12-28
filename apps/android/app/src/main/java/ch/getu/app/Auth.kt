@@ -80,12 +80,14 @@ class LoginViewModel : ViewModel() {
 
 @Composable
 fun LoginScreen(app: AppViewModel, onForgot: () -> Unit, vm: LoginViewModel = viewModel()) {
-    val page = app.state.collectAsStateWithLifecycle().value.page
+    val st = app.state.collectAsStateWithLifecycle().value
+    val page = st.page
     val s by vm.state.collectAsStateWithLifecycle()
     var login by rememberSaveable { mutableStateOf("") }
     var password by rememberSaveable { mutableStateOf("") }
     val ctx = LocalContext.current
     AuthShell(page) {
+        if (st.deleted) Text("Dein Konto ist gelöscht")
         Column(verticalArrangement = Arrangement.spacedBy(Tok.space1)) {
             Title("Anmelden")
             Muted("Mit deinem GeTu.club-Konto. Deinen Verein wählst du danach.")
@@ -99,6 +101,8 @@ fun LoginScreen(app: AppViewModel, onForgot: () -> Unit, vm: LoginViewModel = vi
         if (page?.passwordResetEnabled == true) GTextButton("Passwort vergessen?", onForgot, Modifier.fillMaxWidth())
         HorizontalDivider(color = Tok.line)
         Muted("Noch kein Login? Du erhältst eine Einladung per E-Mail und setzt dein Passwort selbst.")
+        // Registration is web only (ADR 0026 §8).
+        if (page?.registrationEnabled == true) GTextButton("Neuer Verein? Im Browser registrieren", { GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/registrieren") }, Modifier.fillMaxWidth())
         if (GetuApp.prodUrl.isNotEmpty()) {
             SwitchRow("Produktiv-Server (getu.club)", GetuApp.prodServer, { GetuApp.useProd(ctx, it) })
             Muted("Verbunden mit ${GetuApp.api.baseUrl.toUri().host.orEmpty()}")

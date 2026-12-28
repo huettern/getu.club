@@ -92,12 +92,12 @@ private val semibold = FontWeight.SemiBold
 
 /** Primary = petrol fill; otherwise outlined in ink-muted. Disabled is the token "white + line + muted" (the `.btn[disabled]` of the design wireframes in `docs/wireframes`). */
 @Composable
-fun GButton(text: String, onClick: () -> Unit, primary: Boolean = false, enabled: Boolean = true, pill: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth()) {
+fun GButton(text: String, onClick: () -> Unit, primary: Boolean = false, enabled: Boolean = true, pill: Boolean = false, modifier: Modifier = Modifier.fillMaxWidth(), danger: Boolean = false) {
     val colors = ButtonDefaults.buttonColors(
-        containerColor = if (primary) Tok.petrol else Tok.surfaceRaised, contentColor = if (primary) Color.White else Tok.ink,
+        containerColor = if (danger) Tok.absent else if (primary) Tok.petrol else Tok.surfaceRaised, contentColor = if (primary || danger) Color.White else Tok.ink,
         disabledContainerColor = Tok.surfaceRaised, disabledContentColor = Tok.inkMuted,
     )
-    val border = BorderStroke(1.dp, if (!enabled) Tok.line else if (primary) Tok.petrol else Tok.inkMuted)
+    val border = BorderStroke(1.dp, if (!enabled) Tok.line else if (danger) Tok.absent else if (primary) Tok.petrol else Tok.inkMuted)
     Button(onClick, modifier.heightIn(min = 48.dp), enabled, if (pill) RoundedCornerShape(24.dp) else MaterialTheme.shapes.medium, colors, border = border) {
         Text(text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = semibold))
     }

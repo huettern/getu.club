@@ -39,6 +39,12 @@ data class AppState(
     val keyPhase: KeyPhase = KeyPhase.Off,
     /** Whether this device holds a key of the chosen club; null while that is not known yet. */
     val clubKeyHeld: Boolean? = null,
+    /** The server wants the current privacy agreement accepted before anything else. */
+    val privacy: Boolean = false,
+    /** «Konto löschen» is open. */
+    val deleting: Boolean = false,
+    /** The account was just deleted: the login screen says so. */
+    val deleted: Boolean = false,
 ) {
     val needsClub get() = me != null && (me.club == null || switching)
 
@@ -73,7 +79,8 @@ class AppViewModel : ViewModel() {
                     if (p == KeyPhase.Ready && club != null) loadClubKeys()
                 }
         }
-        viewModelScope.launch { api.unauthorized.collect { keys.lock(); state.update { it.copy(me = null, switching = false, pickView = false, ended = null, toast = null) } } }
+        viewModelScope.launch { api.unauthorized.collect { keys.lock(); state.update { it.copy(me = null, switching = false, pickView = false, ended = null, toast = null, privacy = false, deleting = false) } } }
+        viewModelScope.launch { api.privacyRequired.collect { state.update { it.copy(privacy = true) } } }
         // The start-up below handles its own `GET /me`.
         viewModelScope.launch { api.actingEnded.collect { if (state.value.ready) actingEnded(it) } }
         // 409 club_required or club_suspended anywhere (session lost its club): back to the club selection.
@@ -95,7 +102,8 @@ class AppViewModel : ViewModel() {
 
     fun setMe(me: Me?) {
         keys.chosenClub = me?.club?.id?.toString()
-        if (me == null) state.update { it.copy(pickView = false, ended = null, toast = null) }
+        if (me == null) state.update { it.copy(pickView = false, ended = null, toast = null, privacy = false, deleting = false) }
+        else state.update { it.copy(deleted = false) }
         state.update { it.copy(me = me, switching = false, logoRev = if (me?.club?.id != it.me?.club?.id) it.logoRev + 1 else it.logoRev) }
         if (keys.clubKeys.isNotEmpty()) viewModelScope.launch { nameMe() } // A fresh `me` carries the server's copy of the name again.
         // The start-up health call may fail when the server is not up yet; retry once someone is logged in.
@@ -201,10 +209,29 @@ class AppViewModel : ViewModel() {
         viewModelScope.launch {
             Push.unregister() // Must run while the session is still valid.
             runCatching { api.call { api.auth.logout() } }
-            api.forgetSession()
-            keys.lock()
-            GetuApp.writeDismissal(null)
-            setMe(null)
+            forget()
         }
+    }
+
+    /** Keys and local data of the login that ends here. */
+    private fun forget() {
+        api.forgetSession()
+        keys.lock()
+        GetuApp.writeDismissal(null)
+        setMe(null)
+    }
+
+    fun openDelete(open: Boolean) = state.update { it.copy(deleting = open) }
+
+    /** After the 204: the server has already dropped the session and the push devices. */
+    fun accountDeleted() {
+        GetuApp.prefs.edit().remove(Push.TOKEN).apply()
+        forget()
+        state.update { it.copy(deleted = true) }
+    }
+
+    fun privacyAccepted() {
+        state.update { it.copy(privacy = false) }
+        if (keys.phase.value == KeyPhase.Off) retryKeys()
     }
 }
