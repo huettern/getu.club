@@ -50,6 +50,8 @@ export function Start() {
   // The tile of a contest that is live now; a club without keys, or a locked tab, has none.
   const contests = useQuery({ queryKey: ['contests', 'live'], queryFn: () => api.contests(), enabled: hasFeature(me, 'contests'), retry: false, refetchInterval: 15_000 })
   const liveContests = (contests.data ?? []).filter((c) => c.status === 'live')
+  // A new club has no training yet: its admins get the first steps (ADR 0026 §6).
+  const trainings = useQuery({ queryKey: ['trainings'], queryFn: api.trainings, enabled: tp && me.roles.includes('club_admin') })
   const { msg, run } = useAct()
   const [view, setView] = useState('')
   const manager = me.roles.some((r) => r === 'head_coach' || r === 'club_admin')
@@ -71,6 +73,16 @@ export function Start() {
         <p className="muted">{new Date().toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
       </header>
       {plan.isError && <p role="alert" className="error">Der Plan konnte nicht geladen werden.</p>}
+      {trainings.data?.length === 0 && (
+        <section className="card" aria-label="Erste Schritte">
+          <h2>Erste Schritte</h2>
+          <ul>
+            <li><Link to="/admin/trainingsplan">Halle und Training anlegen</Link></li>
+            <li><Link to="/admin/personen">Personen einladen</Link></li>
+            <li><Link to="/admin/personen">Einen zweiten Admin bestimmen</Link>: fällt jemand aus, bleibt der Verein bedienbar.</li>
+          </ul>
+        </section>
+      )}
       <div className="scols">
         {(tp || gaps.length > 0 || liveContests.length > 0) && <div className="smain">
           {liveContests.map((c) => <LiveTile key={c.id} c={c} />)}

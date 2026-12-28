@@ -2,7 +2,10 @@ import { ReactNode, useEffect, useRef, useState } from 'react'
 import { VerifyBuild } from './VerifyBuild'
 import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ACTING_ENDED, ActingEnded, api, ApiError, CLIENT_OUTDATED, endActing, Feature, Me } from './api'
+import { ACTING_ENDED, ActingEnded, api, ApiError, CLIENT_OUTDATED, endActing, Feature, Me, PRIVACY_REQUIRED } from './api'
+import { Register, RegisterForm } from './register'
+import { PrivacyGate } from './privacy'
+import { AccountDeleted, DeleteAccount } from './deleteAccount'
 import { Invite, Login } from './auth'
 import { ClubSelect } from './ClubSelect'
 import { ActingNotice, actingNotice, hasFeature, identity, logoUrl, needsClub, roleLabels, withOwnNames } from './club'
@@ -81,6 +84,7 @@ function More({ me, manager, switchClub, logout, feedback, openSwitch }: { me: M
           </section>
           <button type="button" className="btn more-out" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
           {!me.actingBy && <OwnKey me={me} />}
+          {!me.actingBy && !keyState().support && <Link data-write className="link danger" to="/konto-loeschen" onClick={close}>Konto löschen</Link>}
           <VersionLine />
         </Sheet>
       )}
@@ -243,6 +247,12 @@ export function App() {
   const [outdated, setOutdated] = useState(false)
   const qc = useQueryClient()
   const [ended, setEnded] = useState<ActingNotice>()
+  const [mustAccept, setMustAccept] = useState(false)
+  useEffect(() => {
+    const on = () => setMustAccept(true)
+    window.addEventListener(PRIVACY_REQUIRED, on)
+    return () => window.removeEventListener(PRIVACY_REQUIRED, on)
+  }, [])
   const stuck = useRef(false)
   useEffect(() => {
     const on = async (e: Event) => {
@@ -280,14 +290,19 @@ export function App() {
         </div>
       )}
       {env && env !== 'prod' && <div className="env">{ENV_NAME[env]}</div>}
-      <Routes>
+      {/* In place of every page: the server refuses all of them until the agreement is accepted. */}
+      {mustAccept ? <PrivacyGate onDone={() => (qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'env' }), setMustAccept(false))} /> : <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/passwort-vergessen" element={<Forgot />} />
         <Route element={<NotActing />}>
           <Route path="/email-hinterlegen" element={<EmailStep />} />
           <Route path="/wiederherstellungsblatt" element={<SheetPrint />} />
+          <Route path="/konto-loeschen" element={<DeleteAccount />} />
         </Route>
         <Route path="/einladung/:token" element={<Invite />} />
+        <Route path="/registrieren" element={<Register />} />
+        <Route path="/registrieren/:token" element={<RegisterForm />} />
+        <Route path="/konto-geloescht" element={<AccountDeleted />} />
         <Route path="/verein" element={<ClubPage />} />
         <Route path="/build-pruefen" element={<VerifyBuild />} />
         <Route path="/elemente/uebungen/:id/drucken" element={<ElementPrint />} />
@@ -348,7 +363,7 @@ export function App() {
           <Route path="system/:tab?" element={<PlatformSystem />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      </Routes>}
     </>
   )
 }

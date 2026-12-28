@@ -1,4 +1,4 @@
-import { api, ApiError, Me, RosterTodo } from '../api'
+import { api, ApiError, Me, RegistrationBody, RosterTodo } from '../api'
 import * as k from './keys'
 import { makeEntry, NIL, ownKeyProblem, rowsOf, scopesOf, signerRule, verifyRoster, type Roster } from './roster'
 import type { FieldKeys } from './fields'
@@ -45,6 +45,18 @@ export async function acceptInvite(token: string, password: string) {
   resetKeys({ pending: d })
   return me
 }
+
+/** The first account and club (ADR 0026): like an accepted invite, the password stays on this device. */
+export async function register(token: string, password: string, rest: Omit<RegistrationBody, 'password'>) {
+  await k.loadSodium()
+  const { d, verifier } = newVerifier(password)
+  const me = await api.completeRegistration(token, { ...rest, password: verifier })
+  resetKeys({ pending: d })
+  return me
+}
+
+/** `auth_key` of the typed password, for requests that ask for it again. */
+export const currentAuthKey = async (login: string, password: string) => k.b64((await derivePassword(login, password)).authKey)
 
 function open(accountId: string, key: Awaited<ReturnType<typeof api.accountKey>>, amk: Uint8Array) {
   const a = k.openAmk(amk, accountId, k.unb64(key.sealAmk))

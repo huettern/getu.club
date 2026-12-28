@@ -67,7 +67,7 @@ export const platformFeedbackQuery = (f: { clubId?: string; status?: string }) =
 export const auditQuery = (f: object, cursor?: string) =>
   new URLSearchParams(Object.entries({ ...f, cursor }).filter(([, v]) => v) as [string, string][]).toString()
 export type MemberRole = 'coach' | 'head_coach' | 'club_admin'
-export type PlatformClub = Club & { memberCount: number; admins: { name: string; pending: boolean }[]; openInvites: number; lastLoginAt: string | null; createdAt: string; statusReason: string | null }
+export type PlatformClub = Club & { memberCount: number; admins: { name: string; pending: boolean }[]; openInvites: number; lastLoginAt: string | null; createdAt: string; statusReason: string | null; deleteAfter?: string | null }
 export type CreatedClub = PlatformClub & { inviteUrl: string | null }
 export type PlatformMember = { personId: string; accountId: string; name: string; email: string | null; role: MemberRole; login: 'active' | 'invited' | 'locked' | 'never'; inviteExpiresAt: string | null; lastLoginAt: string | null; otherClubs: number }
 export type PlatformUser = { accountId: string; email: string | null; platformAdmin: boolean; login: PlatformMember['login']; clubs: { clubId: string; clubName: string; personId: string; role: MemberRole }[] }
@@ -78,7 +78,10 @@ export type PlatformAuditFilter = { clubId?: string; area?: PlatformArea; from?:
 export type PlatformSettings = Pick<Settings, 'sessionDays' | 'maxFailedLogins' | 'lockMinutes' | 'passwordMinLength' | 'resetMinutes' | 'passwordResetEnabled' | 'usernameLoginUntil' | 'backupEnabled' | 'backupTime' | 'backupKeepDays' | 'privacyUrl' | 'inviteDays' | 'webmasterEmail'>
 export type NewClub = { slug: string; name: string; adminEmail: string; adminFirstName?: string; adminLastName?: string; features: Feature[] }
 export type Invite = { url: string; expiresAt: string; mailQueued: boolean }
-export type LoginPage = { privacyUrl: string; env: 'dev' | 'test' | 'prod'; passwordResetEnabled: boolean; usernameLoginUntil: string | null }
+export type RegistrationInfo = { email: string; expiresAt: string; passwordMinLength: number; privacyVersion: string; clubTermsVersion: string }
+export type RegistrationBody = { password: Verifier; firstName: string; lastName: string; clubName: string; clubSlug: string; privacyVersion: string; clubTermsVersion: string }
+export type Privacy = { current?: string | null; accepted?: string | null }
+export type LoginPage = { registrationEnabled?: boolean; privacyUrl: string; env: 'dev' | 'test' | 'prod'; passwordResetEnabled: boolean; usernameLoginUntil: string | null }
 export type CoachSlot = {
   id: string
   groupSessionId: string
@@ -227,10 +230,14 @@ const CLIENT = `web/${APP_VERSION}`
 export const CLIENT_OUTDATED = 'client-outdated'
 
 export class ApiError extends Error {
-  constructor(public status: number, public code: string, public retryAfter?: number, public reason?: string) {
+  /** `clubs`: only with `last_admin` of the account deletion (ADR 0027). */
+  constructor(public status: number, public code: string, public retryAfter?: number, public reason?: string, public clubs?: { id: string; name: string }[]) {
     super(code)
   }
 }
+
+/** Fired on a 403 `privacy_acceptance_required`; the app then shows the agreement screen (ADR 0026 §7). */
+export const PRIVACY_REQUIRED = 'privacy-required'
 
 /** Fired when the view changed without this tab asking: acting ended on the server (409 `acting_ended`, ADR 0025) or another tab switched. */
 export const ACTING_ENDED = 'acting-ended'
@@ -297,7 +304,8 @@ async function req<T>(method: string, path: string, body?: unknown, raw?: boolea
       // `/me` answers with the real person, else a reload would land on the login page.
       if (me && method === 'GET' && path === '/me') return me as T
     }
-    throw new ApiError(res.status, p?.code ?? 'unknown', typeof p?.retryAfter === 'number' ? p.retryAfter : undefined, typeof p?.reason === 'string' ? p.reason : undefined)
+    if (p?.code === 'privacy_acceptance_required') globalThis.dispatchEvent(new Event(PRIVACY_REQUIRED))
+    throw new ApiError(res.status, p?.code ?? 'unknown', typeof p?.retryAfter === 'number' ? p.retryAfter : undefined, typeof p?.reason === 'string' ? p.reason : undefined, Array.isArray(p?.clubs) ? p.clubs : undefined)
   }
   if (/^(image\/|application\/octet-stream)/.test(res.headers.get('Content-Type') ?? '')) return (await res.blob()) as T
   // 204 and bodiless 202 answers have no JSON to parse.
@@ -397,6 +405,12 @@ export const api = {
   acceptInvite: (token: string, body: { password?: Verifier }) =>
     req<Me>('POST', `/auth/invites/${token}`, body),
   passwordReset: (email: string) => req<void>('POST', '/auth/password-reset', { email }),
+  startRegistration: (email: string) => req<void>('POST', '/auth/registrations', { email }),
+  registration: (token: string) => req<RegistrationInfo>('GET', `/auth/registrations/${token}`),
+  completeRegistration: (token: string, body: RegistrationBody) => req<Me>('POST', `/auth/registrations/${token}`, body),
+  privacy: () => req<Privacy>('GET', '/me/privacy'),
+  acceptPrivacy: (version: string) => req<unknown>('PUT', '/me/privacy', { version }),
+  deleteAccount: (body: { currentAuthKey: string; deleteClubs?: string[] }) => req<void>('POST', '/account/deletion', body),
   setEmail: (email: string) => req<void>('POST', '/me/email', { email }),
   clubs: () => req<Membership[]>('GET', '/me/clubs'),
   actingOptions: () => req<ActingOptions>('GET', '/me/acting-options'),

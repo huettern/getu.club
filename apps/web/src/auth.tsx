@@ -7,7 +7,7 @@ import { lengthProblem, PASSWORD_MAX, passwordProblem, ruleText, weakText } from
 import { acceptInvite, KdfRefused, login as keyLogin } from './crypto/flow'
 import { Icon } from './icons'
 
-const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
+export const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
 /** The 429 answer body: `login_locked` with the seconds to wait, or the coarse per-IP `rate_limited`. */
 export const tooMany = (e: unknown) =>
   !(e instanceof ApiError) ? '' : e.code === 'login_locked' ? `Zu viele Fehlversuche. Versuche es in ${lockMinutes(e.retryAfter ?? 0)} Minuten wieder.` : e.code === 'rate_limited' ? `Zu viele Anfragen. Versuche es in ${lockMinutes(e.retryAfter ?? 0)} Minuten wieder.` : ''
@@ -18,7 +18,7 @@ export function useLoginPage(): Partial<LoginPage> {
 }
 
 /** Password field with a show/hide toggle, with the same labels as apps/android/app/src/main/java/ch/getu/app/Ui.kt. */
-function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
+export function PasswordInput(props: InputHTMLAttributes<HTMLInputElement>) {
   const [shown, setShown] = useState(false)
   const label = shown ? 'Passwort verbergen' : 'Passwort anzeigen'
   return (
@@ -107,6 +107,7 @@ export function Login() {
         </div>
         <button className="btn primary" disabled={busy}>{busy ? 'Einen Moment …' : 'Anmelden'}</button>
         {club.passwordResetEnabled && <Link className="forgot-phone" to="/passwort-vergessen">Passwort vergessen?</Link>}
+        {club.registrationEnabled && <p className="muted sm center">Neuer Verein? <Link to="/registrieren">Hier registrieren</Link></p>}
       </form>
     </Shell>
   )

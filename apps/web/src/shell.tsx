@@ -6,6 +6,7 @@ import { hasFeature } from './club'
 import { OwnKey } from './KeyBar'
 import { Icon } from './icons'
 import { Live } from './act'
+import { keyState } from './crypto/store'
 import { Sheet } from './Sheet'
 import { FeedbackForm } from './FeedbackForm'
 import { capturePage, Draft, emptyDraft, keepDraft, keptDraft, Page, THANKS } from './feedback'
@@ -101,6 +102,7 @@ export function Account({ me, switchClub, logout, openSwitch }: { me: Me; switch
           <a className="btn" href="/hilfe/">Hilfe</a>
           <button className="btn" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
           {!me.actingBy && <OwnKey me={me} />}
+          {!me.actingBy && !keyState().support && <Link data-write className="link danger" to="/konto-loeschen" onClick={() => setOpen(false)}>Konto löschen</Link>}
           <VersionLine />
         </div>
       )}

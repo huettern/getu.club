@@ -360,6 +360,7 @@ export function PlatformSettingsTab() {
         <h2>Status: {suspended ? 'Gesperrt' : 'Aktiv'}</h2>
         <p className="muted">Ein gesperrter Verein lässt sich von keinem Mitglied mehr öffnen; wer gerade drin ist, landet bei der Vereinswahl. Daten, Sicherungen und Logins bleiben. Mitglieder anderer Vereine merken nichts.</p>
         {suspended ? <p>Grund: {club.statusReason || '–'}</p> : <label>Grund (sehen nur Plattform-Admins)<textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>}
+        {club.deleteAfter && <p className="error">Der letzte Admin hat den Verein gelöscht. Er wird am {dayTime(club.deleteAfter)} mit allen Daten gelöscht. «Verein entsperren» bricht das ab.</p>}
         <div className="seg"><button type="button" className={'btn' + (suspended ? ' primary' : ' danger')} onClick={toggle}>{suspended ? 'Verein entsperren' : 'Verein sperren …'}</button></div>
       </section>
       <section className="card">

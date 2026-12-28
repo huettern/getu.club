@@ -5,6 +5,7 @@ import { api } from './api'
 import { errText } from './act'
 import { initials, logoUrl, roleLabels } from './club'
 import { useLoginPage } from './auth'
+import { keyState } from './crypto/store'
 
 /** Shown after login with several memberships, and from «Verein wechseln» (change club). Only the current club's logo can be fetched, so the other cards show initials. */
 export function ClubSelect() {
@@ -67,6 +68,7 @@ export function ClubSelect() {
           </Link>
         )}
         <p className="muted sm">Ein Verein fehlt? Der Admin dieses Vereins lädt dich mit deiner E-Mail-Adresse ein.</p>
+        {!me.data.actingBy && !keyState().support && <p><Link data-write className="link danger" to="/konto-loeschen">Konto löschen</Link></p>}
       </main>
       {privacyUrl && <p className="foot"><a href={privacyUrl} target="_blank" rel="noreferrer">Datenschutz</a></p>}
     </div>
