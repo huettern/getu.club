@@ -2,7 +2,7 @@ import { FormEvent, useState } from 'react'
 import { Navigate, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, ApiError, Me } from './api'
-import { PasswordInput, Shell, tooMany } from './auth'
+import { PasswordInput, Shell, tooMany, useLoginPage } from './auth'
 import { changePassword, KdfRefused } from './crypto/flow'
 import { keyState } from './crypto/store'
 import { lengthProblem, PASSWORD_MAX, PASSWORD_MIN, passwordProblem, ruleText, weakText } from './password'
@@ -23,17 +23,18 @@ export function ChangeForm({ me, onDone }: { me: Me; onDone: () => void }) {
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [done, setDone] = useState(false)
+  const min = useLoginPage().passwordMinLength ?? PASSWORD_MIN
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const [old, password, again] = ['old', 'password', 'again'].map((n) => String(f.get(n)))
-    const short = !old ? 'Gib dein altes Passwort ein.' : lengthProblem(password, PASSWORD_MIN) || (password !== again ? 'Die beiden neuen Passwörter sind nicht gleich.' : '')
+    const short = !old ? 'Gib dein altes Passwort ein.' : lengthProblem(password, min) || (password !== again ? 'Die beiden neuen Passwörter sind nicht gleich.' : '')
     if (short) return setError(short)
     setError('')
     setBusy(true) // Both passwords are stretched on this device, which takes a moment.
     try {
       // The server never sees the password, so the weak-password rule runs here (ADR 0016 decision 2).
-      const weak = await passwordProblem(password, { minLength: PASSWORD_MIN, words: [me.email?.split('@')[0] ?? '', me.name] })
+      const weak = await passwordProblem(password, { minLength: min, words: [me.email?.split('@')[0] ?? '', me.name] })
       if (weak) setError(weakText(weak))
       else {
         await changePassword(me, old, password)
@@ -58,7 +59,7 @@ export function ChangeForm({ me, onDone }: { me: Me; onDone: () => void }) {
     <form className="auth-form" onSubmit={submit} noValidate>
       <h1>Passwort ändern</h1>
       <label>Altes Passwort<PasswordInput name="old" autoComplete="current-password" aria-describedby={described} /></label>
-      <label>Neues Passwort<PasswordInput name="password" autoComplete="new-password" maxLength={PASSWORD_MAX} aria-describedby={described} /><small className="muted">{ruleText(PASSWORD_MIN)}</small></label>
+      <label>Neues Passwort<PasswordInput name="password" autoComplete="new-password" maxLength={PASSWORD_MAX} aria-describedby={described} /><small className="muted">{ruleText(min)}</small></label>
       <label>Neues Passwort wiederholen<PasswordInput name="again" autoComplete="new-password" aria-describedby={described} /></label>
       {error && <p id="change-err" role="alert" className="error">{error}</p>}
       <button data-write className="btn primary" disabled={busy}>{busy ? 'Einen Moment …' : 'Passwort ändern'}</button>

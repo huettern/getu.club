@@ -81,7 +81,7 @@ export type Invite = { url: string; expiresAt: string; mailQueued: boolean }
 export type RegistrationInfo = { email: string; expiresAt: string; passwordMinLength: number; privacyVersion: string; clubTermsVersion: string }
 export type RegistrationBody = { password: Verifier; firstName: string; lastName: string; clubName: string; clubSlug: string; privacyVersion: string; clubTermsVersion: string }
 export type Privacy = { current?: string | null; accepted?: string | null }
-export type LoginPage = { registrationEnabled?: boolean; privacyUrl: string; env: 'dev' | 'test' | 'prod'; passwordResetEnabled: boolean; usernameLoginUntil: string | null }
+export type LoginPage = { passwordMinLength?: number; registrationEnabled?: boolean; privacyUrl: string; env: 'dev' | 'test' | 'prod'; passwordResetEnabled: boolean; usernameLoginUntil: string | null }
 export type CoachSlot = {
   id: string
   groupSessionId: string
