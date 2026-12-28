@@ -1,3 +1,81 @@
 # Transparency
 
-What the platform stores and who processes it: the [data inventory](privacy/data-inventory.md) lists every field with its data class. The legal texts below are drafts by Claude, not legal advice, and the maintainers decide the open legal questions; they are versioned here so the accepted version can always be shown. Platform admins see a list of all accounts with e-mail address, the clubs where the account holds a coach role with its highest role there, and login status (locked, active, invited, never), without names; every opening of that list is recorded in the platform audit log. Subprocessors and the metadata list follow with phase 4; the list includes group membership by member id (`participation`), which stays plaintext (see the threat model §7). Names, attendance lists, pay rates, J+S data and club words are stored sealed (`_ct` columns) next to their plaintext until the contract release; afterwards the platform sees only the sealed values and, as plaintext, who led and who drove (by member id), the number of people present per group and date, and a keyed hash of each J+S number (equality within one club only). Cloudflare sits in the data path and sees all traffic in plaintext as far as content is not yet end-to-end encrypted; at login it sees a key derived from the password, not the password itself, except from older app versions, which send the password until their access is switched off: see the privacy policy §4 (`legal/05`) and the processing agreement Anhang 3 (`legal/02`).
+What the platform stores and who processes it: the [data inventory](privacy/data-inventory.md) lists every field with its data class. The legal texts linked here are drafts by Claude, not legal advice, and the maintainers decide the open legal questions; they are versioned here so the accepted version can always be shown.
+
+## Who processes data
+
+From the [privacy policy, section 4](legal/05-datenschutzerklaerung-plattform.md) and the [processing agreement, Anhang 3](legal/02-auftragsbearbeitungsvertrag.md).
+
+| Service | Purpose | Location |
+|---|---|---|
+| Hosting (server and database) | Runs the platform's server and database | Server and database: Switzerland |
+| Cloudflare, Inc. (tunnel and TLS termination) | Passes all traffic between your device and our servers | USA and worldwide (traffic). USA: Swiss–US Data Privacy Framework, otherwise standard contractual clauses |
+| Brevo (Sendinblue SAS) | Sends system e-mails | France/EU |
+| Apple Inc. (APNs) | Push notifications on iPhones | USA (device identifier only, no content) |
+| Google LLC (Firebase Cloud Messaging) | Push notifications on Android | USA (device identifier only, no content) |
+
+Cloudflare sits in the data path: the connection to the platform ends there, and Cloudflare forwards it through a tunnel to our server. Cloudflare sees all web traffic in plaintext, including URLs, IP addresses, headers, session cookies and tokens, request and response contents, and the login key `authKey`. The key is derived on your device from your password, so Cloudflare does not see the password, but it can be used to log in. Older app versions on `/api/v1` still send the password itself until that version is switched off, and Cloudflare sees it then. Cloudflare also delivers the web app to browsers and could alter it, so web users depend on it; the Android and iPhone apps keep their end-to-end encryption.
+
+## What the platform can read
+
+Metadata that stays in plaintext after encryption. Sources: [threat model, section 7](security/threat-model.md) and the [data inventory](privacy/data-inventory.md) (classes `meta` and `structure`).
+
+**Accounts**
+
+- Account e-mail address, login state (locked, active, invited, never logged in) and the platform admin flag.
+- Login times and IP addresses in the logs, kept 14 days.
+- Platform admins' list of all accounts: e-mail, login state, and per club the person id and highest coach role, without names. Every opening is written to the platform audit log.
+- Push tokens and device platform.
+- Privacy acceptance: account id, policy version, time and channel, kept 3 years after the account closes.
+
+**Clubs and roles**
+
+- Club slug, name, status, features, enabled packets and logo.
+- Membership and roles per account.
+
+**Schedule and plan structure**
+
+- Number and timing of trainings, groups and slots, and which member id holds which slot.
+- Coach slots and absences by member id, with the absence kind.
+- Who led and who drove each group activity, by member id.
+- Group membership by member id (`participation`).
+- Colour keys, facility resources and plan settings.
+- Contests: existence, date, status, disciplines, which participants are entered and on which disciplines, which have a grade, and when each was last written. Not the names, categories or grades.
+
+**Attendance counts**
+
+- Number of people present per group activity, not who.
+- Whether a group activity was recorded, empty or skipped.
+- Attendance history: counts and the ids of leaders and drivers.
+
+**Keys**
+
+- Public keys and their self-signatures per account; key wraps and their epochs per club (ciphertext).
+- Ciphertext sizes (padded).
+- A keyed hash of each J+S number, showing equality within one club only.
+- Club roster log: which account was added, had its role changed or was removed, with its role and public key.
+
+**Logs**
+
+- Request counts per day, route pattern and app version, with no person or address.
+- Platform audit log: actor, time, e-mail addresses and club names, never a person's name.
+- Change log of each club: ids, codes, counts, dates, field names and role codes, no names or amounts.
+- Push send log (90 days) and outgoing mail (deleted 7 days after its last attempt).
+- Support grants and their access logs, once support access is in use (see below).
+
+## What the platform cannot read once a club has set up its keys
+
+Once a club has set up its keys, the values in its sealed (`_ct`) columns are encrypted to the club's keys: participants' names, attendance lists, coach functions, pay rates, J+S numbers and course details, club words such as training and group names, packet hints and lists, and contest names, categories and grades. The platform cannot open them, with one exception: a club that opts into escrow lets the platform open its data with the escrow key.
+
+Today the plaintext columns still stay beside the sealed ones, so the platform can still read these values today. A later release (R3 in [ADR 0020](adr/0020-encryption-schema.md)) drops them. The platform then sees the sealed values and the metadata listed above.
+
+## Support access
+
+[ADR 0024](adr/0024-support-grants.md) sets the design; the steps listed there build it.
+
+- Support works only with a grant that a club admin creates. The grant names scopes, an end time between 1 hour and 7 days, and a reason written for the platform team, which is stored in plaintext.
+- Support sessions are read-only: only `GET` and `HEAD` requests pass, and every request is refused once the grant has ended.
+- Every request adds a row to the club's access log: who, which route, object ids, query parameter names, status and row count, never content. Club admins see the grants and the access log, and the logs are kept 2 years.
+- A grant lets support read all metadata and structure values that a club admin's screens read, whatever scopes were chosen. The scopes bind only the sealed fields, and only from R3 on.
+- Feedback is sealed to a feedback key that is separate from the support key. Club admins no longer read feedback text.
+- Limit: the support secret key is typed into the web client for one session. Anyone with that key and a copy of the database or a backup can read offline, without a log row.
