@@ -6,12 +6,12 @@ import { describe, expect, it } from 'vitest'
 import { openShot, PlatformSystem } from './PlatformSystem'
 import { loadSodium, unhex } from './crypto/keys'
 
-const settings = { backupEnabled: true, backupTime: '02:00', backupKeepDays: 14, sessionDays: 30, maxFailedLogins: 5, lockMinutes: 15, passwordMinLength: 10, inviteDays: 7, webmasterEmail: '', resetMinutes: 60, passwordResetEnabled: true, privacyUrl: '' }
+const settings = { backupEnabled: true, backupTime: '02:00', backupKeepDays: 14, sessionDays: 30, maxFailedLogins: 5, lockMinutes: 15, passwordMinLength: 10, inviteDays: 7, webmasterEmail: '', resetMinutes: 60, passwordResetEnabled: true, privacyUrl: '', privacyVersion: null, clubTermsVersion: null, registrationEnabled: false }
 
-const html = (tab: string, feedback?: object[]) => {
+const html = (tab: string, feedback?: object[], patch?: object) => {
   const qc = new QueryClient()
   if (feedback) qc.setQueryData(['platform', 'feedback', {}], feedback)
-  qc.setQueryData(['platform', 'settings'], settings)
+  qc.setQueryData(['platform', 'settings'], { ...settings, ...patch })
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
       <MemoryRouter initialEntries={[`/plattform/system/${tab}`]}>
@@ -29,6 +29,16 @@ describe('platform system settings cards', () => {
     expect(out).toMatch(/<form class="card"><h2>Anmelden und Sicherheit/)
     expect(out).toMatch(/<form class="card" hidden=""><h2>E-Mail-Versand/)
   })
+})
+
+describe('registration card', () => {
+  it('says what is missing while a version is not set, and warns about the privacy gate', () => {
+    const out = html('sicherheit')
+    expect(out).toContain('fehlt noch: die Version der Datenschutzvereinbarung, die Version der Vereinsverträge.')
+    expect(out).toContain('beim nächsten Zugriff annehmen')
+    expect(out).toContain('Neue Vereine können sich registrieren')
+  })
+  it('says nothing once both versions are saved', () => expect(html('sicherheit', undefined, { privacyVersion: '1.0', clubTermsVersion: '1.0' })).not.toContain('fehlt noch'))
 })
 
 describe('platform feedback', () => {

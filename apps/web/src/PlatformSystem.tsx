@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useState } from 'react'
 import { Navigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { api, ApiError, auditQuery, Me, PlatformArea, PlatformAuditFilter } from './api'
+import { api, ApiError, auditQuery, Me, PlatformArea, PlatformAuditFilter, PlatformSettings } from './api'
 import { errText, Live, useAct } from './act'
 import { opts, Select } from './Select'
 import { KIND_LABEL, newCount, safePath, shorten } from './mail'
@@ -60,6 +60,10 @@ export function PlatformSystem() {
                 </div>
               )}
             </SettingsCard>
+            <SettingsCard hidden={tab !== 'sicherheit'} s={s} patch={api.patchPlatformSettings} title="Datenschutz und Registrierung" hint="Versionen der Texte unter «Rechtliches» in der Hilfe. Leer heisst: noch keine."
+              parse={(f) => ({ privacyVersion: txt(f, 'privacyVersion') || null, clubTermsVersion: txt(f, 'clubTermsVersion') || null, registrationEnabled: f.get('registrationEnabled') === 'on' })}>
+              {(s) => <Registration s={s} />}
+            </SettingsCard>
             <SettingsCard hidden={tab !== 'email'} s={s} patch={api.patchPlatformSettings} title="E-Mail-Versand" hint={MAIL_HINT}
               parse={(f) => ({ webmasterEmail: txt(f, 'webmasterEmail'), resetMinutes: num(f, 'resetMinutes'), passwordResetEnabled: f.get('passwordResetEnabled') === 'on', privacyUrl: txt(f, 'privacyUrl') })}
               extra={<TestMail />}>
@@ -84,6 +88,22 @@ export function PlatformSystem() {
       </SubNav>
       {msg && <Live msg={msg} />}
     </>
+  )
+}
+
+/** The agreement versions and self-registration (ADR 0026 §4): it opens only with both versions saved and mail on the server. */
+function Registration({ s }: { s: PlatformSettings }) {
+  const mail = useQuery({ queryKey: ['mailStatus'], queryFn: api.mailStatus })
+  const missing = [!s.privacyVersion && 'die Version der Datenschutzvereinbarung', !s.clubTermsVersion && 'die Version der Vereinsverträge', mail.data?.state === 'off' && 'der E-Mail-Versand auf dem Server'].filter(Boolean)
+  return (
+    <div className="fields roomy">
+      <label>Version der Datenschutzvereinbarung<input name="privacyVersion" defaultValue={s.privacyVersion ?? ''} maxLength={40} />
+        <small className="muted">Sobald du eine neue Version speicherst, muss jedes Mitglied den Text beim nächsten Zugriff annehmen. Die Apps mit diesem Bildschirm müssen vorher verteilt sein.</small></label>
+      <label>Version der Vereinsverträge<input name="clubTermsVersion" defaultValue={s.clubTermsVersion ?? ''} maxLength={40} />
+        <small className="muted">Auftragsbearbeitungsvertrag und Nutzungsbedingungen, die ein neuer Verein annimmt.</small></label>
+      <label className="check"><input name="registrationEnabled" type="checkbox" defaultChecked={s.registrationEnabled} /> Neue Vereine können sich registrieren</label>
+      {missing.length > 0 && <p className="muted">Damit die Registrierung offen ist, fehlt noch: {missing.join(', ')}.</p>}
+    </div>
   )
 }
 
