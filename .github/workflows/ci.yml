@@ -8,13 +8,13 @@ permissions:
   contents: read
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 jobs:
   commits:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { fetch-depth: 0 }
       - name: commit messages follow CONTRIBUTING.md
         run: |
@@ -22,7 +22,8 @@ jobs:
             git log -1 --format=%B "$c" > msg; echo "$(git log -1 --format='%h %s' "$c")"; bash .githooks/commit-msg msg
           done
 
-  # Platform jobs run only when their files (or the contract, or CI itself) change; a skipped job counts as passed.
+  # On pull requests, platform jobs run only when their files (or the contract, or CI itself) change; a skipped job counts as passed.
+  # On main every job runs: a push cannot see whether the one before it failed or was cancelled, and the deploy trusts the head commit.
   changes:
     if: github.ref_type != 'tag'
     runs-on: ubuntu-latest
@@ -31,13 +32,14 @@ jobs:
       android: ${{ steps.diff.outputs.android }}
       ios: ${{ steps.diff.outputs.ios }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { fetch-depth: 0 }
       - id: diff
         env:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
-          files=$(git diff --name-only "$BASE" HEAD) || files=.github/  # No usable base commit, so every job runs.
+          files=.github/  # On main, or without a usable base commit, every job runs.
+          [ "$GITHUB_REF" = refs/heads/main ] || files=$(git diff --name-only "$BASE" HEAD) || files=.github/
           echo "$files"
           grep -qvE '^(apps/(android|ios)/|docs/)|\.md$' <<<"$files" && echo api-web=true >> "$GITHUB_OUTPUT"
           grep -qE '^(\.github/|api/|apps/android/|apps/api/src/data/common-passwords\.txt$|crypto/|packets/getu/manifest\.json$)' <<<"$files" && echo android=true >> "$GITHUB_OUTPUT"
@@ -47,9 +49,9 @@ jobs:
   scans:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: bash tools/anonymity-scan.sh
@@ -68,9 +70,9 @@ jobs:
     if: needs.changes.outputs.api-web == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with: { node-version: 22, cache: pnpm }
       - run: pnpm install --frozen-lockfile
       - run: docker compose -f compose.test.yaml up -d --wait
@@ -105,7 +107,7 @@ jobs:
           SUPPORT_PK: ${{ vars.SUPPORT_PK }}
           FEEDBACK_PK: ${{ vars.FEEDBACK_PK }}
         run: test -n "$PUBLIC_URL" && [[ "$ESCROW_PK" =~ ^([0-9a-f]{64})?$ && "$SUPPORT_PK" =~ ^([0-9a-f]{64})?$ && "$FEEDBACK_PK" =~ ^([0-9a-f]{64})?$ ]]
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
       - env:
           PUBLIC_URL: ${{ vars.PUBLIC_URL }}
@@ -117,7 +119,7 @@ jobs:
             --build-arg APP_ENV=prod --build-arg "APP_VERSION=$GITHUB_REF_NAME" --build-arg "PUBLIC_URL=$PUBLIC_URL" --build-arg "ESCROW_PK=$ESCROW_PK" --build-arg "SUPPORT_PK=$SUPPORT_PK" --build-arg "FEEDBACK_PK=$FEEDBACK_PK" .
           docker create --name web-build web-build
           docker cp web-build:/repo/apps/web/dist/build.json build.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: build-json, path: build.json }
 
   release:
@@ -126,7 +128,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with: { name: build-json }
       - env:
           GH_TOKEN: ${{ github.token }}
@@ -140,10 +142,10 @@ jobs:
     if: needs.changes.outputs.android == 'true'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
         with: { distribution: temurin, java-version: 21 }
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@ed408507eac070d1f99cc633dbcf757c94c7933a # v4
       - run: cd apps/android && ./gradlew testDebugUnitTest
 
   ios:
@@ -151,8 +153,8 @@ jobs:
     if: needs.changes.outputs.ios == 'true'
     runs-on: macos-26
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: pnpm/action-setup@b906affcce14559ad1aafd4ab0e942779e9f58b1 # v4
       - run: brew install xcodegen
       # Some macos-26 images ship Xcode without an iOS simulator runtime, so make sure the test device exists.
       - name: simulator
@@ -170,8 +172,8 @@ jobs:
   docs:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with: { python-version: "3.12" }
       - run: pip install -r requirements-docs.txt
       - run: zensical build --strict

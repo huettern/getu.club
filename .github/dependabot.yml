@@ -1,0 +1,15 @@
+# Images and actions are pinned by digest and commit, so their updates only arrive through these pull requests.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directories: [/apps/api, /apps/web]
+    schedule: { interval: weekly }
+    commit-message: { prefix: infra }
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+    commit-message: { prefix: infra }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    commit-message: { prefix: ci }
