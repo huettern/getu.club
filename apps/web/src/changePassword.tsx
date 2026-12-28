@@ -6,6 +6,7 @@ import { PasswordInput, Shell, tooMany, useLoginPage } from './auth'
 import { changePassword, KdfRefused } from './crypto/flow'
 import { keyState } from './crypto/store'
 import { lengthProblem, PASSWORD_MAX, PASSWORD_MIN, passwordProblem, ruleText, weakText } from './password'
+import { NoSession } from './session'
 
 const WRONG = 'Das alte Passwort stimmt nicht.'
 
@@ -72,7 +73,7 @@ export function ChangePassword() {
   const nav = useNavigate()
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
   if (me.isLoading) return null
-  if (!me.data) return <Navigate to="/login" replace />
+  if (!me.data) return <NoSession q={me} />
   if (keyState().support) return <Navigate to="/" replace />
   return <Shell><ChangeForm me={me.data} onDone={() => nav(-1)} /></Shell>
 }

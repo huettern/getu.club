@@ -8,6 +8,7 @@ import { cleanTitle, code, isHeld } from './elementSearch'
 import { CAT_LABEL } from './listEdit'
 import { pict } from './Element'
 import { numericDate } from './dates'
+import { NoSession } from './session'
 
 
 function Handout({ l, who, leader, club }: { l: ElementList; who: string; leader: string; club: string }) {
@@ -55,7 +56,7 @@ export function ElementPrint() {
   const held = !!fields?.held.size && fields.clubId === me.data?.club?.id
   const people = useQuery({ queryKey: ['people'], queryFn: api.people, enabled: held && me.data?.name === '' })
   if (me.isLoading) return null
-  if (!me.data) return <Navigate to="/login" replace />
+  if (!me.data) return <NoSession q={me} />
   if (needsClub(me.data)) return <Navigate to="/verein" replace />
   if (me.data.name === '' && !held) return <p role="status" className="print-page">Zum Drucken muss dein Schlüssel offen sein. <Link to={`/elemente/uebungen/${id}`}>Zurück zur Übung</Link></p>
   const leader = me.data.name || (people.data?.find((p) => p.id === me.data!.id)?.name ?? '')

@@ -185,6 +185,7 @@ export function Invite() {
   const [error, setError] = useState('')
   const invite = useQuery({ queryKey: ['invite', token], queryFn: () => api.invite(token) })
   const min = invite.data?.passwordMinLength ?? 0
+  const sending = useRef(false) // A double tap must not redeem the link twice.
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
@@ -193,14 +194,18 @@ export function Invite() {
     if (short) return setError(short)
     if (password !== f.get('again')) return setError('Die beiden Passwörter sind nicht gleich.')
     // The server never sees the password, so the weak-password rule runs here (ADR 0016 decision 2).
-    const weak = await passwordProblem(password, { minLength: min, words: [invite.data?.email?.split('@')[0] ?? '', invite.data?.name ?? ''] })
-    if (weak) return setError(weakText(weak))
+    if (sending.current) return
+    sending.current = true
     try {
+      const weak = await passwordProblem(password, { minLength: min, words: [invite.data?.email?.split('@')[0] ?? '', invite.data?.name ?? ''] })
+      if (weak) return setError(weakText(weak))
       qc.setQueryData(['me'], await acceptInvite(token, password))
       nav('/')
     } catch (err) {
       const code = err instanceof ApiError ? err.code : ''
       setError(tooMany(err) || (code === 'email_taken' ? 'Diese E-Mail-Adresse gehört schon jemand anderem.' : code === 'invite_invalid' ? 'Der Link ist ungültig oder abgelaufen.' : 'Das hat nicht geklappt. Versuche es nochmals.'))
+    } finally {
+      sending.current = false
     }
   }
   if (invite.isLoading) return null

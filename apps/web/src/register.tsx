@@ -107,8 +107,8 @@ export function Steps({ token, info, reread }: { token: string; info: Registrati
     setError('')
     if (step === 0) {
       // The server never sees the password, so the weak-password rule runs here (ADR 0016 decision 2).
-      const weak = await passwordProblem(v.password, { minLength: min, words: [info.email.split('@')[0], v.firstName, v.lastName] })
-      if (weak) return setError(weakText(weak))
+      const weak = await passwordProblem(v.password, { minLength: min, words: [info.email.split('@')[0], v.firstName, v.lastName] }).catch(() => 'offline')
+      if (weak) return setError(weak === 'offline' ? 'Das hat nicht geklappt. Versuche es nochmals.' : weakText(weak))
     }
     if (step < 2) return setStep(step + 1)
     setBusy(true)

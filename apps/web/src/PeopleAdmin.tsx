@@ -1,4 +1,4 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useRef, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, CoachFunction, Invite, Me, Person } from './api'
@@ -55,8 +55,11 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
   const [copied, setCopied] = useState(false)
   const [note, setNote] = useState('')
   const state = person ? loginState(person) : 'none'
+  const busy = useRef(false)
   /** Runs an action; shows the API refusal inline and refreshes the list. */
   const go = async (fn: () => Promise<unknown>, done = false) => {
+    if (busy.current) return // A double tap must not add the person twice.
+    busy.current = true
     try {
       await fn()
       setErr('')
@@ -64,6 +67,7 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
     } catch (e) {
       setErr(errText(e))
     } finally {
+      busy.current = false
       qc.invalidateQueries({ queryKey: ['people'] })
       qc.invalidateQueries({ queryKey: ['js-missing'] })
     }

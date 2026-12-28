@@ -5,6 +5,7 @@ import { api, ApiError, Me } from './api'
 import { Shell, tooMany } from './auth'
 import { addDays, formatDate, today } from './dates'
 import { bannerText, deadlineOpen, resendLabel, resendLeft, waitText, writeDismissal } from './emailStep'
+import { NoSession } from './session'
 
 /** Error text for POST /me/email. */
 export const mailError = (e: unknown) =>
@@ -81,7 +82,7 @@ export function EmailStep() {
   const [error, setError] = useState('')
   const left = useLeft(sent?.at ?? 0)
   if (me.isLoading) return null
-  if (!me.data) return <Navigate to="/login" replace />
+  if (!me.data) return <NoSession q={me} />
   if (me.data.emailVerified) return <Navigate to="/" replace />
   const { name, email, usernameLoginUntil: until } = me.data
   const open = deadlineOpen(until, today())

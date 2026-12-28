@@ -175,7 +175,7 @@ export function Start() {
                 {open.slice(0, 3).map(({ slot, session: t, groupSession: g, myConflict }) => (
                   <div key={slot.id} className="sopen">
                     <span><b>{formatDay(t.date)} · {groupLabel(g.group)}</b><small>{t.startTime}–{t.endTime} · {t.training.name}</small>{myConflict && <small className="open">Du leitest dann schon {myConflict.group.name}</small>}</span>
-                    <button data-write className="btn take" aria-label={`Übernehmen, ${groupLabel(g.group)}, ${formatDay(t.date)}`} onClick={() => (!myConflict || window.confirm(conflictQuestion(myConflict.group.name))) && run(async () => { await api.claim(slot.id); setDone({ id: slot.id, label: `${formatDay(t.date)} · ${groupLabel(g.group)}`, undo: canUndo(t.date, t.startTime) }) })}>Übernehmen</button>
+                    <button data-write className="btn take" aria-label={`Übernehmen, ${groupLabel(g.group)}, ${formatDay(t.date)}`} onClick={() => (!myConflict || window.confirm(conflictQuestion(myConflict.group.name))) && run(async () => { await api.claim(slot.id); setDone({ id: slot.id, label: `${formatDay(t.date)} · ${groupLabel(g.group)}`, undo: canUndo(t.date, t.startTime) }) }, '', slot.id)}>Übernehmen</button>
                   </div>
                 ))}
                 <Link to="/leiterplanung"><b>Alle in der Leiterplanung</b><Chev /></Link>

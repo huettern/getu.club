@@ -19,6 +19,11 @@ const ACTION: Record<RosterTodo['action'], string> = {
   remove: 'Ist kein Mitglied mehr',
 }
 
+const members = (m: Map<string, { removed?: boolean }>) => {
+  const n = [...m.values()].filter((x) => !x.removed).length
+  return n === 1 ? '1 Mitglied' : `${n} Mitglieder`
+}
+
 /** Admin page «Schlüssel»: the account's recovery sheet, the club's keys and roster, what waits for release, rotation and the escrow switch. */
 export function AdminKeys() {
   const me = useOutletContext<Me>()
@@ -82,7 +87,7 @@ export function AdminKeys() {
         )}
         {c && setUp && (
           <>
-            <p>Die Mitgliederliste ist geprüft: {[...c.roster.members.values()].filter((m) => !m.removed).length} Mitglieder, Stand Eintrag {c.roster.head!.seq}, Prüfsumme <code>{c.roster.head!.hash.slice(0, 16).match(/.{4}/g)!.join(' ')}</code>.</p>
+            <p>Die Mitgliederliste ist geprüft: {members(c.roster.members)}, Stand Eintrag {c.roster.head!.seq}, Prüfsumme <code>{c.roster.head!.hash.slice(0, 16).match(/.{4}/g)!.join(' ')}</code>.</p>
             <p>{c.keys.keyedAdmins >= 2 ? `Admins mit Schlüssel: ${c.keys.keyedAdmins}.` : <>Admins mit Schlüssel: {c.keys.keyedAdmins}. Für persönliche Daten braucht der Verein mindestens zwei, bitte richte den zweiten Admin ein.<Help id="zwei-admins" /></>}</p>
             {rotating.length > 0 && (
               <>
@@ -113,7 +118,7 @@ export function AdminKeys() {
               </li>
             ))}
           </ul>
-          <p className="muted sm">Beim ersten Schlüssel einer Person vertraut das System dem Server (die Person kann sich nicht ausweisen). Vergleiche deshalb persönlich mit den anderen Admins die Prüfsumme der Mitgliederliste (oben), bevor Admins oder J+S-Coaches freigegeben werden: Zeigt der Server zwei Admins verschiedene Listen, fällt es so auf.</p>
+          <p className="muted sm">Vergleiche vor der Freigabe eines Admins oder J+S-Coaches die Prüfsumme der Mitgliederliste (oben) persönlich mit den anderen Admins. So merkt ihr, wenn jemand etwas vertauscht hat.</p>
         </section>
       )}
 
@@ -125,7 +130,7 @@ export function AdminKeys() {
         </section>
       )}
 
-      {c && setUp && <Reseal me={me} />}
+      {c && setUp && <Reseal me={me} oneAdmin={c.keys.keyedAdmins < 2} />}
 
       {c && setUp && crkIncomplete(c) && (
         <section>
@@ -190,7 +195,7 @@ const RESEAL_ERROR: Record<string, string> = {
 }
 
 /** The one-time encryption of the club's data and the re-seal of older keys (spec §6.4); runs in this tab, batch by batch. */
-function Reseal({ me }: { me: Me }) {
+function Reseal({ me, oneAdmin }: { me: Me; oneAdmin: boolean }) {
   const left = useQuery({ queryKey: ['reseal', me.club?.id], queryFn: () => api.reseal(1), retry: false })
   const [busy, setBusy] = useState(false)
   const [r, setR] = useState<ResealResult | null>(null)
@@ -214,7 +219,8 @@ function Reseal({ me }: { me: Me }) {
       {(n === undefined || n > 0 || !!r?.failed) && (
         <>
           <p>{n === undefined ? 'Prüft, was noch offen ist …' : `Noch offen: ${n}. Das Verschlüsseln läuft in diesem Tab. Lass ihn offen, bis es fertig ist.`}</p>
-          <button type="button" className="btn primary" disabled={busy || left.isLoading} onClick={run}>{busy ? 'Verschlüsselt …' : 'Jetzt verschlüsseln'}</button>
+          <button type="button" className="btn primary" disabled={busy || left.isLoading || oneAdmin} onClick={run}>{busy ? 'Verschlüsselt …' : 'Jetzt verschlüsseln'}</button>
+          {oneAdmin && <p>{RESEAL_ERROR.key_setup_required}</p>}
         </>
       )}
       {r && <p role="status">{r.written} verschlüsselt{r.failed > 0 && `, ${r.failed} nicht lesbar und übersprungen`}.</p>}

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, Participant, Me, Training } from './api'
@@ -71,6 +71,7 @@ export function AdminGymnasts() {
   const [archived, setArchived] = useState(false)
   const [status, setStatus] = useState('')
   const [err, setErr] = useState('')
+  const adding = useRef(false) // A double tap must not add the gymnast twice.
   if (gymnasts.isError || people.isError || !trainings) return gymnasts.isError ? <p role="alert" className="error">Die Turner:innen konnten nicht geladen werden.</p> : null
   const all = gymnasts.data ?? []
   const gid = groupId || groups[0]?.id || ''
@@ -91,6 +92,8 @@ export function AdminGymnasts() {
   }
   const add = (e: React.FormEvent) => {
     e.preventDefault()
+    if (adding.current) return
+    adding.current = true
     run(async () => {
       const g = await api.createParticipant(existing ? { personId, groupIds: [gid] } : { firstName: first.trim(), lastName: last.trim(), groupIds: [gid] })
       setFirst('')
@@ -98,7 +101,7 @@ export function AdminGymnasts() {
       setPersonId('')
       pick(gid)
       return `${g.name} zu ${groups.find((x) => x.id === gid)?.name} hinzugefügt`
-    })
+    }).finally(() => (adding.current = false))
   }
   const pickable = (people.data ?? []).filter((p) => !groupOf(p))
   const personOptions = pickable.map((p) => ({ value: p.id, label: p.name, sub: p.roles.includes('coach') ? ROLE_LABEL[uiRole(p.roles)] : undefined }))

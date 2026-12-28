@@ -1,8 +1,8 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
 import { VerifyBuild } from './VerifyBuild'
-import { Link, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useOutletContext } from 'react-router-dom'
+import { Link, Navigate, Outlet, Route, Routes, useLocation, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ACTING_ENDED, ActingEnded, api, ApiError, CLIENT_OUTDATED, endActing, Feature, Me, PRIVACY_REQUIRED } from './api'
+import { ACTING_ENDED, ActingEnded, api, ApiError, CLIENT_OUTDATED, endActing, Feature, Me, PRIVACY_REQUIRED, SESSION_ENDED } from './api'
 import { Register, RegisterForm } from './register'
 import { PrivacyGate } from './privacy'
 import { AccountDeleted, DeleteAccount } from './deleteAccount'
@@ -41,8 +41,9 @@ import { ActingBar } from './ActingBar'
 import { ActingSwitch, Target, useSwitchView } from './ActingSwitch'
 import { Sheet } from './Sheet'
 import { KeyBar, KeyNotice, OwnKey, SheetPrint } from './KeyBar'
+import { logout, NoSession } from './session'
 import { AdminKeys } from './Schluessel'
-import { keyState, resetKeys, useKeyState } from './crypto/store'
+import { keyState, resetKeys, setKeyState, useKeyState } from './crypto/store'
 import { AdminSupport, PlatformSupport, SupportBar, SupportEnded, SupportGate, useBinding } from './Support'
 import { PlatformShell } from './PlatformShell'
 import { PlatformClubs, PlatformNewClub } from './PlatformClubs'
@@ -95,8 +96,6 @@ function More({ me, manager, switchClub, logout, feedback, openSwitch }: { me: M
 }
 
 function Layout() {
-  const nav = useNavigate()
-  const qc = useQueryClient()
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
   const binding = useBinding(me.data)
   const { support: sup, fields } = useKeyState()
@@ -139,6 +138,9 @@ function Layout() {
   }, [view, path])
   // An expired session (or a logout elsewhere) must not leave keys in memory.
   useEffect(() => { if (!me.isLoading && !me.data) resetKeys() }, [me.isLoading, me.data])
+  // After a switch of club, in this tab or another, the previous club's keys must neither open nor seal anything.
+  const club = me.data?.club?.id
+  useEffect(() => { if (!sup && fields && club && fields.clubId !== club) setKeyState({ fields: undefined }) }, [sup, fields, club])
   // Support mode is read-only: app.css hides every `data-write` control (also in portals, hence on the root).
   useEffect(() => {
     document.documentElement.classList.toggle('support-ro', !!sup)
@@ -147,20 +149,13 @@ function Layout() {
   if (me.isLoading) return null
     // The notice in App offers the retry, a login page would not help.
   if (!me.data && me.error instanceof ApiError && me.error.code === 'acting_ended') return null
-  if (!me.data || !who) return <Navigate to="/login" replace />
+  if (!me.data || !who) return <NoSession q={me} />
   // Only before the shell first shows: a switch drops this answer, and a blank page here would take the focus with it.
   if (binding.isLoading && !shown.current) return null
   if (sup?.ended) return <SupportEnded />
   if (!sup && binding.data) return <SupportGate s={binding.data} />
   if (!sup && (needsClub(me.data) || me.data.club?.status === 'suspended')) return <Navigate to="/verein" replace />
   if (!sup && !me.data.actingBy && needsEmailStep(me.data, readDismissal(), today())) return <Navigate to="/email-hinterlegen" replace />
-  const logout = async () => {
-    await api.logout().catch(() => {})
-    qc.clear()
-    resetKeys()
-    if (sup) location.assign('/login') // the full load also drops what was decrypted
-    else nav('/login')
-  }
   const several = (clubs.data?.length ?? 0) > 1
   const has = (f: Feature) => hasFeature(me.data, f)
   const manager = me.data.roles.some((r) => r === 'head_coach' || r === 'club_admin')
@@ -272,6 +267,20 @@ export function App() {
     window.addEventListener(ACTING_ENDED, on)
     return () => window.removeEventListener(ACTING_ENDED, on)
   }, [qc])
+  const [signedOut, setSignedOut] = useState(false)
+  const path = useLocation().pathname
+  useEffect(() => {
+    const on = () => {
+      resetKeys() // Layout's own reset does not run on «/verein» or under the privacy gate.
+      setMustAccept(false) // The gate would stand in front of the login.
+      // Without a `me` nobody was logged in here, so there is nothing to explain.
+      if (!qc.getQueryData(['me'])) return
+      setSignedOut(true)
+      qc.setQueryData(['me'], null) // Every page without `me` goes to the login.
+    }
+    window.addEventListener(SESSION_ENDED, on)
+    return () => window.removeEventListener(SESSION_ENDED, on)
+  }, [qc])
   useEffect(() => {
     const on = () => setOutdated(true)
     window.addEventListener(CLIENT_OUTDATED, on)
@@ -291,6 +300,7 @@ export function App() {
           <button type="button" className="btn" onClick={() => setEnded(undefined)}>Verstanden</button>
         </div>
       )}
+      {signedOut && path === '/login' && <div role="alert" className="email-banner"><p>Du wurdest abgemeldet. Melde dich wieder an. Nicht gespeicherte Eingaben sind verloren.</p><button type="button" className="btn" onClick={() => setSignedOut(false)}>Verstanden</button></div>}
       {env && env !== 'prod' && <div className="env">{ENV_NAME[env]}</div>}
       {/* In place of every page: the server refuses all of them until the agreement is accepted. */}
       {mustAccept ? <PrivacyGate onDone={() => (qc.removeQueries({ predicate: (q) => q.queryKey[0] !== 'env' }), setMustAccept(false))} /> : <Routes>

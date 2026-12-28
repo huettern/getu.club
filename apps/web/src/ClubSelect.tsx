@@ -5,7 +5,8 @@ import { api } from './api'
 import { errText } from './act'
 import { initials, logoUrl, roleLabels } from './club'
 import { useLoginPage } from './auth'
-import { keyState } from './crypto/store'
+import { keyState, setKeyState } from './crypto/store'
+import { logout, NoSession } from './session'
 
 /** Shown after login with several memberships, and from «Verein wechseln» (change club). Only the current club's logo can be fetched, so the other cards show initials. */
 export function ClubSelect() {
@@ -16,21 +17,17 @@ export function ClubSelect() {
   const clubs = useQuery({ queryKey: ['clubs'], queryFn: api.clubs })
   const { privacyUrl } = useLoginPage()
   if (me.isLoading) return null
-  if (!me.data) return <Navigate to="/login" replace />
+  if (!me.data) return <NoSession q={me} />
   const choose = async (id: string) => {
     try {
       const next = await api.chooseClub(id)
+      setKeyState({ fields: undefined }) // The keys too: the new club's are loaded in the shell.
       qc.clear() // Every cached answer belongs to the previous club.
       qc.setQueryData(['me'], next)
       nav('/')
     } catch (e) {
       setError(errText(e))
     }
-  }
-  const logout = async () => {
-    await api.logout().catch(() => {})
-    qc.clear()
-    nav('/login')
   }
   const list = clubs.data ?? []
   // A platform admin without any membership has nothing to choose.

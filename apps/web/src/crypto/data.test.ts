@@ -108,6 +108,17 @@ describe('data layer', () => {
   })
 })
 
+describe('names read so far', () => {
+  it('are forgotten with the keys of the club', async () => {
+    const d = await import('./data')
+    setKeyState({ fields: keys() })
+    d.openPeople(keys(), [])
+    expect(d.peopleKnown()).toBe(true)
+    setKeyState({ fields: undefined })
+    expect(d.peopleKnown()).toBe(false)
+  })
+})
+
 describe('unreadable values', () => {
   const bad = (table: string, column: string, id: string) => k.b64(k.sealField(ck2, club, table, id, column, 1, 2, 'x')) // sealed for another place: does not open
   it('pay rates show no number and refuse a save', async () => {

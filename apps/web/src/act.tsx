@@ -1,4 +1,4 @@
-import { ReactNode, useEffect, useState } from 'react'
+import { ReactNode, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from './api'
 import { keyState } from './crypto/store'
@@ -17,7 +17,8 @@ const TEXT: Record<string, string> = {
   js_number_taken: 'Diese J+S-Nummer gehört schon jemand anderem.',
   last_admin: 'Mindestens ein Admin muss aktiv bleiben.',
   cannot_lock_self: 'Das eigene Login lässt sich nicht sperren.',
-  person_in_use: 'Diese Person ist im Plan eingeteilt. Sperre stattdessen das Login.',
+  person_in_use: 'Diese Person ist noch im Plan eingeteilt (kommende Trainings oder Stammleitung). Nimm sie dort zuerst heraus.',
+  account_shared: 'Dieses Login gehört nicht nur zu deinem Verein. Nur die Person selbst kann es ändern.',
   already_member: 'Diese Person ist schon Mitglied in diesem Verein.',
   last_platform_admin: 'Es muss mindestens ein:e Plattform-Admin bleiben.',
   feature_off: 'Diese Funktion ist für deinen Verein ausgeschaltet.',
@@ -27,9 +28,17 @@ const TEXT: Record<string, string> = {
   not_found: 'Das gibt es nicht (mehr).',
   acting_ended: 'Die Ansicht ist beendet. Das wurde nicht gespeichert.',
   unknown: 'Das hat nicht geklappt. Versuche es nochmals.',
+  // The rest are not server codes but the messages of errors thrown in this tab before anything is sent.
+  keys_locked: 'Dein Schlüssel ist gesperrt. Entsperre ihn und versuche es nochmals.',
+  no_key: 'Der Verein kann das noch nicht speichern. Prüfe die Schlüssel unter Admin, Schlüssel.',
+  read_only: 'Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das unter Admin, Schlüssel lösen.',
+  bad_value: 'Diese Eingabe ist nicht erlaubt.',
+  unreadable: 'Ein gespeicherter Wert lässt sich nicht lesen. Deshalb wurde nichts gespeichert. Wende dich an deinen Admin.',
 }
+// `Live` shows these as errors; every other message is a success.
+const FAILURES = new Set(Object.values(TEXT))
 
-export const errText = (e: unknown) => TEXT[e instanceof ApiError ? e.code : 'unknown'] ?? TEXT.unknown
+export const errText = (e: unknown) => TEXT[e instanceof ApiError ? e.code : e instanceof Error ? e.message : 'unknown'] ?? TEXT.unknown
 /** For a toast: none for `acting_ended`, the notice in App.tsx already says it. */
 export const toastText = (e: unknown) => (e instanceof ApiError && e.code === 'acting_ended' ? '' : errText(e))
 
@@ -39,25 +48,39 @@ let guard: ((go: Go) => void) | undefined
 export const setUnsavedGuard = (g?: (go: Go) => void) => void (guard = g)
 export const askUnsaved = (go: Go) => (guard ? guard(go) : void go())
 
-/** Runs a mutation, turns API error codes into a message and refreshes all data afterwards. */
+/** While `key` is running, a second call gets the same promise: a double tap writes once. The key is free again after `after`. */
+export function single(flying: Map<string, Promise<void>>, key: string | undefined, act: () => Promise<void>, after: () => Promise<unknown>) {
+  const running = key === undefined ? undefined : flying.get(key)
+  if (running) return running
+  const p = act()
+  const done = p.finally(after)
+  if (key !== undefined) {
+    flying.set(key, p)
+    void done.finally(() => flying.delete(key))
+  }
+  return p
+}
+
+/** Runs a mutation, turns API error codes into a message and refreshes all data afterwards. A `key` keeps a double tap from writing twice. */
 export function useAct() {
   const qc = useQueryClient()
+  const flying = useRef(new Map<string, Promise<void>>())
   const [msg, setMsg] = useState('')
   useEffect(() => {
-    if (!msg) return
+    if (!msg || FAILURES.has(msg)) return // An error stays until it is closed.
     const t = setTimeout(() => setMsg(''), 8000)
     return () => clearTimeout(t)
   }, [msg])
-  const run = async <T,>(fn: () => Promise<T>, ok: string | ((r: T) => string) = '') => {
-    try {
-      const r = await fn()
-      setMsg(typeof ok === 'function' ? ok(r) : ok)
-    } catch (e) {
-      setMsg(toastText(e))
-    } finally {
-      qc.invalidateQueries()
-    }
-  }
+  const run = <T,>(fn: () => Promise<T>, ok: string | ((r: T) => string) = '', key?: string) =>
+    single(flying.current, key, async () => {
+      setMsg('') // So that the same error a second time shows and is announced again.
+      try {
+        const r = await fn()
+        setMsg(typeof ok === 'function' ? ok(r) : ok)
+      } catch (e) {
+        setMsg(toastText(e))
+      }
+    }, () => qc.invalidateQueries())
   return { msg, run }
 }
 export type Run = ReturnType<typeof useAct>['run']
@@ -65,4 +88,15 @@ export type Run = ReturnType<typeof useAct>['run']
 /** Controls that show a value stay visible in a support session but cannot be changed (ADR 0024). */
 export const Frozen = ({ children }: { children: ReactNode }) => <fieldset className="bare" disabled={!!keyState().support}>{children}</fieldset>
 
-export const Live = ({ msg }: { msg: string }) => <p role="status" className="toast">{msg}</p>
+/** Always mounted, also while empty: a screen reader often misses a live region that arrives together with its text. */
+export function Live({ msg }: { msg: string }) {
+  const [closed, setClosed] = useState(false)
+  useEffect(() => setClosed(false), [msg])
+  const failed = FAILURES.has(msg)
+  return (
+    <>
+      <p role="status" className="toast">{failed ? '' : msg}</p>
+      <p role="alert" className="toast error">{failed && !closed && <>{msg} <button type="button" className="link" onClick={() => setClosed(true)}>Schliessen</button></>}</p>
+    </>
+  )
+}

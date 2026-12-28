@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { api, ApiError } from './api'
 import { Shell } from './auth'
-import { resetKeys } from './crypto/store'
+import { logout } from './session'
 import { DeleteForm } from './deleteAccount'
 import { LEGAL, LegalLink } from './register'
 
 /** Shown in place of the app while the current privacy agreement is not accepted (ADR 0026 §7). */
 export function PrivacyGate({ onDone }: { onDone: () => void }) {
-  const nav = useNavigate()
-  const qc = useQueryClient()
   const privacy = useQuery({ queryKey: ['privacy'], queryFn: api.privacy, staleTime: 0 })
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
   const [ticked, setTicked] = useState(false)
@@ -31,13 +28,6 @@ export function PrivacyGate({ onDone }: { onDone: () => void }) {
       if (stale) (setTicked(false), void privacy.refetch())
       setError(stale ? 'Der Text wurde gerade geändert. Lies ihn nochmals und stimme neu zu.' : 'Das hat nicht geklappt. Versuche es nochmals.')
     }
-  }
-  const logout = async () => {
-    await api.logout().catch(() => {})
-    qc.clear()
-    resetKeys()
-    nav('/login')
-    onDone()
   }
   return (
     <Shell>

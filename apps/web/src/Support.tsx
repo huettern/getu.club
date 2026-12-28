@@ -87,7 +87,7 @@ export function AdminSupport() {
           {d.reads.some((r) => !d.grants.some((g) => g.grant_id === r.grant_id)) && <ul>{d.reads.filter((r) => !d.grants.some((g) => g.grant_id === r.grant_id)).reverse().map((r) => <li key={r.seq}>{stamp(r.at)}: {accessText(r)}</li>)}</ul>}
         </>
       )}
-      {msg && <Live msg={msg} />}
+      <Live msg={msg} />
       {dialog && <GrantDialog me={me} onClose={() => setDialog(false)} />}
     </section>
   )

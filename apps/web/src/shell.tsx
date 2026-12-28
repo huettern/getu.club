@@ -58,7 +58,7 @@ export function useFeedback(me: Me | undefined) {
           <FeedbackForm me={me} page={fb.page} draft={draft} setDraft={setDraft} onCancel={() => setFb(null)} onSent={() => (setDraft(emptyDraft()), setFb(null), setThanks(THANKS))} />
         </Sheet>
       )}
-      {thanks && <Live msg={thanks} />}
+      <Live msg={thanks} />
     </>
   )
   return { open: () => setFb({ page: capture() }), dialog }

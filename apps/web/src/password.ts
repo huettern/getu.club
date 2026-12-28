@@ -1,3 +1,8 @@
+import commonUrl from '../../api/src/data/common-passwords.txt?url'
+
+/** The list's digest, set by vite.config.ts. */
+declare const __COMMON_SRI__: string
+
 // The password rule (docs/adr/0016-walk-follow-ups.md, decision 2). The server never sees a password (ADR 0020), so this web rule is the reference: Android and iOS must match it.
 export const PASSWORD_MAX = 128
 /** The default of the platform setting `passwordMinLength`, for as long as the server's value (`/public/login-page`) is not there. */
@@ -18,9 +23,18 @@ const WEAK: Record<string, string> = {
 export const weakText = (reason?: string) => (reason && WEAK[reason]) || 'Passwort zu schwach'
 
 export type PasswordProblem = 'too_short' | 'common' | 'personal'
-// The list is the API's file (copied into the build image by the Dockerfile); it is a lazy chunk, loaded when a password is chosen.
+// The list is the API's file (copied into the build image by the Dockerfile). It is fetched only when a password is chosen, and not as a script chunk, which integrity.ts would preload on every page.
 let common: Promise<Set<string>> | undefined
-const commonList = () => (common ??= import('../../api/src/data/common-passwords.txt?raw').then((m) => new Set(m.default.split('\n').filter((l) => l && !l.startsWith('#')))))
+const commonList = () =>
+  (common ??= fetch(commonUrl, { integrity: __COMMON_SRI__ })
+    .then(async (r) => {
+      if (!r.ok) throw new Error('no_list')
+      return new Set((await r.text()).split('\n').filter((l) => l && !l.startsWith('#')))
+    })
+    .catch((e) => {
+      common = undefined // The next try loads it again.
+      throw e
+    }))
 const norm = (t: string) => t.normalize('NFKC').toLowerCase()
 const isLetter = (ch: string) => /\p{L}/u.test(ch)
 

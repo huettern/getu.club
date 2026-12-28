@@ -142,7 +142,7 @@ function ImportCard() {
           </div>
         </>
       )}
-      {act.msg && <Live msg={act.msg} />}
+      <Live msg={act.msg} />
     </section>
   )
 }
@@ -182,7 +182,7 @@ function AbbrEditor({ initial }: { initial: ElementAbbreviation[] }) {
         <button data-write type="button" className="btn" disabled={rows.length >= 200} onClick={() => setRows([...rows, { abbr: '', expansion: '' }])}>Zeile hinzufügen</button>
         <button data-write type="button" className="btn primary" disabled={bad} onClick={save}>Speichern</button>
       </div>
-      {msg && <Live msg={msg} />}
+      <Live msg={msg} />
     </>
   )
 }

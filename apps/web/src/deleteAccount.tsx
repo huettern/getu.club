@@ -7,6 +7,7 @@ import { currentAuthKey } from './crypto/flow'
 import { keyState, resetKeys } from './crypto/store'
 import { allChosen, deletionFailure, OwnedClub } from './deletionLogic'
 import { dropDrafts } from './drafts'
+import { NoSession } from './session'
 
 /** «Konto löschen» (ADR 0027 §6): what goes, what stays, the password and, for the only admin, what happens to the club. */
 export function DeleteForm({ me, onCancel }: { me: Me; onCancel: () => void }) {
@@ -70,7 +71,7 @@ export function DeleteAccount() {
   const nav = useNavigate()
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
   if (me.isLoading) return null
-  if (!me.data) return <Navigate to="/login" replace />
+  if (!me.data) return <NoSession q={me} />
   if (keyState().support) return <Navigate to="/" replace />
   return <Shell><DeleteForm me={me.data} onCancel={() => nav(-1)} /></Shell>
 }

@@ -87,7 +87,7 @@ export function PlatformSystem() {
       {tab === 'feedback' && <PlatformFeedback />}
       {tab === 'protokoll' && <PlatformLog />}
       </SubNav>
-      {msg && <Live msg={msg} />}
+      <Live msg={msg} />
     </>
   )
 }
@@ -151,7 +151,7 @@ function Admins() {
         </table>
       </div>
       <p className="muted sm">Die oder der letzte Plattform-Admin kann nicht entfernt werden, auch nicht sich selbst.</p>
-      {msg && <Live msg={msg} />}
+      <Live msg={msg} />
     </section>
   )
 }

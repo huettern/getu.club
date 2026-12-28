@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { api, endActing, ApiError } from './api'
+import { api, endActing, ApiError, SESSION_ENDED } from './api'
 import { resetKeys, setKeyState } from './crypto/store'
 
 const answer = (status: number, body: string) => vi.stubGlobal('fetch', vi.fn(async () => new Response(body || null, { status })))
@@ -116,4 +116,13 @@ it('a club without the calendar still opens its lists, and asks for the calendar
   await api.elementLists()
   await api.elementLists()
   expect(sent.filter((u) => u.endsWith('/calendar'))).toHaveLength(1)
+})
+
+it('a lost session is announced, a wrong password is not', async () => {
+  const seen: string[] = []
+  vi.stubGlobal('dispatchEvent', (e: Event) => (seen.push(e.type), true))
+  answer(401, '{"code":"invalid_credentials"}'); await expect(api.logoutAll()).rejects.toBeInstanceOf(ApiError)
+  expect(seen).toEqual([])
+  answer(401, '{"code":"unauthenticated"}'); await expect(api.logoutAll()).rejects.toBeInstanceOf(ApiError)
+  expect(seen).toEqual([SESSION_ENDED])
 })

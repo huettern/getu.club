@@ -52,7 +52,9 @@ fieldset { border: 1px solid var(--line); border-radius: var(--radius-md); }
 
 .logo { display: block; margin: 0 auto var(--space-4); }
 .toast { position: fixed; left: 50%; transform: translateX(-50%); width: max-content; max-width: calc(100% - 2 * var(--space-4)); bottom: 80px; z-index: 15; background: var(--surface-raised); color: var(--ink); border: 1px solid var(--line); box-shadow: 0 2px 8px color-mix(in srgb, var(--ink) 18%, transparent); padding: var(--space-2) var(--space-4); border-radius: 999px; font-weight: 500; }
-.toast:empty { display: none; }
+/* Not `display: none`: the empty region has to stay in the accessibility tree to announce what comes. */
+.toast:empty { padding: 0; border: 0; background: none; box-shadow: none; }
+.toast.error { color: var(--absent); border-color: var(--absent); }
 
 .env { background: var(--ink); color: #fff; text-align: center; font: 500 14px/20px var(--font-sans); padding: 2px var(--space-2); }
 

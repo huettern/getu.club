@@ -77,7 +77,7 @@ function GroupCard({ s, g, me, run }: { s: Session; g: GroupSession; me: Me; run
           <li key={x.id}>
             {x.person ? <span className={'chip' + (x.person.id === me.id ? ' me' : '')}>{x.person.name}{x.person.id === me.id && ' (Du)'}</span> : <span className="chip open">Offen</span>}
             {!cancelled && !ended && !x.person && (
-              <button data-write className="btn primary" aria-label={`Übernehmen, ${what}`} onClick={() => run(() => api.claim(x.id), 'Übernommen.')}>Übernehmen</button>
+              <button data-write className="btn primary" aria-label={`Übernehmen, ${what}`} onClick={() => run(() => api.claim(x.id), 'Übernommen.', x.id)}>Übernehmen</button>
             )}
             {!cancelled && !ended && x.person?.id === me.id && !canRelease(s.date, s.startTime) && <small>Abgeben nicht mehr möglich. Melde dich bei der Hauptleitung.</small>}
             {!cancelled && !ended && x.person?.id === me.id && canRelease(s.date, s.startTime) && (

@@ -1,5 +1,17 @@
-import { expect, test } from 'vitest'
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { beforeAll, expect, test, vi } from 'vitest'
 import { lengthProblem, passwordProblem, pwLength, ruleText, weakText } from './password'
+
+// The browser fetches the list by URL and checks its digest; the test serves the file the same way.
+const file = readFileSync(new URL('../../api/src/data/common-passwords.txt', import.meta.url))
+const list = vi.fn(async (_url: string, _init: RequestInit) => new Response(file))
+beforeAll(() => void vi.stubGlobal('fetch', list))
+
+test('the common-password list is fetched with the digest of the file', async () => {
+  await passwordProblem('lea likes purple horses', { minLength: 10, words: [] })
+  expect(list.mock.calls[0][1].integrity).toBe('sha384-' + createHash('sha384').update(file).digest('base64'))
+})
 
 test('length counts code points, not UTF-16 units', () => {
   expect(pwLength('ab😀')).toBe(3)

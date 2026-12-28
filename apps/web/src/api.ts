@@ -229,6 +229,9 @@ const CLIENT = `web/${APP_VERSION}`
 /** Fired on a 426 `client_outdated` answer; the app shows a reload hint. */
 export const CLIENT_OUTDATED = 'client-outdated'
 
+/** Fired on a 401 `unauthenticated`: the session expired or was ended elsewhere. */
+export const SESSION_ENDED = 'session-ended'
+
 export class ApiError extends Error {
   /** `clubs`: only with `last_admin` of the account deletion (ADR 0027). */
   constructor(public status: number, public code: string, public retryAfter?: number, public reason?: string, public clubs?: { id: string; name: string }[]) {
@@ -304,6 +307,7 @@ async function req<T>(method: string, path: string, body?: unknown, raw?: boolea
       // `/me` answers with the real person, else a reload would land on the login page.
       if (me && method === 'GET' && path === '/me') return me as T
     }
+    if (p?.code === 'unauthenticated') globalThis.dispatchEvent(new Event(SESSION_ENDED))
     if (p?.code === 'privacy_acceptance_required') globalThis.dispatchEvent(new Event(PRIVACY_REQUIRED))
     throw new ApiError(res.status, p?.code ?? 'unknown', typeof p?.retryAfter === 'number' ? p.retryAfter : undefined, typeof p?.reason === 'string' ? p.reason : undefined, Array.isArray(p?.clubs) ? p.clubs : undefined)
   }

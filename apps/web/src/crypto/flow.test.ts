@@ -84,7 +84,7 @@ vi.mock('../api', async (orig) => {
 })
 import * as k from './keys'
 import { approve, escrowOff, escrowOn, wrapCrk, loadClub, readFloor, renewKeys, recoverClubKeys, newKeyAfterReset, replaceRecoveryKey, rotate, settleKeys, setupClub, unlockWithSheet, newSheet, changePassword, unlockWithPassword } from './flow'
-import { resetKeys, keyState } from './store'
+import { resetKeys, keyState, setKeyState } from './store'
 import { makeEntry, NIL, rowsOf, verifyRoster } from './roster'
 import { parseSheet, sheetText } from './sheet'
 import { selfSig } from './keys'
@@ -134,6 +134,32 @@ describe('setupClub', () => {
     await setupClub(me)
     expect(srv.rows).toHaveLength(2)
     expect(keyState().sheet?.club).toBe(true)
+  })
+})
+
+describe('a load that ends late', () => {
+  it('leaves no keys after a logout, and none of the old club after a switch', async () => {
+    await setupClub(me)
+    setKeyState({ fields: undefined })
+    const switched = loadClub(me)
+    setKeyState({ fields: undefined })
+    await switched
+    expect(keyState().fields).toBeUndefined()
+
+    const pending = { authKey: k.random(32), unlockKey: k.random(32) }
+    resetKeys({ pending })
+    srv.key = null
+    srv.authKey = k.b64(pending.authKey)
+    const settling = settleKeys(me)
+    resetKeys()
+    await settling.catch(() => {})
+    expect(keyState()).toEqual({})
+
+    resetKeys({ acct: k.newAccount(ADMIN) })
+    const loading = loadClub(me)
+    resetKeys()
+    await loading.catch(() => {})
+    expect(keyState()).toEqual({})
   })
 })
 

@@ -2,7 +2,7 @@ import { api, type GrantWrap, type SupportSession } from '../api'
 import * as k from './keys'
 import { canon, rowsOf, verifyRoster, type Roster } from './roster'
 import { parseSheet } from './sheet'
-import { armSupportExpiry, resetKeys } from './store'
+import { armSupportExpiry, keySession, resetKeys } from './store'
 
 // Support grants, their two logs and the support session's keys (crypto spec §9, ADR 0024).
 export type Grant = { grant_id: string; reason: string; scopes: number[]; support_pk: string; until: string }
@@ -154,9 +154,11 @@ export async function enterSupport(s: SupportSession, supportSk: Uint8Array, now
   try {
     await k.loadSodium()
     resetKeys()
+    const live = keySession()
     const roster = verifyRoster(s.clubId, rowsOf((await api.roster()).entries), null)
     const keys = await api.clubKeys()
     const { grant, held } = openGrant(s, roster, new Map(keys.scopes.map((x) => [x.scope, x.epoch])), supportSk, now)
+    if (!live()) return
     resetKeys({ support: { clubName: s.clubName, until: grant.until }, fields: { clubId: s.clubId, current: new Map(), held, readOnly: [1, 2, 3], keyedAdmins: keys.keyedAdmins, granted: grant.scopes } })
     armSupportExpiry()
   } finally {

@@ -5,7 +5,7 @@ import { ApiError, Me } from './api'
 import { RosterError } from './crypto/roster'
 import { loadClub, newKeyAfterReset, newSheet, ownKeyWarning, settleKeys, unlockWithPassword, unlockWithSheet } from './crypto/flow'
 import { fingerprint } from './crypto/keys'
-import { setKeyState, useKeyState } from './crypto/store'
+import { keySession, setKeyState, useKeyState } from './crypto/store'
 import { Sheet } from './Sheet'
 import { HelpLink, WithHelp } from './Help'
 
@@ -147,7 +147,9 @@ export function KeyBar({ me }: { me: Me }) {
   const club = useClub(me)
   const [unlock, setUnlock] = useState(false)
   useEffect(() => {
-    if (st.pending && !st.acct && !st.recoveryNeeded) settleKeys(me).catch((e) => setKeyState({ error: (e instanceof Error && UPGRADE[e.message]) || 'Dein Schlüssel konnte nicht eingerichtet oder geöffnet werden. Melde dich neu an.' }))
+    if (!st.pending || st.acct || st.recoveryNeeded) return
+    const live = keySession()
+    settleKeys(me).catch((e) => live() && setKeyState({ error: (e instanceof Error && UPGRADE[e.message]) || 'Dein Schlüssel konnte nicht eingerichtet oder geöffnet werden. Melde dich neu an.' }))
   }, [st.pending, st.acct, st.recoveryNeeded]) // `me` stays out: a changed object must not run the setup (and its `currentAuthKey` check) twice
   const admin = me.roles.includes('club_admin')
   const warn = club.error instanceof RosterError ? (club.error.code === 'fork' ? WARN.fork : WARN.bad) : club.data && ownKeyWarning(club.data) ? WARN.own : ''
@@ -166,6 +168,9 @@ export function KeyBar({ me }: { me: Me }) {
           <p>Dein Schlüssel ist gesperrt, zum Beispiel nach dem Neuladen. Entsperre ihn mit deinem Login-Passwort, damit neue Einträge verschlüsselt gespeichert werden. <HelpLink id="entsperren">Was ist das?</HelpLink></p>
           <button type="button" className="btn" onClick={() => setUnlock(true)}>Mit Passwort entsperren</button>
         </div>
+      )}
+      {st.acct && c?.roster.head && st.fields && !st.fields.held.size && me.name !== '' && (
+        <div className="email-banner" role="region" aria-label="Schlüssel"><p>Ein Admin muss dich noch freigeben. Bis dahin kannst du die verschlüsselten Namen und Angaben deines Vereins nicht lesen. Lade die Seite danach neu. <HelpLink id="freigabe">Was ist das?</HelpLink></p></div>
       )}
       {st.recoveryNeeded && <div className="email-banner" role="region" aria-label="Schlüssel"><p>Dein Schlüssel ist noch gesperrt.</p><button type="button" className="btn" onClick={() => setUnlock(true)}>Mit dem Blatt entsperren</button></div>}
       {todo && <div className="email-banner" role="region" aria-label="Schlüssel"><p>Bei den Vereinsschlüsseln wartet etwas auf dich.</p><Link className="btn" to="/admin/schluessel">Schlüssel verwalten</Link></div>}

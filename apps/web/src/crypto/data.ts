@@ -1,6 +1,7 @@
 import type { AttendanceDay, AttendanceGroup, AttendanceSave } from '../api'
 import { entryKey } from '../attendance'
 import { byName, displayNames, isHidden, NOT_GRANTED, UNREADABLE } from '../names'
+import { keyState, subscribe } from './store'
 import { bidxOf, canonAssignees, canonIds, canonRates, fieldOf, openCt, ratesOf, sealCt, type FieldKeys } from './fields'
 
 // Opens the sealed properties of answers and seals those of writes (ADR 0020 decision 6, spec §5). Loaded lazily by api.ts once this tab holds the club keys.
@@ -66,7 +67,10 @@ export const forClub = (id: string) => {
   club = id
   ;[names, functions, jsNumbers, groupNames, trainingNames, calendarLabels, calendarFrom, facilityNames].forEach((m) => m.clear())
   peopleRead = groupsRead = trainingsRead = calendarRead = facilitiesRead = false
+  payId = day = null
 }
+// Locking, logging out and switching the club drop the names with the keys.
+subscribe(() => forClub(keyState().fields?.clubId ?? ''))
 const nameless = (p: O) => p.lastName || p.email || 'Ohne Namen'
 const sortNames = <T extends O>(l: T[]): T[] => l.sort((a, b) => byName(a.name ?? '', b.name ?? '') || String(a.id).localeCompare(String(b.id)))
 /** The whole club's people: the display names are computed here (a person with an unreadable part shows as unreadable and sets nobody apart) and the list is ordered by them. */

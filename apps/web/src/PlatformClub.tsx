@@ -128,7 +128,7 @@ export function PlatformMembers() {
       {undo && (
         <p role="status" className="toast">Gespeichert. <button type="button" className="link" onClick={() => (run(() => api.patchPlatformMember(club.id, undo.m.personId, { role: undo.role }), 'Rückgängig gemacht.'), setUndo(null))}>Rückgängig</button></p>
       )}
-      {msg && !undo && <Live msg={msg} />}
+      <Live msg={undo ? '' : msg} />
     </>
   )
 }
@@ -310,7 +310,7 @@ function FeaturesForm({ club }: { club: PlatformClub }) {
           <button type="button" className="btn primary" onClick={() => run(() => api.patchPlatformClub(club.id, { features: draft }), 'Gespeichert.')}>Speichern</button>
         </div>
       )}
-      {msg && <Live msg={msg} />}
+      <Live msg={msg} />
     </>
   )
 }
@@ -378,7 +378,7 @@ export function PlatformSettingsTab() {
         </dl>
         <Link className="link" to={`/plattform/system/protokoll?verein=${club.id}`}>Plattform-Protokoll zu diesem Verein</Link>
       </section>
-      {msg && <Live msg={msg} />}
+      <Live msg={msg} />
     </div>
   )
 }

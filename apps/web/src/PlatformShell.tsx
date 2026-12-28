@@ -1,28 +1,22 @@
-import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { api } from './api'
 import { Icon } from './icons'
 import { SUPPORT_PK } from './crypto/keys'
 import { useBinding } from './Support'
+import { logout, NoSession } from './session'
 import { Account, FeedbackLink, ICONS, RailLink, useFeedback } from './shell'
 
 /** The platform area: its own petrol rail and no club content. Only for users with `Me.platformAdmin`. */
 export function PlatformShell() {
-  const nav = useNavigate()
-  const qc = useQueryClient()
   const path = useLocation().pathname
   const me = useQuery({ queryKey: ['me'], queryFn: api.me })
   const feedback = useFeedback(me.data)
   const binding = useBinding(me.data)
   if (me.isLoading || binding.isLoading) return null
-  if (!me.data) return <Navigate to="/login" replace />
+  if (!me.data) return <NoSession q={me} />
   // A support session has no platform routes (ADR 0024 decision 4).
   if (!me.data.platformAdmin || binding.data) return <Navigate to="/" replace />
-  const logout = async () => {
-    await api.logout().catch(() => {})
-    qc.clear()
-    nav('/login')
-  }
   const system = path.startsWith('/plattform/system')
   const users = path.startsWith('/plattform/benutzer')
   const support = path.startsWith('/plattform/support')

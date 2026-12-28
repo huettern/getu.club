@@ -28,7 +28,7 @@ export function SettingsCard<S extends object>({ s, patch, title, hint, children
       <p className="muted">{hint}</p>
       <Frozen>{children(s)}</Frozen>
       <div className="seg" style={{ justifyContent: 'space-between', alignItems: 'center' }}>{extra ?? <span />}<button data-write className="btn primary">Speichern</button></div>
-      {msg && <Live msg={msg} />}
+      <Live msg={msg} />
     </form>
   )
 }
@@ -117,7 +117,7 @@ function LogoCard() {
         {club?.hasLogo && <button data-write type="button" className="btn danger" onClick={() => run(async () => (await api.deleteLogo(), bumpLogo()), 'Logo entfernt.')}>Logo entfernen</button>}
       </div>
       {err && <p role="alert" className="error">{err}</p>}
-      {msg && <Live msg={msg} />}
+      <Live msg={msg} />
     </section>
   )
 }
@@ -229,7 +229,7 @@ export function AdminSystem() {
         <LogoCard />
       </div>
       <AuditLog />
-      {msg && <Live msg={msg} />}
+      <Live msg={msg} />
     </>
   )
 }

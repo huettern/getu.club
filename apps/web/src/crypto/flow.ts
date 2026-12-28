@@ -3,7 +3,7 @@ import * as k from './keys'
 import { makeEntry, NIL, ownKeyProblem, rowsOf, scopesOf, signerRule, verifyRoster, type Roster } from './roster'
 import type { FieldKeys } from './fields'
 import { parseSheet, sheetText } from './sheet'
-import { keyState, resetKeys, setKeyState } from './store'
+import { clubSession, keySession, keyState, resetKeys, setKeyState } from './store'
 
 // The steps of the key flows: derive, set up, unlock, and the club's keys and roster. The UI is in KeyBar.tsx and Schluessel.tsx; the primitives are in keys.ts.
 const NO_ID = new Uint8Array()
@@ -79,15 +79,15 @@ export async function changePassword(me: Me, oldPassword: string, newPassword: s
   await api.changePassword({ currentAuthKey: k.b64(old.authKey), password: verifier, wrapped: k.b64(k.wrapAmk(d.unlockKey, amk, me.accountId, 'password')) })
 }
 
-function open(accountId: string, key: Awaited<ReturnType<typeof api.accountKey>>, amk: Uint8Array) {
+function open(accountId: string, key: Awaited<ReturnType<typeof api.accountKey>>, amk: Uint8Array, live: () => boolean) {
   const a = k.openAmk(amk, accountId, k.unb64(key.sealAmk))
   if (k.hex(a.xPk) !== k.hex(k.unb64(key.xPk)) || k.hex(a.sPk) !== k.hex(k.unb64(key.sPk)) || !k.selfSigOk(accountId, a.xPk, a.sPk, k.unb64(key.sig))) throw new Error('key_mismatch')
   notInSupport()
-  setKeyState({ acct: a, amk, pending: undefined, recoveryNeeded: false, error: undefined })
+  if (live()) setKeyState({ acct: a, amk, pending: undefined, recoveryNeeded: false, error: undefined })
 }
 
 /** First setup, or the replacement after a reset: a new key pair, a password row and a recovery row, and the sheet to show once. */
-async function setup(accountId: string, d: k.Derived) {
+async function setup(accountId: string, d: k.Derived, live: () => boolean) {
   notInSupport()
   const a = k.newAccount(accountId)
   const amk = k.random(32)
@@ -99,25 +99,29 @@ async function setup(accountId: string, d: k.Derived) {
       { method: 'recovery', methodId: '', wrapped: k.b64(k.wrapAmk(k.recoveryWrapKey(rec), amk, accountId, 'recovery')) },
     ],
   })
-  setKeyState({ acct: a, amk, pending: undefined, recoveryNeeded: false, error: undefined, sheet: { club: false, text: sheetText(rec) } })
+  if (live()) setKeyState({ acct: a, amk, pending: undefined, recoveryNeeded: false, error: undefined, sheet: { club: false, text: sheetText(rec) } })
 }
 
-let settling: Promise<void> | undefined
+let settling: { done: Promise<void>; live: () => boolean } | undefined
 /** After a login or an accepted link: set up the account key, or open it with the password just typed. Rejects with the reason; the caller shows it. */
 export function settleKeys(me: Me) {
   const { pending, acct } = keyState()
   // While acting as a person no key is set up (ADR 0025); the real person's next own view does it.
   if (!pending || acct || me.actingBy) return Promise.resolve()
-  return (settling ??= run(me, pending, true).finally(() => (settling = undefined)))
+  if (settling?.live()) return settling.done // Never the promise of an earlier session: it writes nothing into this one.
+  const live = keySession()
+  const done: Promise<void> = run(me, pending, live, true).finally(() => { if (settling?.done === done) settling = undefined })
+  settling = { done, live }
+  return done
 }
 /** `verified`: the keys come from a login or an accepted link, so the server has checked the password; only those may replace a removed password row. */
-async function run(me: Me, pending: k.Derived, verified = false) {
+async function run(me: Me, pending: k.Derived, live: () => boolean, verified = false) {
   if (!me.accountId) throw new Error('no_account_id')
   await k.loadSodium()
   let key = await api.accountKey().catch((e) => (e instanceof ApiError && e.status === 404 ? null : Promise.reject(e)))
   if (!key) {
     try {
-      return await setup(me.accountId, pending)
+      return await setup(me.accountId, pending, live)
     } catch (e) {
       if (e instanceof ApiError && e.code === 'password_upgrade_required') {
         // The mail is the way forward: the client never sends the password. `passwordResetEnabled` is false while the server cannot send it.
@@ -130,14 +134,18 @@ async function run(me: Me, pending: k.Derived, verified = false) {
     }
   }
   const row = key.unlocks.find((u) => u.method === 'password')
-  if (!row) return setKeyState(verified ? { recoveryNeeded: true, pending } : { recoveryNeeded: true })
-  open(me.accountId, key, k.unwrapAmk(pending.unlockKey, me.accountId, 'password', NO_ID, k.unb64(row.wrapped)))
+  if (!row) {
+    if (live()) setKeyState(verified ? { recoveryNeeded: true, pending } : { recoveryNeeded: true })
+    return
+  }
+  open(me.accountId, key, k.unwrapAmk(pending.unlockKey, me.accountId, 'password', NO_ID, k.unb64(row.wrapped)), live)
 }
 
 /** After a reload: the password opens the key again. A wrong password rejects and leaves nothing behind. */
 export async function unlockWithPassword(me: Me, password: string) {
   if (!me.email) throw new Error('no_email')
-  await run(me, await derivePassword(me.email, password))
+  const live = keySession()
+  await run(me, await derivePassword(me.email, password), live)
 }
 
 /**
@@ -146,6 +154,7 @@ export async function unlockWithPassword(me: Me, password: string) {
  */
 export async function unlockWithSheet(me: Me, text: string, password?: string) {
   notInSupport()
+  const live = keySession()
   await k.loadSodium()
   const secret = parseSheet(text)
   const key = await api.accountKey()
@@ -163,16 +172,17 @@ export async function unlockWithSheet(me: Me, text: string, password?: string) {
       await api.changePassword({ currentAuthKey: k.b64(typed.authKey), password: verifier, wrapped: wrapped(d.unlockKey) })
     }
   }
-  open(me.accountId, key, amk)
+  open(me.accountId, key, amk, live)
 }
 
 /** After a reset without the sheet: a new key pair; a club admin has to share the club keys again. */
 export async function newKeyAfterReset(me: Me, password?: string) {
   notInSupport()
+  const live = keySession()
   // After a reload the typed password is derived again; `PUT /account/key` refuses a wrong one.
   const pending = keyState().pending ?? (me.email && password ? await derivePassword(me.email, password) : null)
   if (!pending || !me.accountId) throw new Error('password_needed')
-  await setup(me.accountId, pending)
+  await setup(me.accountId, pending, live)
 }
 
 /** A new account recovery sheet; the old one stops working. */
@@ -181,8 +191,9 @@ export async function newSheet(me: Me) {
   const { amk } = keyState()
   if (!amk || !me.accountId) throw new Error('locked')
   const rec = k.random(32)
+  const live = keySession()
   await api.putUnlock({ method: 'recovery', methodId: '', wrapped: k.b64(k.wrapAmk(k.recoveryWrapKey(rec), amk, me.accountId, 'recovery')) })
-  setKeyState({ sheet: { club: false, text: sheetText(rec) } })
+  if (live()) setKeyState({ sheet: { club: false, text: sheetText(rec) } })
 }
 
 // ---- the club ----
@@ -243,6 +254,7 @@ function raiseFloor(me: Me, roster: Roster, keys: Keys) {
 
 /** Loads the club and applies the floor: a scope below it is reloaded once (a rotation can land between the server's two queries), then stays read-only. */
 export async function loadClub(me: Me): Promise<ClubCtx> {
+  const live = clubSession(me.club!.id)
   let keys = await api.clubKeys()
   let { roster, todo, crkAt } = await loadRoster(me)
   let floor = raiseFloor(me, roster, keys)
@@ -254,7 +266,7 @@ export async function loadClub(me: Me): Promise<ClubCtx> {
   }
   const ctx = { roster, keys, todo, crkAt, readOnly: below(keys) }
   notInSupport()
-  setKeyState({ fields: fieldKeysOf(me, ctx) })
+  if (live()) setKeyState({ fields: fieldKeysOf(me, ctx) })
   return ctx
 }
 
@@ -353,6 +365,7 @@ export async function renewKeys(me: Me) {
  */
 export async function setupClub(me: Me) {
   const a = need()
+  const live = clubSession(me.club!.id)
   let { roster, keys } = await loadClub(me)
   if (roster.head && !roster.members.has(a.accountId)) throw new Error('already_set_up')
   if (!roster.head) {
@@ -360,7 +373,7 @@ export async function setupClub(me: Me) {
     roster = (await loadRoster(me)).roster
   }
   if (!roster.crk) {
-    await newCrkEntry(me)
+    await newCrkEntry(me, live)
     roster = (await loadRoster(me)).roster
   }
   const missing = SCOPES.filter((s) => !keys.scopes.some((x) => x.scope === s))
@@ -368,7 +381,8 @@ export async function setupClub(me: Me) {
 }
 
 /** A new club recovery key as a `recovery_key` entry. The sheet is shown before the append and withdrawn when it fails: a key that never landed must not be printed. */
-async function newCrkEntry(me: Me) {
+async function newCrkEntry(me: Me, live: () => boolean) {
+  if (!live()) throw new Error('locked') // The sheet could not be shown, so no key is added.
   const crk = k.boxKeypair()
   const { sPk, sSk } = k.crkSigner(crk.privateKey)
   k.wipe(sSk)
@@ -376,7 +390,7 @@ async function newCrkEntry(me: Me) {
   try {
     await append(me, { kind: 'recovery_key', accountId: NIL, roles: [], xPk: crk.publicKey, sPk, at: now() })
   } catch (e) {
-    setKeyState({ sheet: undefined })
+    if (live()) setKeyState({ sheet: undefined })
     throw e
   }
   return k.hex(crk.publicKey)
@@ -431,8 +445,8 @@ export async function wrapCrk(me: Me, replacing?: string) {
  * Replaces the club recovery key (ADR 0021 decision 3), each step resumable by running it again: 1 a new `recovery_key` entry (the server marks scopes 1 to 3 for rotation); 2 every held epoch to the new
  * key; 3 the next epochs of 1 to 3 (even where another admin created one: it may have wrapped to the old key). `resume`: step 1 is done. Step 2 stops with `sheet_void` when another admin replaced the key meanwhile.
  */
-async function replaceCrk(me: Me, resume: boolean) {
-  const crk = resume ? (await loadRoster(me)).roster.crk! : await newCrkEntry(me)
+async function replaceCrk(me: Me, resume: boolean, live: () => boolean) {
+  const crk = resume ? (await loadRoster(me)).roster.crk! : await newCrkEntry(me, live)
   await wrapCrk(me, crk)
   await rotate(me, [1, 2, 3])
 }
@@ -440,9 +454,10 @@ async function replaceCrk(me: Me, resume: boolean) {
 /** Replaces the club recovery key for another reason (a lost or exposed sheet), only while escrow is off; with escrow on the switch-off below does it. */
 export async function replaceRecoveryKey(me: Me) {
   notInSupport()
+  const live = clubSession(me.club!.id)
   const { escrowAt } = await api.clubKeys()
   if (escrowAt) throw new Error('escrow_on')
-  await replaceCrk(me, false)
+  await replaceCrk(me, false, live)
 }
 
 /**
@@ -450,10 +465,11 @@ export async function replaceRecoveryKey(me: Me) {
  * A `recovery_key` entry newer than `escrowAt` is step 1 done (an unfinished switch-off): the wraps are sent again, then the rest.
  */
 export async function escrowOff(me: Me) {
+  const live = clubSession(me.club!.id)
   const c = await loadClub(me)
   const { escrowAt } = c.keys
   if (!escrowAt) return
-  await replaceCrk(me, !!c.crkAt && Date.parse(c.crkAt) > Date.parse(escrowAt))
+  await replaceCrk(me, !!c.crkAt && Date.parse(c.crkAt) > Date.parse(escrowAt), live)
   await api.deleteEscrow()
 }
 

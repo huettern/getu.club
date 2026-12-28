@@ -5,6 +5,7 @@ import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@ta
 import './tokens.css'
 import './app.css'
 import { App } from './App'
+import { Crashed } from './session'
 import { isClubRequired, isClubSuspended, isFeatureOff, watchIdentity } from './club'
 
 // A 409 club_required means the session has no club. Refetching /me makes the shell route to the club selection.
@@ -26,7 +27,7 @@ new MutationObserver(() => document.querySelectorAll<HTMLTableElement>('table.st
 })).observe(document.body, { childList: true, subtree: true })
 
 // A data router, not BrowserRouter, so pages can block navigation with useBlocker.
-const router = createBrowserRouter([{ path: '*', element: <App /> }])
+const router = createBrowserRouter([{ path: '*', element: <App />, errorElement: <Crashed /> }])
 
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

@@ -33,7 +33,7 @@ function SeasonForm({ s, elsewhere }: { s: Season; elsewhere: string }) {
         <p className="muted">{seasonLine(s, today())}</p>
         <p className="muted">Gilt für den ganzen Verein: J+S-Kurse, Entschädigung und «Meine Einsätze». Ändern dürfen J+S-Coaches und Vereinsadmins; dieselbe Einstellung steht unter «{elsewhere}».</p>
         <div data-write className="row end"><button className="btn primary">Speichern</button></div>
-        {msg && <Live msg={msg} />}
+        <Live msg={msg} />
       </Frozen>
     </form>
   )
