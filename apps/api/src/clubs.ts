@@ -3,7 +3,7 @@ import type { PoolClient } from "pg";
 import { DEFAULT_ABBREVIATIONS } from "./abbreviations.js";
 import { audit, platformAudit } from "./audit.js";
 import { now } from "./clock.js";
-import { tx, withAccount, withClub, type Db } from "./db.js";
+import { tx, withAccount, withClub, type Db, logErr } from "./db.js";
 import { checkFeatures, FEATURES } from "./features.js";
 import { HttpError } from "./errors.js";
 import { esc, linkMail, mailReady, queueMail, wrapHtml } from "./mail.js";
@@ -155,7 +155,7 @@ export async function deleteClub(db: Db, slug: string, by: string, due?: Date) {
 /** Deletes the clubs whose 60 days after «Verein mitlöschen» are over (hourly, on the owner connection). */
 export async function purgeDeletedClubs(owner: Db, at: Date) {
   for (const { slug } of (await owner.query("SELECT slug FROM club WHERE status = 'suspended' AND delete_after <= $1", [at])).rows)
-    await deleteClub(owner, slug, "System", at).catch((e) => console.error("club deletion:", String(e))); // One failing club does not keep the others.
+    await deleteClub(owner, slug, "System", at).catch((e) => console.error("club deletion:", logErr(e))); // One failing club does not keep the others.
 }
 
 const CLUB_GRACE_MS = 60 * 86400_000;

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process";
 import { closeSync, createReadStream, openSync } from "node:fs";
 import { mkdir, readdir, rename, stat, unlink } from "node:fs/promises";
 import type { Config } from "./app.js";
-import { withClub, type Db, type Q } from "./db.js";
+import { withClub, type Db, type Q, logErr } from "./db.js";
 import { audit } from "./audit.js";
 import { getSettings } from "./settings.js";
 import { accountName } from "./clubs.js";
@@ -77,7 +77,7 @@ export function startBackupTimer(db: Db, cfg: Config) {
       }
       for (const b of list) if (Date.parse(b.at) < now.getTime() - s.backupKeepDays * 86400_000) await unlink(`${cfg.backupDir}/${b.name}`);
     } catch (e) {
-      console.error("backup timer:", String(e));
+      console.error("backup timer:", logErr(e));
     }
   };
   setInterval(tick, 60_000).unref();

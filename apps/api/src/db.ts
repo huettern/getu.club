@@ -9,6 +9,13 @@ export type Q = pg.Pool | pg.PoolClient;
 
 const repoRoot = new URL("../../../", import.meta.url); // Both src/ and dist/ sit in apps/api, so the repo root is three levels up.
 
+/** What of an error may be logged. A database error keeps no message, `detail`, `where` or parameters, which can hold a value such as an e-mail address: only its names and the stack frames. */
+export const logErr = (e: any) => {
+  const db = !!e?.severity; // set on pg's DatabaseError
+  const { name, code, table, constraint, column, routine, stack } = e ?? {};
+  return { type: e?.constructor?.name, name, code, table, constraint, column, routine, message: db ? undefined : e?.message, stack: db ? String(stack).split("\n").filter((l) => /^\s+at /.test(l)).join("\n") : stack };
+};
+
 /** What a request may see: its club (club tables) and, for the club list, its account's own person rows. An empty scope shows nothing. `v2` marks a request to `/api/v2`, whose answers use the stored codes and role names. */
 export type Scope = { clubId?: string; accountId?: string; v2?: boolean };
 /** One mutable scope per request (created in app.ts); the auth hook fills in the club. */

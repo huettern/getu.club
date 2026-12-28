@@ -4,7 +4,7 @@ import { accountName } from "./clubs.js";
 import { now } from "./clock.js";
 import type { Config } from "./app.js";
 import { bytesProp, dec, enc, lockSigner, sortKeys, text, u32, uuid16 } from "./crypto.js";
-import { requestScope, tx, withClub, type Db, type Q } from "./db.js";
+import { requestScope, tx, withClub, type Db, type Q, logErr } from "./db.js";
 import { HttpError } from "./errors.js";
 import { getSodium, sha256 } from "./password.js";
 
@@ -87,7 +87,7 @@ export async function endExpiredGrants(db: Db, at: Date) {
     });
   }
 }
-export const startGrantWorker = (db: Db, log: (e: unknown) => void = console.error) => {
+export const startGrantWorker = (db: Db, log: (e: unknown) => void = (e) => console.error(logErr(e))) => {
   let busy = false;
   setInterval(async () => {
     if (busy) return;

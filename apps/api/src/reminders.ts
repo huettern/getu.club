@@ -2,7 +2,7 @@ import type { FastifyInstance } from "fastify";
 import { catchUpStart, gaps } from "./attendance.js";
 import { auth } from "./auth.js";
 import { now as clockNow } from "./clock.js";
-import { withClub, type Db, type Q } from "./db.js";
+import { withClub, type Db, type Q, logErr } from "./db.js";
 import { isV2Api } from "./edge.js";
 import type { PushMessage, PushTransport } from "./fcm.js";
 
@@ -71,7 +71,7 @@ const plural = (n: number) => (n === 1 ? "1 Anwesenheit offen" : `${n} Anwesenhe
 
 /** One notification per due head coach: setting on, local hour reached, cadence elapsed since the last send, at least one open gap, at least one device.
  * `push_sent` marks the day only after a send succeeded, so a failing Firebase Cloud Messaging (FCM) send is retried next minute and a success never repeats. Tokens that FCM reports as unregistered are deleted. */
-export async function processReminders(db: Db, now: Date, log: (e: unknown) => void = console.error) {
+export async function processReminders(db: Db, now: Date, log: (e: unknown) => void = (e) => console.error(logErr(e))) {
   if (!transport) return;
   for (const c of (await db.query("SELECT id FROM club WHERE status = 'active'")).rows) {
     await withClub(db, c.id, async (q) => {
@@ -144,7 +144,7 @@ async function openSlotNotices(q: Q, clubId: string, now: Date, log: (e: unknown
 }
 
 /** A one-minute timer, like the backup timer in backup.ts. shortcut: one API instance, so one worker; two would both send, upgrade when the API runs more than once. */
-export function startReminderWorker(db: Db, log: (e: unknown) => void = console.error) {
+export function startReminderWorker(db: Db, log: (e: unknown) => void = (e) => console.error(logErr(e))) {
   let busy = false;
   setInterval(async () => {
     if (busy) return;

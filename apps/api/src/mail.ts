@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 import type { Config } from "./app.js";
 import { audit } from "./audit.js";
 import type { PoolClient } from "pg";
-import { tx, withClub, withPlatform, type Db, type Q } from "./db.js";
+import { tx, withClub, withPlatform, type Db, type Q, logErr } from "./db.js";
 import { getSettings } from "./settings.js";
 
 export type Transport = { sendMail(m: { from: string; to: string; replyTo?: string; subject: string; text: string; html: string }): Promise<unknown> };
@@ -95,7 +95,7 @@ export async function purgeMail(owner: Db, at: Date) {
 }
 
 /** shortcut: one API instance, so one worker and no row locking; upgrade with FOR UPDATE SKIP LOCKED (a row lock that skips rows another worker holds) when there are several instances. */
-export function startMailWorker(db: Db, cfg: Pick<Config, "mailFrom">, log: (e: unknown) => void = console.error) {
+export function startMailWorker(db: Db, cfg: Pick<Config, "mailFrom">, log: (e: unknown) => void = (e) => console.error(logErr(e))) {
   let busy = false;
   const tick = async () => {
     if (busy) return;

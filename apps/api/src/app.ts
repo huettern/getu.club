@@ -10,7 +10,7 @@ import { contestRoutes } from "./contests.js";
 import { cryptoRoutes } from "./crypto.js";
 import { isV2Api, v1Edge, v2Edge } from "./edge.js";
 import { getuGroupRoutes } from "./getuGroups.js";
-import { requestScope, scoped, tx, type Db } from "./db.js";
+import { requestScope, scoped, tx, type Db, logErr } from "./db.js";
 import { feedbackRoutes } from "./feedback.js";
 import { elementListRoutes } from "./elementLists.js";
 import { elementRoutes } from "./elements.js";
@@ -59,6 +59,13 @@ export const logReq = (req: any) => ({
   remotePort: req.socket?.remotePort,
 });
 
+/** pino takes an error's message as the line's message when none is given; a database error gets a fixed one. */
+function logMethod(this: any, args: any[], method: (...a: any[]) => void) {
+  const err = args[0] instanceof Error ? args[0] : args[0]?.err;
+  if (!err) return method.apply(this, args);
+  method.call(this, args[0] === err ? { err } : args[0], err.severity ? "database error" : (args[1] ?? err.message));
+}
+
 /** Every change made while acting as a person gets a log line (ADR 0025): the route's own, else this one (route and ids), without the body. A line that cannot be written turns the answer into 500. */
 function actingHook(app: FastifyInstance, db: Db) {
   app.addHook("onSend", async (req, reply, payload) => {
@@ -78,7 +85,7 @@ function actingHook(app: FastifyInstance, db: Db) {
 
 export function buildApp(db: Db, cfg: Config) {
   const app = Fastify({
-    logger: (cfg.appEnv !== "test" || !!cfg.logStream) && { serializers: { req: logReq }, ...(cfg.logStream && { stream: cfg.logStream }) },
+    logger: (cfg.appEnv !== "test" || !!cfg.logStream) && { serializers: { req: logReq, err: logErr }, hooks: { logMethod }, ...(cfg.logStream && { stream: cfg.logStream }) },
     trustProxy: cfg.trustProxy || false, // The client IP comes from the X-Forwarded-For header that Caddy sets, believed only from Caddy's address.
     // Reject unknown properties instead of stripping them silently, and do not coerce types in bodies.
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
