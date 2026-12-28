@@ -260,7 +260,8 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const email = cleanEmail((req.body as { email: string }).email);
     const by = actor(req);
     const id = await withPlatform(db, async (c) => {
-      const a = (await c.query("UPDATE account SET platform_admin = true WHERE lower(email) = $1 RETURNING id, platform_admin", [email])).rows[0];
+      // Verified: anyone can put an address they do not read on an account.
+      const a = (await c.query("UPDATE account SET platform_admin = true WHERE lower(email) = $1 AND email_verified_at IS NOT NULL RETURNING id, platform_admin", [email])).rows[0];
       if (!a) throw new HttpError(404, "not_found");
       await platformAudit(c, by, "admins", "admin.add", `Plattform-Admin ${email} hinzugefügt`, null, { accountId: a.id });
       return a.id as string;
@@ -276,6 +277,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       if (!a) throw new HttpError(404, "not_found");
       if (admins.length === 1) throw new HttpError(409, "last_platform_admin");
       await c.query("UPDATE account SET platform_admin = false WHERE id = $1", [id]);
+      await c.query("DELETE FROM login_session WHERE account_id = $1 AND support_grant_id IS NOT NULL", [id]);
       await platformAudit(c, actor(req), "admins", "admin.remove", `Plattform-Admin ${a.email ?? id} entfernt`, null, { accountId: id });
     });
     return reply.code(204).send();

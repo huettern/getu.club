@@ -74,7 +74,7 @@ describe("POST /me/email and the verify link", () => {
     return (await as(s.app, login))("POST", "/me/email", { email });
   };
 
-  it("queues a mail with a single-use link; verifying drops the username and keeps sessions", async () => {
+  it("queues a mail with a single-use link; verifying drops the username, keeps sessions and starts none", async () => {
     const id = await person("vf1", null);
     const before = sent.length;
     const r = await ask(id, "  Vf1@GeTu.test ");
@@ -94,8 +94,9 @@ describe("POST /me/email and the verify link", () => {
     const { cookie } = await login(s.app, "vf1");
     expect(JSON.parse((await s.app.inject({ method: "GET", url: `/api/v1/auth/invites/${t}` })).body)).toMatchObject({ purpose: "verify_email", email: "vf1@getu.test" });
     const ok = await s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${t}` });
-    expect(ok.statusCode).toBe(200);
-    expect(ok.json()).toMatchObject({ username: null, email: "vf1@getu.test", emailVerified: true });
+    expect(ok.statusCode).toBe(204); // whoever opens the link is not logged in by it
+    expect(ok.cookies).toEqual([]);
+    expect((await s.app.inject({ method: "GET", url: "/api/v1/me", cookies: cookie })).json()).toMatchObject({ username: null, email: "vf1@getu.test", emailVerified: true });
     expect((await s.db.query("SELECT a.username FROM person p JOIN account a ON a.id = p.account_id WHERE p.id = $1", [id])).rows[0].username).toBeNull();
     expect((await s.app.inject({ method: "GET", url: "/api/v1/me", cookies: cookie })).statusCode).toBe(200); // old session survives
     expect((await s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${t}` })).json().code).toBe("invite_invalid");

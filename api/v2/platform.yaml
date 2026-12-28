@@ -49,7 +49,7 @@ paths:
       summary: Create a club and add its first club admin
       description: |
         Platform admin only (403 otherwise). Creates an empty club (with the default search abbreviations and no elements) and makes `adminEmail` its first club_admin (coach, head_coach and club_admin).
-        An account with that address that already has a password just gets the membership and a notice mail (`inviteUrl` null); a new address or an account without password gets an invite (mail queued when mail is on, the link is returned either way).
+        An account with that address that is verified and has a password just gets the membership and a notice mail (`inviteUrl` null); a new address, an unverified one or an account without password gets an invite (a password it has stops working at once) (mail queued when mail is on, the link is returned either way).
         `adminFirstName` and `adminLastName` are required only when no account has `adminEmail` (400 `validation` otherwise, or when only one is sent). 409 `slug_taken` when the slug exists. 400 `feature_dependency` for a feature without its prerequisite.
       requestBody:
         required: true
@@ -221,7 +221,7 @@ paths:
       tags: [platform]
       summary: Add a member by e-mail
       description: |
-        Platform admin only (403 otherwise). An existing account is linked (a new person in the club on that account; first and last name default to the account's person in its last club) and gets a notice mail when `send` is true and mail is on; an account without password gets an invite instead. A new address creates the account and an invite (`firstName` and `lastName` required, else 400 `validation`).
+        Platform admin only (403 otherwise). An existing account is linked (a new person in the club on that account; first and last name default to the account's person in its last club) and gets a notice mail when `send` is true and mail is on; an account without password, or whose address is not verified, gets an invite instead (a password it has stops working at once and its sessions end). A new address creates the account and an invite (`firstName` and `lastName` required, else 400 `validation`).
         `url` is the one-time link and only present when an invite was made and `send` is false. 409 `already_member`. Written to the platform log and to the club's change log.
       requestBody:
         required: true
@@ -289,7 +289,7 @@ paths:
       operationId: removePlatformMember
       tags: [platform]
       summary: Remove a member from a club
-      description: Platform admin only (403 otherwise). Clears the account and the coach roles of the person; the person stays when it is a participant or has history, otherwise it is deleted. The account is deleted when it has no other membership and is not a platform admin. Ends the account's sessions in that club. 409 `last_admin`, 409 `person_in_use` (coach slot or regular coach).
+      description: Platform admin only (403 otherwise). Clears the account and the coach roles of the person; the person stays when it is a participant or has history, otherwise it is deleted. The account is deleted when it has no other membership and is not a platform admin. Ends the account's sessions in that club. 409 `last_admin`, 409 `person_in_use` (coach slot from today on or regular coach).
       responses:
         '204': { description: Removed. }
         '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
@@ -341,7 +341,7 @@ paths:
       operationId: addPlatformAdmin
       tags: [platform]
       summary: Make an account platform admin
-      description: Platform admin only (403 otherwise). The account must exist (404 `not_found` otherwise). Idempotent.
+      description: Platform admin only (403 otherwise). An account with this address, verified, must exist (404 `not_found` otherwise). Idempotent.
       requestBody:
         required: true
         content:

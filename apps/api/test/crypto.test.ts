@@ -161,7 +161,9 @@ describe("password and unlock rows", () => {
     const body = (o: object = {}) => ({ currentAuthKey: b64(AUTH), password: { salt: b64(salt), opsLimit: 3, memLimit: 67108864, authKey: b64(next) }, wrapped: b64(wrapped), ...o });
     expect((await w.req("PUT", "/account/password", body({ currentAuthKey: b64(randomBytes(32)) }))).statusCode).toBe(401);
     for (const [opsLimit, memLimit] of [[2, 67108864], [4, 67108864], [3, 134217728]]) expect((await w.req("PUT", "/account/password", body({ password: { salt: b64(salt), opsLimit, memLimit, authKey: b64(next) } }))).statusCode, `${opsLimit}/${memLimit}`).toBe(400);
+    await s.db.query("INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at) SELECT 'open-' || p.id || purpose, p.id, p.account_id, p.club_id, purpose, 'x@getu.test', now() + interval '1 day' FROM person p, unnest(ARRAY['reset', 'verify_email']) AS purpose WHERE p.account_id = $1", [w.accountId]);
     expect((await w.req("PUT", "/account/password", body())).statusCode).toBe(204);
+    expect((await s.db.query("SELECT purpose FROM invite WHERE account_id = $1 AND used_at IS NULL", [w.accountId])).rows).toEqual([{ purpose: "verify_email" }]); // no other link can set the password again
     expect((await w.req("GET", "/account/key")).statusCode).toBe(200); // the calling session stays
     expect((await other()).statusCode).toBe(401); // the other one went
     const a = (await s.db.query("SELECT password_hash, pw_salt, pw_ops, pw_mem FROM account WHERE id = $1", [w.accountId])).rows[0];

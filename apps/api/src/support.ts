@@ -124,13 +124,13 @@ const OPEN = new Set(["GET /me", "GET /support/session", "DELETE /support/sessio
  * The pipeline of ADR 0024 decision 4, called by `auth` before anything else for a session bound to a grant: (1) the allow-list, (2) GET and HEAD only, (3) `support_inactive`.
  * `s` is the session row: an inactive grant hides the club from it. Sets `req.support`, which the log hooks need for refused requests too.
  */
-export async function supportGate(req: FastifyRequest, db: Db, s: { accountId: string; supportGrantId: string; clubId: string | null }, club: boolean | "optional") {
+export async function supportGate(req: FastifyRequest, db: Db, s: { accountId: string; platformAdmin: boolean; supportGrantId: string; clubId: string | null }, club: boolean | "optional") {
   const url = req.routeOptions.url ?? "";
   requestScope.getStore()!.clubId = s.clubId ?? undefined; // reads the grant; every later query of the request runs in the bound club
   const g = s.clubId ? await grantRow(db, s.supportGrantId) : undefined;
   const sp: Support = req.support = { grantId: s.supportGrantId, clubId: s.clubId ?? "", accountId: s.accountId, name: await accountName(db, s.accountId), active: isActive(g), scopes: g?.scopes ?? [] };
   const key = `${req.method === "HEAD" ? "GET" : req.method} ${url.replace(/^\/api\/v2/, "")}`;
-  if (!s.clubId || !url.startsWith("/api/v2/") || key === "GET /club/reseal" || (club !== true && !OPEN.has(key))) throw forbidden(); // v1 has no support session
+  if (!s.platformAdmin || !s.clubId || !url.startsWith("/api/v2/") || key === "GET /club/reseal" || (club !== true && !OPEN.has(key))) throw forbidden(); // v1 has no support session
   if (req.method !== "GET" && req.method !== "HEAD" && !OPEN.has(key)) throw forbidden();
   if (!sp.active) {
     if (club === true) throw new HttpError(403, "support_inactive");

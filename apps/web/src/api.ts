@@ -402,6 +402,7 @@ export const api = {
   closeSupportSession: () => req<void>('DELETE', '/support/session'),
   putEscrow: (sealedCrk: string, sig: string) => req<void>('PUT', '/club/escrow', { sealedCrk, sig }),
   deleteEscrow: () => req<void>('DELETE', '/club/escrow'),
+  /** Answers nothing (204) for a `verify_email` link. */
   acceptInvite: (token: string, body: { password?: Verifier }) =>
     req<Me>('POST', `/auth/invites/${token}`, body),
   passwordReset: (email: string) => req<void>('POST', '/auth/password-reset', { email }),

@@ -9,7 +9,7 @@ import { HttpError } from "./errors.js";
 import { getSodium, hashAuthKey, hashPassword, isAuthKeyHash, KDF, newToken, passwordProblem, sha256, verifyAuthKey, verifyPassword } from "./password.js";
 import { accountName, insertClub } from "./clubs.js";
 import { FEATURES } from "./features.js";
-import { CLUB, invitePerson, LEADER_ROLES, lockNames, namePart, removePerson, roleText, taken, updatePerson, when } from "./people.js";
+import { CLUB, invitePerson, LEADER_ROLES, lockNames, namePart, removePerson, roleText, sharedAccount, taken, updatePerson, when } from "./people.js";
 import { isV2Api } from "./edge.js";
 import { bidxProp, ctCols, ctProp, idTaken, sealedBody, sealedPerson } from "./sealed.js";
 import { isV2, rolesFromV1, rolesToV1 } from "./codes.js";
@@ -157,6 +157,25 @@ export const registrationOpen = async (q: Q) => {
 /** Deletes registration rows that no longer count (hourly, on the owner connection). */
 export const purgeRegistrations = async (db: Q, at: Date) => (await db.query("DELETE FROM registration WHERE created_at <= $1", [new Date(+at - REGISTRATION_MS)])).rowCount ?? 0;
 
+/** One client for the per-IP limit: an IPv6 user holds at least a /64 network, so only the first 64 bits count; an IPv4 address written as IPv6 stays whole. */
+export const ipKey = (ip: string) => {
+  if (!ip.includes(":") || ip.includes(".")) return ip;
+  const [head, tail] = ip.split("%")[0].split("::");
+  const h = head ? head.split(":") : [], t = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? h : [...h, ...Array<string>(8 - h.length - t.length).fill("0"), ...t];
+  return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":");
+};
+
+/** Queues the mail whose link proves that the account's owner reads this address; it replaces the account's earlier one. Runs in the club's scope. */
+async function sendVerifyLink(c: Q, publicUrl: string, by: { id: string }, accountId: string, email: string, intro: string) {
+  const t = newToken();
+  await c.query("DELETE FROM invite WHERE account_id = $1 AND purpose = 'verify_email' AND used_at IS NULL", [accountId]);
+  await c.query(`INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at) VALUES ($1, $2, $3, ${CLUB}, 'verify_email', $4, now() + interval '24 hours')`, [sha256(t), by.id, accountId, email]);
+  const outro = "Gültig für 24 Stunden und nur einmal.\nWarst du das nicht? Dann ignoriere diese E-Mail; an deinem Login ändert sich nichts.";
+  const queued = await queueMail(c, linkMail({ kind: "verify_email", to: email, subject: "Bestätige deine E-Mail-Adresse für GeTu.club", intro, button: "Adresse bestätigen", link: `${publicUrl}/einladung/${t}`, outro }));
+  if (queued) await audit(c, by, "mail", "mail.verify_queued", { personId: by.id });
+}
+
 const invalid = () => new HttpError(404, "invite_invalid");
 const token = { type: "object", properties: { token: { type: "string" } } };
 let dummy: Promise<string> | undefined;
@@ -212,9 +231,11 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   const ipLimit = async (req: FastifyRequest) => {
     const now = Date.now();
     if (hits.size > 1000) for (const [k, v] of hits) if (v[v.length - 1] < now - WINDOW) hits.delete(k);
-    const h = (hits.get(req.ip) ?? []).filter((t) => t > now - WINDOW);
+    // `prelogin` counts apart: one login is both calls, and a gym shares one address.
+    const key = ipKey(req.ip) + (req.routeOptions.url?.endsWith("/auth/prelogin") ? " prelogin" : "");
+    const h = (hits.get(key) ?? []).filter((t) => t > now - WINDOW);
     h.push(now);
-    hits.set(req.ip, h);
+    hits.set(key, h);
     if (h.length > 30) throw new HttpError(429, "rate_limited", undefined, { retryAfter: Math.ceil((h[0] + WINDOW - now) / 1000) });
   };
 
@@ -384,18 +405,12 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const wait = (verifyMailAt.get(u.id) ?? 0) + 60_000 - Date.now();
     if (wait > 0) throw new HttpError(429, "rate_limited", undefined, { retryAfter: Math.ceil(wait / 1000) });
     verifyMailAt.set(u.id, Date.now());
-    const t = newToken();
-    const link = `${cfg.publicUrl}/einladung/${t}`;
     const gone = u.username ? `, und dein Benutzername gilt nicht mehr` : "";
     const intro = `Du hast diese Adresse für dein GeTu.club-Login hinterlegt. Bestätige sie über diesen Link; danach meldest du dich damit an${gone}.`;
-    const outro = "Gültig für 24 Stunden und nur einmal.\nWarst du das nicht? Dann ignoriere diese E-Mail; an deinem Login ändert sich nichts.";
     try {
       await tx(db, async (c) => {
         await c.query("UPDATE account SET email = $2 WHERE id = $1", [u.accountId, email]);
-        await c.query("DELETE FROM invite WHERE account_id = $1 AND purpose = 'verify_email' AND used_at IS NULL", [u.accountId]);
-        await c.query(`INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at) VALUES ($1, $2, $3, ${CLUB}, 'verify_email', $4, now() + interval '24 hours')`, [sha256(t), u.id, u.accountId, email]);
-        const queued = await queueMail(c, linkMail({ kind: "verify_email", to: email, subject: "Bestätige deine E-Mail-Adresse für GeTu.club", intro, button: "Adresse bestätigen", link, outro }));
-        if (queued) await audit(c, u, "mail", "mail.verify_queued", { personId: u.id });
+        await sendVerifyLink(c, cfg.publicUrl, u, u.accountId, email, intro);
       });
     } catch (e: any) {
       throw e.code === "23505" ? new HttpError(409, "email_taken") : e;
@@ -422,9 +437,11 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const club = await openInvite(h);
     if (!club) throw invalid();
     const u = await withClub(db, club, async (c) => {
-      const { rows } = await c.query("SELECT i.person_id, i.account_id, i.purpose, COALESCE(i.email, a.email) AS email, a.username FROM invite i JOIN account a ON a.id = i.account_id WHERE i.token_hash = $1 AND i.used_at IS NULL AND i.expires_at > now() FOR UPDATE OF i", [h]);
+      const { rows } = await c.query("SELECT i.person_id, i.account_id, i.purpose, i.by_club, COALESCE(i.email, a.email) AS email, a.username FROM invite i JOIN account a ON a.id = i.account_id WHERE i.token_hash = $1 AND i.used_at IS NULL AND i.expires_at > now() FOR UPDATE OF i", [h]);
       if (!rows[0]) throw invalid();
-      const { person_id, account_id, purpose, email, username } = rows[0];
+      const { person_id, account_id, purpose, by_club, email, username } = rows[0];
+      // A club's link for an account that has become more than that club's is dead.
+      if (by_club && (await sharedAccount(c, account_id))) throw invalid();
       const verify = purpose === "verify_email";
       // An account with neither an address nor (v1 only) a username could never log in.
       if (!email && (v2 || !username)) throw invalid();
@@ -436,27 +453,35 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
         const reason = passwordProblem(password, { minLength: st.passwordMinLength, words: [String(email ?? "").split("@")[0], k.first_name, k.last_name, k.club, username ?? ""] });
         if (reason) throw new HttpError(400, "validation"); // v1 has no new codes, so its only answer is validation.
       }
+      // The admin has seen a club's link, so it proves no mailbox and leaves the address as verified as it was. Without mail nothing else could ever verify it.
+      const proves = !by_club || !mailReady();
       try {
-        if (v2) await c.query("UPDATE account SET password_hash = COALESCE($2, password_hash), pw_salt = COALESCE($4, pw_salt), email = $3, email_verified_at = now(), username = NULL WHERE id = $1", [account_id, v?.hash ?? null, email, v?.salt ?? null]);
+        if (v2) await c.query("UPDATE account SET password_hash = COALESCE($2, password_hash), pw_salt = COALESCE($4, pw_salt), email = $3, email_verified_at = CASE WHEN $5 THEN now() WHEN lower(email) = lower($3) THEN email_verified_at END, username = CASE WHEN NOT $5 THEN username END WHERE id = $1", [account_id, v?.hash ?? null, email, v?.salt ?? null, proves]);
         // v1, legacy invite (no address anywhere): only the password is set, and the username keeps working.
-        else await c.query("UPDATE account SET password_hash = COALESCE($2, password_hash), email = COALESCE($3::text, email), email_verified_at = CASE WHEN $3::text IS NULL THEN email_verified_at ELSE now() END, username = CASE WHEN $3::text IS NULL THEN username END WHERE id = $1", [account_id, verify ? null : await hashPassword(password!), email]);
+        else await c.query("UPDATE account SET password_hash = COALESCE($2, password_hash), email = COALESCE($3::text, email), email_verified_at = CASE WHEN $3::text IS NULL THEN email_verified_at WHEN $4 THEN now() WHEN lower(email) = lower($3::text) THEN email_verified_at END, username = CASE WHEN $3::text IS NULL OR NOT $4 THEN username END WHERE id = $1", [account_id, verify ? null : await hashPassword(password!), email, proves]);
       } catch (e: any) {
         throw e.code === "23505" ? new HttpError(409, "email_taken") : e;
       }
       await c.query("UPDATE invite SET used_at = now() WHERE token_hash = $1", [h]);
-      if (!verify) {
-        await c.query("DELETE FROM login_session WHERE account_id = $1", [account_id]);
-        // The password wrap of `amk` used the old password's unlock key (crypto spec §4.4); only this reset deletes it.
-        if (v2) await c.query("DELETE FROM account_unlock WHERE account_id = $1 AND method = 'password'", [account_id]);
+      // Whoever gets this mail need not be the member (a mistyped address), so it starts no session.
+      if (verify) {
+        await audit(c, { id: person_id }, "mail", "email.confirmed");
+        return null;
       }
+      // Other open links could set the password again.
+      await c.query("DELETE FROM invite WHERE account_id = $1 AND used_at IS NULL AND purpose <> 'verify_email'", [account_id]);
+      await c.query("DELETE FROM login_session WHERE account_id = $1", [account_id]);
+      // The password wrap of `amk` used the old password's unlock key (crypto spec §4.4); only this reset deletes it.
+      if (v2) await c.query("DELETE FROM account_unlock WHERE account_id = $1 AND method = 'password'", [account_id]);
       const a = (await c.query(`SELECT ${ACCOUNT}, a.login_locked AS "loginLocked" FROM account a WHERE a.id = $1`, [account_id])).rows[0];
       const p = (await c.query('SELECT id AS "personId", name, roles, section, $2::uuid AS "clubId" FROM person WHERE id = $1', [person_id, club])).rows[0];
       const ms = canLogin(p.roles) ? [p] : [];
-      if (email) await audit(c, { id: p.personId }, "mail", "email.confirmed");
+      if (a.emailVerified) await audit(c, { id: p.personId }, "mail", "email.confirmed");
+      else if (email) await sendVerifyLink(c, cfg.publicUrl, { id: p.personId }, account_id, email, "Du hast dein Passwort für GeTu.club gesetzt. Bestätige diese Adresse über diesen Link, damit du dich später damit anmelden kannst.");
       await startSession(c, a, ms, st, reply);
       return userOf(a, ms, p);
     });
-    return me(db, u);
+    return u ? me(db, u) : reply.status(204).send();
   });
 
   if (v2) {

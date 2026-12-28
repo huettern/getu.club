@@ -210,8 +210,8 @@ describe("people and logins", () => {
     const zweit = await as(s.app, "zweit@getu.test");
     expect((await zweit("PATCH", `/people/${b.id}`, { roles: ["coach"] })).json().code).toBe("last_admin");
     expect((await zweit("PATCH", `/people/${me.id}`, { roles: ["coach", "club_admin"] })).statusCode).toBe(200);
-    // a locked admin does not count: Lea is back, Zweit locking Lea is fine only while Zweit stays unlocked
-    expect((await zweit("PATCH", `/people/${me.id}`, { loginLocked: true })).statusCode).toBe(200);
+    // Lea is a platform admin too, whose login no club admin locks.
+    expect((await zweit("PATCH", `/people/${me.id}`, { loginLocked: true })).json().code).toBe("account_shared");
   });
 });
 

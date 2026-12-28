@@ -172,6 +172,7 @@ export function cryptoRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       await c.query("UPDATE account SET password_hash = $2, pw_salt = $3, pw_ops = $4, pw_mem = $5 WHERE id = $1", [id, hash, salt, b.password.opsLimit, b.password.memLimit]);
       await upsertUnlock(c, id, { method: "password", methodId: "", wrapped });
       await c.query("DELETE FROM login_session WHERE account_id = $1 AND token_hash <> $2", [id, sha256(req.cookies[COOKIE]!)]);
+      await c.query("DELETE FROM invite WHERE account_id = $1 AND used_at IS NULL AND purpose <> 'verify_email'", [id]); // An open link could set the password again.
     }, { accountId: id });
     return reply.status(204).send();
   });
@@ -313,7 +314,6 @@ export function cryptoRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   const need = (f: (typeof SPECS)[number]) => `(${f.plain ? `(t.${f.ct} IS NULL AND ${f.plain} IS NOT NULL AND (${f.plain})::text <> '') OR ` : ""}(t.${f.ct} IS NOT NULL AND sealed_epoch(t.${f.ct}) < $1))`;
   const todo = (f: (typeof SPECS)[number]) => `FROM ${f.from} WHERE ${f.where ?? "true"} AND ${need(f)}`;
 
-  // shortcut: support sessions don't exist yet; acting sessions get 403 via lowered roles, add an explicit support check with support grants (milestone M6.4)
   api.get("/club/reseal", { ...admin, schema: { querystring: { type: "object", properties: { limit: { type: "string", pattern: "^[0-9]{1,3}$" } } } } }, async (req) => {
     await needKey(req.user!.accountId);
     let room = Number((req.query as { limit?: string }).limit ?? 100), remaining = 0;
@@ -334,7 +334,6 @@ export function cryptoRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     return { items, remaining };
   });
 
-  // shortcut: support sessions don't exist yet; acting sessions get 403 via lowered roles, add an explicit support check with support grants (milestone M6.4)
   api.put("/club/reseal", {
     ...admin,
     config: { tooLarge: true },

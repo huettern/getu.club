@@ -15,7 +15,7 @@ export const COACH ="'{coach,head_coach,club_admin}'::text[]";
 
 export type NewClub = { slug: string; name: string; adminEmail: string; adminName?: string; adminFirstName?: string; adminLastName?: string; features?: string[] };
 /** An account that already exists for an address: its login state, its name (that of its person in the club opened last) and the names of its clubs. */
-export type Known = { id: string; pw: boolean; name: string | null; first: string | null; last: string | null; clubs: string[] };
+export type Known = { id: string; pw: boolean; unverified?: boolean; name: string | null; first: string | null; last: string | null; clubs: string[] };
 
 /** The clubs an account is a member of (a coach role there), the club opened last first, through the account scope. */
 const membershipsOf = async (db: Db, id: string) =>
@@ -24,10 +24,10 @@ const membershipsOf = async (db: Db, id: string) =>
 
 /** The account with this (lower-cased) address, or null. */
 export async function accountInfo(db: Db, email: string): Promise<Known | null> {
-  const a = (await db.query("SELECT id, password_hash IS NOT NULL AS pw FROM account WHERE lower(email) = $1", [email])).rows[0];
+  const a = (await db.query("SELECT id, password_hash IS NOT NULL AS pw, email_verified_at IS NULL AS unverified FROM account WHERE lower(email) = $1", [email])).rows[0];
   if (!a) return null;
   const ms = await membershipsOf(db, a.id);
-  return { id: a.id, pw: a.pw, name: ms[0]?.name ?? null, first: ms[0]?.first_name ?? null, last: ms[0]?.last_name ?? null, clubs: ms.map((m) => m.club) };
+  return { id: a.id, pw: a.pw, unverified: a.unverified, name: ms[0]?.name ?? null, first: ms[0]?.first_name ?? null, last: ms[0]?.last_name ?? null, clubs: ms.map((m) => m.club) };
 }
 
 /** How an account is named on the platform (ADR 0012 decision 7): its address, else its username, never a person's name. */
@@ -53,7 +53,12 @@ export async function addMember(c: PoolClient, o: { email: string; name?: string
   }
   let url: string | null = null;
   let mailQueued = false;
-  if (!o.known?.pw) ({ url, mailQueued } = await invitePerson(c, o.publicUrl, personId, { by: o.by, send: o.send, intro: o.intro }));
+  // A password on an unverified address may not be its owner's: clear it first, so the address gets an invite, not a reset nobody asked for.
+  if (o.known?.pw && o.known.unverified) {
+    await c.query("UPDATE account SET password_hash = NULL WHERE id = $1", [accountId]);
+    await c.query("DELETE FROM login_session WHERE account_id = $1", [accountId]);
+  }
+  if (!o.known?.pw || o.known.unverified) ({ url, mailQueued } = await invitePerson(c, o.publicUrl, personId, { by: o.by, send: o.send, intro: o.intro }));
   else if (o.send ?? mailReady()) {
     mailQueued = await queueMail(c, linkMail({ kind: "member_added", to: o.email, subject: "GeTu.club: neuer Verein", intro: `Du bist jetzt Mitglied in «${o.club}» auf GeTu.club.\nBeim nächsten Anmelden kannst du den Verein auswählen.`, button: "GeTu.club öffnen", link: o.publicUrl, outro: "Dein Passwort bleibt wie es ist." }));
     if (mailQueued) await audit(c, o.by, "mail", "mail.member_queued", { personId });

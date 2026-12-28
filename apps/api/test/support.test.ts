@@ -295,6 +295,19 @@ describe("a support session", () => {
     expect((await pia.call("DELETE", "/support/session")).statusCode).toBe(204);
   });
 
+  it("ends with the platform admin: a removed one reads nothing through the old session", async () => {
+    const g = await grant({ scopes: [1] });
+    const id = (await s.db.query("INSERT INTO account (email, email_verified_at, password_hash, platform_admin) SELECT 'rex@getu.test', now(), password_hash, true FROM account WHERE username = 'marco' RETURNING id")).rows[0].id;
+    const rex = await person("rex@getu.test");
+    await open(g, rex);
+    expect((await rex.call("GET", "/people")).statusCode).toBe(200);
+    await s.db.query("UPDATE account SET platform_admin = false WHERE id = $1", [id]);
+    expect((await rex.call("GET", "/people")).statusCode).toBe(403);
+    await s.db.query("UPDATE account SET platform_admin = true WHERE id = $1", [id]);
+    expect((await lea("DELETE", `/platform/admins/${id}`)).statusCode).toBe(204);
+    expect((await rex.call("GET", "/people")).statusCode).toBe(401);
+  });
+
   it("allows only club operations, GET /me and the session routes; everything else is 403 forbidden before the handler, and logged", async () => {
     const g = await grant({ scopes: [1] });
     const p = await person("pia@getu.test");

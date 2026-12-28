@@ -404,9 +404,10 @@ paths:
       description: |
         Role club_admin. All fields optional. `email` is stored as a suggestion; changing a verified e-mail makes it a suggestion again and deletes that person's sessions.
         `jsNumber` also needs the caller to hold the role `js_coach` (403 `forbidden` otherwise; `jsNumber` and `jsNumberCt` in responses are null for callers without it); `jsNumberCt` comes with `jsNumberBidx`, whose uniqueness in the club is checked like the number's (409 `js_number_taken`); `roles` may carry `js_coach` next to a coach role (400 `validation` without one); `coachFunction` is `leiter` or `hilfsleiter`.
-        409 codes: `email_taken`; `account_shared` (a new `email` for an account that belongs to other clubs too: its owner changes it, since the login and the keys are shared); `js_number_taken` (another person of the club has that J+S number); `last_admin` (the last unlocked club_admin would be
+        409 codes: `email_taken`; `account_shared` (a new `email` or a changed `loginLocked` for an account that belongs to other clubs too or is a platform admin's: the login and the keys are shared, so only its owner or a platform admin changes them); `js_number_taken` (another person of the club has that J+S number); `last_admin` (the last unlocked club_admin would be
         locked, demoted or left without the club_admin role); `cannot_lock_self` (the caller locks their own login).
         Locking deletes the person's sessions; a locked login answers `invalid_credentials` like a wrong password.
+        Losing the last coach role ends the person's sessions in this club.
       requestBody:
         required: true
         content:
@@ -444,7 +445,8 @@ paths:
       tags: [people]
       summary: Remove a person
       description: |
-        Role club_admin. 409 `person_in_use` when the person holds any coach slot or is anyone's regular coach;
+        Role club_admin. 409 `person_in_use` when the person holds a coach slot from today on or is anyone's regular coach;
+        a person with history (past slots, attendance, hints) is not deleted but loses the account and the coach roles (only a `participant` role stays; someone who is only a `participant` and has history is 400 `validation`);
         409 `last_admin` for the last unlocked club_admin.
       responses:
         '204': { description: Removed. }
@@ -475,7 +477,8 @@ paths:
         Role club_admin. Needs an e-mail on the person (400 `validation` otherwise). Revokes only the person's open links of the same purpose. The URL is only returned here. Valid for `inviteDays` days.
         On a person who has a password this is the reset (purpose `reset`): the password hash is cleared and all their sessions are deleted.
         `send` (default true when mail is ready, false otherwise) queues the link by mail to the person's e-mail; `mailQueued` says whether that happened.
-        The link works either way, so it can be copied and handed over when mail is off or fails.
+        The link works either way, so it can be copied and handed over when mail is off or fails. Because the admin sees it, it verifies no address (see `acceptInvite`).
+        For an account that belongs to other clubs too or is a platform admin's: 409 `account_shared` (its owner uses the password reset).
       parameters:
         - { $ref: '#/components/parameters/Id' }
       requestBody:
@@ -503,6 +506,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         "426": { $ref: '#/components/responses/ClientOutdated' }
   /participants:
     get:

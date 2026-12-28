@@ -144,7 +144,7 @@ describe("the link upgrades an account", () => {
     const w = await coach(randomBytes(32));
     await s.db.query("INSERT INTO account_unlock (account_id, method, wrapped) VALUES ($1, 'password', '\\x01')", [w.accountId]);
     await addInvite(s.db, sha256(`vf-${n}`), w.id, "verify_email", w.email);
-    expect((await call("POST", `/auth/invites/vf-${n}`)).statusCode).toBe(200);
+    expect((await call("POST", `/auth/invites/vf-${n}`)).statusCode).toBe(204);
     expect((await s.db.query("SELECT 1 FROM account_unlock WHERE account_id = $1", [w.accountId])).rowCount).toBe(1);
     await addInvite(s.db, sha256(`bad-${n}`), w.id, "reset", w.email);
     const key = randomBytes(32);

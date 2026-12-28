@@ -150,7 +150,7 @@ describe("admin invite and reset by mail", () => {
     expect(m.text).toContain("die Plattform für Leitungen im Geräteturnen.");
     expect(tokenOf(m.text)).toBe(r.url.split("/").pop());
     expect((await accept(tokenOf(m.text))).statusCode).toBe(200);
-    expect((await s.db.query("SELECT text_body, html_body FROM mail_outbox ORDER BY id DESC LIMIT 1")).rows[0]).toEqual({ text_body: expect.stringContaining("[Link entfernt]"), html_body: expect.not.stringContaining(r.url) });
+    expect((await s.db.query("SELECT text_body, html_body FROM mail_outbox WHERE kind = 'invite' ORDER BY id DESC LIMIT 1")).rows[0]).toEqual({ text_body: expect.stringContaining("[Link entfernt]"), html_body: expect.not.stringContaining(r.url) });
     const au = (await s.db.query("SELECT detail FROM audit_log WHERE action = 'mail.invite_queued'")).rows;
     expect(au.at(-1).detail).toEqual({ personId: expect.any(String) });
     expect(JSON.stringify(au)).not.toContain(r.url.split("/").pop());

@@ -138,7 +138,8 @@ function VerifyEmail({ token }: { token: string }) {
     if (sent.current) return
     sent.current = true
     api.acceptInvite(token, {}).then(
-      (me) => (qc.setQueryData(['me'], me), setState('done')),
+      // The link starts no session: whoever is logged in here stays so, everybody else lands at the login.
+      () => (qc.invalidateQueries({ queryKey: ['me'] }), setState('done')),
       (e) => setState(e instanceof ApiError && e.code === 'email_taken' ? 'taken' : e instanceof ApiError && e.status === 404 ? 'invalid' : 'error'),
     )
   }, [token, qc])

@@ -83,6 +83,8 @@ async function processClub(db: Db, cfg: Pick<Config, "mailFrom">, clubId: string
     } catch (e) {
       const n = m.attempts + 1;
       const final = n > RETRY_MINUTES.length;
+      // A mail that will not be retried must not keep its usable link, in the table or in backups.
+      if (final) await inClub((c) => c.query("UPDATE mail_outbox SET text_body = $2, html_body = $3 WHERE id = $1", [m.id, redact(m.text_body), redact(m.html_body)]));
       await inClub(async (c) => {
         await c.query("UPDATE mail_outbox SET attempts = $2, last_error = $3, last_attempt_at = now(), status = $4, next_at = now() + make_interval(mins => $5) WHERE id = $1", [m.id, n, String((e as Error).message ?? e).slice(0, 500), final ? "failed" : "pending", RETRY_MINUTES[n - 1] ?? 0]);
         if (final && clubId) await audit(c, "system", "mail", "mail.failed", { mailId: m.id, kind: m.kind, attempts: n });

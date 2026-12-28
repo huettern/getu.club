@@ -102,10 +102,12 @@ paths:
         `invite` and `reset`: `password` is required (400 `validation` without it): the `PasswordVerifier` of the new password (`pw_salt`, the fixed parameters, `authKey`; crypto spec §4.2), never the password. The clients run the password rule of ADR 0016 decision 2 (length of the NFKC form, common, personal) before deriving; the server cannot. For `reset` the `password` unlock row is deleted too (crypto spec §4.4).
         The verifier is stored, the e-mail the link was sent to is set and verified, all the person's sessions are deleted, and the person is logged in
         (the `getu_session` cookie is set; not for a locked login or a person without a coach role).
-        `verify_email`: no body is needed. The e-mail is set and verified, `username` becomes NULL, and the person stays or is logged in.
+        `verify_email`: no body is needed. The e-mail is set and verified and `username` becomes NULL; 204 without a session, because whoever got the mail need not be the member (an existing session stays).
         A link with no e-mail anywhere (legacy invite) is 404 `invite_invalid` and stays unused: the e-mail is the only login identifier.
         409 `email_taken` when another person has the address meanwhile; nothing is consumed and the link stays usable.
-        Answers 200 `Me` in every case.
+        The club admin sees a link of `createInvite`, so it verifies no address: unless the account already verified it, it stays unverified, a `verify_email` mail goes to it and the next login needs that confirmation (an `/api/v1` username login keeps working until then; on a server without mail the link verifies). Such a link is 404 `invite_invalid` once the account belongs to other clubs or is a platform admin's.
+        Setting a password also uses up the account's other open `invite` and `reset` links.
+        Answers 200 `Me` for `invite` and `reset`.
       security: []
       requestBody:
         required: false
@@ -118,7 +120,7 @@ paths:
                 password: { $ref: 'crypto.yaml#/components/schemas/PasswordVerifier', description: 'Required for `invite` and `reset`, ignored for `verify_email`.' }
       responses:
         '200':
-          description: Account set up (or e-mail verified) and logged in.
+          description: Account set up and logged in.
           headers:
             Set-Cookie:
               description: The `getu_session` cookie, as for `login`.
@@ -126,6 +128,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
+        '204': { description: '`verify_email`: the address is verified. No session is started.' }
         '400': { $ref: 'core.yaml#/components/responses/Validation' }
         '404': { $ref: 'core.yaml#/components/responses/InviteInvalid' }
         '409': { $ref: 'core.yaml#/components/responses/Conflict' }

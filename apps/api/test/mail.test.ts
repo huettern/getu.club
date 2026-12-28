@@ -78,6 +78,7 @@ describe("outbox", () => {
     await due(id);
     await processOutbox(s.db, cfg);
     expect(await row(id)).toMatchObject({ status: "failed", attempts: 4 });
+    expect(JSON.stringify((await s.db.query("SELECT text_body, html_body FROM mail_outbox WHERE id = $1", [id])).rows)).not.toContain("AbCdEfGh"); // no usable link in a mail that will not be retried
     const a = (await s.db.query("SELECT area, action, detail FROM audit_log WHERE area = 'mail'")).rows;
     expect(a).toHaveLength(1);
     expect(a[0]).toMatchObject({ action: "mail.failed", detail: { by: "system", attempts: 4, kind: expect.any(String) } });
