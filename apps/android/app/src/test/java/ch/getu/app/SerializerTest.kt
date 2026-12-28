@@ -13,7 +13,9 @@ import ch.getu.api.models.ElementListInput
 import ch.getu.api.models.Me
 import ch.getu.api.models.PatchGroupSessionRequest
 import ch.getu.api.models.Participant
+import ch.getu.api.models.PersonRef
 import ch.getu.api.models.Preferences
+import ch.getu.app.logic.saveRequest
 import ch.getu.app.screens.dates
 import ch.getu.api.models.SetSlotUntilRequest
 import kotlinx.serialization.decodeFromString
@@ -78,7 +80,27 @@ class SerializerTest {
 
     @Test fun saveAttendanceBodyWireShape() {
         val g = SaveAttendanceRequestGroupsInner(java.util.UUID.fromString(id), emptyList(), listOf(java.util.UUID.fromString(id)))
-        assertEquals("""{"kind":"Wettkampf","drivers":[],"groups":[{"groupId":"$id","added":[],"removed":["$id"]}],"durationMin":90}""", json.encodeToString(SaveAttendanceRequest("Wettkampf", emptyList(), listOf(g), 90)))
+        assertEquals("""{"groups":[{"groupId":"$id","added":[],"removed":["$id"]}],"kind":"Wettkampf","durationMin":90,"drivers":[]}""",
+            json.encodeToString(SaveAttendanceRequest(groups = listOf(g), kind = "Wettkampf", durationMin = 90, drivers = emptyList())).let { json.parseToJsonElement(it) }.toString())
+    }
+
+    // A field the save leaves out keeps the saved value, so only what differs from the loaded day goes out.
+    @Test fun attendanceRequestHoldsOnlyWhatChanged() {
+        val driver = java.util.UUID.fromString(id)
+        val day = json.decodeFromString<AttendanceDay>(dates(javaClass.classLoader!!.getResource("api/GET_attendance.json")!!.readText()))
+        val contest = day.copy(kind = "Wettkampf", durationMin = 90, drivers = listOf(PersonRef(driver, "Reto")))
+        fun sent(loaded: AttendanceDay, kind: String = loaded.kind, duration: Int? = loaded.durationMin, driving: List<java.util.UUID> = loaded.drivers.map { it.id }) =
+            json.parseToJsonElement(json.encodeToString(saveRequest(loaded, kind, duration, driving, emptyList())))
+        fun body(s: String) = json.parseToJsonElement(s)
+
+        assertEquals(body("""{"groups":[]}"""), sent(day))
+        assertEquals(body("""{"groups":[]}"""), sent(contest))
+        assertEquals(body("""{"groups":[],"kind":"Trainingstag","durationMin":240}"""), sent(day, "Trainingstag", 240))
+        assertEquals(body("""{"groups":[],"kind":"Wettkampf","durationMin":120}"""), sent(contest, duration = 120))
+        assertEquals(body("""{"groups":[],"kind":"Wettkampf"}"""), sent(contest, duration = null)) // no `durationMin` beside a kind: none
+        assertEquals(body("""{"groups":[],"drivers":[]}"""), sent(contest, driving = emptyList())) // also a driver whose Leitung was removed
+        assertEquals(body("""{"groups":[],"kind":"Training","drivers":[]}"""), sent(contest, "Training", null, emptyList()))
+        assertEquals(body("""{"groups":[],"kind":"Wettkampf","durationMin":90}"""), sent(day, "Wettkampf", 90))
     }
 
     @Test fun registerDeviceBody() {

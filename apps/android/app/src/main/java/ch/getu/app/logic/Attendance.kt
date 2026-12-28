@@ -3,6 +3,8 @@ package ch.getu.app.logic
 import ch.getu.api.models.AttendanceDayGroupsInner
 import ch.getu.api.models.AttendanceDayLogInner
 import ch.getu.api.models.AttendanceCalendarDaysInner
+import ch.getu.api.models.AttendanceDay
+import ch.getu.api.models.SaveAttendanceRequest
 import ch.getu.api.models.SaveAttendanceRequestGroupsInner
 import ch.getu.api.models.SaveAttendanceRequestGroupsInnerLeaderFunctionsInner
 import ch.getu.app.crypto.Field
@@ -254,3 +256,18 @@ fun saveGroups(loaded: List<AttendanceDayGroupsInner>, present: Set<String>, dif
         )
     }
 }
+
+/**
+ * The body of a save. Kind, duration and drivers go out only when they differ from the day as `loaded`, so an old screen keeps what others saved.
+ * Kind and duration go together: a missing `durationMin` beside a `kind` means none.
+ */
+fun saveRequest(loaded: AttendanceDay, kind: String, duration: Int?, driving: List<UUID>, groups: List<SaveAttendanceRequestGroupsInner>): SaveAttendanceRequest {
+    val day = kind != loaded.kind || duration != loaded.durationMin
+    // Only a Wettkampf has drivers: leaving it clears the saved ones with an empty list.
+    val drivers = if (kind == AttendanceKind.Wettkampf) driving else emptyList()
+    return SaveAttendanceRequest(
+        groups = groups, kind = kind.takeIf { day }, durationMin = duration.takeIf { day },
+        drivers = drivers.takeIf { it.toSet() != loaded.drivers.map { d -> d.id }.toSet() },
+    )
+}
+

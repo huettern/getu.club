@@ -78,7 +78,6 @@ import ch.getu.api.models.Me
 import ch.getu.api.models.Person
 import ch.getu.api.models.TasksAttendanceInner
 import ch.getu.app.logic.groupGaps
-import ch.getu.api.models.SaveAttendanceRequest
 import ch.getu.api.models.SaveAttendanceRequestGroupsInner
 import ch.getu.app.logic.ATTENDANCE_KINDS
 import ch.getu.app.logic.DayState
@@ -112,6 +111,7 @@ import ch.getu.app.logic.needsRecording
 import ch.getu.app.logic.presentIds
 import ch.getu.app.logic.today
 import ch.getu.app.logic.saveGroups
+import ch.getu.app.logic.saveRequest
 import ch.getu.app.logic.formatDay
 import ch.getu.app.logic.formatHeading
 import kotlinx.coroutines.Job
@@ -225,7 +225,7 @@ class AnwesendViewModel : ViewModel() {
             GetuApp.keys.clubLoaded() // A load that got no answer is tried again.
             val diff = s.diff
             val fn = s.coaches.associate { it.id to (it.coachFunctionCt?.let { ct -> runCatching { GetuApp.keys.open(Fields.COACH_FUNCTION, it.id, ct) }.getOrNull() } ?: it.coachFunction) }
-            val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), saveGroups(l.groups, s.present, diff, fn::get, GetuApp.keys::seal), s.duration)
+            val body = saveRequest(l, s.kind, s.duration, s.driving, saveGroups(l.groups, s.present, diff, fn::get, GetuApp.keys::seal))
             val day = api.call { api.attendance.saveAttendance(l.date, body, perSession = true) }
             val o = owners(api, GetuApp.keys)
             val a = GetuApp.keys.openDay(day, o)
