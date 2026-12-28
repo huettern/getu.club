@@ -125,6 +125,8 @@ final class AnwesendModel {
                 coaches = listed.filter { $0.roles.contains(where: COACH_ROLES.contains) }
                 let k = KeyModel.current
                 functions = Dictionary(people.map { ($0.id, k?.text($0.coachFunctionCt, plain: $0.coachFunction, .personFunction, row: $0.id) ?? $0.coachFunction) }, uniquingKeysWith: { a, _ in a })
+            } else if !o.people.isEmpty {
+                self.people = o.people
             }
             notice = ""; fresh(a)
         } catch {

@@ -27,7 +27,10 @@ struct LoginView: View {
     var body: some View {
         @Bindable var m = model
         AuthForm(brand: true) {
-            if app.accountDeleted { Text("Dein Konto ist gelöscht").tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink) }
+            if app.accountDeleted {
+                Text("Dein Konto ist gelöscht").tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
+                Muted("Wir haben dir zur Bestätigung eine E-Mail geschickt.")
+            }
             VStack(alignment: .leading, spacing: Tok.space1) {
                 Text("Anmelden").tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                 Muted("Mit deinem GeTu.club-Konto. Deinen Verein wählst du danach.")

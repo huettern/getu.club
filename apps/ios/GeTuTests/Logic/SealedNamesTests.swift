@@ -68,6 +68,29 @@ final class SealedNamesTests: XCTestCase {
         XCTAssertEqual(day.absences.map(\.person.name), ["Lina"])
     }
 
+    func testAFailedPeopleListOfTheDayFallsBackToTheOwnersNames() async throws {
+        unlock(); serve(sealed: true)
+        nonisolated(unsafe) let answer = StubURLProtocol.handler!
+        let day = json(["date": "2027-10-04", "kind": "Training", "recorded": false, "drivers": [String](), "groups": [String](), "log": [String]()])
+        // The day's own call for the people comes first; the one of `owners` gets through.
+        StubURLProtocol.handler = { @Sendable m, p, b in
+            if p.hasSuffix("/attendance") { return .init(body: day) }
+            if p.hasSuffix("/people") && StubURLProtocol.log.filter({ $0.path == p }).count == 1 { return .init(status: 500) }
+            return answer(m, p, b)
+        }
+        let model = AnwesendModel()
+        model.date = "2027-10-04"
+        model.load(model.date)
+        var polls = 0
+        while model.loading {
+            polls += 1
+            if polls > 500 { return XCTFail("the day never loaded") }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        XCTAssertEqual(model.people?[lea], "Lina")
+        XCTAssertFalse(model.loadError)
+    }
+
     /// The ids come from the envelope, the names from the owning lists; an id nobody names is unreadable.
     func testAssigneesResolveByIdAndAnUnknownIdBlocksASave() async {
         unlock(); serve(sealed: true)

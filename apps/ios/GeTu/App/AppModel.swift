@@ -162,9 +162,7 @@ final class AppModel {
     /// Deletes the account (ADR 0027) after the password check, then forgets what a logout forgets.
     func deleteAccount(password: String, deleteClubs: [String]) async throws {
         guard let me else { return }
-        // `prelogin` needs what the person logs in with: a verified address, else the username.
-        let login = (me.emailVerified ? me.email : me.username ?? me.email) ?? ""
-        let authKey = try await keys.authKey(login, password)
+        let authKey = try await keys.authKey(me.email ?? me.username ?? "", password)
         try await Api.call { _ = try await Api.client.deleteAccount(body: .json(.init(currentAuthKey: authKey.b64u, deleteClubs: deleteClubs.isEmpty ? nil : deleteClubs))).noContent }
         forgetLocal()
         accountDeleted = true
