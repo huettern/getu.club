@@ -55,7 +55,7 @@ export async function addMember(c: PoolClient, o: { email: string; name?: string
   let mailQueued = false;
   if (!o.known?.pw) ({ url, mailQueued } = await invitePerson(c, o.publicUrl, personId, { by: o.by, send: o.send, intro: o.intro }));
   else if (o.send ?? mailReady()) {
-    mailQueued = await queueMail(c, linkMail({ kind: "member_added", to: o.email, subject: "GeTu.club: neuer Verein", publicUrl: o.publicUrl, intro: `Du bist jetzt Mitglied in «${o.club}» auf GeTu.club.\nBeim nächsten Anmelden kannst du den Verein auswählen.`, button: "GeTu.club öffnen", link: o.publicUrl, outro: "Dein Passwort bleibt wie es ist." }));
+    mailQueued = await queueMail(c, linkMail({ kind: "member_added", to: o.email, subject: "GeTu.club: neuer Verein", intro: `Du bist jetzt Mitglied in «${o.club}» auf GeTu.club.\nBeim nächsten Anmelden kannst du den Verein auswählen.`, button: "GeTu.club öffnen", link: o.publicUrl, outro: "Dein Passwort bleibt wie es ist." }));
     if (mailQueued) await audit(c, o.by, "mail", "mail.member_queued", { personId });
   }
   return { personId, accountId, url, mailQueued };
@@ -163,7 +163,7 @@ const CLUB_GRACE_MS = 60 * 86400_000;
  * Deletes an account at once (ADR 0027), in one transaction: it leaves every club (`removePerson` mode `leave`), a club in `deleteClubs` is suspended for 60 days, and a mail confirms it.
  * 409 `last_platform_admin`; 409 `last_admin` with `clubs` while it is the only admin of a club not in `deleteClubs`; 400 for an entry of which it is not the only admin.
  */
-export async function deleteAccount(db: Db, accountId: string, deleteClubs: string[], publicUrl: string) {
+export async function deleteAccount(db: Db, accountId: string, deleteClubs: string[]) {
   await tx(db, async (c) => {
     const scope = (clubId: string) => c.query("SELECT set_config('app.club_id', $1, true)", [clubId]);
     const mine = (await c.query("SELECT id, club_id FROM person WHERE account_id = $1 ORDER BY club_id", [accountId])).rows as { id: string; club_id: string }[];
@@ -200,7 +200,7 @@ export async function deleteAccount(db: Db, accountId: string, deleteClubs: stri
     await c.query("DELETE FROM account WHERE id = $1", [accountId]);
     if (a.email) {
       const text = "Dein Konto bei GeTu.club ist gelöscht.\nWarst du das nicht? Dann melde dich beim Admin deines Vereins.";
-      await queueMail(c, { kind: "account_deleted", to: a.email, subject: "Dein Konto ist gelöscht", text: `Hoi\n\n${text}\n`, html: wrapHtml(publicUrl, `<p>Hoi</p><p>${esc(text).replace(/\n/g, "<br>")}</p>`) });
+      await queueMail(c, { kind: "account_deleted", to: a.email, subject: "Dein Konto ist gelöscht", text: `Hoi\n\n${text}\n`, html: wrapHtml(`<p>Hoi</p><p>${esc(text).replace(/\n/g, "<br>")}</p>`) });
     }
   }, { accountId });
 }

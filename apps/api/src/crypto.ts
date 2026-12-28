@@ -474,7 +474,7 @@ export function cryptoRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const hash = (await db.query("SELECT password_hash FROM account WHERE id = $1", [id])).rows[0].password_hash as string | null;
     if (!hash || !isAuthKeyHash(hash)) throw new HttpError(409, "password_upgrade_required");
     await checkAuthKey(id, dec(b.currentAuthKey, 32));
-    await deleteAccount(db, id, (b.deleteClubs ?? []).map((x) => x.toLowerCase()), cfg.publicUrl);
+    await deleteAccount(db, id, (b.deleteClubs ?? []).map((x) => x.toLowerCase()));
     return reply.clearCookie(COOKIE, { path: "/" }).status(204).send();
   });
 

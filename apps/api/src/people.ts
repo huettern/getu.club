@@ -149,8 +149,8 @@ export async function invitePerson(c: Q, publicUrl: string, id: string, o: { by:
   const link = `${publicUrl}/einladung/${t}`;
   const until = `Der Link funktioniert einmal und ist gültig bis ${when(rows[0].expires_at)}.`;
   const mail = p.pw
-    ? linkMail({ kind: "reset", to: p.email, subject: "Neues Passwort für GeTu.club", publicUrl, intro: "Für dein Login wurde ein neues Passwort angefordert. Über diesen Link setzt du es:", button: "Neues Passwort setzen", link, outro: `${until}\nWarst du das nicht? Dann ignoriere diese E-Mail, dein Passwort bleibt wie es ist.` })
-    : linkMail({ kind: "invite", to: p.email, subject: "Dein Login für GeTu.club", publicUrl, intro: o.intro, button: "Passwort setzen", link, outro: `${until}\nDu hast diese E-Mail nicht erwartet? Dann ignoriere sie einfach.` });
+    ? linkMail({ kind: "reset", to: p.email, subject: "Neues Passwort für GeTu.club", intro: "Für dein Login wurde ein neues Passwort angefordert. Über diesen Link setzt du es:", button: "Neues Passwort setzen", link, outro: `${until}\nWarst du das nicht? Dann ignoriere diese E-Mail, dein Passwort bleibt wie es ist.` })
+    : linkMail({ kind: "invite", to: p.email, subject: "Dein Login für GeTu.club", intro: o.intro, button: "Passwort setzen", link, outro: `${until}\nDu hast diese E-Mail nicht erwartet? Dann ignoriere sie einfach.` });
   const mailQueued = (o.send ?? mailReady()) && (await queueMail(c, mail));
   if (mailQueued) await audit(c, o.by, "mail", p.pw ? "mail.reset_queued" : "mail.invite_queued", { personId: id });
   return { url: link, expiresAt: rows[0].expires_at, mailQueued };

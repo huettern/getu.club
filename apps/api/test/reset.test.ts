@@ -143,7 +143,7 @@ describe("admin invite and reset by mail", () => {
     expect(m.text).toMatch(/^Hoi\n/);
     expect(m.text + m.html).not.toContain("Jasmin N.");
     expect(m.from).toBe('"GeTu.club" <noreply@getu.test>');
-    expect(m.html).toMatch(/^<div style="[^"]*"><img src="http:\/\/localhost:8080\/email-header\.png" width="600" height="120" alt="GeTu\.club">/);
+    expect(m.html).toMatch(/^<div style="[^"]*"><img src="cid:email-header" width="600" height="120" alt="GeTu\.club">/);
     expect(m.html).toContain("Gesendet von GeTu.club");
     expect(m.from + m.subject + m.text + m.html).not.toMatch(/Musterdorf|Turnverein/);
     expect(m.text).toContain("Ein Vereinsadmin hat dir ein Login");

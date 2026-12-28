@@ -34,6 +34,8 @@ COPY packets/getu/migrations packets/getu/migrations
 COPY apps/api/migrations apps/api/migrations
 COPY crypto/vectors/v1/fields-map.json crypto/vectors/v1/
 COPY seed seed
+# mail.ts reads the header image of the mails from the web app's public folder
+COPY apps/web/public/email-header.png apps/web/public/
 WORKDIR /repo/apps/api
 USER node
 CMD ["node", "dist/server.js"]

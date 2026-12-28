@@ -52,7 +52,7 @@ describe("storing", () => {
     expect(a.html).toContain("&#60;script&#62;");
     expect(a.html).not.toContain("<script>");
     expect(a.from).toBe('"GeTu.club · TV Musterdorf" <noreply@getu.test>');
-    expect(a.html).toContain('<img src="http://localhost:8080/email-header.png" width="600" height="120" alt="GeTu.club">');
+    expect(a.html).toContain('<img src="cid:email-header" width="600" height="120" alt="GeTu.club">');
     expect(a.html).toContain("Gesendet von GeTu.club für TV Musterdorf.");
     expect(u.replyTo).toBeUndefined();
     expect(u.subject).toBe("[GeTu.club Feedback] Verbesserung · ohne Seite");
@@ -184,14 +184,14 @@ describe("screenshot", () => {
     expect(await count()).toBe(n);
   });
 
-  it("the webmaster mail says «mit Bildschirmfoto» and carries no attachment", async () => {
+  it("the webmaster mail says «mit Bildschirmfoto» and does not attach it", async () => {
     setTransport({ sendMail: async (m) => void sent.push(m) });
     await s.db.query("DELETE FROM mail_outbox");
     await (await as(s.app, "marco"))("POST", "/feedback", shot("image/png", png));
     await processOutbox(s.db, s.cfg);
     const m = sent[sent.length - 1];
     expect(m.text).toContain("mit Bildschirmfoto");
-    expect(m.attachments).toBeUndefined();
+    expect(m.attachments.map((a: any) => a.cid)).toEqual(["email-header"]); // the header image only, never the screenshot
   });
 });
 

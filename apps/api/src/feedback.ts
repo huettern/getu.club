@@ -143,7 +143,7 @@ export function feedbackRoutes(api: FastifyInstance, db: Db, cfg: Config) {
           kind: "feedback", to, replyTo: u.emailVerified ? u.email : null,
           subject: `[GeTu.club Feedback] ${art} · ${title || "ohne Seite"}`.replace(/\s+/g, " ").slice(0, 200),
           text: `${note}\n\n${rows.map(([k, v]) => `${k}: ${v}`).join("\n")}\n${link ? `\nIn GeTu.club ansehen: ${link}\n` : ""}\n${footer}\n`,
-          html: wrapHtml(cfg.publicUrl, `<p>${esc(note)}</p><p>${rows.map(([k, v]) => `${k}: ${esc(v)}`).join("<br>")}</p>${link ? `<p><a href="${esc(link)}">In GeTu.club ansehen</a></p>` : ""}`, footer),
+          html: wrapHtml(`<p>${esc(note)}</p><p>${rows.map(([k, v]) => `${k}: ${esc(v)}`).join("<br>")}</p>${link ? `<p><a href="${esc(link)}">In GeTu.club ansehen</a></p>` : ""}`, footer),
         });
       }
     } catch (e) { req.log.error(e); }

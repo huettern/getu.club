@@ -1,8 +1,8 @@
 import { once } from "node:events";
-import { createServer, type AddressInfo } from "node:net";
+import { createServer, type AddressInfo, type Socket } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
-import { assertMailGuard, processOutbox, purgeMail, queueMail, setTransport, smtpTransport } from "../src/mail.js";
+import { assertMailGuard, processOutbox, purgeMail, queueMail, setTransport, smtpTransport, wrapHtml } from "../src/mail.js";
 import { as, setup } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
@@ -44,6 +44,7 @@ describe("outbox", () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]).toMatchObject({ from: '"GeTu.club" <noreply@getu.test>', to: "x@getu.test", replyTo: "r@getu.test", subject: "Hallo" });
     expect(sent[0].text).toContain("/einladung/AbCd"); // the real mail had the link
+    expect(sent[0].attachments).toBeUndefined(); // a body without the header image, such as one queued with its old URL, goes out as stored
     const r = await row(id);
     expect(r).toMatchObject({ status: "sent", last_error: null });
     expect(r.sent_at).toBeInstanceOf(Date);
@@ -118,9 +119,11 @@ describe("test mail", () => {
 });
 
 describe("SMTP transport", () => {
-  it("tells Mailjet on every mail to track neither opens nor clicks", async () => {
+  it("sends the header image inside the mail and tells Mailjet to track neither opens nor clicks", async () => {
     let received = "";
+    const sockets: Socket[] = [];
     const server = createServer((socket) => {
+      sockets.push(socket);
       let data = false;
       socket.write("220 test\r\n");
       socket.on("data", (chunk) => {
@@ -136,13 +139,27 @@ describe("SMTP transport", () => {
         } else socket.write(line.startsWith("QUIT") ? "221 bye\r\n" : "250 ok\r\n");
       });
     }).listen(0, "127.0.0.1");
-    await once(server, "listening");
-    await smtpTransport({ ...cfg, smtpHost: "127.0.0.1", smtpPort: (server.address() as AddressInfo).port, smtpUser: "" })
-      .sendMail({ from: "noreply@getu.test", to: "x@getu.test", subject: "s", text: "t", html: "<p>t</p>" });
-    server.close();
+    try {
+      await once(server, "listening");
+      await s.db.query("DELETE FROM mail_outbox");
+      setTransport(smtpTransport({ ...cfg, smtpHost: "127.0.0.1", smtpPort: (server.address() as AddressInfo).port, smtpUser: "" }));
+      await queueMail(s.db, { kind: "test", to: "x@getu.test", subject: "s", text: "t", html: wrapHtml("<p>t</p>") });
+      await processOutbox(s.db, cfg);
+    } finally {
+      setTransport(null);
+      for (const socket of sockets) socket.destroy();
+      server.close();
+    }
     // Header names ignore case (RFC 5322), and nodemailer writes "Trackopen".
     expect(received).toMatch(/^X-Mailjet-TrackOpen: 0\r$/im);
     expect(received).toMatch(/^X-Mailjet-TrackClick: 0\r$/im);
+    expect(received).toMatch(/^Content-Type: multipart\/related;/im);
+    const image = received.split(/^--\S+\r$/m).find((p) => /^Content-ID: <email-header>\r$/im.test(p));
+    expect(image).toMatch(/^Content-Type: image\/png/im);
+    expect(image).toMatch(/^Content-Disposition: inline/im);
+    const body = received.replace(/=\r\n/g, "").replace(/=3D/g, "=");
+    expect(body).toContain('<img src="cid:email-header" width="600" height="120" alt="GeTu.club">');
+    expect(body).not.toMatch(/<img[^>]+src="https?:/);
   });
 });
 

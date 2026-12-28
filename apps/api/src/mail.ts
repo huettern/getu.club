@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import nodemailer from "nodemailer";
 import type { Config } from "./app.js";
 import { audit } from "./audit.js";
@@ -5,7 +6,7 @@ import type { PoolClient } from "pg";
 import { tx, withClub, withPlatform, type Db, type Q, logErr } from "./db.js";
 import { getSettings } from "./settings.js";
 
-export type Transport = { sendMail(m: { from: string; to: string; replyTo?: string; subject: string; text: string; html: string }): Promise<unknown> };
+export type Transport = { sendMail(m: { from: string; to: string; replyTo?: string; subject: string; text: string; html: string; attachments?: { filename: string; content: Buffer; cid: string; contentDisposition: "inline" }[] }): Promise<unknown> };
 export type Mail = { kind: string; to: string; replyTo?: string | null; subject: string; text: string; html: string };
 
 // The transport is installed once at startup (server.ts) or by a test; with none installed, mail is off.
@@ -29,14 +30,17 @@ export const mailReady = () => !!transport;
 
 export const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 export const ACCOUNT_FOOTER = "Gesendet von GeTu.club";
+// The header image travels inside each mail (Content-ID), so opening a mail loads nothing from a server and Gmail shows it.
+// It is read at import, so a missing file stops the start and not the first mail.
+const HEADER = { filename: "email-header.png", content: readFileSync(new URL("../../web/public/email-header.png", import.meta.url)), cid: "email-header", contentDisposition: "inline" as const };
 /** Brand header image above the content, footer line below it. */
-export const wrapHtml = (publicUrl: string, body: string, footer = ACCOUNT_FOOTER) => `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"><img src="${publicUrl}/email-header.png" width="600" height="120" alt="GeTu.club">${body}<p>${esc(footer)}</p></div>`;
+export const wrapHtml = (body: string, footer = ACCOUNT_FOOTER) => `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"><img src="cid:${HEADER.cid}" width="600" height="120" alt="GeTu.club">${body}<p>${esc(footer)}</p></div>`;
 /** The one mail shape of the app: greeting (never with a name, ADR 0012 decision 3), intro, one button-link, outro (plain text and minimal HTML with the same words). */
-export const linkMail = (m: { kind: string; to: string; subject: string; publicUrl: string; intro: string; button: string; link: string; outro: string }): Mail => {
+export const linkMail = (m: { kind: string; to: string; subject: string; intro: string; button: string; link: string; outro: string }): Mail => {
   return {
     kind: m.kind, to: m.to, subject: m.subject,
     text: `Hoi\n\n${m.intro}\n\n${m.link}\n\n${m.outro}\n\n${ACCOUNT_FOOTER}\n`,
-    html: wrapHtml(m.publicUrl, `<p>Hoi</p><p>${esc(m.intro).replace(/\n/g, "<br>")}</p><p><a href="${m.link}">${esc(m.button)}</a></p><p>Funktioniert der Knopf nicht: ${m.link}</p><p>${esc(m.outro).replace(/\n/g, "<br>")}</p>`),
+    html: wrapHtml(`<p>Hoi</p><p>${esc(m.intro).replace(/\n/g, "<br>")}</p><p><a href="${m.link}">${esc(m.button)}</a></p><p>Funktioniert der Knopf nicht: ${m.link}</p><p>${esc(m.outro).replace(/\n/g, "<br>")}</p>`),
   };
 };
 
@@ -74,7 +78,7 @@ async function processClub(db: Db, cfg: Pick<Config, "mailFrom">, clubId: string
   const club = (await inClub((c) => getSettings(c))).clubName;
   for (const m of due) {
     try {
-      await transport!.sendMail({ from: from(m.kind, club), to: m.to_addr, replyTo: m.reply_to ?? undefined, subject: m.subject, text: m.text_body, html: m.html_body });
+      await transport!.sendMail({ from: from(m.kind, club), to: m.to_addr, replyTo: m.reply_to ?? undefined, subject: m.subject, text: m.text_body, html: m.html_body, attachments: m.html_body.includes(`src="cid:${HEADER.cid}"`) ? [HEADER] : undefined });
       await inClub((c) => c.query("UPDATE mail_outbox SET status = 'sent', sent_at = now(), last_attempt_at = now(), last_error = NULL, text_body = $2, html_body = $3 WHERE id = $1", [m.id, redact(m.text_body), redact(m.html_body)]));
     } catch (e) {
       const n = m.attempts + 1;

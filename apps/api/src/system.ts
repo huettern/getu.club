@@ -124,7 +124,7 @@ export function systemRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const to = (await db.query("SELECT email FROM account WHERE id = $1 AND email_verified_at IS NOT NULL", [req.user!.accountId])).rows[0]?.email;
     if (!cfg.mailEnabled || !to) throw new HttpError(400, "validation");
     const text = "Diese Test-E-Mail zeigt, dass der Mailversand von GeTu.club funktioniert.";
-    await queueMail(db, { kind: "test", to, subject: "Test-E-Mail von GeTu.club", text, html: wrapHtml(cfg.publicUrl, `<p>${text}</p>`) });
+    await queueMail(db, { kind: "test", to, subject: "Test-E-Mail von GeTu.club", text, html: wrapHtml(`<p>${text}</p>`) });
     return reply.status(202).send();
   });
 

@@ -394,7 +394,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
         await c.query("UPDATE account SET email = $2 WHERE id = $1", [u.accountId, email]);
         await c.query("DELETE FROM invite WHERE account_id = $1 AND purpose = 'verify_email' AND used_at IS NULL", [u.accountId]);
         await c.query(`INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at) VALUES ($1, $2, $3, ${CLUB}, 'verify_email', $4, now() + interval '24 hours')`, [sha256(t), u.id, u.accountId, email]);
-        const queued = await queueMail(c, linkMail({ kind: "verify_email", to: email, subject: "Bestätige deine E-Mail-Adresse für GeTu.club", publicUrl: cfg.publicUrl, intro, button: "Adresse bestätigen", link, outro }));
+        const queued = await queueMail(c, linkMail({ kind: "verify_email", to: email, subject: "Bestätige deine E-Mail-Adresse für GeTu.club", intro, button: "Adresse bestätigen", link, outro }));
         if (queued) await audit(c, u, "mail", "mail.verify_queued", { personId: u.id });
       });
     } catch (e: any) {
@@ -490,8 +490,8 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const sendRegistration = async (email: string, t: string) => {
       const known = (await db.query("SELECT 1 FROM account WHERE lower(email) = $1", [email])).rowCount;
       await queueMail(db, linkMail(known
-        ? { kind: "registration_known", to: email, subject: "Du hast schon ein Login bei GeTu.club", publicUrl: cfg.publicUrl, intro: "Mit dieser Adresse wollte sich jemand neu registrieren. Du hast schon ein Login, melde dich damit an:", button: "Anmelden", link: `${cfg.publicUrl}/login`, outro: `Passwort vergessen? ${cfg.publicUrl}/passwort-vergessen\nWarst du das nicht? Dann ignoriere diese E-Mail.` }
-        : { kind: "registration", to: email, subject: "Registriere deinen Verein bei GeTu.club", publicUrl: cfg.publicUrl, intro: "Über diesen Link legst du dein Login und deinen Verein an:", button: "Verein registrieren", link: `${cfg.publicUrl}/registrieren/${t}`, outro: "Gültig für 24 Stunden und nur einmal.\nWarst du das nicht? Dann ignoriere diese E-Mail." }));
+        ? { kind: "registration_known", to: email, subject: "Du hast schon ein Login bei GeTu.club", intro: "Mit dieser Adresse wollte sich jemand neu registrieren. Du hast schon ein Login, melde dich damit an:", button: "Anmelden", link: `${cfg.publicUrl}/login`, outro: `Passwort vergessen? ${cfg.publicUrl}/passwort-vergessen\nWarst du das nicht? Dann ignoriere diese E-Mail.` }
+        : { kind: "registration", to: email, subject: "Registriere deinen Verein bei GeTu.club", intro: "Über diesen Link legst du dein Login und deinen Verein an:", button: "Verein registrieren", link: `${cfg.publicUrl}/registrieren/${t}`, outro: "Gültig für 24 Stunden und nur einmal.\nWarst du das nicht? Dann ignoriere diese E-Mail." }));
     };
 
     api.get("/auth/registrations/:token", { schema: { params: token } }, async (req) => {
@@ -662,7 +662,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
         await withClub(db, m.clubId, async (c) => {
           await c.query("DELETE FROM invite WHERE account_id = $1 AND used_at IS NULL AND purpose = 'reset'", [a.id]);
           await c.query(`INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at) VALUES ($1, $2, $3, ${CLUB}, 'reset', $4, now() + make_interval(mins => $5))`, [sha256(t), m.personId, a.id, a.email, st.resetMinutes]);
-          await queueMail(c, linkMail({ kind: "reset", to: a.email, subject: "Neues Passwort für GeTu.club", publicUrl: cfg.publicUrl, intro: "Für dein Login wurde ein neues Passwort angefordert. Über diesen Link setzt du es:", button: "Neues Passwort setzen", link: `${cfg.publicUrl}/einladung/${t}`, outro: `Gültig für ${st.resetMinutes} Minuten und nur einmal.\nWarst du das nicht? Dann ignoriere diese E-Mail, dein Passwort bleibt wie es ist. Angefordert am ${when(new Date())}.` }));
+          await queueMail(c, linkMail({ kind: "reset", to: a.email, subject: "Neues Passwort für GeTu.club", intro: "Für dein Login wurde ein neues Passwort angefordert. Über diesen Link setzt du es:", button: "Neues Passwort setzen", link: `${cfg.publicUrl}/einladung/${t}`, outro: `Gültig für ${st.resetMinutes} Minuten und nur einmal.\nWarst du das nicht? Dann ignoriere diese E-Mail, dein Passwort bleibt wie es ist. Angefordert am ${when(new Date())}.` }));
           await audit(c, { id: m.personId }, "mail", "password_reset.requested", { personId: m.personId });
         });
       }
