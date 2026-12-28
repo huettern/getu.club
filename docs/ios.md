@@ -27,7 +27,7 @@ Native iPhone and iPad app with the same scope as `apps/android`. Owner decision
 | Staging | `<bundle id>.staging` | the test server; the internal repo supplies the `GETU_API_URL` / `GETU_STAGING_API_URL` build settings (Android: `getu.apiUrl` / `getu.stagingApiUrl` Gradle properties), empty in this repository; the Staging apps also get the production URL and can switch to it on the login screen | automatic, App Store Connect API key |
 | Release (scheme `GeTuStore`, archives it) | `<bundle id>` | `GETU_API_URL`, production only, no server switch; production APNs | automatic, App Store Connect API key |
 
-Feedback is sealed to the feedback public key (crypto spec §9) when the build has one: `GETU_FEEDBACK_PK` for production and `GETU_STAGING_FEEDBACK_PK` for the test server, 64 hex or empty (default: sent unsealed). `GeTu/PrivacyInfo.xcprivacy` declares the collected data (no tracking) and `UserDefaults`; change it with what the app sends.
+Feedback is sealed to the feedback public key (crypto spec §9) when the build has one: `GETU_FEEDBACK_PK` for production and `GETU_STAGING_FEEDBACK_PK` for the test server, 64 hex or empty (default: sent unsealed); a Release build fails without `GETU_FEEDBACK_PK`, as it does without `GETU_API_URL`. `GeTu/PrivacyInfo.xcprivacy` declares the collected data (no tracking) and `UserDefaults`; change it with what the app sends.
 
 ATS: Debug allows `localhost` only (`NSAllowsLocalNetworking`); Staging and Release are https only. Version: `CFBundleShortVersionString` = `0.1.<commit count>`, `CFBundleVersion` = build minute since 2026-01-01 (same rule as Android).
 

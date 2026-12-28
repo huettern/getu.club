@@ -47,6 +47,7 @@ targets:
         script: |
           [ "$CONFIGURATION" != Staging ] || [ -n "$GETU_STAGING_API_URL" -a -n "$GETU_API_URL" ] || { echo "error: Staging needs GETU_STAGING_API_URL and GETU_API_URL as build settings, https://<host>" >&2; exit 1; }
           [ "$CONFIGURATION" != Release ] || [ -n "$GETU_API_URL" ] || { echo "error: Release needs GETU_API_URL as a build setting, https://<host>" >&2; exit 1; }
+          [ "$CONFIGURATION" != Release ] || [ -n "$GETU_FEEDBACK_PK" ] || { echo "error: Release needs GETU_FEEDBACK_PK as a build setting, 64 hex" >&2; exit 1; }
           for pk in "$GETU_FEEDBACK_PK" "$GETU_STAGING_FEEDBACK_PK"; do [ -z "$pk" ] || echo "$pk" | grep -qxE '[0-9a-fA-F]{64}' || { echo "error: GETU_FEEDBACK_PK and GETU_STAGING_FEEDBACK_PK must be 64 hex or empty" >&2; exit 1; }; done
     buildToolPlugins:
       - plugin: OpenAPIGenerator
