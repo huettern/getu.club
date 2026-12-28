@@ -14,7 +14,9 @@ export const setTransport = (t: Transport | null) => void (transport = t);
 
 /** Port 1025 without a user (Mailpit, the local test mail server) is plain; with a user it must use STARTTLS (an upgrade of a plain connection to TLS) or TLS on port 465. */
 export const smtpTransport = (c: Config): Transport =>
-  nodemailer.createTransport({ host: c.smtpHost, port: c.smtpPort, secure: c.smtpPort === 465, ignoreTLS: !c.smtpUser, requireTLS: !!c.smtpUser, auth: c.smtpUser ? { user: c.smtpUser, pass: c.smtpPassword } : undefined });
+  nodemailer.createTransport({ host: c.smtpHost, port: c.smtpPort, secure: c.smtpPort === 465, ignoreTLS: !c.smtpUser, requireTLS: !!c.smtpUser, auth: c.smtpUser ? { user: c.smtpUser, pass: c.smtpPassword } : undefined },
+    // These headers stop Mailjet (https://dev.mailjet.com/smtp-relay/custom-headers/) from adding an open pixel and rewriting links.
+    { headers: { "X-Mailjet-TrackOpen": "0", "X-Mailjet-TrackClick": "0" } });
 
 /** Dev and test must never reach a real mail server. */
 export function assertMailGuard(c: Pick<Config, "appEnv" | "mailEnabled" | "smtpHost">) {

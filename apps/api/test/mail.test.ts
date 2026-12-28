@@ -1,6 +1,8 @@
+import { once } from "node:events";
+import { createServer, type AddressInfo } from "node:net";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
-import { assertMailGuard, processOutbox, purgeMail, queueMail, setTransport } from "../src/mail.js";
+import { assertMailGuard, processOutbox, purgeMail, queueMail, setTransport, smtpTransport } from "../src/mail.js";
 import { as, setup } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
@@ -112,6 +114,35 @@ describe("test mail", () => {
     const marco = await as(on, "marco");
     expect((await marco("GET", "/system/mail")).statusCode).toBe(403);
     expect((await marco("POST", "/system/mail/test")).statusCode).toBe(403);
+  });
+});
+
+describe("SMTP transport", () => {
+  it("tells Mailjet on every mail to track neither opens nor clicks", async () => {
+    let received = "";
+    const server = createServer((socket) => {
+      let data = false;
+      socket.write("220 test\r\n");
+      socket.on("data", (chunk) => {
+        const line = String(chunk);
+        if (data) {
+          received += line;
+          if (!received.endsWith("\r\n.\r\n")) return;
+          data = false;
+          socket.write("250 ok\r\n");
+        } else if (line.startsWith("DATA")) {
+          data = true;
+          socket.write("354 go\r\n");
+        } else socket.write(line.startsWith("QUIT") ? "221 bye\r\n" : "250 ok\r\n");
+      });
+    }).listen(0, "127.0.0.1");
+    await once(server, "listening");
+    await smtpTransport({ ...cfg, smtpHost: "127.0.0.1", smtpPort: (server.address() as AddressInfo).port, smtpUser: "" })
+      .sendMail({ from: "noreply@getu.test", to: "x@getu.test", subject: "s", text: "t", html: "<p>t</p>" });
+    server.close();
+    // Header names ignore case (RFC 5322), and nodemailer writes "Trackopen".
+    expect(received).toMatch(/^X-Mailjet-TrackOpen: 0\r$/im);
+    expect(received).toMatch(/^X-Mailjet-TrackClick: 0\r$/im);
   });
 });
 
