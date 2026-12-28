@@ -15,7 +15,7 @@ Eine Person kann beides sein: Wähle bei ihr unter «Turner:in in Gruppe» eine 
 5. Klicke auf «Speichern».
 6. Klicke in der Liste bei der Person auf «Einladen». Die Einladung geht per E-Mail an die Person.
 
-Kommt die E-Mail nicht an, klicke auf «Link kopieren» und gib den Link selbst weiter. Es gilt immer nur der neuste Link.
+Kommt die E-Mail nicht an, klicke auf «Link kopieren» und gib den Link selbst weiter. Es gilt immer nur der neuste Link. Öffnet die Person den kopierten Link, ist ihre Adresse noch nicht bestätigt. Sie bekommt dann eine E-Mail und setzt beim [Bestätigen](anmelden.md#email-bestaetigen) nochmals ein neues Passwort. Dafür braucht sie ihr Wiederherstellungsblatt.
 
 Hat die Person ihr Passwort gesetzt, braucht sie vielleicht noch deine Freigabe für die Vereinsschlüssel. Siehe [Wartet auf Freigabe](schluessel.md#freigabe).
 

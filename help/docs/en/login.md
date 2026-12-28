@@ -32,9 +32,17 @@ After too many wrong attempts, login is blocked for a short time. The app shows 
 
 Did you get an e-mail because your account still uses the old password method? See [Old password](keys.md#altes-passwort). The page [Messages](messages.md) explains other messages.
 
-## Confirming your e-mail address
+## Confirming your e-mail address {#email-bestaetigen}
 
-If the app asks for your e-mail address, enter it and tap «Bestätigungslink senden» (send confirmation link). Then open the link in the e-mail. «Später, weiter zu GeTu» (later, continue to GeTu) lets you put this off, but only until the date shown.
+If you opened the invitation through the link in the e-mail, your address is already confirmed. Otherwise the app asks for it, or you get an e-mail with a link.
+
+When you confirm for the first time, you set a new password. That way only someone who can read the e-mails to this address gets into the account.
+
+1. If the app asks for your address, enter it and tap «Bestätigungslink senden» (send confirmation link). «Später, weiter zu GeTu» (later, continue to GeTu) lets you put this off, but only until the date shown.
+2. Have your [recovery sheet](keys.md#wiederherstellungsblatt) ready if you already have one.
+3. Open the link in the e-mail. It is valid for 24 hours.
+4. Set a new password and tap «Passwort setzen und anmelden» (set password and log in). You are logged out on all other devices.
+5. If you already had a key, open it with the sheet. No longer have it? See [Lost the sheet](keys.md#wiederherstellungsblatt).
 
 ## Forgotten password
 

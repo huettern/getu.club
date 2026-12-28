@@ -14,7 +14,7 @@ Das können Hauptleitung und Admins, unter «Admin», «Trainingsplan». Du legs
 1. Klicke auf «+ Training» und gib einen Namen ein, zum Beispiel «Montagstraining».
 2. Klicke bei «Trainingszeiten» auf «+ Zeit». Wähle Tag, Von, Bis und Halle.
 
-Brauchst du ein Training nicht mehr, klicke auf «Training archivieren». Unter «Archivierte Trainings» holst du es mit «Wiederherstellen» zurück. Entfernst du nur eine Trainingszeit, verschwinden auch ihre künftigen Termine, die noch niemand geändert hat.
+Brauchst du ein Training nicht mehr, klicke auf «Training archivieren». Unter «Archivierte Trainings» holst du es mit «Wiederherstellen» zurück. Entfernst du nur eine Trainingszeit, verschwinden auch ihre Stammleitung und ihre künftigen Termine, die noch niemand geändert hat. Die App fragt vorher.
 
 ## 3. Gruppen anlegen
 

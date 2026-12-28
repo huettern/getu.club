@@ -20,7 +20,7 @@ A person can be both: choose a group for them under «Turner:in in Gruppe» (gym
 5. Click «Speichern» (save).
 6. In the list, click «Einladen» (invite) next to the person. The invitation goes to them by e-mail.
 
-If the e-mail does not arrive, click «Link kopieren» (copy link) and pass the link on yourself. Only the newest link works.
+If the e-mail does not arrive, click «Link kopieren» (copy link) and pass the link on yourself. Only the newest link works. If the person opens the copied link, their address is not confirmed yet. They then get an e-mail and set a new password again when they [confirm](login.md#email-bestaetigen) it. They need their recovery sheet for this.
 
 Once the person has set a password, they may still need you to release the club keys. See [Waiting for release](keys.md#freigabe).
 

@@ -27,7 +27,7 @@ Each training offers «Übernehmen» (take over), «Abgeben» (give up) and «Fr
 ## Changing a single training (head coaches and admins)
 
 1. Tap «Bearbeiten» (edit) next to the training. On the phone, tap the group, then «Termin bearbeiten» (edit session).
-2. Change the coaches or the apparatus (three at most). «Fällt aus» (iPhone: «Termin absagen») cancels the training, «Findet statt» (takes place) brings it back.
+2. Change the coaches or the apparatus (three at most). «Fällt aus» (cancelled) cancels the training, «Findet statt» (takes place) brings it back.
 
 Do you need more people that day? «Offene Stelle hinzufügen» (add open slot) creates another slot that someone can take.
 

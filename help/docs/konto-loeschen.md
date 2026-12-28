@@ -31,4 +31,4 @@ Dann fragt dich die App, was mit dem Verein passieren soll. Bis du das entschied
 - **Übergeben:** Gib zuerst einer anderen Person die [Rolle Admin](admin-personen.md#rollen) und [gib sie frei](schluessel.md#zwei-admins), damit sie die Vereinsschlüssel hat. Lösche danach dein Konto.
 - **Mitlöschen:** Kreuze beim Verein «mitlöschen» an. Der Verein ist dann sofort für alle gesperrt. Nach 60 Tagen wird er mit allen Daten gelöscht. Logins von Mitgliedern, die in keinem anderen Verein sind, werden dann auch gelöscht.
 
-War das ein Versehen? Melde dich vor Ablauf der 60 Tage beim GeTu.club-Team. Es kann den Verein wieder entsperren. Dein Konto kommt dadurch nicht zurück.
+War das ein Versehen? Melde dich vor Ablauf der 60 Tage beim GeTu.club-Team. Die Kontaktangaben stehen in der [Datenschutzerklärung](rechtliches/datenschutzerklaerung.md). Das Team kann den Verein wieder entsperren. Dein Konto kommt dadurch nicht zurück.

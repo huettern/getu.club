@@ -5,7 +5,7 @@ hide:
 
 # Registering a club
 
-*[Deutsch](../verein-registrieren.md)*
+*[Deutsch](../verein-registrieren.md) · [All pages](index.md)*
 
 This page is for you if your club does not use GeTu.club yet. If your club is already there, ask an admin to [invite](login.md) you.
 

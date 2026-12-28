@@ -27,9 +27,17 @@ Nach zu vielen falschen Versuchen ist die Anmeldung kurz gesperrt. Die App zeigt
 
 Kommt eine E-Mail, weil dein Konto noch das alte Passwortverfahren nutzt? Siehe [Altes Passwort](schluessel.md#altes-passwort). Andere Meldungen erklärt die Seite [Meldungen](meldungen.md).
 
-## E-Mail-Adresse bestätigen
+## E-Mail-Adresse bestätigen {#email-bestaetigen}
 
-Fragt die App nach deiner E-Mail-Adresse, gib sie ein und tippe auf «Bestätigungslink senden». Öffne dann den Link in der E-Mail. Mit «Später, weiter zu GeTu» kannst du das verschieben, aber nur bis zum angezeigten Datum.
+Hast du die Einladung über den Link in der E-Mail geöffnet, ist deine Adresse schon bestätigt. Sonst fragt die App danach, oder du bekommst eine E-Mail mit einem Link.
+
+Beim ersten Bestätigen setzt du ein neues Passwort. So kommt nur ins Konto, wer die E-Mails an diese Adresse lesen kann.
+
+1. Fragt die App nach deiner Adresse, gib sie ein und tippe auf «Bestätigungslink senden». Mit «Später, weiter zu GeTu» kannst du das verschieben, aber nur bis zum angezeigten Datum.
+2. Lege dein [Wiederherstellungsblatt](schluessel.md#wiederherstellungsblatt) bereit, falls du schon eines hast.
+3. Öffne den Link in der E-Mail. Er gilt 24 Stunden.
+4. Setze ein neues Passwort und tippe auf «Passwort setzen und anmelden». Auf allen anderen Geräten wirst du abgemeldet.
+5. Hattest du schon einen Schlüssel, öffne ihn mit dem Blatt. Hast du es nicht mehr? Siehe [Blatt verloren](schluessel.md#wiederherstellungsblatt).
 
 ## Passwort vergessen
 

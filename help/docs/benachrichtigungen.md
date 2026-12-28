@@ -14,4 +14,6 @@ Benachrichtigungen kommen in der [Telefon-App](apps.md). Im Browser stellst du s
 
 Die erste Einstellung ist am Anfang eingeschaltet, die zweite ausgeschaltet. Bist du an einem Tag als abwesend eingetragen, meldet die App dir keine fehlende Leitung.
 
-Kommt nichts an? Prüfe in den Einstellungen deines Telefons, ob die App Benachrichtigungen zeigen darf.
+Du bekommst sie nur, solange du in der App angemeldet bist. Meldest du dich ab oder wirst du abgemeldet, kommen auf diesem Gerät keine mehr. Nach dem nächsten Anmelden kommen sie wieder.
+
+Kommt nichts an? Prüfe zuerst, ob du angemeldet bist. Prüfe dann in den Einstellungen deines Telefons, ob die App Benachrichtigungen zeigen darf.

@@ -59,6 +59,7 @@ Use a computer and log in as an admin.
 - [Encryption](encryption.md): how GeTu.club protects your club's data, what is encrypted and what is not, and, for the technically curious, how it works (including escrow).
 - [Keys and unlocking](keys.md): what your key is, why it is locked after a reload, and what to do if you forgot your password.
 - [Gymnasts' data](gymnast-data.md): for parents and anyone they ask.
+- [Privacy policy](../rechtliches/datenschutzerklaerung.md) (in German): who runs GeTu.club, which data is processed and whom to contact.
 
 ## Words on the screen from A to Z {#woerter}
 
@@ -70,10 +71,13 @@ Use a computer and log in as an admin.
 - Ansätze (rates): [Pay](admin-pay.md#ansaetze)
 - Archivieren (archive): [Gymnasts](admin-gymnasts.md#someone-stops), [Groups](admin-training-plan.md#3-create-groups)
 - Daten verschlüsseln (encrypt data): [Keys](keys.md#daten-verschluesseln)
+- E-Mail-Adresse bestätigen (confirm e-mail address): [Login](login.md#email-bestaetigen)
 - Einladung (invitation): [People](admin-people.md#inviting-someone)
 - Einsatz (session): [Pay](admin-pay.md#what-counts-as-a-session)
 - Entsperren (unlock): [Keys](keys.md#entsperren)
 - Fahrt (ride): [Attendance](attendance.md#special-cases)
+- Fällt aus (cancelled): [Training plan](training-plan.md#reading-the-plan)
+- Fingerabdruck oder Gesicht (fingerprint or face): [Keys](keys.md#geraet-entsperren)
 - Freigabe (release): [Keys](keys.md#freigabe)
 - Früher gehen (leave early): [Coach planning](coach-planning.md#leaving-early)
 - Funktion (function): [People](admin-people.md#rollen)
@@ -88,10 +92,13 @@ Use a computer and log in as an admin.
 - Katalog (catalogue): [Elements](elements.md#katalog)
 - Live schalten (go live): [Contests](contests.md#abschliessen)
 - Login sperren (block login): [People](admin-people.md#solving-login-problems)
+- Meine Eingabe speichern (save my entry): [Contests](contests.md#neuere-note)
+- Mit diesem Gerät entsperren (unlock with this device): [Keys](keys.md#geraet-entsperren)
 - NDS-Export (NDS export): [J+S](admin-js.md#nds-export)
 - Neue Schlüssel (new keys): [Keys](keys.md#neue-schluessel)
 - Noten (scores): [Contests](contests.md#recording-scores)
 - Offene Anwesenheiten (open attendance): [Attendance](attendance.md#what-is-still-open)
+- Passwort ändern (change password): [Keys](keys.md#passwort-aendern)
 - Passwort vergessen (forgotten password): [Login](login.md#forgotten-password)
 - Person entfernen (remove person): [People](admin-people.md#austritt)
 - Plan generieren (generate plan): [Setting up the training plan](admin-training-plan.md#plan-generieren)

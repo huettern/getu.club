@@ -20,13 +20,13 @@ You do not have to type or save anything: your login password opens the key. The
 
 ## Changing your password {#passwort-aendern}
 
-This works in the web app. The phone app has no page for it yet.
+This works in the browser and in the phone apps.
 
 1. Open «Konto» (account; on the phone «Mehr», more) and tap «Passwort ändern» (change password).
 2. Enter your old password, and the new one twice.
 3. Tap «Passwort ändern».
 
-Your key and your data stay the same; from now on the new password opens the key. Your [recovery sheet](#wiederherstellungsblatt) stays valid too. You are logged out on your other devices.
+Your key and your data stay the same; from now on the new password opens the key. Your [recovery sheet](#wiederherstellungsblatt) stays valid too. You are logged out on your other devices. On Android this switches off [«Mit diesem Gerät entsperren»](#geraet-entsperren) (unlock with this device). You can switch it on again.
 
 If you forgot your old password, use «Passwort vergessen?» (forgotten password, see [Login and password](login.md)). For that you need your recovery sheet.
 
@@ -39,17 +39,37 @@ Unlocking means opening your key with your password. It is needed because the we
 
 Logging in again works too.
 
-**Without unlocking:** you can still read many things, but no contests. What you enter is stored **without encryption** until an admin [encrypts it later](#daten-verschluesseln). So unlock before you enter anything.
+**Without unlocking:** you can still read many things, but no contests.
+
+### When you save {#beim-speichern}
+
+Does your club have club keys, and is your key locked? Then the app asks you to unlock when you save, as soon as something has to be encrypted. This applies to names, tips and attendance, for example.
+
+1. You see «Entsperre deinen Schlüssel, dann wird gespeichert. Deine Eingaben bleiben erhalten.» (unlock your key, then it is saved; what you entered is kept).
+2. Enter your password and tap «Entsperren». The app then saves by itself.
+
+If you close the window, nothing is saved. What you entered is still there.
+
+If no admin has [released](#freigabe) you yet, you cannot save anything that has to be encrypted. Attendance is an exception: it is then stored **without encryption** until an admin [encrypts it later](#daten-verschluesseln).
 
 ### In the phone apps {#telefon-apps}
 
 After a restart the app may first show only the screen «Entsperren» (unlock). You get further only once your key is open.
 
 - **Password:** enter your login password.
-- **«Mit diesem Gerät entsperren»** (unlock with this device; iPhone and iPad only, if your key is stored there): you open the key the way you unlock the device.
+- **«Mit diesem Gerät entsperren»** (unlock with this device): you open the key with your fingerprint, your face or the device's passcode. See [below](#geraet-entsperren).
 - **«Mit Wiederherstellungsblatt entsperren»** (unlock with the recovery sheet): you need this if you have set a new password.
 
 Have you set a new password and no longer have the sheet? Open GeTu.club in the browser and choose [«Ich habe das Blatt nicht mehr»](#wiederherstellungsblatt) (I no longer have the sheet) there.
+
+### Unlocking with this device {#geraet-entsperren}
+
+Your phone needs a screen lock for this.
+
+- **Android (version 11 or newer):** after you unlock with the password, the app asks «Mit diesem Gerät entsperren?» (unlock with this device?). Tap «Einschalten» (switch on). Under «Mehr» (more) you can switch «Mit diesem Gerät entsperren» on or off later.
+- **iPhone and iPad:** the app sets it up by itself when you open your key with the password.
+
+If you log out in the app, it is gone again. Anyone who knows your phone's passcode can also open your key with it.
 
 ## Old password {#altes-passwort}
 
@@ -62,13 +82,15 @@ Your password is from the time before encryption. It cannot be used to set up a 
 
 No e-mail? Ask an admin to give you a link under «Personen und Logins» (people and logins) with «Passwort zurücksetzen» (reset password).
 
-**Without a new password** you have no key. You cannot open contests, and your entries are not encrypted.
+**Without a new password** you have no key. You cannot open contests. If your club has club keys, you also cannot save anything that has to be encrypted, except attendance.
 
 ## My recovery sheet {#wiederherstellungsblatt}
 
 The sheet is your spare key. You need it if you forget your password: a new password gets you back into the app, but it does not open your old key.
 
 The app shows the sheet once, when your key is set up. Print it and keep it safe. No printer? Save it as a PDF or copy the characters by hand. Whoever has it can open your key.
+
+Tap «Ich habe das Blatt gesichert» (I have saved the sheet) only when you really have it. If you close the app or the tab before that, this sheet will soon stop working: the next time you unlock on the same device, you get a new one. Then throw the old one away.
 
 **Forgotten your password?**
 
@@ -107,7 +129,7 @@ The list «Wartet auf Freigabe» shows people with a new key, with a changed rol
 
 If a checksum does not match, do not release the person, and tell the platform through [«Feedback»](feedback.md).
 
-**Without release** the person cannot read encrypted data. They see «(nicht lesbar)» (not readable) instead of names, and no contests. Their entries are not encrypted. Nothing is lost: after the release they see everything.
+**Without release** the person cannot read encrypted data. They see «(nicht lesbar)» (not readable) instead of names, and no contests. The attendance they save is stored without encryption. For other things that have to be encrypted they see «Ein Admin muss dich noch freigeben. Bis dahin kannst du das nicht speichern.» (an admin still has to release you; until then you cannot save this). Nothing is lost: after the release they see everything.
 
 **What else the page shows:**
 
@@ -205,7 +227,7 @@ Escrow is optional and off at first. Decide this in the committee. You see this 
 
 ## Encrypting data {#daten-verschluesseln}
 
-Here you encrypt what is still stored unencrypted or with an old key. This applies to data from earlier, entries made with a locked key, and data from before [new keys](#neue-schluessel).
+Here you encrypt what is still stored unencrypted or with an old key. This applies to data from earlier, attendance saved by people who were not released yet, and data from before [new keys](#neue-schluessel).
 
 1. If it says «Noch offen» (still open), click «Jetzt verschlüsseln» (encrypt now).
 2. Keep the tab open until it is done.

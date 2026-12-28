@@ -15,13 +15,13 @@ Du musst nichts abtippen oder speichern: Dein Login-Passwort öffnet den Schlüs
 
 ## Passwort ändern {#passwort-aendern}
 
-Das geht in der Web-App. Die Telefon-App hat dafür noch keine Seite.
+Das geht im Browser und in den Telefon-Apps.
 
 1. Öffne «Konto» (am Telefon «Mehr») und tippe auf «Passwort ändern».
 2. Gib dein altes Passwort ein und zweimal das neue.
 3. Tippe auf «Passwort ändern».
 
-Dein Schlüssel und deine Daten bleiben gleich, ab jetzt öffnet das neue Passwort den Schlüssel. Auch dein [Wiederherstellungsblatt](#wiederherstellungsblatt) bleibt gültig. Auf deinen anderen Geräten wirst du abgemeldet.
+Dein Schlüssel und deine Daten bleiben gleich, ab jetzt öffnet das neue Passwort den Schlüssel. Auch dein [Wiederherstellungsblatt](#wiederherstellungsblatt) bleibt gültig. Auf deinen anderen Geräten wirst du abgemeldet. Auf Android schaltet sich dabei [«Mit diesem Gerät entsperren»](#geraet-entsperren) aus. Du kannst es wieder einschalten.
 
 Hast du dein altes Passwort vergessen, nimm den Weg über [«Passwort vergessen?»](anmelden.md). Dafür brauchst du dein Wiederherstellungsblatt.
 
@@ -34,17 +34,37 @@ Entsperren heisst: Du öffnest deinen Schlüssel mit deinem Passwort. Das ist n�
 
 Neu anmelden geht auch.
 
-**Ohne Entsperren:** Du kannst vieles weiterhin lesen, aber keine Wettkämpfe. Was du einträgst, wird **ohne Verschlüsselung** gespeichert, bis ein Admin es [nachträglich verschlüsselt](#daten-verschluesseln). Entsperre darum, bevor du etwas einträgst.
+**Ohne Entsperren:** Du kannst vieles weiterhin lesen, aber keine Wettkämpfe.
+
+### Beim Speichern {#beim-speichern}
+
+Hat dein Verein Vereinsschlüssel und ist dein Schlüssel gesperrt? Dann fragt die App beim Speichern nach dem Entsperren, sobald etwas verschlüsselt werden muss. Das gilt zum Beispiel für Namen, Hinweise und Anwesenheiten.
+
+1. Es erscheint «Entsperre deinen Schlüssel, dann wird gespeichert. Deine Eingaben bleiben erhalten.»
+2. Gib dein Passwort ein und tippe auf «Entsperren». Die App speichert danach von selbst.
+
+Schliesst du das Fenster, wird nichts gespeichert. Deine Eingaben stehen noch da.
+
+Hat dich noch kein Admin [freigegeben](#freigabe), kannst du nichts speichern, was verschlüsselt werden muss. Eine Ausnahme ist die Anwesenheit: Sie wird dann **ohne Verschlüsselung** gespeichert, bis ein Admin sie [nachträglich verschlüsselt](#daten-verschluesseln).
 
 ### In den Telefon-Apps {#telefon-apps}
 
 Nach einem Neustart zeigt die App vielleicht zuerst nur den Bildschirm «Entsperren». Du kommst erst weiter, wenn dein Schlüssel offen ist.
 
 - **Passwort:** Gib dein Login-Passwort ein.
-- **«Mit diesem Gerät entsperren»** (nur iPhone und iPad, wenn dein Schlüssel dort gespeichert ist): Du öffnest den Schlüssel so, wie du das Gerät entsperrst.
+- **«Mit diesem Gerät entsperren»:** Du öffnest den Schlüssel mit Fingerabdruck, Gesicht oder dem Code des Geräts. Siehe [unten](#geraet-entsperren).
 - **«Mit Wiederherstellungsblatt entsperren»:** Das brauchst du, wenn du dein Passwort neu gesetzt hast.
 
 Hast du das Passwort neu gesetzt und das Blatt nicht mehr? Öffne GeTu.club im Browser und wähle dort [«Ich habe das Blatt nicht mehr»](#wiederherstellungsblatt).
+
+### Mit diesem Gerät entsperren {#geraet-entsperren}
+
+Dafür braucht dein Telefon eine Bildschirmsperre.
+
+- **Android (ab Version 11):** Nach dem Entsperren mit dem Passwort fragt die App «Mit diesem Gerät entsperren?». Tippe auf «Einschalten». Unter «Mehr» schaltest du «Mit diesem Gerät entsperren» später ein oder aus.
+- **iPhone und iPad:** Die App richtet es selbst ein, wenn du deinen Schlüssel mit dem Passwort öffnest.
+
+Meldest du dich in der App ab, ist es wieder weg. Wer den Code deines Telefons kennt, kann damit auch deinen Schlüssel öffnen.
 
 ## Altes Passwort {#altes-passwort}
 
@@ -57,13 +77,15 @@ Dein Passwort stammt aus der Zeit vor der Verschlüsselung. Damit lässt sich ke
 
 Kommt keine E-Mail? Bitte einen Admin, dir unter «Personen und Logins» mit «Passwort zurücksetzen» einen Link zu geben.
 
-**Ohne neues Passwort** hast du keinen Schlüssel. Du kannst keine Wettkämpfe öffnen, und deine Einträge werden nicht verschlüsselt.
+**Ohne neues Passwort** hast du keinen Schlüssel. Du kannst keine Wettkämpfe öffnen. Hat dein Verein Vereinsschlüssel, kannst du auch nichts speichern, was verschlüsselt werden muss, ausser der Anwesenheit.
 
 ## Mein Wiederherstellungsblatt {#wiederherstellungsblatt}
 
 Das Blatt ist dein Ersatzschlüssel. Du brauchst es, wenn du dein Passwort vergisst: Ein neues Passwort bringt dich zwar wieder in die App, öffnet aber deinen alten Schlüssel nicht.
 
 Die App zeigt das Blatt einmal, wenn dein Schlüssel eingerichtet wird. Drucke es aus und bewahre es sicher auf. Kein Drucker? Speichere es als PDF oder schreib die Zeichen ab. Wer es hat, kann deinen Schlüssel öffnen.
+
+Tippe erst auf «Ich habe das Blatt gesichert», wenn du es wirklich hast. Schliesst du die App oder den Tab vorher, gilt dieses Blatt bald nicht mehr: Beim nächsten Entsperren auf demselben Gerät bekommst du ein neues. Wirf das alte dann weg.
 
 **Passwort vergessen?**
 
@@ -102,7 +124,7 @@ In der Liste stehen Personen mit neuem Schlüssel, mit geänderter Rolle oder so
 
 Stimmt eine Prüfsumme nicht, gib die Person nicht frei und melde es der Plattform über [«Feedback»](feedback.md).
 
-**Ohne Freigabe** kann die Person verschlüsselte Daten nicht lesen. Statt der Namen steht bei ihr «(nicht lesbar)», und sie sieht keine Wettkämpfe. Ihre Einträge werden nicht verschlüsselt. Es ist nichts verloren: Nach der Freigabe sieht sie alles.
+**Ohne Freigabe** kann die Person verschlüsselte Daten nicht lesen. Statt der Namen steht bei ihr «(nicht lesbar)», und sie sieht keine Wettkämpfe. Ihre Anwesenheiten werden ohne Verschlüsselung gespeichert. Bei anderem, das verschlüsselt werden muss, steht «Ein Admin muss dich noch freigeben. Bis dahin kannst du das nicht speichern.» Es ist nichts verloren: Nach der Freigabe sieht sie alles.
 
 **Was die Seite sonst noch zeigt:**
 
@@ -200,7 +222,7 @@ Die Treuhand ist freiwillig und am Anfang aus. Entscheidet das im Vorstand. Du s
 
 ## Daten verschlüsseln {#daten-verschluesseln}
 
-Hier verschlüsselst du nachträglich, was noch unverschlüsselt oder mit einem alten Schlüssel gespeichert ist. Das gibt es bei Daten von früher, bei Einträgen mit gesperrtem Schlüssel und nach [neuen Schlüsseln](#neue-schluessel).
+Hier verschlüsselst du nachträglich, was noch unverschlüsselt oder mit einem alten Schlüssel gespeichert ist. Das gibt es bei Daten von früher, bei Anwesenheiten von Personen, die noch nicht freigegeben waren, und nach [neuen Schlüsseln](#neue-schluessel).
 
 1. Steht dort «Noch offen», klicke auf «Jetzt verschlüsseln».
 2. Lass den Tab offen, bis es fertig ist.

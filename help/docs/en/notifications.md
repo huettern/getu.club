@@ -19,4 +19,6 @@ Notifications arrive in the [phone app](apps.md). In the browser you only set th
 
 At first the first setting is on and the second is off. On days you are entered as absent, the app does not tell you about missing coaches.
 
-Nothing arrives? Check in your phone's settings that the app may show notifications.
+You get them only while you are logged in to the app. If you log out or are logged out, no more arrive on this device. They come again after your next login.
+
+Nothing arrives? First check that you are logged in. Then check in your phone's settings that the app may show notifications.

@@ -19,7 +19,7 @@ Head coaches and admins can do this under «Admin», «Trainingsplan» (training
 1. Click «+ Training» and enter a name, for example «Montagstraining» (Monday training).
 2. Under «Trainingszeiten» (training times), click «+ Zeit» (add time). Choose the day, «Von» (from), «Bis» (to) and hall.
 
-If you no longer need a training, click «Training archivieren» (archive training). Under «Archivierte Trainings» (archived trainings), «Wiederherstellen» (restore) brings it back. If you remove only a training time, its future sessions that nobody has changed disappear too.
+If you no longer need a training, click «Training archivieren» (archive training). Under «Archivierte Trainings» (archived trainings), «Wiederherstellen» (restore) brings it back. If you remove only a training time, its regular coaches and its future sessions that nobody has changed disappear too. The app asks first.
 
 ## 3. Create groups
 

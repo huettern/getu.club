@@ -13,7 +13,7 @@ The apps are made for daily training: start page, attendance, training plan, coa
 
 In the apps, open this help under «Mehr» (more) with «Hilfe» (help). It appears in the browser.
 
-After a restart the app may ask for your password. More: [Unlocking in the phone apps](keys.md#telefon-apps).
+After a restart the app may ask for your password. Your fingerprint, your face or the device's passcode is quicker. More: [Unlocking in the phone apps](keys.md#telefon-apps).
 
 These tasks work only in the browser:
 

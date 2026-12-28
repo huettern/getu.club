@@ -50,6 +50,8 @@ In einem neuen Verein ist der Katalog leer, und niemand findet ein Element. Ein 
 
 Würden sehr viele Elemente zurückgezogen, warnt dich die App. Prüfe dann zuerst die Datei.
 
+Steht dort «Die Datei ist ungültig.»? Dann ist nichts importiert. Die App nennt den Grund und meist auch die «Stelle» in der Datei. Prüfe, ob du die richtige Datei gewählt hast. Gib die Meldung sonst der Person weiter, von der du die Datei hast.
+
 **Ohne Aktualisierung** suchen alle weiter im alten Stand.
 
 ## Datenqualität (Admins) {#datenqualitaet}

@@ -55,6 +55,8 @@ In a new club the catalogue is empty, and nobody finds an element. An admin has 
 
 If very many elements would be withdrawn, the app warns you. Check the file first in that case.
 
+Does it say «Die Datei ist ungültig.» (the file is not valid)? Then nothing was imported. The app gives the reason and usually also the place («Stelle») in the file. Check that you chose the right file. Otherwise pass the message on to the person who gave you the file.
+
 **Without an update** everyone keeps searching the old version.
 
 ## Data quality (admins) {#datenqualitaet}

@@ -16,6 +16,13 @@ Ist ein Wettkampf «Live», können alle Leiterinnen und Leiter Noten erfassen. 
 
 Jede Note wird sofort gespeichert. Steht dort «Nicht gespeichert, nochmals senden»? Tippe darauf.
 
+### Jemand anderes war schneller {#neuere-note}
+
+Hat jemand anderes dieselbe Note inzwischen geändert, überschreibt die App sie nicht. Bei deiner Eingabe steht dann zum Beispiel «Jemand anderes hat inzwischen 9.20 eingetragen.» Deine Note ist noch nicht gespeichert. Klärt, welche stimmt, und wähle:
+
+- «Meine Eingabe speichern» ersetzt die andere Note durch deine.
+- «So lassen» behält die andere Note. Deine Eingabe geht weg.
+
 «Rangliste» zeigt die Ränge pro Kategorie. Solange der Wettkampf live ist, erneuert sie sich alle 15 Sekunden.
 
 ## Jahresrangliste {#jahresrangliste}
@@ -42,7 +49,11 @@ Das geht am Computer, nicht am Telefon.
 2. Nimm das Häkchen bei der Person weg, oder lass nur einzelne Geräte weg. So fügst du auch jemanden hinzu.
 3. Klicke auf «Wettkampf speichern».
 
-Hat die Person schon Noten, fragt die App nach. Bestätigst du, werden diese Noten beim Speichern gelöscht.
+Sind für eine Person oder ein Gerät, das wegfällt, schon Noten erfasst? Dann fragt die App beim Speichern nach. Bestätigst du, werden diese Noten gelöscht. Brichst du ab, bleiben sie. Name, Datum und Geräte sind dann schon gespeichert, die Liste noch nicht.
+
+Nimmst du ein Gerät mit Noten beim ganzen Wettkampf weg, fragt die App sofort.
+
+Hat jemand anderes die Liste inzwischen geändert, lädt die App sie neu und setzt deine Änderungen darauf. Prüfe sie und speichere nochmals.
 
 ## Durchführen und abschliessen (Hauptleitung und Admin) {#abschliessen}
 

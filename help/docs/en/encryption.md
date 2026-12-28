@@ -24,7 +24,7 @@ This is called **end-to-end encryption**: the data is readable only at the two e
 
 - **In daily use you notice almost nothing.** You log in with your password as usual. Logging in also opens your key. If you reload the page in the browser, it is locked again and you enter your password once more ([Unlocking](keys.md#entsperren)).
 - **Your password matters more than elsewhere.** It opens not only your account but also your key. The server does not know your password and cannot give it back to you.
-- **Keep your recovery sheet.** If you forget your password, an e-mail link lets you log in again. After that, only the sheet, or an iPhone or iPad on which your key is stored, can open it ([Phone apps](keys.md#telefon-apps)). Without either, you get a new key, and an admin has to share the club's data with you again.
+- **Keep your recovery sheet.** If you forget your password, an e-mail link lets you log in again. After that, only the sheet, or a phone on which [«Mit diesem Gerät entsperren»](keys.md#geraet-entsperren) (unlock with this device) is set up, can open it. Without either, you get a new key, and an admin has to share the club's data with you again.
 - **Admins carry a bit more responsibility.** Before a club can store personal data encrypted, it needs at least two admins with a key set up. It should also keep the club recovery sheet printed in a safe place. If every admin loses their key and the sheet is gone, the encrypted data is lost once the switch is complete. We cannot restore it either, unless the club has turned on escrow (see below).
 
 ## What is encrypted, what is not?

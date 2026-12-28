@@ -8,7 +8,7 @@ Die Apps sind für den Alltag im Training gemacht: Start, Anwesenheit, Trainings
 
 Diese Hilfe öffnest du in den Apps unter «Mehr» mit «Hilfe». Sie erscheint im Browser.
 
-Nach einem Neustart verlangt die App vielleicht dein Passwort. Mehr dazu: [Entsperren in den Telefon-Apps](schluessel.md#telefon-apps).
+Nach einem Neustart verlangt die App vielleicht dein Passwort. Mit Fingerabdruck, Gesicht oder dem Code des Geräts geht es schneller. Mehr dazu: [Entsperren in den Telefon-Apps](schluessel.md#telefon-apps).
 
 Diese Aufgaben gehen nur im Browser:
 

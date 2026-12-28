@@ -5,7 +5,7 @@ hide:
 
 # Deleting your account
 
-*[Deutsch](../konto-loeschen.md)*
+*[Deutsch](../konto-loeschen.md) · [All pages](index.md)*
 
 You can delete your account yourself. This takes effect at once, for all your clubs, and cannot be undone.
 
@@ -36,4 +36,4 @@ The app then asks what should happen to the club. Nothing is deleted until you h
 - **Hand over:** first give another person the [role Admin](admin-people.md#rollen) and [release them](keys.md#zwei-admins), so that they have the club keys. Then delete your account.
 - **Delete it too:** tick «mitlöschen» (delete too) for the club. The club is then blocked for everyone at once. After 60 days it is deleted with all its data. Logins of members who are in no other club are then deleted too.
 
-Was it a mistake? Contact the GeTu.club team before the 60 days are over. They can unblock the club. This does not bring your account back.
+Was it a mistake? Contact the GeTu.club team before the 60 days are over. The contact details are in the [privacy policy](../rechtliches/datenschutzerklaerung.md) (in German). The team can unblock the club. This does not bring your account back.

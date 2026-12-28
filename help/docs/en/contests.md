@@ -21,6 +21,13 @@ While a contest is «Live», all coaches can record scores. Before and after tha
 
 Each score is saved at once. Does it say «Nicht gespeichert, nochmals senden» (not saved, send again)? Tap it.
 
+### Someone else was faster {#neuere-note}
+
+If someone else has changed the same score in the meantime, the app does not overwrite it. Next to your entry it then says, for example, «Jemand anderes hat inzwischen 9.20 eingetragen.» (someone else has entered 9.20 in the meantime). Your score is not saved yet. Find out which one is right, and choose:
+
+- «Meine Eingabe speichern» (save my entry) replaces the other score with yours.
+- «So lassen» (leave it) keeps the other score. Your entry is dropped.
+
 «Rangliste» (ranking) shows the ranks per category. While the contest is live, it refreshes every 15 seconds.
 
 ## Season ranking {#jahresrangliste}
@@ -47,7 +54,11 @@ This works on a computer, not on the phone.
 2. Untick the person, or leave out only some apparatus. You add someone in the same way.
 3. Click «Wettkampf speichern».
 
-If the person already has scores, the app asks first. If you confirm, saving deletes these scores.
+Are there already scores for a person or an apparatus you leave out? Then the app asks when you save. If you confirm, these scores are deleted. If you cancel, they stay. The name, date and apparatus are then already saved, the list is not.
+
+If you remove an apparatus with scores from the whole contest, the app asks at once.
+
+If someone else has changed the list in the meantime, the app loads it again and puts your changes on top. Check them and save again.
 
 ## Running and closing it (head coaches and admins) {#abschliessen}
 

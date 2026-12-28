@@ -54,6 +54,7 @@ Nimm dafür einen Computer und melde dich als Admin an.
 - [Verschlüsselung](verschluesselung.md): wie GeTu.club die Daten deines Vereins schützt, was verschlüsselt ist und was nicht, und für Technikinteressierte, wie es funktioniert (mit der Treuhand).
 - [Schlüssel und Entsperren](schluessel.md): was dein Schlüssel ist, warum er nach dem Neuladen gesperrt ist und was du tun kannst, wenn du dein Passwort vergessen hast.
 - [Daten von Turner:innen](daten-turnerinnen.md): für Eltern und alle, die danach gefragt werden.
+- [Datenschutzerklärung](rechtliches/datenschutzerklaerung.md): wer GeTu.club betreibt, welche Daten bearbeitet werden und an wen du dich wendest.
 
 ## Wörter von A bis Z {#woerter}
 
@@ -65,10 +66,13 @@ Nimm dafür einen Computer und melde dich als Admin an.
 - Ansätze: [Entschädigung](admin-entschaedigung.md#ansaetze)
 - Archivieren: [Turner:innen](admin-turnerinnen.md#jemand-hort-auf), [Gruppen](admin-trainingsplan.md#3-gruppen-anlegen)
 - Daten verschlüsseln: [Schlüssel](schluessel.md#daten-verschluesseln)
+- E-Mail-Adresse bestätigen: [Anmelden](anmelden.md#email-bestaetigen)
 - Einladung: [Personen](admin-personen.md#jemanden-einladen)
 - Einsatz: [Entschädigung](admin-entschaedigung.md#was-ist-ein-einsatz)
 - Entsperren: [Schlüssel](schluessel.md#entsperren)
 - Fahrt: [Anwesenheit](anwesenheit.md#sonderfalle)
+- Fällt aus: [Trainingsplan](trainingsplan.md#den-plan-lesen)
+- Fingerabdruck oder Gesicht: [Schlüssel](schluessel.md#geraet-entsperren)
 - Freigabe: [Schlüssel](schluessel.md#freigabe)
 - Früher gehen: [Leiterplanung](leiterplanung.md#fruher-gehen)
 - Funktion: [Personen](admin-personen.md#rollen)
@@ -83,10 +87,13 @@ Nimm dafür einen Computer und melde dich als Admin an.
 - Katalog: [Elemente](elemente.md#katalog)
 - Live schalten: [Wettkämpfe](wettkaempfe.md#abschliessen)
 - Login sperren: [Personen](admin-personen.md#probleme-mit-dem-login-losen)
+- Meine Eingabe speichern: [Wettkämpfe](wettkaempfe.md#neuere-note)
+- Mit diesem Gerät entsperren: [Schlüssel](schluessel.md#geraet-entsperren)
 - NDS-Export: [J+S](admin-js.md#nds-export)
 - Neue Schlüssel: [Schlüssel](schluessel.md#neue-schluessel)
 - Noten: [Wettkämpfe](wettkaempfe.md#noten-erfassen)
 - Offene Anwesenheiten: [Anwesenheit](anwesenheit.md#was-ist-noch-offen)
+- Passwort ändern: [Schlüssel](schluessel.md#passwort-aendern)
 - Passwort vergessen: [Anmelden](anmelden.md#passwort-vergessen)
 - Person entfernen: [Personen](admin-personen.md#austritt)
 - Plan generieren: [Trainingsplan einrichten](admin-trainingsplan.md#plan-generieren)
