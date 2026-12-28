@@ -8,14 +8,15 @@ Status: accepted · Date: 2026-12-28 · Deciders: the maintainers (Noah's standi
 - `crk` is an X25519 key: it opens the wraps of every epoch, but it cannot sign.
 - The web opens the club keys with the sheet and puts them where nothing reads them.
 - A new epoch fails while another member's key or role change waits in `todo`: the web wraps to the roster's old key (400), or leaves out a role the roster does not list yet (409 `wraps_incomplete`). After a loss of all admin keys the second admin's change is normally waiting too.
-- No production club has a roster yet, so the entry format can change without a migration.
+- Production already stores rosters (counted 2026-12-28). Their `recovery_key` entry has no `s_pk`, is signed and chained, and cannot be rewritten.
 
 ## Decision
 
 ### 1. `crk` gets a signing half
 
 - `crk_s` is the Ed25519 key pair of `crypto_sign_seed_keypair(crypto_kdf_derive_from_key(32, 1, "getuCRK_", crk.sk))`. The sheet stays as it is: it encodes `crk.sk`, and `crk_s` follows from it.
-- A `recovery_key` entry carries `crk_s.pk` as its `s_pk`. Every kind of entry now has the same eight keys. An entry without `s_pk` is refused by the server (400) and by every client.
+- A `recovery_key` entry carries `crk_s.pk` as its `s_pk`. Every kind of entry now has the same eight keys. The server refuses a new entry without `s_pk` (400).
+- **Stored entries of the old form** (`recovery_key` without the key `s_pk`) stay valid for the server and every client. While the latest `recovery_key` entry is of that form there is no `crk_s`: nothing signed by a sheet is accepted, and no older entry's `s_pk` is used instead. The admin prints a new club sheet, which appends an entry with `s_pk`; the web says so.
 - The latest `recovery_key` entry gives both halves. A new one retires the old signing key together with the old `crk.pk`; replacing the sheet needs no further step.
 
 ### 2. The one entry `crk_s` may sign
@@ -71,7 +72,7 @@ A client never wraps to a role or key that no signed entry gives.
 
 ## Migrations and releases
 
-- No migration: `club_roster.entry` holds the entry as bytes, and no stored production row changes. Check before the deploy that production's `club_roster` is empty.
+- No migration: `club_roster.entry` holds the entry as bytes, and no stored production row changes (old form, decision 1).
 - One step, no expand: vectors, API, web, Android and iOS land in one push. Dev and staging are reseeded (`pnpm stack:dev:reset`, `pnpm staging:reset`).
 - **Older tester builds** of Android and iOS refuse a `recovery_key` entry with `s_pk`. In a club with a new roster they show «Die Mitgliederliste deines Vereins ist ungültig …», open no club keys and never accept more than before. Updating the app fixes it. A web tab loaded before the deploy that tries to set up a club gets 400; a reload fixes it.
 
