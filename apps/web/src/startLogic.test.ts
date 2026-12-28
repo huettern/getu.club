@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { GroupSession } from './api'
-import { canUndo, coachParts, groupGaps, groupLabel, nextLabel, phaseOf, slotGroups } from './startLogic'
+import { coachParts, groupGaps, groupLabel, nextLabel, phaseOf, slotGroups } from './startLogic'
 
 const slot = (person?: string, until?: string) => ({ id: 's', groupSessionId: 'gs', person: person ? { id: person, name: person } : null, origin: null, until })
 const g = (id: string, ...slots: ReturnType<typeof slot>[]) => ({ id: 'gs' + id, group: { id, name: 'Tu ' + id, level: 'L' }, resources: [], status: 'planned', slots }) as GroupSession
@@ -45,11 +45,4 @@ test('slotGroups: one entry per consecutive time slot', () => {
   const r = (startTime: string, endTime: string, n: string) => ({ session: { startTime, endTime }, n })
   const out = slotGroups([r('18:00', '20:00', 'a'), r('18:00', '20:00', 'b'), r('20:00', '21:00', 'c')])
   expect(out.map((s) => [s.time, s.rows.map((x) => x.n)])).toEqual([['18:00–20:00', ['a', 'b']], ['20:00–21:00', ['c']]])
-})
-
-test('canUndo: only more than 48 h before the start', () => {
-  const now = new Date('2026-11-10T18:00:00+01:00')
-  expect(canUndo('2026-11-12', '18:01', now)).toBe(true)
-  expect(canUndo('2026-11-12', '18:00', now)).toBe(false)
-  expect(canUndo('2026-11-11', '10:00', now)).toBe(false)
 })

@@ -39,6 +39,9 @@ test('release deadline is 48 h before the start', () => {
   // The clocks go forward on 28 March 2027, so 48 hours before Monday 18:00 is Saturday 17:00.
   expect(canRelease('2027-03-29', '18:00', new Date('2027-03-27T16:59:00+01:00'))).toBe(true)
   expect(canRelease('2027-03-29', '18:00', new Date('2027-03-27T17:01:00+01:00'))).toBe(false)
+  expect(releaseDeadline('2027-03-29', '18:00')).toBe('Sa, 27. März, 17:00')
+  // Back on 31 October 2027: the other way round.
+  expect(releaseDeadline('2027-11-01', '18:00')).toBe('Sa, 30. Okt., 19:00')
 })
 
 test('foldDates: 7 days open, 7 folded, rest later', () => {

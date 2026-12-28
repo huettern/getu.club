@@ -3,22 +3,22 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, AttendanceDay, AttendanceKind, Me } from './api'
-import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, entryKey, presentKey, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveBar, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
+import { addMonths, attendanceDiff, dayEdits, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, entryKey, presentKey, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveBar, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
 import { errText, Frozen } from './act'
 import { useLeaveGuard } from './useLeaveGuard'
 import { untilWarning } from './availability'
-import { addDays, formatDate, formatDay, today, formatHeading } from './dates'
+import { addDays, formatDate, formatDay, today, formatHeading, zurich } from './dates'
 import { Gdot } from './Gdot'
+import { WithHelp } from './Help'
 import { groupLabel } from './gymnasts'
 import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
 import { Select } from './Select'
 
 const COACH_ROLES = ['coach', 'head_coach', 'club_admin']
-const time = (at: string) => new Date(at).toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
+const time = (at: string) => zurich(at).slice(11)
 const slot = (g: AttendanceDay['groups'][number]) => (g.startTime ? `${g.startTime}–${g.endTime}` : 'Ohne Zeit')
 const logKey = (e: AttendanceDay['log'][number]) => `${e.at}|${e.by.id}|${e.group?.id}|${e.entryKind}`
-const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...a].every((x) => b.has(x))
 const Warn = () => <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 4l9 16H3z" /><path d="M12 10v4M12 17v.5" /></svg>
 
 export function Attendance() {
@@ -36,7 +36,7 @@ export function Attendance() {
   const q = useQuery({ queryKey: ['attendance', date], queryFn: () => api.attendance(date), staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, enabled: !!date && !open })
   return (
     <div className="att">
-      <h1>Anwesenheit</h1>
+      <WithHelp id="anwesenheit"><h1>Anwesenheit</h1></WithHelp>
       <Segmented hideLabel label="Ansicht" value={open ? 'open' : 'cal'} onChange={(v) => setParams(v === 'open' ? { view: 'open' } : {})} options={[{ value: 'cal', label: 'Kalender' }, { value: 'open', label: 'Offen' }]} />
       {open && <OpenList onPick={(d, group) => setParams({ date: d, group })} />}
       {!open && (q.isLoading || !date) && <p className="muted" role="status">Lädt …</p>}
@@ -75,8 +75,9 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   const personName = (id: string) => people.data?.find((p) => p.id === id)?.name ?? (people.data ? 'gelöschte Person' : '…')
   const diff = attendanceDiff(loaded.groups, present, empties, leaders, skips)
   const driving = fahrtRows(loaded.groups, leaders, names).map((r) => r.id).filter((id) => drivers.has(id)) // A person who no longer leads a group cannot be a driver.
-  const dayChanged = kind !== loaded.kind || duration !== loaded.durationMin
-  const driversChanged = !same(new Set(driving), new Set(loaded.drivers.map((d) => d.id)))
+  const day = dayEdits(loaded, kind, duration, driving)
+  const dayChanged = 'kind' in day
+  const driversChanged = 'drivers' in day
   // In-app navigation with unsaved edits, even to another date, asks first. Closing the tab asks through the browser.
   const edited = hasEdits(diff, dayChanged, driversChanged)
   const bar = saveBar({ edited, busy, saved, error }, saveSummary(loaded.groups, diff, dayChanged, driversChanged))
@@ -134,8 +135,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
     setError('')
     setSaved(false)
     try {
-      const sent = kind === 'Wettkampf' ? driving : []
-      const a = await api.saveAttendance(loaded.date, { kind, durationMin: duration, drivers: sent, groups: diff })
+      const a = await api.saveAttendance(loaded.date, { ...day, groups: diff })
       const seen = new Set(loaded.log.map(logKey))
       const others = a.log.filter((e) => !seen.has(logKey(e)) && e.by.id !== (me.actingBy?.id ?? me.id))
       setNotice(others.length ? `Seit dem Laden geändert: ${others.map((e) => `${logSentence(e, personName)} (${time(e.at)})`).join('; ')}` : '')

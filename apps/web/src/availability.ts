@@ -1,6 +1,6 @@
 // Availability and early-leave logic. The Android copy, apps/android/app/src/main/java/ch/getu/app/logic/Availability.kt, has the same test cases.
 import type { Absence, Day } from './api'
-import { addDays } from './dates'
+import { deadlineWall } from './dates'
 
 export const LABELS: Record<Absence['kind'], string> = { A: 'Abwesend', E: 'Eventuell', P: 'Anwesend' }
 
@@ -27,7 +27,10 @@ export const untilWarning = (until: string | null | undefined, endTime: string) 
 export const untilError = (until: string, start: string, end: string) => (until > start && until < end ? null : `Zwischen ${start} und ${end} Uhr.`)
 
 /** Label «heute bis 18:00» (today until 18:00) when the 48-hour release deadline of a session falls on `now` (YYYY-MM-DD), else null. */
-export const deadlineToday = (date: string, start: string, now: string) => (addDays(date, -2) === now ? `heute bis ${start}` : null)
+export const deadlineToday = (date: string, start: string, now: string) => {
+  const d = deadlineWall(date, start)
+  return d.slice(0, 10) === now ? `heute bis ${d.slice(11)}` : null
+}
 
 /** True when `meId` holds a slot in a planned group session of the day. The availability list shows it as «eingeteilt» (assigned), read only. */
 export const leadsOn = (day: Day | undefined, meId: string) =>

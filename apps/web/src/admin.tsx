@@ -384,7 +384,7 @@ function TrainingEditor({ t, halls, people, plans, days, planFailed, run }: { t:
             <Auto label="Von" type="time" value={x.startTime} save={(v) => api.patchTime(x.id, { startTime: v })} />
             <Auto label="Bis" type="time" value={x.endTime} save={(v) => api.patchTime(x.id, { endTime: v })} />
             {hallOptions(x.facility.id).length > 1 ? <Auto label="Halle" value={x.facility.id} options={hallOptions(x.facility.id)} save={(v) => api.patchTime(x.id, { facilityId: v })} /> : <p>Halle: {x.facility.name}</p>}
-            <button data-write className="btn" onClick={() => confirm('Diese Trainingszeit entfernen? Ihre Stammleitung geht dabei verloren.') && run(() => api.deleteTime(x.id), 'Entfernt.').then(() => setEditing(null))}>Entfernen</button>
+            <button data-write className="btn" onClick={() => confirm('Diese Trainingszeit entfernen? Ihre Stammleitung geht dabei verloren, und künftige Trainings dieser Zeit, die niemand geändert hat, werden auch entfernt.') && run(() => api.deleteTime(x.id), 'Entfernt.').then(() => setEditing(null))}>Entfernen</button>
           </Sheet>
         )}
       </div>

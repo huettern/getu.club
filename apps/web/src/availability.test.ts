@@ -38,6 +38,8 @@ test('deadlineToday marks a release deadline that falls on today', () => {
   expect(deadlineToday('2026-11-30', '18:00', '2026-11-28')).toBe('heute bis 18:00')
   expect(deadlineToday('2026-12-01', '18:00', '2026-11-28')).toBeNull()
   expect(deadlineToday('2026-11-29', '18:00', '2026-11-28')).toBeNull()
+  expect(deadlineToday('2027-03-29', '18:00', '2027-03-27')).toBe('heute bis 17:00')
+  expect(deadlineToday('2027-03-29', '00:30', '2027-03-26')).toBe('heute bis 23:30')
 })
 
 test('leadsOn: assigned in a planned group session of the day', () => {

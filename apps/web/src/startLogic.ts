@@ -1,5 +1,5 @@
 import { GroupSession, Tasks } from './api'
-import { groupByDate, zurich } from './dates'
+import { groupByDate } from './dates'
 
 export type Phase = 'upcoming' | 'running' | 'over'
 type Gap = Tasks['attendance'][number]
@@ -35,7 +35,3 @@ export const slotGroups = <T extends { session: { startTime: string; endTime: st
     const last = acc[acc.length - 1]
     return last?.time === time ? (last.rows.push(r), acc) : [...acc, { time, rows: [r] }]
   }, [])
-
-/** Mirrors the API's `too_late` rule: a Leitung can be released only more than 48 hours before the session starts. */
-export const canUndo = (date: string, startTime: string, now = new Date()) =>
-  `${date}T${startTime}` > zurich(new Date(+now + 48 * 3600_000))

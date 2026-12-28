@@ -27,6 +27,8 @@ const TEXT: Record<string, string> = {
   slug_taken: 'Dieses Kürzel ist schon vergeben. Wähle ein anderes.',
   not_found: 'Das gibt es nicht (mehr).',
   acting_ended: 'Die Ansicht ist beendet. Das wurde nicht gespeichert.',
+  time_exists: 'Dieses Training hat an diesem Wochentag schon eine Zeit mit diesem Beginn.',
+  mail_failed: 'Der Mailserver hat die Nachricht nicht angenommen. Prüfe die Mail-Einstellungen.',
   unknown: 'Das hat nicht geklappt. Versuche es nochmals.',
   // The rest are not server codes but the messages of errors thrown in this tab before anything is sent.
   keys_locked: 'Dein Schlüssel ist gesperrt. Entsperre ihn und versuche es nochmals.',
@@ -36,7 +38,7 @@ const TEXT: Record<string, string> = {
   unreadable: 'Ein gespeicherter Wert lässt sich nicht lesen. Deshalb wurde nichts gespeichert. Wende dich an deinen Admin.',
 }
 // `Live` shows these as errors; every other message is a success.
-const FAILURES = new Set(Object.values(TEXT))
+export const FAILURES = new Set(Object.values(TEXT))
 
 export const errText = (e: unknown) => TEXT[e instanceof ApiError ? e.code : e instanceof Error ? e.message : 'unknown'] ?? TEXT.unknown
 /** For a toast: none for `acting_ended`, the notice in App.tsx already says it. */

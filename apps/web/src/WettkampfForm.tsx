@@ -22,6 +22,9 @@ const byId = (s: Record<string, Start>) => Object.keys(s).sort().map((k) => [k, 
 
 type Start = { category: string; disciplines: string[] }
 
+/** The accessible name of a device toggle: it must hold the visible code (SR is not part of «Schaukelringe»). */
+const deviceLabel = (d: string) => `${d}, ${apparatusName(d) ?? d}`
+
 /** The grades an entry would lose when it drops `gone` apparatus (or leaves the contest): the web asks first. */
 const lost = (c: ContestData | undefined, personId: string, gone: (d: string) => boolean) => c?.entries.find((e) => e.personId === personId)?.scores.filter((s) => gone(s.discipline)).length ?? 0
 
@@ -46,6 +49,7 @@ export function WettkampfForm() {
   const [loaded, setLoaded] = useState(!id)
   const [base, setBase] = useState(() => JSON.stringify(['', '', PRESET, byId({})]))
   const old = existing.data
+  const [known, setKnown] = useState<string[]>([]) // Who was entered when the form was filled, not after a later refetch.
   // The latest category of each person from an earlier contest (the list is by date), to start them in it again.
   const prefill = new Map<string, string>()
   for (const c of all.data ?? []) if (c.id !== id) for (const e of c.entries) if (CATEGORIES.includes(e.category) && e.scores.length) prefill.set(e.personId, e.category)
@@ -57,6 +61,7 @@ export function WettkampfForm() {
     setDate(old.date)
     setDiscs(old.disciplines)
     setStarts(from)
+    setKnown(Object.keys(from))
     setBase(JSON.stringify([old.name, old.date, old.disciplines, byId(from)]))
     setLoaded(true)
   }, [old, loaded])
@@ -134,7 +139,7 @@ export function WettkampfForm() {
       if (id) await api.patchContest(id, { name: name.trim(), date, disciplines: discs })
       else cid = (await api.createContest({ name: name.trim(), date, disciplines: discs })).id
       const kept = new Map(old?.entries.map((x) => [x.personId, x.id]))
-      await api.putContestEntries(cid!, Object.entries(starts).map(([personId, s]) => ({ id: kept.get(personId), personId, category: s.category, disciplines: s.disciplines.filter((d) => discs.includes(d)) })))
+      await api.patchContestEntries(cid!, Object.entries(starts).map(([personId, s]) => ({ id: kept.get(personId), personId, category: s.category, disciplines: s.disciplines.filter((d) => discs.includes(d)) })), known)
       qc.invalidateQueries({ queryKey: ['contest'] })
       qc.invalidateQueries({ queryKey: ['contests'] })
       void leave.allow(() => nav(`/wettkaempfe/${cid}`))
@@ -160,7 +165,7 @@ export function WettkampfForm() {
       <fieldset>
         <legend>Geräte</legend>
         <div className="ct-segs" role="group" aria-label="Geräte des Wettkampfs">
-          {sortD(ALL).map((d) => <button key={d} type="button" aria-label={apparatusName(d) ?? d} aria-pressed={discs.includes(d)} onClick={() => toggleDisc(d)}>{d}</button>)}
+          {sortD(ALL).map((d) => <button key={d} type="button" aria-label={deviceLabel(d)} aria-pressed={discs.includes(d)} onClick={() => toggleDisc(d)}>{d}</button>)}
         </div>
         <p className="muted">Das gilt für den ganzen Wettkampf. Pro Gruppe kannst du Geräte weglassen.</p>
       </fieldset>
@@ -174,7 +179,7 @@ export function WettkampfForm() {
           <section key={col.g} className="card ct-group">
             <header className="ct-ghead"><h3>{col.name}</h3><span className="muted">{k} von {col.people.length}</span>
             <div className="ct-segs ct-gsegs" role="group" aria-label={`Geräte, ${col.name}`}>
-              {discs.map((d) => <button key={d} type="button" aria-label={`${col.name}, ${apparatusName(d) ?? d}`} aria-pressed={groupState(col.people, d)} onClick={() => toggleGroup(col.people, d)}>{d}</button>)}
+              {discs.map((d) => <button key={d} type="button" aria-label={`${col.name}, ${deviceLabel(d)}`} aria-pressed={groupState(col.people, d)} onClick={() => toggleGroup(col.people, d)}>{d}</button>)}
             </div>
 </header>
             {k > 0 && <Select label={`Kategorie für alle, ${col.name}`} hideLabel placeholder="Kategorie für alle"
@@ -191,7 +196,7 @@ export function WettkampfForm() {
                     <details className="ct-pd" open={starts[p.id].disciplines.length !== discs.length || undefined}>
                       <summary>{starts[p.id].disciplines.length === discs.length ? 'Geräte' : `${starts[p.id].disciplines.length} von ${discs.length} Geräten`}</summary>
                       <div className="ct-segs" role="group" aria-label={`Geräte, ${p.name}`}>
-                        {discs.map((d) => <button key={d} type="button" aria-label={`${p.name}, ${apparatusName(d) ?? d}`} aria-pressed={starts[p.id].disciplines.includes(d)} onClick={() => togglePerson(p.id, d)}>{d}</button>)}
+                        {discs.map((d) => <button key={d} type="button" aria-label={`${p.name}, ${deviceLabel(d)}`} aria-pressed={starts[p.id].disciplines.includes(d)} onClick={() => togglePerson(p.id, d)}>{d}</button>)}
                       </div>
                     </details>
                   )}

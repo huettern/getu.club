@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, ContestEntry, Me } from './api'
 import { fmt, keyProblem, nextDown } from './contest'
 import { keyState, useKeyState } from './crypto/store'
-import { errText, toastText } from './act'
+import { errText, FAILURES, toastText } from './act'
 import { gradeSaver, GradeSaver } from './gradeSave'
 import { Sheet } from './Sheet'
 import { UnlockForm } from './KeyBar'
@@ -22,6 +22,8 @@ const TEXT: Record<string, string> = {
   key_epoch_stale: 'Die Schlüssel des Vereins haben gewechselt. Lade die Seite neu.',
   list_stale: 'Jemand anderes hat gerade etwas geändert. Die Daten werden neu geladen.',
 }
+// `toastText` announces a text in FAILURES as an error, so the contest texts join it.
+Object.values(TEXT).forEach((t) => FAILURES.add(t))
 const known = (e: unknown) => TEXT[e instanceof ApiError ? e.code : e instanceof Error ? e.message : '']
 export const contestError = (e: unknown) => known(e) ?? errText(e)
 
@@ -54,7 +56,7 @@ export function useKeyProblem() {
 
 export function KeyNotice({ problem, me }: { problem: string; me: Me }) {
   const [open, setOpen] = useState(false)
-  if (problem !== 'locked') return <p role="alert" className="card ct-notice">{problem}</p>
+  if (problem !== 'locked') return <p role="alert" className="card ct-notice error">{problem}</p>
   return (
     <div className="card ct-notice" role="alert">
       <p>Dein Schlüssel ist gesperrt. Entsperre ihn, damit du die Wettkämpfe lesen kannst.</p>

@@ -2,6 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 import { errText, Live, queued, queueSave, single } from './act'
 import { ApiError } from './api'
+import { contestError } from './contestUi'
 
 describe('double tap', () => {
   it('runs a key once until the data is read again, then allows it again', async () => {
@@ -72,4 +73,9 @@ describe('queueSave', () => {
     expect(sent).toEqual([['x', 'a'], ['x', 'b']])
     expect(queued('r', ['server'])).toEqual(['server'])
   })
+})
+
+it('announces a contest error as an error', () => {
+  const html = renderToStaticMarkup(<Live msg={contestError(new ApiError(409, 'contest_not_live'))} />)
+  expect(html).toMatch(/role="alert"[^>]*>Der Wettkampf ist nicht live/)
 })

@@ -70,7 +70,16 @@ export const formatHeading = (iso: string) => toDate(iso).toLocaleDateString('de
 export const weekdayShort = (n: number) => DAYS[n % 7] // 1 is Monday and 7 is Sunday.
 
 /** The last moment to give a slot back, 48 hours before the session starts, e.g. "Mi, 11. Nov., 18:00". */
-export const releaseDeadline = (date: string, start: string) => `${formatDay(addDays(date, -2))}, ${start}`
+export const releaseDeadline = (date: string, start: string) => {
+  const d = deadlineWall(date, start)
+  return `${formatDay(d.slice(0, 10))}, ${d.slice(11)}`
+}
+/** That moment on the Zurich wall clock. */
+export const deadlineWall = (date: string, start: string) => {
+  const wall = Date.parse(`${date}T${start}Z`)
+  const offset = Date.parse(`${zurich(new Date(wall))}Z`) - wall
+  return zurich(new Date(wall - offset - 48 * 3600_000))
+}
 /** 48 real hours, as the API counts them (`apps/api/src/board.ts`): a clock change in between moves the deadline by one hour on the wall clock. */
 export const canRelease = (date: string, start: string, now = new Date()) => `${date}T${start}` > zurich(new Date(+now + 48 * 3600_000))
 

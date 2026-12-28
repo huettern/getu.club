@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { AttendanceGroup } from './api'
-import { entryKey, saveBar, dayFor, hasEdits, openLabel, saveSummary, groupStatus, relTime, logSentence, addMonths, attendanceDiff, changeCount, dayState, monthGrid, monthLabel, needsRecording, durationFor, durationLabel, fahrtRows, leaderStatus, presentIds, defaultDate, nearestTraining, openDays } from './attendance'
+import { dayEdits, entryKey, saveBar, dayFor, hasEdits, openLabel, saveSummary, groupStatus, relTime, logSentence, addMonths, attendanceDiff, changeCount, dayState, monthGrid, monthLabel, needsRecording, durationFor, durationLabel, fahrtRows, leaderStatus, presentIds, defaultDate, nearestTraining, openDays } from './attendance'
 
 const grp = (id: string, ms: [string, boolean, boolean?][], empty = false, leaders: string[] = [], prefilled = false, openSlots = 0, startTime: string | null = '18:00') =>
   ({ group: { id, name: id }, empty, startTime, leaders: leaders.map((l) => ({ id: l, name: l, function: 'leiter' })), leadersPrefilled: prefilled, openSlots, members: ms.map(([id, present, moved]) => ({ id, name: id, present, moved })) }) as AttendanceGroup
@@ -214,4 +214,13 @@ test('per session: cards of one group are told apart, the diff names the session
   expect(presentIds(rec)).toEqual(new Set(['g:s1|p']))
   expect(attendanceDiff(rec, presentIds(rec))).toEqual([])
   expect(attendanceDiff(rec, new Set(['g:s1|p', 'g:s2|p']))).toEqual([{ groupId: 'g', sessionId: 's2', added: ['p'], removed: [] }])
+})
+
+test('a save sends only the day fields that differ from the day as loaded', () => {
+  const day = { kind: 'Wettkampf' as const, durationMin: 120, drivers: [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }] }
+  expect(dayEdits(day, 'Wettkampf', 120, ['b', 'a'])).toEqual({})
+  expect(dayEdits(day, 'Wettkampf', 150, ['a', 'b'])).toEqual({ kind: 'Wettkampf', durationMin: 150 })
+  expect(dayEdits(day, 'Wettkampf', 120, ['a'])).toEqual({ drivers: ['a'] }) // Also a driver whose Leitung was removed.
+  expect(dayEdits(day, 'Training', null, ['a', 'b'])).toEqual({ kind: 'Training', durationMin: null, drivers: [] })
+  expect(dayEdits({ kind: 'Training', durationMin: null, drivers: [] }, 'Lagertag', null, [])).toEqual({ kind: 'Lagertag', durationMin: null })
 })

@@ -2,10 +2,10 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, GroupSession, Me, Session } from './api'
 import { useState } from 'react'
-import { addDays, formatDay, groupByDate, today, formatHeading, zurich } from './dates'
+import { addDays, canRelease, formatDay, groupByDate, today, formatHeading, zurich } from './dates'
 import { hasFeature } from './club'
 import { myUpcoming, nextTrainingDay } from './planTable'
-import { canUndo, coachParts, groupGaps, groupLabel, nextLabel, phaseOf, slotGroups } from './startLogic'
+import { coachParts, groupGaps, groupLabel, nextLabel, phaseOf, slotGroups } from './startLogic'
 import { usePhone } from './phone'
 import { Segmented } from './Segmented'
 import { Live, useAct } from './act'
@@ -175,7 +175,7 @@ export function Start() {
                 {open.slice(0, 3).map(({ slot, session: t, groupSession: g, myConflict }) => (
                   <div key={slot.id} className="sopen">
                     <span><b>{formatDay(t.date)} · {groupLabel(g.group)}</b><small>{t.startTime}–{t.endTime} · {t.training.name}</small>{myConflict && <small className="open">Du leitest dann schon {myConflict.group.name}</small>}</span>
-                    <button data-write className="btn take" aria-label={`Übernehmen, ${groupLabel(g.group)}, ${formatDay(t.date)}`} onClick={() => (!myConflict || window.confirm(conflictQuestion(myConflict.group.name))) && run(async () => { await api.claim(slot.id); setDone({ id: slot.id, label: `${formatDay(t.date)} · ${groupLabel(g.group)}`, undo: canUndo(t.date, t.startTime) }) }, '', slot.id)}>Übernehmen</button>
+                    <button data-write className="btn take" aria-label={`Übernehmen, ${groupLabel(g.group)}, ${formatDay(t.date)}`} onClick={() => (!myConflict || window.confirm(conflictQuestion(myConflict.group.name))) && run(async () => { await api.claim(slot.id); setDone({ id: slot.id, label: `${formatDay(t.date)} · ${groupLabel(g.group)}`, undo: canRelease(t.date, t.startTime) }) }, '', slot.id)}>Übernehmen</button>
                   </div>
                 ))}
                 <Link to="/leiterplanung"><b>Alle in der Leiterplanung</b><Chev /></Link>

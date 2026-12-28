@@ -73,13 +73,17 @@ function NewButton() {
   const phone = usePhone()
   const [step, setStep] = useState<'' | 'kind' | 'app'>('')
   const [app, setApp] = useState('')
+  const [busy, setBusy] = useState(false) // A double tap creates one.
   const go = async (kind: 'routine' | 'list') => {
+    setBusy(true)
     try {
       const l = await api.createElementList(kind === 'routine' ? 'Neue Übung' : 'Neue Liste', kind, kind === 'routine' ? (app as ResourceCode) : null)
       qc.invalidateQueries({ queryKey: ['element-lists'] })
       nav(`/elemente/uebungen/${l.id}`)
     } catch (e) {
       setErr(errText(e))
+    } finally {
+      setBusy(false)
     }
   }
   return (
@@ -91,12 +95,12 @@ function NewButton() {
           {step === 'kind' ? (
             <ul className="eopts">
               <li><button type="button" className="eopt" onClick={() => setStep('app')}><span><strong>Übung</strong><br /><small>{DESC.routine}</small></span></button></li>
-              <li><button type="button" className="eopt" onClick={() => go('list')}><span><strong>Liste</strong><br /><small>{DESC.list}</small></span></button></li>
+              <li><button type="button" className="eopt" disabled={busy} onClick={() => go('list')}><span><strong>Liste</strong><br /><small>{DESC.list}</small></span></button></li>
             </ul>
           ) : (
             <>
               <Select label="Gerät" value={app} options={APPARATUS.map(([value, label]) => ({ value, label }))} onChange={setApp} />
-              <button type="button" className="btn primary" disabled={!app} onClick={() => go('routine')}>Anlegen</button>
+              <button type="button" className="btn primary" disabled={!app || busy} onClick={() => go('routine')}>Anlegen</button>
             </>
           )}
         </Sheet>

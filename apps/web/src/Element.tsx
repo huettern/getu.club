@@ -95,6 +95,7 @@ function Hint({ h, admin }: { h: ElementHint; admin: boolean }) {
 /** The element with its drawing, criteria, Hinweise (hints) and the lists that contain it. `bar` gives the phone page its fixed action bar. */
 export function ElementView({ id, add, full, bar }: { id: number; add: (ids: number[]) => void; full?: boolean; bar?: boolean }) {
   const me = useOutletContext<Me>()
+  const Title = full ? 'h2' : 'h1' // `full` is the panel beside the catalogue, which has its own h1.
   const q = useQuery({ queryKey: ['element', id], queryFn: () => api.element(id) })
   if (q.isLoading) return <p className="muted" role="status">Lädt …</p>
   if (q.isError) return <p className="error" role="alert">{q.error instanceof ApiError && q.error.status === 404 ? 'Dieses Element gibt es nicht.' : errText(q.error)}</p>
@@ -107,7 +108,7 @@ export function ElementView({ id, add, full, bar }: { id: number; add: (ids: num
     <div className="eview">
       {e.pictogram ? <img className="epic" src={pict(e.pictogram)} width={800} height={300} alt={`Piktogramm: ${cleanTitle(e.title)}`} /> : <div className="epic none muted">Kein Piktogramm</div>}
       <div>
-        <h2 className="etitle">{cleanTitle(e.title)}</h2>
+        <Title className="etitle">{cleanTitle(e.title)}</Title>
         <div className="emeta big"><Chips e={e} all /></div>
         {e.levels.some(levelName) && <p className="muted">{e.levels.flatMap((l) => (levelName(l) ? [`${l} = ${levelName(l)}`] : [])).join(' · ')}</p>}
         <p className="muted">{e.groups.join(' / ') || 'Ohne Gruppe'} · STV-Nr. {e.id}</p>

@@ -191,7 +191,7 @@ export type AttendanceDay = {
   date: string; kind: AttendanceKind; durationMin: number | null; recorded: boolean; drivers: PersonRef[]; groups: AttendanceGroup[]
   log: AttendanceLogEntry[]
 }
-export type AttendanceSave = { kind: AttendanceKind; durationMin: number | null; drivers: string[]; groups: { groupId: string; sessionId?: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean }[] }
+export type AttendanceSave = { kind?: AttendanceKind; durationMin?: number | null; drivers?: string[]; groups: { groupId: string; sessionId?: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean }[] }
 export type Season = { startMonth: number; startDay: number }
 export type PayRates = { leiter: number; hilfsleiter: number; fahrt: number }
 export type PayCounts = { leiter: number; hilfsleiter: number; fahrten: number }
@@ -586,10 +586,10 @@ export const api = {
     const { name, ...rest } = body
     return contestRead(req<ContestData>('PATCH', `/contests/${id}`, { ...rest, ...(name !== undefined && { nameCt: await sealedWith((d, k) => d.sealContestName(k, id, name)) }) }), (d, k, c) => d.openContest(k, c))
   },
-  /** A kept person sends the entry id read with the contest, a new one gets its own. */
-  putContestEntries: async (id: string, items: ContestEntryInput[]) => {
+  /** A kept person sends the entry id read with the contest, a new one gets its own. Only people in `knownPersonIds` and left out of `items` lose their entry. */
+  patchContestEntries: async (id: string, items: ContestEntryInput[], knownPersonIds: string[]) => {
     const body = await sealedWith((d, k) => items.map((i) => { const eid = i.id ?? crypto.randomUUID(); return { id: eid, personId: i.personId, disciplines: i.disciplines, categoryCt: d.sealContestCategory(k, eid, i.category) } }))
-    return contestRead(req<ContestData>('PUT', `/contests/${id}/entries`, body), (d, k, c) => d.openContest(k, c))
+    return contestRead(req<ContestData>('PATCH', `/contests/${id}/entries`, { entries: body, knownPersonIds }), (d, k, c) => d.openContest(k, c))
   },
   /** One grade on its own; a stored grade keeps its id. */
   putContestScore: async (id: string, personId: string, discipline: ResourceCode, value: number, scoreId?: string) => {

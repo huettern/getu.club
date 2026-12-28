@@ -1,5 +1,5 @@
 // Attendance logic for one day. The Android copy, apps/android/app/src/main/java/ch/getu/app/logic/Attendance.kt, has the same test cases.
-import type { AttendanceGroup, AttendanceKind, AttendanceLogEntry, CalendarDay, Tasks } from './api'
+import type { AttendanceDay, AttendanceGroup, AttendanceKind, AttendanceLogEntry, CalendarDay, Tasks } from './api'
 
 export type GroupDiff = { groupId: string; sessionId?: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean }
 
@@ -53,6 +53,18 @@ export const attendanceDiff = (loaded: AttendanceGroup[], present: Set<string>, 
     if (!added.length && !removed.length && !empty && !skipped && !send) return []
     return [{ groupId: g.group.id, ...(g.sessionId && { sessionId: g.sessionId }), added, removed, ...(send && { leaders: now }), ...(empty && { empty }), ...(skipped && { skipped }) }]
   })
+
+/**
+ * The day's own fields of a save: only what differs from the day as loaded, so an old screen keeps what another coach saved meanwhile.
+ * `kind` and `durationMin` go together (the server reads a `kind` alone as «no duration»). A Fahrt exists only on a Wettkampf, so another kind sends `drivers: []` for saved ones.
+ */
+export const dayEdits = (loaded: Pick<AttendanceDay, 'kind' | 'durationMin' | 'drivers'>, kind: AttendanceKind, durationMin: number | null, driving: string[]) => {
+  const drivers = kind === 'Wettkampf' ? driving : []
+  return {
+    ...((kind !== loaded.kind || durationMin !== loaded.durationMin) && { kind, durationMin }),
+    ...(!sameIds(drivers, loaded.drivers.map((d) => d.id)) && { drivers }),
+  }
+}
 
 export const changeCount = (d: GroupDiff[]) => d.reduce((n, g) => n + g.added.length + g.removed.length + (g.empty ? 1 : 0) + (g.skipped ? 1 : 0) + (g.leaders ? 1 : 0), 0)
 
