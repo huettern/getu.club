@@ -168,7 +168,7 @@ class AnwesendViewModel : ViewModel() {
                 // The people list only names and offers leaders; a failure must not hide the day.
                 val all = try { api.call { api.people.listPeople() }.map { p -> p.copy(name = o.people[p.id] ?: p.name) } } catch (e: ApiError) { null }
                 val coaches = all?.filter { p -> p.roles.any { it in COACH_ROLES } }?.let { l -> if (o.people.isEmpty()) l else l.sortedWith { x, y -> ch.getu.app.logic.byName(x.name, y.name) } } ?: state.value.coaches
-                val people = all?.let { l -> l.associate { it.id to it.name } + o.people } ?: state.value.people
+                val people = all?.let { l -> l.associate { it.id to it.name } + o.people } ?: (state.value.people + o.people)
                 ensureActive() // A replaced load can swallow its wrapped IOException in the inner catch, so check before writing.
                 state.update { fresh(a, State(people = people, coaches = coaches)) }
             } catch (e: Exception) {

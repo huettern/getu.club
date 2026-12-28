@@ -50,7 +50,7 @@ class KeysScreenTest : ScreenTest() {
 
     // The app reads these at start-up, so they exist before the activity does (see `ScreenTest.stubs`).
     private fun restoreStubs() = when (testName) {
-        "unlockWithThePassword", "coldStartUnlocksWithThePassword" -> server.on("GET", "/account/key", accountKeyJson())
+        "unlockWithThePassword", "coldStartUnlocksWithThePassword", "acceptingReloadsTheClubKeys" -> server.on("GET", "/account/key", accountKeyJson())
         "unlockWithTheRecoverySheet" -> server.on("GET", "/account/key", accountKeyJson(withPassword = false))
         "accountWithoutKeyIsAskedForThePasswordOnce" -> {
             server.problem("GET", "/account/key", 404, "key_missing")
@@ -169,6 +169,23 @@ class KeysScreenTest : ScreenTest() {
         tap("Mit Passwort entsperren")
         waitFor("Hoi Lea")
         assertEquals(1, server.sent("POST", "/auth/prelogin").size)
+    }
+
+    /** The agreement can change between the unlock and the load of the club keys. */
+    @Test fun acceptingReloadsTheClubKeys() {
+        server.problem("GET", "/club/keys", 403, "privacy_acceptance_required")
+        server.on("GET", "/me/privacy", """{"current":"2.0","accepted":"1.0"}""")
+        server.on("PUT", "/me/privacy", "", 204)
+        waitFor("Entsperren")
+        type("Passwort", "geheim")
+        tap("Mit Passwort entsperren")
+        tap("Ich stimme der Datenschutzvereinbarung zu.")
+        val before = server.sent("GET", "/club/keys").size
+        server.problem("GET", "/club/keys", 404, "not_found")
+        tap("Einverstanden")
+        waitFor("Hoi Lea")
+        compose.waitForIdle()
+        assertTrue(server.sent("GET", "/club/keys").size > before)
     }
 
     @Test fun unlockWithThePassword() {

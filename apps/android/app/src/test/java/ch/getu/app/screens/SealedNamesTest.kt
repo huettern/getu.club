@@ -179,6 +179,17 @@ class SealedNamesTest : ScreenTest() {
         assertEquals(listOf("Ohne Namen" to null, UNREADABLE to true, UNREADABLE to true), blind.map { it.name to it.moved })
     }
 
+    @Test fun aFailedSecondPeopleListKeepsTheOpenedNames() {
+        server.on("GET", "/attendance", raw("GET_attendance").replace("\"log\": []", """"log": [{"at":"2026-01-06T10:00:00Z","by":{"id":"$JASMIN","name":"server"},"group":{"id":"$GROUP","name":"server"},"present":1,"text":""}]"""))
+        waitFor("Hoi Lea", substring = true)
+        // The list that opens the names answers, the one the screen asks for next does not.
+        server.once("GET", "/people", "[" + person(JASMIN, "Juna", "Siegel") + "]")
+        server.problem("GET", "/people", 500, "internal")
+        tab("Anwesenheit")
+        tap("Verlauf (1) ▾")
+        waitFor("Juna hat Adler erfasst", substring = true)
+    }
+
     @Test fun einsaetzeTakeFunctionAndCountsFromTheSavedRows() {
         val row = UUID.randomUUID()
         fun d(ct: String?) = MyEinsaetze(

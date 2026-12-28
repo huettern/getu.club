@@ -5,7 +5,7 @@ package ch.getu.app.screens
 import android.app.Application
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.junit4.AndroidComposeTestRule
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -53,6 +53,13 @@ class FakeServer : ExternalResource() {
         overrides["$method $path"] = MockResponse.Builder().code(status).addHeader("Content-Type", "application/json").body(body).headersDelay(delayMs, java.util.concurrent.TimeUnit.MILLISECONDS).build()
     }
 
+    private val first = java.util.concurrent.ConcurrentHashMap<String, MockResponse>()
+
+    /** Answers the next such request only; after it [on] applies again. */
+    fun once(method: String, path: String, body: String) {
+        first["$method $path"] = MockResponse.Builder().addHeader("Content-Type", "application/json").body(body).build()
+    }
+
     private val days = HashMap<String, Pair<String, Long>>()
 
     /** Answers `GET /attendance?date=` for that date with `body` after `delayMs`, so a test can make one day slower than another. */
@@ -77,6 +84,7 @@ class FakeServer : ExternalResource() {
                 days[request.url.queryParameter("date")]?.takeIf { key == "GET /attendance" }?.let { (b, ms) ->
                     return MockResponse.Builder().addHeader("Content-Type", "application/json").body(b).headersDelay(ms, java.util.concurrent.TimeUnit.MILLISECONDS).build()
                 }
+                first.remove(key)?.let { return it }
                 overrides[key]?.let { return it }
                 val name = "api/${request.method}${path.replace('/', '_')}${if (request.url.queryParameter("state") == "mine") "_mine" else ""}.json"
                 val text = javaClass.classLoader!!.getResource(name)?.readText()
@@ -107,7 +115,10 @@ class TestApp : Application() {
     private companion object { var configured = false }
 }
 
-/** Base for screen tests: the real app (MainActivity) against [server], logged in unless the test says otherwise. */
+/**
+ * Base for screen tests: the real app (MainActivity) against [server], logged in unless the test says otherwise.
+ * The v2 rule queues effects on the test thread, as the app does on the main thread; the old one resumed them on OkHttp's thread.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 // SDK 37: Espresso (the Android UI test library, using InputManager.getInstance) does not run on it yet.

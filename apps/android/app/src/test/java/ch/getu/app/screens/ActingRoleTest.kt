@@ -2,6 +2,8 @@
 
 package ch.getu.app.screens
 
+import android.os.Looper
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -81,13 +83,27 @@ class ActingRoleTest : ScreenTest() {
     @Test fun searchFindsAPersonByGroupAndSwitches() {
         more("Ansicht wechseln")
         // The field needs the options, the people and the groups; on a busy machine that has taken over the default 10 s.
-        compose.waitUntilAtLeastOneExists(hasText("Person suchen"), 30_000)
+        waitFor("Person suchen")
         type("Person suchen", "Gruppe")
         waitFor("1 Treffer")
         waitFor("Leitung, Gruppe A")
         tap("Marcel Beispiel")
         waitFor("Du handelst als")
         assertEquals("""{"personId":"$MARCEL"}""", server.sent("PUT", "/me/acting-person").single().body!!.utf8())
+    }
+
+    /**
+     * The app runs effects on the main thread only. A test that resumes them on OkHttp's thread writes state there, which races the
+     * recomposition: the sheet then sometimes stayed on «Lädt …» for good. The late answer makes the resumption certain to come from outside.
+     */
+    @Test fun aLateAnswerIsHandledOnTheMainThread() {
+        server.on("GET", "/groups", "[]", delayMs = 1_000)
+        val offMain = java.util.concurrent.CopyOnWriteArrayList<String>()
+        more("Ansicht wechseln")
+        awaitSent("GET", "/me/acting-options")
+        val observer = Snapshot.registerGlobalWriteObserver { if (!Looper.getMainLooper().isCurrentThread) offMain += Thread.currentThread().name }
+        try { waitFor("Person suchen") } finally { observer.dispose() }
+        assertEquals(emptyList<String>(), offMain.toList())
     }
 
     @Test fun personSeesTheBarAndNoSettings() {

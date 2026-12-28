@@ -232,6 +232,7 @@ class AppViewModel : ViewModel() {
 
     fun privacyAccepted() {
         state.update { it.copy(privacy = false) }
-        if (keys.phase.value == KeyPhase.Off) retryKeys()
+        // Also with the key unlocked: a club key load that met the 403 counts as done and would stay empty.
+        retryKeys()
     }
 }
