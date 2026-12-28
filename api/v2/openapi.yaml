@@ -1445,19 +1445,28 @@ paths:
         calendar's `open`, listed as a gap); its log row stays, and its saved
         Leitung is unaffected.
 
-        `kind`, `durationMin` and `drivers` are last write wins. A group's
-        `leaders`, when present, replace that group's saved list (sending the
-        prefilled list saves it; the person's function in the active J+S course
-        covering the session, else their own current function, is copied onto
-        the row); omitted = unchanged. Leaders need role coach, head_coach or
-        club_admin; a person may lead several groups. One transaction; returns
-        the fresh day.
+        `kind`, `durationMin` and `drivers` are optional: a missing one keeps
+        the day's saved value (on a day with nothing saved: `Training`, `null`,
+        no drivers), so a client sends them only when the user changed them; a
+        sent one is last write wins. One exception: with `kind` present, a
+        missing `durationMin` means `null`, so send `durationMin` whenever
+        `kind` is sent. A group's `leaders`, when present, replace that group's
+        saved list (sending the prefilled list saves it; the person's function
+        in the active J+S course covering the session, else their own current
+        function, is copied onto the row); omitted = unchanged. Leaders need
+        role coach, head_coach or club_admin; a person may lead several groups.
+        One transaction; returns the fresh day.
 
         `durationMin`: Training and Lagertag `null`; Trainingstag 240 or 300
         (required); Wettkampf `null` or 60, 75, 90, 120, 150, 180, 210, 240,
         270, 300. `drivers` (Fahrt, once per person and day): only on a
         Wettkampf day (an empty list otherwise, which also clears earlier
         drivers) and only people who lead a group that day after this save.
+
+        These rules apply to the day as it is after the save: a `kind` other
+        than Wettkampf while drivers stay saved is 400 `validation` (send
+        `drivers: []` with it). The leader rule checks a sent `drivers` list
+        only; saved drivers are not checked again.
 
         The log gets a line for a changed leader list («Marco · Tu 1: Leitung
         Marco, Lea») and for changed drivers («Marco · Fahrt: Marco»).
@@ -1513,19 +1522,22 @@ paths:
               type: object
               additionalProperties: false
               required:
-                - kind
-                - drivers
                 - groups
               properties:
                 kind:
                   $ref: '#/components/schemas/AttendanceKind'
+                  description: 'Missing: the saved kind stays.'
                 durationMin:
                   $ref: '#/components/schemas/NullableInt'
+                  description: >-
+                    Missing without `kind`: the saved duration stays. Missing
+                    with `kind`: `null`.
                 drivers:
                   type: array
                   items:
                     type: string
                     format: uuid
+                  description: 'Missing: the saved drivers stay. `[]` clears them.'
                 groups:
                   type: array
                   items:
@@ -3982,7 +3994,7 @@ paths:
         `list_stale`: the client reads the contest again) and the grades of the
         disciplines it keeps; a discipline taken from an entry deletes that
         grade (the web asks first). A person left out loses the entry and its
-        grades.
+        grades; `PATCH` keeps the people the client never saw.
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -4013,6 +4025,86 @@ paths:
                     x-data-class: personal
                   disciplines:
                     $ref: '#/components/schemas/ContestDisciplines'
+      responses:
+        '200':
+          description: The contest after the change.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Contest'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    patch:
+      operationId: patchContestEntries
+      tags:
+        - contests
+      summary: Change the gymnasts of a contest from a loaded list
+      description: >
+        Role head_coach. Like `PUT` on this path (same items, checks and
+        errors), except for who loses the entry: only a person who is in
+        `knownPersonIds` and not in `entries`. Anyone else already entered
+        stays, with category, disciplines and grades, so a list loaded before
+        somebody else added a person does not delete them. The answer has the
+        full resulting list; more than 500 entries in it is 400 `validation`.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - entries
+                - knownPersonIds
+              properties:
+                entries:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required:
+                      - id
+                      - personId
+                      - categoryCt
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        x-data-class: structure
+                      personId:
+                        type: string
+                        format: uuid
+                        x-data-class: structure
+                      categoryCt:
+                        $ref: '#/components/schemas/Sealed'
+                        x-data-class: personal
+                      disciplines:
+                        $ref: '#/components/schemas/ContestDisciplines'
+                knownPersonIds:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: string
+                    format: uuid
+                  description: >-
+                    The `personId`s of the entries in the contest as the client
+                    loaded it.
+                  x-data-class: structure
       responses:
         '200':
           description: The contest after the change.

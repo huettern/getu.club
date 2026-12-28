@@ -125,9 +125,9 @@ export function contestRoutes(api: FastifyInstance, db: Db) {
   });
 
   type Item = { id: string; personId: string; categoryCt: string; disciplines?: string[] };
-  api.put("/contests/:id/entries", { ...head, schema: { body: { type: "array", maxItems: 500, items: { type: "object", additionalProperties: false, required: ["id", "personId", "categoryCt"], properties: { id: uuid, personId: uuid, categoryCt: ctProp, disciplines: codes } } } } }, async (req) => {
-    const { id } = req.params as { id: string };
-    const items = req.body as Item[];
+  const entryList = { type: "array", maxItems: 500, items: { type: "object", additionalProperties: false, required: ["id", "personId", "categoryCt"], properties: { id: uuid, personId: uuid, categoryCt: ctProp, disciplines: codes } } };
+  /** Writes the entry list of a contest. `knownPersonIds`: only these people can lose their entry; without it, anyone left out does. */
+  const setEntries = (id: string, items: Item[], knownPersonIds: string[] | null) => {
     if (!unique(items.map((i) => i.personId)) || !unique(items.map((i) => i.id)) || items.some((i) => i.disciplines && !unique(i.disciplines))) throw bad();
     return tx(db, async (c) => {
       const contest = await lock(c, id);
@@ -136,7 +136,7 @@ export function contestRoutes(api: FastifyInstance, db: Db) {
       if (people.length && (await c.query("SELECT count(*)::int AS n FROM person WHERE id = ANY($1) AND 'participant' = ANY(roles)", [people])).rows[0].n !== people.length) throw bad();
       const stored = new Map((await c.query("SELECT id, person_id FROM contest_entry WHERE contest_id = $1", [id])).rows.map((r) => [r.person_id as string, r.id as string]));
       for (const i of items) if (stored.has(i.personId) && stored.get(i.personId) !== i.id) throw new HttpError(409, "list_stale");
-      await c.query("DELETE FROM contest_entry WHERE contest_id = $1 AND person_id <> ALL($2)", [id, people]);
+      await c.query("DELETE FROM contest_entry WHERE contest_id = $1 AND person_id <> ALL($2) AND ($3::uuid[] IS NULL OR person_id = ANY($3))", [id, people, knownPersonIds]);
       for (const i of items) {
         const ct = await checkCt(c, "contest_entry.category", i.categoryCt), d = i.disciplines ?? contest.disciplines;
         if (stored.has(i.personId)) {
@@ -144,9 +144,18 @@ export function contestRoutes(api: FastifyInstance, db: Db) {
           await c.query("DELETE FROM contest_score WHERE entry_id = $1 AND discipline <> ALL($2)", [i.id, d]);
         } else await idTaken(() => c.query("INSERT INTO contest_entry (id, contest_id, person_id, disciplines, category_ct) VALUES ($1, $2, $3, $4, $5)", [i.id, id, i.personId, d, ct]));
       }
+      // Entries kept from others count towards the list's maximum too.
+      if ((await c.query("SELECT count(*)::int AS n FROM contest_entry WHERE contest_id = $1", [id])).rows[0].n > entryList.maxItems) throw bad();
       await touch(c, id);
       return one(c, id);
     });
+  };
+
+  api.put("/contests/:id/entries", { ...head, schema: { body: entryList } }, async (req) => setEntries((req.params as { id: string }).id, req.body as Item[], null));
+
+  api.patch("/contests/:id/entries", { ...head, schema: { body: { type: "object", additionalProperties: false, required: ["entries", "knownPersonIds"], properties: { entries: entryList, knownPersonIds: { type: "array", maxItems: 500, items: uuid } } } } }, async (req) => {
+    const b = req.body as { entries: Item[]; knownPersonIds: string[] };
+    return setEntries((req.params as { id: string }).id, b.entries, b.knownPersonIds);
   });
 
   /** The write checks of both score routes, in the contract's order: 404, then 409 `contest_not_live` for a plain coach, then 400 for a discipline the entry does not have. */

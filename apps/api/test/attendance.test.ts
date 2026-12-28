@@ -264,3 +264,29 @@ describe("calendar", () => {
     expect((await marco("GET", `/attendance/calendar?from=${to}&to=${from}`)).statusCode).toBe(400);
   });
 });
+
+describe("a stale attendance screen (v2)", () => {
+  it("keeps the kind, duration and drivers it does not send, and checks the day as it becomes", async () => {
+    const [a, b] = [await as(s.app, "marco", "v2"), await as(s.app, "lea", "v2")];
+    const date = "2020-03-04", marcoId = await pid("Marco"), tu1 = await gid("Tu 1"), tu2 = await gid("Tu 2");
+    const save = (who: typeof a, body: object) => who("PUT", `/attendance/${date}`, { groups: [], ...body });
+    const leads = { groupId: tu2, added: [], removed: [], leaders: [marcoId] };
+    // Nothing saved yet: the defaults of the day view.
+    expect((await save(b, { groups: [{ groupId: tu1, added: [await pid("Marcel")], removed: [] }] })).json()).toMatchObject({ kind: "Training", durationMin: null, drivers: [] });
+    expect((await save(a, { kind: "Wettkampf", durationMin: 120, drivers: [marcoId], groups: [leads] })).statusCode).toBe(200);
+    const day = { kind: "Wettkampf", durationMin: 120, drivers: [{ id: marcoId, name: "Marco" }] };
+    const kept = await save(b, { groups: [{ groupId: tu1, added: [await pid("Simon")], removed: [] }] });
+    expect(kept.json()).toMatchObject(day);
+    // Removing the driver's Leitung without sending drivers does not fail on the saved value.
+    expect((await save(b, { groups: [{ ...leads, leaders: [] }] })).json()).toMatchObject(day);
+    expect((await save(b, { drivers: [marcoId] })).statusCode).toBe(400); // no longer a leader
+    expect((await save(b, { kind: "Training" })).statusCode).toBe(400); // saved drivers would stay
+    expect((await save(b, { durationMin: 90 })).json()).toMatchObject({ kind: "Wettkampf", durationMin: 90 });
+    expect((await save(b, { durationMin: null })).json()).toMatchObject({ kind: "Wettkampf", durationMin: null });
+    expect((await save(b, { drivers: [] })).json()).toMatchObject({ kind: "Wettkampf", drivers: [] });
+    // Installed apps omit `durationMin` instead of sending null: with a `kind` that clears it.
+    await save(a, { kind: "Trainingstag", durationMin: 240, drivers: [] });
+    expect((await save(b, { kind: "Training", drivers: [] })).json()).toMatchObject({ kind: "Training", durationMin: null });
+    expect((await save(b, { drivers: [marcoId], groups: [leads] })).statusCode).toBe(400); // drivers on a saved Training day
+  });
+});

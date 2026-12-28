@@ -16,6 +16,8 @@ const IN: Record<string, Record<string, string>> = {
 const VALUE: Record<string, string> = { Ba: "BA", Re: "RE", Bo: "BO", Sp: "SP", gymnast: "participant", hall_closed: "facility_closed" };
 /** PATCH routes whose nullable properties are always replaced, so an absent one clears (the v2 contract says so). */
 const REPLACES = new Set(["PATCH /calendar/{id}"]);
+/** PUT routes where an absent top-level property keeps the saved value, so nothing is filled with null; their handlers read an absent nested one as null. */
+const KEEPS = new Set(["PUT /attendance/{date}"]);
 
 const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype;
 const nullable = (s: any) => (Array.isArray(s?.type) ? s.type.includes("null") : Array.isArray(s?.enum) && s.enum.includes(null));
@@ -51,7 +53,7 @@ const adapt = (s: any, rename: Record<string, string> = {}): any => {
   return o;
 };
 
-/** Sets every absent nullable property to null: in POST and PUT bodies absent means null, and the shared handlers expect it written. */
+/** Sets every absent nullable property to null: in POST and PUT bodies (except `KEEPS`) absent means null, and the shared handlers expect it written. */
 const fill = (s: any, v: any): void => {
   if (Array.isArray(v)) return v.forEach((x) => fill(s?.items, x));
   if (!plain(s?.properties) || !v || typeof v !== "object") return;
@@ -74,7 +76,7 @@ export function v2Edge(api: FastifyInstance) {
       const inbound = async (req: { body?: any }) => {
         const b = req.body;
         if (!plain(b) && !Array.isArray(b)) return;
-        if (m === "POST" || m === "PUT" || REPLACES.has(key)) fill(schema, b);
+        if (!KEEPS.has(key) && (m === "POST" || m === "PUT" || REPLACES.has(key))) fill(schema, b);
         if (!plain(b)) return;
         for (const [from, to] of Object.entries(rename)) if (from in b) { b[to] = b[from]; delete b[from]; }
         if (b.kind === "facility_closed") b.kind = "hall_closed";

@@ -217,6 +217,25 @@ describe("entries", () => {
   });
 });
 
+describe("two head coaches on the entry list", () => {
+  it("removes only people the client knew; PUT still replaces the list", async () => {
+    const c = await mkContest();
+    const [pia, per, pam] = [item(p[0]!), item(p[1]!), item(p[2]!)];
+    const patch = (list: object[], knownPersonIds: string[]) => hc("PATCH", `/contests/${c.id}/entries`, { entries: list, knownPersonIds });
+    expect((await entries(c.id, [pia, per])).statusCode).toBe(200);
+    // Somebody else adds Pam and grades her.
+    expect((await entries(c.id, [pia, per, pam])).statusCode).toBe(200);
+    expect((await grade(hc, c.id, p[2]!, "BO")).statusCode).toBe(200);
+    // The stale list of [Pia, Per] drops Per.
+    const r = await patch([pia], [p[0]!, p[1]!]);
+    expect(r.statusCode, r.body).toBe(200);
+    expect(r.json().entries.map((e: any) => e.personId).sort()).toEqual([p[0], p[2]].sort());
+    expect(r.json().entries.find((e: any) => e.personId === p[2]).scores).toHaveLength(1);
+    // Without the known list the old form replaces the whole list.
+    expect((await entries(c.id, [pia])).json().entries.map((e: any) => e.personId)).toEqual([p[0]]);
+  });
+});
+
 describe("grades", () => {
   let c: any;
   beforeAll(async () => {

@@ -173,24 +173,31 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
 
   api.put("/attendance/:date", {
     ...coach,
-    schema: { params: dayParams, ...(isV2Api(api) && { querystring: { type: "object", properties: perQuery } }), body: { type: "object", additionalProperties: false, required: ["kind", "durationMin", "drivers", "groups"], properties: {
+    schema: { params: dayParams, ...(isV2Api(api) && { querystring: { type: "object", properties: perQuery } }), body: { type: "object", additionalProperties: false, required: isV2Api(api) ? ["groups"] : ["kind", "durationMin", "drivers", "groups"], properties: {
       kind: { type: "string", enum: ["Training", "Wettkampf", "Trainingstag", "Lagertag"] }, durationMin: { type: ["integer", "null"] }, drivers: ids,
       groups: { type: "array", items: { type: "object", additionalProperties: false, required: ["groupId", "added", "removed"], properties: { groupId: uuid, added: ids, removed: ids, leaders: ids, empty: { type: "boolean" }, ...(isV2Api(api) && { skipped: { type: "boolean" }, sessionId: { type: ["string", "null"], format: "uuid" }, rowId: uuid, presentCt: ctProp, presentCount: { type: "integer", minimum: 0 }, recordedAt: { type: ["string", "null"], format: "date-time" }, leaderFunctions: { type: "array", items: { type: "object", additionalProperties: false, required: ["personId", "rowId", "functionCt"], properties: { personId: uuid, rowId: uuid, functionCt: ctProp } } } }) } } },
     } } },
   }, async (req) => {
     const d = (req.params as { date: string }).date;
-    const b = req.body as { kind: string; durationMin: number | null; drivers: string[]; groups: { groupId: string; sessionId?: string | null; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean; rowId?: string; presentCt?: any; presentCount?: number; recordedAt?: string | null; leaderFunctions?: { personId: string; rowId: string; functionCt: any }[] }[] };
+    const b = req.body as { kind?: string; durationMin?: number | null; drivers?: string[]; groups: { groupId: string; sessionId?: string | null; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean; rowId?: string; presentCt?: any; presentCount?: number; recordedAt?: string | null; leaderFunctions?: { personId: string; rowId: string; functionCt: any }[] }[] };
     const me = req.user!;
     const by = me.actor?.id ?? me.id; // The actor records the day; while acting, `me` is the person acted for (ADR 0025).
     const acting = me.actor && { actingPersonId: me.id };
     const per = perOf(req);
     return tx(db, async (c) => {
       if (d > zurichToday()) throw new HttpError(400, "validation");
-      if (b.durationMin === null ? b.kind === "Trainingstag" : !DURATIONS[b.kind].includes(b.durationMin)) throw new HttpError(400, "validation");
       await c.query("SELECT pg_advisory_xact_lock(hashtext($1))", [`attendance:${d}`]); // Concurrent saves of one date run one after the other, so their deltas merge.
       const uniq = (a: string[]) => [...new Set(a)];
-      const drivers = uniq(b.drivers);
-      if (drivers.length && b.kind !== "Wettkampf") throw new HttpError(400, "validation");
+      // A field the body leaves out keeps the day's saved value, so a stale screen cannot undo another coach's (v2; v1 sends all three).
+      const cur = (await c.query('SELECT kind, duration_min AS "durationMin" FROM attendance_day WHERE date = $1', [d])).rows[0] ?? { kind: "Training", durationMin: null };
+      const drove = (await c.query("SELECT person_id FROM attendance_driver WHERE date = $1", [d])).rows.map((r) => r.person_id as string);
+      const kind: string = b.kind ?? cur.kind;
+      // With `kind`, an absent `durationMin` means none: installed v2 apps omit the key instead of sending null.
+      const durationMin: number | null = b.durationMin !== undefined ? b.durationMin : b.kind === undefined ? cur.durationMin : null;
+      if ((b.kind !== undefined || b.durationMin !== undefined) && (durationMin === null ? kind === "Trainingstag" : !DURATIONS[kind].includes(durationMin))) throw new HttpError(400, "validation");
+      const drivers = b.drivers && uniq(b.drivers);
+      // Saved drivers block a change away from Wettkampf until the client clears them with `drivers: []`.
+      if ((drivers ?? (b.kind === undefined ? [] : drove)).length && kind !== "Wettkampf") throw new HttpError(400, "validation");
       const leaderIds = uniq(b.groups.flatMap((g) => g.leaders ?? []));
       const groupIds = uniq(b.groups.map((g) => g.groupId));
       const adds = uniq(b.groups.flatMap((g) => g.added));
@@ -227,7 +234,7 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
           if (seen.has(k) || (g.sessionId ? !planned.has(k) : v1.has(g.groupId))) throw new HttpError(400, "validation");
           seen.add(k);
         }
-      } else if (b.groups.some((g) => g.sessionId != null)) throw new HttpError(400, "validation"); // v2 fills an absent `sessionId` with null.
+      } else if (b.groups.some((g) => g.sessionId != null)) throw new HttpError(400, "validation"); // An absent `sessionId` reads as null.
       const sid = (g: { groupId: string; sessionId?: string | null }) => (per ? g.sessionId ?? null : v1.get(g.groupId) ?? null);
       // `K` names a recorded row (group and session) and remembers its parts for the loop below.
       const tgt = new Map<string, { gid: string; sid: string | null }>();
@@ -326,25 +333,23 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
         await c.query("INSERT INTO attendance_log (date, person_id, group_id, detail) VALUES ($1, $2, $3, $4)", [d, by, g, { ...acting, ...(present !== undefined && { present }), empty: nowEmpty.has(k), skipped: nowSkipped.has(k), ...(lead && { leaders: lead }) }]);
       }
 
-      // Fahrt (a trip with a driver): only people who lead a group that day; written as a whole, so the last write wins.
+      // Fahrt (a trip with a driver): only people who lead a group that day; a sent list is written as a whole, so the last write wins.
       // Leaders are the saved ones plus the plan's filled slots of groups with no saved Leitung, as the day shows them prefilled.
       const lead = new Set((await c.query(
         `SELECT person_id FROM attendance_leader WHERE date = $1
          UNION SELECT s.person_id FROM coach_slot s JOIN (${V1("$1", "$1", per)}) pl ON pl.gsid = s.group_session_id
            WHERE s.person_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = $1 AND l.group_id = pl.group_id AND l.session_id = pl.session_id)`, [d])).rows.map((r) => r.person_id as string));
-      if (drivers.some((p) => !lead.has(p))) throw new HttpError(400, "validation");
-      const drove = (await c.query("SELECT person_id FROM attendance_driver WHERE date = $1", [d])).rows.map((r) => r.person_id as string);
-      const driversChanged = drove.length !== drivers.length || drove.some((p) => !drivers.includes(p));
+      if (drivers?.some((p) => !lead.has(p))) throw new HttpError(400, "validation");
+      const driversChanged = !!drivers && (drove.length !== drivers.length || drove.some((p) => !drivers.includes(p)));
       if (driversChanged) {
         await c.query("DELETE FROM attendance_driver WHERE date = $1", [d]);
         await c.query("INSERT INTO attendance_driver (date, person_id) SELECT $1, unnest($2::uuid[])", [d, drivers]);
         await c.query("INSERT INTO attendance_log (date, person_id, detail) VALUES ($1, $2, $3)", [d, by, { ...acting, drivers }]);
       }
 
-      // Kind and duration: last write wins; written only when they differ from what the day shows now, or when something else changed.
-      const cur = (await c.query('SELECT kind, duration_min AS "durationMin" FROM attendance_day WHERE date = $1', [d])).rows[0] ?? { kind: "Training", durationMin: null };
-      if (changed.size || leaderLog.size || driversChanged || cur.kind !== b.kind || cur.durationMin !== b.durationMin)
-        await c.query("INSERT INTO attendance_day (date, kind, duration_min, saved_by, saved_at) VALUES ($1, $2, $3, $4, now()) ON CONFLICT (club_id, date) DO UPDATE SET kind = EXCLUDED.kind, duration_min = EXCLUDED.duration_min, saved_by = EXCLUDED.saved_by, saved_at = EXCLUDED.saved_at", [d, b.kind, b.durationMin, by]);
+      // Kind and duration: a sent value wins; written only when they differ from what the day shows now, or when something else changed.
+      if (changed.size || leaderLog.size || driversChanged || cur.kind !== kind || cur.durationMin !== durationMin)
+        await c.query("INSERT INTO attendance_day (date, kind, duration_min, saved_by, saved_at) VALUES ($1, $2, $3, $4, now()) ON CONFLICT (club_id, date) DO UPDATE SET kind = EXCLUDED.kind, duration_min = EXCLUDED.duration_min, saved_by = EXCLUDED.saved_by, saved_at = EXCLUDED.saved_at", [d, kind, durationMin, by]);
       return loadDay(c, d, me.id, per);
     });
   });

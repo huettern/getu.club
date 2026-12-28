@@ -669,8 +669,9 @@ paths:
         Role coach. Per entry only `added` and `removed` person ids relative to what the client loaded; no-ops are ignored, so concurrent saves merge.
         `perSession=true`: an entry names a group session by `sessionId` (a planned session with a planned group session of `groupId` that date), or, without `sessionId`, the group's rows of the day, which only a group without a planned group session that date may write. One entry per group and session. Without `perSession`: an entry writes the group's version 1 session, as `GET /attendance` shows it, and `sessionId` is not allowed.
         Adding someone to a session moves them out of every other row of that date whose session overlaps it in time (touching sessions do not overlap) and out of the rows of the day; adding someone to the rows of the day moves them out of every planned session of the date. A person present in sessions that do not overlap is present in each of those groups. Rows of cancelled sessions take no part in this rule. An entry with an effective change gets recordedBy/At and its group one log row. A group left with nobody present and marked neither `empty` nor `skipped` is not recorded afterwards (recordedBy/At null, counted in the calendar's `open`, listed as a gap); its log row stays, and its saved Leitung is unaffected.
-        `kind`, `durationMin` and `drivers` are last write wins. A group's `leaders`, when present, replace that group's saved list (sending the prefilled list saves it; the person's function in the active J+S course covering the session, else their own current function, is copied onto the row); omitted = unchanged. Leaders need role coach, head_coach or club_admin; a person may lead several groups. One transaction; returns the fresh day.
+        `kind`, `durationMin` and `drivers` are optional: a missing one keeps the day's saved value (on a day with nothing saved: `Training`, `null`, no drivers), so a client sends them only when the user changed them; a sent one is last write wins. One exception: with `kind` present, a missing `durationMin` means `null`, so send `durationMin` whenever `kind` is sent. A group's `leaders`, when present, replace that group's saved list (sending the prefilled list saves it; the person's function in the active J+S course covering the session, else their own current function, is copied onto the row); omitted = unchanged. Leaders need role coach, head_coach or club_admin; a person may lead several groups. One transaction; returns the fresh day.
         `durationMin`: Training and Lagertag `null`; Trainingstag 240 or 300 (required); Wettkampf `null` or 60, 75, 90, 120, 150, 180, 210, 240, 270, 300. `drivers` (Fahrt, once per person and day): only on a Wettkampf day (an empty list otherwise, which also clears earlier drivers) and only people who lead a group that day after this save.
+        These rules apply to the day as it is after the save: a `kind` other than Wettkampf while drivers stay saved is 400 `validation` (send `drivers: []` with it). The leader rule checks a sent `drivers` list only; saved drivers are not checked again.
         The log gets a line for a changed leader list («Marco · Tu 1: Leitung Marco, Lea») and for changed drivers («Marco · Fahrt: Marco»).
         Sealed lists (ADR 0020 decision 6, core «Sealed fields»): an entry may carry `presentCt`, the sealed list of everyone present in it after this save (an empty list for `empty` and `skipped`), with `rowId`, `presentCount` and `recordedAt` as read; `presentCt` needs no `added` or `removed`. The client applies the move rule above to the lists of that date itself and sends every entry whose list it changed. 409 `list_stale` when the entry's stored `recordedAt` or `rowId` differs from the one sent (the client re-reads, re-applies its change and retries). Until the contract release the server keeps applying `added` and `removed` and the move rule to its plaintext rows and keeps `presentCount` from them: a `presentCount` other than the number of people present after the save is 400 `validation`, and an entry whose plaintext rows change without a `presentCt` in this request (the move rule included) gets `presentCt` null. A leader row kept by a save keeps its `rowId`; `leaderFunctions` gives the `rowId` of new rows and the sealed copy of each leader's function, which the server stores next to the function it copies (400 `validation` for a person not in `leaders`). 400 `validation` too: a `presentCt` for an entry that ends up not recorded (nobody present, neither `empty` nor `skipped`), a `presentCt` for an entry whose rows did not change when no list is stored for it, a `presentCount` other than 0 without `presentCt`, a `presentCt` without `rowId`, the same `personId` twice in `leaderFunctions`, and a `functionCt` for a kept leader row that has no stored function. The `rowId` of a new entry or leader row is chosen by the client.
         An entry that ends up not recorded (its last person was removed, by this change or by the move rule, and it is neither `empty` nor `skipped`) has no list: the client sends `presentCount: 0` without `presentCt`, with `rowId` and `recordedAt` as read (409 `list_stale` as above). 400 `validation` together with `empty: true` or `skipped: true`, or when somebody is present after the save. The contract release ignores `added` and `removed`: an entry then changes only through `presentCt` with `presentCount`, or through this `presentCount: 0`, and an entry with ids in `added` or `removed` and neither of them is 400 `validation`, so no change is lost silently.
@@ -682,11 +683,11 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [kind, drivers, groups]
+              required: [groups]
               properties:
-                kind: { $ref: '#/components/schemas/AttendanceKind' }
-                durationMin: { $ref: '#/components/schemas/NullableInt' }
-                drivers: { type: array, items: { type: string, format: uuid } }
+                kind: { $ref: '#/components/schemas/AttendanceKind', description: 'Missing: the saved kind stays.' }
+                durationMin: { $ref: '#/components/schemas/NullableInt', description: 'Missing without `kind`: the saved duration stays. Missing with `kind`: `null`.' }
+                drivers: { type: array, items: { type: string, format: uuid }, description: 'Missing: the saved drivers stay. `[]` clears them.' }
                 groups:
                   type: array
                   items:
@@ -2060,7 +2061,7 @@ paths:
       summary: Set the gymnasts of a contest
       description: |
         Role head_coach. Replaces the list. Each item: a person with role `participant`, at most once (400 `validation`); `categoryCt` sealed with the item's `id` (scope people; «Sealed fields»: 409 `key_setup_required`, `key_epoch_stale`, `id_taken`); `disciplines` a non-empty subset of the contest's, no code twice (400 `validation`), all of the contest's when absent.
-        A person who keeps an entry keeps its row, its `id` (another `id` is 409 `list_stale`: the client reads the contest again) and the grades of the disciplines it keeps; a discipline taken from an entry deletes that grade (the web asks first). A person left out loses the entry and its grades.
+        A person who keeps an entry keeps its row, its `id` (another `id` is 409 `list_stale`: the client reads the contest again) and the grades of the disciplines it keeps; a discipline taken from an entry deletes that grade (the web asks first). A person left out loses the entry and its grades; `PATCH` keeps the people the client never saw.
       parameters:
         - { $ref: '#/components/parameters/Id' }
       requestBody:
@@ -2079,6 +2080,53 @@ paths:
                   personId: { type: string, format: uuid, x-data-class: structure }
                   categoryCt: { $ref: 'crypto.yaml#/components/schemas/Sealed', x-data-class: personal }
                   disciplines: { $ref: '#/components/schemas/ContestDisciplines' }
+      responses:
+        '200':
+          description: The contest after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Contest' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    patch:
+      operationId: patchContestEntries
+      tags: [contests]
+      summary: Change the gymnasts of a contest from a loaded list
+      description: |
+        Role head_coach. Like `PUT` on this path (same items, checks and errors), except for who loses the entry: only a person who is in `knownPersonIds` and not in `entries`. Anyone else already entered stays, with category, disciplines and grades, so a list loaded before somebody else added a person does not delete them. The answer has the full resulting list; more than 500 entries in it is 400 `validation`.
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [entries, knownPersonIds]
+              properties:
+                entries:
+                  type: array
+                  maxItems: 500
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, personId, categoryCt]
+                    properties:
+                      id: { type: string, format: uuid, x-data-class: structure }
+                      personId: { type: string, format: uuid, x-data-class: structure }
+                      categoryCt: { $ref: 'crypto.yaml#/components/schemas/Sealed', x-data-class: personal }
+                      disciplines: { $ref: '#/components/schemas/ContestDisciplines' }
+                knownPersonIds:
+                  type: array
+                  maxItems: 500
+                  items: { type: string, format: uuid }
+                  description: The `personId`s of the entries in the contest as the client loaded it.
+                  x-data-class: structure
       responses:
         '200':
           description: The contest after the change.
