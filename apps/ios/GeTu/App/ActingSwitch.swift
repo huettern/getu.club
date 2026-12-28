@@ -44,8 +44,8 @@ extension AppModel {
             guard await attendance.save(meId: me.actingBy?.id ?? me.id) != nil else { show(attendance.error); return false }
         }
         // Typed grades go out first, as who typed them; one that does not save stops the switch.
-        await openGrades?.commitAll()
-        guard openGrades?.drafts.isEmpty != false else { show(UNSAVED_GRADE); return false }
+        for m in contests.models.values { await m.commitAll() }
+        guard !contests.unsavedGrades else { show(UNSAVED_GRADE); return false }
         do {
             let s = try await Api.call {
                 switch c {
@@ -74,15 +74,15 @@ extension AppModel {
         if endingActing || (me != nil && me?.actingBy == nil) { if write { ended?.lost = true }; return }
         endingActing = true
         // Attendance edits and typed grades belong to the other person: they are lost and must not go out as oneself.
-        let dropped = openGrades?.drafts.isEmpty == false || attendance.edits
-        openGrades?.drafts = [:]
+        let dropped = contests.unsavedGrades || attendance.edits
+        for m in contests.models.values { m.drafts = [:] }
         dismissKeyboard()
         ended = ActingEnded(name: me?.name ?? ended?.name, lost: write || dropped || ended?.lost == true)
         Task {
             defer { endingActing = false }
             guard let s = try? await Api.call({ try await Api.client.clearActingPerson().ok.body.json }) else {
                 // The next request answers `acting_ended` again, and «Beenden» stays. Once only: the reloaded screens fail too.
-                if !endStuck { endStuck = true; attendance = AnwesendModel(); contests = ContestsModel() }
+                if !endStuck { endStuck = true; attendance = AnwesendModel(); contests = ContestsModel(); listDrafts = ListDrafts() }
                 return
             }
             let started = me == nil // the app started into an ended session, so `GET /me` failed
@@ -130,6 +130,8 @@ extension View {
 /// Above every screen while the session acts: who as, «Ansicht wechseln» and «Beenden».
 struct ActingBar: View {
     let app: AppModel
+    @ScaledMetric private var initialsSize: CGFloat = 14
+    @ScaledMetric private var initialsBox: CGFloat = 36
     @State private var open = false
     @State private var choice: ActingChoice?
     @Environment(\.dynamicTypeSize) private var dts
@@ -142,8 +144,8 @@ struct ActingBar: View {
             layout {
                 HStack(spacing: Tok.space2) {
                     if !dts.isAccessibilitySize {
-                        Text(clubInitials(me.name)).font(.system(size: 14, weight: .bold)).foregroundStyle(Tok.ink)
-                            .frame(width: 36, height: 36).background(Tok.sand, in: Circle()).accessibilityHidden(true)
+                        Text(clubInitials(me.name)).font(.system(size: initialsSize, weight: .bold)).foregroundStyle(Tok.ink)
+                            .frame(width: initialsBox, height: initialsBox).background(Tok.sand, in: Circle()).accessibilityHidden(true)
                     }
                     VStack(alignment: .leading, spacing: 0) {
                         Text("Du handelst als").tok("label").fontWeight(.regular)
@@ -190,6 +192,8 @@ struct ActingEndedNotice: View {
 /// Roles and persons from `GET /me/acting-options`, which decides what is offered.
 struct ActingSheet: View {
     let app: AppModel
+    @ScaledMetric private var initialsSize: CGFloat = 14
+    @ScaledMetric private var initialsBox: CGFloat = 36
     let onPick: (ActingChoice) -> Void
     let onClose: () -> Void
     @State private var roles: [String] = []
@@ -239,8 +243,8 @@ struct ActingSheet: View {
     private func row(_ p: Components.Schemas.ActingPerson, on: Bool) -> some View {
         Button { onPick(.person(p.id)) } label: {
             HStack(spacing: Tok.space2) {
-                Text(clubInitials(p.name)).font(.system(size: 14, weight: .bold)).foregroundStyle(Tok.ink)
-                    .frame(width: 36, height: 36).background(Tok.petrolSoft, in: Circle()).accessibilityHidden(true)
+                Text(clubInitials(p.name)).font(.system(size: initialsSize, weight: .bold)).foregroundStyle(Tok.ink)
+                    .frame(width: initialsBox, height: initialsBox).background(Tok.petrolSoft, in: Circle()).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(p.name).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
                     Muted(personSub(p.roles, groupNames(p)))

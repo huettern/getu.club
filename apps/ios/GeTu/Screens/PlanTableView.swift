@@ -2,13 +2,14 @@ import SwiftUI
 
 private func short(_ date: String) -> String { "\(formatDay(date).prefix(2)) \(Int(date.suffix(2))!)." }
 
-/// Phone table: rows are groups, columns dates. The group column stays pinned; when the date columns do not fit (min. 72 pt) they scroll and open at the next training day,
+/// Phone table: rows are groups, columns dates. The group column stays pinned; when the date columns do not fit (min. 110 pt, three apparatus codes side by side; it grows with the text) they scroll and open at the next training day,
 /// on a wide screen (iPad) they share the full width. The pinned layer (group names, training banners) lies over the scrolling cells; both use the same fixed row heights.
 struct PlanTableView: View {
     let rot: Rotated
     let nextCol: Int
     let pick: (String, String) -> Void
     @ScaledMetric private var head: CGFloat = 74
+    @ScaledMetric private var minCol: CGFloat = 110
     @ScaledMetric private var rowH: CGFloat = 56
     @ScaledMetric private var weekH: CGFloat = 32
     @ScaledMetric private var dateH: CGFloat = 40
@@ -21,7 +22,7 @@ struct PlanTableView: View {
     var body: some View {
         GeometryReader { geo in
             let n = CGFloat(max(1, rot.dates.count))
-            let col = max(72, (geo.size.width - head) / n)
+            let col = max(minCol, (geo.size.width - head) / n)
             ZStack(alignment: .topLeading) {
                 ScrollViewReader { proxy in
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -88,7 +89,14 @@ struct PlanTableView: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain).accessibilityLabel("\(g.name), \(formatDay(date.date))").accessibilityIdentifier("plan.cell")
+            .buttonStyle(.plain).accessibilityLabel("\(g.name), \(formatDay(date.date))").accessibilityValue(spoken(c.cell)).accessibilityIdentifier("plan.cell")
+        }
+    }
+
+    private func spoken(_ c: PlanCell) -> String {
+        switch c {
+        case .ok(let ds): ds.isEmpty ? "frei" : ds.map { apparatusName($0) ?? $0 }.joined(separator: ", ")
+        default: "Fällt aus"
         }
     }
 

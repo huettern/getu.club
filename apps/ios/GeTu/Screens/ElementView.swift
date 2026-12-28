@@ -35,15 +35,19 @@ final class ElementModel {
     }
 
     /// Creates (`hint == nil`) or edits a Hinweis; the error text, or nil when it worked.
-    func saveHint(_ id: Int, _ hint: String?, _ body: String) async -> String? {
+    func saveHint(_ id: Int, _ hint: String?, _ body: String, new: String = newId()) async -> String? {
         do {
             let k = KeyModel.current
             if body == UNREADABLE { throw ApiError(status: 0, code: "unreadable") }
             try k?.checkWritable(1)
-            if let hint { _ = try await Api.call { try await Api.client.updateElementHint(path: .init(id: hint), body: .json(.init(body: body, bodyCt: k?.seal(body, .hintBody, row: hint)))).ok }
-            } else {
-                let new = newId()
-                _ = try await Api.call { try await Api.client.createElementHint(path: .init(id: id), body: .json(.init(id: new, body: body, bodyCt: k?.seal(body, .hintBody, row: new)))).created }
+            func update(_ row: String) async throws {
+                _ = try await Api.call { try await Api.client.updateElementHint(path: .init(id: row), body: .json(.init(body: body, bodyCt: k?.seal(body, .hintBody, row: row)))).ok }
+            }
+            if let hint { try await update(hint) }
+            else {
+                do { _ = try await Api.call { try await Api.client.createElementHint(path: .init(id: id), body: .json(.init(id: new, body: body, bodyCt: k?.seal(body, .hintBody, row: new)))).created } }
+                // An earlier try arrived and only its answer was lost: the text of now goes over it.
+                catch let e as ApiError where e.code == "id_taken" { try await update(new) }
             }
             await load(id)
             return nil
@@ -72,6 +76,7 @@ struct ElementView: View {
             else { VStack { if !model.error.isEmpty { ErrorBox(model.error) } else { Muted("Lädt …") } }.padding(Tok.space4).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }
         }
         .background(Tok.surface)
+        .refreshable { await app.retryFailedKeys(); await model.load(id) }
         .navigationTitle(d.map { cleanTitle($0.element.title) } ?? "Element").lightBar()
         .task(id: id) { model.lists = app.on(V.lists); if model.detail?.element.id != id { await model.load(id) } }
         .sheet(isPresented: $adding) {
@@ -98,7 +103,8 @@ struct ElementView: View {
                     if e.withdrawn { Text("Nicht mehr im Katalog.").tok("label").foregroundStyle(Tok.absent) }
                 }
                 VStack(alignment: .leading, spacing: Tok.space2) {
-                    Text("Ausführungskriterien").tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+                    // The soft hyphen lets the word break between its parts at large text sizes.
+                    Text("Ausführungs\u{00AD}kriterien").accessibilityLabel("Ausführungskriterien").tok("heading").fixedSize(horizontal: false, vertical: true).foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                     if e.criteria.isEmpty { Muted("Im STV-Katalog stehen für dieses Element keine Kriterien.") }
                     ForEach(Array(e.criteria.enumerated()), id: \.offset) { _, c in
                         HStack(alignment: .firstTextBaseline, spacing: Tok.space2) { Text("•"); Text(c).fixedSize(horizontal: false, vertical: true) }.tok("body").foregroundStyle(Tok.ink)
@@ -190,7 +196,8 @@ private struct HintCard: View {
             if edit { HintEditor(elementId: elementId, hint: h, model: model) { edit = false } } else { MarkdownText(src: h.body) }
             if !edit && (h.mine || admin) {
                 HStack(spacing: Tok.space2) {
-                    if h.mine { GTextButton("Bearbeiten") { edit = true }.fixedSize().accessibilityLabel("Hinweis von \(h.author.name) bearbeiten") }
+                    // An unreadable hint would be saved over with the placeholder in it.
+                    if h.mine && h.body != UNREADABLE { GTextButton("Bearbeiten") { edit = true }.fixedSize().accessibilityLabel("Hinweis von \(h.author.name) bearbeiten") }
                     GTextButton("Hinweis löschen", danger: true) { sure = true }.fixedSize().accessibilityLabel("Hinweis von \(h.author.name) löschen")
                 }
             }
@@ -215,6 +222,8 @@ private struct HintEditor: View {
     @State private var preview = false
     @State private var err = ""
     @State private var busy = false
+    /// Kept until the hint is saved, so a retry does not add a second one.
+    @State private var newHint = newId()
 
     init(elementId: Int, hint: ElementHint?, model: ElementModel, onDone: @escaping () -> Void) {
         self.elementId = elementId; self.hint = hint; self.model = model; self.onDone = onDone
@@ -245,9 +254,9 @@ private struct HintEditor: View {
                 GButton(hint != nil ? "Speichern" : "Hinweis speichern", primary: true) {
                     Task {
                         busy = true
-                        err = await model.saveHint(elementId, hint?.id, text) ?? ""
+                        err = await model.saveHint(elementId, hint?.id, text, new: newHint) ?? ""
                         busy = false
-                        if err.isEmpty { if hint == nil { text = "" }; onDone() }
+                        if err.isEmpty { if hint == nil { text = ""; newHint = newId() }; onDone() }
                     }
                 }
                 .disabled(bad || busy)

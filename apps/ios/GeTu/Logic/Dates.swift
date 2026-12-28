@@ -95,11 +95,20 @@ func nowLocal(_ now: Date = currentDate()) -> String {
 /// "HH:mm" in Europe/Zurich.
 func nowTime(_ now: Date = currentDate()) -> String { String(nowLocal(now).dropFirst(11).prefix(5)) }
 
-/// Last moment to give a slot back: 48 h before the session starts, as "Mi, 11. Nov., 18:00".
-func releaseDeadline(_ date: String, _ start: String) -> String { "\(formatDay(addDays(date, -2))), \(start)" }
+/// A wall-clock "YYYY-MM-DDTHH:mm" or "...:ss" in Europe/Zurich as an instant.
+private func zurichInstant(_ local: String) -> Date {
+    var z = Calendar(identifier: .gregorian); z.timeZone = TimeZone(identifier: "Europe/Zurich")!
+    let p = local.split { "-T:".contains($0) }.map { Int($0)! }
+    return z.date(from: DateComponents(year: p[0], month: p[1], day: p[2], hour: p[3], minute: p[4], second: p.count > 5 ? p[5] : 0))!
+}
 
-/// shortcut: daylight saving time (DST) is ignored (48 h counted as 2 calendar days; the API stays the authority), upgrade if a session ever starts within a DST night.
-func canRelease(_ date: String, _ start: String, now: String = nowLocal()) -> Bool { "\(addDays(date, -2))T\(start):00" > now }
+/// The last moment to give a slot back, as local time: 48 real hours before the start, as the server counts (`too_late`), so a clock change in between shifts it by an hour.
+func releaseBy(_ date: String, _ start: String) -> String { nowLocal(zurichInstant("\(date)T\(start)").addingTimeInterval(-48 * 3600)) }
+
+/// "Mi, 11. Nov., 18:00"
+func releaseDeadline(_ date: String, _ start: String) -> String { let l = releaseBy(date, start); return "\(formatDay(String(l.prefix(10)))), \(l.dropFirst(11).prefix(5))" }
+
+func canRelease(_ date: String, _ start: String, now: String = nowLocal()) -> Bool { releaseBy(date, start) > now }
 
 struct Folded: Equatable { var open: [String]; var next: [String]; var later: [String] }
 

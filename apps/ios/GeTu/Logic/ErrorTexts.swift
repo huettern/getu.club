@@ -64,7 +64,7 @@ private let ACT_TEXT = [
     "js_number_taken": "Diese J+S-Nummer gehört schon jemand anderem.",
     "last_admin": "Mindestens ein Admin muss aktiv bleiben.",
     "cannot_lock_self": "Das eigene Login lässt sich nicht sperren.",
-    "person_in_use": "Diese Person ist im Plan eingeteilt. Sperre stattdessen das Login.",
+    "person_in_use": "Diese Person ist noch im Plan eingeteilt (kommende Trainings oder Stammleitung). Nimm sie dort zuerst heraus.",
     "contest_not_live": "Dieser Wettkampf läuft nicht live. Noten erfasst jetzt nur die Hauptleitung.",
     "key_setup_required": CONTEST_KEYS,
     "feature_off": "Diese Funktion ist für deinen Verein ausgeschaltet.",
@@ -72,6 +72,7 @@ private let ACT_TEXT = [
 
 let LOST_CHANGE = "Deine letzte Änderung wurde nicht gespeichert."
 let UNSAVED_GRADE = "Eine Note ist nicht gespeichert."
+let UNSAVED_LIST = "Eine Übung oder Liste hat ungespeicherte Änderungen."
 /// The notice after 409 `acting_ended`; no name when the app started into the ended session.
 func endedTitle(_ name: String?) -> String { name.flatMap { $0.isEmpty ? nil : "Die Ansicht als \($0) ist beendet." } ?? "Die Ansicht ist beendet." }
 func endedText(lost: Bool, me: String?) -> String { [lost ? LOST_CHANGE : nil, me.map { "Du bist wieder \($0.isEmpty ? "du selbst" : $0)." }].compactMap { $0 }.joined(separator: " ") }

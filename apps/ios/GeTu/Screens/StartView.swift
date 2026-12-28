@@ -41,6 +41,7 @@ final class StartModel {
 
 /// Start: greeting, open attendances (head coaches), the next training, the next training day, open slots.
 struct StartView: View {
+    @Environment(\.dynamicTypeSize) private var dts
     let app: AppModel
     @State private var model: StartModel
     init(app: AppModel, model: StartModel = StartModel()) { self.app = app; _model = State(initialValue: model) }
@@ -254,15 +255,17 @@ struct StartView: View {
                 ForEach(Array(open.prefix(3).enumerated()), id: \.offset) { i, e in
                     if i > 0 { Divider().overlay(Tok.line) }
                     let date = formatDay(e.session.date), g = e.groupSession, label = startGroupLabel(g.group.name, g.group.level)
-                    HStack(spacing: Tok.space2) {
+                    // At accessibility sizes the button goes below, or its word breaks.
+                    let row = dts.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tok.space2)) : AnyLayout(HStackLayout(spacing: Tok.space2))
+                    row {
                         VStack(alignment: .leading, spacing: 2) {
                             Text("\(date) · \(label)").tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
                             Muted("\(e.session.startTime)–\(e.session.endTime) · \(e.session.training.name)")
                             if let c = e.myConflict { Text("Du leitest dann schon \(c.group.name)").tok("label").fontWeight(.regular).foregroundStyle(Tok.amber) }
                         }
                         .padding(.vertical, Tok.space2)
-                        Spacer(minLength: 0)
-                        GButton("Übernehmen") { if e.myConflict == nil { claim(e, date: date, label: label) } else { model.confirm = e.slot.id } }.frame(width: 132)
+                        if !dts.isAccessibilitySize { Spacer(minLength: 0) }
+                        GButton("Übernehmen") { if e.myConflict == nil { claim(e, date: date, label: label) } else { model.confirm = e.slot.id } }.frame(width: dts.isAccessibilitySize ? nil : 132)
                             .accessibilityLabel("Übernehmen, \(label), \(date)")
                     }
                     .frame(minHeight: 72).padding(.leading, Tok.space4).padding(.trailing, Tok.space2)

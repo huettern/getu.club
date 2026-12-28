@@ -29,6 +29,8 @@ final class AnwesendModel {
     var loadError = false
     var busy = false
     var error = ""
+    /// Somebody else saved this day meanwhile: only «Neu laden» gets the save through.
+    var stale = false
     var notice = ""
     /// Bumped by every load and save: the month calendar reloads on it.
     var version = 0
@@ -84,7 +86,26 @@ final class AnwesendModel {
     private func fresh(_ raw: AttendanceDay) {
         let a = openedDay(raw, owned)
         loaded = a; present = presentIds(a.groups); kind = a.kind; duration = a.durationMin; leaders = [:]; drivers = Set(a.drivers.map(\.id))
-        empties = []; skips = []; loading = false; loadError = false; busy = false; error = ""; version += 1
+        empties = []; skips = []; loading = false; loadError = false; busy = false; stale = false; error = ""; version += 1
+    }
+
+    /// `fresh`, with what was changed here and not saved yet put back on top.
+    private func freshKeepingEdits(_ a: AttendanceDay) {
+        guard let l = loaded else { return fresh(a) }
+        let was = presentIds(l.groups), mine = present
+        let day = dayChanged ? (kind, duration) : nil, driven = driversChanged ? drivers : nil
+        let (lead, empty, skip) = (leaders, empties, skips)
+        fresh(a)
+        present = reapply(present, was, mine)
+        if let day { (kind, duration) = day }
+        if let driven { drivers = driven }
+        (leaders, empties, skips) = (lead, empty, skip)
+    }
+
+    /// «Neu laden» after `list_stale`: the same day again, with the unsaved changes kept.
+    func reload() async {
+        loading = true
+        await fetch(date, keep: true)
     }
 
     /// Picks the default day when none is set, then loads the day. Runs in its own task: leaving the tab must not cancel it into an error.
@@ -128,7 +149,8 @@ final class AnwesendModel {
             } else if !o.people.isEmpty {
                 self.people = o.people
             }
-            notice = ""; fresh(a)
+            notice = ""
+            if keep { freshKeepingEdits(a) } else { fresh(a) }
         } catch {
             guard d == date, !Task.isCancelled else { return }
             if keep { loading = false; return }
@@ -156,7 +178,7 @@ final class AnwesendModel {
         cal = Dictionary((r?.days ?? []).map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
     }
 
-    private func edit(_ f: () -> Void) { f(); error = "" }
+    private func edit(_ f: () -> Void) { f(); if !stale { error = "" } }
     func toggle(_ g: AttGroup, _ id: String) { let k = presentKey(g, id); edit { if present.contains(k) { present.remove(k) } else { present.insert(k) } } }
     func setAll(_ g: AttGroup, _ on: Bool) {
         let ids = g.members.filter { $0.moved != true }.map { presentKey(g, $0.id) }
@@ -188,14 +210,21 @@ final class AnwesendModel {
             let diff = self.diff
             let b = try body(l, diff, kind == V.Wettkampf ? driving : [])
             let a = try await Api.call { try await Api.client.saveAttendance(path: .init(date: l.date), query: .init(perSession: true), body: .json(b)).ok.body.json }
+            // An answer for a day no longer shown must not put it back under the new date.
+            guard l.date == date else { busy = false; return "Gespeichert" }
             let seen = Set(l.log.map(logKey))
             let others = a.log.filter { !seen.contains(logKey($0)) && $0.by.id != meId }
             fresh(a)
             notice = others.isEmpty ? "" : "Seit dem Laden geändert: " + others.map { "\(logSentence($0, personName)) (\(nowTime($0.at)))" }.joined(separator: "; ")
             let names = diff.compactMap { d in l.groups.first { entryKey($0) == d.key }?.group.name }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }
             return "Gespeichert · " + (names.isEmpty ? [a.kind] : names).joined(separator: ", ")
+        } catch let e as ApiError where e.code == "list_stale" {
+            busy = false
+            if l.date == date { stale = true; error = "Jemand anderes hat diese Anwesenheit inzwischen gespeichert." }
+            return nil
         } catch {
-            busy = false; self.error = errText(error)
+            busy = false
+            if l.date == date { self.error = errText(error) }
             return nil
         }
     }
@@ -216,7 +245,7 @@ struct AnwesendView: View {
                     VStack(alignment: .leading, spacing: Tok.space4) {
                         Picker("Ansicht", selection: $m.openList) { Text("Kalender").tag(false); Text("Offen").tag(true) }.pickerStyle(.segmented)
                         if m.openList { openView(m) }
-                        else if let l = m.loaded { day(l, m) }
+                        else if let l = m.loaded { day(l, m).disabled(m.busy || m.loading) } // a save or load replaces what is marked
                         else if m.loadError {
                             ErrorBox("Die Anwesenheit konnte nicht geladen werden.")
                             GButton("Nochmals versuchen") { m.load(m.date) }
@@ -278,7 +307,8 @@ struct AnwesendView: View {
     private func saveBar(_ m: AnwesendModel) -> some View {
         VStack(spacing: Tok.space2) {
             if !m.error.isEmpty { Text("\(m.error) Deine Änderungen sind noch da.").tok("label").foregroundStyle(Tok.absent).frame(maxWidth: .infinity, alignment: .leading) }
-            GButton(m.busy ? "Wird gespeichert …" : m.error.isEmpty ? "Speichern" : "Erneut versuchen", primary: true) { save() }.disabled(m.busy).accessibilityIdentifier("anwesend.save")
+            if m.stale { GButton("Neu laden", primary: true) { Task { await m.reload() } }.disabled(m.loading).accessibilityIdentifier("anwesend.reload") }
+            else { GButton(m.busy ? "Wird gespeichert …" : m.error.isEmpty ? "Speichern" : "Erneut versuchen", primary: true) { save() }.disabled(m.busy).accessibilityIdentifier("anwesend.save") }
         }
         .padding(Tok.space4).frame(maxWidth: .infinity).background(Tok.surfaceRaised).overlay(alignment: .top) { Divider().overlay(Tok.line) }
     }
@@ -297,6 +327,7 @@ struct AnwesendView: View {
 
     @ViewBuilder private func day(_ l: AttendanceDay, _ model: AnwesendModel) -> some View {
         @Bindable var m = model
+        let _ = app.day // «today» moves at midnight also under unsaved changes
         let max = today()
         let manager = app.me?.roles.contains { $0 == V.head_coach || $0 == V.club_admin } == true
         let slots = l.groups.map(slotLabel).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }

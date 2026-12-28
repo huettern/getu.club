@@ -61,13 +61,17 @@ struct OfflineView: View {
 }
 
 extension View {
-    /// Asks before «Verein wechseln» or «Abmelden» drops unsaved attendance.
+    /// Asks before «Verein wechseln» or «Abmelden» drops unsaved changes.
     func leaveQuestion(_ app: AppModel) -> some View {
         alert("Ungespeicherte Änderungen", isPresented: Binding(get: { app.leaving != nil }, set: { if !$0 { app.leaving = nil } }), presenting: app.leaving) { how in
             Button("Speichern") { app.go(how, saveFirst: true) }
             Button("Verwerfen", role: .destructive) { app.go(how) }
             Button("Abbrechen", role: .cancel) {}
-        } message: { _ in Text(app.attendance.loaded.map { saveSummary($0.groups, app.attendance.diff, app.attendance.dayChanged, app.attendance.driversChanged) } ?? "") }
+        } message: { _ in
+            let a = app.attendance
+            Text([a.edits ? a.loaded.map { saveSummary($0.groups, a.diff, a.dayChanged, a.driversChanged) } : nil,
+                  app.contests.unsavedGrades ? UNSAVED_GRADE : nil, app.listDrafts.unsaved ? UNSAVED_LIST : nil].compactMap { $0 }.joined(separator: "\n"))
+        }
     }
 
     /// The one-line message at the bottom; covers need it too, as the root's overlay lies below them.
@@ -211,7 +215,7 @@ struct MoreView: View {
                             .accessibilityIdentifier("more.contests")
                     }
                     if app.on(V.trainingsplan) {
-                        NavigationLink { MeineView(app: app) } label: { rowLabel("Meine Einsätze", "person", sub: "Deine Tage als Leitung und deine Fahrten") }
+                        NavigationLink { MeineView(app: app) } label: { rowLabel("Meine Einsätze", "person", sub: "Deine Tage als Leitung und deine Verfügbarkeit") }
                         NavigationLink { NotificationsView(app: app, manager: manager) } label: { rowLabel("Benachrichtigungen", "bell", sub: "Leitung gesucht und Anwesenheit") }
                     }
                     if let me, showsAdmin(me.roles) {

@@ -47,17 +47,8 @@ func slotGroups<T>(_ rows: [T], _ time: (T) -> String) -> [(String, [T])] {
     }
 }
 
-/// Mirrors the API's `too_late`: a Leitung can be released only more than 48 h before the session starts.
-func canUndo(_ date: String, _ startTime: String, now: String = nowLocal()) -> Bool {
-    "\(date)T\(startTime):00" > plusHours(now, 48)
-}
-
-/// `now` ("YYYY-MM-DDTHH:mm:ss") plus whole hours on the wall clock; daylight saving time is ignored (see the shortcut in Dates.swift).
-private func plusHours(_ now: String, _ h: Int) -> String {
-    var u = Calendar(identifier: .gregorian); u.timeZone = TimeZone(identifier: "UTC")!
-    let f = DateFormatter(); f.calendar = u; f.timeZone = u.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
-    return f.string(from: f.date(from: now)!.addingTimeInterval(Double(h) * 3600))
-}
+/// Whether «Rückgängig» can still give the Leitung back (the API's `too_late`).
+func canUndo(_ date: String, _ startTime: String, now: String = nowLocal()) -> Bool { canRelease(date, startTime, now: now) }
 
 /// «Hoi Lea», or «Hoi» alone while no name is resolved (core «Sealed fields»).
 func hoi(_ name: String) -> String { name.split(separator: " ").first.map { "Hoi \($0)" } ?? "Hoi" }

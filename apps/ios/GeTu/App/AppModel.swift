@@ -12,6 +12,12 @@ struct AttendanceWish: Equatable { var date: String?; var group: String? }
 /// The ways out of a club that can drop unsaved attendance.
 enum Leave { case club, logout }
 
+/// Übungen and Listen with unsaved changes (and the one on screen), by id. An object, so a screen of an ended session writes into its own set and never into the next one's.
+@MainActor final class ListDrafts {
+    var models: [String: UebungModel] = [:]
+    var unsaved: Bool { models.values.contains { $0.dirty } }
+}
+
 /// Who is logged in, which environment, club texts. A 401 anywhere clears `me`, which sends the UI to login.
 @Observable @MainActor
 final class AppModel {
@@ -48,16 +54,16 @@ final class AppModel {
     var offline = false
     /// The server ended the session, which the login page says.
     var expired = false
-    /// «Verein wechseln» or «Abmelden», waiting for the answer about unsaved attendance (`RootView` asks).
+    /// «Verein wechseln» or «Abmelden», waiting for the answer about unsaved changes (`RootView` asks).
     var leaving: Leave?
-    /// Unsaved attendance of an expired session, given back when the same person, acting or not as before, opens the same club again.
-    @ObservationIgnored private var kept: (who: [String?], model: AnwesendModel)?
+    /// Unsaved work of an expired session, given back when the same person, acting or not as before, opens the same club again.
+    @ObservationIgnored private var kept: (who: [String?], attendance: AnwesendModel?, grades: [String: ContestModel], lists: ListDrafts)?
     /// Anwesenheit (attendance) of the day being recorded; it lives here so unsaved edits survive a tab switch. A new login or club starts a fresh one.
     var attendance = AnwesendModel()
     /// Wettkämpfe of the current season: the list, and the Start tile of a live contest. A new login or club starts a fresh one.
     var contests = ContestsModel()
-    /// The contest last on screen: its typed grades go out as who typed them, before the identity changes.
-    @ObservationIgnored weak var openGrades: ContestModel?
+    /// A screen takes its unsaved draft up again from here.
+    @ObservationIgnored var listDrafts = ListDrafts()
     /// Set by the Start tile; the Wettkämpfe screen takes it once.
     var contestWish: ContestWish?
     /// The account's keys on this device (crypto spec §4); opened at login or by the unlock screen.
@@ -97,7 +103,7 @@ final class AppModel {
     var needsEmailStep: Bool {
         guard let me else { return false }
         guard me.actingBy == nil else { return false }
-        return emailRequested || GeTu.needsEmailStep(emailVerified: me.emailVerified, usernameLoginUntil: me.usernameLoginUntil, dismissed: dismissal, today: today())
+        return emailRequested || GeTu.needsEmailStep(emailVerified: me.emailVerified, usernameLoginUntil: me.usernameLoginUntil, dismissed: dismissal, today: day)
     }
 
     func start() async {
@@ -177,7 +183,7 @@ final class AppModel {
 
     /// Forgets what belongs to the session: the next one may be another person or another server.
     private func endSession() {
-        me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); contests = ContestsModel(); switching = false; emailRequested = false; registeredToken = nil; ended = nil; endStuck = false; agreement = nil; feedbackFrom = nil; leaving = nil
+        me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); contests = ContestsModel(); listDrafts = ListDrafts(); switching = false; emailRequested = false; registeredToken = nil; ended = nil; endStuck = false; agreement = nil; feedbackFrom = nil; leaving = nil
         UIApplication.shared.unregisterForRemoteNotifications() // A logged-out phone must not get the club's notices.
     }
 
@@ -185,18 +191,28 @@ final class AppModel {
     func sessionExpired() {
         if let me {
             expired = true
-            if attendance.edits { kept = ([me.id, me.actingBy?.id, me.actingRole, club?.id], attendance) }
+            let grades = contests.models.filter { !$0.value.drafts.isEmpty }
+            if attendance.edits || !grades.isEmpty || listDrafts.unsaved {
+                for m in grades.values { m.suspended = true } // nothing may go out while nobody is logged in
+                kept = ([me.id, me.actingBy?.id, me.actingRole, club?.id], attendance.edits ? attendance : nil, grades, listDrafts)
+            }
         }
         endSession()
     }
 
     func setMe(_ s: Components.Schemas.Me?) {
-        if s?.id != me?.id || s?.actingRole != me?.actingRole || (s?.club != nil && club != nil && s?.club?.id != club?.id) { attendance = AnwesendModel(); contests = ContestsModel(); feedbackFrom = nil }
+        if s?.id != me?.id || s?.actingRole != me?.actingRole || (s?.club != nil && club != nil && s?.club?.id != club?.id) { attendance = AnwesendModel(); contests = ContestsModel(); listDrafts = ListDrafts(); feedbackFrom = nil }
         if let s {
             expired = false
             // Without a club nothing is decided yet: the choice of the club comes next.
             if let k = kept, s.club != nil || s.id != k.who[0] {
-                if k.who == [s.id, s.actingBy?.id, s.actingRole, s.club?.id] { attendance = k.model }
+                if k.who == [s.id, s.actingBy?.id, s.actingRole, s.club?.id] {
+                    if let a = k.attendance { attendance = a }
+                    for m in k.grades.values { m.suspended = false }
+                    contests.models = k.grades
+                    k.lists.models = k.lists.models.filter { $0.value.dirty }
+                    listDrafts = k.lists
+                }
                 kept = nil
             }
         }
@@ -337,15 +353,22 @@ final class AppModel {
     /// «Verein wechseln»: show the selection again; the server only changes on the next choice.
     func leaveClub() { switching = true }
 
-    /// Leaves at once, or first asks when attendance is unsaved.
-    func leave(_ how: Leave) { if attendance.edits { leaving = how } else { go(how) } }
+    /// Leaves at once, or first asks when something is unsaved.
+    func leave(_ how: Leave) { if attendance.edits || contests.unsavedGrades || listDrafts.unsaved { leaving = how } else { go(how) } }
 
-    /// The answer to that question: leave, after saving or else dropping the attendance.
+    /// The answer to that question: leave, after saving or else dropping the changes. An Übung or Liste is only saved on its own screen, so «Speichern» stays while one is unsaved.
     func go(_ how: Leave, saveFirst: Bool = false) {
         Task {
             if saveFirst, let me {
-                guard await attendance.save(meId: me.actingBy?.id ?? me.id) != nil else { show(attendance.error); return }
-            } else if attendance.edits { attendance = AnwesendModel() }
+                if attendance.edits { guard await attendance.save(meId: me.actingBy?.id ?? me.id) != nil else { show(attendance.error); return } }
+                for m in contests.models.values { await m.commitAll() }
+                guard !contests.unsavedGrades else { show(UNSAVED_GRADE); return }
+                guard !listDrafts.unsaved else { show(UNSAVED_LIST); return }
+            } else {
+                if attendance.edits { attendance = AnwesendModel() }
+                for m in contests.models.values { m.drafts = [:] }
+                listDrafts = ListDrafts()
+            }
             if how == .club { leaveClub() } else { logout() }
         }
     }

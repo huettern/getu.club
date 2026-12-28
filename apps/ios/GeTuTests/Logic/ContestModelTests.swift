@@ -115,4 +115,62 @@ final class ContestModelTests: XCTestCase {
         let sent = try? JSONSerialization.jsonObject(with: StubURLProtocol.log.last!.body) as? [String: String]
         XCTAssertEqual(s1, sent?["id"]); XCTAssertEqual(935, m.entry(p1)?.grade("RE"))
     }
+
+    // The save cases of apps/web/src/gradeSave.test.ts.
+
+    private func sentIds() -> [String] { StubURLProtocol.log.compactMap { (try? JSONSerialization.jsonObject(with: $0.body) as? [String: String])?["id"] } }
+
+    func testACorrectionGoesAfterTheSaveUnderWayUnderTheSameId() async throws {
+        StubURLProtocol.handler = { _, _, b in Thread.sleep(forTimeInterval: 0.3); return self.put(b, "RE") }
+        let m = model()
+        m.edit(p1, "RE", "935")
+        let first = Task { await m.commit(p1, "RE") }
+        try await Task.sleep(for: .milliseconds(100))
+        m.edit(p1, "RE", "945")
+        await m.commit(p1, "RE"); await first.value
+        XCTAssertEqual(2, sentIds().count); XCTAssertEqual(1, Set(sentIds()).count)
+        XCTAssertEqual(945, m.entry(p1)?.grade("RE")); XCTAssertTrue(m.drafts.isEmpty)
+    }
+
+    func testLeavingTheFieldAgainDoesNotResendButLeavingTheScreenDoesUnderTheSameId() async {
+        let fail = json(["code": "internal", "title": "x", "status": 500])
+        StubURLProtocol.handler = { _, _, _ in .init(status: 500, body: fail) }
+        let m = model()
+        m.edit(p1, "RE", "935"); await m.leaveField(p1, "RE"); await m.leaveField(p1, "RE")
+        XCTAssertEqual(1, StubURLProtocol.log.count)
+        StubURLProtocol.handler = { _, _, b in self.put(b, "RE") }
+        await m.commitAll()
+        XCTAssertEqual(2, sentIds().count); XCTAssertEqual(1, Set(sentIds()).count)
+        XCTAssertTrue(m.drafts.isEmpty)
+    }
+
+    func testAFocusedFieldNobodyEditedSendsNothingAfterARefresh() async {
+        let body = serverContest(p2RE: 910)
+        StubURLProtocol.handler = { _, _, _ in .init(body: body) }
+        let m = model()
+        m.edit(p2, "RE", m.text(p2, "RE"))
+        await m.refresh()
+        m.edit(p2, "RE", m.text(p2, "RE"))
+        await m.leaveField(p2, "RE"); await m.commitAll()
+        XCTAssertEqual(["GET"], StubURLProtocol.log.map(\.method)); XCTAssertEqual(910, m.entry(p2)?.grade("RE"))
+    }
+
+    func testDiscardedGradesAreNotSent() async throws {
+        StubURLProtocol.handler = { _, _, b in Thread.sleep(forTimeInterval: 0.3); return self.put(b, "RE") }
+        let m = model()
+        m.edit(p1, "RE", "935")
+        let first = Task { await m.commit(p1, "RE") }
+        try await Task.sleep(for: .milliseconds(100))
+        m.edit(p1, "RE", "945")
+        let second = Task { await m.commit(p1, "RE") }
+        m.drafts = [:]
+        await first.value; await second.value
+        XCTAssertEqual(1, StubURLProtocol.log.count)
+    }
+
+    func testTheContestKeepsItsDraftsAfterTheScreenIsLeft() {
+        let contests = ContestsModel()
+        contests.model(cid).drafts[ContestModel.key(p1, "RE")] = GradeDraft(text: "9.35", state: .failed)
+        XCTAssertEqual("9.35", contests.model(cid).text(p1, "RE")); XCTAssertTrue(contests.unsavedGrades)
+    }
 }

@@ -99,7 +99,6 @@ struct GroupSheetView: View {
                 if manager(me) && !ended {
                     VStack(alignment: .leading, spacing: Tok.space2) {
                         sectionLabel("NUR FÜR HAUPTLEITUNG")
-                        GButton("Leitung einteilen") { model.editing = true }
                         GButton("Termin bearbeiten") { model.editing = true }
                     }
                 }
@@ -184,6 +183,8 @@ struct EditSheetView: View {
     let groupId: String
     @State private var error = ""
     @State private var pickSlot: CoachSlot?
+    @State private var confirmCancel = false
+    @State private var busy = false
 
     var body: some View {
         if let d = model.all?.first(where: { $0.date == model.selDate }), let s = d.sessions.first(where: { $0.id == sessionId }), let g = s.groups.first(where: { $0.id == groupId }) {
@@ -216,9 +217,9 @@ struct EditSheetView: View {
                         }
                     } header: { Text("Leitung") }
                     Section {
-                        Button("Offene Stelle hinzufügen") { save { _ = try await Api.client.addSlot(path: .init(id: g.id)).created } }
-                        Button(cancelled ? "Findet statt" : "Fällt aus") {
-                            save { _ = try await Api.client.patchGroupSession(path: .init(id: g.id), body: .json(.init(status: cancelled ? "planned" : "cancelled"))).ok }
+                        Button("Offene Stelle hinzufügen") { busy = true; save { _ = try await Api.client.addSlot(path: .init(id: g.id)).created } }.disabled(busy)
+                        Button(cancelled ? "Findet statt" : "Termin absagen") {
+                            if cancelled { save { _ = try await Api.client.patchGroupSession(path: .init(id: g.id), body: .json(.init(status: "planned"))).ok } } else { confirmCancel = true }
                         }
                     }
                     .foregroundStyle(Tok.petrol)
@@ -237,6 +238,10 @@ struct EditSheetView: View {
                 .navigationTitle("Termin bearbeiten").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { model.editing = false }.fontWeight(.semibold).foregroundStyle(Tok.petrol) } }
                 .task { await model.loadPeople() }
+                .alert("Termin absagen?", isPresented: $confirmCancel) {
+                    Button("Termin absagen", role: .destructive) { save { _ = try await Api.client.patchGroupSession(path: .init(id: g.id), body: .json(.init(status: "cancelled"))).ok } }
+                    Button("Abbrechen", role: .cancel) {}
+                } message: { Text("\(g.group.name) am \(formatDay(s.date)) fällt dann aus.") }
                 .sheet(item: $pickSlot) { x in
                     let n = g.slots.firstIndex { $0.id == x.id }.map { $0 + 1 } ?? 1
                     PickerSheet(title: "Leitung \(n)", options: [Opt(id: "", label: "Offen")] + coaches.map { Opt(id: $0.id, label: $0.name) }, selected: x.person?.id ?? "", search: true, onPick: { v in
@@ -254,6 +259,7 @@ struct EditSheetView: View {
         Task {
             do { try await Api.call(block); error = "" } catch { self.error = errText(error) }
             await m.reload()
+            busy = false
         }
     }
 }

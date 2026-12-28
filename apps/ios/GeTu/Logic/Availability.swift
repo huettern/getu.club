@@ -18,7 +18,10 @@ func rangeMessage(_ days: Int, _ released: Int) -> String {
 }
 
 /// «heute bis 18:00» when the 48-hour deadline for giving a session back falls on `now` (YYYY-MM-DD), else nil.
-func deadlineToday(_ date: String, _ start: String, _ now: String) -> String? { addDays(date, -2) == now ? "heute bis \(start)" : nil }
+func deadlineToday(_ date: String, _ start: String, _ now: String) -> String? {
+    let l = releaseBy(date, start)
+    return l.prefix(10) == now ? "heute bis \(l.dropFirst(11).prefix(5))" : nil
+}
 
 /// True when `meId` holds a slot in a planned group session of the day (shown as «eingeteilt» in the availability list; no write).
 func leadsOn(_ day: Day?, _ meId: String) -> Bool {

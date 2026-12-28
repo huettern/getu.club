@@ -55,6 +55,9 @@ struct MeineView: View {
     let app: AppModel
     @State private var model: MeineModel
     @Environment(\.openURL) private var openURL
+    @Environment(\.dynamicTypeSize) private var dts
+    /// The day «Abwesend» was tapped on, while the question about releasing its trainings is open.
+    @State private var absentOn: String?
     init(app: AppModel, model: MeineModel = MeineModel()) { self.app = app; _model = State(initialValue: model) }
 
     var body: some View {
@@ -93,7 +96,15 @@ struct MeineView: View {
                 .padding(Tok.space4).frame(maxWidth: 720).frame(maxWidth: .infinity)
             }
             .background(Tok.surface)
-            .refreshable { await m.reload() }
+            .refreshable { await app.retryFailedKeys(); await m.reload() }
+            .onChange(of: app.day) { _, d in
+                if m.rangeFrom < d { m.rangeFrom = d; m.rangeTo = max(m.rangeTo, d) }
+                Task { await m.reload() }
+            }
+            .alert("Ich bin an diesem Tag abwesend", isPresented: Binding(get: { absentOn != nil }, set: { if !$0 { absentOn = nil } }), presenting: absentOn) { d in
+                Button("Abwesend setzen") { set(d, V.A) }
+                Button("Abbrechen", role: .cancel) {}
+            } message: { _ in Text("Alle deine Trainings an diesem Tag werden freigegeben.") }
             .navigationTitle("Meine Einsätze").lightBar()
             .task { if m.days == nil && !m.error { await m.reload() } }
         }
@@ -126,12 +137,14 @@ struct MeineView: View {
             VStack(alignment: .leading, spacing: Tok.space2) {
                 Text(formatDay(date)).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
                 ForEach(day?.calendar ?? [], id: \.label) { Muted($0.label) }
-                HStack(spacing: 0) {
+                // Side by side the words break at accessibility sizes.
+                let segments = dts.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 1)) : AnyLayout(HStackLayout(spacing: 0))
+                segments {
                     ForEach([(V.A, "Abwesend"), (V.E, "Eventuell"), (V.P, "Anwesend")], id: \.1) { k, label in
                         // A tap gesture on every segment: tapping the selected one clears it, which the system segmented picker cannot do.
                         Text(label).tok("label").foregroundStyle(Tok.ink).frame(maxWidth: .infinity, minHeight: 44)
                             .background(kind == k ? Tok.petrolSoft : Tok.surfaceRaised).contentShape(Rectangle())
-                            .onTapGesture { set(date, nextAnswer(kind, k)) }
+                            .onTapGesture { let next = nextAnswer(kind, k); if next == V.A && leads { absentOn = date } else { set(date, next) } }
                             .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(kind == k ? [.isButton, .isSelected] : .isButton)
                     }
                 }

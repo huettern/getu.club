@@ -23,7 +23,7 @@ func expandAll(_ days: Int) -> Bool { days <= 3 }
 /// Fold state of a day or of «Spätere Termine»: the default by day count, flipped when the user toggled it.
 func isOpen(_ days: Int, _ toggled: Bool) -> Bool { expandAll(days) != toggled }
 
-/// shortcut: device time is read as Europe/Zurich, as in `canRelease` in apps/ios/GeTu/Logic/Dates.swift, the API stays the authority; upgrade when a club or its coaches work outside the Europe/Zurich time zone.
+/// shortcut: session times are read as Europe/Zurich, the API stays the authority; upgrade when a club trains outside that time zone.
 func hasEnded(_ date: String, _ end: String, now: String = nowLocal()) -> Bool { "\(date)T\(end):00" <= now }
 
 /// «Leitung nur bis 19:15» while the leader leaves before the session ends (`HH:MM` compares as text).

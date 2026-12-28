@@ -34,7 +34,7 @@ struct EmailStepView: View {
         @Bindable var m = model
         if let me = app.me {
             let until = me.usernameLoginUntil
-            let open = deadlineOpen(until, today())
+            let open = deadlineOpen(until, app.day)
             NavigationStack {
                 AuthForm {
                     if m.sentAt > 0 {
@@ -74,7 +74,7 @@ struct EmailBanner: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            (Text("E-Mail noch nicht bestätigt.").fontWeight(.bold) + Text(" " + bannerText(me.usernameLoginUntil, today()))).tok("label").fontWeight(.regular).foregroundStyle(Tok.ink)
+            (Text("E-Mail noch nicht bestätigt.").fontWeight(.bold) + Text(" " + bannerText(me.usernameLoginUntil, app.day))).tok("label").fontWeight(.regular).foregroundStyle(Tok.ink)
             let to = me.email ?? ""
             GButton(to.isEmpty ? "E-Mail hinterlegen" : "Link erneut senden") {
                 if to.isEmpty { app.emailRequested = true; return }

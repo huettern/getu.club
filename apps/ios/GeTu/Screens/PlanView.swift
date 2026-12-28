@@ -60,6 +60,10 @@ final class PlanModel {
 struct PlanView: View {
     let app: AppModel
     @State private var model: PlanModel
+    @Environment(\.verticalSizeClass) private var heightClass
+    @Environment(\.dynamicTypeSize) private var dts
+    /// In landscape and at accessibility sizes a fixed header leaves no room for the plan, so it scrolls with it.
+    private var headerScrolls: Bool { heightClass == .compact || dts.isAccessibilitySize }
     init(app: AppModel, model: PlanModel = PlanModel()) { self.app = app; _model = State(initialValue: model) }
 
     var body: some View {
@@ -70,12 +74,10 @@ struct PlanView: View {
             let trainings = buildTable(all, m.from).trainings
             NavigationStack {
                 VStack(spacing: 0) {
-                    header(trainings)
-                    Divider().overlay(Tok.line)
-                    ApparatusLegend()
+                    if !headerScrolls { header(trainings); Divider().overlay(Tok.line) }
                     if m.error { ErrorBox("Der Plan konnte nicht geladen werden.").padding(Tok.space4) }
                     if m.all == nil && !m.error { ProgressView().tint(Tok.petrol).frame(maxWidth: .infinity).padding(Tok.space6) }
-                    if m.table { tableBody(me, all, now) } else { daysBody(me, all, now) }
+                    if m.table { tableBody(me, all, now, trainings) } else { daysBody(me, all, now, trainings) }
                 }
                 .background(Tok.surface)
                 .navigationTitle("Trainingsplan").lightBar()
@@ -123,13 +125,17 @@ struct PlanView: View {
 
     // MARK: Tage
 
-    private func daysBody(_ me: Components.Schemas.Me, _ all: [Day], _ now: String) -> some View {
+    private func daysBody(_ me: Components.Schemas.Me, _ all: [Day], _ now: String, _ trainings: [TableTraining]) -> some View {
         @Bindable var m = model
         let cards = m.flt(all, me.id).filter { !$0.sessions.isEmpty || (m.tid == "all" && !m.mine && !$0.calendar.isEmpty) }
         let earlier = cards.filter { $0.date < now }
         let shownCards = m.past ? cards : cards.filter { $0.date >= now }
         let next = nextTraining(all, now, me.id)
         return List {
+            Section {
+                if headerScrolls { header(trainings).buttonStyle(.borderless).listRowInsets(EdgeInsets()) }
+                ApparatusLegend().listRowInsets(EdgeInsets()).listRowBackground(Color.clear)
+            }
             if next != nil || (m.all != nil && cards.isEmpty) {
                 Section {
                     if let next {
@@ -241,16 +247,18 @@ struct PlanView: View {
 
     // MARK: Tabelle
 
-    private func tableBody(_ me: Components.Schemas.Me, _ all: [Day], _ now: String) -> some View {
+    private func tableBody(_ me: Components.Schemas.Me, _ all: [Day], _ now: String, _ trainings: [TableTraining]) -> some View {
         let m = model
         let rot = buildRotated(all, m.from, me.id, onlyMine: m.mine)
         return ScrollView {
             VStack(alignment: .leading, spacing: Tok.space4) {
+                if headerScrolls { header(trainings) }
+                ApparatusLegend(table: true)
                 if m.all != nil && rot.trainings.isEmpty { Text(m.mine ? "Du hast in diesen zwei Wochen keine Trainings." : "Keine Trainings.").tok("body").foregroundStyle(Tok.ink).padding(.horizontal, Tok.space4) }
                 else { PlanTableView(rot: rot, nextCol: rot.dates.firstIndex { $0.date >= now } ?? -1) { m.pick($0, $1) } }
                 Muted("Zelle antippen öffnet die Gruppe.").padding(.horizontal, Tok.space4)
             }
-            .padding(.top, Tok.space4)
+            .padding(.top, headerScrolls ? 0 : Tok.space2)
         }
         .refreshable { await app.retryFailedKeys(); await m.reload() }
     }

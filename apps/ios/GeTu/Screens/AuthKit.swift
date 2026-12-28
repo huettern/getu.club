@@ -84,7 +84,7 @@ struct GField: View {
                 .textContentType(kind == .password ? isNew ? .newPassword : .password : kind == .email ? .username : nil)
                 .accessibilityLabel(label).accessibilityIdentifier(id)
                 if kind == .password {
-                    Button { shown.toggle() } label: { Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(Tok.inkMuted).frame(width: 44, height: 44) }
+                    Button { shown.toggle() } label: { Image(systemName: shown ? "eye.slash" : "eye").foregroundStyle(Tok.inkMuted).dynamicTypeSize(...DynamicTypeSize.accessibility1).frame(width: 44, height: 44) }
                         .accessibilityLabel(shown ? "Passwort verbergen" : "Passwort anzeigen")
                 }
             }

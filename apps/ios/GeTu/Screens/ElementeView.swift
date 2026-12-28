@@ -117,6 +117,7 @@ struct ElementeView: View {
                 Group {
                     if m.tab == 1 && app.on(V.lists) { UebungenList(app: app, m: l, tab: $m.tab) } else { ElementeCatalogue(app: app, m: m) }
                 }
+                .navigationSplitViewColumnWidth(min: 320, ideal: 380)
                 .toolbar { ToolbarItem(placement: .topBarLeading) { Button { dismiss() } label: { Label("Mehr", systemImage: "chevron.backward") }.foregroundStyle(Tok.petrol) } }
             } detail: {
                 if m.tab == 1 && app.on(V.lists) {
@@ -217,7 +218,9 @@ struct ElementeCatalogue: View {
                 if lists { Muted(!m.selected.isEmpty ? "\(m.selected.count) ausgewählt" : m.selecting ? "Elemente antippen zum Auswählen" : "Auswählen, um zu Übung/Liste hinzuzufügen") }
             }
             .listRowInsets(EdgeInsets(top: 0, leading: Tok.space4, bottom: Tok.space2, trailing: Tok.space2)).listRowBackground(Tok.surface).listRowSeparator(.hidden)
-            if shown.isEmpty {
+            if m.index?.isEmpty == true {
+                Muted("Der Elementkatalog ist noch leer.").listRowBackground(Tok.surface).listRowSeparator(.hidden)
+            } else if shown.isEmpty {
                 VStack(alignment: .leading, spacing: Tok.space2) {
                     Text("Kein Element gefunden.").tok("heading").foregroundStyle(Tok.ink)
                     Muted("Weniger Wörter versuchen oder Filter zurücksetzen. Gesucht wird im Titel und in der Elementgruppe.")
@@ -235,6 +238,7 @@ struct ElementeCatalogue: View {
             }
         }
         .listStyle(.plain).scrollContentBackground(.hidden).environment(\.defaultMinListRowHeight, 0)
+        .refreshable { await app.retryFailedKeys(); await m.load() }
     }
 
     private func row(_ e: CatElement, _ lists: Bool) -> some View {

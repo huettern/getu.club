@@ -67,6 +67,7 @@ struct FeedbackSheet: View {
     @State private var model: FeedbackModel
     @State private var width = 0
     @FocusState private var focus: Bool
+    @Environment(\.dynamicTypeSize) private var dts
 
     init(me: Components.Schemas.Me, page: Components.Schemas.FeedbackPage?, screen: UIImage?, draft: Binding<FeedbackDraft>, model: FeedbackModel = FeedbackModel(), onSent: @escaping () -> Void, onClose: @escaping () -> Void) {
         self.me = me; self.page = page; self.screen = screen; _draft = draft; self.onSent = onSent; self.onClose = onClose; _model = State(initialValue: model)
@@ -110,7 +111,8 @@ struct FeedbackSheet: View {
                     }
                     Muted("Dazu Version, iOS-Version und Gerät. Keine Daten von Turner:innen.")
                     if me.emailVerified, let e = me.email, !e.isEmpty { Muted("Antworten kommen an \(e).") }
-                    HStack(spacing: Tok.space2) {
+                    let buttons = dts.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Tok.space2)) : AnyLayout(HStackLayout(spacing: Tok.space2))
+                    buttons {
                         GButton("Abbrechen", action: onClose)
                         GButton("Feedback senden", primary: true) { send() }.disabled(m.busy).accessibilityIdentifier("feedback.send")
                     }

@@ -14,6 +14,8 @@ final class AddToModel {
     var newApp = ""
     var filter = ""
     var showApps = false
+    /// The id of the last «Anlegen» and what it held: a repeat after a lost answer is the same create, not a second list.
+    private var attempt: (content: [String], id: String)?
 
     init(lists: [ListSummary]? = nil) { self.lists = lists }
 
@@ -34,8 +36,13 @@ final class AddToModel {
             let name: String
             if let create {
                 // A new list is created with its items in one request: two calls once left an empty list behind when the second one failed.
-                let b = try sealedList(listInput(newRoutine ? "routine" : "list", create, newRoutine ? newApp : nil, nil, ids.map { ($0, nil) }, [], []), row: newId(), create: true)
-                _ = try await Api.call { try await Api.client.createElementList(body: .json(b)).created }
+                let content = [create, newRoutine ? newApp : ""] + ids.map(String.init)
+                if attempt?.content != content { attempt = (content, newId()) }
+                let b = try sealedList(listInput(newRoutine ? "routine" : "list", create, newRoutine ? newApp : nil, nil, ids.map { ($0, nil) }, [], []), row: attempt!.id, create: true)
+                // `id_taken` for our own new id: the first try arrived.
+                do { _ = try await Api.call { try await Api.client.createElementList(body: .json(b)).created } }
+                catch let e as ApiError where e.code == "id_taken" {}
+                attempt = nil
                 name = create
             } else {
                 let t = l!

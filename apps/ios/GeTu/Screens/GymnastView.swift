@@ -5,6 +5,8 @@ import SwiftUI
 struct GymnastView: View {
     let app: AppModel
     let contests: ContestsModel
+    @ScaledMetric private var bestSize: CGFloat = 32
+    @ScaledMetric private var totalSize: CGFloat = 22
     let personId: String
     @State private var list: [CContest]?
     @State private var cat = ""
@@ -44,7 +46,7 @@ struct GymnastView: View {
                 Text("Bestleistung \(x.category), \(x.count) Geräte").tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                 GCard {
                     VStack(alignment: .leading, spacing: Tok.space2) {
-                        Text(formatGrade(x.personal.total)).font(.system(size: 32, weight: .bold)).monospacedDigit().foregroundStyle(Tok.ink)
+                        Text(formatGrade(x.personal.total)).font(.system(size: bestSize, weight: .bold)).monospacedDigit().foregroundStyle(Tok.ink)
                         Muted([byId[x.personal.contestId]?.name, byId[x.personal.contestId].map { formatDate($0.date) }].compactMap { $0 }.joined(separator: ", "))
                         if let s = x.season {
                             Divider().overlay(Tok.line)
@@ -87,7 +89,7 @@ struct GymnastView: View {
                                     Muted("\(formatDate(c.date)), \(e.category)")
                                 }
                                 Spacer(minLength: 0)
-                                Text(formatGrade(e.total)).font(.system(size: 22, weight: .bold)).monospacedDigit().foregroundStyle(Tok.ink)
+                                Text(formatGrade(e.total)).font(.system(size: totalSize, weight: .bold)).monospacedDigit().foregroundStyle(Tok.ink)
                             }
                             let tags = b.bests.filter { $0.personal.contestId == c.id && $0.category == e.category && $0.count == e.count }.map { "Bestleistung \($0.category)" }
                                 + b.bests.filter { $0.season?.contestId == c.id && $0.category == e.category && $0.count == e.count }.map { _ in "Saisonbest" }

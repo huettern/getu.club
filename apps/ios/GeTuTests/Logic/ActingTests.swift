@@ -78,7 +78,7 @@ final class ActingTests: XCTestCase {
         StubURLProtocol.handler = { @Sendable method, path, _ in path.hasSuffix("me/acting-person") ? .init(body: Data(me.utf8)) : method == "DELETE" ? .init(status: 204) : .init(status: 500) }
         let app = AppModel(ready: true)
         let m = grades("") // empty clears the stored grade, which needs no club key
-        app.openGrades = m
+        app.contests.models[m.contest.id] = m
         await app.switchActing(.end)
         let paths = StubURLProtocol.log.filter { $0.method == "DELETE" }.map(\.path)
         XCTAssertEqual(paths.count, 2)
@@ -89,7 +89,7 @@ final class ActingTests: XCTestCase {
     func testEndedActingDropsTypedGradesAndSaysSo() {
         let app = AppModel(ready: true, me: .init(id: u(98), accountId: u(900), name: "Lea", emailVerified: true, roles: [V.coach], actingBy: .init(id: u(99), name: "Nora"), platformAdmin: false))
         let m = grades("9,35")
-        app.openGrades = m
+        app.contests.models[m.contest.id] = m
         app.actingEnded(write: false)
         XCTAssertTrue(m.drafts.isEmpty)
         XCTAssertEqual(app.ended?.lost, true)
@@ -98,7 +98,7 @@ final class ActingTests: XCTestCase {
     func testAGradeThatDoesNotSaveStopsTheSwitch() async {
         let app = AppModel(ready: true)
         let m = grades("99,99") // no grade, so nothing is sent
-        app.openGrades = m
+        app.contests.models[m.contest.id] = m
         await app.switchActing(.end)
         XCTAssertTrue(StubURLProtocol.log.filter { $0.method == "DELETE" }.isEmpty)
         XCTAssertFalse(m.drafts.isEmpty)

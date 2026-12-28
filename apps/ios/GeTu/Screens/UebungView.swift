@@ -118,7 +118,7 @@ final class UebungModel {
 
     func delete() async -> Bool {
         guard let id = base?.id else { return false }
-        do { _ = try await Api.call { try await Api.client.deleteElementList(path: .init(id: id)).noContent }; return true } catch { err = errText(error); return false }
+        do { _ = try await Api.call { try await Api.client.deleteElementList(path: .init(id: id)).noContent }; draft = nil; return true } catch { err = errText(error); return false }
     }
 
     /// Duplizieren (`asList` false) or «Als Liste speichern» from the saved list: a new list, assignees not copied; its id.
@@ -146,6 +146,8 @@ struct UebungView: View {
     var onDeleted: (() -> Void)?
     var checkOpen = false
     @State private var m: UebungModel
+    /// The set of the session this screen was opened in.
+    @State private var drafts: ListDrafts
     @State private var menu = false
     @State private var sure = false
     @State private var adding = false
@@ -156,12 +158,12 @@ struct UebungView: View {
     @Environment(\.dynamicTypeSize) private var type
 
     init(app: AppModel, id: String, model: UebungModel = UebungModel(), checkOpen: Bool = false, onChange: @escaping () -> Void = {}, onDeleted: (() -> Void)? = nil) {
-        self.app = app; self.id = id; self.checkOpen = checkOpen; self.onChange = onChange; self.onDeleted = onDeleted; _m = State(initialValue: model)
+        self.app = app; self.id = id; self.checkOpen = checkOpen; self.onChange = onChange; self.onDeleted = onDeleted; _m = State(initialValue: app.listDrafts.models[id] ?? model); _drafts = State(initialValue: app.listDrafts)
     }
 
     var body: some View {
         Group {
-            if let d = m.draft, let base = m.base { UebungEditor(m: m, d: d, base: base, onOpenElement: { element = $0 }, checkOpen: checkOpen) }
+            if let d = m.draft, let base = m.base { UebungEditor(m: m, d: d, base: base, onOpenElement: { element = $0 }, checkOpen: checkOpen).disabled(m.busy) } // the answer to a save replaces the draft
             else { VStack { if !m.loadError.isEmpty { ErrorBox(m.loadError) } else { Muted("Lädt …") } }.padding(Tok.space4).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading) }
         }
         .background(Tok.surface)
@@ -169,6 +171,9 @@ struct UebungView: View {
         .navigationTitle(m.base?.name ?? "Übung").lightBar()
         .toolbar { if let base = m.base { toolbar(base) } }
         .task(id: id) { if m.base?.id != id { await m.load(id) } }
+        // Registered while on screen, so leaving the club or an expired session counts it; back, another list or closing Elemente keeps the changes.
+        .onAppear { drafts.models[id] = m }
+        .onDisappear { drafts.models[id] = m.dirty ? m : nil }
         .navigationDestination(item: $element) { ElementView(app: app, id: $0) }
         .navigationDestination(item: $other) { UebungView(app: app, id: $0, onChange: onChange) }
         .navigationDestination(isPresented: $printing) { PrintView(id: id, leader: app.me?.name ?? "", club: app.club?.name ?? "") }
@@ -197,7 +202,7 @@ struct UebungView: View {
         return VStack(spacing: Tok.space2) {
             Muted(m.saved ? "Gespeichert." : m.dirty ? "Nicht gespeichert" : "").frame(maxWidth: .infinity, alignment: .leading)
             flow {
-                GButton("Element") { adding = true }.accessibilityIdentifier("uebung.add")
+                GButton("Element") { adding = true }.disabled(m.busy).accessibilityIdentifier("uebung.add")
                 GButton("Speichern", primary: true) { Task { await m.save(); if m.saved { onChange() } } }.disabled(!m.dirty || m.busy).accessibilityIdentifier("uebung.save")
             }
         }

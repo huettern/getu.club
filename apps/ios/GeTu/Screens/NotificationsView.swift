@@ -21,14 +21,15 @@ final class NotificationsModel {
         denied = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .denied
     }
 
-    /// Every change saves at once, like the admin screens; a failed save keeps the edit visible and says why.
+    /// Every change saves at once, like the admin screens; a failed save shows the stored value again and says why.
     func commit(_ next: Components.Schemas.Preferences, _ app: AppModel) async {
+        let before = p
         p = next; error = ""
         do {
             _ = try await Api.call { try await Api.client.setMyPreferences(body: .json(next)).ok }
             if next.notifyAttendance || (next.notifyOpenSlots == true) { denied = await app.askPush() ? false : true }
             app.show("Gespeichert.")
-        } catch { self.error = errText(error) }
+        } catch { p = before; self.error = errText(error) }
     }
 }
 

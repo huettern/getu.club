@@ -150,6 +150,9 @@ func monthLabel(_ month: String) -> String { "\(ATT_MONTH_NAMES[Int(month.dropFi
 /// Something unsaved: any group change, the day's Tätigkeit or the Fahrten.
 func hasEdits(_ diff: [GroupDiff], _ dayChanged: Bool, _ driversChanged: Bool) -> Bool { dayChanged || driversChanged || !diff.isEmpty }
 
+/// The presence marks of a day loaded again (`fresh`), with what was toggled here (`local` against `loaded`) applied on top.
+func reapply(_ fresh: Set<String>, _ loaded: Set<String>, _ local: Set<String>) -> Set<String> { fresh.union(local.subtracting(loaded)).subtracting(loaded.subtracting(local)) }
+
 /// What the unsaved-changes dialog will write: «Ti 4: 1 anwesend · Leitung bei 1 Gruppe». One group is named; several are summed.
 func saveSummary(_ groups: [AttGroup], _ diff: [GroupDiff], _ dayChanged: Bool, _ driversChanged: Bool) -> String {
     let lead = diff.filter { $0.leaders != nil }.count

@@ -268,4 +268,9 @@ final class AttendanceTests: XCTestCase {
         XCTAssertEqual(blind[0].name, "Ohne Namen")
         XCTAssertEqual(Set(blind.dropFirst().map(\.name)), [UNREADABLE])
     }
+    /// The same case as in AttendanceTest of apps/android.
+    func testAReloadedDayKeepsTheTogglesMadeHere() {
+        // Loaded: a and b present. Here: b off, c on. The other coach's day: a off, b and d present.
+        XCTAssertEqual(["c", "d"], reapply(["b", "d"], ["a", "b"], ["a", "c"]))
+    }
 }

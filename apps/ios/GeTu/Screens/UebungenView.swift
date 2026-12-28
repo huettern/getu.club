@@ -118,6 +118,7 @@ struct UebungenList: View {
             Muted("Eine Liste darf Geräte mischen. Eine Übung gehört zu einem Gerät, die Reihenfolge ist die Wettkampfübung.").listRowBackground(Tok.surface).listRowSeparator(.hidden)
         }
         .listStyle(.plain).scrollContentBackground(.hidden)
+        .refreshable { await app.retryFailedKeys(); await m.load() }
     }
 }
 

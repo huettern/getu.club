@@ -69,12 +69,14 @@ struct FlowLayout: Layout {
 
 /// Always-visible legend of the apparatus codes, near the first use on the Trainingsplan.
 struct ApparatusLegend: View {
+    /// Only the Tabelle uses «–» and «frei».
+    var table = false
     var body: some View {
         FlowLayout {
             ForEach(["BA", "RE", "BO", "SSB", "SR", "SP"], id: \.self) { c in
                 HStack(spacing: 0) { Apparatus(code: c); Text(" \(apparatusName(c) ?? "")").tok("caption").foregroundStyle(Tok.ink) }
             }
-            Text(LEGEND.components(separatedBy: "Sprung. ").last ?? "").tok("caption").foregroundStyle(Tok.ink)
+            if table { Text(LEGEND.components(separatedBy: "Sprung. ").last ?? "").tok("caption").foregroundStyle(Tok.ink) }
         }
         .padding(.horizontal, Tok.space4).padding(.vertical, Tok.space2).frame(maxWidth: .infinity, alignment: .leading)
     }

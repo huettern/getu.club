@@ -38,6 +38,15 @@ final class ContestsModel {
     var startMonth = 8
     var startDay = 1
     var error = ""
+    /// One model per opened contest, kept so a grade that did not save is still there on the way back.
+    @ObservationIgnored var models: [String: ContestModel] = [:]
+
+    func model(_ id: String) -> ContestModel {
+        let m = models[id] ?? ContestModel(contests?.first { $0.id == id } ?? CContest(id: id, date: "", status: "", disciplines: [], entries: []))
+        models[id] = m
+        return m
+    }
+    var unsavedGrades: Bool { models.values.contains { !$0.drafts.isEmpty } }
 
     init(contests: [CContest]? = nil, year: [CContest]? = nil, names: [String: String] = [:], groups: [String: String] = [:], error: String = "") {
         self.contests = contests; self.year = year; self.names = names; self.groups = groups; self.error = error
@@ -96,6 +105,7 @@ struct RankLine: View {
     let sub: String
     let score: String
     var cells: [(code: String, text: String)] = []
+    @ScaledMetric private var scoreSize: CGFloat = 26
     var body: some View {
         VStack(alignment: .leading, spacing: Tok.space2) {
             HStack(spacing: 12) {
@@ -106,7 +116,7 @@ struct RankLine: View {
                     if !sub.isEmpty { Muted(sub) }
                 }
                 Spacer(minLength: 0)
-                Text(score).font(.system(size: 26, weight: .bold)).monospacedDigit().foregroundStyle(Tok.ink)
+                Text(score).font(.system(size: scoreSize, weight: .bold)).monospacedDigit().foregroundStyle(Tok.ink)
             }
             if !cells.isEmpty {
                 HStack(spacing: 0) {
@@ -145,7 +155,8 @@ struct ContestsView: View {
         }
         .background(Tok.surface)
         .navigationTitle("Wettkämpfe").navigationBarTitleDisplayMode(.inline)
-        .refreshable { await model.reload() }
+        .refreshable { await app.retryFailedKeys(); await model.reload() }
+        .onChange(of: app.day) { Task { await model.reload() } }
         .navigationDestination(item: $go) { w in ContestView(app: app, contests: model, id: w.id, ranking: w.ranking) }
         .task {
             if let w = app.contestWish { app.contestWish = nil; if w.year { tab = 1 } else { go = w } }

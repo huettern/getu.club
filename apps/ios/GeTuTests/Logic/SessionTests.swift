@@ -128,4 +128,53 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(PrintPage().web.configuration.websiteDataStore.isPersistent)
         XCTAssertEqual(helpURL(URL(string: "https://example.org")!).absoluteString, "https://example.org/hilfe/")
     }
+    func testAStaleAttendanceSaveReloadsUnderTheOwnEdits() async throws {
+        let day = #"{"date":"2027-03-20","kind":"Training","recorded":false,"drivers":[],"groups":[],"log":[]}"#
+        StubURLProtocol.handler = { @Sendable method, path, _ in
+            if method == "PUT" { return .init(status: 409, body: Data(#"{"code":"list_stale","title":"x","status":409}"#.utf8)) }
+            return path.contains("attendance") ? .init(body: Data(day.utf8)) : .init(status: 500)
+        }
+        let m = AnwesendModel(loaded: AttendanceDay(date: "2027-03-20", kind: V.Training, recorded: false, drivers: [], groups: [], log: []))
+        m.setKind(V.Lagertag)
+        let saved = await m.save(meId: u(98))
+        XCTAssertNil(saved); XCTAssertTrue(m.stale)
+        XCTAssertEqual("Jemand anderes hat diese Anwesenheit inzwischen gespeichert.", m.error)
+        await m.reload()
+        XCTAssertFalse(m.stale); XCTAssertEqual(m.error, ""); XCTAssertEqual(m.kind, V.Lagertag); XCTAssertTrue(m.edits)
+    }
+
+    private func typeGrade(_ app: AppModel) -> ContestModel {
+        let m = app.contests.model(u(70))
+        m.contest = CContest(id: u(70), date: "2027-03-20", status: V.live, disciplines: ["RE"], entries: [
+            CEntry(id: u(71), personId: u(72), category: "K3", disciplines: ["RE"], scores: [CScore(id: u(73), discipline: "RE", value: 900)]),
+        ])
+        m.edit(u(72), "RE", "") // clears the stored grade, which needs no club key
+        return m
+    }
+
+    func testLeavingWithAnUnsavedGradeAsks() {
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        _ = typeGrade(app)
+        app.leave(.logout)
+        XCTAssertEqual(app.leaving, .logout)
+    }
+
+    func testAnExpiredSessionGivesATypedGradeBackToTheSamePersonOnly() async {
+        StubURLProtocol.handler = { @Sendable _, _, _ in .init(status: 204) }
+        var s = me; s.club = club(1)
+        var other = s; other.id = u(97)
+        for (next, back) in [(s, true), (other, false)] {
+            let app = AppModel(ready: true, me: s, club: club(1))
+            let m = typeGrade(app)
+            app.sessionExpired()
+            StubURLProtocol.log = []
+            await m.commitAll()
+            XCTAssertTrue(StubURLProtocol.log.filter { $0.path.contains("contests") }.isEmpty, "nobody is logged in")
+            app.setMe(next)
+            XCTAssertEqual(app.contests.unsavedGrades, back)
+            XCTAssertEqual(app.contests.model(u(70)) === m, back)
+            XCTAssertEqual(m.suspended, !back)
+        }
+    }
 }

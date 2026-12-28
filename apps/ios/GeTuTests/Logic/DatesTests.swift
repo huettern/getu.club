@@ -38,6 +38,10 @@ final class DatesTests: XCTestCase {
         XCTAssertEqual("Mi, 11. Nov., 18:00", releaseDeadline("2026-11-13", "18:00"))
         XCTAssertTrue(canRelease("2026-11-13", "18:00", now: "2026-11-11T17:59:00"))
         XCTAssertFalse(canRelease("2026-11-13", "18:00", now: "2026-11-11T18:01:00"))
+        // The clocks go forward in the night to 28 March 2027: 48 real hours reach one hour further back.
+        XCTAssertEqual("Sa, 27. März, 17:00", releaseDeadline("2027-03-29", "18:00"))
+        XCTAssertFalse(canRelease("2027-03-29", "18:00", now: "2027-03-27T17:30:00"))
+        XCTAssertEqual("heute bis 17:00", deadlineToday("2027-03-29", "18:00", "2027-03-27"))
     }
 
     func testFoldDates7DaysOpen7FoldedRestLater() {
