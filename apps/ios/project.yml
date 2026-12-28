@@ -6,9 +6,11 @@ options:
 configs:
   Debug: debug
   Staging: release
+  Release: release
 configFiles:
   Debug: Version.xcconfig
   Staging: Version.xcconfig
+  Release: Version.xcconfig
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -44,6 +46,8 @@ targets:
         basedOnDependencyAnalysis: false
         script: |
           [ "$CONFIGURATION" != Staging ] || [ -n "$GETU_STAGING_API_URL" -a -n "$GETU_API_URL" ] || { echo "error: Staging needs GETU_STAGING_API_URL and GETU_API_URL as build settings, https://<host>" >&2; exit 1; }
+          [ "$CONFIGURATION" != Release ] || [ -n "$GETU_API_URL" ] || { echo "error: Release needs GETU_API_URL as a build setting, https://<host>" >&2; exit 1; }
+          for pk in "$GETU_FEEDBACK_PK" "$GETU_STAGING_FEEDBACK_PK"; do [ -z "$pk" ] || echo "$pk" | grep -qxE '[0-9a-fA-F]{64}' || { echo "error: GETU_FEEDBACK_PK and GETU_STAGING_FEEDBACK_PK must be 64 hex or empty" >&2; exit 1; }; done
     buildToolPlugins:
       - plugin: OpenAPIGenerator
         package: swift-openapi-generator
@@ -58,6 +62,8 @@ targets:
           APP_DISPLAY_NAME: GeTu.club
           API_URL: http://localhost:8080
           PROD_API_URL: ""
+          FEEDBACK_PK: ""
+          PROD_FEEDBACK_PK: ""
           APS_ENVIRONMENT: development
           INFOPLIST_PREPROCESSOR_DEFINITIONS: ATS_LOCAL=1
         Staging:
@@ -65,6 +71,16 @@ targets:
           APP_DISPLAY_NAME: GeTu Test
           API_URL: $(GETU_STAGING_API_URL)
           PROD_API_URL: $(GETU_API_URL)
+          FEEDBACK_PK: $(GETU_STAGING_FEEDBACK_PK)
+          PROD_FEEDBACK_PK: $(GETU_FEEDBACK_PK)
+          APS_ENVIRONMENT: production
+        Release:
+          PRODUCT_BUNDLE_IDENTIFIER: $(GETU_BUNDLE_ID)
+          APP_DISPLAY_NAME: GeTu.club
+          API_URL: $(GETU_API_URL)
+          PROD_API_URL: ""
+          FEEDBACK_PK: $(GETU_FEEDBACK_PK)
+          PROD_FEEDBACK_PK: ""
           APS_ENVIRONMENT: production
   GeTuTests:
     type: bundle.unit-test
@@ -74,6 +90,7 @@ targets:
       - { path: ../../crypto/vectors/v1/primitives.json, buildPhase: resources }
       - { path: ../../crypto/vectors/v1/keys.json, buildPhase: resources }
       - { path: ../../crypto/vectors/v1/fields.json, buildPhase: resources }
+      - { path: ../../crypto/vectors/v1/support.json, buildPhase: resources }
       - { path: ../../packets/getu/golden/contest.json, buildPhase: resources }
     dependencies:
       - target: GeTu
@@ -104,3 +121,8 @@ schemes:
       config: Debug
       targets: [GeTuTests, GeTuUITests]
     archive: { config: Staging }
+  GeTuStore:
+    build:
+      targets: { GeTu: all }
+    run: { config: Release }
+    archive: { config: Release }

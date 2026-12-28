@@ -12,6 +12,8 @@
 	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>API_URL</key><string>$(API_URL)</string>
 	<key>PROD_API_URL</key><string>$(PROD_API_URL)</string>
+	<key>FEEDBACK_PK</key><string>$(FEEDBACK_PK)</string>
+	<key>PROD_FEEDBACK_PK</key><string>$(PROD_FEEDBACK_PK)</string>
 	<key>ITSAppUsesNonExemptEncryption</key><false/>
 	<key>NSFaceIDUsageDescription</key><string>Damit du GeTu.club mit Face ID entsperren kannst.</string>
 	<key>UIUserInterfaceStyle</key><string>Light</string>
