@@ -225,6 +225,9 @@ const club_id = id16("club");
 const admin = { id: id16("admin"), x: xKeys("admin"), s: sKeys("admin") };
 const member = { id: id16("member"), x: xKeys("member"), s: sKeys("member") };
 const crk = xKeys("crk");
+// §7: the signing half of a club recovery key follows from its X25519 secret key.
+const crkSign = (x) => { const seed = sodium.crypto_kdf_derive_from_key(32, 1, "getuCRK_", x.privateKey); return { seed, s: sodium.crypto_sign_seed_keypair(seed) }; };
+const crkS = crkSign(crk);
 const rotated = xKeys("member_rotated");
 const second = { id: id16("second"), x: xKeys("second"), s: sKeys("second") };
 // `recipientId` null is the club recovery key: its row has no account_id and the signature takes crk.pk[0..16] (`signedId` overrides, for the failing case).
@@ -273,7 +276,7 @@ let signerVec;
   const e = rosterVec.entries;
   const add = (...a) => e.push(mkEntry(e.length + 1, e.length ? sodium.from_hex(e[e.length - 1].hash) : zero32, ...a));
   add("member_added", admin.id, ["club_admin"], "2026-01-01T10:00:00Z", admin, admin.x.publicKey, admin.s.publicKey);
-  add("recovery_key", new Uint8Array(16), [], "2026-01-01T10:01:00Z", admin, crk.publicKey);
+  add("recovery_key", new Uint8Array(16), [], "2026-01-01T10:01:00Z", admin, crk.publicKey, crkS.s.publicKey);
   add("member_added", second.id, ["club_admin"], "2026-01-02T09:00:00Z", admin, second.x.publicKey, second.s.publicKey);
   add("member_added", member.id, ["coach"], "2026-01-03T09:00:00Z", second, member.x.publicKey, member.s.publicKey);
   add("key_changed", member.id, ["coach"], "2026-01-04T09:00:00Z", second, rotated.publicKey, member.s.publicKey);
@@ -336,6 +339,45 @@ let signerVec;
   rosterVec.cases = [
     { name: "founder_two_roles", entries: two, head: two[0].hash, own: [own(admin.id, aKeys, true)] },
     { name: "role_changed_new_keys", entries: rc, head: rc[2].hash, own: [own(member.id, mOld, false), own(member.id, mNew, true), own(admin.id, aKeys, true)] },
+  ];
+  // Spec §6.3, release with the club sheet (ADR 0028): the one entry `crk_s` may sign, and chains whose last entry must be refused.
+  const founder = ["member_added", admin.id, ["club_admin"], "2026-01-01T10:00:00Z", admin, aKeys.x, aKeys.s];
+  const recovery = (signer, xk, spk) => ["recovery_key", new Uint8Array(16), [], "2026-01-01T10:01:00Z", signer, xk, spk];
+  const base = [
+    founder,
+    recovery(admin, crk.publicKey, crkS.s.publicKey),
+    ["member_added", member.id, ["coach"], "2026-01-02T09:00:00Z", admin, mOld.x, mOld.s],
+    ["member_added", second.id, ["club_admin"], "2026-01-03T09:00:00Z", admin, second.x.publicKey, second.s.publicKey],
+  ];
+  const founderNew = { x: xKeys("admin_new"), s: sKeys("admin_new") };
+  const fNew = { x: founderNew.x.publicKey, s: founderNew.s.publicKey };
+  const at = "2026-01-05T09:00:00Z";
+  const release = (who, roles, k, signer = crkS) => ["key_changed", who, roles, at, signer, k.x, k.s];
+  const newcomer = { x: xKeys("newcomer").publicKey, s: sKeys("newcomer").publicKey };
+  const added = (signer) => ["member_added", id16("newcomer"), ["coach"], "2026-01-06T09:00:00Z", signer, newcomer.x, newcomer.s];
+  const rel = fresh(...base, release(admin.id, ["club_admin"], fNew), added(founderNew));
+  rosterVec.cases.push({ name: "sheet_release", entries: rel, head: rel.at(-1).hash, own: [own(admin.id, aKeys, false), own(admin.id, fNew, true)] });
+  const refuse = (name, ...list) => ({ name, entries: fresh(...list), fails: true });
+  const secondNew = { x: xKeys("second_new").publicKey, s: sKeys("second_new").publicKey };
+  const memberKeys = { x: xKeys("member_new").publicKey, s: sKeys("member_new").publicKey };
+  const crk2 = xKeys("crk_replaced");
+  // Stored clubs have `recovery_key` entries without `s_pk`: valid, but nothing is released while the latest one has none.
+  const oldRecovery = recovery(admin, crk2.publicKey);
+  const old = fresh(founder, oldRecovery, recovery(admin, crk.publicKey, crkS.s.publicKey), release(admin.id, ["club_admin"], fNew));
+  rosterVec.cases.push({ name: "old_recovery_key", entries: old, head: old.at(-1).hash, own: [own(admin.id, aKeys, false), own(admin.id, fNew, true)] });
+  rosterVec.refused = [
+    refuse("member_added_by_crk", ...base, added(crkS)),
+    refuse("role_changed_by_crk", ...base, ["role_changed", member.id, ["coach", "js_coach"], at, crkS, mOld.x, mOld.s]),
+    refuse("member_removed_by_crk", ...base, ["member_removed", member.id, [], at, crkS, mOld.x, mOld.s]),
+    refuse("recovery_key_by_crk", ...base, recovery(crkS, crk2.publicKey, crkSign(crk2).s.publicKey)),
+    refuse("key_changed_coach_by_crk", ...base, release(member.id, ["coach"], memberKeys)),
+    // The removal keeps the role here, so only the removal can refuse the release.
+    refuse("key_changed_removed_admin_by_crk", ...base, ["member_removed", second.id, ["club_admin"], at, admin, second.x.publicKey, second.s.publicKey], release(second.id, ["club_admin"], secondNew)),
+    refuse("key_changed_demoted_admin_by_crk", ...base, ["role_changed", second.id, ["coach"], at, admin, second.x.publicKey, second.s.publicKey], release(second.id, ["coach"], secondNew)),
+    refuse("key_changed_changed_roles_by_crk", ...base, release(admin.id, ["club_admin", "js_coach"], fNew)),
+    refuse("key_changed_by_replaced_crk", ...base, recovery(admin, crk2.publicKey, crkSign(crk2).s.publicKey), release(admin.id, ["club_admin"], fNew)),
+    refuse("release_after_old_recovery_key", founder, recovery(admin, crk.publicKey), release(admin.id, ["club_admin"], fNew)),
+    refuse("release_by_crk_before_old_recovery_key", founder, recovery(admin, crk.publicKey, crkS.s.publicKey), oldRecovery, release(admin.id, ["club_admin"], fNew)),
   ];
   Object.assign(rosterVec, { club_id: hex(club_id), first_prev_hash: hex(zero32), head: e[4].hash, signers: { admin: hex(admin.s.publicKey), second: hex(second.s.publicKey) } });
 }
@@ -647,6 +689,7 @@ const files = {
     seal_amk: seal_amk,
     account_unlock: unlockWraps,
     club_key_wrap: clubKeyWraps,
+    crk_s: { crk_sk: hex(crk.privateKey), seed: hex(crkS.seed), s_pk: hex(crkS.s.publicKey) },
     club_roster: rosterVec,
     club_key_wrap_signer: signerVec,
     recovery_sheet: sheets,
