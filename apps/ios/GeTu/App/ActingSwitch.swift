@@ -40,12 +40,14 @@ extension AppModel {
     /// True when the server answered with the new view.
     private func change(_ c: ActingChoice, saveFirst: Bool) async -> Bool {
         dismissKeyboard()
-        if saveFirst, let me {
+        if saveFirst, attendance.edits, let me {
             guard await attendance.save(meId: me.actingBy?.id ?? me.id) != nil else { show(attendance.error); return false }
         }
         // Typed grades go out first, as who typed them; one that does not save stops the switch.
         for m in contests.models.values { await m.commitAll() }
         guard !contests.unsavedGrades else { show(UNSAVED_GRADE); return false }
+        // An Übung or Liste is only saved on its own screen.
+        guard !saveFirst || !listDrafts.unsaved else { show(UNSAVED_LIST); return false }
         do {
             let s = try await Api.call {
                 switch c {
@@ -74,7 +76,7 @@ extension AppModel {
         if endingActing || (me != nil && me?.actingBy == nil) { if write { ended?.lost = true }; return }
         endingActing = true
         // Attendance edits and typed grades belong to the other person: they are lost and must not go out as oneself.
-        let dropped = contests.unsavedGrades || attendance.edits
+        let dropped = unsaved
         for m in contests.models.values { m.drafts = [:] }
         dismissKeyboard()
         ended = ActingEnded(name: me?.name ?? ended?.name, lost: write || dropped || ended?.lost == true)
@@ -96,7 +98,7 @@ extension AppModel {
 
 struct ActingEnded: Equatable { var name: String?; var lost: Bool }
 
-/// The sheet and the question about unsaved attendance before a switch; `choice` is what a sheet row or «Beenden» asked for.
+/// The sheet and the question about unsaved changes before a switch; `choice` is what a sheet row or «Beenden» asked for.
 private struct ActingFlow: ViewModifier {
     let app: AppModel
     @Binding var open: Bool
@@ -109,13 +111,16 @@ private struct ActingFlow: ViewModifier {
             .sheet(isPresented: $open, onDismiss: { choice = picked; picked = nil }) {
                 ActingSheet(app: app, onPick: { picked = $0; open = false }, onClose: { open = false })
             }
-            .onChange(of: choice) { _, c in if let c, !app.attendance.edits { go(c) } }
-            .alert("Ungespeicherte Änderungen", isPresented: Binding(get: { choice != nil && app.attendance.edits }, set: { if !$0 { choice = nil } }), presenting: choice) { c in
+            .onChange(of: choice) { _, c in if let c, !asks { go(c) } }
+            .alert("Ungespeicherte Änderungen", isPresented: Binding(get: { choice != nil && asks }, set: { if !$0 { choice = nil } }), presenting: choice) { c in
                 Button("Speichern") { go(c, saveFirst: true) }
                 Button("Verwerfen", role: .destructive) { go(c) }
                 Button("Abbrechen", role: .cancel) {}
-            } message: { _ in Text(app.attendance.loaded.map { saveSummary($0.groups, app.attendance.diff, app.attendance.dayChanged, app.attendance.driversChanged) } ?? "") }
+            } message: { _ in Text(app.unsavedSummary) }
     }
+
+    /// Typed grades alone are not asked about: the switch saves them first.
+    private var asks: Bool { app.attendance.edits || app.listDrafts.unsaved }
 
     private func go(_ c: ActingChoice, saveFirst: Bool = false) {
         choice = nil

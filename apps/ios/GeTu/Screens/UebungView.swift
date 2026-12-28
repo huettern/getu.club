@@ -104,6 +104,7 @@ final class UebungModel {
         if let m = validate(d.routine ? "routine" : "list", d.name, d.apparatus, d.items.count) { err = m; return }
         busy = true; err = ""
         do {
+            _ = try await KeyModel.current?.beforeSeal([1, 2])
             let items = d.items.map { ($0.element.id, $0.note.trimmingCharacters(in: .whitespaces).isEmpty ? nil : $0.note.trimmingCharacters(in: .whitespaces)) }
             let input = try sealedList(listInput(d.routine ? "routine" : "list", d.name.trimmingCharacters(in: .whitespaces), d.apparatus, d.routine ? d.category : nil, items, d.people.map(\.id), d.groups.map(\.id)), row: base.id, create: false, itemIds: d.items.map(\.id))
             let r = try await Api.call { try await Api.client.replaceElementList(path: .init(id: base.id), body: .json(.init(value1: input, value2: .init(updatedAt: base.updatedAt)))).ok.body.json }
@@ -128,6 +129,7 @@ final class UebungModel {
         do {
             let d = toDraft(l)
             if d.name == UNREADABLE || d.items.contains(where: { $0.note == UNREADABLE }) { throw ApiError(status: 0, code: "unreadable") }
+            _ = try await KeyModel.current?.beforeSeal([1, 2])
             let name = String((d.name + (asList ? " (Liste)" : " (Kopie)")).prefix(120)), row = newId()
             let b = try sealedList(listInput(routine ? "routine" : "list", name, routine ? l.apparatus : nil, routine ? l.category : nil, d.items.map { ($0.element.id, $0.note.isEmpty ? nil : $0.note) }, [], []), row: row, create: true)
             return try await Api.call { try await Api.client.createElementList(body: .json(b)).created.body.json.id }

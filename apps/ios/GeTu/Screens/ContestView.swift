@@ -1,7 +1,9 @@
 import SwiftUI
 
 enum GradeState: Equatable { case idle, saving, failed, bad }
-struct GradeDraft: Equatable { var text: String; var state: GradeState }
+/// Somebody else's grade is stored where a save was refused: `score` nil means they removed it, `unreadable` that it does not open here.
+struct Theirs: Equatable { var score: CScore?; var unreadable = false }
+struct GradeDraft: Equatable { var text: String; var state: GradeState; var theirs: Theirs? = nil }
 
 /// One open contest: its grades, the grades being typed (`drafts`) and the 15 s refresh. A draft stays until its grade is saved, and a refresh never touches it.
 @Observable @MainActor
@@ -21,12 +23,20 @@ final class ContestModel {
     private var sending: Set<String> = []
     /// The id of a first grade, kept over retries: a save whose answer was lost must not come back under a second id, which the server refuses.
     private var ids: [String: String] = [:]
+    /// The stored grade the user saw when editing began: a later refresh must not turn a save into a silent overwrite.
+    private var base: [String: CScore?] = [:]
+    /// Our last envelope per field, sent again as it is on a retry, and every one that may have arrived although its answer did not.
+    private var sealed: [String: CScore] = [:]
+    private var sent: [String: Set<String>] = [:]
+    private var unsure: [String: CScore] = [:]
 
     init(_ c: CContest, drafts: [String: GradeDraft] = [:], loadedAt: Date? = nil) { contest = c; self.drafts = drafts; self.loadedAt = loadedAt ?? currentDate() }
 
     static func key(_ person: String, _ d: String) -> String { "\(person)|\(d)" }
 
     func entry(_ person: String) -> CEntry? { contest.entries.first { $0.personId == person } }
+
+    private func score(_ person: String, _ d: String) -> CScore? { entry(person)?.scores.first { $0.discipline == d } }
 
     /// What the field shows: the draft, else the stored grade.
     func text(_ person: String, _ d: String) -> String {
@@ -37,8 +47,9 @@ final class ContestModel {
         let k = Self.key(person, d)
         // A focused field writes its text back: that is no edit, or the old grade would go out after a refresh brought a newer one.
         if text == self.text(person, d) { return }
-        // Typed back to the stored grade: nothing to save, unless a save under way is about to change it.
-        if !sending.contains(k) && text == entry(person)?.grade(d).map(formatGrade) ?? "" { drafts[k] = nil; return }
+        if drafts[k] == nil { base.updateValue(score(person, d), forKey: k) }
+        // Typed back to the stored grade: nothing to save, unless a save under way or one that lost its answer may have changed it.
+        if !sending.contains(k) && unsure[k] == nil && text == entry(person)?.grade(d).map(formatGrade) ?? "" { drafts[k] = nil; return }
         drafts[k] = GradeDraft(text: text, state: .idle)
     }
 
@@ -73,38 +84,100 @@ final class ContestModel {
         while sending.contains(k) { try? await Task.sleep(for: .milliseconds(50)) }
         // Leaving the field and the screen ask at once: a text that just failed is not sent twice.
         guard !suspended, let draft = drafts[k], !(waited && draft.state == .failed) else { return }
-        let old = entry(person)?.scores.first { $0.discipline == d }
+        let old = score(person, d)
+        var seen: CScore? = base[k] ?? old
         let typed = draft.text.trimmingCharacters(in: .whitespaces)
-        if typed.isEmpty && old == nil || parseGrade(typed) == old?.value && old != nil { drafts[k] = nil; return }
         if !typed.isEmpty && parseGrade(typed) == nil { drafts[k] = GradeDraft(text: draft.text, state: .bad); return }
         let value = parseGrade(typed)
+        // A first grade whose answer was lost is cleared under its own envelope.
+        if value == nil && seen == nil, let u = unsure[k] { seen = u }
+        // Clearing a field the user saw empty clears nothing, whatever somebody else entered meanwhile.
+        else if value == old?.value || value == nil && seen == nil { drafts[k] = nil; return }
         let shown = value.map(formatGrade) ?? ""
         drafts[k] = GradeDraft(text: typed.isEmpty ? "" : shown, state: .saving)
-        let sent = typed.isEmpty ? "" : shown
+        let text_ = typed.isEmpty ? "" : shown
         sending.insert(k); defer { sending.remove(k) }
+        var mine: CScore?
         do {
-            let id = old?.id ?? ids[k] ?? newId()
-            ids[k] = id
-            if let value {
-                guard let keys = KeyModel.current else { throw ApiError(status: 0, code: "key_setup_required") }
-                try keys.checkWritable(2)
-                guard let ct = keys.seal(String(value), .contestScore, row: id) else { throw ApiError(status: 0, code: "key_setup_required") }
-                let s = try await Api.call { try await Api.client.putContestScore(path: .init(id: contest.id, personId: person, discipline: d), body: .json(.init(id: id, valueCt: ct))).ok.body.json }
-                setScore(person, d, CScore(id: s.id, discipline: d, value: value))
-            } else {
-                _ = try await Api.call { try await Api.client.clearContestScore(path: .init(id: contest.id, personId: person, discipline: d)).noContent }
-                setScore(person, d, nil)
-                ids[k] = nil
+            // Says why there is no key (locked, not released); no unlock sheet for contests.
+            if value != nil { _ = try await KeyModel.current?.beforeSeal([2], ask: false) }
+            while true {
+                let id = seen?.id ?? ids[k] ?? newId()
+                if seen == nil { ids[k] = id }
+                mine = try value.map { try envelope(k, id, d, $0) }
+                do {
+                    let stored = try await send(person, d, mine, expected: seen?.valueCt)
+                    setScore(person, d, stored)
+                    base.updateValue(stored, forKey: k)
+                    unsure[k] = nil
+                    if mine == nil { ids[k] = nil }
+                    break
+                } catch let e as ApiError where e.stored != nil {
+                    let row = e.stored?.row
+                    let theirs = row.flatMap { r in KeyModel.current?.open(r.valueCt, .contestScore, row: r.id).flatMap(storedGrade).map { CScore(id: r.id, discipline: d, value: $0, valueCt: r.valueCt) } }
+                    // Our own save whose answer was lost, not somebody else's grade.
+                    if let theirs, let ct = theirs.valueCt, ct != seen?.valueCt, sent[k]?.contains(ct) == true { seen = theirs; base.updateValue(theirs, forKey: k); continue }
+                    if let ct = mine?.valueCt { sent[k, default: []].insert(ct) }
+                    drafts[k]?.theirs = Theirs(score: theirs, unreadable: row != nil && theirs == nil)
+                    drafts[k]?.state = .failed
+                    error = ""
+                    return
+                }
             }
+            if let ct = mine?.valueCt { sent[k, default: []].insert(ct) }
             saves += 1; error = ""
             // typed on while saving: that text is still a draft
-            if drafts[k]?.text == sent { drafts[k] = nil }
+            if drafts[k]?.text == text_ { drafts[k] = nil }
         } catch {
-            // Somebody else wrote this grade first: read the contest again (it brings the stored id) and keep the typed value for «nochmals senden».
-            if (error as? ApiError)?.code == "list_stale" { await refresh(); self.error = "" } else { self.error = contestErrText(error) }
+            let e = error as? ApiError
+            // Without an answer from the server the envelope may have been stored.
+            if let m = mine, let ct = m.valueCt, e.map({ $0.status == 0 || $0.status >= 500 }) ?? true { sent[k, default: []].insert(ct); unsure[k] = m }
+            if e?.code == "key_epoch_stale" { sealed[k] = nil }
+            // The contest changed underneath: read it again and keep the typed value for «nochmals senden».
+            if e?.code == "list_stale" { await refresh(); self.error = "" } else { self.error = contestErrText(error) }
             // A correction typed meanwhile is still to be sent.
-            if drafts[k]?.text == sent { drafts[k]?.state = .failed }
+            if drafts[k]?.text == text_ { drafts[k]?.state = .failed }
         }
+    }
+
+    private func envelope(_ k: String, _ id: String, _ d: String, _ value: Int) throws -> CScore {
+        if let e = sealed[k], e.value == value, e.id == id { return e }
+        guard let keys = KeyModel.current else { throw ApiError(status: 0, code: "key_setup_required") }
+        try keys.checkWritable(2)
+        guard let ct = keys.seal(String(value), .contestScore, row: id) else { throw ApiError(status: 0, code: "key_setup_required") }
+        let e = CScore(id: id, discipline: d, value: value, valueCt: ct)
+        sealed[k] = e
+        return e
+    }
+
+    /// Stores `mine`, or clears the grade when it is nil, only while the server still holds `expected` (nil: no grade).
+    /// By hand because the generated client leaves a null `expectedValueCt` out, which would overwrite.
+    private func send(_ person: String, _ d: String, _ mine: CScore?, expected: String?) async throws -> CScore? {
+        let path = "contests/\(contest.id)/entries/\(person)/scores/\(d)"
+        guard let mine, let id = mine.id, let ct = mine.valueCt else {
+            _ = try await Api.sendRaw("DELETE", path, query: expected.map { ["expectedValueCt": $0] } ?? [:])
+            return nil
+        }
+        let body = try JSONSerialization.data(withJSONObject: ["id": id, "valueCt": ct, "expectedValueCt": expected.map { $0 as Any } ?? NSNull()])
+        let s = try JSONDecoder.api.decode(Components.Schemas.ContestScore.self, from: try await Api.sendRaw("PUT", path, body: body, type: "application/json").0)
+        return CScore(id: s.id, discipline: d, value: mine.value, valueCt: s.valueCt)
+    }
+
+    /// After a conflict: the typed grade replaces theirs.
+    func keepMine(_ person: String, _ d: String) async {
+        let k = Self.key(person, d)
+        guard let t = drafts[k]?.theirs, !t.unreadable else { return }
+        base.updateValue(t.score, forKey: k)
+        drafts[k]?.theirs = nil; drafts[k]?.state = .idle
+        await commit(person, d)
+    }
+
+    /// After a conflict: theirs stays and the typed one goes.
+    func keepTheirs(_ person: String, _ d: String) {
+        let k = Self.key(person, d)
+        guard let t = drafts[k]?.theirs else { return }
+        setScore(person, d, t.score)
+        drafts[k] = nil
     }
 
     /// Asks again with `If-None-Match`; 304 changes nothing.
@@ -252,7 +325,17 @@ struct ContestView: View {
         return row {
             VStack(alignment: .leading, spacing: 2) {
                 (Text(name).fontWeight(.semibold).foregroundStyle(Tok.ink) + Text(" " + e.category).foregroundStyle(Tok.inkMuted)).tok("body")
-                if state == .failed {
+                if let t = draft?.theirs {
+                    Text(t.unreadable ? "Hier ist schon eine Note gespeichert, die du nicht lesen kannst."
+                         : t.score.map { "Jemand anderes hat inzwischen \(formatGrade($0.value)) eingetragen." } ?? "Jemand anderes hat die Note inzwischen gelöscht.")
+                        .tok("label").fontWeight(.semibold).foregroundStyle(Tok.absent)
+                    if !t.unreadable {
+                        Button("Meine Eingabe speichern") { Task { await model.keepMine(e.personId, d) } }
+                            .buttonStyle(.borderless).tok("label").fontWeight(.semibold).foregroundStyle(Tok.petrol).frame(minHeight: 44)
+                    }
+                    Button("So lassen") { model.keepTheirs(e.personId, d) }
+                        .buttonStyle(.borderless).tok("label").fontWeight(.semibold).foregroundStyle(Tok.petrol).frame(minHeight: 44)
+                } else if state == .failed {
                     Button("Nicht gespeichert, nochmals senden") { Task { await model.commit(e.personId, d) } }
                         .tok("label").fontWeight(.semibold).foregroundStyle(Tok.absent).underline().frame(minHeight: 44).accessibilityIdentifier("grade.retry")
                 } else if state == .bad { Text("0.00 bis 10.00").tok("label").fontWeight(.semibold).foregroundStyle(Tok.absent) }

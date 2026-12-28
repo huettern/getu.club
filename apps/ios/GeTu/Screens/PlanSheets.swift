@@ -217,8 +217,8 @@ struct EditSheetView: View {
                         }
                     } header: { Text("Leitung") }
                     Section {
-                        Button("Offene Stelle hinzufügen") { busy = true; save { _ = try await Api.client.addSlot(path: .init(id: g.id)).created } }.disabled(busy)
-                        Button(cancelled ? "Findet statt" : "Termin absagen") {
+                        Button("Offene Stelle hinzufügen") { busy = true; save { try await Unsent.once("slot \(g.id)", 1) { made in _ = try await Api.client.addSlot(path: .init(id: g.id), body: .json(.init(id: made[0]))).created } } }.disabled(busy)
+                        Button(cancelled ? "Findet statt" : "Fällt aus") {
                             if cancelled { save { _ = try await Api.client.patchGroupSession(path: .init(id: g.id), body: .json(.init(status: "planned"))).ok } } else { confirmCancel = true }
                         }
                     }
@@ -238,8 +238,8 @@ struct EditSheetView: View {
                 .navigationTitle("Termin bearbeiten").navigationBarTitleDisplayMode(.inline)
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Fertig") { model.editing = false }.fontWeight(.semibold).foregroundStyle(Tok.petrol) } }
                 .task { await model.loadPeople() }
-                .alert("Termin absagen?", isPresented: $confirmCancel) {
-                    Button("Termin absagen", role: .destructive) { save { _ = try await Api.client.patchGroupSession(path: .init(id: g.id), body: .json(.init(status: "cancelled"))).ok } }
+                .alert("Fällt aus?", isPresented: $confirmCancel) {
+                    Button("Fällt aus", role: .destructive) { save { _ = try await Api.client.patchGroupSession(path: .init(id: g.id), body: .json(.init(status: "cancelled"))).ok } }
                     Button("Abbrechen", role: .cancel) {}
                 } message: { Text("\(g.group.name) am \(formatDay(s.date)) fällt dann aus.") }
                 .sheet(item: $pickSlot) { x in

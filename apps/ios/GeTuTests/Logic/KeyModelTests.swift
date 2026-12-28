@@ -6,6 +6,8 @@ final class StubURLProtocol: URLProtocol {
     struct Reply { var status = 200; var headers: [String: String] = [:]; var body = Data() }
     nonisolated(unsafe) static var handler: ((String, String, Data) -> Reply)?
     nonisolated(unsafe) static var log: [(method: String, path: String, body: Data)] = []
+    /// The query strings, in the order of `log`.
+    nonisolated(unsafe) static var queries: [String] = []
     static let lock = NSLock()
 
     override class func canInit(with request: URLRequest) -> Bool { true }
@@ -18,7 +20,7 @@ final class StubURLProtocol: URLProtocol {
             s.close()
         }
         let (m, p) = (request.httpMethod ?? "GET", request.url!.path)
-        Self.lock.lock(); Self.log.append((m, p, body)); let h = Self.handler; Self.lock.unlock()
+        Self.lock.lock(); Self.log.append((m, p, body)); Self.queries.append(request.url!.query ?? ""); let h = Self.handler; Self.lock.unlock()
         let r = h?(m, p, body) ?? Reply(status: 500)
         let resp = HTTPURLResponse(url: request.url!, statusCode: r.status, httpVersion: nil, headerFields: r.headers.merging(["Content-Type": "application/json"]) { a, _ in a })!
         client?.urlProtocol(self, didReceive: resp, cacheStoragePolicy: .notAllowed)
@@ -42,6 +44,7 @@ final class KeyModelTests: XCTestCase {
         StubURLProtocol.log = []; StubURLProtocol.handler = nil
         UserDefaults.standard.removeObject(forKey: "getu.preloginSeen")
         DeviceKey.clear()
+        UserDefaults.standard.removeObject(forKey: "getu.sheetOpen." + account)
     }
 
     override func tearDown() {
@@ -142,6 +145,29 @@ final class KeyModelTests: XCTestCase {
         XCTAssertTrue(m.unlocked); XCTAssertFalse(m.locked); XCTAssertNil(m.sheet)
         XCTAssertEqual(m.amk, amk)
         XCTAssertEqual(paths, ["auth/prelogin", "auth/session", "account/key"])
+    }
+
+    func testAnUnconfirmedSheetIsReplacedAtTheNextUnlock() async throws {
+        let id = uuidBytes(account)!, flag = "getu.sheetOpen." + account
+        let k = Keys.derive(password: "geheim", KdfParams(salt: salt, ops: 3, mem: 64 << 20))!
+        let keys = Keys.newAccountKeys(), amk = Keys.random(32)
+        let row: [String: Any] = ["suite": 1, "xPk": keys.xPk.b64u, "sPk": keys.sPk.b64u, "sig": Keys.selfSig(keys, accountId: id).b64u, "sealAmk": Keys.sealAmk(amk, keys, accountId: id).b64u,
+            "unlocks": [["id": account, "method": "password", "methodId": "", "wrapped": Keys.wrapAmk(amk, key: k.unlockKey, accountId: id, method: "password").b64u, "createdAt": "2026-01-01T00:00:00Z"]], "createdAt": "2026-01-01T00:00:00Z"]
+        let unlockRow = json(["id": account, "method": "recovery", "methodId": "", "wrapped": "AA", "createdAt": "2026-01-01T00:00:00Z"])
+        StubURLProtocol.handler = { _, p, _ in
+            p.hasSuffix("/auth/prelogin") ? self.pre() : p.hasSuffix("/auth/session") ? .init(body: self.me) : p.hasSuffix("/account/unlocks") ? .init(body: unlockRow) : .init(body: self.json(row))
+        }
+        UserDefaults.standard.set(true, forKey: flag) // as left by an app that was closed on the sheet
+        let m = KeyModel()
+        _ = try await m.login("lea@example.org", "geheim")
+        XCTAssertEqual(paths.last, "account/unlocks")
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: StubURLProtocol.log.last!.body) as? [String: String])
+        let secret = try XCTUnwrap(Keys.Sheet.parse(try XCTUnwrap(m.sheet)))
+        XCTAssertEqual(Keys.unwrapAmk(try XCTUnwrap(Bytes(b64u: sent["wrapped"]!)), key: Keys.recoveryWrapKey(secret: secret), accountId: id, method: "recovery"), amk)
+        XCTAssertTrue(m.sheetRenewed)
+        XCTAssertTrue(UserDefaults.standard.bool(forKey: flag), "still open until confirmed")
+        m.confirmSheet()
+        XCTAssertNil(m.sheet); XCTAssertFalse(UserDefaults.standard.bool(forKey: flag))
     }
 
     func testTheCapRefusesHostileParameters() async {

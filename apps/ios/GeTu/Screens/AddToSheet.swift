@@ -38,6 +38,7 @@ final class AddToModel {
                 // A new list is created with its items in one request: two calls once left an empty list behind when the second one failed.
                 let content = [create, newRoutine ? newApp : ""] + ids.map(String.init)
                 if attempt?.content != content { attempt = (content, newId()) }
+                _ = try await KeyModel.current?.beforeSeal([1, 2])
                 let b = try sealedList(listInput(newRoutine ? "routine" : "list", create, newRoutine ? newApp : nil, nil, ids.map { ($0, nil) }, [], []), row: attempt!.id, create: true)
                 // `id_taken` for our own new id: the first try arrived.
                 do { _ = try await Api.call { try await Api.client.createElementList(body: .json(b)).created } }
@@ -46,7 +47,9 @@ final class AddToModel {
                 name = create
             } else {
                 let t = l!
-                _ = try await Api.call { try await Api.client.appendElementListItems(path: .init(id: t.id), body: .json(.init(elementIds: ids))).ok }
+                try await Unsent.once("items \(t.id) \(ids)", ids.count) { made in
+                    _ = try await Api.call { try await Api.client.appendElementListItems(path: .init(id: t.id), body: .json(.init(elementIds: ids, ids: made))).ok }
+                }
                 name = t.name
             }
             return "\(ids.count == 1 ? "1 Element" : "\(ids.count) Elemente") zu «\(name)» hinzugefügt."

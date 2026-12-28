@@ -132,13 +132,13 @@ final class AnwesendModel {
         await fetch(date, keep: true)
     }
 
-    private func fetch(_ d: String, keep: Bool = false) async {
+    @discardableResult private func fetch(_ d: String, keep: Bool = false) async -> Bool {
         do {
             let a = try await Api.call { try await Api.client.getAttendance(query: .init(date: d, perSession: true)).ok.body.json }
             // The leaders list only decorates; a failure must not hide the day.
             let people = try? await Api.call { try await Api.client.listPeople().ok.body.json }
             let o = await owners()
-            guard d == date, !Task.isCancelled else { return } // another day was picked meanwhile
+            guard d == date, !Task.isCancelled else { return false } // another day was picked meanwhile
             owned = o
             if let people {
                 let listed = renamed(people, o.people)
@@ -151,11 +151,13 @@ final class AnwesendModel {
             }
             notice = ""
             if keep { freshKeepingEdits(a) } else { fresh(a) }
+            return true
         } catch {
-            guard d == date, !Task.isCancelled else { return }
-            if keep { loading = false; return }
+            guard d == date, !Task.isCancelled else { return false }
+            if keep { loading = false; return false }
             // The old day must not stay under the new date: a save would write to the old one.
             loading = false; loadError = true; loaded = nil
+            return false
         }
     }
 
@@ -204,9 +206,18 @@ final class AnwesendModel {
 
     /// Saves everything in one request: the toast text, or nil when the save failed (the reason is in `error`, the edits stay).
     func save(meId: String) async -> String? {
-        guard let l = loaded else { return nil }
+        guard var l = loaded else { return nil }
         busy = true; error = ""
         do {
+            // Present lists and Leitung functions are sealed; a change of kind, duration or trips alone carries neither.
+            // Who no admin has released yet still records attendance, unlike every other sealed save.
+            var opened = false
+            if !self.diff.isEmpty { do { opened = try await KeyModel.current?.beforeSeal([2]) ?? false } catch let e as ApiError where e.code == "keys_not_released" {} }
+            // The day was read without the key: it is read again, with the marks kept, or nothing is sent.
+            if opened && l.date == date {
+                guard await fetch(date, keep: true), let again = loaded, again.date == l.date else { throw ApiError(status: 0, code: "network") }
+                l = again; busy = true
+            }
             let diff = self.diff
             let b = try body(l, diff)
             let a = try await Api.call { try await Api.client.saveAttendance(path: .init(date: l.date), query: .init(perSession: true), body: .json(b)).ok.body.json }
@@ -349,7 +360,7 @@ struct AnwesendView: View {
             Button { m.pickDay(addDays(m.date, 1)) } label: { Image(systemName: "chevron.right") }
                 .buttonStyle(GButtonStyle()).frame(width: 56).disabled(m.date >= max).accessibilityLabel("Nächster Tag")
         }
-        if m.showCal { MonthCard(model: m) }
+        if m.showCal { MonthCard(model: m, max: max) }
         if l.groups.isEmpty {
             GCard {
                 VStack(alignment: .leading, spacing: Tok.space2) {
@@ -501,9 +512,11 @@ struct PickerField: View {
 /// Month calendar of the days with a training: green check = all recorded, amber ! = a group still open, dashed = still to come. Tap picks the day. Reloads after each save.
 private struct MonthCard: View {
     let model: AnwesendModel
+    /// Today, from the parent: a new day has to redraw the calendar.
+    let max: String
 
     var body: some View {
-        let m = model, max = today()
+        let m = model
         let mine = m.onlyMine ?? (m.loaded.map { l in l.groups.contains { $0.mine } && !l.groups.contains { $0.group.id == m.wantedGroup && !$0.mine } } ?? false)
         GCard {
             VStack(spacing: Tok.space2) {
@@ -529,7 +542,7 @@ private struct MonthCard: View {
             }
             .padding(Tok.space4)
         }
-        .task(id: "\(m.month)|\(m.version)") { await m.loadMonth() }
+        .task(id: "\(m.month)|\(m.version)|\(max)") { await m.loadMonth() }
     }
 }
 

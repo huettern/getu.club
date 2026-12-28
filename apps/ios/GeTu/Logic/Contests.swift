@@ -2,7 +2,8 @@ import Foundation
 
 // Port of the ranking functions of apps/web (ADR 0019 decision 3 and amendments); the shared cases are packets/getu/golden/contest.json. Grades are integers in hundredths.
 
-struct CScore: Decodable, Equatable { var id: String? = nil; var discipline: String; var value: Int }
+/// `valueCt` is the envelope as stored, which a save of this place sends back as the one it expects.
+struct CScore: Decodable, Equatable { var id: String? = nil; var discipline: String; var value: Int; var valueCt: String? = nil }
 struct CEntry: Decodable, Equatable { var id: String? = nil; var personId: String; var category: String; var disciplines: [String]; var scores: [CScore] }
 struct CContest: Decodable, Equatable {
     var id: String; var name: String? = nil; var date: String; var status: String; var disciplines: [String]; var entries: [CEntry]

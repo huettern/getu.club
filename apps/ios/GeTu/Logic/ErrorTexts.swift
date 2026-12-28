@@ -53,6 +53,8 @@ private let ACT_TEXT = [
     "training_cancelled": "Dieses Training fällt aus.",
     "forbidden": "Dafür fehlt dir die Berechtigung.",
     "read_only": READ_ONLY,
+    "keys_locked": "Dein Schlüssel ist gesperrt. Entsperre ihn und versuche es nochmals.",
+    "keys_not_released": "Ein Admin muss dich noch freigeben. Bis dahin kannst du das nicht speichern.",
     "unreadable": "Dieser Text lässt sich nicht lesen. Ersetze ihn, bevor du speicherst.",
     "key_epoch_stale": "Die Vereinsschlüssel haben gewechselt. Versuche es nochmals.",
     "id_taken": "Das hat nicht geklappt. Versuche es nochmals.",
@@ -70,6 +72,7 @@ private let ACT_TEXT = [
     "feature_off": "Diese Funktion ist für deinen Verein ausgeschaltet.",
 ]
 
+let CLUB_CHANGED = "Der Verein oder die Ansicht hat inzwischen gewechselt. Es wurde nichts gespeichert."
 let LOST_CHANGE = "Deine letzte Änderung wurde nicht gespeichert."
 let UNSAVED_GRADE = "Eine Note ist nicht gespeichert."
 let UNSAVED_LIST = "Eine Übung oder Liste hat ungespeicherte Änderungen."
@@ -77,8 +80,8 @@ let UNSAVED_LIST = "Eine Übung oder Liste hat ungespeicherte Änderungen."
 func endedTitle(_ name: String?) -> String { name.flatMap { $0.isEmpty ? nil : "Die Ansicht als \($0) ist beendet." } ?? "Die Ansicht ist beendet." }
 func endedText(lost: Bool, me: String?) -> String { [lost ? LOST_CHANGE : nil, me.map { "Du bist wieder \($0.isEmpty ? "du selbst" : $0)." }].compactMap { $0 }.joined(separator: " ") }
 
-/// Empty for `acting_ended` and `privacy_acceptance_required`, which have their own notice and screen.
+/// Empty for `acting_ended`, `privacy_acceptance_required` and `club_changed`, which have their own notice and screen.
 func errText(_ e: Error) -> String {
     let code = (e as? ApiError)?.code
-    return code == "acting_ended" || code == "privacy_acceptance_required" ? "" : code.flatMap { ACT_TEXT[$0] } ?? GENERIC_ERROR
+    return code == "acting_ended" || code == "privacy_acceptance_required" || code == "club_changed" ? "" : code.flatMap { ACT_TEXT[$0] } ?? GENERIC_ERROR
 }

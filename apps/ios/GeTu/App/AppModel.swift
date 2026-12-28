@@ -9,8 +9,8 @@ private let DISMISSAL = "getu.emailStep" // Same key as apps/web/src/emailStep.t
 
 struct AttendanceWish: Equatable { var date: String?; var group: String? }
 
-/// The ways out of a club that can drop unsaved attendance.
-enum Leave { case club, logout }
+/// The ways out of a club that can drop unsaved attendance, grades, Übungen and Listen.
+enum Leave { case club, logout, delete }
 
 /// Übungen and Listen with unsaved changes (and the one on screen), by id. An object, so a screen of an ended session writes into its own set and never into the next one's.
 @MainActor final class ListDrafts {
@@ -54,7 +54,11 @@ final class AppModel {
     var offline = false
     /// The server ended the session, which the login page says.
     var expired = false
-    /// «Verein wechseln» or «Abmelden», waiting for the answer about unsaved changes (`RootView` asks).
+    /// The sheet «Konto löschen» is open.
+    var deleting = false
+    /// The unlock sheet of a sealed save; true when the key was opened. A `var` so tests can answer it.
+    @ObservationIgnored var askUnlock: (AppModel) async -> Bool = askForUnlock
+    /// «Verein wechseln», «Abmelden» or «Konto löschen», waiting for the answer about unsaved changes (`RootView` asks).
     var leaving: Leave?
     /// Unsaved work of an expired session, given back when the same person, acting or not as before, opens the same club again.
     @ObservationIgnored private var kept: (who: [String?], attendance: AnwesendModel?, grades: [String: ContestModel], lists: ListDrafts)?
@@ -90,9 +94,43 @@ final class AppModel {
     /// Apple Push Notification service (APNs) token of this phone, and the one the server knows for the logged-in person.
     private var apnsToken: String?
     private var registeredToken: String?
+    /// Counts ended sessions: the server drops a push token with the login session that registered it.
+    private var sessions = 0
 
     init(env: String? = nil, ready: Bool = false, page: LoginPage? = nil, me: Components.Schemas.Me? = nil, club: Components.Schemas.Club? = nil, dismissal: Dismissal? = nil) {
         KeyModel.current = keys; self.env = env; self.ready = ready; self.page = page; self.me = me; self.club = club; self.dismissal = dismissal
+        keys.gate = { [weak self] in try await self?.readyToSeal($0, ask: $1) ?? false }
+    }
+
+    /// Before a save with a sealed field (crypto spec §5, `crypto/vectors/v1/fields-map.json`): a club with keys gets no plaintext from a device that does not hold them.
+    /// A locked key is asked for over the screen (not with `ask` false), so what was typed stays. With a read-only key nothing is saved.
+    /// True when the key was only obtained now: what was read without it has to be read again before it is sealed.
+    @discardableResult func readyToSeal(_ scopes: [Int], ask: Bool = true) async throws -> Bool {
+        guard club != nil, !keys.holds(scopes) else { return false }
+        func writable() throws { if !keys.readOnly.isEmpty { throw ApiError(status: 0, code: "read_only") } }
+        try writable()
+        let who = { [self.me?.id, self.me?.accountId, self.me?.actingRole, self.club?.id] }, before = who()
+        /// What was typed belongs to the club and view it was typed in: after a wait in another one nothing is saved.
+        func same() throws {
+            if who() == before { return }
+            if me != nil { show(CLUB_CHANGED) } // An ended session already shows the login.
+            throw ApiError(status: 0, code: "club_changed")
+        }
+        let ck = try await Api.call { try await Api.client.getClubKeys().ok.body.json }
+        try same()
+        guard ck.scopes.contains(where: { $0.scope == 1 && $0.epoch > 0 }) else { return false }
+        // No wrap for this account: nobody has released it yet, and unlocking would not help.
+        guard ck.wraps.contains(where: { $0.accountId?.lowercased() == me?.accountId.lowercased() }) else { throw ApiError(status: 0, code: "keys_not_released") }
+        if !keys.unlocked {
+            let opened = ask ? await askUnlock(self) : false
+            try same()
+            guard opened else { throw ApiError(status: 0, code: "keys_locked") }
+        } else { await keys.syncClub(me: me, club: club) } // A release or a rotation may have landed since the keys were loaded.
+        await keys.clubLoaded()
+        try same()
+        try writable()
+        guard keys.holds(scopes) else { throw ApiError(status: 0, code: keys.syncFailed ? "network" : "keys_not_released") }
+        return true
     }
 
     var needsClub: Bool { me != nil && (club == nil || switching) }
@@ -154,7 +192,7 @@ final class AppModel {
     private func load() async {
         let server = Api.baseURL
         // Read before any call: only a phone that was logged in is told that its session ended.
-        let hadSession = HTTPCookieStorage.shared.cookies(for: server)?.isEmpty == false
+        let hadSession = Api.cookies.cookies(for: server)?.isEmpty == false
         await loadHealth()
         let p = try? await Api.call { try await Api.client.getLoginPage().ok.body.json }
         guard server == Api.baseURL else { return }
@@ -183,7 +221,7 @@ final class AppModel {
 
     /// Forgets what belongs to the session: the next one may be another person or another server.
     private func endSession() {
-        me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); contests = ContestsModel(); listDrafts = ListDrafts(); switching = false; emailRequested = false; registeredToken = nil; ended = nil; endStuck = false; agreement = nil; feedbackFrom = nil; leaving = nil
+        sessions += 1; me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); contests = ContestsModel(); listDrafts = ListDrafts(); switching = false; emailRequested = false; registeredToken = nil; ended = nil; endStuck = false; agreement = nil; feedbackFrom = nil; leaving = nil; deleting = false
         UIApplication.shared.unregisterForRemoteNotifications() // A logged-out phone must not get the club's notices.
     }
 
@@ -251,7 +289,7 @@ final class AppModel {
         try await Api.call { _ = try await Api.client.acceptPrivacy(body: .json(.init(version: version))).noContent }
         await keys.resume(me)
         if !attendance.edits { attendance = AnwesendModel() }
-        contests = ContestsModel()
+        if !contests.unsavedGrades { contests = ContestsModel() }
         // The load that met the 403 counts as done: new screens must wait for the reload that `agreement = nil` starts.
         keys.resync()
         agreement = nil
@@ -314,9 +352,10 @@ final class AppModel {
     func pushToken(_ t: String) {
         apnsToken = t
         guard !Api.onProd, me != nil, me?.actingBy == nil, registeredToken != t else { return }
+        let session = sessions
         Task {
             // Not a coach: the API answers 403, which is fine; the next login retries.
-            if (try? await Api.call { try await Api.client.registerMyDevice(body: .json(.init(token: t, platform: "ios"))).noContent }) != nil { registeredToken = t }
+            if (try? await Api.call { try await Api.client.registerMyDevice(body: .json(.init(token: t, platform: "ios"))).noContent }) != nil { if session == sessions { registeredToken = t } }
         }
     }
 
@@ -354,7 +393,13 @@ final class AppModel {
     func leaveClub() { switching = true }
 
     /// Leaves at once, or first asks when something is unsaved.
-    func leave(_ how: Leave) { if attendance.edits || contests.unsavedGrades || listDrafts.unsaved { leaving = how } else { go(how) } }
+    func leave(_ how: Leave) { if unsaved { leaving = how } else { go(how) } }
+    var unsaved: Bool { attendance.edits || contests.unsavedGrades || listDrafts.unsaved }
+    var unsavedSummary: String {
+        let a = attendance
+        return [a.edits ? a.loaded.map { saveSummary($0.groups, a.diff, a.dayChanged, a.driversChanged) } : nil,
+                contests.unsavedGrades ? UNSAVED_GRADE : nil, listDrafts.unsaved ? UNSAVED_LIST : nil].compactMap { $0 }.joined(separator: "\n")
+    }
 
     /// The answer to that question: leave, after saving or else dropping the changes. An Übung or Liste is only saved on its own screen, so «Speichern» stays while one is unsaved.
     func go(_ how: Leave, saveFirst: Bool = false) {
@@ -364,12 +409,16 @@ final class AppModel {
                 for m in contests.models.values { await m.commitAll() }
                 guard !contests.unsavedGrades else { show(UNSAVED_GRADE); return }
                 guard !listDrafts.unsaved else { show(UNSAVED_LIST); return }
-            } else {
+            } else if how != .delete { // The deletion can still be cancelled; a successful one drops everything.
                 if attendance.edits { attendance = AnwesendModel() }
                 for m in contests.models.values { m.drafts = [:] }
                 listDrafts = ListDrafts()
             }
-            if how == .club { leaveClub() } else { logout() }
+            switch how {
+            case .club: leaveClub()
+            case .logout: logout()
+            case .delete: deleting = true
+            }
         }
     }
 

@@ -45,10 +45,8 @@ struct AgreementView: View {
 /// «Konto löschen» below the club selection and the agreement screen.
 struct DeleteAccountButton: View {
     let app: AppModel
-    @State private var open = false
     var body: some View {
-        GTextButton("Konto löschen", danger: true) { open = true }.accessibilityIdentifier("account.delete")
-            .sheet(isPresented: $open) { DeleteAccountView(app: app) { open = false } }
+        GTextButton("Konto löschen", danger: true) { app.leave(.delete) }.accessibilityIdentifier("account.delete")
     }
 }
 

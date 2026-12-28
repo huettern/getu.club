@@ -18,7 +18,7 @@ func openContest(_ c: ApiContest) -> CContest {
     let entries = c.entries.map { e in
         CEntry(id: e.id, personId: e.personId, category: k?.open(e.categoryCt, .contestCategory, row: e.id) ?? UNREADABLE, disciplines: e.disciplines, scores: e.scores.compactMap { s in
             guard let v = k?.open(s.valueCt, .contestScore, row: s.id).flatMap(storedGrade) else { bad += 1; return nil }
-            return CScore(id: s.id, discipline: s.discipline, value: v)
+            return CScore(id: s.id, discipline: s.discipline, value: v, valueCt: s.valueCt)
         })
     }
     return CContest(id: c.id, name: k?.open(c.nameCt, .contestName, row: c.id) ?? UNREADABLE, date: c.date, status: c.status, disciplines: c.disciplines, entries: entries, unreadable: bad)

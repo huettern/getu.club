@@ -31,6 +31,7 @@ struct RootView: View {
         .blockedWhileSwitching(app)
         .toastOverlay(app)
         .leaveQuestion(app)
+        .sheet(isPresented: Binding(get: { app.deleting }, set: { app.deleting = $0 })) { DeleteAccountView(app: app) { app.deleting = false } }
         .task { await app.start() }
         .task(id: KeySync(me: app.me?.id, club: app.club?.id, unlocked: app.keys.unlocked, agreed: app.agreement == nil)) { await app.keys.syncClub(me: app.me, club: app.club); await app.nameMe() }
         .onChange(of: phase) { _, p in if p == .active { Task { await app.resume() } } }
@@ -61,17 +62,13 @@ struct OfflineView: View {
 }
 
 extension View {
-    /// Asks before «Verein wechseln» or «Abmelden» drops unsaved changes.
+    /// Asks before «Verein wechseln», «Abmelden» or «Konto löschen» drops unsaved changes.
     func leaveQuestion(_ app: AppModel) -> some View {
         alert("Ungespeicherte Änderungen", isPresented: Binding(get: { app.leaving != nil }, set: { if !$0 { app.leaving = nil } }), presenting: app.leaving) { how in
             Button("Speichern") { app.go(how, saveFirst: true) }
             Button("Verwerfen", role: .destructive) { app.go(how) }
             Button("Abbrechen", role: .cancel) {}
-        } message: { _ in
-            let a = app.attendance
-            Text([a.edits ? a.loaded.map { saveSummary($0.groups, a.diff, a.dayChanged, a.driversChanged) } : nil,
-                  app.contests.unsavedGrades ? UNSAVED_GRADE : nil, app.listDrafts.unsaved ? UNSAVED_LIST : nil].compactMap { $0 }.joined(separator: "\n"))
-        }
+        } message: { _ in Text(app.unsavedSummary) }
     }
 
     /// The one-line message at the bottom; covers need it too, as the root's overlay lies below them.
@@ -178,7 +175,6 @@ struct MoreView: View {
     @State private var switching = false
     @State private var choice: ActingChoice?
     @State private var feedback = false
-    @State private var deleting = false
     @State private var changing = false
     @State private var fbDraft = FeedbackDraft()
     @State private var fbPage: Components.Schemas.FeedbackPage?
@@ -238,7 +234,7 @@ struct MoreView: View {
                         .accessibilityIdentifier("more.help")
                     Button { app.leave(.logout) } label: { Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right") }
                         .foregroundStyle(Tok.ink).accessibilityIdentifier("more.logout")
-                    if me?.actingBy == nil { Button(role: .destructive) { deleting = true } label: { Label("Konto löschen", systemImage: "trash") }.accessibilityIdentifier("more.delete") }
+                    if me?.actingBy == nil { Button(role: .destructive) { app.leave(.delete) } label: { Label("Konto löschen", systemImage: "trash") }.accessibilityIdentifier("more.delete") }
                 } header: { Text("Konto") } footer: {
                     Text(versionLine(app: Api.appVersion, server: app.serverVersion)).tok("label").fontWeight(.regular).foregroundStyle(Tok.inkMuted)
                         .accessibilityElement(children: .ignore).accessibilityLabel(versionLine(app: Api.appVersion, server: app.serverVersion))
@@ -251,7 +247,6 @@ struct MoreView: View {
             .onAppear { if app.contestWish != nil { contestsOpen = true } }
             .fullScreenCover(isPresented: $elemente) { VStack(spacing: 0) { ActingBar(app: app).zIndex(1); ActingEndedNotice(app: app); Banners(app: app); ElementeView(app: app) }.blockedWhileSwitching(app).toastOverlay(app) }
             .sheet(isPresented: $changing) { ChangePasswordView(app: app) { changing = false } }
-            .sheet(isPresented: $deleting) { DeleteAccountView(app: app) { deleting = false } }
             .sheet(isPresented: $feedback) {
                 if let me { FeedbackSheet(me: me, page: fbPage, screen: fbShot, draft: $fbDraft, onSent: { feedback = false; fbDraft = FeedbackDraft(); app.show(THANKS) }, onClose: { feedback = false }) }
             }

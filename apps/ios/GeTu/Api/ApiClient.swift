@@ -10,11 +10,18 @@ struct ApiError: Error, Equatable, Sendable {
     var retryAfter: Int? = nil
     /// Only with `last_admin` of `deleteAccount`: the clubs whose only admin the account is.
     var clubs: [ProblemClub] = []
+    /// Only with `list_stale` of a grade saved with its expected envelope: what is stored instead.
+    var stored: StoredGrade? = nil
     /// No answer, or one that says to come back later: the same call may work next time.
     var unreachable: Bool { status == 0 || status == 429 || status >= 500 }
 }
 
 struct ProblemClub: Equatable, Sendable { var id: String; var name: String }
+/// `current` of a grade conflict; `row` nil: the grade was removed.
+struct StoredGrade: Equatable, Sendable {
+    struct Row: Equatable, Sendable { var id: String; var valueCt: String }
+    var row: Row?
+}
 
 extension Notification.Name {
     /// 401 `unauthenticated` from any call: the app goes back to login.
@@ -79,6 +86,7 @@ struct ProblemMiddleware: ClientMiddleware {
         next: @Sendable (HTTPRequest, HTTPBody?, URL) async throws -> (HTTPResponse, HTTPBody?)
     ) async throws -> (HTTPResponse, HTTPBody?) {
         let (response, responseBody) = try await next(request, body, baseURL)
+        Api.saveSession()
         guard response.status.code >= 400 else { return (response, responseBody) }
         var data = Data()
         if let responseBody { data = try await Data(collecting: responseBody, upTo: 1 << 20) }
@@ -86,7 +94,7 @@ struct ProblemMiddleware: ClientMiddleware {
     }
 }
 
-/// The one API client. The session cookie lives in `HTTPCookieStorage.shared`, so it survives restarts without code here.
+/// The one API client. The session cookie survives restarts through `SessionStore`.
 enum Api {
     static let prodKey = "getu.prodServer"
     private static func info(_ key: String) -> String { Bundle.main.object(forInfoDictionaryKey: key) as? String ?? "" }
@@ -103,8 +111,8 @@ enum Api {
     static let clientHeader = "ios/" + appVersion
     /// A `var` so tests can put a stubbed `URLSession` in its place.
     nonisolated(unsafe) static var session: URLSession = {
-        let c = URLSessionConfiguration.default
-        c.httpCookieStorage = .shared
+        let c = URLSessionConfiguration.ephemeral // Its own cookie storage, in memory only.
+        SessionStore.load(into: c.httpCookieStorage!)
         c.httpCookieAcceptPolicy = .always
         c.urlCache = nil // Names and attendance must not stay on disk after logout.
         return URLSession(configuration: c)
@@ -139,7 +147,10 @@ enum Api {
         if status == 403 && code == "feature_off" { NotificationCenter.default.post(name: .apiFeatureOff, object: nil) }
         if status == 403 && code == "privacy_acceptance_required" { NotificationCenter.default.post(name: .apiPrivacyRequired, object: nil) }
         let clubs = (p?["clubs"] as? [[String: Any]] ?? []).compactMap { c in (c["id"] as? String).map { ProblemClub(id: $0, name: c["name"] as? String ?? "") } }
-        return ApiError(status: status, code: code, retryAfter: p?["retryAfter"] as? Int, clubs: clubs)
+        let stored = p?["current"].map { c in
+            StoredGrade(row: (c as? [String: Any]).flatMap { o in (o["id"] as? String).flatMap { id in (o["valueCt"] as? String).map { StoredGrade.Row(id: id, valueCt: $0) } } })
+        }
+        return ApiError(status: status, code: code, retryAfter: p?["retryAfter"] as? Int, clubs: clubs, stored: stored)
     }
 
     static func me() async throws -> Components.Schemas.Me { try await call { try await client.getMe().ok.body.json } }
@@ -162,14 +173,21 @@ enum Api {
         if let body { r.setValue(type, forHTTPHeaderField: "Content-Type"); r.httpBody = body }
         let (data, response): (Data, URLResponse)
         do { (data, response) = try await session.data(for: r) } catch { throw ApiError(status: 0, code: "network") }
+        saveSession()
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0
         if status >= 400 || status == 0 { throw problem(status: status, data, write: method != "GET") }
         return (data, (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Content-Type") ?? "")
     }
 
-    /// Drops the session cookie (logout).
+    static var cookies: HTTPCookieStorage { session.configuration.httpCookieStorage! }
+    static func saveSession() { SessionStore.save(cookies) }
+
+    /// Drops the session cookie of the server in use (logout); the other server's stays.
     static func forgetSession() {
-        for c in HTTPCookieStorage.shared.cookies(for: baseURL) ?? [] { HTTPCookieStorage.shared.deleteCookie(c) }
+        // The shared storage holds it only where the move to the Keychain failed.
+        for jar in [cookies, .shared] { for c in jar.cookies(for: baseURL) ?? [] { jar.deleteCookie(c) } }
+        SessionStore.clear()
+        saveSession()
     }
 }
 

@@ -26,6 +26,7 @@ final class UebungenModel {
     /// «Neue Übung oder Liste»: an empty one called «Neue Übung» (with its Gerät) or «Neue Liste»; the new id, or nil with the error set.
     func create(app: String?) async -> String? {
         do {
+            _ = try await KeyModel.current?.beforeSeal([1, 2])
             let b = try sealedList(listInput(app != nil ? "routine" : "list", app != nil ? "Neue Übung" : "Neue Liste", app, nil, [], [], []), row: newId(), create: true)
             return try await Api.call { try await Api.client.createElementList(body: .json(b)).created.body.json.id }
         } catch { self.error = errText(error); return nil }

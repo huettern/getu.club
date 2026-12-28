@@ -30,7 +30,8 @@ final class ContestModelTests: XCTestCase {
 
     private func json(_ o: Any) -> Data { try! JSONSerialization.data(withJSONObject: o) }
     private func put(_ sent: Data, _ d: String) -> StubURLProtocol.Reply {
-        let id = (try! JSONSerialization.jsonObject(with: sent) as! [String: Any])["id"] as! String, ct = (try! JSONSerialization.jsonObject(with: sent) as! [String: Any])["valueCt"] as! String
+        // The test host app's own start-up calls can reach the stub too; they have no body.
+        guard let o = (try? JSONSerialization.jsonObject(with: sent)) as? [String: Any], let id = o["id"] as? String, let ct = o["valueCt"] as? String else { return .init(status: 500) }
         return .init(body: json(["id": id, "discipline": d, "valueCt": ct, "updatedAt": "2027-03-20T10:00:00.000Z"]))
     }
     private func serverContest(p2RE: Int?) -> Data {
@@ -49,7 +50,8 @@ final class ContestModelTests: XCTestCase {
         XCTAssertEqual(1, StubURLProtocol.log.count)
         let r = StubURLProtocol.log[0]
         XCTAssertEqual("PUT", r.method); XCTAssertTrue(r.path.hasSuffix("/contests/\(cid)/entries/\(p1)/scores/RE"), r.path)
-        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: r.body) as? [String: String])
+        let body = try XCTUnwrap(JSONSerialization.jsonObject(with: r.body) as? [String: Any]).compactMapValues { $0 as? String }
+        XCTAssertTrue(String(decoding: r.body, as: UTF8.self).contains("\"expectedValueCt\":null"), "a new grade expects none")
         XCTAssertEqual("935", k.open(try XCTUnwrap(body["valueCt"]), .contestScore, row: try XCTUnwrap(body["id"])))
         XCTAssertNil(m.drafts[ContestModel.key(p1, "RE")])
         XCTAssertEqual(935, m.entry(p1)?.grade("RE")); XCTAssertEqual("9.35", m.text(p1, "RE"))
@@ -101,24 +103,14 @@ final class ContestModelTests: XCTestCase {
         XCTAssertEqual("9.20", m.text(p2, "RE"))
     }
 
-    /// 409 list_stale: the contest is read again, the typed value stays for «nochmals senden», and the retry uses the stored id.
-    func testListStaleReloadsAndKeepsTheTypedValue() async {
-        let body = serverContest(p2RE: nil), stale = json(["code": "list_stale", "title": "x", "status": 409])
-        StubURLProtocol.handler = { method, _, _ in method == "PUT" ? .init(status: 409, body: stale) : .init(body: body) }
-        let m = model()
-        m.edit(p1, "RE", "9.35"); await m.commit(p1, "RE")
-        XCTAssertEqual(GradeDraft(text: "9.35", state: .failed), m.drafts[ContestModel.key(p1, "RE")])
-        XCTAssertEqual("", m.error)
-        XCTAssertEqual(900, m.entry(p1)?.grade("RE"))
-        StubURLProtocol.handler = { _, _, b in self.put(b, "RE") }
-        await m.commit(p1, "RE")
-        let sent = try? JSONSerialization.jsonObject(with: StubURLProtocol.log.last!.body) as? [String: String]
-        XCTAssertEqual(s1, sent?["id"]); XCTAssertEqual(935, m.entry(p1)?.grade("RE"))
-    }
-
     // The save cases of apps/web/src/gradeSave.test.ts.
 
-    private func sentIds() -> [String] { StubURLProtocol.log.compactMap { (try? JSONSerialization.jsonObject(with: $0.body) as? [String: String])?["id"] } }
+    private func sentIds() -> [String] { StubURLProtocol.log.compactMap { sentBody($0.body)["id"] } }
+    private nonisolated func sentBody(_ b: Data) -> [String: String] { ((try? JSONSerialization.jsonObject(with: b)) as? [String: Any] ?? [:]).compactMapValues { $0 as? String } }
+    private func row(_ id: String, _ ct: String) -> [String: Any] { ["id": id, "discipline": "RE", "valueCt": ct, "updatedAt": "2027-03-20T10:00:00.000Z"] }
+    private func stale(_ current: [String: Any]?) -> StubURLProtocol.Reply { .init(status: 409, body: json(["code": "list_stale", "title": "x", "status": 409, "current": current.map { $0 as Any } ?? NSNull()])) }
+    private var fail: StubURLProtocol.Reply { .init(status: 500, body: json(["code": "internal", "title": "x", "status": 500])) }
+    private func stored(_ value: Int, _ id: String) -> CScore { CScore(id: id, discipline: "RE", value: value, valueCt: k.seal(String(value), .contestScore, row: id)!) }
 
     func testACorrectionGoesAfterTheSaveUnderWayUnderTheSameId() async throws {
         StubURLProtocol.handler = { _, _, b in Thread.sleep(forTimeInterval: 0.3); return self.put(b, "RE") }
@@ -166,6 +158,85 @@ final class ContestModelTests: XCTestCase {
         m.drafts = [:]
         await first.value; await second.value
         XCTAssertEqual(1, StubURLProtocol.log.count)
+    }
+
+    func testAGradeTypedAfterADiscardIsADraftAgain() async {
+        StubURLProtocol.handler = { _, _, b in self.put(b, "RE") }
+        let m = model()
+        m.edit(p1, "RE", "935"); m.drafts = [:]
+        m.edit(p1, "RE", "945"); await m.commitAll()
+        XCTAssertEqual(945, m.entry(p1)?.grade("RE"))
+    }
+
+    func testTheEnvelopeTheUserSawIsExpectedAndARetrySendsTheSameOne() async {
+        let seen = stored(900, s1)
+        let m = model(scores1: [seen])
+        m.edit(p1, "RE", "8.00")
+        m.contest.entries[0].scores = [stored(950, s1)] // a refresh
+        StubURLProtocol.handler = { _, _, _ in self.fail }
+        await m.commit(p1, "RE"); await m.commit(p1, "RE")
+        let bodies = StubURLProtocol.log.map { sentBody($0.body) }
+        XCTAssertEqual(2, bodies.count)
+        XCTAssertEqual([seen.valueCt!, seen.valueCt!], bodies.map { $0["expectedValueCt"] })
+        XCTAssertEqual(bodies[0], bodies[1])
+    }
+
+    func testANewerGradeIsShownAndOverwrittenOnlyWhenTheUserSaysSo() async {
+        let seen = stored(900, s1), theirs = stored(950, s1), key = ContestModel.key(p1, "RE")
+        let m = model(scores1: [seen])
+        let conflict = stale(row(s1, theirs.valueCt!))
+        StubURLProtocol.handler = { _, _, _ in conflict }
+        m.edit(p1, "RE", "8.00"); await m.commit(p1, "RE")
+        XCTAssertEqual(Theirs(score: theirs), m.drafts[key]?.theirs)
+        XCTAssertEqual("8.00", m.text(p1, "RE"))
+        await m.leaveField(p1, "RE"); await m.commitAll() // leaving the screen sends nothing over theirs
+        XCTAssertEqual(seen.valueCt, sentBody(StubURLProtocol.log.last!.body)["expectedValueCt"])
+        XCTAssertTrue(m.drafts[key] != nil)
+        StubURLProtocol.handler = { _, _, b in self.put(b, "RE") }
+        await m.keepMine(p1, "RE")
+        XCTAssertEqual(theirs.valueCt, sentBody(StubURLProtocol.log.last!.body)["expectedValueCt"])
+        XCTAssertEqual(800, m.entry(p1)?.grade("RE")); XCTAssertTrue(m.drafts.isEmpty)
+        let gone = stale(nil)
+        StubURLProtocol.handler = { _, _, _ in gone }
+        m.edit(p1, "RE", "7.00"); await m.commit(p1, "RE")
+        XCTAssertEqual(Theirs(score: nil), m.drafts[key]?.theirs)
+        m.keepTheirs(p1, "RE")
+        XCTAssertTrue(m.drafts.isEmpty); XCTAssertNil(m.entry(p1)?.grade("RE"))
+    }
+
+    func testAStoredGradeThatDoesNotOpenIsNotOfferedForOverwriting() async {
+        let conflict = stale(row(s1, "AAAA")), m = model()
+        StubURLProtocol.handler = { _, _, _ in conflict }
+        m.edit(p1, "RE", "8.00"); await m.commit(p1, "RE")
+        await m.keepMine(p1, "RE")
+        XCTAssertEqual(true, m.drafts[ContestModel.key(p1, "RE")]?.theirs?.unreadable)
+        XCTAssertEqual(1, StubURLProtocol.log.count)
+    }
+
+    func testOurOwnSaveWhoseAnswerWasLostIsTakenForOurs() async {
+        let m = model()
+        StubURLProtocol.handler = { _, _, _ in self.fail }
+        m.edit(p1, "RE", "935"); await m.commit(p1, "RE")
+        let first = sentBody(StubURLProtocol.log[0].body)
+        let conflict = stale(row(first["id"]!, first["valueCt"]!))
+        StubURLProtocol.handler = { _, _, b in self.sentBody(b)["expectedValueCt"] == nil ? conflict : self.put(b, "RE") }
+        m.edit(p1, "RE", "945"); await m.commit(p1, "RE")
+        XCTAssertEqual(first["valueCt"], sentBody(StubURLProtocol.log.last!.body)["expectedValueCt"])
+        XCTAssertEqual(945, m.entry(p1)?.grade("RE")); XCTAssertTrue(m.drafts.isEmpty)
+    }
+
+    func testAFirstGradeWhoseAnswerWasLostIsClearedUnderItsOwnEnvelope() async {
+        let m = model()
+        StubURLProtocol.handler = { _, _, _ in self.fail }
+        m.edit(p1, "RE", "935"); await m.commit(p1, "RE")
+        let ct = sentBody(StubURLProtocol.log[0].body)["valueCt"]!
+        StubURLProtocol.handler = { _, _, _ in .init(status: 204) }
+        m.edit(p1, "RE", ""); await m.commit(p1, "RE")
+        XCTAssertEqual("DELETE", StubURLProtocol.log.last?.method)
+        XCTAssertEqual(ct, StubURLProtocol.queries.last?.removingPercentEncoding?.replacingOccurrences(of: "expectedValueCt=", with: ""))
+        XCTAssertTrue(m.drafts.isEmpty)
+        m.edit(p1, "RE", ""); await m.commit(p1, "RE")
+        XCTAssertEqual(2, StubURLProtocol.log.count)
     }
 
     func testTheContestKeepsItsDraftsAfterTheScreenIsLeft() {

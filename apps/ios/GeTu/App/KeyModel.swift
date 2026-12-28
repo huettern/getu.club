@@ -17,7 +17,7 @@ enum KeyFailure: Error, Equatable {
 /// Salt and parameters, or the old flow.
 enum Prelogin: Equatable { case old, params(KdfParams) }
 
-private let SEEN = "getu.preloginSeen", HEAD = "getu.rosterHead.", FLOOR = "getu.epochFloor."
+private let SEEN = "getu.preloginSeen", SHEET_OPEN = "getu.sheetOpen.", HEAD = "getu.rosterHead.", FLOOR = "getu.epochFloor."
 
 /// The account's keys on this device (crypto spec §4 and §6): setup at login, unlock, the roster check and the club keys the person holds. Memory only; nothing here is written to disk but the device method's Keychain items.
 @Observable @MainActor
@@ -28,8 +28,14 @@ final class KeyModel {
     private var checkedUnlockKey: Bytes?
     /// The account has a key that is not open yet: the unlock screen shows.
     var locked = false
-    /// The recovery sheet of a key set up just now, shown once.
+    /// The recovery sheet just made, shown once; until `confirmSheet` the account is flagged and the next unlock makes a new one.
     var sheet: String?
+    /// The sheet on screen replaces one that was never confirmed.
+    private(set) var sheetRenewed = false
+    private var sheetAccount = ""
+    /// Run before a save with a sealed field; `AppModel.readyToSeal`.
+    var gate: ([Int], Bool) async throws -> Bool = { _, _ in false }
+    func beforeSeal(_ scopes: [Int], ask: Bool = true) async throws -> Bool { try await gate(scopes, ask) }
     var warning = ""
     /// What the roster check of the club in view found (`syncClub`).
     var clubWarning = ""
@@ -56,18 +62,23 @@ final class KeyModel {
     private var locks = 0
 #if DEBUG
     func setTestKeys(clubId: Bytes, scope: Int, epoch: Int, key: Bytes) { self.clubId = clubId; sealKeys[scope] = (epoch, key); scopeKeys[scope] = [epoch: key] }
+    /// As `syncClub` leaves a scope below its epoch floor.
+    func setTestReadOnly(_ scopes: Set<Int>) { readOnly = scopes; sealKeys = [:] }
 #endif
     /// Scopes whose current epoch is below this device's epoch floor: read-only until a club load shows a current epoch at or above it (ADR 0023).
     private(set) var readOnly: Set<Int> = []
     /// The views and models that seal and open fields reach the keys through here; set by `AppModel`.
     nonisolated(unsafe) static weak var current: KeyModel?
     var unlocked: Bool { account != nil }
+    /// This device can seal every one of `scopes` for the club in view. People (2) and J+S (3) stay plaintext by the server's rule until a second admin has a key.
+    func holds(_ scopes: [Int]) -> Bool { !sealKeys.isEmpty && scopes.allSatisfy { sealKeys[$0] != nil || $0 > 1 && keyedAdmins < 2 } }
+    private var keyedAdmins = 0
 
     /// Once a device has seen `prelogin` answer it never takes the old password flow again (ADR 0020 decision 2, a server cannot talk it back into sending the password).
     var keyed: Bool { UserDefaults.standard.bool(forKey: SEEN) }
     var deviceOffered: Bool { DeviceKey.exists }
 
-    private func dropClubKeys() { generation += 1; scopeKeys = [:]; sealKeys = [:]; readOnly = []; clubId = nil; syncedClub = nil; syncFailed = false }
+    private func dropClubKeys() { generation += 1; scopeKeys = [:]; sealKeys = [:]; keyedAdmins = 0; readOnly = []; clubId = nil; syncedClub = nil; syncFailed = false }
 
     /// Another person in the same club: `clubLoaded` waits again for the sync that follows.
     func resync() { syncedClub = nil }
@@ -112,7 +123,7 @@ final class KeyModel {
 
     private func openOrSetUp(_ me: Components.Schemas.Me, authKey: Bytes, unlockKey: Bytes) async {
         do {
-            do { try open(try await fetch(), key: unlockKey, method: "password", me: me) }
+            do { try open(try await fetch(), key: unlockKey, method: "password", me: me); await renewSheet(me) }
             catch let e as ApiError where e.status == 404 && e.code == "key_missing" { try await setUp(me, authKey: authKey, unlockKey: unlockKey) }
         } catch let e as ApiError where e.code == "privacy_acceptance_required" {
             pending = (me, authKey, unlockKey)
@@ -129,7 +140,7 @@ final class KeyModel {
     private func fetch() async throws -> Components.Schemas.AccountKey { try await Api.call { try await Api.client.getAccountKey().ok.body.json } }
 
     private func setUp(_ me: Components.Schemas.Me, authKey: Bytes, unlockKey: Bytes) async throws {
-        guard let id = accountId(me)?.bytes else { throw KeyFailure.noAccount }
+        guard let (name, id) = accountId(me) else { throw KeyFailure.noAccount }
         let k = Keys.newAccountKeys(), amk = Keys.random(32), recovery = Keys.random(32)
         let input = Components.Schemas.AccountKeyInput(
             suite: Int(Keys.suite), xPk: k.xPk.b64u, sPk: k.sPk.b64u, sig: Keys.selfSig(k, accountId: id).b64u, sealAmk: Keys.sealAmk(amk, k, accountId: id).b64u,
@@ -138,9 +149,25 @@ final class KeyModel {
                 .init(method: "recovery", methodId: "", wrapped: Keys.wrapAmk(amk, key: Keys.recoveryWrapKey(secret: recovery), accountId: id, method: "recovery").b64u),
             ],
             currentAuthKey: authKey.b64u)
+        // Flagged before the upload: an app that dies from here on has a key whose sheet nobody kept.
+        UserDefaults.standard.set(true, forKey: SHEET_OPEN + name)
         _ = try await Api.call { try await Api.client.putAccountKey(body: .json(input)).ok }
         opened(k, amk, id)
-        sheet = Keys.Sheet.text(recovery)
+        show(recovery, name, renewed: false)
+    }
+
+    private func show(_ secret: Bytes, _ account: String, renewed: Bool) { sheetAccount = account; sheetRenewed = renewed; sheet = Keys.Sheet.text(secret) }
+
+    /// «Hast du das Blatt gesichert?» was answered with yes.
+    func confirmSheet() { UserDefaults.standard.removeObject(forKey: SHEET_OPEN + sheetAccount); sheet = nil }
+
+    /// A sheet that was never confirmed is gone with the app's memory: replaces the recovery row and shows the new one. A failure leaves the flag for the next unlock.
+    private func renewSheet(_ me: Components.Schemas.Me?) async {
+        guard let amk, let (name, id) = accountId(me), UserDefaults.standard.bool(forKey: SHEET_OPEN + name) else { return }
+        let secret = Keys.random(32), before = locks
+        let row = Components.Schemas.UnlockInput(method: "recovery", methodId: "", wrapped: Keys.wrapAmk(amk, key: Keys.recoveryWrapKey(secret: secret), accountId: id, method: "recovery").b64u)
+        guard (try? await Api.call({ _ = try await Api.client.putUnlock(body: .json(row)).ok })) != nil, before == locks else { return }
+        show(secret, name, renewed: true)
     }
 
     /// Opens `seal_amk` with the `amk` that `key` unwraps from a row of `method`; the keys inside must be the ones published, or the account key is not this device's.
@@ -204,13 +231,15 @@ final class KeyModel {
         catch { if server == Api.baseURL { warning = NOT_READY } }
     }
 
-    func unlock(password: String, me: Components.Schemas.Me?) async throws {
+    /// `renew` false: no new recovery sheet now, because its screen would replace the one somebody is typing in.
+    func unlock(password: String, me: Components.Schemas.Me?, renew: Bool = true) async throws {
         let before = locks
         guard let email = me?.email, case .params(let p) = try await prelogin(email) else { throw KeyFailure.wrongPassword }
         let ak = try await fetch(), key = try await derive(password, p).unlockKey
         guard before == locks else { return }
         try open(ak, key: key, method: "password", me: me)
         checkedUnlockKey = nil // the password row exists, so there is nothing to refill
+        if renew { await renewSheet(me) }
     }
 
     func unlock(sheet text: String, me: Components.Schemas.Me?) async throws {
@@ -225,10 +254,12 @@ final class KeyModel {
             _ = try? await Api.call { try await Api.client.putUnlock(body: .json(row)).ok }
         }
         checkedUnlockKey = nil
+        // Whoever typed a sheet has it.
+        if let name = accountId(me)?.text { UserDefaults.standard.removeObject(forKey: SHEET_OPEN + name) }
     }
 
     /// Face ID, Touch ID or the passcode releases `amk`; the account key it opens must be the published one.
-    func unlockDevice(me: Components.Schemas.Me?) async throws {
+    func unlockDevice(me: Components.Schemas.Me?, renew: Bool = true) async throws {
         let before = locks
         // The Keychain blocks its thread until Face ID or the passcode is done, so it runs off the main actor.
         guard let (amk, id) = await Task.detached(operation: { DeviceKey.load() }).value else { throw KeyFailure.noDevice }
@@ -236,6 +267,7 @@ final class KeyModel {
         guard before == locks else { return }
         guard let sealed = Bytes(b64u: ak.sealAmk), let xPk = Bytes(b64u: ak.xPk), let sPk = Bytes(b64u: ak.sPk), let k = Keys.openAmk(amk, sealAmk: sealed, accountId: id), k.xPk == xPk, k.sPk == sPk else { throw KeyFailure.noDevice }
         opened(k, amk, id, viaDevice: true)
+        if renew { await renewSheet(me) }
     }
 
     /// Logout: the keys go and so does the device method, which is for a signed-in device.
@@ -271,6 +303,7 @@ final class KeyModel {
                 scopeKeys = [:]; sealKeys = [:]
                 let keys = try await Api.call { try await Api.client.getClubKeys().ok.body.json }
                 guard started == generation else { return }
+                keyedAdmins = keys.keyedAdmins
                 let current = Dictionary(keys.scopes.map { ($0.scope, $0) }, uniquingKeysWith: { a, _ in a })
                 for w in keys.wraps where w.accountId?.lowercased() == mine {
                     let scope = current[w.scope]

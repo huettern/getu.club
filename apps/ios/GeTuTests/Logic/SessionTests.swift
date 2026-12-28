@@ -103,7 +103,7 @@ final class SessionTests: XCTestCase {
         let first = AppModel()
         await first.reconnect()
         XCTAssertFalse(first.expired); XCTAssertFalse(first.offline)
-        HTTPCookieStorage.shared.setCookie(HTTPCookie(properties: [.name: "session", .value: "x", .path: "/", .domain: Api.baseURL.host()!])!)
+        Api.cookies.setCookie(HTTPCookie(properties: [.name: "session", .value: "x", .path: "/", .domain: Api.baseURL.host()!])!)
         defer { Api.forgetSession() }
         let app = AppModel()
         await app.reconnect()
@@ -152,12 +152,214 @@ final class SessionTests: XCTestCase {
         return m
     }
 
+    /// With a read-only key nothing sealed goes out, and nothing goes out in plaintext instead.
+    func testAReadOnlyKeySavesNeitherAHintNorAttendance() async {
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        app.keys.setTestKeys(clubId: uuidBytes(u(1))!, scope: 1, epoch: 1, key: Keys.random(32))
+        app.keys.setTestReadOnly([2])
+        app.askUnlock = { _ in XCTFail("unlocking would not help"); return false }
+        StubURLProtocol.handler = { @Sendable _, _, _ in .init(status: 500) }
+        let group = AttGroup(leaders: [], leadersPrefilled: false, openSlots: 0, group: .init(id: u(5), name: "Ti 4", level: "", training: .init(id: u(6), name: "T")), sessionId: nil, readOnly: false, startTime: nil, endTime: nil, mine: true, recordedBy: nil, recordedAt: nil, empty: false, skipped: false, members: [.init(id: u(7), name: "Mia", present: false, moved: false)])
+        app.attendance = AnwesendModel(loaded: AttendanceDay(date: "2027-03-20", kind: V.Training, recorded: false, drivers: [], groups: [group], log: []))
+        app.attendance.toggle(group, u(7))
+        StubURLProtocol.log = []
+        _ = await app.attendance.save(meId: u(98))
+        let err = await ElementModel().saveHint(1, nil, "Arme gestreckt")
+        XCTAssertEqual(app.attendance.error, errText(ApiError(status: 0, code: "read_only")))
+        XCTAssertEqual(err, errText(ApiError(status: 0, code: "read_only")))
+        XCTAssertTrue(StubURLProtocol.log.allSatisfy { $0.method == "GET" })
+    }
+
+    func testTheUnlockSheetGoesWhenTheSessionEnds() async throws {
+        StubURLProtocol.handler = { @Sendable _, _, _ in .init(status: 500) }
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        let root = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.keyWindow }.first?.rootViewController)
+        var answers: [Bool] = []
+        let asked = Task { answers.append(await askForUnlock(app)) }
+        for _ in 0..<200 where root.presentedViewController?.viewIfLoaded?.window == nil { try await Task.sleep(for: .milliseconds(20)) }
+        try await Task.sleep(for: .milliseconds(700)) // the presentation animation
+        XCTAssertNotNil(root.presentedViewController)
+        XCTAssertEqual(answers, [], "the sheet waits")
+        app.sessionExpired()
+        for _ in 0..<200 where answers.isEmpty || root.presentedViewController != nil { try await Task.sleep(for: .milliseconds(20)) }
+        XCTAssertEqual(answers, [false])
+        XCTAssertNil(root.presentedViewController)
+        asked.cancel()
+    }
+
+    /// A save that waited on the unlock when the session ended sends nothing and shows no «Verein gewechselt» on the login.
+    func testASessionEndedDuringTheUnlockSavesNothing() async {
+        let keyed = #"{"scopes":[{"scope":1,"epoch":1,"rotate":false}],"wraps":[{"scope":1,"epoch":1,"accountId":"\#(u(900))","wrapped":"AA","signerAccountId":"\#(u(900))","sig":"AA"}],"keyedAdmins":2,"escrowAt":null,"escrowBy":null}"#
+        StubURLProtocol.handler = { @Sendable _, _, _ in .init(body: Data(keyed.utf8)) }
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        app.askUnlock = { app in app.sessionExpired(); return false }
+        StubURLProtocol.log = []
+        _ = await ElementModel().saveHint(1, nil, "Arme gestreckt")
+        XCTAssertNotEqual(app.toast, CLUB_CHANGED)
+        XCTAssertTrue(StubURLProtocol.log.allSatisfy { $0.method == "GET" })
+    }
+
+    /// A grade says why there is no key; a contest never opens the unlock sheet.
+    func testAGradeWithoutAKeySaysLockedOrNotReleased() async {
+        let wrap = #"{"scope":1,"epoch":1,"accountId":"\#(u(900))","wrapped":"AA","signerAccountId":"\#(u(900))","sig":"AA"}"#
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        app.askUnlock = { _ in XCTFail("no sheet for contests"); return false }
+        for (wraps, code) in [(wrap, "keys_locked"), ("", "keys_not_released")] {
+            let keyed = #"{"scopes":[{"scope":1,"epoch":1,"rotate":false}],"wraps":[\#(wraps)],"keyedAdmins":2,"escrowAt":null,"escrowBy":null}"#
+            StubURLProtocol.handler = { @Sendable _, _, _ in .init(body: Data(keyed.utf8)) }
+            let m = typeGrade(app)
+            m.edit(u(72), "RE", "9.5")
+            StubURLProtocol.log = []
+            await m.commit(u(72), "RE")
+            XCTAssertEqual(m.error, errText(ApiError(status: 0, code: code)))
+            XCTAssertTrue(StubURLProtocol.log.allSatisfy { $0.method == "GET" })
+            m.drafts = [:]
+        }
+    }
+
     func testLeavingWithAnUnsavedGradeAsks() {
         var s = me; s.club = club(1)
         let app = AppModel(ready: true, me: s, club: club(1))
         _ = typeGrade(app)
         app.leave(.logout)
         XCTAssertEqual(app.leaving, .logout)
+    }
+
+    private func dirtyList(_ app: AppModel) {
+        let m = UebungModel(base: ElementListDoc(id: u(80), kind: "list", name: "L", items: [], people: [], groups: [], updatedAt: Date(), updatedBy: .init(id: u(98), name: "Lea")))
+        m.edit { $0.name = "Neu" }
+        app.listDrafts.models[u(80)] = m
+    }
+
+    func testDeletingTheAccountAsksAndDiscardingKeepsTheDraftsUntilItIsDone() async throws {
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        _ = typeGrade(app)
+        app.leave(.delete)
+        XCTAssertEqual(app.leaving, .delete); XCTAssertFalse(app.deleting)
+        app.go(.delete)
+        for _ in 0..<100 where !app.deleting { try await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(app.deleting); XCTAssertTrue(app.contests.unsavedGrades)
+    }
+
+    func testSavingBeforeASwitchStopsAtAnUnsavedList() async {
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        dirtyList(app)
+        StubURLProtocol.log = []
+        await app.switchActing(.role(V.coach), saveFirst: true)
+        XCTAssertEqual(app.toast, UNSAVED_LIST); XCTAssertTrue(app.listDrafts.unsaved)
+        XCTAssertTrue(StubURLProtocol.log.isEmpty)
+    }
+
+    func testAcceptingTheAgreementKeepsAnUnsavedGrade() async throws {
+        StubURLProtocol.handler = { @Sendable _, _, _ in .init(status: 204) }
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        let m = typeGrade(app)
+        dirtyList(app)
+        try await app.acceptAgreement("1")
+        XCTAssertTrue(app.contests.model(u(70)) === m); XCTAssertTrue(app.listDrafts.unsaved)
+    }
+
+    /// The server drops a push token with the login session that registered it.
+    func testANewLoginRegistersTheDeviceAgain() async throws {
+        StubURLProtocol.handler = { @Sendable _, _, _ in .init(status: 204) }
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        func registrations() -> Int { StubURLProtocol.log.filter { $0.method == "POST" && $0.path.hasSuffix("/me/devices") }.count }
+        StubURLProtocol.log = []
+        for n in 1...2 {
+            app.setMe(s)
+            app.pushToken("abc")
+            for _ in 0..<200 where registrations() < n { try await Task.sleep(for: .milliseconds(20)) }
+            XCTAssertEqual(registrations(), n)
+            try await Task.sleep(for: .milliseconds(100))
+            app.sessionExpired()
+        }
+    }
+
+    /// Another club or view while the unlock was open: nothing is saved.
+    func testAClubChangedDuringTheUnlockSavesNothing() async {
+        let keyed = #"{"scopes":[{"scope":1,"epoch":1,"rotate":false}],"wraps":[{"scope":1,"epoch":1,"accountId":"\#(u(900))","wrapped":"AA","signerAccountId":"\#(u(900))","sig":"AA"}],"keyedAdmins":2,"escrowAt":null,"escrowBy":null}"#
+        StubURLProtocol.handler = { @Sendable _, _, _ in .init(body: Data(keyed.utf8)) }
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        let other = club(2)
+        app.askUnlock = { app in app.club = other; return true }
+        StubURLProtocol.log = []
+        _ = await ElementModel().saveHint(1, nil, "Arme gestreckt")
+        XCTAssertEqual(app.toast, CLUB_CHANGED)
+        XCTAssertTrue(StubURLProtocol.log.allSatisfy { $0.method == "GET" })
+    }
+
+    /// WEB-14: somebody no admin has released yet records attendance as before; every other sealed save refuses.
+    func testAnUnreleasedPersonSavesAttendanceButNoHint() async {
+        let keyed = #"{"scopes":[{"scope":1,"epoch":1,"rotate":false}],"wraps":[],"keyedAdmins":2,"escrowAt":null,"escrowBy":null}"#
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        app.askUnlock = { _ in XCTFail("unlocking would not help"); return false }
+        StubURLProtocol.handler = { @Sendable _, path, _ in path.hasSuffix("/club/keys") ? .init(body: Data(keyed.utf8)) : .init(status: 500) }
+        app.attendance = AnwesendModel(loaded: AttendanceDay(date: "2027-03-20", kind: V.Training, recorded: false, drivers: [], groups: [
+            AttGroup(leaders: [], leadersPrefilled: false, openSlots: 0, group: .init(id: u(5), name: "Ti 4", level: "", training: .init(id: "t", name: "T")), sessionId: nil, readOnly: false, startTime: nil, endTime: nil, mine: true, recordedBy: nil, recordedAt: nil, empty: false, skipped: false, members: []),
+        ], log: []))
+        app.attendance.markEmpty(u(5))
+        StubURLProtocol.log = []
+        _ = await app.attendance.save(meId: u(98))
+        XCTAssertEqual(StubURLProtocol.log.filter { $0.method == "PUT" }.count, 1, "attendance goes out as before")
+        StubURLProtocol.log = []
+        let err = await ElementModel().saveHint(1, nil, "Arme gestreckt")
+        XCTAssertEqual(err, errText(ApiError(status: 0, code: "keys_not_released")))
+        XCTAssertTrue(StubURLProtocol.log.allSatisfy { $0.method == "GET" })
+    }
+
+    /// WEB-14: an unlock that a save asked for reads the day again, so the first save already goes out sealed.
+    func testTheFirstAttendanceSaveAfterAnUnlockReadsTheDayAgainAndSeals() async throws {
+        let keyed = #"{"scopes":[{"scope":1,"epoch":1,"rotate":false}],"wraps":[{"scope":1,"epoch":1,"accountId":"\#(u(900))","wrapped":"AA","signerAccountId":"\#(u(900))","sig":"AA"}],"keyedAdmins":2,"escrowAt":null,"escrowBy":null}"#
+        let group = AttGroup(leaders: [], leadersPrefilled: false, openSlots: 0, group: .init(id: u(5), name: "Ti 4", level: "", training: .init(id: u(6), name: "T")), sessionId: nil, readOnly: false, startTime: nil, endTime: nil, mine: true, recordedBy: nil, recordedAt: nil, empty: false, skipped: false, members: [.init(id: u(7), name: "Mia", present: false, moved: false)])
+        let day = AttendanceDay(date: "2027-03-20", kind: V.Training, recorded: false, drivers: [], groups: [group], log: [])
+        let json = try JSONEncoder().encode(day)
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        app.askUnlock = { app in
+            for scope in [1, 2] { app.keys.setTestKeys(clubId: uuidBytes(u(1))!, scope: scope, epoch: 1, key: Keys.random(32)) }
+            return true
+        }
+        StubURLProtocol.handler = { @Sendable m, path, _ in
+            path.hasSuffix("/club/keys") ? .init(body: Data(keyed.utf8)) : m == "GET" && path.hasSuffix("/attendance") ? .init(body: json) : .init(status: 500)
+        }
+        app.attendance = AnwesendModel(loaded: day, date: day.date)
+        app.attendance.toggle(group, u(7))
+        StubURLProtocol.log = []
+        _ = await app.attendance.save(meId: u(98))
+        let log = StubURLProtocol.log
+        let read = try XCTUnwrap(log.firstIndex { $0.method == "GET" && $0.path.hasSuffix("/attendance") })
+        let put = try XCTUnwrap(log.firstIndex { $0.method == "PUT" })
+        XCTAssertLessThan(read, put)
+        XCTAssertTrue(String(decoding: log[put].body, as: UTF8.self).contains("presentCt"))
+    }
+
+    /// WEB-14: a locked key is asked for before a sealed save; a club without keys is never asked.
+    func testASealedSaveAsksForTheLockedKeyAndSendsNothingWithoutIt() async throws {
+        let keyed = #"{"scopes":[{"scope":1,"epoch":1,"rotate":false}],"wraps":[{"scope":1,"epoch":1,"accountId":"\#(u(900))","wrapped":"AA","signerAccountId":"\#(u(900))","sig":"AA"}],"keyedAdmins":2,"escrowAt":null,"escrowBy":null}"#
+        let plain = #"{"scopes":[],"wraps":[],"keyedAdmins":0,"escrowAt":null,"escrowBy":null}"#
+        var s = me; s.club = club(1)
+        let app = AppModel(ready: true, me: s, club: club(1))
+        var asked = 0
+        app.askUnlock = { _ in asked += 1; return false }
+        StubURLProtocol.handler = { @Sendable _, _, _ in .init(body: Data(keyed.utf8)) }
+        StubURLProtocol.log = []
+        let err = await ElementModel().saveHint(1, nil, "Arme gestreckt")
+        XCTAssertEqual(err, errText(ApiError(status: 0, code: "keys_locked")))
+        XCTAssertEqual(asked, 1)
+        XCTAssertTrue(StubURLProtocol.log.allSatisfy { $0.method == "GET" }, "nothing goes out in plaintext")
+        StubURLProtocol.handler = { @Sendable _, _, _ in .init(body: Data(plain.utf8)) }
+        try await app.readyToSeal([1])
+        XCTAssertEqual(asked, 1)
     }
 
     func testAnExpiredSessionGivesATypedGradeBackToTheSamePersonOnly() async {

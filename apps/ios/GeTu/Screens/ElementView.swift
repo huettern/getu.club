@@ -39,6 +39,7 @@ final class ElementModel {
         do {
             let k = KeyModel.current
             if body == UNREADABLE { throw ApiError(status: 0, code: "unreadable") }
+            _ = try await k?.beforeSeal([1])
             try k?.checkWritable(1)
             func update(_ row: String) async throws {
                 _ = try await Api.call { try await Api.client.updateElementHint(path: .init(id: row), body: .json(.init(body: body, bodyCt: k?.seal(body, .hintBody, row: row)))).ok }
