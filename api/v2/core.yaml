@@ -936,7 +936,7 @@ paths:
       tags: [planning]
       summary: Generate the schedule
       description: >-
-        Role head_coach or club_admin. Same body as the preview plus its `token`. The difference is recomputed inside one transaction; when its hash differs from `token` nothing changes and the answer is 409 `preview_stale`. When the resulting plan has resource clashes and `allowClashes` is not true, nothing changes and the answer is 409 `discipline_clash`. A backup (trigger `before_generate`) is taken right before the change is applied; when it fails the answer is 500 and nothing changes.
+        Role head_coach or club_admin. Same body as the preview plus its `token`. The difference is recomputed inside one transaction; when its hash differs from `token` nothing changes and the answer is 409 `preview_stale`. When the resulting plan has resource clashes and `allowClashes` is not true, nothing changes and the answer is 409 `discipline_clash`. A backup (trigger `before_generate`) is taken right before the change is applied, unless one from the last 5 minutes exists; when it fails the answer is 500 and nothing changes.
       requestBody:
         required: true
         content:

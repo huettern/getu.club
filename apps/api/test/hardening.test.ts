@@ -144,6 +144,7 @@ describe("without a session", () => {
       if (PUBLIC.has(`${method} ${p}`) || NOT_YET_SERVED.has(`${method} ${p}`)) continue;
       const r = await s.app.inject({ method: method as any, url: `/api/${v}${p.replace(/\{date\}/, "2026-11-13").replace(/\{\w+\}/g, id)}` });
       expect(r.statusCode, `${method} ${p}`).toBe(401);
+      expect(r.headers["cache-control"], `${method} ${p}`).toBe("private, no-store");
     }
   });
 });

@@ -19,11 +19,11 @@ export function imageBodies(r: FastifyInstance) {
   for (const t of ["image/png", "image/svg+xml"]) r.addContentTypeParser(t, { parseAs: "buffer" }, (_req, body, done) => done(null, body));
 }
 
-/** The checked logo of a PUT request. An SVG (scalable vector graphics) may carry script: it is served with a content security policy (CSP) and nosniff (GET /club/logo), which keeps it inert even when opened on its own. */
+/** The checked logo of a PUT request. A comment in the pattern cannot run past its own end, which would let a small file backtrack for minutes. An SVG (scalable vector graphics) may carry script: it is served with a content security policy (CSP) and nosniff (GET /club/logo), which keeps it inert even when opened on its own. */
 export function readLogo(req: FastifyRequest) {
   const body = req.body as Buffer;
   const type = req.headers["content-type"]!.split(";")[0].trim();
-  const ok = type === "image/png" ? body.subarray(0, 8).equals(PNG) : /^(﻿)?\s*(<\?xml[^>]*\?>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(body.toString("utf8", 0, 2048));
+  const ok = type === "image/png" ? body.subarray(0, 8).equals(PNG) : /^(﻿)?\s*(<\?xml[^>]*\?>\s*)?(<!--(?:(?!-->)[\s\S])*-->\s*)*(<!DOCTYPE[^>]*>\s*)?<svg[\s>]/i.test(body.toString("utf8", 0, 2048));
   if (body.length > MAX_LOGO) throw new HttpError(413, "validation"); // Checked here, not by Fastify's bodyLimit, which would answer 400 like every other oversize body.
   if (!body.length || !ok) throw new HttpError(400, "validation");
   return { body, type };

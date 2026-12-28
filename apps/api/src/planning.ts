@@ -3,7 +3,7 @@ import type { FastifyInstance } from "fastify";
 import { auth } from "./auth.js";
 import { audit } from "./audit.js";
 import type { Config } from "./app.js";
-import { runBackup } from "./backup.js";
+import { hasRecentDump, runBackup } from "./backup.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { hallResources } from "./schedule.js";
@@ -93,7 +93,7 @@ export function planRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       const d = await diffFor(c, req.body as any);
       if (d.token !== (req.body as { token: string }).token) throw new HttpError(409, "preview_stale");
       if (d.clashes.length && !(req.body as { allowClashes?: boolean }).allowClashes) throw new HttpError(409, "discipline_clash");
-      await runBackup(db, cfg, "before_generate"); // A failed backup fails the generation, so nothing changes without a way back.
+      if (!(await hasRecentDump(db, cfg))) await runBackup(db, cfg, "before_generate"); // A failed backup fails the generation, so nothing changes without a way back.
       await apply(c, d.ops);
       const { from, to, mode } = req.body as { from: string; to: string; mode?: string };
       await audit(c, req.user!, "plan", "plan.generate", { from, to, mode: mode ?? "fill", summary: d.summary });

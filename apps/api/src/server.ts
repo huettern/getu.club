@@ -1,5 +1,5 @@
 import pg from "pg";
-import { buildApp } from "./app.js";
+import { buildApp, guardPool } from "./app.js";
 import { startBackupTimer } from "./backup.js";
 import { purgePlatformAudit } from "./audit.js";
 import { purgeDeletedClubs } from "./clubs.js";
@@ -24,6 +24,8 @@ const feedbackPk = (process.env.FEEDBACK_PK ?? "").toLowerCase();
 // the owner connection migrates, seeds and dumps; requests and workers connect as getu_app, which row-level security binds.
 const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL });
 const appPool = new pg.Pool({ connectionString: process.env.DATABASE_APP_URL ?? process.env.DATABASE_URL });
+guardPool(pool);
+guardPool(appPool);
 
 try {
   await prepareDatabase(pool, appEnv);
@@ -86,4 +88,6 @@ if (fcm || apns) {
   startReminderWorker(appPool);
 }
 const app = buildApp(appPool, cfg);
+// Node runs as process 1 in the container, where an unhandled SIGTERM does nothing: let open requests finish, then leave.
+for (const signal of ["SIGTERM", "SIGINT"] as const) process.once(signal, () => app.close().finally(() => process.exit(0)));
 await app.listen({ port: Number(process.env.PORT ?? 3000), host: "0.0.0.0" });

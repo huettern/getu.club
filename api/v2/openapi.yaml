@@ -2026,8 +2026,8 @@ paths:
         `preview_stale`. When the resulting plan has resource clashes and
         `allowClashes` is not true, nothing changes and the answer is 409
         `discipline_clash`. A backup (trigger `before_generate`) is taken right
-        before the change is applied; when it fails the answer is 500 and
-        nothing changes.
+        before the change is applied, unless one from the last 5 minutes exists;
+        when it fails the answer is 500 and nothing changes.
       requestBody:
         required: true
         content:
@@ -5878,10 +5878,10 @@ paths:
       operationId: getHealth
       tags:
         - system
-      summary: Liveness check
+      summary: Health check
       description: >-
         Public. `version` is the build version, the same value `GET
-        /admin/status` returns.
+        /admin/status` returns. It asks the database once.
       security: []
       responses:
         '200':
@@ -5907,6 +5907,12 @@ paths:
                       - prod
                   version:
                     type: string
+        '503':
+          description: The database cannot be reached (`internal`).
+          content:
+            application/problem+json:
+              schema:
+                $ref: '#/components/schemas/Problem'
   /platform/clubs:
     get:
       operationId: listPlatformClubs
@@ -12934,7 +12940,7 @@ components:
       properties:
         name:
           type: string
-          description: getu-<UTC timestamp>-<trigger>[-<person id>].dump
+          description: getu-<UTC timestamp>-<6 hex digits>-<trigger>[-<person id>].dump
         at:
           type: string
           format: date-time

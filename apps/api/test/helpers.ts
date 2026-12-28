@@ -32,14 +32,15 @@ export function assertTestUrl(url: string) {
 }
 
 const has = (cmd: string) => spawnSync(cmd, ["--version"]).status === 0;
-const TEST_DB_CONTAINER = "getu-test-db-test-1";
-const inContainer = () => spawnSync("docker", ["exec", TEST_DB_CONTAINER, "true"]).status === 0;
+/** The container that publishes the port of the test database URL, whatever its Compose project is called; empty without one. */
+let found: string | undefined;
+const container = () => (found ??= spawnSync("docker", ["ps", "--filter", `publish=${new URL(URL_).port || 5432}`, "--format", "{{.Names}}"]).stdout?.toString().split("\n")[0] ?? "");
 /** Local pg_dump if there is one, else the one inside the test database container (the tests need a real dump, not a stub). Only the test's own schema is dumped. */
 const dumpCommand = (schema: string) =>
-  has("pg_dump") ? ["pg_dump", "-Fc", "-n", schema, "--dbname", URL_] : ["docker", "exec", TEST_DB_CONTAINER, "pg_dump", "-Fc", "-n", schema, "-U", "getu_test", "-d", "getu_test"];
+  has("pg_dump") ? ["pg_dump", "-Fc", "-n", schema, "--dbname", URL_] : ["docker", "exec", container(), "pg_dump", "-Fc", "-n", schema, "-U", new URL(URL_).username, "-d", new URL(URL_).pathname.slice(1)];
 /** Output of `pg_restore --list` for a dump file's bytes, or null when neither a local client nor the container is available. */
 export function restoreList(dump: Buffer) {
-  const cmd = has("pg_restore") ? ["pg_restore", "--list"] : inContainer() ? ["docker", "exec", "-i", TEST_DB_CONTAINER, "pg_restore", "--list"] : null;
+  const cmd = has("pg_restore") ? ["pg_restore", "--list"] : container() ? ["docker", "exec", "-i", container(), "pg_restore", "--list"] : null;
   return cmd && spawnSync(cmd[0], cmd.slice(1), { input: dump, encoding: "utf8" });
 }
 

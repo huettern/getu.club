@@ -8,8 +8,8 @@ paths:
     get:
       operationId: getHealth
       tags: [system]
-      summary: Liveness check
-      description: Public. `version` is the build version, the same value `GET /admin/status` returns.
+      summary: Health check
+      description: Public. `version` is the build version, the same value `GET /admin/status` returns. It asks the database once.
       security: []
       responses:
         '200':
@@ -23,6 +23,11 @@ paths:
                   status: { type: string, x-extensible-enum: [ok] }
                   env: { type: string, x-extensible-enum: [dev, test, prod] }
                   version: { type: string }
+        '503':
+          description: The database cannot be reached (`internal`).
+          content:
+            application/problem+json:
+              schema: { $ref: 'core.yaml#/components/schemas/Problem' }
   /platform/clubs:
     get:
       operationId: listPlatformClubs
@@ -821,7 +826,7 @@ components:
       type: object
       required: [name, at, trigger, size]
       properties:
-        name: { type: string, description: 'getu-<UTC timestamp>-<trigger>[-<person id>].dump' }
+        name: { type: string, description: 'getu-<UTC timestamp>-<6 hex digits>-<trigger>[-<person id>].dump' }
         at: { type: string, format: date-time }
         trigger: { type: string, x-extensible-enum: [auto, before_generate, manual] }
         person: { type: [string, 'null'], description: 'E-mail address of the platform admin who started a `manual` backup (ADR 0012 decision 7), else null; null too when that account is gone.' }

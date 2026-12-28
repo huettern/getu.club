@@ -35,8 +35,8 @@ paths:
   /healthz:
     get:
       operationId: getHealth
-      summary: Liveness check
-      description: Public. `version` is the build version, the same value `GET /admin/status` returns.
+      summary: Health check
+      description: Public. `version` is the build version, the same value `GET /admin/status` returns. It asks the database once.
       security: []
       responses:
         '200':
@@ -50,6 +50,11 @@ paths:
                   status: { type: string, enum: [ok] }
                   env: { type: string, enum: [dev, test, prod] }
                   version: { type: string }
+        '503':
+          description: The database cannot be reached (`internal`).
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
   /auth/session:
     post:
       operationId: login
@@ -1904,7 +1909,7 @@ paths:
         Role head_coach or club_admin. Same body as the preview plus its `token`. The difference is recomputed inside one transaction;
         when its hash differs from `token` nothing changes and the answer is 409 `preview_stale`. When the resulting plan has
         discipline clashes and `allowClashes` is not true, nothing changes and the answer is 409 `discipline_clash`.
-        A backup (trigger `before_generate`) is taken right before the change is applied; when it fails the answer is 500 and nothing changes.
+        A backup (trigger `before_generate`) is taken right before the change is applied, unless one from the last 5 minutes exists; when it fails the answer is 500 and nothing changes.
       requestBody:
         required: true
         content:
@@ -4347,7 +4352,7 @@ components:
       type: object
       required: [name, at, trigger, person, size]
       properties:
-        name: { type: string, description: 'getu-<UTC timestamp>-<trigger>[-<person id>].dump' }
+        name: { type: string, description: 'getu-<UTC timestamp>-<6 hex digits>-<trigger>[-<person id>].dump' }
         at: { type: string, format: date-time }
         trigger: { type: string, enum: [auto, before_generate, manual] }
         person: { type: [string, 'null'], description: 'Name of the person for `manual`, else null.' }

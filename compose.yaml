@@ -60,6 +60,11 @@ services:
     volumes:
       - ${BACKUP_DIR:-./backups}:/backups
       - ./secrets:/run/secrets:ro
+    healthcheck: # answers 503 when the database is not reachable
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/v1/healthz"]
+      interval: 30s
+      timeout: 5s
+      start_period: 60s
 
   proxy:
     build: { context: ., dockerfile: apps/web/Dockerfile, args: { APP_ENV: "${APP_ENV}", PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}", APP_VERSION: "${APP_VERSION:-0.0.0}", ESCROW_PK: "${ESCROW_PK:-}", SUPPORT_PK: "${SUPPORT_PK:-}", FEEDBACK_PK: "${FEEDBACK_PK:-}", OPERATOR_NAME: "${OPERATOR_NAME:-}", OPERATOR_ADDRESS: "${OPERATOR_ADDRESS:-}", OPERATOR_EMAIL: "${OPERATOR_EMAIL:-}", OPERATOR_JURISDICTION: "${OPERATOR_JURISDICTION:-}" } }
@@ -69,6 +74,10 @@ services:
       TRUSTED_PROXY: ${NET_PREFIX:-172.30.10}.2/32
     networks:
       default: { ipv4_address: "${NET_PREFIX:-172.30.10}.3" }
+    healthcheck: # a static file: Caddy itself, not the API behind it
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1/robots.txt"]
+      interval: 30s
+      timeout: 5s
     # no ports: Caddy believes Cf-Connecting-Ip only from cloudflared's fixed address, so the
     # client IP cannot be forged by a peer using its own address. Dev publishes a port in compose.dev.yaml.
 

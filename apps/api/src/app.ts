@@ -1,5 +1,6 @@
 import cookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
+import type pg from "pg";
 import { attendanceRoutes } from "./attendance.js";
 import { audit } from "./audit.js";
 import { reminderRoutes } from "./reminders.js";
@@ -66,6 +67,13 @@ function logMethod(this: any, args: any[], method: (...a: any[]) => void) {
   method.call(this, args[0] === err ? { err } : args[0], err.severity ? "database error" : (args[1] ?? err.message));
 }
 
+/** An `error` event without a listener ends the process, as a database restart would raise it on an idle connection or between two queries of a transaction. */
+export function guardPool(pool: pg.Pool) {
+  const log = (e: Error) => console.error("database connection:", logErr(e));
+  pool.on("error", log);
+  pool.on("connect", (c) => c.on("error", log));
+}
+
 /** Every change made while acting as a person gets a log line (ADR 0025): the route's own, else this one (route and ids), without the body. A line that cannot be written turns the answer into 500. */
 function actingHook(app: FastifyInstance, db: Db) {
   app.addHook("onSend", async (req, reply, payload) => {
@@ -91,6 +99,11 @@ export function buildApp(db: Db, cfg: Config) {
     ajv: { customOptions: { removeAdditional: false, coerceTypes: false } },
   });
   app.register(cookie);
+  // Answers hold personal data, and Cloudflare caches by file extension (`.csv`) without looking at the session cookie; a route that may be cached sets its own header.
+  app.addHook("onSend", async (_req, reply, payload) => {
+    if (!reply.hasHeader("cache-control")) reply.header("Cache-Control", "private, no-store");
+    return payload;
+  });
   // One scope per request: the auth hook sets its club, and the routes' db runs every query in that club.
   app.addHook("onRequest", (req, _reply, done) => requestScope.run({ v2: req.url.startsWith("/api/v2/") }, done));
   clientHook(app, db); // The plain pool: the request counts have no club.
@@ -121,7 +134,10 @@ export function buildApp(db: Db, cfg: Config) {
       async (api) => {
         guardFeatures(api, prefix); // Runs first, so it sees every route registered below.
         if (isV2Api(api)) v2Edge(api); else v1Edge(api);
-        api.get("/healthz", async () => ({ status: "ok", env: cfg.appEnv, version: cfg.version }));
+        api.get("/healthz", async (req) => {
+          await db.query("SELECT 1").catch((e) => { req.log.error(e); throw new HttpError(503, "internal"); });
+          return { status: "ok", env: cfg.appEnv, version: cfg.version };
+        });
         authRoutes(api, db, cfg);
         if (isV2Api(api)) { cryptoRoutes(api, db, cfg); supportRoutes(api, db, cfg); }
         systemRoutes(api, db, cfg);

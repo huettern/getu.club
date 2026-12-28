@@ -117,7 +117,7 @@ A club that switched escrow on («Treuhand», off by default) can get its recove
 
 ## Backups
 
-The api writes `getu-<timestamp>-<trigger>.dump` files (`pg_dump -Fc`) to `${BACKUP_DIR}` on the host (`/backups` in the container): on a schedule, before every plan generation and on "Jetzt sichern". Copy that folder off the machine regularly; a backup on the same disk does not survive the disk. If backups fail with a permission error, fix the owner (uid 1000, see above).
+The api writes `getu-<timestamp>-<6 hex digits>-<trigger>[-<person id>].dump` files (`pg_dump -Fc`) to `${BACKUP_DIR}` on the host (`/backups` in the container): on a schedule, before a plan generation (unless one from the last 5 minutes exists) and on "Jetzt sichern". Copy that folder off the machine regularly; a backup on the same disk does not survive the disk. If backups fail with a permission error, fix the owner (uid 1000, see above).
 
 The backup files are not encrypted: they hold everything in the database, and a platform admin can download them. Protect the folder and encrypt the copies.
 
