@@ -60,14 +60,18 @@ export function Wettkaempfe() {
       <ContestTabs />
       {problem ? <KeyNotice problem={problem} me={me} /> : (
         <>
-          {list.isError && <p role="alert" className="error">Die Wettkämpfe konnten nicht geladen werden.</p>}
+          {(season.isError || list.isError) && <p role="alert" className="error">Die Wettkämpfe konnten nicht geladen werden.</p>}
           {live.map((c) => <LiveTile key={c.id} c={c} />)}
           {season.data && <div className="ct-sel"><Select label="Saison" hideLabel value={String(x!.year)} options={seasonOptions(season.data, now).map(([value, label]) => ({ value, label: `Saison ${label}` }))} onChange={setYear} /></div>}
-          <h2>Geplant</h2>
-          <Table phone={phone} rows={planned} now={now} empty="Noch kein geplanter Wettkampf in dieser Saison." />
-          <h2>Abgeschlossen</h2>
-          <Table phone={phone} rows={closed} now={now} empty="Noch kein abgeschlossener Wettkampf in dieser Saison." />
-          {manager && phone && <p className="muted">Anlegen und Turner:innen einteilen geht im Web am Computer.</p>}
+          {list.data ? (
+            <>
+              <h2>Geplant</h2>
+              <Table phone={phone} rows={planned} now={now} empty="Noch kein geplanter Wettkampf in dieser Saison." />
+              <h2>Abgeschlossen</h2>
+              <Table phone={phone} rows={closed} now={now} empty="Noch kein abgeschlossener Wettkampf in dieser Saison." />
+            </>
+          ) : !season.isError && !list.isError && <p className="muted" role="status">Lädt …</p>}
+          {manager && phone && <p className="muted">Anlegen und Turner:innen einteilen geht am Computer.</p>}
         </>
       )}
     </div>
@@ -105,7 +109,7 @@ function Table({ rows, now, empty, phone }: { rows: ContestData[]; now: string; 
       {rows.map((c) => {
         const p = progress(c)
         const past = c.status === 'planned' && c.date < now
-        const who = c.entries.length ? `${c.entries.length} Turner:innen` : 'noch keine Turner:innen'
+        const who = c.entries.length ? `${c.entries.length} ${c.entries.length === 1 ? 'Turner:in' : 'Turner:innen'}` : 'noch keine Turner:innen'
         const stand = past ? `Nachtrag, ${p.all - p.done} Noten fehlen` : who
         return (
           <Link key={c.id} to={`/wettkaempfe/${c.id}`}>

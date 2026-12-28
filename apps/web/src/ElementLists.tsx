@@ -14,6 +14,7 @@ import { Select } from './Select'
 import { Sheet } from './Sheet'
 import { Chips, pict } from './Element'
 import { Head } from './Elemente'
+import { useLeaveGuard } from './useLeaveGuard'
 
 const app = (a: string | null) => code(a) || 'gemischt'
 const kindName = (k: string) => (k === 'routine' ? 'Übung' : 'Liste')
@@ -21,7 +22,8 @@ const assignees = (l: { people: PersonRef[]; groups: PersonRef[] }) => {
   const n = [...l.people, ...l.groups].map((x) => x.name)
   return n.length > 2 ? `${n.length} Zuweisungen` : n.join(', ')
 }
-const meta = (l: ElementListSummary) => [app(l.apparatus), l.category && CAT_LABEL[l.category], `${l.itemCount} Elemente`, assignees(l)].filter(Boolean).join(' · ')
+const elements = (n: number) => `${n} ${n === 1 ? 'Element' : 'Elemente'}`
+const meta = (l: ElementListSummary) => [app(l.apparatus), l.category && CAT_LABEL[l.category], elements(l.itemCount), assignees(l)].filter(Boolean).join(' · ')
 
 const DESC: Record<string, string> = {
   routine: 'Eine Übung ist ein Ablauf an einem Gerät, die Reihenfolge ist die Wettkampfübung.',
@@ -211,7 +213,7 @@ function Editor({ list, all }: { list: ElementList; all: ElementListSummary[] })
   const refresh = () => { qc.invalidateQueries({ queryKey: ['element-lists'] }); qc.invalidateQueries({ queryKey: ['element'] }) }
   const save = async () => {
     const v = validate(d)
-    if (v) return setErr(v)
+    if (v) return (setErr(v), false)
     setBusy(true)
     setErr('')
     try {
@@ -219,21 +221,24 @@ function Editor({ list, all }: { list: ElementList; all: ElementListSummary[] })
       adopt(l)
       qc.setQueryData(['element-list', list.id], l)
       setSaved('Gespeichert.')
+      return true
     } catch (e) {
       if (e instanceof ApiError && e.code === 'list_stale') setStale(true)
       else setErr(errText(e))
+      return false
     } finally {
       setBusy(false)
       refresh()
     }
   }
+  const leave = useLeaveGuard({ dirty, summary: `«${d.name}» ist noch nicht gespeichert.`, save, busy })
   const reload = async () => adopt(await qc.fetchQuery({ queryKey: ['element-list', list.id], queryFn: () => api.elementList(list.id), staleTime: 0 }))
   const del = async () => {
     try {
       await api.deleteElementList(list.id)
       qc.removeQueries({ queryKey: ['element-list', list.id] })
       refresh()
-      nav('/elemente/uebungen')
+      void leave.allow(() => nav('/elemente/uebungen'))
     } catch (e) {
       setErr(errText(e))
     }
@@ -266,7 +271,7 @@ function Editor({ list, all }: { list: ElementList; all: ElementListSummary[] })
       </div>
       <p className="muted">Geändert von {base.updatedBy.name}, {when(base.updatedAt)}</p>
 
-      <h2 className="ue-h">{d.items.length} Elemente <span className="muted">· {isU ? 'Reihenfolge = Wettkampfübung' : 'Reihenfolge frei'}</span></h2>
+      <h2 className="ue-h">{elements(d.items.length)} <span className="muted">· {isU ? 'Reihenfolge = Wettkampfübung' : 'Reihenfolge frei'}</span></h2>
       {d.items.length === 0 && <p className="muted">Noch keine Elemente. Such rechts oder im Katalog und füge welche hinzu.</p>}
       <ol className="ue-items">
         {d.items.map((it, i) => (
@@ -322,6 +327,7 @@ function Editor({ list, all }: { list: ElementList; all: ElementListSummary[] })
     <div className="ecols ue-cols">
       {!phone && <aside className="ue-side ecard" aria-label="Alle Übungen und Listen"><NewButton /><Rows lists={all} current={list.id} /></aside>}
       {editor}
+      {leave.ui}
       {!phone && <aside className="ue-add ecard" aria-labelledby="ue-add"><h2 id="ue-add" className="ue-h">Element hinzufügen</h2><AddPanel apparatus={d.apparatus} onAdd={add} /></aside>}
       {adding && (
         <Sheet label="Element hinzufügen" full onClose={() => setAdding(false)} head={<h2>Element hinzufügen</h2>}>

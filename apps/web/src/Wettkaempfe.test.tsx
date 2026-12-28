@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server'
-import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom'
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import type { ClubKeys, Me } from './api'
@@ -14,7 +14,7 @@ const render = (el: JSX.Element, seed: (qc: QueryClient) => void) => {
   seed(qc)
   globalThis.matchMedia = (() => ({ matches: false, addEventListener() {}, removeEventListener() {} })) as unknown as typeof matchMedia
   return renderToStaticMarkup(
-    <QueryClientProvider client={qc}><MemoryRouter><Routes><Route element={<Outlet context={me} />}><Route path="*" element={el} /></Route></Routes></MemoryRouter></QueryClientProvider>,
+    <QueryClientProvider client={qc}><RouterProvider router={createMemoryRouter([{ element: <Outlet context={me} />, children: [{ path: '*', element: el }] }])} /></QueryClientProvider>,
   )
 }
 const keys = (scopes: number[], keyedAdmins: number): ClubKeys => ({ scopes: scopes.map((scope) => ({ scope, epoch: 1, rotate: false })), wraps: [], keyedAdmins })

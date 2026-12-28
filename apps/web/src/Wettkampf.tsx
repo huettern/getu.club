@@ -1,10 +1,10 @@
 import { keyState } from './crypto/store'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ContestData, ContestEntry, Me, Participant } from './api'
 import { agoText, bestLabel, byCategory, fmt, missing, progress, rankContest, stats, topGrades } from './contest'
-import { Back, focusBelow, GradeCell, NotesStrip, RankBadge, useTick, isManager, KeyNotice, SaveGrade, useKeyProblem, useRun } from './contestUi'
+import { Back, focusBelow, GradeCell, GradeCells, NotesStrip, RankBadge, useTick, isManager, KeyNotice, SaveGrade, useKeyProblem, useRun } from './contestUi'
 import { formatDate, today } from './dates'
 import { apparatusName } from './planTable'
 import { Apparatus } from './icons'
@@ -15,13 +15,17 @@ import { useSeason } from './Wettkaempfe'
 import { Live } from './act'
 import { Sheet } from './Sheet'
 import { WithHelp } from './Help'
+import { flushDrafts, hasDrafts } from './drafts'
+import { useLeaveGuard } from './useLeaveGuard'
 
 type Who = { name: (id: string) => string; group: (id: string) => string }
 
 /** One row per person: ordered by group, then name. */
 const sorted = (c: ContestData, w: Who) => [...c.entries].sort((a, b) => byName(w.group(a.personId), w.group(b.personId)) || byName(w.name(a.personId), w.name(b.personId)))
 
-function Grid({ c, who, save, readOnly }: { c: ContestData; who: Who; save: SaveGrade; readOnly: boolean }) {
+type Grades = { c: ContestData; who: Who; save: SaveGrade; readOnly: boolean; cells: GradeCells }
+
+function Grid({ c, who, save, readOnly, cells }: Grades) {
   const rows = sorted(c, who)
   const avail = rows.map((e) => c.disciplines.map((d) => e.disciplines.includes(d)))
   return (
@@ -41,7 +45,7 @@ function Grid({ c, who, save, readOnly }: { c: ContestData; who: Who; save: Save
               {c.disciplines.map((d, i) => (
                 <td key={d}>
                   {avail[r][i]
-                    ? <GradeCell entry={e} discipline={d} pos={`${r}:${i}`} readOnly={readOnly} label={`${who.name(e.personId)}, ${apparatusName(d) ?? d}`} save={save} onEnter={() => focusBelow(avail, r, i)} />
+                    ? <GradeCell cells={cells} entry={e} discipline={d} pos={`${r}:${i}`} readOnly={readOnly} label={`${who.name(e.personId)}, ${apparatusName(d) ?? d}`} save={save} onEnter={() => focusBelow(avail, r, i)} />
                     : <span className="muted">startet nicht</span>}
                 </td>
               ))}
@@ -55,7 +59,7 @@ function Grid({ c, who, save, readOnly }: { c: ContestData; who: Who; save: Save
 }
 
 /** On a phone one apparatus at a time: the leaders stand at one apparatus and grade group after group. */
-function ByApparatus({ c, who, save, readOnly }: { c: ContestData; who: Who; save: SaveGrade; readOnly: boolean }) {
+function ByApparatus({ c, who, save, readOnly, cells }: Grades) {
   const [d, setD] = useState(c.disciplines[0])
   const rows = sorted(c, who).filter((e) => e.disciplines.includes(d))
   const done = rows.filter((e) => e.scores.some((s) => s.discipline === d)).length
@@ -75,7 +79,7 @@ function ByApparatus({ c, who, save, readOnly }: { c: ContestData; who: Who; sav
             {rows.map((e, r) => who.group(e.personId) === g && (
               <div key={e.id} className="ct-person">
                 <span><b>{who.name(e.personId)}</b><small>{e.category}</small></span>
-                <GradeCell entry={e} discipline={d} pos={`${r}:0`} readOnly={readOnly} label={`${who.name(e.personId)}, ${apparatusName(d) ?? d}`} save={save} onEnter={() => focusBelow(avail, r, 0)} />
+                <GradeCell key={d} cells={cells} entry={e} discipline={d} pos={`${r}:0`} readOnly={readOnly} label={`${who.name(e.personId)}, ${apparatusName(d) ?? d}`} save={save} onEnter={() => focusBelow(avail, r, 0)} />
               </div>
             ))}
           </div>
@@ -171,6 +175,9 @@ export function WettkampfPage() {
   const season = useSeason()
   const all = useQuery({ queryKey: ['contests', 'all'], queryFn: api.contestsAll, enabled: ready && q.data?.status === 'closed', retry: false })
   const c = q.data
+  const [cells] = useState<GradeCells>(() => new Map())
+  useEffect(() => () => cells.forEach((x) => x.forget()), [cells])
+  const leave = useLeaveGuard({ dirty: hasDrafts, summary: 'Noch nicht alle Noten sind gespeichert.', save: flushDrafts })
   const names = new Map((people.data ?? []).map((p: Participant) => [p.id, p]))
   const gname = new Map((groups.data ?? []).map((g) => [g.id, g.name]))
   const who: Who = { name: (pid) => names.get(pid)?.name ?? '–', group: (pid) => gname.get(names.get(pid)?.groupIds[0] ?? '') ?? '' }
@@ -179,10 +186,11 @@ export function WettkampfPage() {
   const status = (s: 'planned' | 'live' | 'closed', ok: string) => run(async () => (set(await api.patchContest(id, { status: s })), setSheet(null)), ok)
 
   // Each grade alone; a refresh that started before it must not bring the old value back.
-  const save: SaveGrade = async (e: ContestEntry, discipline, value) => {
+  const save: SaveGrade = async (e: ContestEntry, discipline, value, newId) => {
     await qc.cancelQueries({ queryKey: ['contest', id] })
-    const stored = e.scores.find((s) => s.discipline === discipline)
-    const saved = value === null ? (stored && (await api.clearContestScore(id, e.personId, discipline)), null) : await api.putContestScore(id, e.personId, discipline, value, stored?.id)
+    // The cache, not `e`: a save queued behind another one must see what that one stored.
+    const stored = (qc.getQueryData<ContestData>(['contest', id])?.entries.find((x) => x.id === e.id) ?? e).scores.find((s) => s.discipline === discipline)
+    const saved = value === null ? (stored && (await api.clearContestScore(id, e.personId, discipline)), null) : await api.putContestScore(id, e.personId, discipline, value, stored?.id ?? newId)
     qc.setQueryData(['contest', id], (old?: ContestData) => old && {
       ...old,
       entries: old.entries.map((x) => (x.id === e.id ? { ...x, scores: [...x.scores.filter((s) => s.discipline !== discipline), ...(saved ? [saved] : [])] } : x)),
@@ -211,8 +219,8 @@ export function WettkampfPage() {
       {actions}
     </header>
   )
-  if (problem) return <div className="ct">{head}<KeyNotice problem={problem} me={me} /></div>
-  if (!c) return <div className="ct">{head}{q.isError ? <p role="alert" className="error">Der Wettkampf konnte nicht geladen werden.</p> : null}</div>
+  if (problem) return <div className="ct">{head}<KeyNotice problem={problem} me={me} />{leave.ui}</div>
+  if (!c) return <div className="ct">{head}{q.isError ? <p role="alert" className="error">Der Wettkampf konnte nicht geladen werden.</p> : null}{leave.ui}</div>
 
   const writable = !keyState().support && (manager || c.status === 'live')
   const tab = search.get('tab') ?? (c.status === 'planned' ? 'noten' : 'rangliste')
@@ -234,7 +242,7 @@ export function WettkampfPage() {
         <>
           <p className="ct-hint"><progress max={p.all || 1} value={p.done} aria-hidden="true" /><strong>{p.done} von {p.all} Noten</strong><span className="muted">Tippe 935 für 9.35. Enter springt nach unten, Tab nach rechts. Jede Note wird sofort gespeichert.</span></p>
           {c.entries.length === 0 ? <p>Noch keine Turner:innen. {manager ? <Link to={`/wettkaempfe/${id}/bearbeiten`}>Turner:innen einteilen</Link> : 'Die Hauptleitung teilt sie im Web ein.'}</p>
-            : phone ? <ByApparatus c={c} who={who} save={save} readOnly={!writable} /> : <Grid c={c} who={who} save={save} readOnly={!writable} />}
+            : phone ? <ByApparatus cells={cells} c={c} who={who} save={save} readOnly={!writable} /> : <Grid cells={cells} c={c} who={who} save={save} readOnly={!writable} />}
         </>
       ) : <Ranking c={c} who={who} updatedAt={q.dataUpdatedAt} best={(pid) => (all.data && season.data ? bestLabel(all.data, c, pid, seasonOf(season.data, c.date)) : '')} />}
       {sheet === 'close' && <CloseSheet c={c} who={who} onClose={() => setSheet(null)} onDone={() => status('closed', 'Der Wettkampf ist in der Jahresrangliste.')} />}
@@ -247,6 +255,7 @@ export function WettkampfPage() {
           </div>
         </Sheet>
       )}
+      {leave.ui}
       <Live msg={msg} />
     </div>
   )

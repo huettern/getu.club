@@ -73,9 +73,9 @@ export function Jahresrangliste() {
     <div className="ct">
       <header className="ct-head"><WithHelp id="jahresrangliste"><h1>Wettkämpfe</h1></WithHelp></header>
       <ContestTabs />
-      {problem ? <KeyNotice problem={problem} me={me} /> : (
+      {problem ? <KeyNotice problem={problem} me={me} /> : season.isError || (list.isError && !list.data) ? <p role="alert" className="error">Die Wettkämpfe konnten nicht geladen werden.</p> : !list.data ? <p className="muted" role="status">Lädt …</p> : (
         <>
-          {list.isSuccess && closed.length === 0 ? (
+          {closed.length === 0 ? (
             <>
               {season.data && <Select label="Saison" hideLabel value={String(x!.year)} options={seasonOptions(season.data, now).map(([value, label]) => ({ value, label: `Saison ${label}` }))} onChange={setYear} />}
               <section className="card ct-empty">
@@ -89,7 +89,7 @@ export function Jahresrangliste() {
               <div className="ct-row">
                 {season.data && <Select label="Saison" hideLabel value={String(x!.year)} options={seasonOptions(season.data, now).map(([value, label]) => ({ value, label: `Saison ${label}` }))} onChange={setYear} />}
                 <Seg label="Ansicht" value={view} onChange={setView} options={[['kategorie', 'Nach Kategorie'], ['verein', 'Ganzer Verein']]} />
-                <span className="muted ct-aside">{closed.length} {closed.length === 1 ? 'Wettkampf' : 'Wettkämpfe'}, {persons} Turner:innen</span>
+                <span className="muted ct-aside">{closed.length} {closed.length === 1 ? 'Wettkampf' : 'Wettkämpfe'}, {persons} {persons === 1 ? 'Turner:in' : 'Turner:innen'}</span>
               </div>
               {view === 'kategorie' ? (
                 <>
@@ -177,11 +177,11 @@ export function Turnerin() {
       <div className="ct-row">
         <div className="ct-grow">
           <h1>{p?.name ?? 'Turner:in'}</h1>
-          {hist.length > 0 && <p className="muted">{group && `Gruppe ${group} · `}startet in {last} · {hist.length} {hist.length === 1 ? 'Wettkampf' : 'Wettkämpfe'} seit {hist[hist.length - 1].contest.date.slice(0, 4)}</p>}
+          {hist.length > 0 && <p className="muted">{group && `${/^gruppe\b/i.test(group) ? '' : 'Gruppe '}${group} · `}startet in {last} · {hist.length} {hist.length === 1 ? 'Wettkampf' : 'Wettkämpfe'} seit {hist[hist.length - 1].contest.date.slice(0, 4)}</p>}
         </div>
         {cats.length > 1 && <Seg label="Kategorie" value={cat} onChange={setPick} options={cats.map((c) => [c, c])} />}
       </div>
-      {problem ? <KeyNotice problem={problem} me={me} /> : q.isSuccess && hist.length === 0 ? <p className="muted">Noch kein abgeschlossener Wettkampf mit Noten.</p> : (
+      {problem ? <KeyNotice problem={problem} me={me} /> : (q.isError && !q.data) || season.isError ? <p role="alert" className="error">Die Wettkämpfe konnten nicht geladen werden.</p> : !q.data || !season.data ? <p className="muted" role="status">Lädt …</p> : hist.length === 0 ? <p className="muted">Noch kein abgeschlossener Wettkampf mit Noten.</p> : (
         <>
           <div className="ct-two">
             <div className="ct-col">

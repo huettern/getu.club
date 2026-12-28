@@ -36,6 +36,7 @@ function Picker({ ids, onClose, onDone }: { ids: number[]; onClose: () => void; 
       setBusy(false)
       qc.invalidateQueries({ queryKey: ['element-lists'] })
       qc.invalidateQueries({ queryKey: ['element'] })
+      qc.removeQueries({ queryKey: ['element-list', id] }) // The editor starts from the cached list and would show it without these elements.
     }
   }
   const create = async (e: FormEvent) => {
@@ -46,6 +47,7 @@ function Picker({ ids, onClose, onDone }: { ids: number[]; onClose: () => void; 
     setErr('')
     try {
       const l = await api.createElementList(neu.name.trim(), neu.kind, (neu.app || null) as ResourceCode | null)
+      setNeu(null) // The list exists now: a retry taps it above and must not create a second one.
       await append(l.id, 0)
     } catch (e) {
       setErr(errText(e))

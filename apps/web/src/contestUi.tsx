@@ -1,11 +1,11 @@
-import { KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { KeyboardEvent, useEffect, useState, useSyncExternalStore } from 'react'
 import { Link, NavLink } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, ContestEntry, Me } from './api'
-import { fmt, keyProblem, nextDown, parseGrade } from './contest'
+import { fmt, keyProblem, nextDown } from './contest'
 import { keyState, useKeyState } from './crypto/store'
 import { errText, toastText } from './act'
-import { addDraft } from './drafts'
+import { gradeSaver, GradeSaver } from './gradeSave'
 import { Sheet } from './Sheet'
 import { UnlockForm } from './KeyBar'
 
@@ -48,7 +48,7 @@ export function useRun() {
 export function useKeyProblem() {
   const keys = useQuery({ queryKey: ['contest-keys'], queryFn: api.clubKeys, retry: false })
   const { fields } = useKeyState()
-  const problem = keys.isSuccess ? keyProblem(keys.data, !!fields) : ''
+  const problem = keys.data ? keyProblem(keys.data, !!fields) : keys.isError ? 'Die Wettkämpfe konnten nicht geladen werden.' : ''
   return { problem, ready: keys.isSuccess && !problem }
 }
 
@@ -71,54 +71,23 @@ export const ContestTabs = () => (
   </nav>
 )
 
-export type SaveGrade = (entry: ContestEntry, discipline: string, value: number | null) => Promise<void>
+export type SaveGrade = (entry: ContestEntry, discipline: string, value: number | null, newId: string) => Promise<void>
+/** The grade fields of one page by entry and apparatus. */
+export type GradeCells = Map<string, GradeSaver>
 
-/**
- * One grade, saved on its own when the field is left or Enter is pressed. A grade being typed, or not saved yet, stays as typed: `text` is set from the first focus on and
- * only cleared after a save, so the 15 s refresh (which changes `entry`) cannot replace it. A failed save keeps the text and says so right here.
- */
-export function GradeCell({ entry, discipline, label, pos, save, onEnter, readOnly }: { entry: ContestEntry; discipline: string; label: string; pos: string; save: SaveGrade; onEnter: () => void; readOnly?: boolean }) {
+/** One grade, saved on its own when the field is left or Enter is pressed. A failed save keeps the text and says so right here. */
+export function GradeCell({ entry, discipline, label, pos, save, onEnter, readOnly, cells }: { entry: ContestEntry; discipline: string; label: string; pos: string; save: SaveGrade; onEnter: () => void; readOnly?: boolean; cells?: GradeCells }) {
   const stored = entry.scores.find((s) => s.discipline === discipline)?.value
   const shown = stored === undefined ? '' : fmt(stored)
-  const [text, setText] = useState<string | null>(null)
-  const [state, setState] = useState<'idle' | 'saving' | 'failed' | 'invalid'>('idle')
-  const [note, setNote] = useState('')
-  const sent = useRef<string | null>(null)
-  const flight = useRef<{ t: string; done: Promise<boolean> }>()
-  const dropped = useRef(false)
-  const flush = useRef<() => Promise<boolean>>(async () => true)
-  const unsaved = text !== null && text !== shown
-  // A switch of view sends the typed grade first (drafts.ts).
-  useEffect(() => { if (unsaved) return addDraft({ flush: () => flush.current(), drop: () => (dropped.current = true) }) }, [unsaved])
+  const [own] = useState<GradeCells>(() => new Map())
+  const all = cells ?? own
+  const key = `${entry.id}:${discipline}`
+  const saver = all.get(key) ?? gradeSaver()
+  all.set(key, saver)
+  saver.io = { stored: stored ?? null, save: (v, newId) => save(entry, discipline, v, newId), why: (e) => known(e) ?? '' } // a plain failure (network, server) shows only the retry
+  const { text, state, note } = useSyncExternalStore(saver.subscribe, saver.get, saver.get)
   if (readOnly) return <span className="ct-val">{shown || '–'}</span>
-  const send = async (t: string) => {
-    if (dropped.current) return false
-    const p = parseGrade(t)
-    if ('error' in p) return (setState('invalid'), setNote(p.error), false)
-    const v = 'clear' in p ? null : p.value
-    if (v === (stored ?? null)) return (setText(null), setState('idle'), true)
-    sent.current = t
-    setState('saving')
-    try {
-      await save(entry, discipline, v)
-      setText(null)
-      setState('idle')
-      return true
-    } catch (e) {
-      setState('failed')
-      setNote(known(e) ?? '') // a plain failure (network, server) shows only the retry
-      return false
-    }
-  }
-  // Leaving the field and a switch of view may ask for the same text at once: it is sent once.
-  const commit = (t: string) => {
-    if (flight.current?.t === t) return flight.current.done
-    const done = send(t).finally(() => (flight.current = undefined))
-    flight.current = { t, done }
-    return done
-  }
-  flush.current = () => (text === null ? Promise.resolve(true) : commit(text))
-  const key = (e: KeyboardEvent<HTMLInputElement>) => {
+  const enter = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key !== 'Enter') return
     e.preventDefault()
     onEnter() // the focus moves on and the blur saves
@@ -128,12 +97,12 @@ export function GradeCell({ entry, discipline, label, pos, save, onEnter, readOn
       <input
         inputMode="decimal" autoComplete="off" placeholder="–" aria-label={label} aria-invalid={state === 'failed' || state === 'invalid'} aria-busy={state === 'saving'} data-cell={pos}
         value={text ?? shown}
-        onFocus={() => text === null && setText(shown)}
-        onChange={(e) => (setText(e.target.value), state !== 'saving' && setState('idle'))}
-        onBlur={() => text !== null && !(state === 'failed' && sent.current === text) && commit(text)}
-        onKeyDown={key}
+        onFocus={() => saver.focus(shown)}
+        onChange={(e) => saver.type(e.target.value, shown)}
+        onBlur={saver.blur}
+        onKeyDown={enter}
       />
-      {state === 'failed' && <button type="button" className="link ct-retry" onClick={() => commit(text ?? '')}>Nicht gespeichert, nochmals senden</button>}
+      {state === 'failed' && <button type="button" className="link ct-retry" onClick={saver.retry}>Nicht gespeichert, nochmals senden</button>}
       {(state === 'failed' || state === 'invalid') && note && <small className="error" role="alert">{note}</small>}
     </span>
   )

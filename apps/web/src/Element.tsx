@@ -120,7 +120,7 @@ export function ElementView({ id, add, full, bar }: { id: number; add: (ids: num
       <section aria-labelledby={`hw${id}`}>
         <h3 id={`hw${id}`}>Hinweise der Leitung</h3>
         {hints.length === 0 ? <p className="muted">Noch keine Hinweise. Was hilft beim Lernen dieses Elements?</p> : <ul className="hints">{hints.map((h) => <Hint key={h.id} h={h} admin={me.roles.includes('club_admin')} />)}</ul>}
-        <HintEditor key={hints.length} elementId={id} onDone={() => {}} />
+        <HintEditor key={id} elementId={id} onDone={() => {}} />
       </section>
       {listsOn && <section aria-labelledby={`hl${id}`}>
         <h3 id={`hl${id}`}>In Übungen und Listen</h3>

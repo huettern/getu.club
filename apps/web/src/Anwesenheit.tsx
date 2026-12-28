@@ -1,11 +1,11 @@
 import { keyState } from './crypto/store'
 import { useEffect, useRef, useState } from 'react'
-import { Link, useBlocker, useOutletContext, useSearchParams } from 'react-router-dom'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, AttendanceDay, AttendanceKind, Me } from './api'
 import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, entryKey, presentKey, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveBar, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
-import { errText, Frozen, setUnsavedGuard } from './act'
-import { addDraft } from './drafts'
+import { errText, Frozen } from './act'
+import { useLeaveGuard } from './useLeaveGuard'
 import { untilWarning } from './availability'
 import { addDays, formatDate, formatDay, today, formatHeading } from './dates'
 import { Gdot } from './Gdot'
@@ -80,29 +80,6 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
   // In-app navigation with unsaved edits, even to another date, asks first. Closing the tab asks through the browser.
   const edited = hasEdits(diff, dayChanged, driversChanged)
   const bar = saveBar({ edited, busy, saved, error }, saveSummary(loaded.groups, diff, dayChanged, driversChanged))
-  const [held, setHeld] = useState<{ go: () => Promise<unknown> }>() // A switch of view that waits for the answer.
-  const leaving = useRef(false) // Set while that switch runs: it may navigate although the edits were discarded.
-  const blocker = useBlocker(() => edited && !leaving.current)
-  useEffect(() => {
-    if (!edited) return
-    setUnsavedGuard((go) => setHeld({ go }))
-    return () => setUnsavedGuard()
-  }, [edited])
-  const proceed = async () => {
-    if (!held) return blocker.proceed?.()
-    setHeld(undefined)
-    leaving.current = true
-    await held.go()
-    leaving.current = false
-  }
-  const stay = () => (held ? setHeld(undefined) : blocker.reset?.())
-  useEffect(() => {
-    if (!edited) return
-    const f = (e: BeforeUnloadEvent) => e.preventDefault()
-    addEventListener('beforeunload', f)
-    return () => removeEventListener('beforeunload', f)
-  }, [edited])
-  useEffect(() => { if (edited) return addDraft({}) }, [edited])
   const edit = () => (setError(''), setSaved(false))
   useEffect(() => { if (wanted) document.getElementById(`g-${wanted}`)?.scrollIntoView?.({ block: 'start' }) }, [wanted])
   const markEmpty = (id: string) => {
@@ -182,6 +159,8 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
     }
   }
 
+  const leave = useLeaveGuard({ dirty: edited, summary: saveSummary(loaded.groups, diff, dayChanged, driversChanged), save, busy })
+
   const slots = [...new Set(loaded.groups.map(slot))]
   const shown = loaded.groups.filter((g) => (!slotFilter || slot(g) === slotFilter) && (!onlyMine || g.mine))
   const logBy = new Map<string, AttendanceDay['log']>()
@@ -225,7 +204,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
                 ))}
               </div>
               {ro && <p className="muted">Nur lesbar, hier lässt sich nichts ändern.</p>}
-              <div className="nt">
+              <div className="nt" style={{ gap: 'var(--space-4)' }}>
                 {gs.action && !ro && <button type="button" className="link" aria-pressed={empties.has(key)} onClick={() => markEmpty(key)}>{gs.tone === 'need' && <Warn />}{empties.has(key) ? '✓ ' : ''}Kein Training / niemand da</button>}
                 {there === 0 && !ro && !(g.skipped && !changed) && <button type="button" className="link" aria-pressed={skips.has(key)} onClick={() => markSkipped(key)}>{skips.has(key) ? '✓ ' : ''}Nicht erfasst</button>}
               </div>
@@ -274,7 +253,8 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
         </>
       )}
 
-      {loaded.groups.length > 0 && <>
+      {/* Locked while saving: the answer replaces the state, so a change made meanwhile would be lost. */}
+      {loaded.groups.length > 0 && <fieldset className="bare" disabled={busy}>
 
       <div className="filters">
       {loaded.groups.some((g) => g.mine) && loaded.groups.some((g) => !g.mine) && (
@@ -356,15 +336,8 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
           {bar.button && <button data-write type="button" className="btn primary" disabled={busy} onClick={() => save()}>{bar.button}</button>}
         </div>
       )}
-      </>}
-      {(blocker.state === 'blocked' || held) && (
-        <Sheet label="Ungespeicherte Änderungen" modal onClose={stay} head={<h2>Ungespeicherte Änderungen</h2>}>
-          <p>{saveSummary(loaded.groups, diff, dayChanged, driversChanged)}</p>
-          <button data-write type="button" className="btn primary" disabled={busy} onClick={async () => ((await save()) ? proceed() : stay())}>Änderungen speichern</button>
-          <button type="button" className="btn danger" onClick={proceed}>Verwerfen</button>
-          <button type="button" className="btn" data-autofocus onClick={stay}>Abbrechen</button>
-        </Sheet>
-      )}
+      </fieldset>}
+      {leave.ui}
     </>
   )
 }

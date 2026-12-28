@@ -10,12 +10,15 @@ import { Apparatus } from './icons'
 import { apparatusName } from './planTable'
 import { byName } from './names'
 import { Select } from './Select'
+import { useLeaveGuard } from './useLeaveGuard'
 
 const ALL: string[] = manifest.resourceTypes.map((r) => r.code)
 const PRESET: string[] = manifest.contest.disciplines
 /** The packet's apparatus in the preset's order, then the others. */
 const ORDER = [...PRESET, ...ALL.filter((c) => !PRESET.includes(c))]
 const sortD = (l: Iterable<string>) => [...l].sort((a, b) => ORDER.indexOf(a) - ORDER.indexOf(b))
+/** The starts by person id, so the same starts serialise the same whatever order they were toggled in. */
+const byId = (s: Record<string, Start>) => Object.keys(s).sort().map((k) => [k, s[k]])
 
 type Start = { category: string; disciplines: string[] }
 
@@ -41,6 +44,7 @@ export function WettkampfForm() {
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [loaded, setLoaded] = useState(!id)
+  const [base, setBase] = useState(() => JSON.stringify(['', '', PRESET, byId({})]))
   const old = existing.data
   // The latest category of each person from an earlier contest (the list is by date), to start them in it again.
   const prefill = new Map<string, string>()
@@ -48,12 +52,15 @@ export function WettkampfForm() {
 
   useEffect(() => {
     if (!old || loaded) return
+    const from = Object.fromEntries(old.entries.map((e) => [e.personId, { category: e.category, disciplines: e.disciplines }]))
     setName(old.name)
     setDate(old.date)
     setDiscs(old.disciplines)
-    setStarts(Object.fromEntries(old.entries.map((e) => [e.personId, { category: e.category, disciplines: e.disciplines }])))
+    setStarts(from)
+    setBase(JSON.stringify([old.name, old.date, old.disciplines, byId(from)]))
     setLoaded(true)
   }, [old, loaded])
+  const leave = useLeaveGuard({ dirty: loaded && JSON.stringify([name, date, discs, byId(starts)]) !== base, summary: 'Der Wettkampf ist noch nicht gespeichert.' })
 
   if (!isManager(me)) return <div className="ct"><h1>Wettkampf anlegen</h1><p>Wettkämpfe legt die Hauptleitung an.</p></div>
   if (problem) return <div className="ct"><h1>{id ? 'Wettkampf bearbeiten' : 'Wettkampf anlegen'}</h1><KeyNotice problem={problem} me={me} /></div>
@@ -93,6 +100,9 @@ export function WettkampfForm() {
     setExtra([...extra, g])
     setStarts({ ...starts, ...Object.fromEntries((byGroup.get(g) ?? []).filter((p) => prefill.has(p.id) && !starts[p.id]).map((p) => [p.id, { category: prefill.get(p.id)!, disciplines: discs }])) })
   }
+  /** The category of every starter of one group. */
+  const setGroupCategory = (l: Participant[], category: string) =>
+    setStarts({ ...starts, ...Object.fromEntries(l.filter((p) => starts[p.id]).map((p) => [p.id, { ...starts[p.id], category }])) })
   /** One apparatus of one person; a person keeps at least one, and a grade on it goes after asking. */
   const togglePerson = (pid: string, d: string) => {
     const s = starts[pid]
@@ -127,10 +137,10 @@ export function WettkampfForm() {
       await api.putContestEntries(cid!, Object.entries(starts).map(([personId, s]) => ({ id: kept.get(personId), personId, category: s.category, disciplines: s.disciplines.filter((d) => discs.includes(d)) })))
       qc.invalidateQueries({ queryKey: ['contest'] })
       qc.invalidateQueries({ queryKey: ['contests'] })
-      nav(`/wettkaempfe/${cid}`)
+      void leave.allow(() => nav(`/wettkaempfe/${cid}`))
     } catch (x) {
       setErr(contestError(x))
-      if (cid && !id) nav(`/wettkaempfe/${cid}/bearbeiten`, { replace: true }) // the contest exists now; save the rest here
+      if (cid && !id) void leave.allow(() => nav(`/wettkaempfe/${cid}/bearbeiten`, { replace: true })) // the contest exists now; save the rest here
     }
     setBusy(false)
   }
@@ -167,6 +177,9 @@ export function WettkampfForm() {
               {discs.map((d) => <button key={d} type="button" aria-label={`${col.name}, ${apparatusName(d) ?? d}`} aria-pressed={groupState(col.people, d)} onClick={() => toggleGroup(col.people, d)}>{d}</button>)}
             </div>
 </header>
+            {k > 0 && <Select label={`Kategorie für alle, ${col.name}`} hideLabel placeholder="Kategorie für alle"
+              value={[...new Set(col.people.flatMap((p) => (starts[p.id] ? [starts[p.id].category] : [])))].join()}
+              options={CATEGORIES.map((c) => ({ value: c, label: c }))} onChange={(v) => setGroupCategory(col.people, v)} />}
             <div className="ct-people">
               {col.people.map((p) => (
                 <div key={p.id} className="ct-person">
@@ -203,6 +216,7 @@ export function WettkampfForm() {
         <p className="muted">Live schaltest du ihn am Wettkampftag. Dann können auch Leiterinnen und Leiter Noten erfassen.</p>
       </aside>
       </div>
+      {leave.ui}
     </form>
   )
 }
