@@ -302,6 +302,10 @@ describe("club logo", () => {
 describe("before login no club appears", () => {
   it("the public login page and an invite carry no club name", async () => {
     const page = await s.app.inject({ method: "GET", url: "/api/v1/public/login-page" });
+    // only v2 carries the minimum length, the same value the invite answers
+    await s.db.query("INSERT INTO platform_setting (key, value) VALUES ('passwordMinLength', '14') ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value");
+    expect((await s.app.inject({ method: "GET", url: "/api/v2/public/login-page" })).json().passwordMinLength).toBe(14);
+    await s.db.query("DELETE FROM platform_setting WHERE key = 'passwordMinLength'");
     expect(Object.keys(page.json()).sort()).toEqual(["env", "passwordResetEnabled", "privacyUrl", "usernameLoginUntil"]);
     expect(page.body).not.toContain("Musterdorf");
     const p = await addLogin(s.db, { name: "Neu Person", email: "neu@getu.test" });

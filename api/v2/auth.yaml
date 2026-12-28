@@ -314,6 +314,7 @@ paths:
                 required: [privacyUrl, env, passwordResetEnabled]
                 properties:
                   passwordResetEnabled: { type: boolean }
+                  passwordMinLength: { type: integer, description: 'Setting `passwordMinLength`, for the password forms of a logged-in user: the clients check it before they derive (ADR 0020 decision 2). Absent means 10.', x-data-class: meta }
                   registrationEnabled: { type: boolean, description: 'True while a new club can register itself on the web (ADR 0026): platform setting `registrationEnabled` on, `privacyVersion` and `clubTermsVersion` set and mail enabled. Absent means false.', x-data-class: meta }
                   usernameLoginUntil: { type: [string, 'null'], format: date, description: Last day the old username still logs in; null when username login is over. }
                   privacyUrl: { type: string, description: 'Platform setting `privacyUrl`; empty when not set.' }

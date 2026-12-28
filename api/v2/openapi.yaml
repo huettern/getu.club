@@ -4669,6 +4669,13 @@ paths:
                 properties:
                   passwordResetEnabled:
                     type: boolean
+                  passwordMinLength:
+                    type: integer
+                    description: >-
+                      Setting `passwordMinLength`, for the password forms of a
+                      logged-in user: the clients check it before they derive
+                      (ADR 0020 decision 2). Absent means 10.
+                    x-data-class: meta
                   registrationEnabled:
                     type: boolean
                     description: >-

@@ -53,7 +53,7 @@ export function systemRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   // Public: platform data only, never a club, since nothing before login may reveal which clubs exist.
   api.get("/public/login-page", async () => {
     const s = await getSettings(db);
-    return { privacyUrl: s.privacyUrl, env: cfg.appEnv, passwordResetEnabled: s.passwordResetEnabled && cfg.mailEnabled, usernameLoginUntil: s.usernameLoginUntil, ...(isV2() && { registrationEnabled: !!(await registrationOpen(db)) }) };
+    return { privacyUrl: s.privacyUrl, env: cfg.appEnv, passwordResetEnabled: s.passwordResetEnabled && cfg.mailEnabled, usernameLoginUntil: s.usernameLoginUntil, ...(isV2() && { passwordMinLength: s.passwordMinLength, registrationEnabled: !!(await registrationOpen(db)) }) };
   });
 
   // Own scope: raw image bodies. Auth runs first (onRequest), so nobody anonymous makes the server read a body.
