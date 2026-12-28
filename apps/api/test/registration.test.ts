@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { purgeRegistrations } from "../src/auth.js";
 import { withClub, withPlatform } from "../src/db.js";
 import { processOutbox, purgeMail, queueMail, setTransport } from "../src/mail.js";
 import { sha256 } from "../src/password.js";
-import { as, devAuthKey, NOW, setup } from "./helpers.js";
+import { as, devAuthKey, NOW, settled, setup } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let lea: Awaited<ReturnType<typeof as>>;
@@ -24,12 +24,10 @@ const age = (email: string, ms: number) => s.db.query("UPDATE registration SET c
 const link = async (email: string) => {
   const before = (await mails(email)).length;
   expect((await start(email)).statusCode).toBe(202);
-  const m = await vi.waitFor(async () => {
-    const all = await mails(email);
-    expect(all.length).toBe(before + 1);
-    return all[all.length - 1];
-  });
-  return /\/registrieren\/([\w-]+)/.exec(m.text)![1];
+  await settled(s.appDb);
+  const all = await mails(email);
+  expect(all.length).toBe(before + 1);
+  return /\/registrieren\/([\w-]+)/.exec(all[all.length - 1].text)![1];
 };
 const form = async (slug: string, over: object = {}) => ({
   password: { salt: Buffer.alloc(16, 1).toString("base64url"), opsLimit: 3, memLimit: 67108864, authKey: await devAuthKey() },
@@ -79,7 +77,8 @@ describe("asking for a link", () => {
     const [a, b] = [await start("LEA@getu.test"), await start("fremd@example.test")];
     expect([a.statusCode, a.body]).toEqual([b.statusCode, b.body]);
     expect(a.statusCode).toBe(202);
-    await vi.waitFor(async () => expect([(await mails("lea@getu.test")).length, (await mails("fremd@example.test")).length]).toEqual([1, 1]));
+    await settled(s.appDb);
+    expect([(await mails("lea@getu.test")).length, (await mails("fremd@example.test")).length]).toEqual([1, 1]);
     expect([await rows("lea@getu.test"), await rows("fremd@example.test")]).toEqual([1, 1]);
     const [known] = await mails("lea@getu.test");
     expect(known.kind).toBe("registration_known");

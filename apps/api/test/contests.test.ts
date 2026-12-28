@@ -314,7 +314,7 @@ describe("no plaintext anywhere", () => {
     await app.ready();
     const h = await as(app, "chc", "v2");
     await Q("UPDATE club_scope SET epoch = 2 WHERE scope IN (1, 2)"); // already so; harmless
-    const NAME = "Zebrafink-Cup", CAT = "KZEBRA", GRADE = "98765"; // known plaintexts (the grade is longer than a real one, so a random hash does not contain it), sealed before they leave the "client"
+    const NAME = "Zebrafink-Cup", CAT = "KZEBRA", GRADE = "9~875"; // known plaintexts (no hex, uuid, base64url or timestamp contains `~`), sealed before they leave the "client"
     const id = randomUUID(), pid = p[0];
     const k = { id: randomUUID(), personId: pid, categoryCt: seal(2, CAT, 2) };
     const gradeCt = seal(2, GRADE, 2); // the ciphertext actually sent with the grade

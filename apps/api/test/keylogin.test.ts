@@ -7,7 +7,7 @@ import { assertPreloginSecret, DEV_PRELOGIN_SECRET } from "../src/auth.js";
 import { setTransport } from "../src/mail.js";
 import { deriveAuthKey, getSodium, hashAuthKey, sha256 } from "../src/password.js";
 import { DEV_SALT } from "../src/seed.js";
-import { addInvite, addLogin, devAuthKey, setup } from "./helpers.js";
+import { addInvite, addLogin, devAuthKey, settled, setup } from "./helpers.js";
 
 // ADR 0020 pull request 2b: login with keys. The server never sees a password; the tests derive keys as a client would (random 32 bytes stand in for `auth_key`).
 let s: Awaited<ReturnType<typeof setup>>;
@@ -40,14 +40,10 @@ async function coach(key?: Uint8Array) {
   if (key) await s.db.query("UPDATE account SET password_hash = $2 WHERE id = $1", [a.accountId, await hashAuthKey(key)]);
   return { ...a, email };
 }
-/** Waits until a mail to `to` is queued (the reset mail leaves after the 401 has been sent). */
+/** The number of queued mails to `to`, once the work that follows the 401 is done. */
 const queued = async (to: string) => {
-  for (let i = 0; i < 100; i++) {
-    const r = await s.db.query("SELECT count(*)::int AS n FROM mail_outbox WHERE to_addr = $1", [to]);
-    if (r.rows[0].n) return r.rows[0].n as number;
-    await new Promise((r) => setTimeout(r, 20));
-  }
-  return 0;
+  await settled(s.appDb);
+  return (await s.db.query("SELECT count(*)::int AS n FROM mail_outbox WHERE to_addr = $1", [to])).rows[0].n as number;
 };
 
 describe("POST /auth/prelogin", () => {
@@ -112,7 +108,6 @@ describe("POST /auth/session with authKey", () => {
     expect((await s.db.query("SELECT 1 FROM invite WHERE account_id = $1 AND purpose = 'reset' AND used_at IS NULL", [old.accountId])).rowCount).toBe(1);
     // the same limits as «Passwort vergessen»: a second try right away sends nothing more
     await login(old.email, randomBytes(32));
-    await new Promise((r) => setTimeout(r, 200));
     expect(await queued(old.email)).toBe(1);
   });
 });

@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { processOutbox, setTransport } from "../src/mail.js";
 import { sha256 } from "../src/password.js";
-import { addInvite, addLogin, as, login, setup } from "./helpers.js";
+import { addInvite, addLogin, as, login, settled, setup } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 const sent: any[] = [];
@@ -15,10 +15,9 @@ afterAll(async () => {
 });
 let n = 0;
 const ip = () => ({ "x-forwarded-for": `172.17.${Math.floor(Math.random() * 256)}.${Math.floor(Math.random() * 256)}` });
-// The mail work runs after the 202 has left, so wait for it.
 const request = async (email: string) => {
   const r = await s.app.inject({ method: "POST", url: "/api/v1/auth/password-reset", payload: { email }, headers: ip() });
-  await new Promise((done) => setTimeout(done, 150));
+  await settled(s.appDb);
   return r;
 };
 const accept = (t: string, payload: object = { password: "new-password-1" }) => s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${t}`, payload });

@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import pg from "pg";
+import { expect, vi } from "vitest";
 import { buildApp } from "../src/app.js";
 import { prepareDatabase } from "../src/db.js";
 import { seed, DEV_SALT } from "../src/seed.js";
@@ -154,6 +155,9 @@ export async function as(app: App, username: string, version: "v1" | "v2" = "v1"
   return (method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", url: string, payload?: unknown) =>
     app.inject({ method, url: `/api/${version}${url}`, cookies: cookie, payload: payload as any, headers });
 }
+
+/** Waits for what a route does after its reply (reset and registration mail): until then it holds or awaits a connection of the app's pool, and no timer runs between two of its queries. */
+export const settled = (db: pg.Pool) => vi.waitFor(() => expect(db.totalCount - db.idleCount + db.waitingCount).toBe(0), { timeout: 10_000, interval: 5 });
 
 /** The fixed instant every test runs at (Zurich winter, midday): no test reads the real date. */
 export const NOW = new Date("2026-11-14T12:00:00+01:00");

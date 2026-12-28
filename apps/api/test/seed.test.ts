@@ -70,7 +70,6 @@ describe("seed", () => {
   });
 
   it("generates all four trainings for a year after the sheet ends", async () => {
-    if (ymd(0) > "2028-01-03") return; // the range must not lie in the past
     const lea = await as(s.app, "lea");
     const r = { from: "2028-01-03", to: "2029-01-02" };
     const p = (await lea("POST", "/plan/preview", r)).json();
