@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, CoachSlot, ResourceCode, GroupSession, Me, Session, SessionBase } from './api'
 import { untilError, untilWarning } from './availability'
-import { formatDay } from './dates'
+import { formatDay, canRelease } from './dates'
 import { hasEnded } from './leiterplanung'
 import { Run, Frozen } from './act'
 import { abbr, DNAME, RESOURCE_CODES } from './planTable'
@@ -79,7 +79,8 @@ function GroupCard({ s, g, me, run }: { s: Session; g: GroupSession; me: Me; run
             {!cancelled && !ended && !x.person && (
               <button data-write className="btn primary" aria-label={`Übernehmen, ${what}`} onClick={() => run(() => api.claim(x.id), 'Übernommen.')}>Übernehmen</button>
             )}
-            {!cancelled && !ended && x.person?.id === me.id && (
+            {!cancelled && !ended && x.person?.id === me.id && !canRelease(s.date, s.startTime) && <small>Abgeben nicht mehr möglich. Melde dich bei der Hauptleitung.</small>}
+            {!cancelled && !ended && x.person?.id === me.id && canRelease(s.date, s.startTime) && (
               <button data-write className="btn" aria-label={`Abgeben, ${what}`} onClick={() => run(() => api.release(x.id), 'Abgegeben.')}>Abgeben</button>
             )}
             {!cancelled && <LeaderUntil x={x} s={s} me={me} run={run} ended={ended} />}

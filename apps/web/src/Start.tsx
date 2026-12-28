@@ -2,7 +2,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, GroupSession, Me, Session } from './api'
 import { useState } from 'react'
-import { addDays, formatDay, groupByDate, today } from './dates'
+import { addDays, formatDay, groupByDate, today, formatHeading } from './dates'
 import { hasFeature } from './club'
 import { myUpcoming, nextTrainingDay } from './planTable'
 import { canUndo, coachParts, groupGaps, groupLabel, nextLabel, phaseOf, slotGroups } from './startLogic'
@@ -11,6 +11,7 @@ import { Segmented } from './Segmented'
 import { Live, useAct } from './act'
 import { Apparatus } from './icons'
 import { LiveTile } from './Wettkaempfe'
+import { conflictQuestion } from './leiterplanung'
 
 const Coaches = ({ g, me }: { g: GroupSession; me: Me }) => {
   const names = g.slots.flatMap((x) => (x.person ? [x.person.id === me.id ? 'Du' : x.person.name] : []))
@@ -70,7 +71,7 @@ export function Start() {
     <div className="start">
       <header>
         <h1>{me.name ? `Hoi ${me.name.split(' ')[0]}` : 'Hoi'}</h1>
-        <p className="muted">{new Date().toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long' })}</p>
+        <p className="muted">{formatHeading(today())}</p>
       </header>
       {plan.isError && <p role="alert" className="error">Der Plan konnte nicht geladen werden.</p>}
       {trainings.data?.length === 0 && (
@@ -92,7 +93,7 @@ export function Start() {
               {nMine > 0 && <Segmented label="Anzeigen" hideLabel value={mine ? 'mine' : 'all'} onChange={setView} options={[{ value: 'mine', label: `Meine (${nMine})` }, { value: 'all', label: `Alle (${gaps.length})` }]} />}
               {groupByDate(allTasks ? shown : shown.slice(0, 5), (t) => t.date).map(([d, list]) => (
                 <div key={d}>
-                  <h3 className="sdh">{formatDay(d)}</h3>
+                  <h3 className="sdh">{formatHeading(d)}</h3>
                   <div className="slist">
                     {list.map((t) => (
                       <Link key={t.sessionId} to={`/anwesenheit?date=${t.date}&group=${t.group.id}`}>
@@ -109,7 +110,7 @@ export function Start() {
             <p className="lab">{nextLabel(phase, next?.day.date === now, att)}</p>
             {next ? (
               <>
-                <h2>{formatDay(next.day.date)} · {groupLabel(next.group.group)}</h2>
+                <h2>{formatHeading(next.day.date)} · {groupLabel(next.group.group)}</h2>
                 <p className="muted">{detail(next.session, next.group, me)}</p>
                 <div className="bar">
                   {att && next.day.date <= now && <Link className="btn primary" to={`/anwesenheit?date=${next.day.date}`}>Anwesenheit erfassen</Link>}
@@ -128,7 +129,7 @@ export function Start() {
             {nday && (!phone || allGroups) && (
               <div className="sscroll">
                 <table className="stbl" role="table">
-                  <caption>Nächster Trainingstag · alle Gruppen · {formatDay(nday.day.date)}{nday.day.date === now && ' (heute)'}</caption>
+                  <caption>Nächster Trainingstag · alle Gruppen · {formatHeading(nday.day.date)}{nday.day.date === now && ' (heute)'}</caption>
                   <thead><tr role="row"><th scope="col" role="columnheader">Zeit</th><th scope="col" role="columnheader">Gruppe</th><th scope="col" role="columnheader">Geräte</th><th scope="col" role="columnheader">Leitung</th></tr></thead>
                   <tbody>
                     {slotGroups(nday.rows).flatMap(({ time, rows }) => rows.map(({ session, group }, i) => (
@@ -174,7 +175,7 @@ export function Start() {
                 {open.slice(0, 3).map(({ slot, session: t, groupSession: g, myConflict }) => (
                   <div key={slot.id} className="sopen">
                     <span><b>{formatDay(t.date)} · {groupLabel(g.group)}</b><small>{t.startTime}–{t.endTime} · {t.training.name}</small>{myConflict && <small className="open">Du leitest dann schon {myConflict.group.name}</small>}</span>
-                    <button data-write className="btn take" disabled={!!myConflict} aria-label={`Übernehmen, ${groupLabel(g.group)}, ${formatDay(t.date)}`} onClick={() => run(async () => { await api.claim(slot.id); setDone({ id: slot.id, label: `${formatDay(t.date)} · ${groupLabel(g.group)}`, undo: canUndo(t.date, t.startTime) }) })}>Übernehmen</button>
+                    <button data-write className="btn take" aria-label={`Übernehmen, ${groupLabel(g.group)}, ${formatDay(t.date)}`} onClick={() => (!myConflict || window.confirm(conflictQuestion(myConflict.group.name))) && run(async () => { await api.claim(slot.id); setDone({ id: slot.id, label: `${formatDay(t.date)} · ${groupLabel(g.group)}`, undo: canUndo(t.date, t.startTime) }) })}>Übernehmen</button>
                   </div>
                 ))}
                 <Link to="/leiterplanung"><b>Alle in der Leiterplanung</b><Chev /></Link>
