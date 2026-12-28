@@ -162,6 +162,10 @@ jobs:
             xcrun simctl create 'iPhone 17' 'iPhone 17'
           }
       - run: pnpm ios:test
+      # The tests build Debug; a TestFlight or store archive is optimised, where the compiler can fail on code that passed them.
+      - name: optimised build, unsigned
+        run: |
+          xcodebuild build -onlyUsePackageVersionsFromResolvedFile -skipPackagePluginValidation -skipMacroValidation -project apps/ios/GeTu.xcodeproj -scheme GeTu -configuration Staging -destination generic/platform=iOS CODE_SIGNING_ALLOWED=NO GETU_API_URL=https://example.invalid GETU_STAGING_API_URL=https://staging.example.invalid
 
   docs:
     runs-on: ubuntu-latest
