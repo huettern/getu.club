@@ -36,7 +36,7 @@ func feedbackClient(width: Int) -> Components.Schemas.FeedbackClient {
 final class FeedbackModel {
     var error = ""
     var busy = false
-    var withShot = true
+    var withShot = false
     var shot: Shot?
 
     init(shot: Shot? = nil, error: String = "") { self.shot = shot; self.error = error }
@@ -47,8 +47,11 @@ final class FeedbackModel {
         if !bad.isEmpty { error = bad; return false }
         busy = true; error = ""
         defer { busy = false }
-        let s = withShot ? shot.map { Components.Schemas.FeedbackScreenshot(_type: V.image_sol_jpeg, data: $0.jpeg.base64EncodedString()) } : nil
-        do { _ = try await Api.call { try await Api.client.createFeedback(body: .json(buildBody(draft, page, feedbackClient(width: width), s))).created }; return true }
+        do {
+            let body = try buildBody(draft, page, feedbackClient(width: width), jpeg: withShot ? shot?.jpeg : nil, pk: Api.feedbackPk)
+            _ = try await Api.call { try await Api.client.createFeedback(body: .json(body)).created }
+            return true
+        }
         catch { self.error = sendError(error); return false }
     }
 }
@@ -75,7 +78,7 @@ struct FeedbackSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Tok.space4) {
-                    Muted("Etwas funktioniert nicht oder könnte besser sein? Deine Nachricht geht an den Webmaster.")
+                    Muted("Etwas funktioniert nicht oder könnte besser sein? Deine Nachricht liest das GeTu.club-Team.")
                     VStack(alignment: .leading, spacing: Tok.space1) {
                         Muted("Worum geht es?")
                         Picker("Worum geht es?", selection: $draft.kind) { ForEach(KINDS, id: \.0) { Text($0.1).tag($0.0) } }.pickerStyle(.segmented)
@@ -103,6 +106,7 @@ struct FeedbackSheet: View {
                             Image(uiImage: s.preview).resizable().scaledToFit().frame(height: 72).overlay(Rectangle().stroke(Tok.line, lineWidth: 1)).accessibilityLabel("Vorschau des Bildschirmfotos")
                         }
                         .frame(minHeight: 48)
+                        Muted("Ein Bild kann Daten anderer Personen zeigen. Häng es nur an, wenn das GeTu.club-Team sie sehen darf.")
                     }
                     Muted("Dazu Version, iOS-Version und Gerät. Keine Daten von Turner:innen.")
                     if me.emailVerified, let e = me.email, !e.isEmpty { Muted("Antworten kommen an \(e).") }

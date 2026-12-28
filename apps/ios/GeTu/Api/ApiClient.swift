@@ -88,6 +88,8 @@ enum Api {
     static func pick(api: String, prod: String, useProd: Bool) -> URL { URL(string: isProd(prod: prod, useProd: useProd) ? prod : api)! }
     /// The test app is switched to production. That server's Apple push topic is the release app's bundle id, so it can never push to the test app.
     static var onProd: Bool { isProd(prod: info("PROD_API_URL"), useProd: UserDefaults.standard.bool(forKey: prodKey)) }
+    /// The feedback public key of the server in use; "" sends feedback unsealed.
+    static var feedbackPk: String { info(onProd ? "PROD_FEEDBACK_PK" : "FEEDBACK_PK") }
     static var baseURL: URL { pick(api: info("API_URL"), prod: info("PROD_API_URL"), useProd: UserDefaults.standard.bool(forKey: prodKey)) }
     static let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0"
     static let clientHeader = "ios/" + appVersion
