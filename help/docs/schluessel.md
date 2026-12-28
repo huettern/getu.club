@@ -11,7 +11,7 @@ Dein Schlüssel öffnet die verschlüsselten Daten deines Vereins und verschlüs
 Du musst nichts abtippen oder speichern: Dein Login-Passwort öffnet den Schlüssel. Eine Einstellung, um ihn zu ändern, gibt es nicht.
 
 !!! note "Stand heute"
-    Der Server hält die meisten Daten noch zusätzlich im Klartext, bis die Umstellung fertig ist. Mehr dazu: [Verschlüsselung](verschluesselung.md).
+    Der Server (der Computer, auf dem GeTu.club läuft) hält die meisten Daten noch zusätzlich im Klartext, also für uns lesbar, bis die Umstellung fertig ist. Mehr dazu: [Verschlüsselung](verschluesselung.md).
 
 ## Passwort ändern {#passwort-aendern}
 
@@ -36,6 +36,16 @@ Neu anmelden geht auch.
 
 **Ohne Entsperren:** Du kannst vieles weiterhin lesen, aber keine Wettkämpfe. Was du einträgst, wird **ohne Verschlüsselung** gespeichert, bis ein Admin es [nachträglich verschlüsselt](#daten-verschluesseln). Entsperre darum, bevor du etwas einträgst.
 
+### In den Telefon-Apps {#telefon-apps}
+
+Nach einem Neustart zeigt die App vielleicht zuerst nur den Bildschirm «Entsperren». Du kommst erst weiter, wenn dein Schlüssel offen ist.
+
+- **Passwort:** Gib dein Login-Passwort ein.
+- **«Mit diesem Gerät entsperren»** (nur iPhone und iPad, wenn dein Schlüssel dort gespeichert ist): Du öffnest den Schlüssel so, wie du das Gerät entsperrst.
+- **«Mit Wiederherstellungsblatt entsperren»:** Das brauchst du, wenn du dein Passwort neu gesetzt hast.
+
+Hast du das Passwort neu gesetzt und das Blatt nicht mehr? Öffne GeTu.club im Browser und wähle dort [«Ich habe das Blatt nicht mehr»](#wiederherstellungsblatt).
+
 ## Altes Passwort {#altes-passwort}
 
 Dein Passwort stammt aus der Zeit vor der Verschlüsselung. Damit lässt sich kein Schlüssel einrichten. Wenn der Server E-Mails verschicken kann, schickt dir die App eine mit einem Link, über den du ein neues Passwort setzt. Sonst sagt sie dir, dass ein Admin dir den Link geben muss.
@@ -53,7 +63,7 @@ Kommt keine E-Mail? Bitte einen Admin, dir unter «Personen und Logins» mit «P
 
 Das Blatt ist dein Ersatzschlüssel. Du brauchst es, wenn du dein Passwort vergisst: Ein neues Passwort bringt dich zwar wieder in die App, öffnet aber deinen alten Schlüssel nicht.
 
-Die App zeigt das Blatt einmal, wenn dein Schlüssel eingerichtet wird. Drucke es aus und bewahre es sicher auf. Wer es hat, kann deinen Schlüssel öffnen.
+Die App zeigt das Blatt einmal, wenn dein Schlüssel eingerichtet wird. Drucke es aus und bewahre es sicher auf. Kein Drucker? Speichere es als PDF oder schreib die Zeichen ab. Wer es hat, kann deinen Schlüssel öffnen.
 
 **Passwort vergessen?**
 
@@ -86,13 +96,18 @@ Mit der Freigabe gibst du jemandem die Vereinsschlüssel, die zu seiner Rolle ge
 In der Liste stehen Personen mit neuem Schlüssel, mit geänderter Rolle oder solche, die nicht mehr im Verein sind.
 
 1. Prüfe Name und Rolle.
-2. Vergleiche bei Admins und J+S-Coaches persönlich die Prüfsumme: Bei dir steht «Prüfsumme des Schlüssels», bei der Person unter «Konto» (am Telefon «Mehr») «Prüfsumme deines Schlüssels». Ihr Schlüssel muss dafür offen sein.
+2. Vergleiche bei Admins und J+S-Coaches persönlich die Prüfsumme. Das ist eine kurze Zeichenfolge, die bei euch beiden gleich sein muss. Bei dir steht «Prüfsumme des Schlüssels». Die Person öffnet GeTu.club im Browser und findet unter «Konto» (am Telefon «Mehr») «Prüfsumme deines Schlüssels». Ihr Schlüssel muss dafür offen sein. In den Telefon-Apps steht die Prüfsumme noch nicht.
 3. Vergleicht unter Admins auch die Prüfsumme der Mitgliederliste, die unter «Vereinsschlüssel» steht.
 4. Stimmt alles, klicke auf «Freigeben». Steht bei einer Person «Ist kein Mitglied mehr», klicke auf «Entfernen».
 
-Stimmt eine Prüfsumme nicht, gib die Person nicht frei und melde dich bei der Plattform.
+Stimmt eine Prüfsumme nicht, gib die Person nicht frei und melde es der Plattform über [«Feedback»](feedback.md).
 
-**Ohne Freigabe** kann die Person verschlüsselte Daten wie Wettkämpfe nicht lesen. Ihre Einträge werden nicht verschlüsselt.
+**Ohne Freigabe** kann die Person verschlüsselte Daten nicht lesen. Statt der Namen steht bei ihr «(nicht lesbar)», und sie sieht keine Wettkämpfe. Ihre Einträge werden nicht verschlüsselt. Es ist nichts verloren: Nach der Freigabe sieht sie alles.
+
+**Was die Seite sonst noch zeigt:**
+
+- «Die Mitgliederliste ist geprüft»: Alles ist in Ordnung, du musst nichts tun. In dieser Liste steht, wer welche Schlüssel haben darf.
+- Dein eigener Name mit «Rollen haben sich geändert»: Stimmen die Rollen, darfst du dich selbst freigeben.
 
 ## Zwei Admins mit Schlüssel {#zwei-admins}
 
@@ -118,7 +133,7 @@ Verlässt jemand den Verein, kennt diese Person den alten Vereinsschlüssel noch
 
 Dieses Gerät kennt schon einen neueren Vereinsschlüssel, als der Server jetzt anbietet. Die App hält dann an, damit du nichts mit einem veralteten Schlüssel speicherst, den vielleicht ein ehemaliges Mitglied noch hat. Das kann nach dem Einspielen einer Sicherung vorkommen.
 
-1. Frag die anderen Admins, ob sie davon wissen. Weiss niemand etwas, melde es der Plattform.
+1. Frag die anderen Admins, ob sie davon wissen. Weiss niemand etwas, melde es der Plattform über [«Feedback»](feedback.md).
 2. Klicke auf «Schlüssel erneuern».
 
 **Bis dahin** kannst du auf diesem Gerät lesen, aber nichts Verschlüsseltes speichern.

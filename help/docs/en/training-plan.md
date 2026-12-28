@@ -5,7 +5,7 @@ hide:
 
 # Training plan
 
-*[Deutsch](../trainingsplan.md)*
+*[Deutsch](../trainingsplan.md) · [All pages](index.md)*
 
 The «Trainingsplan» (training plan; on the phone «Plan») shows which group is on which apparatus at what time, and who leads.
 
@@ -22,11 +22,13 @@ Below the table you find each day with its coaches, absences and notes from the 
 
 ## Signing up or signing off
 
-Each training offers «Übernehmen» (take over), «Abgeben» (give up) and «Früher gehen…» (leave early). On the phone, tap the group first. The rules are under [Coach planning](coach-planning.md).
+Each training offers «Übernehmen» (take over), «Abgeben» (give up) and «Früher gehen…» (leave early). On the phone, tap the group first. There you also find «Ich bin an diesem Tag abwesend» (I am absent on this day): it gives up all your trainings on that day. The rules are under [Coach planning](coach-planning.md).
 
 ## Changing a single training (head coaches and admins)
 
-1. Tap «Bearbeiten» (edit) next to the training. On the phone, tap the group, then «Termin bearbeiten» (edit session) or «Leitung einteilen» (assign coaches).
-2. Change the coaches or the apparatus (three at most). «Fällt aus» cancels the training, «Findet statt» (takes place) brings it back.
+1. Tap «Bearbeiten» (edit) next to the training. On the phone, tap the group, then «Termin bearbeiten» (edit session).
+2. Change the coaches or the apparatus (three at most). «Fällt aus» (iPhone: «Termin absagen») cancels the training, «Findet statt» (takes place) brings it back.
+
+Do you need more people that day? «Offene Stelle hinzufügen» (add open slot) creates another slot that someone can take.
 
 How the whole plan is made is described under [Setting up the training plan](admin-training-plan.md).

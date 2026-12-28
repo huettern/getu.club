@@ -5,7 +5,7 @@ hide:
 
 # Start page and roles
 
-*[Deutsch](../start.md)*
+*[Deutsch](../start.md) · [All pages](index.md)*
 
 «Start» shows what comes next. What you see depends on your role and on the features your club uses.
 
@@ -14,6 +14,8 @@ hide:
 - **«Offene Leitungsplätze»** (open coach slots): trainings that still need someone. «Übernehmen» (take over) signs you up. More: [Coach planning](coach-planning.md).
 - **«Offene Anwesenheiten»** (open attendance; head coaches and admins only): trainings whose attendance is still missing. Tap one to record it.
 - **A running contest**, once it is live. More: [Contests](contests.md).
+
+Is a page missing from the menu? Then the feature is switched off for your club, or your role does not see it. Only the platform can switch features on. An admin can ask for it through [«Feedback»](feedback.md).
 
 ## Roles
 

@@ -16,4 +16,4 @@ Nicht verschlüsselt sind die Art der Meldung, die Version, dein Browser oder Te
 
 Achte darauf, dass auf dem Bild keine Namen von Turner:innen stehen.
 
-Eine Antwort kommt an deine bestätigte E-Mail-Adresse. Fragen zu deinen Trainings oder deinem Login beantwortet dein Verein.
+Eine Antwort kommt an deine bestätigte E-Mail-Adresse. Fragen zu deinen Trainings oder deinem Login beantwortet dein Verein. Kommst du nicht in die App, frag einen Admin deines Vereins. Siehe auch [Anmelden und Passwort](anmelden.md).

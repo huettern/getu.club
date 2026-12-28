@@ -5,38 +5,38 @@ hide:
 
 # Encryption
 
-*[Deutsch](../verschluesselung.md)*
-
-## In short
-
-GeTu.club encrypts your club's data on your device before it reaches the server. On the server, names, notes, J+S numbers and pay are then stored only as unreadable scrambled text. Only the members of your club who need them for their role can read them. We, the people who run the platform, cannot read them. Neither can anyone who gets hold of the server, the database or a backup. There are exceptions only if your club turns them on: an admin explicitly gives support time-limited access, or the club uses escrow (see below).
-
-This is called **end-to-end encryption**: the data is readable only at the two ends, on your device and on the devices of your fellow club members, never in between.
+*[Deutsch](../verschluesselung.md) · [All pages](index.md)*
 
 !!! warning "Today: the switch is under way"
     - The web app already encrypts. The Android and iOS apps follow.
-    - The server **still also keeps the data in plain text** until all apps have switched and your club has encrypted its existing data once. Only then are the plain-text columns deleted. Until then we can still technically read the data, and the protection on this page is not complete.
+    - The server **still also keeps the data in plain text** (readable to us) until all apps have switched and your club has encrypted its existing data once. Only then is the readable copy deleted. Until then we can still technically read the data, and the protection on this page is not complete.
     - Since the switch, your password no longer goes to the server when you log in, only a login key derived from it.
+
+## In short
+
+Once the switch is complete: GeTu.club encrypts your club's data on your device before it reaches the server. The server is the computer GeTu.club runs on. On the server, names, notes, J+S numbers and pay are then stored only as unreadable scrambled text. Only the members of your club who need them for their role can read them. We, the people who run the platform, cannot read them. Neither can anyone who gets hold of the server, the database or a backup. There are exceptions only if your club turns them on: an admin explicitly gives support time-limited access, or the club uses escrow (see below).
+
+This is called **end-to-end encryption**: the data is readable only at the two ends, on your device and on the devices of your fellow club members, never in between.
 
 *J+S* is Jugend+Sport, the Swiss federal youth sport programme. The *NDS report* is the course report to J+S.
 
 ## What does this mean for me?
 
-- **In daily use you notice almost nothing.** You log in with your password as usual. Logging in also opens your key ([Keys and unlocking](keys.md)).
+- **In daily use you notice almost nothing.** You log in with your password as usual. Logging in also opens your key. If you reload the page in the browser, it is locked again and you enter your password once more ([Unlocking](keys.md#entsperren)).
 - **Your password matters more than elsewhere.** It opens not only your account but also your key. The server does not know your password and cannot give it back to you.
-- **Keep your recovery sheet.** If you forget your password, an e-mail link lets you log in again. After that, only the sheet or another unlock method you set up can open your key. Without either, you get a new key, and an admin has to share the club's data with you again.
+- **Keep your recovery sheet.** If you forget your password, an e-mail link lets you log in again. After that, only the sheet, or an iPhone or iPad on which your key is stored, can open it ([Phone apps](keys.md#telefon-apps)). Without either, you get a new key, and an admin has to share the club's data with you again.
 - **Admins carry a bit more responsibility.** Before a club can store personal data encrypted, it needs at least two admins with a key set up. It should also keep the club recovery sheet printed in a safe place. If every admin loses their key and the sheet is gone, the encrypted data is lost once the switch is complete. We cannot restore it either, unless the club has turned on escrow (see below).
 
 ## What is encrypted, what is not?
 
-| Encrypted (only the club can read it) | Not encrypted (the server needs it) |
+| Encrypted (after the switch only the club can read it) | Not encrypted (the server needs it) |
 | --- | --- |
 | Names of people, notes, the club's texts | Your account's e-mail address |
-| J+S numbers, recognitions, pay rates and amounts | Which club, which roles, which sport packets |
+| J+S numbers, recognitions, pay rates and amounts | Which club, which roles, which sport |
 | Course numbers for the NDS report | Weekdays, dates, times, halls and apparatus as codes |
 | | Counts and states, such as whether a slot is taken |
 
-So the server sees *when* training takes place and *how many* take part, but not *who*. That way it can still build the training plan, find clashes, send reminders and check permissions.
+After the switch, the server therefore sees *when* training takes place and *how many* take part, but not *who*. That way it can still build the training plan, find clashes, send reminders and check permissions.
 
 Feedback and screenshots you send us are encrypted too, but for us: only we can read them, not your club.
 
@@ -77,7 +77,7 @@ If a server asks for weaker Argon2id settings than the specification requires, t
 - In the web app, an admin encrypts each area key to the public key of every entitled member and signs it.
 - Who holds which keys is recorded in a **hash-chained member list** whose entries admins sign. Every app checks the chain and the signatures. It detects and warns about an entry without an admin signature, or a list that was rewritten or cut short. Every app also checks that the list really holds your own key.
 - One gap remains at joining: with an invitation by e-mail, a malicious server could swap a new member's key before an admin signs it. Only the own-key check or admins comparing key fingerprints catch that. Invitations without this gap come later.
-- When someone leaves the club, the next admin device that comes online creates new area keys. That person cannot read anything written afterwards.
+- When someone leaves the club, an admin creates [new area keys](keys.md#neue-schluessel). That person cannot read anything written afterwards.
 - J+S numbers have a **blind index**, a secret hash that finds a number without the server knowing it.
 
 ### The club recovery sheet

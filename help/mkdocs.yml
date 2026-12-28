@@ -34,6 +34,7 @@ nav:
       - Wettkämpfe und Jahresrangliste: wettkaempfe.md
       - Benachrichtigungen: benachrichtigungen.md
       - Feedback senden: feedback.md
+      - Meldungen: meldungen.md
       - Telefon-Apps: apps.md
       - Konto löschen: konto-loeschen.md
   - Für Admins und Hauptleitung:
@@ -46,3 +47,4 @@ nav:
       - Verein und Schlüssel: admin-verein.md
   - Verschlüsselung: verschluesselung.md
   - Schlüssel und Entsperren: schluessel.md
+  - Daten von Turner:innen: daten-turnerinnen.md

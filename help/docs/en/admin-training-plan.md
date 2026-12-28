@@ -5,7 +5,7 @@ hide:
 
 # Setting up the training plan
 
-*[Deutsch](../admin-trainingsplan.md)*
+*[Deutsch](../admin-trainingsplan.md) · [All pages](index.md)*
 
 Head coaches and admins can do this under «Admin», «Trainingsplan» (training plan). You define halls, training times and groups. The app creates the single sessions from them. Fields save as soon as you leave them.
 
@@ -19,12 +19,16 @@ Head coaches and admins can do this under «Admin», «Trainingsplan» (training
 1. Click «+ Training» and enter a name, for example «Montagstraining» (Monday training).
 2. Under «Trainingszeiten» (training times), click «+ Zeit» (add time). Choose the day, «Von» (from), «Bis» (to) and hall.
 
+If you no longer need a training, click «Training archivieren» (archive training). Under «Archivierte Trainings» (archived trainings), «Wiederherstellen» (restore) brings it back. If you remove only a training time, its future sessions that nobody has changed disappear too.
+
 ## 3. Create groups
 
 1. Under «Gruppen» (groups), click «+ Gruppe» (add group).
 2. Enter the group, its «Stufe» (level) and how many coaches it needs.
 3. In the column «Geräte-Rotation» (apparatus rotation), click the field and set the [rotation](#rotation).
 4. In the columns «Stamm» (regular), choose the [regular coaches](#stammleitung).
+
+In the column «Farbe» (colour) you choose the coloured dot shown before the group in the plan.
 
 If you no longer need a group, choose «⋯» and «Archivieren» (archive).
 

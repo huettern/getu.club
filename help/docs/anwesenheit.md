@@ -6,7 +6,7 @@ Hier hältst du fest, wer im Training war und wer geleitet hat. Alle Leiterinnen
 
 ## Anwesenheit erfassen
 
-1. Öffne «Anwesenheit». Die App zeigt das heutige Training oder das letzte, das noch offen ist.
+1. Öffne «Anwesenheit». Die App zeigt das heutige Training oder das letzte, das noch offen ist. Steht oben «Mit Passwort entsperren», [entsperre](schluessel.md#entsperren) zuerst.
 2. Anderer Tag? Tippe auf «‹» oder «›», oder tippe auf das Datum für den Monatskalender. Zukünftige Tage gehen nicht.
 3. Tippe bei der Gruppe alle Namen an, die da sind. «Alle» und «Keine» wählen alles auf einmal.
 4. Prüfe die «Leitung». Die Namen kommen aus dem Trainingsplan. Stimmen sie, tippe auf «Leitung bestätigen». Sonst nimmst du mit «×» jemanden weg oder fügst mit «+ Leitung» jemanden hinzu.
@@ -19,8 +19,9 @@ Danach steht bei der Gruppe zum Beispiel «✓ Erfasst: 8 von 10 da».
 - **Das Training fiel aus oder niemand kam:** Wähle «Kein Training / niemand da».
 - **Das Training fand statt, aber du weisst nicht, wer da war:** Wähle «Nicht erfasst». Du kannst es später korrigieren.
 - **Es war kein normales Training:** Wähle bei «Tätigkeit» Wettkampf, Trainingstag oder Lagertag. Das gilt für den ganzen Tag und alle Gruppen.
-- **Jemand ist zum Wettkampf gefahren:** Tippe bei dieser Person auf «Fahrt». Das geht nur bei der Tätigkeit Wettkampf, einmal pro Person und Tag.
+- **Jemand hat mit dem eigenen Auto Turner:innen an den Wettkampf gefahren:** Tippe bei dieser Person auf «Fahrt». Pro Fahrt zahlt der Verein einen [Ansatz](admin-entschaedigung.md#ansaetze). Das geht nur bei der Tätigkeit Wettkampf, einmal pro Person und Tag.
 - **Ein Name fehlt:** Namen kannst du hier nicht eintippen. Die Hauptleitung oder ein Admin legt die Person unter [Turner:innen und Gruppen](admin-turnerinnen.md) an.
+- **Statt der Namen steht «(nicht lesbar)»:** Erfasse noch nichts. Ein Admin muss dich zuerst [freigeben](schluessel.md#freigabe).
 
 ## Was ist noch offen?
 

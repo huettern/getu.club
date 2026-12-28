@@ -5,9 +5,11 @@ hide:
 
 # People, roles and logins
 
-*[Deutsch](../admin-personen.md)*
+*[Deutsch](../admin-personen.md) · [All pages](index.md)*
 
-Only admins see «Admin», «Personen und Logins» (people and logins). Here you manage everyone who needs a login. Gymnasts have no login; you add them under [Gymnasts and groups](admin-gymnasts.md).
+Only admins see «Admin», «Personen und Logins» (people and logins). Here you manage everyone who needs a login. Gymnasts do not need a login; you add them under [Gymnasts and groups](admin-gymnasts.md).
+
+A person can be both: choose a group for them under «Turner:in in Gruppe» (gymnast in group). You can also make a person without a login a [regular coach](admin-training-plan.md#stammleitung).
 
 ## Inviting someone
 
@@ -48,7 +50,18 @@ In the list, click «Handeln als» (act as) next to the person. You then see the
 ## Solving login problems
 
 - **Forgotten password:** usually «Passwort vergessen?» on the login page is enough. Otherwise click «Passwort zurücksetzen» (reset password). The person gets a link by e-mail, and you can copy it too. It works once. The person is logged out everywhere and then needs their [recovery sheet](keys.md#wiederherstellungsblatt).
-- **Access must stop:** click «Login sperren» (block login). «Login entsperren» (unblock) undoes it.
-- **Someone leaves the club:** click «Person entfernen» (remove person). The club then needs [new keys](keys.md#neue-schluessel). This is refused while they are scheduled in the plan. Block the login instead.
+- **Access must stop:** click «Login sperren» (block login). The person is logged out everywhere at once. «Login entsperren» (unblock) lifts the block.
+- **Lost phone:** how to do it: [A device is lost](admin-club.md#geraet-verloren).
 
 A club always needs at least one active admin. You cannot block your own login.
+
+## Someone leaves the club {#austritt}
+
+1. In the [training plan setup](admin-training-plan.md#stammleitung), take the person out of the regular coaches.
+2. For their upcoming trainings, choose another coach or «Offen» (open).
+3. Open «Admin», «Personen und Logins» and click «Bearbeiten» (edit) next to the person, then «Person entfernen» (remove person).
+4. Create [new keys](keys.md#neue-schluessel).
+
+Past trainings, recorded attendance and the pay statement are kept. You cannot undo the removal.
+
+Does the app say that the person is scheduled in the plan? Then they are still a regular coach or entered in an upcoming training. Repeat steps 1 and 2. Only blocking the login is not enough: it does not change the club keys.

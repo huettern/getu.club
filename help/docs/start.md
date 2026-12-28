@@ -10,6 +10,8 @@
 - **«Offene Anwesenheiten»** (nur Hauptleitung und Admin): Trainings, bei denen die Anwesenheit noch fehlt. Tippe auf eines, um es zu erfassen.
 - **Ein laufender Wettkampf**, sobald er live ist. Mehr dazu: [Wettkämpfe](wettkaempfe.md).
 
+Fehlt eine Seite im Menü? Dann ist die Funktion für deinen Verein ausgeschaltet, oder deine Rolle sieht sie nicht. Funktionen einschalten kann nur die Plattform. Ein Admin kann über [«Feedback»](feedback.md) danach fragen.
+
 ## Rollen
 
 | Rolle | Aufgabe |

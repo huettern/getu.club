@@ -5,7 +5,7 @@ hide:
 
 # Notifications
 
-*[Deutsch](../benachrichtigungen.md)*
+*[Deutsch](../benachrichtigungen.md) · [All pages](index.md)*
 
 Notifications arrive in the [phone app](apps.md). In the browser you only set them up. The setting applies to both.
 

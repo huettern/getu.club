@@ -14,12 +14,16 @@ Das können Hauptleitung und Admins, unter «Admin», «Trainingsplan». Du legs
 1. Klicke auf «+ Training» und gib einen Namen ein, zum Beispiel «Montagstraining».
 2. Klicke bei «Trainingszeiten» auf «+ Zeit». Wähle Tag, Von, Bis und Halle.
 
+Brauchst du ein Training nicht mehr, klicke auf «Training archivieren». Unter «Archivierte Trainings» holst du es mit «Wiederherstellen» zurück. Entfernst du nur eine Trainingszeit, verschwinden auch ihre künftigen Termine, die noch niemand geändert hat.
+
 ## 3. Gruppen anlegen
 
 1. Klicke bei «Gruppen» auf «+ Gruppe».
 2. Gib Gruppe, Stufe und die Anzahl benötigter Leitungen ein.
 3. Klicke in der Spalte «Geräte-Rotation» auf das Feld und lege die [Rotation](#rotation) fest.
 4. Wähle in den Spalten «Stamm» die [Stammleitung](#stammleitung).
+
+In der Spalte «Farbe» wählst du den farbigen Punkt, der im Plan vor der Gruppe steht.
 
 Brauchst du eine Gruppe nicht mehr, wähle «⋯» und «Archivieren».
 

@@ -5,7 +5,7 @@ hide:
 
 # Pay
 
-*[Deutsch](../admin-entschaedigung.md)*
+*[Deutsch](../admin-entschaedigung.md) · [All pages](index.md)*
 
 Only admins see «Admin», «Entschädigung» (pay). The app works out from attendance what the club owes its coaches. It does not pay anything out.
 

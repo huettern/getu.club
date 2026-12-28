@@ -14,14 +14,25 @@ Eine Sitzung ist eine laufende Anmeldung in einem Browser oder einer App. «Alle
 
 Klicke unter «Admin», «Verein» auf «Alle Sitzungen abmelden» und bestätige. Alle müssen sich danach neu anmelden, auch deine eigenen anderen Geräte.
 
-**Ohne diesen Schritt** bleibt ein verlorenes Gerät vorerst angemeldet. Geht es nur um eine Person, sperre besser ihr [Login](admin-personen.md).
+**Ohne diesen Schritt** bleibt ein verlorenes Gerät vorerst angemeldet.
+
+### Ein Gerät ist verloren {#geraet-verloren}
+
+Geht es nur um eine Person, musst du nicht alle abmelden:
+
+1. Öffne «Admin», «Personen und Logins» und klicke bei der Person auf «Bearbeiten».
+2. Klicke auf «Login sperren». Damit ist sie sofort auf allen Geräten abgemeldet, auch auf dem verlorenen.
+3. Klicke auf «Login entsperren», damit sie sich auf einem anderen Gerät wieder anmelden kann.
+4. Könnte jemand ihr Passwort kennen? Klicke auch auf «Passwort zurücksetzen». Sie braucht danach ihr [Wiederherstellungsblatt](schluessel.md#wiederherstellungsblatt).
+
+Ist es dein eigenes Gerät? Dein eigenes Login kannst du nicht sperren. Melde dich an einem anderen Gerät an und nimm «Alle Sitzungen abmelden».
 
 ## Protokoll {#protokoll}
 
 Das Protokoll zeigt, wer wann was geändert hat. Du brauchst es, wenn etwas plötzlich anders ist und du wissen willst, warum.
 
 1. Öffne «Admin», «Verein» und schränke die Liste mit «Bereich», «Person», «Von» und «Bis» ein.
-2. Mit «Als CSV herunterladen» bekommst du die Einträge als Datei.
+2. Mit «Als CSV herunterladen» bekommst du die Einträge als Tabelle, zum Beispiel für Excel.
 
 Hat ein Admin [als eine andere Person gehandelt](start.md#handeln-als), stehen beide Namen da: der Admin «als» die Person.
 
@@ -33,7 +44,7 @@ Wozu der Verein Schlüssel braucht, steht unter [Vereinsschlüssel](schluessel.m
 
 1. Öffne «Admin», «Schlüssel» und entsperre deinen eigenen Schlüssel.
 2. Klicke auf «Vereinsschlüssel einrichten».
-3. Drucke das [Wiederherstellungsblatt des Vereins](schluessel.md#vereinsblatt) aus. Es wird nur einmal angezeigt.
+3. Drucke das [Wiederherstellungsblatt des Vereins](schluessel.md#vereinsblatt) aus. Es wird nur einmal angezeigt. Prüfe den Ausdruck, bevor du weiterklickst.
 4. Hole einen [zweiten Admin](schluessel.md#zwei-admins) dazu und gib ihn [frei](schluessel.md#freigabe).
 5. Steht bei [«Daten verschlüsseln»](schluessel.md#daten-verschluesseln) noch etwas offen, klicke auf «Jetzt verschlüsseln».
 

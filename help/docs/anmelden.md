@@ -6,13 +6,16 @@ Einem bestehenden Verein kannst du nicht selbst beitreten. Ein Admin deines Vere
 
 ## Zum ersten Mal anmelden
 
+Am Schluss zeigt die App meist ein Blatt, das nur einmal erscheint. Halte einen Drucker oder Papier und Stift bereit.
+
 1. Öffne den Link aus der Einladung. Er gilt nur einmal und nur bis zum angezeigten Datum.
 2. Gib bei «Neues Passwort» ein Passwort ein. Wie lang es sein muss, steht beim Feld. Häufige Passwörter, dein Name und deine E-Mail-Adresse sind nicht erlaubt.
 3. Gib es bei «Passwort wiederholen» nochmals ein.
 4. Tippe auf «Passwort setzen und anmelden».
-5. Zeigt die App dein Wiederherstellungsblatt, drucke es aus. Du siehst es nur einmal. Mehr dazu: [Schlüssel und Entsperren](schluessel.md).
+5. Zeigt die App dein Wiederherstellungsblatt, drucke es aus. Du siehst es nur einmal. Kein Drucker? Speichere es als PDF oder schreib die Zeichen ab. Mehr dazu: [Mein Wiederherstellungsblatt](schluessel.md#wiederherstellungsblatt).
+6. Verschlüsselt dein Verein seine Daten, muss dich ein Admin noch [freigeben](schluessel.md#freigabe). Sag einem Admin, dass du dich angemeldet hast. Bis dahin steht statt der Namen «(nicht lesbar)», und du siehst keine Wettkämpfe. Es ist nichts verloren.
 
-Steht dort «Dieser Link ist nicht mehr gültig»? Bitte den Admin deines Vereins um einen neuen Link.
+Steht dort «Dieser Link ist nicht mehr gültig»? Hast du noch nie ein Passwort gesetzt, bitte einen Admin deines Vereins um einen neuen Link. Hattest du schon eines, tippe auf «Neuen Link anfordern».
 
 ## Anmelden
 
@@ -22,9 +25,11 @@ Steht dort «Dieser Link ist nicht mehr gültig»? Bitte den Admin deines Verein
 
 Nach zu vielen falschen Versuchen ist die Anmeldung kurz gesperrt. Die App zeigt, wie lange du warten musst.
 
+Kommt eine E-Mail, weil dein Konto noch das alte Passwortverfahren nutzt? Siehe [Altes Passwort](schluessel.md#altes-passwort). Andere Meldungen erklärt die Seite [Meldungen](meldungen.md).
+
 ## E-Mail-Adresse bestätigen
 
-Fragt die App nach deiner E-Mail-Adresse, gib sie ein und tippe auf «Bestätigungslink senden». Öffne dann den Link in der E-Mail.
+Fragt die App nach deiner E-Mail-Adresse, gib sie ein und tippe auf «Bestätigungslink senden». Öffne dann den Link in der E-Mail. Mit «Später, weiter zu GeTu» kannst du das verschieben, aber nur bis zum angezeigten Datum.
 
 ## Passwort vergessen
 
@@ -36,6 +41,11 @@ Fehlt «Passwort vergessen?» oder kommt keine E-Mail? Ein Admin deines Vereins 
 
 !!! warning "Halte dein Wiederherstellungsblatt bereit"
     Nach dem Zurücksetzen bleibt dein Schlüssel gesperrt. Du öffnest ihn mit deinem Wiederherstellungsblatt. Siehe [Schlüssel und Entsperren](schluessel.md).
+
+## Telefon verloren {#telefon-verloren}
+
+1. Sag es sofort einem Admin deines Vereins. Er kann dich auf allen Geräten [abmelden](admin-verein.md#geraet-verloren).
+2. Melde dich danach auf einem anderen Gerät wieder an.
 
 ## Passwort ändern
 

@@ -2,7 +2,7 @@
 
 *[English](en/elements.md)*
 
-Unter «Elemente» findest du den Elementkatalog des STV. Dein Verein kann daraus Übungen und Listen zusammenstellen.
+Unter «Elemente» findest du den Elementkatalog des STV (Schweizerischer Turnverband). Dein Verein kann daraus Übungen und Listen zusammenstellen.
 
 ## Ein Element suchen
 
@@ -10,6 +10,8 @@ Unter «Elemente» findest du den Elementkatalog des STV. Dein Verein kann darau
 2. Tippe in das Suchfeld, zum Beispiel «rolle rw» oder «sw6 kippe». Das «?» zeigt alle Abkürzungen.
 3. Schränke bei Bedarf nach Gerät, Schwierigkeit oder Stufe ein.
 4. Tippe auf das Element. Du siehst Bild, Ausführungskriterien und «Hinweise der Leitung».
+
+Findet die Suche gar nichts? Vielleicht hat noch kein Admin den [Katalog importiert](#katalog).
 
 Einen eigenen Hinweis schreibst du beim Element und tippst auf «Hinweis speichern». Alle Leiterinnen und Leiter deines Vereins sehen ihn. Deine eigenen Hinweise kannst du ändern und löschen. Ein Admin kann alle Hinweise löschen.
 
@@ -25,6 +27,10 @@ Einen eigenen Hinweis schreibst du beim Element und tippst auf «Hinweis speiche
 5. Weise sie bei Bedarf unter «Zugewiesen an» Turner:innen oder Gruppen zu.
 6. Tippe auf «Speichern».
 
+Bei jedem Element kannst du eine Notiz schreiben, zum Beispiel zur Hilfestellung. Du kannst auch zuerst im Katalog Elemente auswählen und dann «Zu Übung/Liste hinzufügen» wählen.
+
+Mit «Löschen» entfernst du die ganze Übung oder Liste für alle im Verein. Das lässt sich nicht rückgängig machen.
+
 Bei einer Übung wählst du die Kategorie. Die App prüft die Übung dann nach den Weisungen des STV. Das ist ein Hinweis und ersetzt das Kampfgericht nicht.
 
 ## Drucken
@@ -33,7 +39,9 @@ Speichere zuerst, dann tippe auf «Drucken». Pro zugewiesene Person oder Gruppe
 
 ## Elementkatalog (Admins) {#katalog}
 
-Der Katalog ist die Liste aller Elemente des STV. Suche, Übungen und Listen greifen darauf zu. Du musst ihn nur selten aktualisieren, wenn der STV etwas ändert.
+Der Katalog ist die Liste aller Elemente des STV. Suche, Übungen und Listen greifen darauf zu.
+
+In einem neuen Verein ist der Katalog leer, und niemand findet ein Element. Ein Admin muss ihn einmal importieren. Danach aktualisierst du ihn nur selten, wenn der STV etwas ändert.
 
 1. Öffne «Admin», «Elemente-Verwaltung».
 2. Wähle bei «Katalog aktualisieren» die Datei «elements.json».

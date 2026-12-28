@@ -2,7 +2,9 @@
 
 *[English](en/contests.md)*
 
-Unter «Wettkämpfe» erfasst dein Verein Noten und sieht die Rangliste. Dafür muss dein [Schlüssel](schluessel.md#entsperren) entsperrt sein. Der Verein braucht ausserdem mindestens [zwei Admins mit Schlüssel](schluessel.md#zwei-admins).
+Unter «Wettkämpfe» erfasst dein Verein Noten und sieht die Rangliste. Dafür muss dein [Schlüssel](schluessel.md#entsperren) entsperrt sein. Der Verein braucht ausserdem mindestens [zwei Admins mit Schlüssel](schluessel.md#zwei-admins), und ein Admin muss dich [freigegeben](schluessel.md#freigabe) haben. Prüft das ein paar Tage vor dem Wettkampf.
+
+Fehlt «Wettkämpfe» im Menü? Dann ist die Funktion für deinen Verein ausgeschaltet. In einem neuen Verein ist das am Anfang so. Einschalten kann sie nur die Plattform. Ein Admin kann über [«Feedback»](feedback.md) danach fragen.
 
 ## Noten erfassen
 
@@ -33,6 +35,14 @@ Das geht am Computer, nicht am Telefon.
 2. Gib Name, Datum und Geräte ein.
 3. Wähle bei «Wer startet?» die Turner:innen und ihre Kategorie. Turnt jemand ein Gerät nicht, lass es bei dieser Person weg.
 4. Klicke auf «Wettkampf speichern».
+
+### Jemand startet doch nicht {#aendern}
+
+1. Öffne den Wettkampf und klicke auf «Bearbeiten».
+2. Nimm das Häkchen bei der Person weg, oder lass nur einzelne Geräte weg. So fügst du auch jemanden hinzu.
+3. Klicke auf «Wettkampf speichern».
+
+Hat die Person schon Noten, fragt die App nach. Bestätigst du, werden diese Noten beim Speichern gelöscht.
 
 ## Durchführen und abschliessen (Hauptleitung und Admin) {#abschliessen}
 

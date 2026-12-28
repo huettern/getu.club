@@ -5,7 +5,7 @@ hide:
 
 # Sending feedback
 
-*[Deutsch](../feedback.md)*
+*[Deutsch](../feedback.md) · [All pages](index.md)*
 
 Something does not work or could be better? Tell us from inside the app.
 
@@ -21,4 +21,4 @@ Not encrypted are the kind of message, the version, your browser or phone and th
 
 Make sure the picture shows no names of gymnasts.
 
-Replies go to your confirmed e-mail address. Your club answers questions about your trainings or your login.
+Replies go to your confirmed e-mail address. Your club answers questions about your trainings or your login. If you cannot get into the app, ask an admin of your club. See also [Login and password](login.md).

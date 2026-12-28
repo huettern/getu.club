@@ -5,19 +5,22 @@ hide:
 
 # Login and password
 
-*[Deutsch](../anmelden.md)*
+*[Deutsch](../anmelden.md) · [All pages](index.md)*
 
 You cannot join an existing club yourself. An admin of your club invites you. Does your club not use GeTu.club yet? See [Registering a club](register-club.md).
 
 ## Logging in for the first time
 
+At the end the app usually shows a sheet that appears only once. Have a printer or pen and paper ready.
+
 1. Open the link from the invitation. It works only once, and only until the date shown.
 2. Enter a password in «Neues Passwort» (new password). The field tells you how long it must be. Common passwords, your name and your e-mail address are not allowed.
 3. Enter it again in «Passwort wiederholen» (repeat password).
 4. Tap «Passwort setzen und anmelden» (set password and log in).
-5. If the app shows your recovery sheet, print it. You see it only once. More: [Keys and unlocking](keys.md).
+5. If the app shows your recovery sheet, print it. You see it only once. No printer? Save it as a PDF or copy the characters by hand. More: [My recovery sheet](keys.md#wiederherstellungsblatt).
+6. If your club encrypts its data, an admin still has to [release](keys.md#freigabe) you. Tell an admin that you have logged in. Until then you see «(nicht lesbar)» (not readable) instead of names, and no contests. Nothing is lost.
 
-Does it say «Dieser Link ist nicht mehr gültig» (this link is no longer valid)? Ask an admin of your club for a new link.
+Does it say «Dieser Link ist nicht mehr gültig» (this link is no longer valid)? If you have never set a password, ask an admin of your club for a new link. If you already had one, tap «Neuen Link anfordern» (request a new link).
 
 ## Logging in
 
@@ -27,9 +30,11 @@ Does it say «Dieser Link ist nicht mehr gültig» (this link is no longer valid
 
 After too many wrong attempts, login is blocked for a short time. The app shows how long you have to wait.
 
+Did you get an e-mail because your account still uses the old password method? See [Old password](keys.md#altes-passwort). The page [Messages](messages.md) explains other messages.
+
 ## Confirming your e-mail address
 
-If the app asks for your e-mail address, enter it and tap «Bestätigungslink senden» (send confirmation link). Then open the link in the e-mail.
+If the app asks for your e-mail address, enter it and tap «Bestätigungslink senden» (send confirmation link). Then open the link in the e-mail. «Später, weiter zu GeTu» (later, continue to GeTu) lets you put this off, but only until the date shown.
 
 ## Forgotten password
 
@@ -41,6 +46,11 @@ Is «Passwort vergessen?» missing, or does no e-mail arrive? An admin of your c
 
 !!! warning "Have your recovery sheet ready"
     After a reset your key stays locked. You open it with your recovery sheet. See [Keys and unlocking](keys.md).
+
+## Lost phone {#telefon-verloren}
+
+1. Tell an admin of your club at once. They can [log you out](admin-club.md#geraet-verloren) on all devices.
+2. Then log in again on another device.
 
 ## Changing your password
 

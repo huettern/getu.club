@@ -16,12 +16,14 @@ Wer in diesen Zeiten turnt oder leitet, gehört automatisch zum Kurs.
 
 **Ohne Kurs** fehlt ein Training im Export. Die Vorschau warnt dich davor.
 
+Ist ein Kurs vorbei, klicke auf «Kurs archivieren». Du findest ihn danach unter «Archiviert» und kannst ihn weiter exportieren.
+
 ## J+S-Nummern {#js-nummern}
 
 Die J+S-Nummer ist die Personennummer aus der NDS. Du brauchst sie, damit J+S jede Anwesenheit der richtigen Person zuordnen kann.
 
 - **Einzeln:** Tippe die Nummer bei «Personen im Kurs» ein. «Nur Lücken» zeigt, wem sie noch fehlt.
-- **Aus der NDS:** Wähle bei «J+S-Nummern aus NDS einlesen» die CSV-Datei der Teilnehmenden. Prüfe die Vorschau und klicke auf «Übernehmen». Die App ordnet nach Namen zu.
+- **Aus der NDS:** Wähle bei «J+S-Nummern aus NDS einlesen» die CSV-Datei (eine Tabelle als Textdatei). In der NDS heisst dieser Export «Teilnehmende». Prüfe die Vorschau und klicke auf «Übernehmen». Die App ordnet nach Namen zu.
 
 Nur J+S-Coaches sehen die Nummern.
 

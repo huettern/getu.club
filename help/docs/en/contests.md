@@ -5,9 +5,11 @@ hide:
 
 # Contests and season ranking
 
-*[Deutsch](../wettkaempfe.md)*
+*[Deutsch](../wettkaempfe.md) · [All pages](index.md)*
 
-Under «Wettkämpfe» (contests) your club records scores and sees the ranking. Your [key](keys.md#entsperren) must be unlocked. The club also needs at least [two admins with a key](keys.md#zwei-admins).
+Under «Wettkämpfe» (contests) your club records scores and sees the ranking. Your [key](keys.md#entsperren) must be unlocked. The club also needs at least [two admins with a key](keys.md#zwei-admins), and an admin must have [released](keys.md#freigabe) you. Check this a few days before the contest.
+
+Is «Wettkämpfe» missing from the menu? Then this feature is switched off for your club. In a new club it is off at first. Only the platform can switch it on. An admin can ask for it through [«Feedback»](feedback.md).
 
 ## Recording scores
 
@@ -38,6 +40,14 @@ This works on a computer, not on the phone.
 2. Enter the name, date and apparatus.
 3. Under «Wer startet?» (who competes?) choose the gymnasts and their category. If someone skips an apparatus, leave it out for that person.
 4. Click «Wettkampf speichern» (save contest).
+
+### Someone does not compete after all {#aendern}
+
+1. Open the contest and click «Bearbeiten» (edit).
+2. Untick the person, or leave out only some apparatus. You add someone in the same way.
+3. Click «Wettkampf speichern».
+
+If the person already has scores, the app asks first. If you confirm, saving deletes these scores.
 
 ## Running and closing it (head coaches and admins) {#abschliessen}
 

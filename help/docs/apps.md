@@ -6,9 +6,14 @@ GeTu.club läuft im Browser am Computer und am Telefon. Dazu gibt es eine App f�
 
 Die Apps sind für den Alltag im Training gemacht: Start, Anwesenheit, Trainingsplan, Leiterplanung, Meine Einsätze, Elemente, Wettkämpfe, Benachrichtigungen und Feedback.
 
+Diese Hilfe öffnest du in den Apps unter «Mehr» mit «Hilfe». Sie erscheint im Browser.
+
+Nach einem Neustart verlangt die App vielleicht dein Passwort. Mehr dazu: [Entsperren in den Telefon-Apps](schluessel.md#telefon-apps).
+
 Diese Aufgaben gehen nur im Browser:
 
 - Alles unter «Admin». Die Apps öffnen dafür den Browser.
 - Einen Wettkampf anlegen und Turner:innen einteilen. Nimm dafür einen Computer.
+- Die Prüfsumme deines Schlüssels ansehen, die ein Admin vor der [Freigabe](schluessel.md#freigabe) vergleicht.
 
 Meldet die App, sie sei zu alt, installiere die neue Version. Meldet der Browser «Diese Version von GeTu.club ist veraltet», tippe auf «Neu laden».

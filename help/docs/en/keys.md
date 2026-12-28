@@ -5,7 +5,7 @@ hide:
 
 # Keys and unlocking
 
-*[Deutsch](../schluessel.md)*
+*[Deutsch](../schluessel.md) · [All pages](index.md)*
 
 This page explains what the keys are for and what you need to do. The first part is for everyone, the second for admins. How the technology works is explained under [Encryption](encryption.md).
 
@@ -16,7 +16,7 @@ Your key opens your club's encrypted data and encrypts what you enter. It belong
 You do not have to type or save anything: your login password opens the key. There is no setting for changing it.
 
 !!! note "As of today"
-    The server still also holds most data in plain text until the changeover is finished. More under [Encryption](encryption.md).
+    The server (the computer GeTu.club runs on) still also holds most data in plain text, readable to us, until the changeover is finished. More under [Encryption](encryption.md).
 
 ## Changing your password {#passwort-aendern}
 
@@ -41,6 +41,16 @@ Logging in again works too.
 
 **Without unlocking:** you can still read many things, but no contests. What you enter is stored **without encryption** until an admin [encrypts it later](#daten-verschluesseln). So unlock before you enter anything.
 
+### In the phone apps {#telefon-apps}
+
+After a restart the app may first show only the screen «Entsperren» (unlock). You get further only once your key is open.
+
+- **Password:** enter your login password.
+- **«Mit diesem Gerät entsperren»** (unlock with this device; iPhone and iPad only, if your key is stored there): you open the key the way you unlock the device.
+- **«Mit Wiederherstellungsblatt entsperren»** (unlock with the recovery sheet): you need this if you have set a new password.
+
+Have you set a new password and no longer have the sheet? Open GeTu.club in the browser and choose [«Ich habe das Blatt nicht mehr»](#wiederherstellungsblatt) (I no longer have the sheet) there.
+
 ## Old password {#altes-passwort}
 
 Your password is from the time before encryption. It cannot be used to set up a key. If the server can send e-mail, the app sends you one with a link for setting a new password. Otherwise it tells you to get the link from an admin.
@@ -58,7 +68,7 @@ No e-mail? Ask an admin to give you a link under «Personen und Logins» (people
 
 The sheet is your spare key. You need it if you forget your password: a new password gets you back into the app, but it does not open your old key.
 
-The app shows the sheet once, when your key is set up. Print it and keep it safe. Whoever has it can open your key.
+The app shows the sheet once, when your key is set up. Print it and keep it safe. No printer? Save it as a PDF or copy the characters by hand. Whoever has it can open your key.
 
 **Forgotten your password?**
 
@@ -91,13 +101,18 @@ By releasing someone, you give them the club keys that belong to their role. A p
 The list «Wartet auf Freigabe» shows people with a new key, with a changed role, or who are no longer in the club.
 
 1. Check the name and role.
-2. For admins and J+S coaches, compare the checksum in person: you see «Prüfsumme des Schlüssels» (checksum of the key), they see «Prüfsumme deines Schlüssels» (checksum of your key) under «Konto» (account; on the phone «Mehr», more). Their key must be open for this.
+2. For admins and J+S coaches, compare the checksum in person. It is a short string of characters that must be the same for both of you. You see «Prüfsumme des Schlüssels» (checksum of the key). They open GeTu.club in the browser and find «Prüfsumme deines Schlüssels» (checksum of your key) under «Konto» (account; on the phone «Mehr», more). Their key must be open for this. The phone apps do not show the checksum yet.
 3. Among admins, also compare the checksum of the member list, shown under «Vereinsschlüssel» (club keys).
 4. If everything matches, click «Freigeben» (release). For a person marked «Ist kein Mitglied mehr» (is no longer a member), click «Entfernen» (remove).
 
-If a checksum does not match, do not release the person, and contact the platform.
+If a checksum does not match, do not release the person, and tell the platform through [«Feedback»](feedback.md).
 
-**Without release** the person cannot read encrypted data such as contests. Their entries are not encrypted.
+**Without release** the person cannot read encrypted data. They see «(nicht lesbar)» (not readable) instead of names, and no contests. Their entries are not encrypted. Nothing is lost: after the release they see everything.
+
+**What else the page shows:**
+
+- «Die Mitgliederliste ist geprüft» (the member list has been checked): everything is in order, you do not have to do anything. This list says who may have which keys.
+- Your own name with «Rollen haben sich geändert» (roles have changed): if the roles are right, you may release yourself.
 
 ## Two admins with a key {#zwei-admins}
 
@@ -123,7 +138,7 @@ Someone who leaves the club still knows the old club key. New keys make sure the
 
 This device already knows a newer club key than the one the server now offers. The app then stops, so that you do not save anything with an outdated key that a former member may still have. This can happen after a backup was restored.
 
-1. Ask the other admins whether they know about it. If nobody does, tell the platform.
+1. Ask the other admins whether they know about it. If nobody does, tell the platform through [«Feedback»](feedback.md).
 2. Click «Schlüssel erneuern» (renew keys).
 
 **Until then** you can read on this device, but not save anything encrypted.

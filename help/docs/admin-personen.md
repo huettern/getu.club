@@ -2,7 +2,9 @@
 
 *[English](en/admin-people.md)*
 
-Nur Admins sehen «Admin», «Personen und Logins». Hier verwaltest du alle, die ein Login brauchen. Turner:innen ohne Login legst du unter [Turner:innen und Gruppen](admin-turnerinnen.md) an.
+Nur Admins sehen «Admin», «Personen und Logins». Hier verwaltest du alle, die ein Login brauchen. Turner:innen brauchen kein Login. Du legst sie unter [Turner:innen und Gruppen](admin-turnerinnen.md) an.
+
+Eine Person kann beides sein: Wähle bei ihr unter «Turner:in in Gruppe» eine Gruppe. Eine Person ohne Login kannst du trotzdem als [Stammleitung](admin-trainingsplan.md#stammleitung) einteilen.
 
 ## Jemanden einladen
 
@@ -43,7 +45,18 @@ Klicke in der Liste bei der Person auf «Handeln als». Du siehst die App dann w
 ## Probleme mit dem Login lösen
 
 - **Passwort vergessen:** Meist hilft «Passwort vergessen?» auf der Anmeldeseite. Sonst klicke auf «Passwort zurücksetzen». Die Person bekommt einen Link per E-Mail, und du kannst ihn auch kopieren. Er gilt einmal. Die Person wird überall abgemeldet und braucht danach ihr [Wiederherstellungsblatt](schluessel.md#wiederherstellungsblatt).
-- **Kein Zugang mehr:** Klicke auf «Login sperren». Mit «Login entsperren» machst du es rückgängig.
-- **Person verlässt den Verein:** Klicke auf «Person entfernen». Danach braucht der Verein [neue Schlüssel](schluessel.md#neue-schluessel). Ist sie noch im Plan eingeteilt, geht das nicht. Sperre dann das Login.
+- **Kein Zugang mehr:** Klicke auf «Login sperren». Die Person wird sofort überall abgemeldet. Mit «Login entsperren» machst du die Sperre rückgängig.
+- **Telefon verloren:** So geht es: [Ein Gerät ist verloren](admin-verein.md#geraet-verloren).
 
 Ein Verein braucht immer mindestens einen aktiven Admin. Dein eigenes Login kannst du nicht sperren.
+
+## Jemand verlässt den Verein {#austritt}
+
+1. Nimm die Person im [Trainingsplan](admin-trainingsplan.md#stammleitung) aus der Stammleitung.
+2. Wähle bei ihren kommenden Trainings eine andere Leitung oder «Offen».
+3. Öffne «Admin», «Personen und Logins» und klicke bei der Person auf «Bearbeiten», dann auf «Person entfernen».
+4. Erstelle [neue Schlüssel](schluessel.md#neue-schluessel).
+
+Vergangene Trainings, erfasste Anwesenheiten und die Abrechnung bleiben erhalten. Das Entfernen kannst du nicht rückgängig machen.
+
+Meldet die App, die Person sei im Plan eingeteilt? Dann ist sie noch Stammleitung oder in einem kommenden Training eingetragen. Wiederhole Schritt 1 und 2. Nur das Login zu sperren, genügt nicht: Die Vereinsschlüssel ändern sich dadurch nicht.

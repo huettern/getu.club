@@ -5,7 +5,7 @@ hide:
 
 # Club and keys
 
-*[Deutsch](../admin-verein.md)*
+*[Deutsch](../admin-verein.md) · [All pages](index.md)*
 
 Only admins see these pages.
 
@@ -19,14 +19,25 @@ A session is a running login in a browser or an app. «Alle Sitzungen abmelden»
 
 Under «Admin», «Verein», click «Alle Sitzungen abmelden» and confirm. Everyone must then log in again, also on your own other devices.
 
-**Without this step** a lost device stays logged in for the time being. If it is only about one person, it is better to block their [login](admin-people.md).
+**Without this step** a lost device stays logged in for the time being.
+
+### A device is lost {#geraet-verloren}
+
+If it is only about one person, you do not have to log everyone out:
+
+1. Open «Admin», «Personen und Logins» (people and logins) and click «Bearbeiten» (edit) next to the person.
+2. Click «Login sperren» (block login). This logs them out on all devices at once, including the lost one.
+3. Click «Login entsperren» (unblock) so that they can log in again on another device.
+4. Could someone know their password? Then also click «Passwort zurücksetzen» (reset password). They then need their [recovery sheet](keys.md#wiederherstellungsblatt).
+
+Is it your own device? You cannot block your own login. Log in on another device and use «Alle Sitzungen abmelden».
 
 ## Log {#protokoll}
 
 The log («Protokoll») shows who changed what and when. You need it when something is suddenly different and you want to know why.
 
 1. Open «Admin», «Verein» and narrow the list with «Bereich» (area), «Person», «Von» (from) and «Bis» (to).
-2. «Als CSV herunterladen» (download as CSV) gives you the entries as a file.
+2. «Als CSV herunterladen» (download as CSV) gives you the entries as a table, for example for Excel.
 
 If an admin [acted as another person](start.md#handeln-als), both names are shown: the admin «als» (as) the person.
 
@@ -38,7 +49,7 @@ Why the club needs keys is explained under [Club key](keys.md#vereinsschluessel)
 
 1. Open «Admin», «Schlüssel» (keys) and unlock your own key.
 2. Click «Vereinsschlüssel einrichten» (set up club keys).
-3. Print the [club recovery sheet](keys.md#vereinsblatt). It is shown only once.
+3. Print the [club recovery sheet](keys.md#vereinsblatt). It is shown only once. Check the printout before you go on.
 4. Bring in a [second admin](keys.md#zwei-admins) and [release](keys.md#freigabe) them.
 5. If something is still open under [«Daten verschlüsseln»](keys.md#daten-verschluesseln) (encrypt data), click «Jetzt verschlüsseln» (encrypt now).
 

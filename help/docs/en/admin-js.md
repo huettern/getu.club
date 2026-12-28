@@ -5,7 +5,7 @@ hide:
 
 # J+S and NDS export
 
-*[Deutsch](../admin-js.md)*
+*[Deutsch](../admin-js.md) · [All pages](index.md)*
 
 *J+S* is Jugend+Sport, the Swiss federal youth sport programme. The *NDS* is its database for courses.
 
@@ -23,12 +23,14 @@ Whoever trains or coaches at these times belongs to the course automatically.
 
 **Without a course** a training is missing from the export. The preview warns you.
 
+When a course is over, click «Kurs archivieren» (archive course). You then find it under «Archiviert» (archived) and can still export it.
+
 ## J+S numbers {#js-nummern}
 
 The J+S number is the person number from the NDS. You need it so that J+S can match each attendance to the right person.
 
 - **One by one:** type the number under «Personen im Kurs» (people in the course). «Nur Lücken» (only gaps) shows who still has none.
-- **From the NDS:** under «J+S-Nummern aus NDS einlesen» (read J+S numbers from NDS), choose the CSV file of participants. Check the preview and click «Übernehmen» (apply). The app matches people by name.
+- **From the NDS:** under «J+S-Nummern aus NDS einlesen» (read J+S numbers from NDS), choose the CSV file (a table saved as a text file). In the NDS this export is called «Teilnehmende» (participants). Check the preview and click «Übernehmen» (apply). The app matches people by name.
 
 Only J+S coaches see the numbers.
 

@@ -17,11 +17,13 @@ Unter der Tabelle stehen die einzelnen Tage mit der Leitung, Abwesenheiten und H
 
 ## Dich eintragen oder abmelden
 
-Beim einzelnen Training findest du «Übernehmen», «Abgeben» und «Früher gehen…». Am Telefon tippst du zuerst auf die Gruppe. Die Regeln stehen unter [Leiterplanung](leiterplanung.md).
+Beim einzelnen Training findest du «Übernehmen», «Abgeben» und «Früher gehen…». Am Telefon tippst du zuerst auf die Gruppe. Dort findest du auch «Ich bin an diesem Tag abwesend»: Damit gibst du alle deine Trainings an diesem Tag ab. Die Regeln stehen unter [Leiterplanung](leiterplanung.md).
 
 ## Ein einzelnes Training ändern (Hauptleitung und Admin)
 
-1. Tippe beim Training auf «Bearbeiten». Am Telefon tippst du auf die Gruppe und dann auf «Termin bearbeiten» oder «Leitung einteilen».
-2. Ändere die Leitung oder die Geräte (höchstens drei). Mit «Fällt aus» sagst du das Training ab, mit «Findet statt» holst du es zurück.
+1. Tippe beim Training auf «Bearbeiten». Am Telefon tippst du auf die Gruppe und dann auf «Termin bearbeiten».
+2. Ändere die Leitung oder die Geräte (höchstens drei). Mit «Fällt aus» (iPhone: «Termin absagen») sagst du das Training ab, mit «Findet statt» holst du es zurück.
+
+Brauchst du an diesem Tag mehr Leute? Mit «Offene Stelle hinzufügen» entsteht ein weiterer Platz, den jemand übernehmen kann.
 
 Wie der ganze Plan entsteht, steht unter [Trainingsplan einrichten](admin-trainingsplan.md).

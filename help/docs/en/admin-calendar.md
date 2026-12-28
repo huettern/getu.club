@@ -5,7 +5,7 @@ hide:
 
 # Calendar
 
-*[Deutsch](../admin-kalender.md)*
+*[Deutsch](../admin-kalender.md) · [All pages](index.md)*
 
 Head coaches and admins enter holidays and closed halls here, under «Admin», «Kalender» (calendar).
 
