@@ -11,10 +11,12 @@ export type KeyState = {
   /** The reset link removed the password row: the recovery sheet opens the key. */
   recoveryNeeded?: boolean
   /** A recovery sheet to show once, for the account or the club. */
-  sheet?: { club: boolean; text: string }
+  sheet?: { club: boolean; text: string; renewed?: boolean }
   /** Keys to open and seal the club's fields with (spec §5), set by every club load; plaintext shows until then. */
   fields?: FieldKeys
   error?: string
+  /** The unlock dialog is open: from the banner, or because a save waits for the key. */
+  unlock?: 'open' | 'save'
   /** Set while this tab runs a support session (ADR 0024): read-only; `ended` once the grant is over. Then `fields` holds only the granted scope keys. */
   support?: { clubName: string; until: string; ended?: boolean }
 }
@@ -81,3 +83,15 @@ export function armSupportExpiry() {
   check()
 }
 export const useKeyState = () => useSyncExternalStore(subscribe, keyState, keyState)
+
+/** Opens the unlock dialog for a save and resolves once the account key is open; rejects when the dialog is closed or the session ends. */
+export const askUnlock = () =>
+  new Promise<void>((resolve, reject) => {
+    if (state.acct) return resolve()
+    const off = subscribe(() => {
+      if (!state.acct && state.unlock) return
+      off()
+      state.acct ? resolve() : reject(new Error('keys_locked'))
+    })
+    setKeyState({ unlock: 'save' })
+  })

@@ -329,9 +329,15 @@ const read = <T>(p: Promise<T>, f: (d: D, k: FieldKeys, r: T) => T): Promise<T> 
     const k = keyState().fields
     return k ? f(await import('./crypto/data'), k, r) : r
   })
+/** The body's properties that have a sealed column (crypto spec §5); `groups` and `people` are a list's assignees. */
+const SEALED = ['name', 'level', 'label', 'body', 'note', 'firstName', 'lastName', 'coachFunction', 'jsNumber', 'ndsNumber', 'place', 'function', 'fahrt', 'hilfsleiter', 'leiter', 'groups', 'people']
+const sealable = (b: unknown): boolean =>
+  Array.isArray(b) ? b.some(sealable) : Object.entries(b as object).some(([p, v]) => (p === 'items' ? sealable(v) : SEALED.includes(p) && v != null && v !== '' && v.length !== 0))
 /** The body with its envelopes (and client-chosen id on a create); the plaintext stays beside them until the contract. */
-const seal = async <B>(body: B, f: (d: D, k: FieldKeys, b: B) => B): Promise<B> => {
-  const k = keyState().fields
+const seal = async <B>(body: B, f: (d: D, k: FieldKeys, b: B) => B | Promise<B>, sendUnreleased = false): Promise<B> => {
+  let k = keyState().fields
+  // A locked tab, or one without any club key, must not send a sealed value in plaintext.
+  if (!k?.held.size && sealable(body)) k = await (await import('./crypto/flow')).keysForWrite(sendUnreleased)
   return k ? f(await import('./crypto/data'), k, body) : body
 }
 const each = <T>(f: (d: D, k: FieldKeys, x: any) => any) => (d: D, k: FieldKeys, l: T[]) => l.map((x) => f(d, k, x)) as T[]
@@ -513,11 +519,11 @@ export const api = {
   clearAbsence: (date: string) => req<void>('DELETE', `/me/absences/${date}`),
   attendance: (date: string) => planNamed(req<AttendanceDay>('GET', `/attendance?date=${date}&perSession=true`), (d, k, r) => d.openAttendance(k, r)),
   attendanceCalendar: (from: string, to: string) => req<{ days: CalendarDay[] }>('GET', `/attendance/calendar?from=${from}&to=${to}&perSession=true`),
-  saveAttendance: async (date: string, body: AttendanceSave) => planNamed(req<AttendanceDay>('PUT', `/attendance/${date}?perSession=true`, await seal(body, (d, k, b) => d.sealAttendance(k, date, b))), (d, k, r) => d.openAttendance(k, r)),
+  saveAttendance: async (date: string, body: AttendanceSave) => planNamed(req<AttendanceDay>('PUT', `/attendance/${date}?perSession=true`, await seal(body, async (d, k, b) => (d.dayKnown(date) || (await api.attendance(date)), d.sealAttendance(k, date, b)), true /* a new coach can record a training before an admin releases them */)), (d, k, r) => d.openAttendance(k, r)),
   season: () => req<Season>('GET', '/settings/season'),
   setSeason: (body: Season) => req<Season>('PUT', '/settings/season', body),
   payRates: () => read(req<PayRates>('GET', '/pay/rates'), (d, k, r) => d.openPayRates(k, r)),
-  setPayRates: async (body: PayRates) => read(req<PayRates>('PUT', '/pay/rates', await seal(body, (d, k, b) => d.sealPayRates(k, b))), (d, k, r) => d.openPayRates(k, r)),
+  setPayRates: async (body: PayRates) => read(req<PayRates>('PUT', '/pay/rates', await seal(body, async (d, k, b) => (d.payKnown() || (await api.payRates()), d.sealPayRates(k, b)))), (d, k, r) => d.openPayRates(k, r)),
   payLeaders: (from: string, to: string) => read(req<PayLeaders>('GET', `/pay/leaders?from=${from}&to=${to}`), (d, k, r) => d.openPayLeaders(k, r)),
   myEinsaetze: (from: string, to: string) => planNamed(req<MyEinsaetze>('GET', `/me/einsaetze?from=${from}&to=${to}`), (d, k, r) => d.openEinsaetze(k, r)),
   jsCourses: async (archived: boolean) => {

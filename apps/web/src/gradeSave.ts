@@ -67,7 +67,12 @@ export function gradeSaver() {
       else off ??= addDraft({ flush: () => (g.text === null ? Promise.resolve(true) : commit(g.text)), drop: () => ((dropped = true), forget()) })
       set({ text, ...(g.state !== 'saving' && { state: 'idle' }) })
     },
-    blur: () => void (g.text !== null && !(g.state === 'failed' && sentLast === g.text) && commit(g.text)),
+    blur: () => {
+      if (g.text === null) return
+      // Not edited, so without a draft: after a refresh the text from the focus is an old grade and must not be sent.
+      if (!off) return set({ text: null })
+      if (!(g.state === 'failed' && sentLast === g.text)) void commit(g.text)
+    },
     retry: () => void (g.text !== null && commit(g.text)),
     forget,
   }

@@ -61,6 +61,7 @@ vi.mock('../api', async (orig) => {
         }
         return row
       },
+      me: async () => me,
       clubKeys: async () => ({
         scopes: [...new Set(srv.wraps.map((w) => w.scope))].map((scope) => ({ scope, epoch: Math.max(...srv.wraps.filter((w) => w.scope === scope).map((w) => w.epoch)), rotate: srv.rotate.includes(scope) })),
         wraps: srv.wraps.filter((w) => w.accountId === me.accountId || w.accountId === null), keyedAdmins: 1, escrowAt: srv.escrowAt,
@@ -83,7 +84,7 @@ vi.mock('../api', async (orig) => {
   }
 })
 import * as k from './keys'
-import { approve, escrowOff, escrowOn, wrapCrk, loadClub, readFloor, renewKeys, recoverClubKeys, newKeyAfterReset, replaceRecoveryKey, rotate, settleKeys, setupClub, unlockWithSheet, newSheet, changePassword, unlockWithPassword } from './flow'
+import { sheetSaved, keysForWrite, approve, escrowOff, escrowOn, wrapCrk, loadClub, readFloor, renewKeys, recoverClubKeys, newKeyAfterReset, replaceRecoveryKey, rotate, settleKeys, setupClub, unlockWithSheet, newSheet, changePassword, unlockWithPassword } from './flow'
 import { resetKeys, keyState, setKeyState } from './store'
 import { makeEntry, NIL, rowsOf, verifyRoster } from './roster'
 import { parseSheet, sheetText } from './sheet'
@@ -93,7 +94,7 @@ const ADMIN = '11111111-1111-4111-8111-111111111111'
 const NEW = '22222222-2222-4222-8222-222222222222'
 const me = { accountId: ADMIN, email: 'a@getu.test', roles: ['club_admin'], club: { id: '6fe74b6e-6873-4772-24ca-2b68eeaef17a' } } as unknown as Me
 const store = new Map<string, string>()
-vi.stubGlobal('localStorage', { getItem: (x: string) => store.get(x) ?? null, setItem: (x: string, v: string) => void store.set(x, v) })
+vi.stubGlobal('localStorage', { getItem: (x: string) => store.get(x) ?? null, setItem: (x: string, v: string) => void store.set(x, v), removeItem: (x: string) => void store.delete(x) })
 await k.loadSodium()
 await sodium.ready
 
@@ -105,6 +106,13 @@ beforeEach(() => {
   Object.assign(srv, { key: null, rows: [], wraps: [], todo: [], puts: [], unlocks: [], authKey: '', putKeyError: '', changes: [], failChange: false, newKeys: [], mail: true, mails: 0, failAppend: 0, failPut: 0, failPutIn: 0, escrowAt: null, rotate: [], stale: [], afterCrk: null, escrows: 0 })
   store.clear()
   resetKeys({ acct: k.newAccount(ADMIN) })
+})
+
+describe('a save from a tab without club keys', () => {
+  it('stops for a person no admin has released yet', async () => {
+    srv.wraps = [{ scope: 1, epoch: 1, accountId: NEW, wrapped: '', sig: '', signerAccountId: NEW }]
+    await expect(keysForWrite()).rejects.toThrow('not_released')
+  })
 })
 
 describe('setupClub', () => {
@@ -225,6 +233,29 @@ describe('after a reset', () => {
     const row = srv.unlocks[0] as { method: string; wrapped: string }
     expect(row.method).toBe('password')
     expect(k.hex(k.unwrapAmk(unlockKey, ADMIN, 'password', new Uint8Array(), k.unb64(row.wrapped)))).toBe(k.hex(amk))
+  })
+})
+
+describe('a recovery sheet that was shown but not confirmed', () => {
+  it('is replaced at the next unlock, until it is confirmed', async () => {
+    const a = k.newAccount(ADMIN)
+    const amk = k.random(32)
+    const unlockKey = k.random(32)
+    srv.key = {
+      suite: 1, xPk: k.b64(a.xPk), sPk: k.b64(a.sPk), sig: k.b64(selfSig(a)), sealAmk: k.b64(k.sealAmk(amk, a)), createdAt: '',
+      unlocks: [{ id: 'u', method: 'password', methodId: '', wrapped: k.b64(k.wrapAmk(unlockKey, amk, ADMIN, 'password')), createdAt: '' }],
+    } satisfies AccountKey
+    const unlock = async () => {
+      resetKeys({ pending: { authKey: k.random(32), unlockKey: unlockKey.slice() } })
+      await settleKeys(me)
+      return keyState().sheet
+    }
+    store.set(`getu.sheetUnsaved.${ADMIN}`, '1')
+    expect(await unlock()).toMatchObject({ club: false, renewed: true })
+    expect(await unlock()).toBeDefined() // closed without a confirmation
+    sheetSaved(ADMIN)
+    expect(await unlock()).toBeUndefined()
+    expect(srv.unlocks).toHaveLength(2)
   })
 })
 

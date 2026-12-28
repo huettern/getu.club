@@ -57,4 +57,12 @@ describe('grade saves', () => {
     expect(await flushed).toBe(true)
     expect(calls[0]).toMatchObject({ value: 945 })
   })
+  it('sends nothing when an unedited field is left after a refresh brought a newer grade', async () => {
+    const { s, calls } = setup(9)
+    s.focus('9.00')
+    s.io = { ...s.io!, stored: 9.5 }
+    s.blur(); await tick()
+    expect(calls.length).toBe(0)
+    expect(s.get().text).toBeNull()
+  })
 })

@@ -3,7 +3,7 @@ import * as k from './keys'
 import { makeEntry, NIL, ownKeyProblem, rowsOf, scopesOf, signerRule, verifyRoster, type Roster } from './roster'
 import type { FieldKeys } from './fields'
 import { parseSheet, sheetText } from './sheet'
-import { clubSession, keySession, keyState, resetKeys, setKeyState } from './store'
+import { askUnlock, clubSession, keySession, keyState, resetKeys, setKeyState } from './store'
 
 // The steps of the key flows: derive, set up, unlock, and the club's keys and roster. The UI is in KeyBar.tsx and Schluessel.tsx; the primitives are in keys.ts.
 const NO_ID = new Uint8Array()
@@ -86,6 +86,17 @@ function open(accountId: string, key: Awaited<ReturnType<typeof api.accountKey>>
   if (live()) setKeyState({ acct: a, amk, pending: undefined, recoveryNeeded: false, error: undefined })
 }
 
+/** Set on this device while an account sheet is shown and not yet confirmed (never the sheet itself): the next unlock makes a new one. */
+const unsavedSheet = (accountId: string) => `getu.sheetUnsaved.${accountId}`
+function showSheet(accountId: string, rec: Uint8Array) {
+  localStorage.setItem(unsavedSheet(accountId), '1')
+  return { club: false, text: sheetText(rec) }
+}
+export function sheetSaved(accountId?: string) {
+  if (accountId && !keyState().sheet?.club) localStorage.removeItem(unsavedSheet(accountId))
+  setKeyState({ sheet: undefined })
+}
+
 /** First setup, or the replacement after a reset: a new key pair, a password row and a recovery row, and the sheet to show once. */
 async function setup(accountId: string, d: k.Derived, live: () => boolean) {
   notInSupport()
@@ -99,7 +110,7 @@ async function setup(accountId: string, d: k.Derived, live: () => boolean) {
       { method: 'recovery', methodId: '', wrapped: k.b64(k.wrapAmk(k.recoveryWrapKey(rec), amk, accountId, 'recovery')) },
     ],
   })
-  if (live()) setKeyState({ acct: a, amk, pending: undefined, recoveryNeeded: false, error: undefined, sheet: { club: false, text: sheetText(rec) } })
+  if (live()) setKeyState({ acct: a, amk, pending: undefined, recoveryNeeded: false, error: undefined, sheet: showSheet(accountId, rec) })
 }
 
 let settling: { done: Promise<void>; live: () => boolean } | undefined
@@ -139,6 +150,8 @@ async function run(me: Me, pending: k.Derived, live: () => boolean, verified = f
     return
   }
   open(me.accountId, key, k.unwrapAmk(pending.unlockKey, me.accountId, 'password', NO_ID, k.unb64(row.wrapped)), live)
+  // A failure leaves the flag for the next unlock: this one has worked.
+  if (live() && localStorage.getItem(unsavedSheet(me.accountId))) await newSheet(me, true).catch(() => {})
 }
 
 /** After a reload: the password opens the key again. A wrong password rejects and leaves nothing behind. */
@@ -173,6 +186,7 @@ export async function unlockWithSheet(me: Me, text: string, password?: string) {
     }
   }
   open(me.accountId, key, amk, live)
+  localStorage.removeItem(unsavedSheet(me.accountId)) // Whoever typed the sheet has it.
 }
 
 /** After a reset without the sheet: a new key pair; a club admin has to share the club keys again. */
@@ -186,14 +200,14 @@ export async function newKeyAfterReset(me: Me, password?: string) {
 }
 
 /** A new account recovery sheet; the old one stops working. */
-export async function newSheet(me: Me) {
+export async function newSheet(me: Me, renewed = false) {
   notInSupport()
   const { amk } = keyState()
   if (!amk || !me.accountId) throw new Error('locked')
   const rec = k.random(32)
   const live = keySession()
   await api.putUnlock({ method: 'recovery', methodId: '', wrapped: k.b64(k.wrapAmk(k.recoveryWrapKey(rec), amk, me.accountId, 'recovery')) })
-  if (live()) setKeyState({ sheet: { club: false, text: sheetText(rec) } })
+  if (live()) setKeyState({ sheet: { ...showSheet(me.accountId, rec), renewed } })
 }
 
 // ---- the club ----
@@ -268,6 +282,23 @@ export async function loadClub(me: Me): Promise<ClubCtx> {
   notInSupport()
   if (live()) setKeyState({ fields: fieldKeysOf(me, ctx) })
   return ctx
+}
+
+/**
+ * The keys to seal a save with while this tab holds none of the club's: in a club with keys it asks for the unlock first, so nothing goes out in plaintext.
+ * Rejects when the dialog is closed, or when no admin has released this person yet; with `sendUnreleased` such a person saves as before, without a question.
+ * A club without keys saves as before.
+ */
+export async function keysForWrite(sendUnreleased = false) {
+  const { scopes, wraps } = await api.clubKeys()
+  if (!scopes.length) return keyState().fields
+  const me = await api.me()
+  if (sendUnreleased && !wraps.some((w) => w.accountId === me.accountId)) return keyState().fields
+  await askUnlock()
+  await loadClub(me)
+  const { fields } = keyState()
+  if (!fields?.held.size) throw new Error('not_released')
+  return fields
 }
 
 /** What the data layer seals and opens with: every held key, the current ones opened under the first rule (spec §6.2), `bk_js`, the floor and the keyed admins. */

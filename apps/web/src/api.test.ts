@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest'
 import { api, endActing, ApiError, SESSION_ENDED } from './api'
-import { resetKeys, setKeyState } from './crypto/store'
+import { keyState, resetKeys, setKeyState } from './crypto/store'
 
 const answer = (status: number, body: string) => vi.stubGlobal('fetch', vi.fn(async () => new Response(body || null, { status })))
 afterEach(() => (vi.unstubAllGlobals(), resetKeys()))
@@ -38,6 +38,47 @@ it('every request carries X-Client and a 426 raises the outdated event', async (
   expect(url).toBe('/api/v2/me')
   expect((init.headers as Record<string, string>)['X-Client']).toMatch(/^web\/\d+\.\d+\.\d+/)
   expect(seen).toHaveBeenCalled()
+})
+
+// Stays above the test that resets the modules: a later lazy import would see another key store.
+it('a locked tab asks for the unlock before a sealed value is written, and only then', async () => {
+  let scopes = [{ scope: 1, epoch: 1, rotate: false }]
+  const f = vi.fn(async (url: string) => new Response(url.endsWith('/club/keys') ? JSON.stringify({ scopes, wraps: [] }) : '{}'))
+  vi.stubGlobal('fetch', f)
+  const sent = () => f.mock.calls.map((c) => c[0]).filter((u) => !u.endsWith('/club/keys') && !u.endsWith('/me'))
+  const save = api.createFacility({ name: 'Halle' })
+  await vi.waitFor(() => expect(keyState().unlock).toBe('save'))
+  setKeyState({ unlock: undefined }) // The dialog is closed.
+  await expect(save).rejects.toThrow('keys_locked')
+  expect(sent()).toEqual([])
+  await api.patchFacility('h', { resources: {} as never }) // Nothing sealed in it.
+  expect([sent().length, keyState().unlock]).toEqual([1, undefined])
+  scopes = [] // A club without keys.
+  await api.createFacility({ name: 'Halle' })
+  expect([sent().length, keyState().unlock]).toEqual([2, undefined])
+})
+
+const marks = { groups: [{ groupId: 'g', added: ['p'], removed: [] }] }
+/** A locked tab in a club with keys, whose caller holds the given wraps. */
+const lockedClub = (wraps: { accountId: string }[]) => {
+  const f = vi.fn(async (url: string, _init?: RequestInit) => new Response(url.endsWith('/club/keys') ? JSON.stringify({ scopes: [{ scope: 2, epoch: 1 }], wraps }) : url.endsWith('/me') ? '{"accountId":"me"}' : '{}'))
+  vi.stubGlobal('fetch', f)
+  return () => f.mock.calls.filter((c) => c[1]?.method === 'PUT').length
+}
+
+it('an attendance save from a locked tab asks for the unlock', async () => {
+  const puts = lockedClub([{ accountId: 'me' }])
+  const save = api.saveAttendance('2026-01-05', marks)
+  await vi.waitFor(() => expect(keyState().unlock).toBe('save'))
+  setKeyState({ unlock: undefined })
+  await expect(save).rejects.toThrow('keys_locked')
+  expect(puts()).toBe(0)
+})
+
+it('a coach nobody has released saves attendance without a question', async () => {
+  const puts = lockedClub([{ accountId: 'someone else' }])
+  await api.saveAttendance('2026-01-05', marks)
+  expect([puts(), keyState().unlock]).toEqual([1, undefined])
 })
 
 it('X-Client keeps only the dotted part of the build version', async () => {
@@ -101,7 +142,7 @@ it('an `acting_ended` for the view before a switch does not end the new one', as
 
 it('choosing the person’s own function in a course sends the DELETE', async () => {
   const sent: string[] = []
-  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => (sent.push(`${init.method} ${url}`), new Response(url.endsWith('/people') ? '[{"id":"p","coachFunction":"hilfsleiter"}]' : null, { status: 200 }))))
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => (sent.push(`${init.method} ${url}`), new Response(url.endsWith('/people') ? '[{"id":"p","coachFunction":"hilfsleiter"}]' : url.endsWith('/club/keys') ? '{"scopes":[]}' : null, { status: 200 }))))
   await api.setJsCourseFunction('c', 'p', 'hilfsleiter', 'row')
   await api.setJsCourseFunction('c', 'p', 'leiter', 'row')
   expect(sent.filter((s) => !s.startsWith('GET'))).toEqual(['DELETE /api/v2/js/courses/c/functions/p', 'PUT /api/v2/js/courses/c/functions/p'])

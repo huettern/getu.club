@@ -1,9 +1,10 @@
 import { FormEvent, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, Me } from './api'
 import { RosterError } from './crypto/roster'
-import { loadClub, newKeyAfterReset, newSheet, ownKeyWarning, settleKeys, unlockWithPassword, unlockWithSheet } from './crypto/flow'
+import { loadClub, newKeyAfterReset, newSheet, ownKeyWarning, settleKeys, sheetSaved, unlockWithPassword, unlockWithSheet } from './crypto/flow'
 import { fingerprint } from './crypto/keys'
 import { keySession, setKeyState, useKeyState } from './crypto/store'
 import { Sheet } from './Sheet'
@@ -145,7 +146,6 @@ export function KeyNotice({ me }: { me: Me }) {
 export function KeyBar({ me }: { me: Me }) {
   const st = useKeyState()
   const club = useClub(me)
-  const [unlock, setUnlock] = useState(false)
   useEffect(() => {
     if (!st.pending || st.acct || st.recoveryNeeded) return
     const live = keySession()
@@ -155,7 +155,7 @@ export function KeyBar({ me }: { me: Me }) {
   const warn = club.error instanceof RosterError ? (club.error.code === 'fork' ? WARN.fork : WARN.bad) : club.data && ownKeyWarning(club.data) ? WARN.own : ''
   const c = club.data
   const todo = !!c && admin && (!c.roster.head || c.todo.length > 0 || c.keys.scopes.some((s) => s.rotate))
-  const close = () => confirm('Hast du das Blatt gesichert? Es wird nicht noch einmal angezeigt.') && setKeyState({ sheet: undefined })
+  const close = () => confirm('Hast du das Blatt gesichert? Es wird nicht noch einmal angezeigt.') && sheetSaved(me.accountId)
   return (
     <>
       {st.error && <div className="email-banner" role="alert"><p>{st.error}{isUpgrade(st.error) && <> <HelpLink id="altes-passwort" /></>}</p></div>}
@@ -166,27 +166,32 @@ export function KeyBar({ me }: { me: Me }) {
         <div className="email-banner" role="region" aria-label="Schlüssel">
           {/* Until the contract release a locked tab reads plaintext and writes without ciphertext (api.ts `read`/`seal`); after it the club pages give way to `KeyNotice`. */}
           <p>Dein Schlüssel ist gesperrt, zum Beispiel nach dem Neuladen. Entsperre ihn mit deinem Login-Passwort, damit neue Einträge verschlüsselt gespeichert werden. <HelpLink id="entsperren">Was ist das?</HelpLink></p>
-          <button type="button" className="btn" onClick={() => setUnlock(true)}>Mit Passwort entsperren</button>
+          <button type="button" className="btn" onClick={() => setKeyState({ unlock: 'open' })}>Mit Passwort entsperren</button>
         </div>
       )}
       {st.acct && c?.roster.head && st.fields && !st.fields.held.size && me.name !== '' && (
         <div className="email-banner" role="region" aria-label="Schlüssel"><p>Ein Admin muss dich noch freigeben. Bis dahin kannst du die verschlüsselten Namen und Angaben deines Vereins nicht lesen. Lade die Seite danach neu. <HelpLink id="freigabe">Was ist das?</HelpLink></p></div>
       )}
-      {st.recoveryNeeded && <div className="email-banner" role="region" aria-label="Schlüssel"><p>Dein Schlüssel ist noch gesperrt.</p><button type="button" className="btn" onClick={() => setUnlock(true)}>Mit dem Blatt entsperren</button></div>}
+      {st.recoveryNeeded && <div className="email-banner" role="region" aria-label="Schlüssel"><p>Dein Schlüssel ist noch gesperrt.</p><button type="button" className="btn" onClick={() => setKeyState({ unlock: 'open' })}>Mit dem Blatt entsperren</button></div>}
       {todo && <div className="email-banner" role="region" aria-label="Schlüssel"><p>Bei den Vereinsschlüsseln wartet etwas auf dich.</p><Link className="btn" to="/admin/schluessel">Schlüssel verwalten</Link></div>}
-      {unlock && !st.acct && <Sheet label="Entsperren" modal head={<WithHelp id="entsperren"><h2>Schlüssel entsperren</h2></WithHelp>} onClose={() => setUnlock(false)}><UnlockForm me={me} /></Sheet>}
-      {st.sheet && (
+      {/* At the end of the body, so it lies over a form's own sheet whose save waits for it. */}
+      {st.unlock && !st.acct && createPortal(
+        <Sheet label="Entsperren" modal head={<WithHelp id="entsperren"><h2>Schlüssel entsperren</h2></WithHelp>} onClose={() => setKeyState({ unlock: undefined })}>
+          {st.unlock === 'save' && <p>Entsperre deinen Schlüssel, dann wird gespeichert. Deine Eingaben bleiben erhalten.</p>}
+          <UnlockForm me={me} />
+        </Sheet>, document.body)}
+      {st.sheet && createPortal(
         <Sheet label="Wiederherstellungsblatt" modal head={<h2>{st.sheet.club ? 'Wiederherstellungsblatt des Vereins' : 'Dein Wiederherstellungsblatt'}</h2>} onClose={close}>
           <div className="auth-form">
+            {st.sheet.renewed && <p>Dein letztes Blatt hast du nicht bestätigt. Darum gilt es nicht mehr, und du bekommst ein neues.</p>}
             <p>{st.sheet.club ? 'Dieses Blatt öffnet alle Daten des Vereins, wenn alle Admins ihre Schlüssel verlieren. Bewahre es ausgedruckt an einem sicheren Ort auf, getrennt vom Computer. Die Plattform hat keine Kopie, ausser ihr schaltet die Treuhand ein.' : 'Mit diesem Blatt öffnest du deine Schlüssel, auch wenn du dein Passwort vergisst. Bewahre es ausgedruckt an einem sicheren Ort auf.'}</p>
             <p className="sheet-code" translate="no">{st.sheet.text}</p>
             <Qr text={st.sheet.text} />
             <p className="muted sm">Das Blatt wird nur jetzt angezeigt.</p>
             <Link className="btn" to="/wiederherstellungsblatt">Drucken oder als PDF speichern</Link>
-            <button type="button" className="btn primary" onClick={() => setKeyState({ sheet: undefined })}>Ich habe das Blatt gesichert</button>
+            <button type="button" className="btn primary" onClick={() => sheetSaved(me.accountId)}>Ich habe das Blatt gesichert</button>
           </div>
-        </Sheet>
-      )}
+        </Sheet>, document.body)}
     </>
   )
 }

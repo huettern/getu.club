@@ -308,6 +308,8 @@ export function sealElementList<B extends O>(k: FieldKeys, id: string, b: B, cre
 }
 export const createElementList = <B extends O>(k: FieldKeys, b: B): B => sealElementList(k, newId(), b, true)
 
+/** The server takes a sealed rate only under the id of the stored row, which a read with keys remembers. */
+export const payKnown = () => payId !== null
 export function sealPayRates<B extends O>(k: FieldKeys, b: B): B {
   if (Object.values(b).some((x) => typeof x === 'number' && !Number.isFinite(x))) throw new Error('unreadable')
   const id = payId ?? newId()
@@ -325,6 +327,8 @@ export function sealCourseFunction(k: FieldKeys, rowId: string | undefined, fn: 
 const overlaps = (a: AttendanceGroup, b: AttendanceGroup) =>
   !a.startTime || !b.startTime ? !a.startTime !== !b.startTime : !!a.endTime && !!b.endTime && a.startTime < b.endTime && b.startTime < a.endTime
 
+/** A save is sealed from the day as read with keys; a tab unlocked by that save has not read it yet. */
+export const dayKnown = (date: string) => day?.date === date
 /**
  * Seals the lists of one save: the lists of the cards in `body` after their change, and every other card the move rule empties a person from (it is sent with no `added` or `removed`).
  * Built from the day as read last (`openAttendance`); without it, or when nothing can be sealed, the body goes as it is and the server nulls the ciphertext.
