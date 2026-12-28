@@ -87,7 +87,10 @@ fun LoginScreen(app: AppViewModel, onForgot: () -> Unit, vm: LoginViewModel = vi
     var password by rememberSaveable { mutableStateOf("") }
     val ctx = LocalContext.current
     AuthShell(page) {
-        if (st.deleted) Text("Dein Konto ist gelöscht")
+        if (st.deleted) Column {
+            Text("Dein Konto ist gelöscht")
+            Muted("Wir haben dir zur Bestätigung eine E-Mail geschickt.")
+        }
         Column(verticalArrangement = Arrangement.spacedBy(Tok.space1)) {
             Title("Anmelden")
             Muted("Mit deinem GeTu.club-Konto. Deinen Verein wählst du danach.")

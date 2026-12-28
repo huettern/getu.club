@@ -89,7 +89,7 @@ class PrivacyViewModel : ViewModel() {
             runCatching { api.call { api.privacy.acceptPrivacy(AcceptPrivacyRequest(version)) } }
                 .onSuccess { done() }
                 .onFailure { e ->
-                    if (e is ApiError && e.code == "privacy_version_stale") load("Die Vereinbarung wurde gerade geändert. Lies sie nochmals.")
+                    if (e is ApiError && e.code == "privacy_version_stale") load("Der Text wurde gerade geändert. Lies ihn nochmals und stimme neu zu.")
                     else state.update { it.copy(busy = false, error = GENERIC_ERROR) }
                 }
         }
@@ -104,9 +104,9 @@ fun PrivacyScreen(app: AppViewModel, vm: PrivacyViewModel = viewModel()) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { vm.load() }
     AccountPage("Datenschutz", null) {
-        Text("Bevor du weitermachst, brauchen wir dein Einverständnis zur Datenschutzvereinbarung. Sie erklärt, welche Daten über dich bearbeitet werden, wer sie sehen kann und welche Rechte du hast.")
+        Text("Bevor es weitergeht, brauchen wir deine Zustimmung zur aktuellen Datenschutzvereinbarung. Sie sagt, welche Daten GeTu.club speichert, wer sie sieht und welche Rechte du hast.")
         GTextButton("Ganze Vereinbarung lesen", { GetuApp.openUrl(ctx, GetuApp.api.baseUrl + PRIVACY_PATH) })
-        Tick("Ich habe die Datenschutzvereinbarung gelesen und bin einverstanden.", agreed) { agreed = it }
+        Tick("Ich stimme der Datenschutzvereinbarung zu.", agreed) { agreed = it }
         ErrorText(s.error)
         if (s.version == null && s.error.isNotEmpty()) GButton("Nochmals versuchen", { vm.load() })
         GButton("Einverstanden", { vm.accept(app::privacyAccepted) }, primary = true, enabled = agreed && s.version != null && !s.busy)
@@ -135,6 +135,8 @@ class DeleteAccountViewModel : ViewModel() {
                 .onFailure { e ->
                     state.update {
                         if (e is ApiError && e.code == "last_admin") State(clubs = e.clubs)
+                        // A club got a second admin meanwhile and cannot be deleted any more: ask again (web `deletionLogic.ts`).
+                        else if (e is ApiError && e.code == "validation") State(error = "Bei deinen Vereinen hat sich etwas geändert. Versuche es nochmals.")
                         else it.copy(busy = false, error = tooMany(e).ifEmpty { deleteError(e) })
                     }
                 }
@@ -146,8 +148,8 @@ class DeleteAccountViewModel : ViewModel() {
         e is Downgrade -> DOWNGRADE_TEXT
         e !is ApiError -> GENERIC_ERROR
         e.code == "invalid_credentials" -> "Das Passwort stimmt nicht."
-        e.code == "password_upgrade_required" -> "Dein Konto braucht zuerst ein neues Passwort. Melde dich ab und nutze «Passwort vergessen?»."
-        e.code == "last_platform_admin" -> "Du bist der einzige Plattform-Admin. Bestimme zuerst im Web eine weitere Person."
+        e.code == "password_upgrade_required" -> "Dein Konto hat noch ein altes Passwort. Setz zuerst über «Passwort vergessen?» auf der Anmeldeseite ein neues."
+        e.code == "last_platform_admin" -> "Du bist der einzige Plattform-Admin. Bestimme zuerst einen zweiten."
         else -> GENERIC_ERROR
     }
 }
@@ -162,15 +164,14 @@ fun DeleteAccountScreen(app: AppViewModel, me: Me, vm: DeleteAccountViewModel = 
     BackHandler { close() }
     AccountPage("Konto löschen", close) {
         Title("Das wird gelöscht")
-        Text("Dein Konto mit E-Mail-Adresse und Passwort, deine Schlüssel, deine Anmeldungen und die Geräte für Mitteilungen. Deine künftigen Einsätze als Leitung werden frei.")
+        Text("Dein Login mit E-Mail-Adresse und Passwort, deine Schlüssel, deine Einstellungen und Benachrichtigungen. Du wirst auf allen Geräten abgemeldet. Deine künftigen Leitungen werden frei.")
         Title("Das bleibt beim Verein")
-        Text("Dein Name ohne Login, Anwesenheiten, vergangene Trainings, Listen, Wettkampfresultate und Absenzen. Deinen Namen kann der Verein danach entfernen.")
-        Text("Das gilt sofort und lässt sich nicht rückgängig machen.", style = MaterialTheme.typography.titleMedium)
+        Text("Dein Name (ohne Login), Anwesenheiten, vergangene Trainings, Hinweise, Listen, Wettkampfresultate, Abwesenheiten, Einträge im Protokoll und die signierte Mitgliederliste. Der Verein kann deinen Namen selbst entfernen. Der Nachweis deiner Zustimmung zum Datenschutz bleibt 3 Jahre.")
+        Text("Das lässt sich nicht rückgängig machen.", style = MaterialTheme.typography.titleMedium)
         if (s.clubs.isNotEmpty()) {
-            ErrorText("Du bist der einzige Admin. Übergib den Verein oder lösche ihn mit.")
-            Text("Übergeben: Mach im Web unter Admin › Personen ein anderes Mitglied zum Admin und lösche dann dein Konto.")
-            GTextButton("Im Browser öffnen", { GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/admin") })
-            Text("Mitlöschen: Der Verein wird sofort gesperrt und nach 60 Tagen mit allen Daten gelöscht.")
+            ErrorText("Du bist der einzige Admin. Wähle unten, was mit dem Verein passieren soll.")
+            Text("Entweder du übergibst den Verein: Mach unter «Admin › Personen» jemand anderen zum Admin und komm dann wieder. Oder du löschst ihn mit: Er ist sofort gesperrt und wird nach 60 Tagen mit allen Daten gelöscht.")
+            if (s.clubs.any { it.id == me.club?.id }) GTextButton("Zu Admin › Personen", { GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/admin/personen") })
             s.clubs.forEach { c ->
                 val id = c.id.toString()
                 Tick("«${c.name}» mitlöschen", id in chosen) { chosen = if (it) chosen + id else chosen - id }

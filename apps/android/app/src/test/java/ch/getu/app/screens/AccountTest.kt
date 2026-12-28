@@ -25,8 +25,8 @@ class PrivacyScreenTest : ScreenTest() {
     }
 
     private fun agree() {
-        waitFor("Ich habe die Datenschutzvereinbarung gelesen und bin einverstanden.")
-        tap("Ich habe die Datenschutzvereinbarung gelesen und bin einverstanden.")
+        waitFor("Ich stimme der Datenschutzvereinbarung zu.")
+        tap("Ich stimme der Datenschutzvereinbarung zu.")
     }
 
     @Test fun acceptsTheCurrentVersionAndGoesOn() {
@@ -51,7 +51,7 @@ class PrivacyScreenTest : ScreenTest() {
         server.problem("PUT", "/me/privacy", 409, "privacy_version_stale")
         agree()
         tap("Einverstanden")
-        waitFor("Die Vereinbarung wurde gerade geändert.", substring = true)
+        waitFor("Der Text wurde gerade geändert.", substring = true)
         compose.waitUntil(10_000) { server.sent("GET", "/me/privacy").size == 2 }
     }
 
@@ -106,6 +106,18 @@ class DeleteAccountScreenTest : ScreenTest() {
         tap("Konto endgültig löschen")
         waitFor("Dein Konto ist gelöscht")
         assertEquals("""["$CLUB"]""", bodyOf(server.sent("POST", "/account/deletion").last())["deleteClubs"].toString())
+    }
+
+    @Test fun changedClubsAskAgain() {
+        server.on("POST", "/account/deletion", """{"type":"about:blank","title":"x","status":409,"code":"last_admin","clubs":[{"id":"$CLUB","name":"TV Musterdorf"}]}""", 409)
+        open()
+        send()
+        waitFor("«TV Musterdorf» mitlöschen")
+        server.problem("POST", "/account/deletion", 400, "validation")
+        tap("«TV Musterdorf» mitlöschen")
+        tap("Konto endgültig löschen")
+        waitFor("Bei deinen Vereinen hat sich etwas geändert.", substring = true)
+        compose.onNode(hasText("«TV Musterdorf» mitlöschen")).assertDoesNotExist()
     }
 
     @Test fun wrongPasswordStaysOnTheScreen() {
