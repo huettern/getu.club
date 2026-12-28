@@ -26,7 +26,8 @@ final class ClubSelectModel {
 /// After login when no club is chosen: lockup bar, greeting, one card per membership.
 struct ClubSelectView: View {
     let app: AppModel
-    var model = ClubSelectModel()
+    @State private var model: ClubSelectModel
+    init(app: AppModel, model: ClubSelectModel = ClubSelectModel()) { self.app = app; _model = State(initialValue: model) }
 
     var body: some View {
         if let me = app.me {
@@ -62,7 +63,10 @@ struct ClubSelectView: View {
                 Text("\(hoi(me.name)), wähle deinen Verein").tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
             }
             ErrorBox(m.error)
-            if m.loadError { ErrorBox("Die Vereine konnten nicht geladen werden. Versuche es nochmals.") }
+            if m.loadError {
+                ErrorBox("Die Vereine konnten nicht geladen werden. Versuche es nochmals.")
+                GButton("Nochmals versuchen") { Task { await m.load() } }
+            }
             else if let ms = m.memberships {
                 VStack(spacing: Tok.space2) { ForEach(ms, id: \.club.id) { card($0) } }
             } else {

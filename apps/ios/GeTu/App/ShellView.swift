@@ -5,6 +5,7 @@ private let envNames = ["dev": "Entwicklung", "test": "Testumgebung"]
 /// Environment bar (only outside production), LoginFlow / club select / e-mail step / tabs, by the state of `AppModel`.
 struct RootView: View {
     let app: AppModel
+    @Environment(\.scenePhase) private var phase
 
     var body: some View {
         VStack(spacing: 0) {
@@ -14,11 +15,9 @@ struct RootView: View {
                     .frame(maxWidth: .infinity, minHeight: 20).background(Tok.ink.ignoresSafeArea(edges: .top)).zIndex(1)
             }
             if app.ready { ActingBar(app: app).zIndex(1); ActingEndedNotice(app: app) }
-            if app.outdated { OutdatedBanner() }
-            // The hint about the account's own key setup is hidden as another person (ADR 0025); warnings about the club's keys stay.
-            let keyWarnings = [app.me?.actingBy == nil ? app.keys.warning : "", app.keys.clubWarning].filter { !$0.isEmpty }
-            if !keyWarnings.isEmpty { KeyWarningBanner(text: keyWarnings.joined(separator: " ")) }
+            Banners(app: app)
             if !app.ready { ProgressView().tint(Tok.petrol).frame(maxWidth: .infinity, maxHeight: .infinity) }
+            else if app.me == nil && app.offline { OfflineView(app: app) }
             else if app.me == nil { LoginFlow(app: app) }
             else if let version = app.agreement { AgreementView(app: app, version: version) }
             else if let sheet = app.keys.sheet { RecoverySheetView(app: app, text: sheet) }
@@ -30,7 +29,50 @@ struct RootView: View {
         }
         .background(Tok.surface.ignoresSafeArea())
         .blockedWhileSwitching(app)
-        .overlay(alignment: .bottom) {
+        .toastOverlay(app)
+        .leaveQuestion(app)
+        .task { await app.start() }
+        .task(id: KeySync(me: app.me?.id, club: app.club?.id, unlocked: app.keys.unlocked, agreed: app.agreement == nil)) { await app.keys.syncClub(me: app.me, club: app.club); await app.nameMe() }
+        .onChange(of: phase) { _, p in if p == .active { Task { await app.resume() } } }
+    }
+}
+
+/// The update notice and the key warnings; the Elemente cover shows them too.
+struct Banners: View {
+    let app: AppModel
+    var body: some View {
+        if app.outdated { OutdatedBanner() }
+        // The hint about the account's own key setup is hidden as another person (ADR 0025); warnings about the club's keys stay.
+        let keyWarnings = [app.me?.actingBy == nil ? app.keys.warning : "", app.keys.clubWarning].filter { !$0.isEmpty }
+        if !keyWarnings.isEmpty { KeyWarningBanner(text: keyWarnings.joined(separator: " ")) }
+    }
+}
+
+/// Start without a server answer: the session may well be good, so no login form.
+struct OfflineView: View {
+    let app: AppModel
+    var body: some View {
+        AuthForm {
+            Text("Keine Verbindung").tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+            Muted("GeTu.club ist gerade nicht erreichbar. Prüfe deine Internetverbindung.")
+            GButton("Nochmals versuchen", primary: true) { Task { await app.reconnect() } }.accessibilityIdentifier("offline.retry")
+        }
+    }
+}
+
+extension View {
+    /// Asks before «Verein wechseln» or «Abmelden» drops unsaved attendance.
+    func leaveQuestion(_ app: AppModel) -> some View {
+        alert("Ungespeicherte Änderungen", isPresented: Binding(get: { app.leaving != nil }, set: { if !$0 { app.leaving = nil } }), presenting: app.leaving) { how in
+            Button("Speichern") { app.go(how, saveFirst: true) }
+            Button("Verwerfen", role: .destructive) { app.go(how) }
+            Button("Abbrechen", role: .cancel) {}
+        } message: { _ in Text(app.attendance.loaded.map { saveSummary($0.groups, app.attendance.diff, app.attendance.dayChanged, app.attendance.driversChanged) } ?? "") }
+    }
+
+    /// The one-line message at the bottom; covers need it too, as the root's overlay lies below them.
+    func toastOverlay(_ app: AppModel) -> some View {
+        overlay(alignment: .bottom) {
             if let t = app.toast {
                 HStack(spacing: Tok.space4) {
                     Text(t).tok("label").foregroundStyle(Tok.ink)
@@ -42,12 +84,8 @@ struct RootView: View {
             }
         }
         .animation(.default, value: app.toast)
-        .task { await app.start() }
-        .task(id: KeySync(me: app.me?.id, club: app.club?.id, unlocked: app.keys.unlocked, agreed: app.agreement == nil)) { await app.keys.syncClub(me: app.me, club: app.club); await app.nameMe() }
     }
-}
 
-extension View {
     /// No input while a switch or the way back runs; covers need it too, as the overlay does not reach them.
     func blockedWhileSwitching(_ app: AppModel) -> some View {
         disabled(app.changingView)
@@ -86,7 +124,10 @@ struct LoginFlow: View {
 }
 
 /// Tab bar of the logged-in app (plus «Mehr»), gated by the club's features.
-enum AppTab: Hashable { case start, anwesend, plan, leitung, mehr }
+enum AppTab: Hashable {
+    case start, anwesend, plan, leitung, mehr
+    var path: String { "/\(self)" }
+}
 
 struct ShellView: View {
     @Bindable var app: AppModel
@@ -114,6 +155,9 @@ func showsAdmin(_ roles: [String]) -> Bool { roles.contains(V.head_coach) || rol
 /// The admin page (apps/web/src/admin.tsx) lives under the API server's base URL.
 func adminURL(_ base: URL) -> URL { base.appendingPathComponent("admin") }
 
+/// The public help pages live under the API server's base URL.
+func helpURL(_ base: URL) -> URL { base.appending(path: "hilfe/", directoryHint: .isDirectory) }
+
 /// «App 1.2 · Server 3.4 · API v2»; the server part is «–» until /healthz answered.
 func versionLine(app: String, server: String?) -> String { "App \(app) · Server \(server ?? "–") · API v2" }
 
@@ -135,7 +179,6 @@ struct MoreView: View {
     @State private var fbDraft = FeedbackDraft()
     @State private var fbPage: Components.Schemas.FeedbackPage?
     @State private var fbShot: UIImage?
-
     var body: some View {
         let me = app.me
         let manager = me?.roles.contains { $0 == V.head_coach || $0 == V.club_admin } == true
@@ -181,10 +224,15 @@ struct MoreView: View {
                         Button { switching = true } label: { rowLabel("Ansicht wechseln", "eye") }.buttonStyle(.plain).accessibilityIdentifier("more.acting")
                     }
                     if me?.actingBy == nil { Button { changing = true } label: { rowLabel("Passwort ändern", "key") }.buttonStyle(.plain).accessibilityIdentifier("more.password") }
-                    if clubs > 1 { Button { app.leaveClub() } label: { rowLabel("Verein wechseln", "building.2", sub: app.club?.name) }.buttonStyle(.plain) }
-                    Button { fbShot = captureScreen(); fbPage = capturePage("/mehr", "", PAGE_TITLES["/mehr"]); feedback = true } label: { rowLabel("Feedback senden", "bubble.left") }
+                    if clubs > 1 { Button { app.leave(.club) } label: { rowLabel("Verein wechseln", "building.2", sub: app.club?.name) }.buttonStyle(.plain) }
+                    Button {
+                        let path = app.feedbackFrom?.path ?? "/mehr"
+                        fbShot = app.feedbackFrom.map(\.shot) ?? captureScreen(); fbPage = capturePage(path, "", PAGE_TITLES[path]); feedback = true
+                    } label: { rowLabel("Feedback senden", "bubble.left") }
                         .buttonStyle(.plain).accessibilityIdentifier("more.feedback")
-                    Button { app.logout() } label: { Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right") }
+                    Button { openURL(helpURL(Api.baseURL)) } label: { rowLabel("Hilfe", "questionmark.circle", sub: "Im Browser öffnen") }.buttonStyle(.plain)
+                        .accessibilityIdentifier("more.help")
+                    Button { app.leave(.logout) } label: { Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right") }
                         .foregroundStyle(Tok.ink).accessibilityIdentifier("more.logout")
                     if me?.actingBy == nil { Button(role: .destructive) { deleting = true } label: { Label("Konto löschen", systemImage: "trash") }.accessibilityIdentifier("more.delete") }
                 } header: { Text("Konto") } footer: {
@@ -197,7 +245,7 @@ struct MoreView: View {
             .navigationDestination(isPresented: $contestsOpen) { ContestsView(app: app) }
             .onChange(of: app.contestWish) { _, w in if w != nil { contestsOpen = true } }
             .onAppear { if app.contestWish != nil { contestsOpen = true } }
-            .fullScreenCover(isPresented: $elemente) { VStack(spacing: 0) { ActingBar(app: app).zIndex(1); ActingEndedNotice(app: app); ElementeView(app: app) }.blockedWhileSwitching(app) }
+            .fullScreenCover(isPresented: $elemente) { VStack(spacing: 0) { ActingBar(app: app).zIndex(1); ActingEndedNotice(app: app); Banners(app: app); ElementeView(app: app) }.blockedWhileSwitching(app).toastOverlay(app) }
             .sheet(isPresented: $changing) { ChangePasswordView(app: app) { changing = false } }
             .sheet(isPresented: $deleting) { DeleteAccountView(app: app) { deleting = false } }
             .sheet(isPresented: $feedback) {

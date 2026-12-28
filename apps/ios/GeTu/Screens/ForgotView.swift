@@ -33,8 +33,9 @@ struct ResendLabel<Content: View>: View {
 
 struct ForgotView: View {
     let app: AppModel
-    var model = ForgotModel()
     let onBack: () -> Void
+    @State private var model: ForgotModel
+    init(app: AppModel, model: ForgotModel = ForgotModel(), onBack: @escaping () -> Void) { self.app = app; self.onBack = onBack; _model = State(initialValue: model) }
 
     var body: some View {
         @Bindable var m = model

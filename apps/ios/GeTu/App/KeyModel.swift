@@ -33,6 +33,9 @@ final class KeyModel {
     var warning = ""
     /// What the roster check of the club in view found (`syncClub`).
     var clubWarning = ""
+    /// The last `restore` or `syncClub` got no answer from the server, so `retry` asks again.
+    private(set) var restoreFailed = false
+    private(set) var syncFailed = false
     /// `ck[scope][epoch]` of the club in view.
     private(set) var scopeKeys: [Int: [Int: Bytes]] = [:]
     /// The current epoch and key of a scope, only where the key came from a current admin's wrap and the scope may be sealed (ADR 0023, spec §6.2).
@@ -64,12 +67,12 @@ final class KeyModel {
     var keyed: Bool { UserDefaults.standard.bool(forKey: SEEN) }
     var deviceOffered: Bool { DeviceKey.exists }
 
-    private func dropClubKeys() { generation += 1; scopeKeys = [:]; sealKeys = [:]; readOnly = []; clubId = nil; syncedClub = nil }
+    private func dropClubKeys() { generation += 1; scopeKeys = [:]; sealKeys = [:]; readOnly = []; clubId = nil; syncedClub = nil; syncFailed = false }
 
     /// Another person in the same club: `clubLoaded` waits again for the sync that follows.
     func resync() { syncedClub = nil }
 
-    func lock() { locks += 1; dropClubKeys(); account = nil; amk = nil; locked = false; warning = ""; clubWarning = ""; checkedUnlockKey = nil; sheet = nil; pending = nil; emptyHanded = false }
+    func lock() { locks += 1; dropClubKeys(); account = nil; amk = nil; locked = false; warning = ""; clubWarning = ""; checkedUnlockKey = nil; sheet = nil; pending = nil; emptyHanded = false; restoreFailed = false }
 
     // MARK: Login
 
@@ -193,9 +196,11 @@ final class KeyModel {
         guard keyed, me != nil, account == nil else { return }
         // An account without a key cannot be set up here (no password at hand), and a failed call is no reason to stay silent.
         let server = Api.baseURL
-        do { _ = try await fetch(); if server == Api.baseURL { locked = true } }
+        restoreFailed = false
+        do { _ = try await fetch(); if server == Api.baseURL { locked = true; warning = "" } }
         // A clause per case: a cast of `error` in one `catch` crashes the optimiser of Swift 6.4 (CopyPropagation), which only optimised builds run.
         catch let e as ApiError where e.code == "privacy_acceptance_required" {}
+        catch let e as ApiError { if server == Api.baseURL { warning = NOT_READY; restoreFailed = e.unreachable } }
         catch { if server == Api.baseURL { warning = NOT_READY } }
     }
 
@@ -224,8 +229,9 @@ final class KeyModel {
 
     /// Face ID, Touch ID or the passcode releases `amk`; the account key it opens must be the published one.
     func unlockDevice(me: Components.Schemas.Me?) async throws {
-        guard let (amk, id) = DeviceKey.load() else { throw KeyFailure.noDevice }
         let before = locks
+        // The Keychain blocks its thread until Face ID or the passcode is done, so it runs off the main actor.
+        guard let (amk, id) = await Task.detached(operation: { DeviceKey.load() }).value else { throw KeyFailure.noDevice }
         let ak = try await fetch()
         guard before == locks else { return }
         guard let sealed = Bytes(b64u: ak.sealAmk), let xPk = Bytes(b64u: ak.xPk), let sPk = Bytes(b64u: ak.sPk), let k = Keys.openAmk(amk, sealAmk: sealed, accountId: id), k.xPk == xPk, k.sPk == sPk else { throw KeyFailure.noDevice }
@@ -290,7 +296,16 @@ final class KeyModel {
             readOnly = below
             self.clubId = clubId
             if !below.isEmpty { sealKeys = [:]; if clubWarning.isEmpty { clubWarning = READ_ONLY } }
-        } catch { /* offline, or the club has no keys yet (409): the next sync tries again */ }
+        } catch let e as ApiError where e.unreachable {
+            guard started == generation else { return }
+            syncFailed = true
+            if clubWarning.isEmpty { clubWarning = SYNC_FAILED }
+        } catch { /* A club without keys yet answers 409, which needs no second try. */ }
+    }
+
+    func retry(me: Components.Schemas.Me?, club: Components.Schemas.Club?) async {
+        if restoreFailed { await restore(me) }
+        if syncFailed { await syncClub(me: me, club: club) }
     }
 
     /// Waits while the keys of the club in view are still loading, so that screens do not show every sealed value as unreadable; gives up after 10 s, or at once when the caller is cancelled (it then writes nothing).
@@ -329,4 +344,5 @@ let ROSTER_FORK = "Die Mitgliederliste deines Vereins passt nicht zu der, die du
 let OWN_KEY = "In der Mitgliederliste steht ein Schlüssel für dich, der nicht von diesem Gerät stammt. Melde das bitte deinem Admin."
 let WRAP_BAD = "Ein Vereinsschlüssel stammt nicht von einem Admin und wird nicht verwendet."
 let READ_ONLY = "Der Server bietet für deinen Verein einen älteren Schlüssel an, als dieses Gerät schon kannte. Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das in der Web-App mit «Schlüssel erneuern» beheben."
+let SYNC_FAILED = "Die Schlüssel deines Vereins konnten nicht geladen werden. Speichere noch nichts und zieh zum Aktualisieren nach unten."
 let UNREADABLE = "(nicht lesbar)"

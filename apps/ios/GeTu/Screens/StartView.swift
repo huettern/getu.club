@@ -55,7 +55,7 @@ struct StartView: View {
                         .padding(Tok.space4).frame(maxWidth: 720).frame(maxWidth: .infinity)
                 }
                 .background(Tok.surface)
-                .refreshable { if plan { await model.reload() }; if app.on(V.contests) { await app.contests.reload() } }
+                .refreshable { await app.retryFailedKeys(); if plan { await model.reload() }; if app.on(V.contests) { await app.contests.reload() } }
                 .toolbar(.hidden, for: .navigationBar)
                 .task {
                     model.withTasks = attendance && manager
@@ -63,6 +63,7 @@ struct StartView: View {
                     if app.on(V.contests) { await app.contests.reload() }
                 }
                 .onChange(of: app.tab) { _, t in if t == .start { Task { if plan { await model.reload() }; if app.on(V.contests) { await app.contests.reload() } } } } // other tabs change the plan and the contests
+                .onChange(of: app.day) { Task { if plan { await model.reload() } } }
             }
         }
     }
@@ -163,7 +164,7 @@ struct StartView: View {
                     .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                if let next, attendance, next.day.date <= now { Button("Anwesenheit erfassen") { app.tab = .anwesend }.buttonStyle(GButtonStyle(textColor: Tok.color("sport-getu"))) }
+                if let next, attendance, next.day.date <= now { Button("Anwesenheit erfassen") { app.openAttendance(date: today()) }.buttonStyle(GButtonStyle(textColor: Tok.color("sport-getu"))) }
                 if nday != nil && !m.allGroups { Button("Alle Gruppen anzeigen") { m.allGroups = true }.buttonStyle(GButtonStyle(textColor: Tok.color("sport-getu"))) }
             }
             .padding(Tok.space4)

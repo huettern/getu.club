@@ -25,7 +25,8 @@ final class EmailModel {
 /// «E-Mail hinterlegen»: top-level page for a logged-in person without a verified address.
 struct EmailStepView: View {
     let app: AppModel
-    var model = EmailModel()
+    @State private var model: EmailModel
+    init(app: AppModel, model: EmailModel = EmailModel()) { self.app = app; _model = State(initialValue: model) }
 
     private func done(_ v: Dismissal?) { if let v { app.writeDismissal(v) }; app.emailRequested = false }
 

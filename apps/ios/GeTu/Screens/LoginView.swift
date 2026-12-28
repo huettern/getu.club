@@ -8,7 +8,8 @@ final class LoginModel {
     var error = ""
 
     func submit(_ app: AppModel) {
-        guard !busy else { return }
+        // Return on a field submits too, so the check of the button's `disabled` is repeated here.
+        guard !busy, !login.trimmingCharacters(in: .whitespaces).isEmpty, !password.isEmpty else { return }
         busy = true; error = ""
         let (l, p) = (login.trimmingCharacters(in: .whitespacesAndNewlines), password)
         Task {
@@ -20,13 +21,16 @@ final class LoginModel {
 
 struct LoginView: View {
     let app: AppModel
-    var model = LoginModel()
     @Environment(\.openURL) private var openURL
     let onForgot: () -> Void
+    @State private var model: LoginModel
+    @FocusState private var focus: Field?
+    private enum Field { case email, password }
+    init(app: AppModel, model: LoginModel = LoginModel(), onForgot: @escaping () -> Void) { self.app = app; self.onForgot = onForgot; _model = State(initialValue: model) }
 
     var body: some View {
         @Bindable var m = model
-        AuthForm(brand: true) {
+        AuthForm(brand: true, reveal: focus == nil ? nil : "login.submit") {
             if app.accountDeleted {
                 Text("Dein Konto ist gelöscht").tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
                 Muted("Wir haben dir zur Bestätigung eine E-Mail geschickt.")
@@ -35,12 +39,15 @@ struct LoginView: View {
                 Text("Anmelden").tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                 Muted("Mit deinem GeTu.club-Konto. Deinen Verein wählst du danach.")
             }
+            if app.expired { ErrorBox("Deine Sitzung ist abgelaufen. Melde dich nochmals an.") }
             GField(label: "E-Mail", text: $m.login, kind: .email, id: "login.email")
+                .focused($focus, equals: .email).submitLabel(.next).onSubmit { focus = .password }
             GField(label: "Passwort", text: $m.password, kind: .password, id: "login.password")
+                .focused($focus, equals: .password).submitLabel(.go).onSubmit { m.submit(app) }
             ErrorBox(m.error)
             GButton("Anmelden", primary: true, pill: true) { m.submit(app) }
                 .disabled(m.busy || m.login.trimmingCharacters(in: .whitespaces).isEmpty || m.password.isEmpty)
-                .accessibilityIdentifier("login.submit")
+                .accessibilityIdentifier("login.submit").id("login.submit")
             if app.page?.passwordResetEnabled == true { GTextButton("Passwort vergessen?", action: onForgot) }
             Divider().overlay(Tok.line)
             Muted("Noch kein Login? Du erhältst eine Einladung per E-Mail und setzt dein Passwort selbst.")
@@ -55,6 +62,5 @@ struct LoginView: View {
                 Muted("Verbunden mit \(Api.baseURL.host() ?? "")").id(app.prodServer)
             }
         }
-        .onSubmit { m.submit(app) }
     }
 }

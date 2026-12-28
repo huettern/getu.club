@@ -1,11 +1,16 @@
 import Foundation
 import Observation
+import SwiftUI
 import UIKit
 import UserNotifications
+import WebKit
 
 private let DISMISSAL = "getu.emailStep" // Same key as apps/web/src/emailStep.ts and apps/android/app/src/main/java/ch/getu/app/GetuApp.kt.
 
 struct AttendanceWish: Equatable { var date: String?; var group: String? }
+
+/// The ways out of a club that can drop unsaved attendance.
+enum Leave { case club, logout }
 
 /// Who is logged in, which environment, club texts. A 401 anywhere clears `me`, which sends the UI to login.
 @Observable @MainActor
@@ -18,7 +23,12 @@ final class AppModel {
     var page: LoginPage?
     var ready: Bool
     var me: Components.Schemas.Me?
-    var club: Components.Schemas.Club? { didSet { keys.wantedClub = club?.id } }
+    var club: Components.Schemas.Club? {
+        didSet {
+            keys.wantedClub = club?.id
+            if club?.id != oldValue?.id { registeredToken = nil } // The server keeps one device row per club, so another club registers again.
+        }
+    }
     /// «Verein wechseln»: the selection shows although the session still has a club.
     var switching = false
     /// The e-mail step opened from the banner although nothing demands it.
@@ -29,7 +39,19 @@ final class AppModel {
     var toastUndo: (() -> Void)?
     var toastLabel = "Rückgängig"
     /// Selected tab of the shell; the Start's cards and buttons switch it.
-    var tab: AppTab = .start
+    var tab: AppTab = .start { didSet { if tab == .mehr && oldValue != .mehr { feedbackFrom = (oldValue.path, captureScreen()) } } }
+    /// Path and picture of the tab left for «Mehr», which is what feedback is about.
+    var feedbackFrom: (path: String, shot: UIImage?)?
+    /// The day the screens were last loaded for; they reload when it changes.
+    var day = today()
+    /// The server did not answer at start, so nobody knows whether the session is still good.
+    var offline = false
+    /// The server ended the session, which the login page says.
+    var expired = false
+    /// «Verein wechseln» or «Abmelden», waiting for the answer about unsaved attendance (`RootView` asks).
+    var leaving: Leave?
+    /// Unsaved attendance of an expired session, given back when the same person, acting or not as before, opens the same club again.
+    @ObservationIgnored private var kept: (who: [String?], model: AnwesendModel)?
     /// Anwesenheit (attendance) of the day being recorded; it lives here so unsaved edits survive a tab switch. A new login or club starts a fresh one.
     var attendance = AnwesendModel()
     /// Wettkämpfe of the current season: the list, and the Start tile of a live contest. A new login or club starts a fresh one.
@@ -82,44 +104,102 @@ final class AppModel {
         guard !started else { return }
         started = true
         dismissal = UserDefaults.standard.string(forKey: DISMISSAL).flatMap(Dismissal.init)
-        Task { for await _ in NotificationCenter.default.notifications(named: .apiUnauthorized) { endSession() } }
+        Task { for await _ in NotificationCenter.default.notifications(named: .apiUnauthorized) { sessionExpired() } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiClubRequired) { club = nil; switching = false } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiFeatureOff) { refreshMe() } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiOutdated) { outdated = true } }
         Task { for await write in NotificationCenter.default.notifications(named: .apiActingEnded).map({ $0.object as? Bool == true }) { actingEnded(write: write) } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiPrivacyRequired) { await loadAgreement() } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiKeyEpochStale) { await keys.syncClub(me: me, club: club) } }
+        // Posted at midnight, so an app that stays in front changes the day too.
+        Task { for await _ in NotificationCenter.default.notifications(named: UIApplication.significantTimeChangeNotification) { await resume() } }
+        // Earlier builds cached API answers and put the session cookie into the web view's store; both outlived a logout.
+        URLCache.shared.removeAllCachedResponses()
+        WKWebsiteDataStore.default().removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), modifiedSince: .distantPast) {}
         await load()
         ready = true
+    }
+
+    /// «Nochmals versuchen» after a start without a server answer.
+    func reconnect() async {
+        ready = false
+        await load()
+        ready = true
+    }
+
+    /// The app is in front again, possibly days later or with the network back.
+    func resume(now: String = today()) async {
+        if offline { if ready { await reconnect() }; return }
+        if now != day {
+            day = now
+            if !attendance.edits { attendance = AnwesendModel() }
+        }
+        await retryFailedKeys()
+    }
+
+    /// Loads the keys again after a load that got no answer; also called by pull to refresh.
+    func retryFailedKeys() async {
+        guard keys.restoreFailed || keys.syncFailed else { return }
+        await keys.retry(me: me, club: club)
+        await nameMe()
     }
 
     /// Here, in `loadHealth` and in `refreshMe`, an answer that arrives after a server switch is dropped.
     private func load() async {
         let server = Api.baseURL
+        // Read before any call: only a phone that was logged in is told that its session ended.
+        let hadSession = HTTPCookieStorage.shared.cookies(for: server)?.isEmpty == false
         await loadHealth()
         let p = try? await Api.call { try await Api.client.getLoginPage().ok.body.json }
         guard server == Api.baseURL else { return }
         page = p
-        // A network failure here shows the login screen; the stored cookie is kept for the next start.
-        if let s = try? await Api.me(), server == Api.baseURL { await loadAgreement(); me = s; club = s.club; await keys.restore(s); syncPush() }
+        do {
+            let s = try await Api.me()
+            guard server == Api.baseURL else { return }
+            await loadAgreement(); offline = false; me = s; club = s.club; await keys.restore(s); syncPush()
+        } catch let e as ApiError where e.status == 401 && e.code == "unauthenticated" {
+            if server == Api.baseURL { offline = false; expired = hadSession }
+        } catch let e as ApiError {
+            if server == Api.baseURL { offline = e.unreachable }
+        } catch {
+            if server == Api.baseURL { offline = false }
+        }
     }
 
     /// Test app only: switches between the test and the production server (cookies are per host, so an existing session comes back).
     func useProd(_ on: Bool) {
         UserDefaults.standard.set(on, forKey: Api.prodKey)
         prodServer = on
-        endSession(); env = nil; serverVersion = nil; page = nil; toast = nil; toastUndo = nil
+        endSession(); offline = false; expired = false; kept = nil; env = nil; serverVersion = nil; page = nil; toast = nil; toastUndo = nil
         logoRev += 1 // The logo cache is keyed by club id, which both servers can share.
         Task { await load() }
     }
 
     /// Forgets what belongs to the session: the next one may be another person or another server.
     private func endSession() {
-        me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); contests = ContestsModel(); switching = false; emailRequested = false; registeredToken = nil; ended = nil; endStuck = false; agreement = nil
+        me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); contests = ContestsModel(); switching = false; emailRequested = false; registeredToken = nil; ended = nil; endStuck = false; agreement = nil; feedbackFrom = nil; leaving = nil
+        UIApplication.shared.unregisterForRemoteNotifications() // A logged-out phone must not get the club's notices.
+    }
+
+    /// 401 from any call; parallel calls report it more than once.
+    func sessionExpired() {
+        if let me {
+            expired = true
+            if attendance.edits { kept = ([me.id, me.actingBy?.id, me.actingRole, club?.id], attendance) }
+        }
+        endSession()
     }
 
     func setMe(_ s: Components.Schemas.Me?) {
-        if s?.id != me?.id || s?.actingRole != me?.actingRole || (s?.club != nil && club != nil && s?.club?.id != club?.id) { attendance = AnwesendModel(); contests = ContestsModel() }
+        if s?.id != me?.id || s?.actingRole != me?.actingRole || (s?.club != nil && club != nil && s?.club?.id != club?.id) { attendance = AnwesendModel(); contests = ContestsModel(); feedbackFrom = nil }
+        if let s {
+            expired = false
+            // Without a club nothing is decided yet: the choice of the club comes next.
+            if let k = kept, s.club != nil || s.id != k.who[0] {
+                if k.who == [s.id, s.actingBy?.id, s.actingRole, s.club?.id] { attendance = k.model }
+                kept = nil
+            }
+        }
         if let old = me, let s, old.id != s.id || old.actingRole != s.actingRole {
             // What was said or asked for as the other person must not act as this one («Rückgängig»).
             toast = nil; toastUndo = nil; attendanceWish = nil; contestWish = nil
@@ -154,7 +234,8 @@ final class AppModel {
     func acceptAgreement(_ version: String) async throws {
         try await Api.call { _ = try await Api.client.acceptPrivacy(body: .json(.init(version: version))).noContent }
         await keys.resume(me)
-        attendance = AnwesendModel(); contests = ContestsModel()
+        if !attendance.edits { attendance = AnwesendModel() }
+        contests = ContestsModel()
         // The load that met the 403 counts as done: new screens must wait for the reload that `agreement = nil` starts.
         keys.resync()
         agreement = nil
@@ -171,12 +252,11 @@ final class AppModel {
     }
 
     private func forgetLocal() {
-        registeredToken = nil
         Api.forgetSession()
         writeDismissal(nil)
-        emailRequested = false
         keys.forget()
-        setMe(nil)
+        endSession()
+        expired = false; kept = nil // The logout's own calls may have answered 401.
     }
 
     private func loadHealth() async {
@@ -227,6 +307,7 @@ final class AppModel {
     func show(_ text: String, undo: (() -> Void)? = nil, label: String = "Rückgängig") {
         if text.isEmpty { return } // an error that a notice already says
         toast = text; toastUndo = undo; toastLabel = label
+        AccessibilityNotification.Announcement(text).post()
         Task { try? await Task.sleep(for: .seconds(undo == nil ? 3 : 8)); if toast == text { toast = nil; toastUndo = nil } }
     }
 
@@ -255,6 +336,19 @@ final class AppModel {
 
     /// «Verein wechseln»: show the selection again; the server only changes on the next choice.
     func leaveClub() { switching = true }
+
+    /// Leaves at once, or first asks when attendance is unsaved.
+    func leave(_ how: Leave) { if attendance.edits { leaving = how } else { go(how) } }
+
+    /// The answer to that question: leave, after saving or else dropping the attendance.
+    func go(_ how: Leave, saveFirst: Bool = false) {
+        Task {
+            if saveFirst, let me {
+                guard await attendance.save(meId: me.actingBy?.id ?? me.id) != nil else { show(attendance.error); return }
+            } else if attendance.edits { attendance = AnwesendModel() }
+            if how == .club { leaveClub() } else { logout() }
+        }
+    }
 
     func writeDismissal(_ v: Dismissal?) {
         dismissal = v

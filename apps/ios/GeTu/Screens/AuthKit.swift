@@ -110,20 +110,29 @@ struct Pill: View {
 /// Page of the public screens: a scrolling column of at most 440 pt (iPad) with 16 pt gaps; `brand` adds the petrol login header, which reaches up to the top of the screen.
 struct AuthForm<Content: View>: View {
     var brand = false
+    /// The id of a view to scroll above the keyboard once it is set.
+    var reveal: String? = nil
     @ViewBuilder var content: Content
 
     var body: some View {
         Group {
-            ScrollView {
-                VStack(spacing: 0) {
-                    if brand { BrandHeader() }
-                    VStack(alignment: .leading, spacing: brand ? 20 : Tok.space4) { content }
-                        .padding(brand ? EdgeInsets(top: 32, leading: Tok.space6, bottom: Tok.space6, trailing: Tok.space6) : EdgeInsets(top: Tok.space4, leading: Tok.space4, bottom: Tok.space4, trailing: Tok.space4))
-                        .frame(maxWidth: 440, alignment: .leading)
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        if brand { BrandHeader() }
+                        VStack(alignment: .leading, spacing: brand ? 20 : Tok.space4) { content }
+                            .padding(brand ? EdgeInsets(top: 32, leading: Tok.space6, bottom: Tok.space6, trailing: Tok.space6) : EdgeInsets(top: Tok.space4, leading: Tok.space4, bottom: Tok.space4, trailing: Tok.space4))
+                            .frame(maxWidth: 440, alignment: .leading)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                .frame(maxWidth: .infinity)
+                .scrollClipDisabled(brand) // the header's petrol reaches up into the status bar region
+                .task(id: reveal) {
+                    guard let reveal else { return }
+                    try? await Task.sleep(for: .milliseconds(350)) // The keyboard has to be up before the free height is known.
+                    if !Task.isCancelled { withAnimation { proxy.scrollTo(reveal, anchor: .bottom) } }
+                }
             }
-            .scrollClipDisabled(brand) // the header's petrol reaches up into the status bar region
         }
         .background(Tok.surface.ignoresSafeArea())
         .scrollDismissesKeyboard(.interactively)
@@ -170,6 +179,7 @@ struct LoginFooter: View {
     var body: some View {
         VStack(spacing: Tok.space2) {
             if let url = URL(string: privacyUrl), !privacyUrl.isEmpty { Link("Datenschutzerklärung", destination: url).tok("label").fontWeight(.semibold).foregroundStyle(Tok.petrol).frame(minHeight: 48) }
+            Link("Hilfe", destination: helpURL(Api.baseURL)).tok("label").fontWeight(.semibold).foregroundStyle(Tok.petrol).frame(minHeight: 48)
             HStack(spacing: Tok.space2) {
                 Image("BrandSymbol").resizable().scaledToFit().frame(width: 18, height: 18).accessibilityHidden(true)
                 Text("läuft auf GeTu.club").tok("caption").foregroundStyle(Tok.inkMuted)

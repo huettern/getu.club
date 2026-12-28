@@ -116,12 +116,13 @@ struct LeitungView: View {
                 .padding(.vertical, Tok.space4).frame(maxWidth: 720).frame(maxWidth: .infinity)
             }
             .background(Tok.surface)
-            .refreshable { await m.reload() }
+            .refreshable { await app.retryFailedKeys(); await m.reload() }
             .navigationTitle("Leiterplanung").lightBar()
             .navigationDestination(isPresented: $showMine) { MeineView(app: app) }
         }
         .task { if m.all == nil && !m.error { await m.reload() } }
         .onChange(of: app.tab) { _, t in if t == .leitung { Task { await m.reload() } } } // other tabs change the open slots
+        .onChange(of: app.day) { Task { await m.reload() } }
         .alert(conflictQuestion(all.first { $0.slot.id == m.confirm }?.myConflict?.group.name ?? ""), isPresented: Binding(get: { m.confirm != nil }, set: { if !$0 { m.confirm = nil } })) {
             Button("Übernehmen") { if let e = all.first(where: { $0.slot.id == m.confirm }) { take(e) }; m.confirm = nil }
             Button("Abbrechen", role: .cancel) { m.confirm = nil }

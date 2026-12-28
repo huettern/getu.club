@@ -85,6 +85,7 @@ struct PlanView: View {
             }
             .task { if m.all == nil && !m.error { await m.reload() } }
             .onChange(of: app.tab) { _, t in if t == .plan { Task { await m.reload() } } } // the Start's claims change the plan
+            .onChange(of: app.day) { _, d in m.setFrom(mondayOf(d)) }
             .sheet(isPresented: $m.pickTraining) {
                 PickerSheet(title: "Training", options: [Opt(id: "all", label: "Alle Trainings")] + trainings.map { Opt(id: $0.id, label: $0.name, square: true) }, selected: m.tid, onPick: { m.tid = $0; m.pickTraining = false }, onClose: { m.pickTraining = false })
             }
@@ -152,7 +153,7 @@ struct PlanView: View {
             ForEach(shownCards, id: \.date) { d in daySection(d, me) }
         }
         .listStyle(.insetGrouped).scrollContentBackground(.hidden)
-        .refreshable { await m.reload() }
+        .refreshable { await app.retryFailedKeys(); await m.reload() }
         // Swipe right = earlier week, left = later week.
         .simultaneousGesture(DragGesture(minimumDistance: 30).onEnded { v in
             guard abs(v.translation.width) > 64, abs(v.translation.width) > 2 * abs(v.translation.height) else { return }
@@ -251,6 +252,6 @@ struct PlanView: View {
             }
             .padding(.top, Tok.space4)
         }
-        .refreshable { await m.reload() }
+        .refreshable { await app.retryFailedKeys(); await m.reload() }
     }
 }

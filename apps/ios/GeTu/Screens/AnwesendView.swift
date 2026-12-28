@@ -227,7 +227,7 @@ struct AnwesendView: View {
                 .onChange(of: m.version, initial: true) { _, _ in scroll(proxy) }
                 .onChange(of: m.scrollTarget) { _, _ in scroll(proxy) }
             }
-            .refreshable { if m.openList { await m.loadTasks() } else if m.edits { app.show("Zuerst speichern, dann aktualisieren.") } else { await m.refresh() } }
+            .refreshable { await app.retryFailedKeys(); if m.openList { await m.loadTasks() } else if m.edits { app.show("Zuerst speichern, dann aktualisieren.") } else { await m.refresh() } }
             .safeAreaInset(edge: .bottom, spacing: 0) { if !m.openList && m.edits { saveBar(m) } }
             .background(Tok.surface)
             .navigationTitle("Anwesenheit").lightBar()

@@ -34,7 +34,7 @@ struct AgreementView: View {
                 .tint(Tok.petrol).accessibilityIdentifier("agreement.tick")
             ErrorBox(m.error)
             GButton("Einverstanden", primary: true) { Task { await m.accept(app, version) } }.disabled(!m.ticked || m.busy).accessibilityIdentifier("agreement.accept")
-            GTextButton("Abmelden") { app.logout() }
+            GTextButton("Abmelden") { app.leave(.logout) }
             if app.me?.actingBy == nil { DeleteAccountButton(app: app) }
         }
         // A tick never carries over to another version.

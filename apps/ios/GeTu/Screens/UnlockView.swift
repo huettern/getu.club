@@ -27,7 +27,8 @@ final class UnlockModel {
 /// After a restart the keys are gone and the account has one: the password, the recovery sheet or this device opens it (crypto spec §4.1).
 struct UnlockView: View {
     let app: AppModel
-    var model = UnlockModel()
+    @State private var model: UnlockModel
+    init(app: AppModel, model: UnlockModel = UnlockModel()) { self.app = app; _model = State(initialValue: model) }
 
     var body: some View {
         @Bindable var m = model
@@ -43,6 +44,7 @@ struct UnlockView: View {
                 GButton("Mit diesem Gerät entsperren") { let me = app.me; m.run { try await app.keys.unlockDevice(me: me) } }.disabled(m.busy)
             }
             GTextButton(m.useSheet ? "Mit Passwort entsperren" : "Mit Wiederherstellungsblatt entsperren") { m.useSheet.toggle(); m.error = "" }
+            Link("Hilfe", destination: helpURL(Api.baseURL)).tok("label").fontWeight(.semibold).foregroundStyle(Tok.petrol).frame(maxWidth: .infinity, minHeight: 48)
             GTextButton("Abmelden", danger: true) { app.logout() }
         }
     }

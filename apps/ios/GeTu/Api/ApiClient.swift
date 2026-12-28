@@ -10,6 +10,8 @@ struct ApiError: Error, Equatable, Sendable {
     var retryAfter: Int? = nil
     /// Only with `last_admin` of `deleteAccount`: the clubs whose only admin the account is.
     var clubs: [ProblemClub] = []
+    /// No answer, or one that says to come back later: the same call may work next time.
+    var unreachable: Bool { status == 0 || status == 429 || status >= 500 }
 }
 
 struct ProblemClub: Equatable, Sendable { var id: String; var name: String }
@@ -104,6 +106,7 @@ enum Api {
         let c = URLSessionConfiguration.default
         c.httpCookieStorage = .shared
         c.httpCookieAcceptPolicy = .always
+        c.urlCache = nil // Names and attendance must not stay on disk after logout.
         return URLSession(configuration: c)
     }()
     static var client: Client { Client(
