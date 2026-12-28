@@ -174,6 +174,9 @@ class AnwesendViewModel : ViewModel() {
 
     private var loadJob: Job? = null
 
+    /** The unsaved day of an ended session; a [load] with `keep` puts its changes on the fresh day. */
+    fun restore(old: State) { state.value = old.copy(busy = false) }
+
     /** `keep` is «Neu laden» after `list_stale`: the same day again, with the unsaved changes kept. */
     fun load(date: String, keep: Boolean = false) {
         state.update { it.copy(loading = true, loadError = false) }
@@ -219,6 +222,7 @@ class AnwesendViewModel : ViewModel() {
         val l = s.loaded?.takeIf { !s.loading } ?: return null // While another day loads, `loaded` is still the old day, so a save would write to it.
         state.update { it.copy(busy = true, error = "") }
         return try {
+            GetuApp.keys.clubLoaded() // A load that got no answer is tried again.
             val diff = s.diff
             val fn = s.coaches.associate { it.id to (it.coachFunctionCt?.let { ct -> runCatching { GetuApp.keys.open(Fields.COACH_FUNCTION, it.id, ct) }.getOrNull() } ?: it.coachFunction) }
             val body = SaveAttendanceRequest(s.kind, if (s.kind == AttendanceKind.Wettkampf) s.driving else emptyList(), saveGroups(l.groups, s.present, diff, fn::get, GetuApp.keys::seal), s.duration)
@@ -236,7 +240,7 @@ class AnwesendViewModel : ViewModel() {
             if (e is kotlinx.coroutines.CancellationException) throw e
             // Same guard as the success path: an answer for another day must not show its error here.
             val stale = e is ApiError && e.code == "list_stale"
-            val text = if (stale) STALE else if (e is ApiError) errText(e) else if (e is ch.getu.app.crypto.ReadOnlyScope) ch.getu.app.crypto.READ_ONLY_TEXT else "Speichern nicht möglich."
+            val text = if (stale) STALE else if (e is ApiError) errText(e) else if (e is ch.getu.app.crypto.ReadOnlyScope) e.text else "Speichern nicht möglich."
             state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else cur.copy(busy = false, stale = stale, error = text) }
             null
         }
@@ -289,6 +293,15 @@ private fun UnsavedDialog(title: String, text: String, saveLabel: String, onDisc
 object AttendanceGuard {
     var dirty by mutableStateOf(false)
     var blocked by mutableStateOf<(() -> Unit)?>(null)
+
+    /** The open day while it has unsaved changes. */
+    var open: AnwesendViewModel.State? = null
+
+    /** [open] of a session the server ended, with the identity it belongs to; memory only. */
+    var kept: Pair<String, AnwesendViewModel.State>? = null
+
+    fun keep(identity: String) { open?.let { kept = identity to it } }
+    fun dropUnless(identity: String) { if (kept?.first != identity) kept = null }
 }
 private const val NAV = "\u0000nav"
 
@@ -301,14 +314,18 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
     val max = today()
     // A task or notification opens the day of the gap with its group in view. A date later than today is never valid.
     // Without a date, the latest training day still to record is picked. Once chosen it stays, so a save does not move the screen to another day.
-    var date by rememberSaveable { mutableStateOf(wantedDate?.takeIf { it <= max } ?: "") }
+    var date by rememberSaveable { mutableStateOf(wantedDate?.takeIf { it <= max } ?: AttendanceGuard.kept?.second?.loaded?.date?.toString() ?: "") }
     // The last weeks also feed the jump link of an empty day.
     var recent by remember { mutableStateOf<List<AttendanceCalendarDaysInner>>(emptyList()) }
     LaunchedEffect(Unit) {
         recent = try { GetuApp.api.call { GetuApp.api.attendance.getAttendanceCalendar(LocalDate.parse(addDays(max, -61)), LocalDate.parse(max), perSession = true) }.days } catch (e: ApiError) { emptyList() }
         if (date.isEmpty()) date = defaultDate(recent, max)
     }
-    LaunchedEffect(date) { if (date.isNotEmpty() && st.loaded == null && !st.loadError) vm.load(date) }
+    LaunchedEffect(date) {
+        val back = AttendanceGuard.kept?.second?.takeIf { it.loaded?.date?.toString() == date }
+        if (back != null) { AttendanceGuard.kept = null; vm.restore(back); vm.load(date, keep = true) }
+        else if (date.isNotEmpty() && st.loaded == null && !st.loadError) vm.load(date)
+    }
     val scope = rememberCoroutineScope()
     var pending by rememberSaveable { mutableStateOf<String?>(null) } // What waits for the answer: a date, or "" when leaving the screen.
     var leaving by remember { mutableStateOf(false) }
@@ -320,7 +337,8 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
         when (d) { "" -> leaving = true; NAV -> { AttendanceGuard.dirty = false; AttendanceGuard.blocked?.invoke(); AttendanceGuard.blocked = null }; else -> changeDate(d) }
     }
     SideEffect { AttendanceGuard.dirty = st.edits }
-    DisposableEffect(Unit) { onDispose { AttendanceGuard.dirty = false; AttendanceGuard.blocked = null } }
+    SideEffect { AttendanceGuard.open = st.takeIf { it.edits } }
+    DisposableEffect(Unit) { onDispose { AttendanceGuard.dirty = false; AttendanceGuard.blocked = null; AttendanceGuard.open = null } }
     LaunchedEffect(AttendanceGuard.blocked) { if (AttendanceGuard.blocked != null) pending = NAV }
     val dispatcher = LocalOnBackPressedDispatcherOwner.current?.onBackPressedDispatcher
     BackHandler(enabled = st.edits && !leaving) { pending = "" }

@@ -66,7 +66,6 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 import ch.getu.app.crypto.Fields
-import ch.getu.app.crypto.READ_ONLY_TEXT
 
 private const val MAX = 4000
 private val WHEN = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
@@ -106,7 +105,7 @@ class ElementViewModel : ViewModel() {
             load(id)
             null
         } catch (e: ApiError) { load(id); errText(e) }
-        catch (e: ch.getu.app.crypto.ReadOnlyScope) { READ_ONLY_TEXT }
+        catch (e: ch.getu.app.crypto.ReadOnlyScope) { e.text }
     }
 
     suspend fun deleteHint(id: Int, hint: UUID): String? {
@@ -157,7 +156,7 @@ fun ElementScreen(id: Int, me: Me, snack: SnackbarHostState, onBack: () -> Unit,
             if (lists) Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
                 Text("In Übungen und Listen", style = MaterialTheme.typography.titleMedium)
                 if (d.lists.isEmpty()) Muted("Dieses Element steckt noch in keiner Übung oder Liste.")
-                d.lists.forEach { l -> Text(buildAnnotatedString { append(l.name); withStyle(SpanStyle(color = Tok.inkMuted)) { append(" (${if (l.kind == ListKind.routine) "Übung" else "Liste"})") } }, Modifier.fillMaxWidth().clickable { onOpenList(l.id) }.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically), color = Tok.petrol) }
+                d.lists.forEach { l -> Text(buildAnnotatedString { append(l.name); withStyle(SpanStyle(color = Tok.inkMuted)) { append(" (${if (l.kind == ListKind.routine) "Übung" else "Liste"})") } }, Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) { onOpenList(l.id) }.heightIn(min = 48.dp).wrapContentHeight(Alignment.CenterVertically), color = Tok.petrol) }
             }
         }
         HorizontalDivider(color = Tok.line)

@@ -62,6 +62,10 @@ import ch.getu.api.models.FeedbackPage
 import ch.getu.api.models.Me
 import ch.getu.api.models.Membership
 import ch.getu.app.logic.FeedbackDraft
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.text.TextAutoSize
+import android.os.Build
 import ch.getu.app.logic.THANKS
 import ch.getu.app.logic.capturePage
 import kotlinx.coroutines.launch
@@ -122,17 +126,35 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
     val go = { to: String -> askingFirst { goNow(to) } }
     val ctx = androidx.compose.ui.platform.LocalContext.current.applicationContext
     val link by DeepLink.pending.collectAsStateWithLifecycle()
-    LaunchedEffect(link, on(Feature.attendance)) { link?.let { if (on(Feature.attendance) || it == "leitung") go(it); DeepLink.pending.value = null } }
-    // While acting as a person the phone stays subscribed to one's own notifications; «Beenden» rebuilds this and registers again.
-    LaunchedEffect(Unit) { if (me.actingBy == null && on(Feature.trainingsplan)) Push.register(ctx) }
     val snack = remember { SnackbarHostState() }
+    LaunchedEffect(link, on(Feature.attendance)) {
+        val to = link ?: return@LaunchedEffect
+        val other = DeepLink.clubId?.takeIf { it != me.club?.id?.toString() }
+        if (other == null) { if (on(Feature.attendance) || to == "leitung") go(to) }
+        else {
+            val name = runCatching { GetuApp.api.call { GetuApp.api.clubs.listMyClubs() } }.getOrNull()?.firstOrNull { it.club.id.toString() == other }?.club?.name
+            app.toast("Diese Benachrichtigung ist von ${name?.let { "«$it»" } ?: "einem anderen Verein"}. Wechsle unter «Mehr» den Verein.")
+        }
+        DeepLink.pending.value = null // Last: this restarts the effect.
+    }
+    // While acting as a person the phone stays subscribed to one's own notifications; «Beenden» rebuilds this and registers again.
+    val scope = rememberCoroutineScope()
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok -> if (ok) scope.launch { Push.register(ctx) } }
+    LaunchedEffect(Unit) {
+        if (me.actingBy != null || !on(Feature.trainingsplan)) return@LaunchedEffect
+        Push.register(ctx)
+        // A setting can be on without anyone having switched it (the default), so the permission is asked for once here too.
+        if (Build.VERSION.SDK_INT >= 33 && Push.available(ctx) && !Push.granted(ctx) && !GetuApp.prefs.getBoolean(Push.ASKED, false)) {
+            val p = runCatching { GetuApp.api.call { GetuApp.api.attendance.getMyPreferences() } }.getOrNull() ?: return@LaunchedEffect
+            if (Push.wanted(p, manager)) { GetuApp.prefs.edit().putBoolean(Push.ASKED, true).apply(); ask.launch(android.Manifest.permission.POST_NOTIFICATIONS) }
+        }
+    }
     LaunchedEffect(st.toast) { st.toast?.let { snack.showSnackbar(it); app.toastShown() } }
     var feedback by rememberSaveable { mutableStateOf(false) }
     var fbPage by remember { mutableStateOf<FeedbackPage?>(null) }
     var fbDraft by rememberFeedbackDraft()
     var fbShot by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val view = androidx.compose.ui.platform.LocalView.current
-    val scope = rememberCoroutineScope()
     // Design wireframes (`docs/wireframes`): petrol icon on a petrol-soft pill, ink label.
     val colors = NavigationBarItemDefaults.colors(unselectedIconColor = Tok.inkMuted, unselectedTextColor = Tok.inkMuted, selectedIconColor = Tok.petrol, selectedTextColor = Tok.ink, indicatorColor = Tok.petrolSoft)
 
@@ -142,14 +164,14 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
         snackbarHost = { GSnackbarHost(snack) },
         bottomBar = {
             HorizontalDivider(color = Tok.line)
-            // Five labels share 360 dp (density-independent pixels): at a large text size «Leiterplanung» would break mid-word, so the bar keeps the normal size.
+            // Five labels share 320 dp (density-independent pixels) and up: they follow the text size up to 1.3 and shrink where they would be cut.
             val d = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(d.density, 1f)) {
+            CompositionLocalProvider(LocalDensity provides Density(d.density, minOf(d.fontScale, 1.3f))) {
             NavigationBar(containerColor = Tok.surfaceRaised) {
                 TABS.filter { it.feature == null || on(it.feature) }.forEach { t ->
-                    NavigationBarItem(route?.substringBefore('?') == t.route, { go(t.route) }, { Icon(t.icon, null) }, label = { Text(t.label, fontSize = 11.sp, maxLines = 1, softWrap = false) }, alwaysShowLabel = true, colors = colors)
+                    NavigationBarItem(route?.substringBefore('?') == t.route, { go(t.route) }, { Icon(t.icon, null) }, label = { BarLabel(t.label) }, alwaysShowLabel = true, colors = colors)
                 }
-                NavigationBarItem(more || route in MORE_ROUTES, { more = true }, { Icon(Icons.more, null) }, label = { Text("Mehr") }, alwaysShowLabel = true, colors = colors)
+                NavigationBarItem(more || route in MORE_ROUTES, { more = true }, { Icon(Icons.more, null) }, label = { BarLabel("Mehr") }, alwaysShowLabel = true, colors = colors)
             }
             }
         },
@@ -209,10 +231,11 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
             MoreGroup("Konto")
             if (maySwitch) MoreRow(Icons.eye, "Ansicht wechseln") { more = false; app.openView(true) }
             if (me.actingBy == null) MoreRow(Icons.eye, "Passwort ändern") { askingFirst { more = false; app.openPassword(true) } }
-            if (clubs.size > 1) MoreRow(Icons.board, "Verein wechseln", me.club?.name) { more = false; app.leaveClub() }
+            if (clubs.size > 1) MoreRow(Icons.board, "Verein wechseln", me.club?.name) { askingFirst { more = false; app.leaveClub() } }
             MoreRow(Icons.chat, "Feedback senden") { fbShot = captureScreen(view); more = false; fbPage = capturePage(nav.currentBackStackEntry); feedback = true }
             HorizontalDivider(Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2), color = Tok.line)
-            MoreRow(Icons.logout, "Abmelden", chevron = false) { more = false; app.logout() }
+            MoreRow(Icons.help, "Hilfe", "Im Browser öffnen") { more = false; GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/hilfe/") }
+            MoreRow(Icons.logout, "Abmelden", chevron = false) { askingFirst { more = false; app.logout() } }
             if (me.actingBy == null) MoreRow(Icons.person, "Konto löschen") { askingFirst { more = false; app.openDelete(true) } }
             Text("App ${BuildConfig.VERSION_NAME} · Server ${st.version ?: "–"} · API v2", Modifier.fillMaxWidth().padding(start = Tok.space4, end = Tok.space4, top = Tok.space4), color = Tok.inkMuted, style = MaterialTheme.typography.labelMedium)
         }
@@ -221,12 +244,15 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
 }
 
 @Composable
+private fun BarLabel(text: String) = Text(text, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(7.sp, 11.sp, 0.5.sp))
+
+@Composable
 private fun MoreGroup(title: String) = Text(title.uppercase(), Modifier.padding(start = Tok.space4, top = Tok.space2, bottom = Tok.space1), color = Tok.inkMuted, style = MaterialTheme.typography.labelMedium)
 
 /** One 56 dp row of the «Mehr» sheet: round icon, label (+ optional muted line), chevron. */
 @Composable
 private fun MoreRow(icon: ImageVector, label: String, sub: String? = null, chevron: Boolean = true, onClick: () -> Unit) =
-    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(onClick = onClick).padding(start = Tok.space4, end = Tok.space2, top = Tok.space2, bottom = Tok.space2), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(start = Tok.space4, end = Tok.space2, top = Tok.space2, bottom = Tok.space2), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Box(Modifier.size(40.dp).background(Tok.surface, CircleShape), Alignment.Center) { Icon(icon, null, Modifier.size(22.dp)) }
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))

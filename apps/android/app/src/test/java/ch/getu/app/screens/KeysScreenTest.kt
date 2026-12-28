@@ -34,6 +34,7 @@ class KeysScreenTest : ScreenTest() {
     private val secrets by lazy { AccountSecrets(Sodium.boxKeypair(ByteArray(32) { 7 }).second, ByteArray(32) { 9 }) }
     private val recovery = ByteArray(32) { (it + 40).toByte() }
     private var clubId = ""
+    private var clubKeys = ""
 
     // The test itself builds keys (accountKeyJson) before the app starts, so it needs libsodium first; the app inits its own in the flow.
     init { runBlocking { Sodium.init() } }
@@ -51,12 +52,16 @@ class KeysScreenTest : ScreenTest() {
     // The app reads these at start-up, so they exist before the activity does (see `ScreenTest.stubs`).
     private fun restoreStubs() = when (testName) {
         "unlockWithThePassword", "coldStartUnlocksWithThePassword", "acceptingReloadsTheClubKeys" -> server.on("GET", "/account/key", accountKeyJson())
+        "aPublishedKeyThatIsNotTheSealedOneIsRefused" -> server.on("GET", "/account/key", accountKeyJson().replace(b64(secrets.xPk), b64(Sodium.boxKeypair(ByteArray(32) { 5 }).second.let { AccountSecrets(it, ByteArray(32) { 6 }).xPk })))
+        "aRetryNeverReplacesUnsavedWork" -> server.problem("GET", "/account/key", 500, "internal")
+        "aLockWhileTheAccountKeyLoadsLeavesNothingBehind" -> server.on("GET", "/account/key", "{}", 500, delayMs = 1_000)
         "unlockWithTheRecoverySheet" -> server.on("GET", "/account/key", accountKeyJson(withPassword = false))
         "accountWithoutKeyIsAskedForThePasswordOnce" -> {
             server.problem("GET", "/account/key", 404, "key_missing")
             server.on("PUT", "/account/key", accountKeyJson())
         }
-        "rosterWarnsAboutAKeyThatIsNotOurs", "rosterWithAMalformedEntryWarns", "emptyRosterWarns", "theFloorRisesFromAFirstRuleWrapOnly", "aCurrentEpochBelowTheFloorIsReadOnlyAfterOneReload", "aLockDuringTheClubLoadKeepsNoKey" -> {
+        "rosterWarnsAboutAKeyThatIsNotOurs", "rosterWithAMalformedEntryWarns", "emptyRosterWarns", "theFloorRisesFromAFirstRuleWrapOnly", "aCurrentEpochBelowTheFloorIsReadOnlyAfterOneReload", "aLockDuringTheClubLoadKeepsNoKey",
+        "peopleFieldsStayPlainUntilTwoAdminsHoldKeys", "keysThatDidNotLoadSealNothingUntilALaterLoadWorks" -> {
             // The member of the vectors: roster entry 5 lists another key than the one this device holds, but the wrap to the rotated key is ours.
             val v = Json.parseToJsonElement(javaClass.classLoader!!.getResource("keys.json")!!.readText()).jsonObject
             val ros = v.getValue("club_roster").jsonObject
@@ -72,14 +77,15 @@ class KeysScreenTest : ScreenTest() {
             val myMe = GET_ME.replace(accountId, member).replace("00000000-0000-4000-8000-0000000000c1", club)
             server.on("GET", "/me", myMe)
             server.on("GET", "/account/key", accountKeyJson(id = member, sec = mine))
-            server.on("GET", "/club/keys", buildJsonObject {
-                put("keyedAdmins", 2)
+            clubKeys = buildJsonObject {
+                put("keyedAdmins", if (testName.startsWith("peopleFields")) 1 else 2)
                 put("scopes", buildJsonArray { add(buildJsonObject { put("scope", 2); put("epoch", 1); put("rotate", false) }) })
                 put("wraps", buildJsonArray { add(buildJsonObject {
                     put("scope", 2); put("epoch", 1); put("accountId", member); put("wrapped", b64(wrap.getValue("wrapped").jsonPrimitive.content.hexToByteArray()))
                     put("signerAccountId", ids.getValue(wrap.getValue("signer_pk").jsonPrimitive.content)); put("sig", b64(wrap.getValue("sig").jsonPrimitive.content.hexToByteArray()))
                 }) })
-            }.toString())
+            }.toString()
+            if (testName.startsWith("keysThatDidNotLoad")) server.problem("GET", "/club/keys", 500, "internal") else server.on("GET", "/club/keys", clubKeys)
             server.on("GET", "/club/roster", buildJsonObject {
                 put("todo", buildJsonArray { })
                 put("entries", buildJsonArray { entries.take(if (testName == "emptyRosterWarns") 0 else 5).forEachIndexed { i, c -> add(buildJsonObject {
@@ -97,7 +103,7 @@ class KeysScreenTest : ScreenTest() {
     private fun accountKeyJson(withPassword: Boolean = true, id: String = accountId, sec: AccountSecrets = secrets) = buildJsonObject {
         val idBytes = uuidBytes(id)
         put("suite", 1)
-        put("xPk", b64(sec.xPk)); put("sPk", b64(sec.sPk)); put("sig", "x")
+        put("xPk", b64(sec.xPk)); put("sPk", b64(sec.sPk)); put("sig", b64(Sodium.sign(Keys.selfSigMessage(idBytes, sec.xPk, sec.sPk), sec.sSk)))
         put("sealAmk", b64(Keys.sealAmk(amk, sec, idBytes)))
         put("createdAt", "2026-01-01T00:00:00Z")
         put("unlocks", buildJsonArray {
@@ -302,6 +308,54 @@ class KeysScreenTest : ScreenTest() {
         assertEquals(2, GetuApp.prefs.getInt("epochFloor.$clubId.2", 0)) // never lowered
         org.junit.Assert.assertThrows(ch.getu.app.crypto.ReadOnlyScope::class.java) { GetuApp.keys.seal(ch.getu.app.crypto.Fields.PRESENT, java.util.UUID.randomUUID(), "[]") }
     }
+
+    @Test fun peopleFieldsStayPlainUntilTwoAdminsHoldKeys() {
+        unlockAtStart()
+        waitFor("In der Mitgliederliste steht ein Schlüssel für dich", substring = true)
+        assertTrue(GetuApp.keys.seal(ch.getu.app.crypto.Fields.PRESENT, java.util.UUID.randomUUID(), "[]") == null)
+    }
+
+    @Test fun keysThatDidNotLoadSealNothingUntilALaterLoadWorks() {
+        unlockAtStart()
+        waitFor("Die Schlüssel deines Vereins konnten nicht geladen werden", substring = true)
+        val row = java.util.UUID.randomUUID()
+        org.junit.Assert.assertThrows(ch.getu.app.crypto.KeysNotLoaded::class.java) { GetuApp.keys.seal(ch.getu.app.crypto.Fields.PRESENT, row, "[]") }
+        server.on("GET", "/club/keys", clubKeys)
+        runBlocking { GetuApp.keys.clubLoaded() }
+        assertTrue(GetuApp.keys.seal(ch.getu.app.crypto.Fields.PRESENT, row, "[]") != null)
+    }
+
+    @Test fun aPublishedKeyThatIsNotTheSealedOneIsRefused() {
+        unlockAtStart()
+        waitFor("Das Passwort stimmt nicht.", substring = true)
+    }
+
+    @Test fun aRetryNeverReplacesUnsavedWork() {
+        waitFor("Hoi Lea")
+        val app = androidx.lifecycle.ViewModelProvider(compose.activity)[ch.getu.app.AppViewModel::class.java]
+        server.on("GET", "/account/key", accountKeyJson(), delayMs = 1_000)
+        val asked = server.sent("GET", "/account/key").size
+        // A grade typed while the retry is on its way.
+        compose.runOnUiThread { app.resume() }
+        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent("GET", "/account/key").size > asked }
+        compose.runOnUiThread { ch.getu.app.openGrades = ch.getu.app.ContestViewModel().apply { edit("a|b", "9") } }
+        settle()
+        assertEquals(ch.getu.app.crypto.KeyPhase.Off, GetuApp.keys.phase.value)
+        compose.runOnUiThread { ch.getu.app.openGrades = null; app.resume() }
+        waitFor("Entsperren")
+    }
+
+    @Test fun aLockWhileTheAccountKeyLoadsLeavesNothingBehind() {
+        compose.waitUntil(10_000) { compose.waitForIdle(); server.sent("GET", "/account/key").isNotEmpty() }
+        GetuApp.keys.lock()
+        settle()
+        assertEquals("", GetuApp.keys.warning.value)
+        runBlocking { GetuApp.keys.retry { false } }
+        assertEquals(1, server.sent("GET", "/account/key").size)
+    }
+
+    /** Lets a delayed answer arrive and be handled. */
+    private fun settle() = repeat(20) { Thread.sleep(100); compose.waitForIdle() }
 
     @Test fun aLockDuringTheClubLoadKeepsNoKey() {
         unlockAtStart()

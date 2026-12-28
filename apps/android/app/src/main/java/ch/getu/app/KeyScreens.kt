@@ -102,6 +102,7 @@ fun KeyScreen(app: AppViewModel, vm: KeyFormViewModel = viewModel()) {
                 GField("Wiederherstellungsblatt", code, { code = it }, floating = true)
                 GButton("Mit Wiederherstellungsblatt entsperren", { vm.sheet(code) }, enabled = !s.busy && code.isNotBlank())
             }
+            HelpLink()
             GTextButton("Abmelden", app::logout, Modifier.fillMaxWidth())
         }
         else -> if (!st.keyNotice) Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Tok.petrol) }

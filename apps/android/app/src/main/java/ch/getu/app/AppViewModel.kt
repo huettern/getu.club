@@ -7,6 +7,8 @@ import ch.getu.api.models.Me
 import ch.getu.app.crypto.KeyPhase
 import ch.getu.app.crypto.UNREADABLE
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -41,6 +43,10 @@ data class AppState(
     val clubKeyHeld: Boolean? = null,
     /** The server wants the current privacy agreement accepted before anything else. */
     val privacy: Boolean = false,
+    /** The server did not answer at start, so nobody knows whether the session is still good. */
+    val offline: Boolean = false,
+    /** The server ended the session, which the login screen says. */
+    val expired: Boolean = false,
     /** «Konto löschen» is open. */
     val deleting: Boolean = false,
     /** «Passwort ändern» is open. */
@@ -81,31 +87,68 @@ class AppViewModel : ViewModel() {
                     if (p == KeyPhase.Ready && club != null) loadClubKeys()
                 }
         }
-        viewModelScope.launch { api.unauthorized.collect { keys.lock(); state.update { it.copy(me = null, switching = false, pickView = false, ended = null, toast = null, privacy = false, deleting = false, changingPassword = false) } } }
+        viewModelScope.launch {
+            api.unauthorized.collect {
+                // Unsaved attendance stays for whoever signs in again as the same identity.
+                state.value.me?.let { me ->
+                    AttendanceGuard.keep(identity(me))
+                    state.update { it.copy(expired = true) }
+                }
+                Push.drop()
+                keys.lock()
+                state.update { it.copy(me = null, switching = false, pickView = false, ended = null, toast = null, privacy = false, deleting = false, changingPassword = false) }
+            }
+        }
         viewModelScope.launch { api.privacyRequired.collect { state.update { it.copy(privacy = true) } } }
         // The start-up below handles its own `GET /me`.
         viewModelScope.launch { api.actingEnded.collect { if (state.value.ready) actingEnded(it) } }
         // 409 club_required or club_suspended anywhere (session lost its club): back to the club selection.
         viewModelScope.launch { api.clubRequired.collect { keys.chosenClub = null; state.update { it.copy(me = it.me?.copy(club = null), switching = false) } } }
-        viewModelScope.launch {
-            val health = runCatching { api.call { api.system.getHealth() } }.getOrNull()
-            val page = runCatching { api.call { api.system.getLoginPage() } }.getOrNull()
-            // A network failure here shows the login screen; the stored cookie is kept for the next start.
-            var ended: Ended? = null
-            val me = runCatching { api.call { api.auth.getMe() } }.getOrElse { e ->
-                if ((e as? ApiError)?.code != "acting_ended") null
-                else runCatching { api.call { api.auth.clearActingPerson() } }.getOrNull()?.also { ended = Ended(null, false) }
-            }
-            keys.chosenClub = me?.club?.id?.toString() // Before `me` shows: screens then wait for this club's keys.
-            state.update { it.copy(ready = true, env = health?.env, version = health?.version, page = page, me = me, ended = ended) }
-            if (me != null) keys.restore(me)
-        }
+        viewModelScope.launch { load() }
     }
+
+    private suspend fun load() = coroutineScope {
+        val health = async { runCatching { api.call { api.system.getHealth() } }.getOrNull() }
+        val page = async { runCatching { api.call { api.system.getLoginPage() } }.getOrNull() }
+        var ended: Ended? = null
+        var offline = false
+        val me = runCatching { api.call { api.auth.getMe() } }.getOrElse { e ->
+            val error = e as? ApiError
+            // The stored cookie is kept: without an answer nothing says it is no good.
+            offline = error != null && (error.status == 0 || error.status >= 500)
+            if (error?.code != "acting_ended") null
+            else runCatching { api.call { api.auth.clearActingPerson() } }.getOrNull()?.also { ended = Ended(null, false) }
+        }
+        keys.chosenClub = me?.club?.id?.toString() // Before `me` shows: screens then wait for this club's keys.
+        val h = health.await()
+        val p = page.await()
+        state.update { it.copy(ready = true, offline = offline, env = h?.env, version = h?.version, page = p, me = me, ended = ended) }
+        if (me != null) keys.restore(me)
+    }
+
+    /** «Nochmals versuchen» after a start without a server answer. */
+    fun reconnect() {
+        state.update { it.copy(ready = false, offline = false) }
+        viewModelScope.launch { load() }
+    }
+
+    /** The app is in front again, maybe with the network back. */
+    fun resume() {
+        if (!state.value.ready) return
+        if (state.value.offline) return reconnect()
+        // The unlock screen or the key notice would replace the page, so not over unsaved work. A screen with a `leaveGuard` is `dirty`; grades that did not save stay behind it.
+        val unsaved = { AttendanceGuard.dirty || openGrades?.drafts?.isNotEmpty() == true }
+        viewModelScope.launch { keys.retry(unsaved); if (!unsaved() && state.value.me?.club != null && keys.phase.value == KeyPhase.Ready) loadClubKeys() }
+    }
+
+    private fun identity(me: Me) = "${me.id}|${me.actingBy?.id}|${me.actingRole}|${me.club?.id}"
 
     fun setMe(me: Me?) {
         keys.chosenClub = me?.club?.id?.toString()
         if (me == null) state.update { it.copy(pickView = false, ended = null, toast = null, privacy = false, deleting = false, changingPassword = false) }
-        else state.update { it.copy(deleted = false) }
+        else state.update { it.copy(deleted = false, expired = false) }
+        // Without a club nothing is decided yet: the choice of the club comes next.
+        if (me?.club != null) AttendanceGuard.dropUnless(identity(me))
         state.update { it.copy(me = me, switching = false, logoRev = if (me?.club?.id != it.me?.club?.id) it.logoRev + 1 else it.logoRev) }
         if (keys.clubKeys.isNotEmpty()) viewModelScope.launch { nameMe() } // A fresh `me` carries the server's copy of the name again.
         // The start-up health call may fail when the server is not up yet; retry once someone is logged in.
@@ -150,6 +193,7 @@ class AppViewModel : ViewModel() {
     fun openView(open: Boolean) = state.update { it.copy(pickView = open) }
     fun dismissEnded() = state.update { it.copy(ended = null) }
     fun toastShown() = state.update { it.copy(toast = null) }
+    fun toast(text: String) = state.update { it.copy(toast = text) }
 
     /** Switches the view. Typed grades go out first, under the identity that typed them; one that does not save stops the switch. */
     fun switchView(call: suspend () -> Response<Me>, done: String? = null) = changeView {
@@ -218,9 +262,14 @@ class AppViewModel : ViewModel() {
     /** Keys and local data of the login that ends here. */
     private fun forget() {
         api.forgetSession()
+        Push.drop()
+        AttendanceGuard.kept = null
+        // Earlier builds put the session cookie into the web view's store.
+        runCatching { android.webkit.CookieManager.getInstance().run { removeAllCookies(null); flush() } }
         keys.lock()
         GetuApp.writeDismissal(null)
         setMe(null)
+        state.update { it.copy(expired = false) } // The logout's own calls may have answered 401.
     }
 
     fun openPassword(open: Boolean) = state.update { it.copy(changingPassword = open) }
@@ -229,7 +278,6 @@ class AppViewModel : ViewModel() {
 
     /** After the 204: the server has already dropped the session and the push devices. */
     fun accountDeleted() {
-        GetuApp.prefs.edit().remove(Push.TOKEN).apply()
         forget()
         state.update { it.copy(deleted = true) }
     }

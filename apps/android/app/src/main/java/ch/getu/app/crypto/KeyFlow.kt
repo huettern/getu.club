@@ -71,6 +71,16 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
     /** Current epoch per scope as `GET /club/keys` listed it at the last load; empty for a club without keys. */
     private var current: Map<Int, Int> = emptyMap()
 
+    /** The club whose `GET /club/keys` answer (and, with keys, roster and wraps) was taken in; [seal] refuses for any other. */
+    private var known: String? = null
+    private var keyedAdmins = 0
+
+    /** Counts [lock]: an answer that arrives after one belongs to the login that ended and is dropped. */
+    private var generation = 0
+
+    /** The account key could not be fetched; [retry] tries again. */
+    private var unreached: Me? = null
+
     /** Scopes whose current epoch is below this device's epoch floor (ADR 0023): nothing of them is sealed or sent. */
     var readOnly: Set<Int> = emptySet()
         private set
@@ -147,8 +157,29 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
         email = me.email.orEmpty()
         unaccepted?.let { unaccepted = null; return enter(it) }
         phase.value = KeyPhase.Checking
-        guarded(interactive = false) { phase.value = if (fetchKey() == null) KeyPhase.Setup else KeyPhase.Unlock }
+        unreached = null
+        val started = generation
+        guarded(interactive = false) {
+            try { val k = fetchKey(); if (started == generation) phase.value = if (k == null) KeyPhase.Setup else KeyPhase.Unlock }
+            catch (e: ApiError) { if (started == generation && noAnswer(e)) unreached = me; throw e }
+        }
     }
+
+    /**
+     * Fetches the account key again if [restore] got no answer. Quietly: [KeyPhase.Checking] would replace the page, and the unlock screen
+     * comes only if nothing is [unsaved] by the time the answer is there.
+     */
+    suspend fun retry(unsaved: () -> Boolean) {
+        if (unreached == null || unsaved()) return
+        val started = generation
+        val k = try { fetchKey() } catch (e: ApiError) { if (started == generation && !noAnswer(e)) unreached = null; return }
+        if (started != generation || unsaved()) return
+        unreached = null
+        warning.value = ""
+        phase.value = if (k == null) KeyPhase.Setup else KeyPhase.Unlock
+    }
+
+    private fun noAnswer(e: ApiError) = e.status == 0 || e.status >= 500
 
     /** Unlock screen: password (also sets the key up when the account has none). */
     suspend fun submitPassword(email: String, password: String) = guarded(interactive = true) {
@@ -164,14 +195,17 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
     fun sheetSaved() { phase.value = KeyPhase.Ready }
 
     fun lock() {
-        key = null; amk = null; secrets = null; pendingPassword = null; unaccepted = null; loadedClub = null; clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); warning.value = ""
+        generation++; key = null; amk = null; secrets = null; pendingPassword = null; unaccepted = null; loadedClub = null; clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); known = null; unreached = null; warning.value = ""
         phase.value = KeyPhase.Off
     }
 
-    private suspend fun fetchKey(): AccountKey? =
-        try { api.call { api.keys.getAccountKey() }.also { key = it } } catch (e: ApiError) { if (e.code == "key_missing") null else throw e }
+    private suspend fun fetchKey(): AccountKey? {
+        val started = generation
+        return try { api.call { api.keys.getAccountKey() }.also { if (started == generation) key = it } } catch (e: ApiError) { if (e.code == "key_missing") null else throw e }
+    }
 
     private suspend fun setup(d: Keys.Derived) {
+        val started = generation
         val k = withContext(Dispatchers.Default) { Keys.newAccountKey(id16) }
         val rec = Keys.newRecoverySecret()
         val input = AccountKeyInput(
@@ -182,22 +216,30 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
             ),
             b64(d.authKey),
         )
-        key = api.call { api.keys.putAccountKey(input) }
+        val put = api.call { api.keys.putAccountKey(input) }
+        if (started != generation) return
+        key = put
         amk = k.amk; secrets = k.secrets
         phase.value = KeyPhase.Sheet(Keys.sheetText(rec))
     }
 
     private suspend fun unlock(wrapKey: ByteArray, method: String) {
-        val k = key ?: fetchKey() ?: run { phase.value = KeyPhase.Setup; return }
+        val started = generation
+        val k = key ?: fetchKey() ?: run { if (started == generation) phase.value = KeyPhase.Setup; return }
+        if (started != generation) return
         val row = k.unlocks.firstOrNull { it.method == method }
         // No such row (the password row is gone after a reset by e-mail): at login go on to the unlock screen, there say so.
         if (row == null) { if (phase.value == KeyPhase.Unlock) throw CryptoRefused("no $method row"); phase.value = KeyPhase.Unlock; return }
         // A wrong code or password fails the AEAD tag as a CryptoRefused: not a crash, the screen says «stimmt nicht».
         val opened = Keys.unwrapAmk(wrapKey, unb64(row.wrapped), id16, method, unb64(row.methodId))
-        secrets = Keys.openAmkSeal(opened, unb64(k.sealAmk), k.suite, id16)
+        val mine = Keys.openAmkSeal(opened, unb64(k.sealAmk), k.suite, id16)
+        // The published public keys must be the ones inside, signed by this account, as web and iOS check.
+        if (!mine.xPk.contentEquals(unb64(k.xPk)) || !mine.sPk.contentEquals(unb64(k.sPk)) || !Sodium.verify(unb64(k.sig), Keys.selfSigMessage(id16, mine.xPk, mine.sPk), mine.sPk)) throw CryptoRefused("key mismatch")
+        secrets = mine
         amk = opened
         // After a reset by e-mail the password row is gone; a password the server accepted at login wraps amk again (`PUT /account/unlocks`).
         if (method == "recovery" && k.unlocks.none { it.method == "password" }) pendingPassword?.let { runCatching { api.call { api.keys.putUnlock(UnlockInput("password", "", b64(Keys.wrapAmk(it, opened, id16, "password")))) } } }
+        if (started != generation) return
         pendingPassword = null
         phase.value = KeyPhase.Ready
     }
@@ -207,9 +249,11 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
      * Otherwise the app continues without keys and a banner says so, since nothing is encrypted yet.
      */
     private suspend fun guarded(interactive: Boolean, block: suspend () -> Unit) {
+        val started = generation
         try { withContext(Dispatchers.Default) { Sodium.init() }; block() }
         catch (e: CancellationException) { throw e }
         catch (e: Exception) {
+            if (started != generation) { if (interactive) throw e else return }
             if (e is ApiError && e.code == "password_upgrade_required") {
                 // The account still has the old password hash: ask for the reset mail and never send the password (ADR 0020 decision 2).
                 warning.value = if (runCatching { api.call { api.auth.requestPasswordReset(RequestPasswordResetRequest(email)) } }.isSuccess) UPGRADE_MAIL else UPGRADE_RETRY
@@ -218,7 +262,7 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
                 // Not a failure: the agreement screen comes first.
                 if (!(e is ApiError && e.code == "privacy_acceptance_required")) warning.value = NOT_READY
             }
-            phase.value = KeyPhase.Off
+            if (started == generation) phase.value = KeyPhase.Off
         }
     }
 
@@ -230,45 +274,59 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
 
     /**
      * Returns once the chosen club's keys are loaded, loading them if nobody has yet: a screen that asks first after an unlock or a club change would
-     * else show every sealed name as unreadable. Returns at once without an unlocked key or a club; an offline load counts as done.
+     * else show every sealed name as unreadable. Without an unlocked key it only asks whether the club has keys at all. A load without an answer is tried again.
      */
     suspend fun clubLoaded() = loading.withLock {
         val id = chosenClub
         val s = secrets
-        if (phase.value != KeyPhase.Ready || id == null || s == null || id == loadedClub) return@withLock
-        openClub(id, s)
-        if (secrets === s) loadedClub = id
+        if (id == null) return@withLock
+        if (phase.value != KeyPhase.Ready || s == null) {
+            val started = generation
+            if (newFlow && known != id && runCatching { api.call { api.keys.getClubKeys() } }.getOrNull()?.scopes?.isEmpty() == true && chosenClub == id && started == generation) { current = emptyMap(); known = id }
+            return@withLock
+        }
+        if (id == loadedClub) return@withLock
+        if (openClub(id, s) && secrets === s) loadedClub = id
     }
 
     /** Roster check, own-key check and the caller's wraps for a club (spec §6.2 and §6.3); problems go to [warning], never to a crash. A [lock] meanwhile leaves nothing behind. */
-    private suspend fun openClub(clubId: String, s: AccountSecrets) {
-        clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); warning.value = ""
+    private suspend fun openClub(clubId: String, s: AccountSecrets): Boolean {
+        clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); known = null; warning.value = ""
+        val started = generation
         try {
             withContext(Dispatchers.Default) { Sodium.init() }
             var keys = api.call { api.keys.getClubKeys() }
-            if (keys.scopes.isEmpty()) return // The club has no keys yet; a club_admin sets them up in the web.
+            if (started != generation) return false
+            if (keys.scopes.isEmpty()) { known = clubId; return true } // The club has no keys yet; a club_admin sets them up in the web.
             val raw = api.call { api.keys.getRoster(0) }.propertyEntries.map { RawEntry(it.seq, unb64(it.entry), unb64(it.sig), it.signerAccountId.toString()) }
-            if (secrets !== s) return
+            if (secrets !== s) return false
             club = uuidBytes(clubId)
             val roster = RosterCheck.verify(club, raw)
             val stored = prefs.getString(HEAD + clubId, null)?.split(":")
-            if (stored != null && !RosterCheck.extends(roster, stored[0].toInt(), stored[1].hexToByteArray())) { warning.value = ROSTER_FORK; return }
+            if (stored != null && !RosterCheck.extends(roster, stored[0].toInt(), stored[1].hexToByteArray())) { warning.value = ROSTER_FORK; return true }
             prefs.edit().putString(HEAD + clubId, "${roster.seq}:${roster.hashes.last().toHexString()}").apply()
             if (roster.ownKeyMismatch(accountId, s.xPk, s.sPk)) warning.value = OWN_KEY
             var opened = openWraps(keys, roster, s)
-            if (secrets !== s) return
+            if (secrets !== s) return false
             raiseFloor(clubId, keys, opened)
             // A rotation can land between the server's two queries: below the floor, read once more before the scope goes read-only (ADR 0023).
-            if (below(clubId, keys).isNotEmpty()) { keys = api.call { api.keys.getClubKeys() }; opened = openWraps(keys, roster, s); if (secrets !== s) return; raiseFloor(clubId, keys, opened) }
+            if (below(clubId, keys).isNotEmpty()) { keys = api.call { api.keys.getClubKeys() }; opened = openWraps(keys, roster, s); if (secrets !== s) return false; raiseFloor(clubId, keys, opened) }
             current = keys.scopes.associate { it.scope to it.epoch }
             readOnly = below(clubId, keys)
             if (readOnly.isNotEmpty()) warning.value = FLOOR_BANNER
             clubKeys = opened
+            keyedAdmins = keys.keyedAdmins
+            known = clubId
         } catch (e: CancellationException) { throw e }
         catch (e: ApiError) {
-            // 403 (no club role) and network errors: nothing to check now; the next club change tries again.
+            if (started != generation) return false
+            // 403 (no club role) is final until the club changes; anything else is tried again by the next [clubLoaded].
+            if (e.status == 403) return true
+            warning.value = LOAD_FAILED
+            return false
         }
-        catch (e: Exception) { warning.value = ROSTER_BAD }
+        catch (e: Exception) { if (started == generation) warning.value = ROSTER_BAD }
+        return true
     }
 
     private fun openWraps(keys: ch.getu.api.models.ClubKeys, roster: Roster, s: AccountSecrets): Map<Pair<Int, Int>, ByteArray> {
@@ -296,10 +354,14 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
 
     /**
      * The envelope of [value] for a row of [f], opened again with the same key and `ad` before it is returned (spec §6.4); null while this device has no key for
-     * the scope's current epoch (the club has none yet): the caller then sends the plaintext alone. A read-only scope throws [ReadOnlyScope]: nothing of it is sent.
+     * the scope's current epoch (the club has none yet) and for `people` and `js` while the server still refuses them: the caller then sends the plaintext alone.
+     * A read-only scope throws [ReadOnlyScope], keys that did not load [KeysNotLoaded]: nothing is sent.
      */
     fun seal(f: Field, rowId: UUID, value: String): String? {
         if (f.scope in readOnly) throw ReadOnlyScope()
+        // Without `prelogin` there are no keys anywhere.
+        if (newFlow && (known == null || known != chosenClub)) throw KeysNotLoaded()
+        if (f.scope >= 2 && keyedAdmins < 2) return null
         val epoch = current[f.scope] ?: return null
         val key = clubKeys[f.scope to epoch] ?: return null
         val env = Fields.seal(f, key, epoch, club, uuidBytes(rowId.toString()), value)
@@ -320,6 +382,7 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
         const val HEAD = "rosterHead."
         const val FLOOR = "epochFloor."
         const val FLOOR_BANNER = "Der Server bietet für deinen Verein einen älteren Schlüssel an, als dieses Gerät schon kannte. Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das in der Web-App mit «Schlüssel erneuern» beheben."
+        const val LOAD_FAILED = "Die Schlüssel deines Vereins konnten nicht geladen werden. Prüfe deine Verbindung."
         const val ROSTER_BAD = "Die Mitgliederliste deines Vereins ist ungültig. Melde das bitte deinem Admin und gib keine Daten ein."
         const val ROSTER_FORK = "Die Mitgliederliste deines Vereins passt nicht zu der, die du zuletzt gesehen hast. Melde das bitte deinem Admin."
         const val OWN_KEY = "In der Mitgliederliste steht ein Schlüssel für dich, der nicht von diesem Gerät stammt. Melde das bitte deinem Admin."

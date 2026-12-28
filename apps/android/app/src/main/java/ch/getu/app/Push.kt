@@ -1,5 +1,6 @@
 package ch.getu.app
 
+import ch.getu.api.models.Preferences
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -29,8 +30,12 @@ import kotlin.coroutines.resume
 object DeepLink {
     val pending = MutableStateFlow<String?>(null)
 
+    /** The club the pending notification is about. */
+    var clubId: String? = null
+
     /** FCM puts the message's data on the launcher intent of a tapped notification; our own foreground notification does the same. */
     fun from(extras: Bundle?) {
+        clubId = extras?.getString("clubId")
         if (extras?.getString("kind") == "open_slots") { pending.value = "leitung"; return }
         if (extras?.getString("kind") != "attendance_gap") return
         val date = extras.getString("date")?.takeIf { Regex("\\d{4}-\\d{2}-\\d{2}").matches(it) } ?: return
@@ -45,6 +50,10 @@ object DeepLink {
 object Push {
     const val CHANNEL = "attendance"
     const val TOKEN = "pushToken"
+    const val ASKED = "pushAsked"
+
+    /** A setting that sends this person notifications is on; the attendance reminder only goes to a manager. */
+    fun wanted(p: Preferences, manager: Boolean) = p.notifyOpenSlots == true || (manager && p.notifyAttendance)
 
     fun createChannel(ctx: Context) {
         ctx.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(CHANNEL, "Anwesenheit", NotificationManager.IMPORTANCE_DEFAULT))
@@ -73,7 +82,14 @@ object Push {
     suspend fun unregister() {
         val token = GetuApp.prefs.getString(TOKEN, null) ?: return
         runCatching { GetuApp.api.call { GetuApp.api.attendance.removeMyDevice(token) } }
+        drop()
+    }
+
+    /** The session is over: the token itself goes too, so no club of the account can reach this phone, also when the server could not be told. */
+    fun drop() {
+        if (!GetuApp.prefs.contains(TOKEN)) return
         GetuApp.prefs.edit().remove(TOKEN).apply()
+        runCatching { FirebaseMessaging.getInstance().deleteToken() }
     }
 }
 

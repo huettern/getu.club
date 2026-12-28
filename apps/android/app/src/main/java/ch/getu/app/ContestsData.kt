@@ -77,6 +77,7 @@ suspend fun loadContests(api: Api, from: String, to: String): Pair<List<CContest
 
 /** The contests of the current season for the Start tiles: none without keys, and a failure is no tile. */
 suspend fun seasonContests(api: Api): List<CContest> {
+    GetuApp.keys.clubLoaded()
     if (!ContestCrypto.ready()) return emptyList()
     val s = seasonOf(loadSeason(api), today())
     return runCatching { loadContests(api, s.from, s.to).first }.getOrDefault(emptyList())
@@ -91,6 +92,7 @@ class ContestsViewModel : ViewModel() {
     /** [year] is the year the season starts in; null: the current one. */
     suspend fun load(year: Int? = state.value.span?.year) {
         val api = GetuApp.api
+        GetuApp.keys.clubLoaded()
         if (!ContestCrypto.ready()) return state.update { it.copy(contests = null, notice = KEYS_MISSING, refreshing = false) }
         state.update { it.copy(refreshing = true) }
         try {
@@ -152,6 +154,7 @@ class ContestViewModel : ViewModel() {
     suspend fun load(id: UUID, silent: Boolean = false) {
         this.id = id
         val api = GetuApp.api
+        GetuApp.keys.clubLoaded()
         if (!ContestCrypto.ready()) return state.update { it.copy(notice = KEYS_MISSING) }
         val v = version
         if (!silent) state.update { it.copy(refreshing = true) }
@@ -231,6 +234,7 @@ class GymnastViewModel : ViewModel() {
 
     suspend fun load(personId: UUID) {
         val api = GetuApp.api
+        GetuApp.keys.clubLoaded()
         if (!ContestCrypto.ready()) return state.update { it.copy(notice = KEYS_MISSING, refreshing = false) }
         state.update { it.copy(refreshing = true) }
         try {

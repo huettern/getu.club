@@ -382,7 +382,7 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
             else { val t = l!!; api.call { api.elements.appendElementListItems(t.id, AppendElementListItemsRequest(ids)) }; t.id to t.name }
             onDone("${if (ids.size == 1) "1 Element" else "${ids.size} Elemente"} zu «${target.second}» hinzugefügt.")
         } catch (e: ApiError) { err = errText(e); busy = false }
-        catch (e: ch.getu.app.crypto.ReadOnlyScope) { err = ch.getu.app.crypto.READ_ONLY_TEXT; busy = false }
+        catch (e: ch.getu.app.crypto.ReadOnlyScope) { err = e.text; busy = false }
     }
     @Composable fun row(l: ElementListSummary) =
         Row(

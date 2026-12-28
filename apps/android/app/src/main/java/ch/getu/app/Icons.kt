@@ -39,6 +39,7 @@ object Icons {
     val print = icon("print", "M7 8V4h10v4M7 17H5a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M7 14h10v6H7z")
     val moreVert = icon("moreVert", "M12 6v.01M12 12v.01M12 18v.01")
     val drag = icon("drag", "M5 9h14M5 15h14")
+    val help = icon("help", "M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.8.4-1 .9-1 1.7M12 17h.01", circle(12, 12, 9))
     val eye = icon("eye", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", circle(12, 12, 3))
     val swap = icon("swap", "M4 8h14M14 4l4 4-4 4", "M20 16H6M10 12l-4 4 4 4")
     val eyeOff = icon("eyeOff", "M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z", circle(12, 12, 3), "M4 4l16 16")

@@ -1,5 +1,8 @@
 package ch.getu.app
 
+import android.content.Intent
+import android.provider.Settings
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.os.Build
@@ -48,6 +51,14 @@ fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -
             Text("Benachrichtigungen, Passwort, E-Mail und Schlüssel gehören zum Konto von ${actingAs.substringBefore(' ')}.", style = MaterialTheme.typography.bodyLarge)
         }
     }
+    var granted by remember { mutableStateOf(Push.granted(ctx)) }
+    // The person may come back from the system settings with the permission given.
+    LifecycleResumeEffect(Unit) {
+        val now = Push.granted(ctx)
+        if (now && !granted) scope.launch { Push.register(ctx) }
+        granted = now
+        onPauseOrDispose {}
+    }
     var attempt by remember { mutableStateOf(0) }
     LaunchedEffect(attempt) {
         failed = false
@@ -55,6 +66,7 @@ fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -
     }
     // Android 13 and later asks when the setting is turned on; a «no» leaves the setting saved and says what is missing.
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { ok ->
+        granted = ok
         if (!ok) scope.launch { snack.showSnackbar("Ohne Erlaubnis zeigt dein Telefon keine Benachrichtigungen an.") }
         else scope.launch { Push.register(ctx) }
     }
@@ -81,6 +93,10 @@ fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -
             if (failed) { ErrorText("Die Einstellungen konnten nicht geladen werden."); GButton("Nochmals versuchen", { attempt++ }) }
             else if (cur == null) Muted("Lädt …")
             else {
+                if (!granted && Push.wanted(cur, manager)) {
+                    ErrorText("Benachrichtigungen sind am Telefon ausgeschaltet.")
+                    GButton("Einstellungen öffnen", { ctx.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, ctx.packageName).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
+                }
                 SwitchRow("Wenn eine Gruppe keine Leitung hat", cur.notifyOpenSlots == true, {
                     commit(cur.copy(notifyOpenSlots = it))
                     if (it && Build.VERSION.SDK_INT >= 33 && !Push.granted(ctx)) ask.launch(android.Manifest.permission.POST_NOTIFICATIONS)

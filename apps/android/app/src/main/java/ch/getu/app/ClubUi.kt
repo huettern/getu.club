@@ -1,5 +1,9 @@
 package ch.getu.app
 
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import coil3.request.CachePolicy
+import coil3.request.ImageRequest
 import androidx.compose.runtime.getValue
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -61,7 +65,9 @@ val LocalLogoRev = compositionLocalOf { 0 }
 fun ClubMark(club: Club, height: Dp = 32.dp, modifier: Modifier = Modifier) {
     val name = @Composable { Text(club.name, modifier, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     if (!club.hasLogo) return name()
-    SubcomposeAsyncImage("${GetuApp.api.clubLogoUrl}?r=${LocalLogoRev.current}", club.name, modifier.height(height), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart, error = { name() })
+    // Every club has the same path and the revision restarts with the process: the URL names the club, and nothing is kept on disk.
+    val logo = ImageRequest.Builder(LocalContext.current).data("${GetuApp.api.clubLogoUrl}?club=${club.id}&r=${LocalLogoRev.current}").diskCachePolicy(CachePolicy.DISABLED).build()
+    SubcomposeAsyncImage(logo, club.name, modifier.height(height), contentScale = ContentScale.Fit, alignment = Alignment.CenterStart, error = { name() })
 }
 
 class ClubSelectViewModel : ViewModel() {
@@ -98,8 +104,8 @@ fun ClubSelectScreen(app: AppViewModel, vm: ClubSelectViewModel = viewModel()) {
     Column(Modifier.fillMaxSize().navigationBarsPadding()) {
         Row(Modifier.fillMaxWidth().height(64.dp).background(Tok.surfaceRaised).padding(start = Tok.space4, end = Tok.space1), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
             Image(painterResource(R.drawable.brand_lockup), "GeTu.club", Modifier.height(32.dp))
-            Spacer(Modifier.weight(1f))
-            Text(me.email.orEmpty(), Modifier.widthIn(max = 130.dp), color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // The e-mail takes what is left, so «Abmelden» keeps its own width.
+            Text(me.email.orEmpty(), Modifier.weight(1f), textAlign = TextAlign.End, color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
             GTextButton("Abmelden", app::logout)
         }
         HorizontalDivider(color = Tok.line)

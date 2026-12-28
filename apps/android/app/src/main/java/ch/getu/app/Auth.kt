@@ -95,6 +95,7 @@ fun LoginScreen(app: AppViewModel, onForgot: () -> Unit, vm: LoginViewModel = vi
             Title("Anmelden")
             Muted("Mit deinem GeTu.club-Konto. Deinen Verein wählst du danach.")
         }
+        if (st.expired) ErrorText("Deine Sitzung ist abgelaufen. Melde dich nochmals an.")
         GField(
             "E-Mail", login, { login = it }, email = true, floating = true, contentType = ContentType.Username + ContentType.EmailAddress,
         )
@@ -102,6 +103,7 @@ fun LoginScreen(app: AppViewModel, onForgot: () -> Unit, vm: LoginViewModel = vi
         ErrorText(s.error)
         GButton("Anmelden", { vm.submit(login, password) { app.setMe(it) } }, primary = true, enabled = !s.busy && login.isNotBlank() && password.isNotEmpty(), pill = true)
         if (page?.passwordResetEnabled == true) GTextButton("Passwort vergessen?", onForgot, Modifier.fillMaxWidth())
+        HelpLink()
         HorizontalDivider(color = Tok.line)
         Muted("Noch kein Login? Du erhältst eine Einladung per E-Mail und setzt dein Passwort selbst.")
         // Registration is web only (ADR 0026 §8).
@@ -111,6 +113,13 @@ fun LoginScreen(app: AppViewModel, onForgot: () -> Unit, vm: LoginViewModel = vi
             Muted("Verbunden mit ${GetuApp.api.baseUrl.toUri().host.orEmpty()}")
         }
     }
+}
+
+/** The public help pages live under the server's base URL. */
+@Composable
+fun HelpLink() {
+    val ctx = LocalContext.current
+    GTextButton("Hilfe", { GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/hilfe/") }, Modifier.fillMaxWidth())
 }
 
 // ---- Passwort vergessen ----

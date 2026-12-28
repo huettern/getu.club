@@ -66,7 +66,7 @@ fun PrintScreen(id: String, me: Me, onBack: () -> Unit) {
     }
     Column(Modifier.fillMaxSize()) {
         AppBar("Drucken", onBack)
-        Box(Modifier.weight(1f)) { AndroidView({ web }, Modifier.fillMaxSize()) }
+        Box(Modifier.weight(1f)) { AndroidView({ web }, Modifier.fillMaxSize(), onRelease = { it.destroy() }) }
         Column(Modifier.padding(Tok.space4), verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(Tok.space2)) {
             if (failed) ErrorText("Die Seite konnte nicht geladen werden. Versuche es nochmals.")
             GButton(if (ready) "Drucken oder als PDF speichern" else "Lädt …", {

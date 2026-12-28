@@ -9,7 +9,9 @@ open class CryptoRefused(message: String) : Exception(message)
 class ParamsRefused(message: String) : CryptoRefused(message)
 
 /** The scope's current epoch is below this device's epoch floor (ADR 0023): nothing of it is sealed or sent; the banner says why. */
-class ReadOnlyScope : CryptoRefused("scope is read-only")
+open class ReadOnlyScope(val text: String = READ_ONLY_TEXT) : CryptoRefused("scope is read-only")
+/** Nobody knows yet whether the club has keys, so nothing may go out in plaintext. */
+class KeysNotLoaded : ReadOnlyScope("Speichern nicht möglich: Die Schlüssel deines Vereins sind nicht geladen. Öffne die Seite neu und versuche es nochmals.")
 
 const val READ_ONLY_TEXT = "Speichern nicht möglich: Der Server bietet einen älteren Schlüssel an, als dieses Gerät kannte."
 const val UNREADABLE = "(nicht lesbar)"

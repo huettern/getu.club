@@ -90,7 +90,7 @@ class UebungenViewModel : ViewModel() {
             id
         }
         catch (e: ApiError) { state.update { it.copy(error = errText(e)) }; null }
-        catch (e: ch.getu.app.crypto.ReadOnlyScope) { state.update { it.copy(error = ch.getu.app.crypto.READ_ONLY_TEXT) }; null }
+        catch (e: ch.getu.app.crypto.ReadOnlyScope) { state.update { it.copy(error = e.text) }; null }
     }
 }
 

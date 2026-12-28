@@ -19,7 +19,8 @@ private val TEXT = mapOf(
     "js_number_taken" to "Diese J+S-Nummer gehört schon jemand anderem.",
     "last_admin" to "Mindestens ein Admin muss aktiv bleiben.",
     "cannot_lock_self" to "Das eigene Login lässt sich nicht sperren.",
-    "person_in_use" to "Diese Person ist im Plan eingeteilt. Sperre stattdessen das Login.",
+    "person_in_use" to "Diese Person ist noch im Plan eingeteilt (kommende Trainings oder Stammleitung). Nimm sie dort zuerst heraus.",
+    "account_shared" to "Dieses Login gehört nicht nur zu deinem Verein. Nur die Person selbst kann es ändern.",
     "feature_off" to "Diese Funktion ist für deinen Verein ausgeschaltet.",
     "unknown" to "Das hat nicht geklappt. Versuche es nochmals.",
 )

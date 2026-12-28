@@ -1,5 +1,8 @@
 package ch.getu.app
 
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.BorderStroke
@@ -152,14 +155,14 @@ fun ErrorText(text: String) {
 fun Muted(text: String, modifier: Modifier = Modifier) = Text(text, modifier, color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal))
 
 @Composable
-fun Title(text: String) = Text(text, style = MaterialTheme.typography.headlineMedium)
+fun Title(text: String) = Text(text, Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium)
 
 /** Top app bar of the design wireframes: 64 dp, white, title left, back arrow when `onBack` is set, icon `actions` right. */
 @Composable
 fun AppBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable RowScope.() -> Unit = {}) {
     Row(Modifier.fillMaxWidth().height(64.dp).background(Tok.surfaceRaised).padding(horizontal = Tok.space1), verticalAlignment = Alignment.CenterVertically) {
         if (onBack != null) IconButton(onBack) { Icon(Icons.back, "Zurück") }
-        Text(title, Modifier.weight(1f).padding(start = if (onBack == null) 12.dp else 0.dp), style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title, Modifier.weight(1f).padding(start = if (onBack == null) 12.dp else 0.dp).semantics { heading() }, style = MaterialTheme.typography.headlineMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
         actions()
     }
     HorizontalDivider(color = Tok.line)
@@ -180,17 +183,18 @@ val exitNow = fadeOut(snap())
 @Composable
 private fun BrandHeader() {
     val shape = RoundedCornerShape(bottomStart = 28.dp, bottomEnd = 28.dp)
-    Box(Modifier.fillMaxWidth().height(236.dp).clip(shape).background(Tok.petrol)) {
+    // At least 236 dp: a large text size makes the headline taller.
+    Box(Modifier.fillMaxWidth().clip(shape).background(Tok.petrol)) {
         // Rings on their straps, the geometry of the 96-unit brand symbol, scaled to 300 dp.
-        Canvas(Modifier.size(300.dp).align(Alignment.TopEnd).offset(86.dp, (-70).dp)) {
+        Box(Modifier.matchParentSize()) { Canvas(Modifier.align(Alignment.TopEnd).wrapContentSize(Alignment.TopEnd, unbounded = true).offset(86.dp, (-70).dp).size(300.dp)) {
             val u = size.width / 96f
             val strap = Stroke(3.6f * u, cap = StrokeCap.Round)
             drawLine(Tok.petrolLine, Offset(29f * u, 0f), Offset(29f * u, 44f * u), strap.width, StrokeCap.Round)
             drawLine(Tok.petrolLine, Offset(67f * u, 0f), Offset(67f * u, 44f * u), strap.width, StrokeCap.Round)
             drawCircle(Tok.petrolLine, 13f * u, Offset(29f * u, 60f * u), style = Stroke(4.6f * u))
             drawCircle(Tok.petrolLine, 13f * u, Offset(67f * u, 60f * u), style = Stroke(4.6f * u))
-        }
-        Column(Modifier.fillMaxSize().statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 28.dp), Arrangement.SpaceBetween) {
+        } }
+        Column(Modifier.fillMaxWidth().heightIn(min = 236.dp).statusBarsPadding().padding(start = 24.dp, end = 24.dp, top = 16.dp, bottom = 28.dp), Arrangement.SpaceBetween) {
             Image(painterResource(R.drawable.brand_lockup_white), "GeTu.club", Modifier.height(40.dp))
             Text("Der Trainingsalltag deines Turnvereins.", Modifier.widthIn(max = 270.dp), color = Tok.surface, style = MaterialTheme.typography.displayLarge.copy(fontSize = 26.sp, lineHeight = 30.sp))
         }
@@ -234,7 +238,7 @@ fun GSegmented(options: List<String>, selected: Int, onSelect: (Int) -> Unit, mo
                     inactiveContainerColor = Tok.surfaceRaised, inactiveContentColor = Tok.ink, inactiveBorderColor = Tok.inkMuted,
                 ),
                 icon = {}, contentPadding = PaddingValues(horizontal = 4.dp),
-            ) { Text(o, maxLines = 1, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (i == selected) semibold else FontWeight.Medium)) }
+            ) { Text(o, maxLines = 2, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (i == selected) semibold else FontWeight.Medium)) }
         }
     }
 

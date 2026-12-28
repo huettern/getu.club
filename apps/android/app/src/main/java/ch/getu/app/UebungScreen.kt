@@ -172,7 +172,7 @@ class UebungViewModel : ViewModel() {
             )
             adopt(api.call { api.elements.replaceElementList(base.id, req) }.let { GetuApp.keys.shown(it, owners(api, GetuApp.keys)) }, saved = true)
         } catch (e: ch.getu.app.crypto.ReadOnlyScope) {
-            state.update { it.copy(err = ch.getu.app.crypto.READ_ONLY_TEXT) }
+            state.update { it.copy(err = e.text) }
         } catch (e: ApiError) {
             if (e.code == "list_stale") state.update { it.copy(stale = true) } else state.update { it.copy(err = errText(e)) }
         }
@@ -212,7 +212,7 @@ class UebungViewModel : ViewModel() {
             copyId = null
             id
         } catch (e: ApiError) { state.update { it.copy(err = errText(e)) }; null }
-        catch (e: ch.getu.app.crypto.ReadOnlyScope) { state.update { it.copy(err = ch.getu.app.crypto.READ_ONLY_TEXT) }; null }
+        catch (e: ch.getu.app.crypto.ReadOnlyScope) { state.update { it.copy(err = e.text) }; null }
     }
 }
 
@@ -392,7 +392,7 @@ private fun LazyItemScope.ItemRow(
             Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Pictogram(e, true, Modifier.size(width = 63.dp, height = 32.dp))
-                    Text(e.title, Modifier.weight(1f).clickable { onOpenElement(e.id) }.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                    Text(e.title, Modifier.weight(1f).clickable(role = androidx.compose.ui.semantics.Role.Button) { onOpenElement(e.id) }.padding(vertical = 2.dp), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     ElChips(e)
@@ -431,7 +431,7 @@ private fun CheckSection(d: Draft) {
     val res = remember(app, cat, d.items) { cat?.let { checkRoutine(app, it, d.items.map { i -> i.element.id }, d.items.associate { i -> i.element.id to i.element }) } }
     val title = "Prüfung für ${cat?.let { CAT_LABEL[it] } ?: "Kategorie"} · ${APPARATUS.first { it.first == app }.second}"
     Column(Modifier.fillMaxWidth().padding(horizontal = Tok.space4, vertical = Tok.space2).border(1.dp, Tok.line, MaterialTheme.shapes.medium).background(Tok.surfaceRaised, MaterialTheme.shapes.medium)) {
-        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable { open = !open }.padding(start = Tok.space4, end = Tok.space2), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClickLabel = if (open) "Zuklappen" else "Aufklappen") { open = !open }.padding(start = Tok.space4, end = Tok.space2), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)
                 Muted(res?.let { r -> r.format + if (r.totalDeduction > 0) " · Abzug total ${"%.2f".format(r.totalDeduction)}" else "" } ?: "Wähle eine Kategorie, um die Übung zu prüfen.")

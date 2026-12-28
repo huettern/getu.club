@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -43,7 +44,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        DeepLink.from(intent.extras)
+        // A recreated activity (rotation) or one reopened from the recents list still holds the tapped notification's extras: they were already followed.
+        if (savedInstanceState == null && intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) DeepLink.from(intent.extras)
         setContent { GetuTheme { Root() } }
     }
 
@@ -58,6 +60,7 @@ private val ENV_NAME = mapOf(Env.dev to "Entwicklung", Env.test to "Testumgebung
 @Composable
 private fun Root(app: AppViewModel = viewModel()) {
     val st by app.state.collectAsStateWithLifecycle()
+    LifecycleResumeEffect(Unit) { app.resume(); onPauseOrDispose {} }
     val envName = ENV_NAME[st.env]
     val view = LocalView.current
     val me = st.me
@@ -76,6 +79,7 @@ private fun Root(app: AppViewModel = viewModel()) {
         if (outdated) UpdateNotice()
         KeyWarning(GetuApp.keys.warning.collectAsStateWithLifecycle().value)
         if (!st.ready) Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(color = Tok.petrol) }
+        else if (st.offline && me == null) OfflineScreen(app::reconnect)
         else Box(Modifier.weight(1f)) { when {
             st.deleting && me != null && me.actingBy == null -> DeleteAccountScreen(app, me)
             st.changingPassword && me != null && me.actingBy == null -> ChangePasswordScreen(app, me)
@@ -84,6 +88,14 @@ private fun Root(app: AppViewModel = viewModel()) {
     }
     // The sheet stays until the switch is done; it only makes way for the question about unsaved attendance.
     if (me != null && st.pickView) ViewSheet(me, st.changingView, { call -> if (AttendanceGuard.dirty) app.openView(false); askingFirst { app.switchView(call) } }, { app.openView(false) })
+}
+
+/** Start without a server answer: the session may well be good, so no login form. */
+@Composable
+private fun OfflineScreen(onRetry: () -> Unit) = Column(Modifier.fillMaxWidth().padding(Tok.space4), Arrangement.spacedBy(Tok.space4)) {
+    Title("Keine Verbindung")
+    Muted("GeTu.club ist gerade nicht erreichbar. Prüfe deine Internetverbindung.")
+    GButton("Nochmals versuchen", onRetry, primary = true)
 }
 
 /** The server refused this build (426 `client_outdated`): a banner above the screen that cannot be dismissed, so unsaved input stays visible; it links to the store listing. */
