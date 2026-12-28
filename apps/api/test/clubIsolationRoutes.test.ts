@@ -25,6 +25,7 @@ const EXEMPT: Record<string, string> = {
   "POST /auth/invites/{token}": "public, the token is the credential",
   "POST /auth/password-reset": "public, answers the same for every address",
   "DELETE /auth/sessions": "own account's sessions",
+  ...Object.fromEntries(["POST /auth/registrations", "GET /auth/registrations/{token}", "POST /auth/registrations/{token}"].map((k) => [k, "public, the address or the token is the credential; only ever creates a new club (registration.test.ts)"])),
   "GET /public/login-page": "public, carries no club data",
   "GET /platform/clubs": "platform admin only (403 for a club admin), lists the clubs on purpose",
   "POST /platform/clubs": "platform admin only (403 for a club admin)",
@@ -50,7 +51,7 @@ const EXEMPT: Record<string, string> = {
 };
 
 /** Exemptions of routes that exist in v2 only. */
-const V2_ONLY = /^(GET \/platform\/(users|feedback\/)|\w+ \/(account|me\/privacy))/;
+const V2_ONLY = /^(GET \/platform\/(users|feedback\/)|\w+ \/(account|me\/privacy|auth\/registrations))/;
 
 /** First path segment -> id of B's row. `{id}` is B's row of that resource; routes below it use the same id. */
 const RESOURCE: Record<string, string> = {

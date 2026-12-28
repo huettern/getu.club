@@ -60,6 +60,21 @@ export async function addMember(c: PoolClient, o: { email: string; name?: string
   return { personId, accountId, url, mailQueued };
 }
 
+/** The body of `createClub`, in the caller's transaction, whose scope is the new club `id`: the club, its default abbreviations, the first club admin and both log lines. */
+export async function insertClub(c: PoolClient, o: { id: string; slug: string; name: string; features: readonly string[]; publicUrl: string; admin: { email: string; known: Known | null; send?: boolean; name?: string; firstName?: string; lastName?: string }; by: { accountId: string | null; name: string } }) {
+  try {
+    await c.query("INSERT INTO club (id, slug, name, features) VALUES ($1, $2, $3, $4)", [o.id, o.slug, o.name, o.features]);
+  } catch (e: any) {
+    throw e.code === "23505" ? new HttpError(409, "slug_taken") : e;
+  }
+  await c.query("INSERT INTO packet_getu_element_abbreviation (abbr, expansion) SELECT * FROM unnest($1::text[], $2::text[])", [DEFAULT_ABBREVIATIONS.map((a) => a[0]), DEFAULT_ABBREVIATIONS.map((a) => a[1])]);
+  const intro = `Dein Verein «${o.name}» ist auf GeTu.club eingerichtet, du bist sein Admin.\nSetze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.`;
+  const m = await addMember(c, { ...o.admin, roles: MEMBER_ROLES.club_admin, club: o.name, publicUrl: o.publicUrl, by: "platform", intro });
+  await audit(c, "platform", "system", "club.create", { slug: o.slug });
+  await platformAudit(c, o.by, "clubs", "club.create", `Verein «${o.name}» angelegt`, o.id, { slug: o.slug, features: o.features });
+  return m;
+}
+
 /**
  * An empty club (the default search abbreviations, no elements) plus its first club admin: on the account of `adminEmail` (created unverified when new) with, unless the account already has a password, a one-time invite whose link is returned (and mailed when mail is on).
  * `adminName` is needed only for a new address. Shared by `POST /platform/clubs` and the club CLI; `by` names the actor in the logs.
@@ -79,16 +94,7 @@ export async function createClub(db: Db, b: NewClub, publicUrl: string, by: stri
   else throw new HttpError(400, "validation");
   const id = randomUUID();
   return tx(db, async (c) => {
-    try {
-      await c.query("INSERT INTO club (id, slug, name, features) VALUES ($1, $2, $3, $4)", [id, b.slug, b.name, features]);
-    } catch (e: any) {
-      throw e.code === "23505" ? new HttpError(409, "slug_taken") : e;
-    }
-    await c.query("INSERT INTO packet_getu_element_abbreviation (abbr, expansion) SELECT * FROM unnest($1::text[], $2::text[])", [DEFAULT_ABBREVIATIONS.map((a) => a[0]), DEFAULT_ABBREVIATIONS.map((a) => a[1])]);
-    const intro = `Dein Verein «${b.name}» ist auf GeTu.club eingerichtet, du bist sein Admin.\nSetze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.`;
-    const m = await addMember(c, { email, ...who, roles: MEMBER_ROLES.club_admin, known, club: b.name, publicUrl, by: "platform", intro });
-    await audit(c, "platform", "system", "club.create", { slug: b.slug });
-    await platformAudit(c, { accountId: byAccount, name: by }, "clubs", "club.create", `Verein «${b.name}» angelegt`, id, { slug: b.slug, features });
+    const m = await insertClub(c, { id, slug: b.slug, name: b.name, features, publicUrl, admin: { email, known, ...who }, by: { accountId: byAccount, name: by } });
     return { club: { id, slug: b.slug, name: b.name, hasLogo: false }, inviteUrl: m.url };
   }, { clubId: id });
 }

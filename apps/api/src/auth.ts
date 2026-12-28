@@ -1,5 +1,5 @@
-import { randomBytes } from "node:crypto";
-import { zurichToday } from "./clock.js";
+import { randomBytes, randomUUID } from "node:crypto";
+import { now, zurichToday } from "./clock.js";
 import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Config } from "./app.js";
 import { audit } from "./audit.js";
@@ -7,12 +7,13 @@ import { linkMail, mailReady, queueMail } from "./mail.js";
 import { requestScope, tx, withAccount, withClub, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { getSodium, hashAuthKey, hashPassword, isAuthKeyHash, KDF, newToken, passwordProblem, sha256, verifyAuthKey, verifyPassword } from "./password.js";
-import { accountName } from "./clubs.js";
+import { accountName, insertClub } from "./clubs.js";
+import { FEATURES } from "./features.js";
 import { CLUB, invitePerson, LEADER_ROLES, lockNames, namePart, removePerson, roleText, taken, updatePerson, when } from "./people.js";
 import { isV2Api } from "./edge.js";
 import { bidxProp, ctCols, ctProp, idTaken, sealedBody, sealedPerson } from "./sealed.js";
 import { isV2, rolesFromV1, rolesToV1 } from "./codes.js";
-import { getSettings, type Settings } from "./settings.js";
+import { getClientMinimums, getSettings, type Settings } from "./settings.js";
 import { supportGate, withOwnLog, type Support } from "./support.js";
 
 /** `id` is the person in the chosen club; while no club is chosen (`clubId` null) it is the account id and `roles` is empty. */
@@ -145,6 +146,16 @@ export const platformAuth = (db: Db) => [
   auth(db, "platform", false),
   async (req: FastifyRequest) => void (req.user!.name = await accountName(db, req.user!.accountId)),
 ];
+
+/** How long a registration link works, and its row counts (ADR 0026). */
+const REGISTRATION_MS = DAY;
+/** The settings while a new club can register itself, else null: switched on, both versions set and mail working. */
+export const registrationOpen = async (q: Q) => {
+  const s = await getClientMinimums(q);
+  return s.registrationEnabled && s.privacyVersion && s.clubTermsVersion && mailReady() ? s : null;
+};
+/** Deletes registration rows that no longer count (hourly, on the owner connection). */
+export const purgeRegistrations = async (db: Q, at: Date) => (await db.query("DELETE FROM registration WHERE created_at <= $1", [new Date(+at - REGISTRATION_MS)])).rowCount ?? 0;
 
 const invalid = () => new HttpError(404, "invite_invalid");
 const token = { type: "object", properties: { token: { type: "string" } } };
@@ -449,6 +460,82 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   });
 
   if (v2) {
+    // Self-registration (ADR 0026).
+    const HOUR = 3600_000;
+    const stillValid = () => new Date(+now() - REGISTRATION_MS);
+    const opened = async () => {
+      const s = await registrationOpen(db);
+      if (!s) throw new HttpError(403, "registration_closed");
+      return s;
+    };
+    api.post("/auth/registrations", { preValidation: ipLimit, schema: { body: { type: "object", additionalProperties: false, required: ["email"], properties: { email: { type: "string", minLength: 1, maxLength: 200 } } } } }, async (req, reply) => {
+      await opened();
+      const email = cleanEmail((req.body as { email: string }).email);
+      const t = newToken();
+      // Limits and the row are the same for known and unknown addresses; the lock keeps parallel requests from both passing them.
+      const send = await tx(db, async (c) => {
+        await c.query("SELECT pg_advisory_xact_lock(hashtext('registration'))");
+        const at = now();
+        const n = (await c.query("SELECT count(*)::int AS total, min(created_at) AS oldest, count(*) FILTER (WHERE email = $2)::int AS mine, count(*) FILTER (WHERE email = $2 AND created_at > $3)::int AS recent FROM registration WHERE created_at > $1", [new Date(+at - HOUR), email, new Date(+at - 60_000)])).rows[0];
+        if (n.total >= 60) throw new HttpError(429, "rate_limited", undefined, { retryAfter: Math.ceil((+n.oldest + HOUR - +at) / 1000) });
+        if (n.mine >= 5 || n.recent) return false;
+        await c.query("INSERT INTO registration (token_hash, email, created_at) VALUES ($1, $2, $3)", [sha256(t), email, at]);
+        return true;
+      });
+      // The answer leaves before the account lookup, so neither it nor the time taken tells whether the address exists.
+      reply.status(202).send();
+      if (send) await sendRegistration(email, t).catch((e) => req.log.error({ errClass: e?.constructor?.name }));
+      return reply;
+    });
+    const sendRegistration = async (email: string, t: string) => {
+      const known = (await db.query("SELECT 1 FROM account WHERE lower(email) = $1", [email])).rowCount;
+      await queueMail(db, linkMail(known
+        ? { kind: "registration_known", to: email, subject: "Du hast schon ein Login bei GeTu.club", publicUrl: cfg.publicUrl, intro: "Mit dieser Adresse wollte sich jemand neu registrieren. Du hast schon ein Login, melde dich damit an:", button: "Anmelden", link: `${cfg.publicUrl}/login`, outro: `Passwort vergessen? ${cfg.publicUrl}/passwort-vergessen\nWarst du das nicht? Dann ignoriere diese E-Mail.` }
+        : { kind: "registration", to: email, subject: "Registriere deinen Verein bei GeTu.club", publicUrl: cfg.publicUrl, intro: "Über diesen Link legst du dein Login und deinen Verein an:", button: "Verein registrieren", link: `${cfg.publicUrl}/registrieren/${t}`, outro: "Gültig für 24 Stunden und nur einmal.\nWarst du das nicht? Dann ignoriere diese E-Mail." }));
+    };
+
+    api.get("/auth/registrations/:token", { schema: { params: token } }, async (req) => {
+      const s = await opened();
+      const row = (await db.query('SELECT email, created_at AS "createdAt" FROM registration WHERE token_hash = $1 AND created_at > $2', [sha256((req.params as any).token), stillValid()])).rows[0];
+      if (!row) throw invalid();
+      return { email: row.email, expiresAt: new Date(+row.createdAt + REGISTRATION_MS), passwordMinLength: (await getSettings(db)).passwordMinLength, privacyVersion: s.privacyVersion, clubTermsVersion: s.clubTermsVersion };
+    });
+
+    const short = { type: "string", minLength: 1, maxLength: 100 };
+    const version = { type: "string", minLength: 1, maxLength: 40 };
+    api.post("/auth/registrations/:token", { preValidation: ipLimit, schema: { params: token, body: { type: "object", additionalProperties: false, required: ["password", "firstName", "lastName", "clubName", "clubSlug", "privacyVersion", "clubTermsVersion"], properties: { password: verifierSchema, firstName: short, lastName: short, clubName: short, clubSlug: { type: "string", pattern: "^[a-z0-9-]{2,40}$" }, privacyVersion: version, clubTermsVersion: version } } } }, async (req, reply) => {
+      const s = await opened();
+      const b = req.body as { password: Parameters<typeof verifierOf>[0]; firstName: string; lastName: string; clubName: string; clubSlug: string; privacyVersion: string; clubTermsVersion: string };
+      const [firstName, lastName, clubName] = [namePart(b.firstName), namePart(b.lastName), namePart(b.clubName)];
+      const v = await verifierOf(b.password);
+      const st = await getSettings(db);
+      const channel = /^(web|android|ios)\//.exec(String(req.headers["x-client"] ?? ""))?.[1] ?? "unknown";
+      const clubId = randomUUID();
+      // One transaction: any refusal rolls back the deletion of the link, so it stays usable.
+      const u = await tx(db, async (c) => {
+        const link = (await c.query("DELETE FROM registration WHERE token_hash = $1 AND created_at > $2 RETURNING email", [sha256((req.params as any).token), stillValid()])).rows[0];
+        if (!link) throw invalid();
+        const email = link.email as string;
+        if (b.privacyVersion !== s.privacyVersion || b.clubTermsVersion !== s.clubTermsVersion) throw new HttpError(409, "privacy_version_stale");
+        await c.query("DELETE FROM registration WHERE email = $1", [email]);
+        let accountId: string;
+        try {
+          accountId = (await c.query("INSERT INTO account (email, email_verified_at, password_hash, pw_salt) VALUES ($1, now(), $2, $3) RETURNING id", [email, v.hash, v.salt])).rows[0].id;
+        } catch (e: any) {
+          throw e.code === "23505" ? new HttpError(409, "email_taken") : e;
+        }
+        await c.query("INSERT INTO privacy_acceptance (account_id, version, channel) VALUES ($1, $2, $3)", [accountId, b.privacyVersion, channel]);
+        // `pw: true` and `send: false`: the account has its password already, so no invite and no mail.
+        const m = await insertClub(c, { id: clubId, slug: b.clubSlug, name: clubName, features: FEATURES.filter((f) => f !== "contests"), publicUrl: cfg.publicUrl, admin: { email, known: { id: accountId, pw: true, name: null, first: null, last: null, clubs: [] }, send: false, firstName, lastName }, by: { accountId: null, name: "Registrierung" } });
+        await c.query("UPDATE club SET terms_version = $2, terms_accepted_at = $3, terms_accepted_by = $4 WHERE id = $1", [clubId, b.clubTermsVersion, now(), accountId]);
+        const a = (await c.query(`SELECT ${ACCOUNT}, a.login_locked AS "loginLocked" FROM account a WHERE a.id = $1`, [accountId])).rows[0];
+        const p = (await c.query('SELECT id AS "personId", name, roles, section, $2::uuid AS "clubId" FROM person WHERE id = $1', [m.personId, clubId])).rows[0];
+        await startSession(c, a, [p], st, reply);
+        return userOf(a, [p], p);
+      }, { clubId });
+      return me(db, u);
+    });
+
     // The e-mail and the answer are never logged (the request log has route patterns only). Stored salts are random and stored parameters are always the defaults (`verifierOf`), so an unknown e-mail gets a known-shaped answer.
     api.post("/auth/prelogin", { preValidation: ipLimit, schema: { body: { type: "object", additionalProperties: false, required: ["email"], properties: { email: { type: "string", minLength: 3, maxLength: 254 } } } } }, async (req) => {
       const email = (req.body as { email: string }).email.trim().toLowerCase();

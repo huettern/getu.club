@@ -74,15 +74,17 @@ export const getSettings = async (q: Q): Promise<Settings> => {
   return { ...DEFAULTS, ...Object.fromEntries(rows.filter((r) => r.key in DEFAULTS).map((r) => [r.key, r.value])) };
 };
 
-/** Platform settings that only version 2 shows, stored in `platform_setting`: the lowest client build per platform ("0" lets every build in) and `privacyVersion` (null = privacy gate off, ADR 0008 decision 4). */
-export const CLIENT_MINIMUMS = { minAndroidVersion: "0", minIosVersion: "0", privacyVersion: null as string | null };
+/** Platform settings that only version 2 shows, stored in `platform_setting`: the lowest client build per platform ("0" lets every build in) and `privacyVersion` (null = privacy gate off, ADR 0008 decision 4), and self-registration with the version of the club's contracts (ADR 0026). */
+export const CLIENT_MINIMUMS = { minAndroidVersion: "0", minIosVersion: "0", privacyVersion: null as string | null, registrationEnabled: false, clubTermsVersion: null as string | null };
 export const CLIENT_MINIMUM_PROPS = {
   ...Object.fromEntries(["minAndroidVersion", "minIosVersion"].map((k) => [k, { type: "string", pattern: "^\\d+(\\.\\d+){0,3}$" }])),
   privacyVersion: { type: ["string", "null"], minLength: 1, maxLength: 40 },
+  registrationEnabled: { type: "boolean" },
+  clubTermsVersion: { type: ["string", "null"], minLength: 1, maxLength: 40 },
 };
-export const CLIENT_MINIMUM_LABELS = { minAndroidVersion: "Mindestversion Android", minIosVersion: "Mindestversion iOS", privacyVersion: "Version der Datenschutzerklärung" };
+export const CLIENT_MINIMUM_LABELS = { minAndroidVersion: "Mindestversion Android", minIosVersion: "Mindestversion iOS", privacyVersion: "Version der Datenschutzerklärung", registrationEnabled: "Neue Vereine können sich registrieren", clubTermsVersion: "Version der Vereinsverträge" };
 
-export const getClientMinimums = async (q: Q) => ({
+export const getClientMinimums = async (q: Q): Promise<typeof CLIENT_MINIMUMS> => ({
   ...CLIENT_MINIMUMS,
   ...Object.fromEntries((await q.query("SELECT key, value FROM platform_setting WHERE key = ANY($1)", [Object.keys(CLIENT_MINIMUMS)])).rows.map((r) => [r.key, r.value])),
 });

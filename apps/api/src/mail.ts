@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 import type { Config } from "./app.js";
 import { audit } from "./audit.js";
 import type { PoolClient } from "pg";
-import { withClub, type Db, type Q } from "./db.js";
+import { tx, withClub, withPlatform, type Db, type Q } from "./db.js";
 import { getSettings } from "./settings.js";
 
 export type Transport = { sendMail(m: { from: string; to: string; replyTo?: string; subject: string; text: string; html: string }): Promise<unknown> };
@@ -53,19 +53,21 @@ const RETRY_MINUTES = [1, 5, 30];
 const LINK = /https?:\/\/[^\s"'<>]*(?<!\/)\/[\w-]{20,}[^\s"'<>]*/g;
 export const redact = (s: string) => s.replace(LINK, "[Link entfernt]");
 
-/** Sends every pending mail that is due, club by club; one mail failing does not stop the others. */
+/** Sends every pending mail that is due, club by club and then those without a club; one mail failing does not stop the others. */
 export async function processOutbox(db: Db, cfg: Pick<Config, "mailFrom">) {
   if (!transport) return;
   // Mails of a suspended club wait.
   for (const c of (await db.query("SELECT id FROM club WHERE status = 'active'")).rows) await processClub(db, cfg, c.id);
+  await processClub(db, cfg, null);
 }
 
-async function processClub(db: Db, cfg: Pick<Config, "mailFrom">, clubId: string) {
-  const inClub = <T>(fn: (c: PoolClient) => Promise<T>) => withClub(db, clubId, fn);
+/** `clubId` null: the mails without a club (registration, deleted account), which only a transaction without a club sees. */
+async function processClub(db: Db, cfg: Pick<Config, "mailFrom">, clubId: string | null) {
+  const inClub = <T>(fn: (c: PoolClient) => Promise<T>) => tx(db, fn, clubId ? { clubId } : {});
   // Account mails carry no club; the feedback mail goes to the club's webmaster, so it names the club.
   const addr = cfg.mailFrom.match(/<([^>]+)>/)?.[1] ?? cfg.mailFrom;
   const from = (kind: string, club: string) => `"GeTu.club${kind === "feedback" ? ` · ${club.replace(/["\\]/g, "")}` : ""}" <${addr}>`;
-  const due = (await inClub((c) => c.query("SELECT id, kind, to_addr, reply_to, subject, text_body, html_body, attempts FROM mail_outbox WHERE status = 'pending' AND next_at <= now() ORDER BY id LIMIT 50"))).rows;
+  const due = (await inClub((c) => c.query("SELECT id, kind, to_addr, reply_to, subject, text_body, html_body, attempts FROM mail_outbox WHERE status = 'pending' AND next_at <= now() AND club_id IS NOT DISTINCT FROM $1 ORDER BY id LIMIT 50", [clubId]))).rows;
   if (!due.length) return;
   const club = (await inClub((c) => getSettings(c))).clubName;
   for (const m of due) {
@@ -77,7 +79,8 @@ async function processClub(db: Db, cfg: Pick<Config, "mailFrom">, clubId: string
       const final = n > RETRY_MINUTES.length;
       await inClub(async (c) => {
         await c.query("UPDATE mail_outbox SET attempts = $2, last_error = $3, last_attempt_at = now(), status = $4, next_at = now() + make_interval(mins => $5) WHERE id = $1", [m.id, n, String((e as Error).message ?? e).slice(0, 500), final ? "failed" : "pending", RETRY_MINUTES[n - 1] ?? 0]);
-        if (final) await audit(c, "system", "mail", "mail.failed", { mailId: m.id, kind: m.kind, attempts: n });
+        if (final && clubId) await audit(c, "system", "mail", "mail.failed", { mailId: m.id, kind: m.kind, attempts: n });
+        else if (final) console.error(`mail ${m.id} (${m.kind}) failed after ${n} attempts`); // `audit_log` needs a club.
       });
     }
   }
@@ -88,6 +91,7 @@ export async function purgeMail(owner: Db, at: Date) {
   // The owner may be a superuser, which row-level security does not bind, so the statement names the club.
   for (const { id } of (await owner.query("SELECT id FROM club")).rows)
     await withClub(owner, id, (c) => c.query("DELETE FROM mail_outbox WHERE club_id = $1 AND status <> 'pending' AND last_attempt_at < $2::timestamptz - interval '7 days'", [id, at]));
+  await withPlatform(owner, (c) => c.query("DELETE FROM mail_outbox WHERE club_id IS NULL AND status <> 'pending' AND last_attempt_at < $1::timestamptz - interval '7 days'", [at]));
 }
 
 /** shortcut: one API instance, so one worker and no row locking; upgrade with FOR UPDATE SKIP LOCKED (a row lock that skips rows another worker holds) when there are several instances. */
