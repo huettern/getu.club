@@ -200,7 +200,7 @@ export function WettkampfForm() {
         {perCat.length > 0 && <p className="muted">{perCat.map(([c, k]) => `${k} in ${c}`).join(', ')}</p>}
         {err && <p role="alert" className="error">{err}</p>}
         <button className="btn primary" disabled={busy || !loaded}>{busy ? 'Einen Moment …' : 'Wettkampf speichern'}</button>
-        <p className="muted">Live schaltest du ihn am Wettkampftag. Dann können auch Leiter:innen Noten erfassen.</p>
+        <p className="muted">Live schaltest du ihn am Wettkampftag. Dann können auch Leiterinnen und Leiter Noten erfassen.</p>
       </aside>
       </div>
     </form>

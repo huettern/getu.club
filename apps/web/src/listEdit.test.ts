@@ -25,5 +25,6 @@ describe('listEdit', () => {
     const now = new Date(2026, 10, 16, 20, 0)
     expect(when(new Date(2026, 10, 16, 19, 12).toISOString(), now)).toMatch(/^heute /)
     expect(when(new Date(2026, 10, 15, 8, 5).toISOString(), now)).toMatch(/^gestern /)
+    expect(when(new Date(2026, 7, 1, 8, 5).toISOString(), now)).toBe('01.08.2026 08:05')
   })
 })

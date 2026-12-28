@@ -12,8 +12,8 @@ import { NameFields } from './NameFields'
 import { FUNCTION_LABEL, inviteLine, LOGIN_LABEL, loginState, nameBody, noLast, ROLE_LABEL, rolesFor, UiRole, uiRole } from './people'
 import { Segmented } from './Segmented'
 import { WithHelp } from './Help'
+import { stamp } from './dates'
 
-const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
 const ROLE_OPTIONS = Object.keys(ROLE_LABEL) as UiRole[]
 
 const RIGHTS: [string, string, string, string, string][] = [

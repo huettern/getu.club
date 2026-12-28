@@ -10,6 +10,7 @@ import { miniMarkdown } from './miniMarkdown'
 import { usePhone } from './phone'
 import { Segmented } from './Segmented'
 import { useAddTo } from './AddToList'
+import { stamp } from './dates'
 
 const MAX = 4000
 export const pict = (sha: string, thumb?: boolean) => `/api/v2/packets/getu/elements/pictograms/${sha}${thumb ? '?size=thumb' : ''}`
@@ -29,7 +30,6 @@ export function Chips({ e, all }: { e: Element; all?: boolean }) {
   )
 }
 
-const when = (iso: string) => new Date(iso).toLocaleString('de-CH', { day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' })
 
 /** The Schreiben (write) and Vorschau (preview) editor. A set `hint` means that hint is being edited. */
 function HintEditor({ elementId, hint, onDone }: { elementId: number; hint?: ElementHint; onDone: () => void }) {
@@ -72,7 +72,7 @@ function Hint({ h, admin }: { h: ElementHint; admin: boolean }) {
   const del = useMutation({ mutationFn: () => api.deleteHint(h.id), onSettled: () => qc.invalidateQueries({ queryKey: ['element', h.elementId] }) })
   return (
     <li className="hint">
-      <p className="muted hmeta"><strong>{h.author.name}</strong> · {when(h.createdAt)}{h.updatedAt !== h.createdAt && ' (bearbeitet)'}{h.mine && ' · von dir'}</p>
+      <p className="muted hmeta"><strong>{h.author.name}</strong> · {stamp(h.createdAt)}{h.updatedAt !== h.createdAt && ' (bearbeitet)'}{h.mine && ' · von dir'}</p>
       {edit ? <HintEditor elementId={h.elementId} hint={h} onDone={() => setEdit(false)} /> : <div className="md">{miniMarkdown(h.body)}</div>}
       {!edit && (h.mine || admin) && (
         <div className="row2">

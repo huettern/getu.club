@@ -59,6 +59,12 @@ export const formatWeek = (monday: string) => {
 export const formatDate = (iso: string) => iso.split('-').reverse().join('.')
 /** Date with the year, e.g. "1. Aug. 2026". */
 export const formatShort = (iso: string) => `${+iso.slice(8)}. ${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`
+/** Date in a table, e.g. "01.08.2026"; `formatDate` does the same for a plain YYYY-MM-DD. */
+export const numericDate = (at: string | Date) => new Date(at).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' })
+/** Date and time in a table or a line, e.g. "01.08.2026, 14:05". */
+export const stamp = (at: string) => new Date(at).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+/** Date as a heading, e.g. "Samstag, 1. August". */
+export const formatHeading = (iso: string) => toDate(iso).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 export const weekdayShort = (n: number) => DAYS[n % 7] // 1 is Monday and 7 is Sunday.
 
 /** The last moment to give a slot back, 48 hours before the session starts, e.g. "Mi, 11. Nov., 18:00". */

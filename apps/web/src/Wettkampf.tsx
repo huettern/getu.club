@@ -225,7 +225,7 @@ export function WettkampfPage() {
   return (
     <div className="ct">
       {head}
-      {c.status === 'planned' && !past && manager && <p className="muted">Wenn du live schaltest, sieht der ganze Verein die Rangliste und alle Leiter:innen können Noten erfassen. Bis dahin erfasst nur die Hauptleitung.</p>}
+      {c.status === 'planned' && !past && manager && <p className="muted">Wenn du live schaltest, sieht der ganze Verein die Rangliste und alle Leiterinnen und Leiter können Noten erfassen. Bis dahin erfasst nur die Hauptleitung.</p>}
       {c.status === 'planned' && !manager && <p className="muted">Der Wettkampf ist noch nicht live. Noten erfasst bis dahin nur die Hauptleitung.</p>}
       {past && <p className="muted">Nachtrag zählt zur Saison des Datums. {p.all - p.done} Noten fehlen noch. Du kannst jederzeit unterbrechen. Fehlende Noten zählen beim Aufnehmen als 0.00.</p>}
       {c.unreadable > 0 && <p role="alert" className="error">{c.unreadable} Noten lassen sich nicht öffnen. Speichere hier nichts, bis ein Admin die Schlüssel geprüft hat.</p>}

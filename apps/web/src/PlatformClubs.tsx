@@ -8,7 +8,8 @@ import { FEATURES, FEATURE_LABEL, setFeature } from './features'
 import { NameFields } from './NameFields'
 import { Segmented } from './Segmented'
 import { SLUG, slugify } from './slug'
-import { CopyLink, day, dayTime, FEATURE_TEXT, needsText } from './platformUi'
+import { CopyLink, FEATURE_TEXT, needsText } from './platformUi'
+import { numericDate, stamp } from './dates'
 
 const SHORT: Record<Feature, string> = { trainingsplan: 'Plan', attendance: 'Anw.', elements: 'Elem.', lists: 'Übg.', contests: 'Wett.' }
 
@@ -62,8 +63,8 @@ function ClubRow({ c }: { c: PlatformClub }) {
       <td>{c.memberCount}</td>
       <td>{c.admins.map((a) => a.name).join(', ') || '–'}{c.admins.some((a) => a.pending) && <small className="muted block">Einladung offen</small>}</td>
       <td>{FEATURES.map((f) => <span key={f} className={'chip' + (c.features.includes(f) ? '' : ' none')} title={FEATURE_LABEL[f]}>{SHORT[f]}{c.features.includes(f) ? '' : ' aus'}</span>)}</td>
-      <td>{day(c.createdAt)}</td>
-      <td>{c.lastLoginAt ? dayTime(c.lastLoginAt) : '–'}</td>
+      <td>{numericDate(c.createdAt)}</td>
+      <td>{c.lastLoginAt ? stamp(c.lastLoginAt) : '–'}</td>
       <td><Link className="link" to={`/plattform/vereine/${c.slug}`}>Öffnen</Link></td>
     </tr>
   )

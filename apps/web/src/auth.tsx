@@ -6,8 +6,8 @@ import { lockMinutes } from './people'
 import { lengthProblem, PASSWORD_MAX, passwordProblem, ruleText, weakText } from './password'
 import { acceptInvite, KdfRefused, login as keyLogin } from './crypto/flow'
 import { Icon } from './icons'
+import { stamp } from './dates'
 
-export const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
 /** The 429 answer body: `login_locked` with the seconds to wait, or the coarse per-IP `rate_limited`. */
 export const tooMany = (e: unknown) =>
   !(e instanceof ApiError) ? '' : e.code === 'login_locked' ? `Zu viele Fehlversuche. Versuche es in ${lockMinutes(e.retryAfter ?? 0)} Minuten wieder.` : e.code === 'rate_limited' ? `Zu viele Anfragen. Versuche es in ${lockMinutes(e.retryAfter ?? 0)} Minuten wieder.` : ''

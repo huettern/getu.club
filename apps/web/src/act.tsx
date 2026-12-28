@@ -6,7 +6,7 @@ import { keyState } from './crypto/store'
 const TEXT: Record<string, string> = {
   slot_taken: 'Schon vergeben',
   already_coaching: 'Du leitest an diesem Tag schon eine Gruppe',
-  too_late: 'Dafür ist es zu spät: Nur ein Cheftrainer kann das jetzt noch ändern.',
+  too_late: 'Dafür ist es zu spät: Nur die Hauptleitung kann das jetzt noch ändern.',
   training_cancelled: 'Dieses Training fällt aus.',
   forbidden: 'Dafür fehlt dir die Berechtigung.',
   validation: 'Diese Eingabe ist nicht erlaubt.',

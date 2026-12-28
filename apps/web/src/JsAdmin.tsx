@@ -4,7 +4,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, Me, Training } from './api'
 import { errText, Frozen } from './act'
-import { today } from './dates'
+import { today, formatDate } from './dates'
 import { courseStatus, CoursePerson, countsLine, ExportPreview, exportBounds, exportRangeError, JsCourse, PLACE_HINT, timeLabel, toggleTimes, trainingNames, trainingTimeOptions, uncoveredText, JsCourseTime, timeKey, kindTiles, newCourseDefaults, numberError, peopleHead, ROLE_IN_COURSE, Season, shownPeople, warningLink, warningText, formatLong } from './jsCourse'
 import { NdsImport } from './NdsImport'
 import { SeasonCard } from './SeasonCard'
@@ -50,7 +50,7 @@ function JsPage() {
               <tr key={c.id}>
                 <th scope="row">{c.name}</th>
                 <td>{c.ndsNumber ?? '–'}</td>
-                <td>{formatLong(c.from)} – {formatLong(c.to)}</td>
+                <td>{formatDate(c.from)} – {formatDate(c.to)}</td>
                 <td>{trainingNames(c.times, all) || '–'}</td>
                 <td>{c.people}</td>
                 <td className={c.missingNumbers ? 'js-warn' : 'js-ok'}>{courseStatus(c)}</td>

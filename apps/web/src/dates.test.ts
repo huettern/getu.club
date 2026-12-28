@@ -1,5 +1,5 @@
-import { expect, test } from 'vitest'
-import { addDays, formatDay, formatWeek, isoWeek, groupByDate, mondayOf, seasonEnd, trainingDates, releaseDeadline, canRelease, foldDates } from './dates'
+import { expect, test, it } from 'vitest'
+import { addDays, formatDay, formatWeek, isoWeek, groupByDate, mondayOf, seasonEnd, trainingDates, releaseDeadline, canRelease, foldDates, formatHeading, numericDate, stamp } from './dates'
 
 test('date helpers', () => {
   expect(addDays('2026-10-25', 1)).toBe('2026-10-26') // Crosses the daylight saving time change without shifting the day.
@@ -51,4 +51,11 @@ test('seasonEnd is the next 31 July, within the API limit', () => {
   expect(seasonEnd('2026-01-10', '2026-01-12')).toBe('2026-07-31')
   expect(seasonEnd('2026-08-01', '2026-08-03')).toBe('2027-07-31')
   expect(seasonEnd('2026-12-28', '2026-01-01')).toBe('2027-01-01') // The end is capped at 365 days after `from`.
+})
+
+it('writes table dates with two digits and headings in full', () => {
+  const at = new Date(2026, 7, 1, 14, 5).toISOString()
+  expect(numericDate(at)).toBe('01.08.2026')
+  expect(stamp(at)).toBe('01.08.2026, 14:05')
+  expect(formatHeading('2026-08-01')).toBe('Samstag, 1. August')
 })

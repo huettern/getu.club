@@ -10,7 +10,8 @@ import { NameFields } from './NameFields'
 import { Segmented } from './Segmented'
 import { opts, Select } from './Select'
 import { Sheet } from './Sheet'
-import { CopyLink, day, SubNav, dayTime, FEATURE_TEXT, needsText } from './platformUi'
+import { CopyLink, SubNav, FEATURE_TEXT, needsText } from './platformUi'
+import { numericDate, stamp } from './dates'
 
 const useClub = () => useOutletContext<PlatformClub>()
 
@@ -28,7 +29,7 @@ export function PlatformClubPage() {
         <span className="tile" aria-hidden="true">{initials(c.name)}</span>
         <div>
           <h1>{c.name} {c.status === 'active' ? <span className="chip">Aktiv</span> : <span className="chip locked">Gesperrt</span>}</h1>
-          <p className="muted">Kürzel {c.slug} · {c.memberCount} Mitglieder · Erstellt am {day(c.createdAt)}</p>
+          <p className="muted">Kürzel {c.slug} · {c.memberCount} Mitglieder · Erstellt am {numericDate(c.createdAt)}</p>
         </div>
       </header>
       <SubNav label="Verein" tabs={[['mitglieder', 'Mitglieder'], ['funktionen', 'Funktionen'], ['einstellungen', 'Einstellungen']]}><Outlet context={c} /></SubNav>
@@ -103,8 +104,8 @@ export function PlatformMembers() {
               <tr key={m.personId}>
                 <th scope="row">{m.name}<small className="muted block">{m.email ?? '–'}</small></th>
                 <td><Select label={`Rolle von ${m.name}`} hideLabel value={m.role} onChange={(v) => changeRole(m, v as MemberRole)} options={opts(ROLES)} /></td>
-                <td><span className={'chip' + (m.login === 'locked' ? ' locked' : m.login === 'invited' ? ' open' : m.login === 'never' ? ' none' : '')}>{LOGIN[m.login]}</span>{m.login === 'invited' && m.inviteExpiresAt && <small className="muted block">läuft ab {day(m.inviteExpiresAt)}</small>}</td>
-                <td>{m.lastLoginAt ? dayTime(m.lastLoginAt) : '–'}</td>
+                <td><span className={'chip' + (m.login === 'locked' ? ' locked' : m.login === 'invited' ? ' open' : m.login === 'never' ? ' none' : '')}>{LOGIN[m.login]}</span>{m.login === 'invited' && m.inviteExpiresAt && <small className="muted block">läuft ab {numericDate(m.inviteExpiresAt)}</small>}</td>
+                <td>{m.lastLoginAt ? stamp(m.lastLoginAt) : '–'}</td>
                 <td>{m.otherClubs > 0 ? `+${m.otherClubs} ${m.otherClubs === 1 ? 'Verein' : 'Vereine'}` : '–'}</td>
                 <td><RowActions m={m} onInvite={() => invite(m)} onLock={() => patch(m, { loginLocked: m.login !== 'locked' }, m.login === 'locked' ? 'Login entsperrt.' : 'Login gesperrt.')} onRemove={() => setDlg({ k: 'remove', m })} /></td>
               </tr>
@@ -119,7 +120,7 @@ export function PlatformMembers() {
       {dlg?.k === 'remove' && dialog('Aus Verein entfernen', 'Aus Verein entfernen?', <RemoveDialog club={club} m={dlg.m} onClose={() => setDlg(null)} />)}
       {dlg?.k === 'link' && dialog('Einmal-Link', 'Einmal-Link', (
         <>
-          <p>{dlg.invite.mailQueued ? `Die E-Mail an ${dlg.m.name} ist unterwegs.` : 'Es wurde keine E-Mail verschickt (Mailversand aus). Gib den Link von Hand weiter.'} Gültig bis {dayTime(dlg.invite.expiresAt)}.</p>
+          <p>{dlg.invite.mailQueued ? `Die E-Mail an ${dlg.m.name} ist unterwegs.` : 'Es wurde keine E-Mail verschickt (Mailversand aus). Gib den Link von Hand weiter.'} Gültig bis {stamp(dlg.invite.expiresAt)}.</p>
           <CopyLink url={dlg.invite.url} />
           <div className="seg"><button type="button" className="btn primary" onClick={() => setDlg(null)}>Fertig</button></div>
         </>
@@ -360,7 +361,7 @@ export function PlatformSettingsTab() {
         <h2>Status: {suspended ? 'Gesperrt' : 'Aktiv'}</h2>
         <p className="muted">Ein gesperrter Verein lässt sich von keinem Mitglied mehr öffnen; wer gerade drin ist, landet bei der Vereinswahl. Daten, Sicherungen und Logins bleiben. Mitglieder anderer Vereine merken nichts.</p>
         {suspended ? <p>Grund: {club.statusReason || '–'}</p> : <label>Grund (sehen nur Plattform-Admins)<textarea value={reason} onChange={(e) => setReason(e.target.value)} maxLength={500} /></label>}
-        {club.deleteAfter && <p className="error">Der letzte Admin hat den Verein gelöscht. Er wird am {dayTime(club.deleteAfter)} mit allen Daten gelöscht. «Verein entsperren» bricht das ab.</p>}
+        {club.deleteAfter && <p className="error">Der letzte Admin hat den Verein gelöscht. Er wird am {stamp(club.deleteAfter)} mit allen Daten gelöscht. «Verein entsperren» bricht das ab.</p>}
         <div className="seg"><button type="button" className={'btn' + (suspended ? ' primary' : ' danger')} onClick={toggle}>{suspended ? 'Verein entsperren' : 'Verein sperren …'}</button></div>
       </section>
       <section className="card">
@@ -370,10 +371,10 @@ export function PlatformSettingsTab() {
       <section className="card">
         <h2>Angaben</h2>
         <dl className="kv">
-          <dt>Erstellt</dt><dd>{day(club.createdAt)}</dd>
+          <dt>Erstellt</dt><dd>{numericDate(club.createdAt)}</dd>
           <dt>Vereinsadmins</dt><dd>{club.admins.map((a) => a.name + (a.pending ? ' (Einladung offen)' : '')).join(', ') || '–'}</dd>
           <dt>Daten</dt><dd>{club.memberCount} Mitglieder mit Login</dd>
-          <dt>Letzte Anmeldung</dt><dd>{club.lastLoginAt ? dayTime(club.lastLoginAt) : '–'}</dd>
+          <dt>Letzte Anmeldung</dt><dd>{club.lastLoginAt ? stamp(club.lastLoginAt) : '–'}</dd>
         </dl>
         <Link className="link" to={`/plattform/system/protokoll?verein=${club.id}`}>Plattform-Protokoll zu diesem Verein</Link>
       </section>

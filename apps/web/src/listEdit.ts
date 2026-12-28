@@ -1,4 +1,5 @@
 import type { Element, ElementListInput } from './api'
+import { numericDate } from './dates'
 
 export const MAX_ITEMS = 60
 export type Item = { id?: string; element: Element; note: string }
@@ -26,13 +27,13 @@ export function validate(d: Pick<ElementListInput, 'kind' | 'name' | 'apparatus'
   return null
 }
 
-/** Time label «heute 19:12» (today), «gestern 08:05» (yesterday), or a full date for older times, e.g. «3.11.2026 19:12». */
+/** Time label «heute 19:12» (today), «gestern 08:05» (yesterday), or a full date for older times, e.g. «03.11.2026 19:12». */
 export function when(iso: string, now = new Date()): string {
   const t = new Date(iso)
   const day = (x: Date) => Math.floor(new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime() / 864e5)
   const hm = t.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
   const diff = day(now) - day(t)
-  return diff === 0 ? `heute ${hm}` : diff === 1 ? `gestern ${hm}` : `${t.toLocaleDateString('de-CH')} ${hm}`
+  return diff === 0 ? `heute ${hm}` : diff === 1 ? `gestern ${hm}` : `${numericDate(t)} ${hm}`
 }
 
 export const CAT_LABEL: Record<string, string> = { K1: 'K1', K2: 'K2', K3: 'K3', K4: 'K4', K5: 'K5', K6: 'K6', K7: 'K7', DH: 'K D/H' }

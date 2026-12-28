@@ -8,10 +8,10 @@ import { RosterError, rowsOf, verifyRoster } from './crypto/roster'
 import { keyState, resetKeys, useKeyState } from './crypto/store'
 import { accessText, buildGrant, DURATIONS, enterSupport, fetchLog, grantStatus, LogError, readGrants, SCOPE_LABEL, supportSecret, untilAt, verifyLog } from './crypto/support'
 import { errText, Live, useAct } from './act'
-import { stamp } from './SystemAdmin'
 import { Select } from './Select'
 import { Sheet } from './Sheet'
 import { WithHelp } from './Help'
+import { stamp } from './dates'
 
 // Admin › Supportzugriff and support mode (ADR 0024 «Web screens»).
 

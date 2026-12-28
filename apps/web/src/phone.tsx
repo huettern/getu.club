@@ -2,7 +2,7 @@ import { keyState } from './crypto/store'
 import { MouseEvent, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, Day, GroupSession, Me, Session } from './api'
-import { addDays, canRelease, formatDay, formatWeek, isoWeek, mondayOf, releaseDeadline, today } from './dates'
+import { addDays, canRelease, formatDay, formatWeek, isoWeek, mondayOf, releaseDeadline, today, formatHeading } from './dates'
 import { Live, Run, useAct } from './act'
 import { EditForm, LeaderUntil } from './TrainingCard'
 import { Sheet } from './Sheet'
@@ -215,7 +215,7 @@ export function PhonePlan({ me }: { me: Me }) {
           {shownCards.map((d) => (
             <section key={d.date} className="pday">
               <div className="dayhead">
-                <h2>{formatDay(d.date)}</h2>
+                <h2>{formatHeading(d.date)}</h2>
                 {(['A', 'E'] as const).map((k) => {
                   const names = d.absences.filter((a) => a.kind === k).map((a) => a.person.name)
                   return names.length > 0 && <span key={k} className="muted">{k === 'A' ? 'Abwesend' : 'Eventuell'}: {names.join(', ')}</span>

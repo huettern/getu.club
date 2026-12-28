@@ -2,11 +2,12 @@ import { FormEvent, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, RegistrationInfo } from './api'
-import { PasswordInput, Shell, stamp, tooMany, useLoginPage } from './auth'
+import { PasswordInput, Shell, tooMany, useLoginPage } from './auth'
 import { register } from './crypto/flow'
 import { PASSWORD_MAX, passwordProblem, ruleText, weakText } from './password'
 import { registerFailure, RegisterValues, stepProblem } from './registerLogic'
 import { slugify } from './slug'
+import { stamp } from './dates'
 
 /** Where the full legal texts are served (ADR 0026 §7). */
 export const LEGAL = {

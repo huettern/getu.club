@@ -5,8 +5,8 @@ import { api, ApiError, ElementAbbreviation, ElementsImportSummary, ElementsPrev
 import { errText, Live, useAct } from './act'
 import { abbrErrors, changeText, firstProblem, massWithdrawal } from './importRules'
 import { WithHelp } from './Help'
+import { stamp } from './dates'
 
-const stamp = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
 const MAX_BYTES = 64 * 1024 * 1024
 const sumText = (s: ElementsImportSummary) => `${s.created} neu, ${s.changed} geändert, ${s.withdrawn} zurückgezogen, ${s.restored} wieder da`
 const SHOW = 100 // shortcut: long lists are cut to SHOW rows, the counts stay exact, upgrade to paging when admins need to review all rows.

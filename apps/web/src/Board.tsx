@@ -2,7 +2,7 @@ import { ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, BoardEntry } from './api'
-import { addDays, foldDates, formatDay, groupByDate, mondayOf, today } from './dates'
+import { addDays, foldDates, formatDay, groupByDate, mondayOf, today, formatHeading } from './dates'
 import { conflictQuestion, coLeadersLine, hasEnded, isOpen, weekLabel } from './leiterplanung'
 import { Live, useAct } from './act'
 import { abbr } from './planTable'
@@ -62,7 +62,7 @@ export function Board() {
     return (
       <div key={d}>
         <button type="button" className="fold" aria-expanded={on} onClick={() => setOpen(on ? open.filter((x) => x !== d) : [...open, d])}>
-          <b>{formatDay(d)}</b>
+          <b>{formatHeading(d)}</b>
           <span className="fr"><span className="cnt">{count(d)} offen</span><span aria-hidden="true">{on ? '⌃' : '⌄'}</span></span>
         </button>
         {on && list(by.get(d)!)}
@@ -83,7 +83,7 @@ export function Board() {
       )}
       {fold.open.map((d) => (
         <section key={d} aria-labelledby={'d' + d}>
-          <h2 id={'d' + d} className="dayh">{formatDay(d)} <span className="cnt">{count(d)} offen</span></h2>
+          <h2 id={'d' + d} className="dayh">{formatHeading(d)} <span className="cnt">{count(d)} offen</span></h2>
           {list(by.get(d)!)}
         </section>
       ))}

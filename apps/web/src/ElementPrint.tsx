@@ -7,8 +7,8 @@ import { errText } from './act'
 import { cleanTitle, code, isHeld } from './elementSearch'
 import { CAT_LABEL } from './listEdit'
 import { pict } from './Element'
+import { numericDate } from './dates'
 
-const today = () => new Date().toLocaleDateString('de-CH')
 
 function Handout({ l, who, leader, club }: { l: ElementList; who: string; leader: string; club: string }) {
   return (
@@ -21,7 +21,7 @@ function Handout({ l, who, leader, club }: { l: ElementList; who: string; leader
         <div className="ph-who">
           <div>Turner:in: <strong>{who || '…………………………'}</strong></div>
           <div>Leitung: {leader}</div>
-          <div>Stand: {today()}</div>
+          <div>Stand: {numericDate(new Date())}</div>
         </div>
       </header>
       <p>{l.items.length} Elemente{l.kind === 'routine' ? ' in Wettkampf-Reihenfolge' : ''} · Kästchen: abhaken, wenn das Element sitzt.</p>

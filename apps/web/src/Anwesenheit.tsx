@@ -7,7 +7,7 @@ import { addMonths, attendanceDiff, dayFor, dayState, defaultDate, hasEdits, dur
 import { errText, Frozen, setUnsavedGuard } from './act'
 import { addDraft } from './drafts'
 import { untilWarning } from './availability'
-import { addDays, formatDate, formatDay, today } from './dates'
+import { addDays, formatDate, formatDay, today, formatHeading } from './dates'
 import { Gdot } from './Gdot'
 import { groupLabel } from './gymnasts'
 import { Segmented } from './Segmented'
@@ -416,7 +416,7 @@ function OpenList({ onPick }: { onPick: (date: string, groupId: string) => void 
       {q.data && !days.length && <p role="status">Alles erfasst.</p>}
       {days.map((d) => (
         <div className="card" key={d.date}>
-          <h2>{formatDay(d.date)}</h2>
+          <h2>{formatHeading(d.date)}</h2>
           {d.items.map((e) => <button key={e.sessionId} type="button" className="link" onClick={() => onPick(d.date, e.group.id)}>{e.group.name} · {e.training.name} · {e.startTime}</button>)}
         </div>
       ))}

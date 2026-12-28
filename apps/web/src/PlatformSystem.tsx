@@ -7,9 +7,10 @@ import { opts, Select } from './Select'
 import { KIND_LABEL, newCount, safePath, shorten } from './mail'
 import { Segmented } from './Segmented'
 import { BackupTable, MAIL_HINT, MailBlock, Num, num, SettingsCard, StatusCard, TestMail, txt } from './SystemAdmin'
-import { day, dayTime, SubNav } from './platformUi'
+import { SubNav } from './platformUi'
 import { FEEDBACK_PK, loadSodium, unb64, wipe } from './crypto/keys'
 import { feedbackSecret, openFeedbackBox } from './crypto/support'
+import { numericDate, stamp } from './dates'
 
 const AREAS: [PlatformArea, string][] = [['clubs', 'Vereine'], ['members', 'Mitglieder'], ['features', 'Funktionen'], ['admins', 'Plattform-Admins'], ['system', 'System'], ['backup', 'Sicherung']]
 
@@ -142,7 +143,7 @@ function Admins() {
                 <th scope="row">{a.name}{a.email === me.email && ' (Du)'}</th>
                 <td>{a.email ?? '–'}</td>
                 <td>{a.clubs.join(', ') || '–'}</td>
-                <td>{day(a.since)}</td>
+                <td>{numericDate(a.since)}</td>
                 <td><button type="button" className="link" onClick={() => confirm(`${a.name} als Plattform-Admin entfernen?`) && run(() => api.removePlatformAdmin(a.accountId), 'Entfernt.')}>Entfernen</button></td>
               </tr>
             ))}
@@ -177,7 +178,7 @@ function PlatformLog() {
         <table className="plan edit-table wide stack">
           <thead><tr>{['Zeit', 'Person', 'Verein', 'Bereich', 'Was'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>
-            {rows.map((r) => <tr key={r.id}><td style={{ whiteSpace: 'nowrap' }}>{dayTime(r.at)}</td><td>{r.actor}</td><td>{r.clubName ?? '–'}</td><td>{AREAS.find(([k]) => k === r.area)?.[1]}</td><td>{r.text}</td></tr>)}
+            {rows.map((r) => <tr key={r.id}><td style={{ whiteSpace: 'nowrap' }}>{stamp(r.at)}</td><td>{r.actor}</td><td>{r.clubName ?? '–'}</td><td>{AREAS.find(([k]) => k === r.area)?.[1]}</td><td>{r.text}</td></tr>)}
             {!log.isLoading && rows.length === 0 && <tr><td colSpan={5} className="muted">Keine Einträge.</td></tr>}
           </tbody>
         </table>
@@ -226,7 +227,7 @@ function PlatformFeedback() {
               const text = textOf(r)
               return (
               <tr key={r.id}>
-                <td style={{ whiteSpace: 'nowrap' }}>{dayTime(r.at)}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{stamp(r.at)}</td>
                 <td>{r.clubName}</td>
                 <td>{r.person?.name ?? '–'}</td>
                 <td>{KIND_LABEL[r.kind]}</td>

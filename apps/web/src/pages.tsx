@@ -7,7 +7,7 @@ import { Item } from './Board'
 import { hasFeature } from './club'
 import { MeineEinsaetze } from './MeineEinsaetze'
 import { hasEnded } from './leiterplanung'
-import { addDays, canRelease, releaseDeadline, formatDay, groupByDate, mondayOf, today, trainingDates } from './dates'
+import { addDays, canRelease, releaseDeadline, formatDay, groupByDate, mondayOf, today, trainingDates, formatHeading } from './dates'
 import { Fade } from './Fade'
 import { Live, useAct } from './act'
 import { LeaderUntil, SessionCard } from './TrainingCard'
@@ -119,7 +119,7 @@ function DesktopPlan({ me }: { me: Me }) {
       {shownCards.map((d) => (
         <section key={d.date} className="day">
           <div className="dayhead">
-            <h2>{formatDay(d.date)}</h2>
+            <h2>{formatHeading(d.date)}</h2>
             {(['A', 'E'] as const).map((k) => {
               const names = d.absences.filter((a) => a.kind === k).map((a) => a.person.name)
               return names.length > 0 && <span key={k} className="muted">{k === 'A' ? 'Abwesend' : 'Eventuell'}: {names.join(', ')}</span>
@@ -184,7 +184,7 @@ export function Mine() {
       {all && mine.length === 0 && <p>Du hast in den nächsten 60 Tagen keine Trainings.</p>}
       {groupByDate(mine, (x) => x.t.date).map(([date, items]) => (
         <section key={date} className="day">
-          <h2>{formatDay(date)}</h2>
+          <h2>{formatHeading(date)}</h2>
           <div className="list">
             {items.map(({ s, t, g }) => {
               const ok = canRelease(t.date, t.startTime)

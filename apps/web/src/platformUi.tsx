@@ -3,8 +3,6 @@ import { NavLink } from 'react-router-dom'
 import { Feature } from './api'
 import { FEATURE_LABEL, NEEDS } from './features'
 
-export const day = (iso: string) => new Date(iso).toLocaleDateString('de-CH')
-export const dayTime = (iso: string) => new Date(iso).toLocaleString('de-CH', { dateStyle: 'short', timeStyle: 'short' })
 
 export const FEATURE_TEXT: Record<Feature, string> = {
   trainingsplan: 'Trainingsplan, Leiterplanung, Meine Einsätze; im Admin Trainingsplan und Kalender.',

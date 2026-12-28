@@ -1,6 +1,6 @@
 import { Einsatz } from './api'
 import { byMonth, einsatzDay, einsatzWhen, functionLabel, groupNames } from './pay'
-import { formatDay } from './dates'
+import { formatDay, formatDate } from './dates'
 import { usePhone } from './phone'
 
 /** The columns: Datum (date) · Tätigkeit (activity) · Gruppen · Zeit oder Dauer (time or duration) · Als (role) · Fahrt (ride). `months` adds a header row per month, newest first. On a phone each Einsatz (assignment) takes two lines. */
@@ -39,7 +39,7 @@ export function EinsatzTable({ rows, months, year }: { rows: Einsatz[]; months?:
             m && <tr key={m}><th scope="colgroup" colSpan={6}>{m}</th></tr>,
             ...rs.map((e, i) => (
               <tr key={m + e.date + i}>
-                <td>{day(e.date)}</td><td>{e.kind}</td><td>{groupNames(e)}</td><td>{einsatzWhen(e)}</td><td>{functionLabel(e.function)}</td><td>{e.drove ? <span className="tag">Fahrt</span> : '–'}</td>
+                <td>{formatDate(e.date)}</td><td>{e.kind}</td><td>{groupNames(e)}</td><td>{einsatzWhen(e)}</td><td>{functionLabel(e.function)}</td><td>{e.drove ? <span className="tag">Fahrt</span> : '–'}</td>
               </tr>
             )),
           ])}
