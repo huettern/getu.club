@@ -179,6 +179,8 @@ enum Keys {
         var hashes: [Int: Bytes] = [:]
         /// `crk.pk`: the latest `recovery_key` entry, and nowhere else.
         var recoveryKey: Bytes?
+        /// `crk_s.pk` of that same entry (ADR 0028); nil in an entry of the old form.
+        var crkS: Bytes?
         /// Every `s_pk` an account had in an entry that listed club_admin (ADR 0021 decision 1): what a former admin's older wrap may be signed with.
         var adminKeys: [String: [Bytes]] = [:]
 
@@ -193,7 +195,7 @@ enum Keys {
             return m.xPk == k.xPk && m.sPk == k.sPk
         }
 
-        /// Checks every entry: canonical JSON, `seq` and `prev_hash` extend the chain, the signature is by a club_admin of the roster so far (the first entry by its own account).
+        /// Checks every entry: canonical JSON, `seq` and `prev_hash` extend the chain, the signature is by a club_admin of the roster so far (the first entry by its own account), or by `crkS` for a listed admin's new key.
         static func verify(_ entries: [(raw: Bytes, sig: Bytes, signer: String)], clubId: Bytes) -> Roster? {
             var r = Roster()
             for e in entries {
@@ -204,13 +206,16 @@ enum Keys {
                       let xPk = (o["x_pk"] as? String).flatMap({ Bytes(hex: $0) }), xPk.count == 32 else { return nil }
                 let sPk = (o["s_pk"] as? String).flatMap { Bytes(hex: $0) }
                 guard sPk == nil || sPk!.count == 32, (o["s_pk"] == nil) == (sPk == nil) else { return nil }
+                guard sPk != nil || (kind == "recovery_key" && r.seq > 0) else { return nil }
                 let first = r.seq == 0
-                guard let signerPk = first ? (kind == "member_added" && roles.contains("club_admin") && e.signer == account ? sPk : nil) : r.admin(e.signer)?.sPk,
-                      sodium.sign.verify(message: ascii("getu/v1/roster|") + clubId + e.raw, publicKey: signerPk, signature: e.sig) else { return nil }
+                func signed(_ pk: Bytes?) -> Bool { pk.map { sodium.sign.verify(message: ascii("getu/v1/roster|") + clubId + e.raw, publicKey: $0, signature: e.sig) } ?? false }
+                /// The one entry `crk_s` may sign (§6.3): a listed club admin's new key with the same roles, whoever `signer` names.
+                func released() -> Bool { kind == "key_changed" && r.admin(account).map { Set($0.roles) == Set(roles) } == true && signed(r.crkS) }
+                guard signed(first ? (kind == "member_added" && roles.contains("club_admin") && e.signer == account ? sPk : nil) : r.admin(e.signer)?.sPk) || released() else { return nil }
                 switch kind {
                 case "member_added", "role_changed", "key_changed":
                     // The account's current keys and roles are those of its latest entry (§6.3).
-                    guard sPk != nil, kind == "member_added" || r.members[account] != nil else { return nil }
+                    guard kind == "member_added" || r.members[account] != nil else { return nil }
                     // Any entry but `member_removed` makes the account a member again, as the server does.
                     r.members[account] = Member(xPk: xPk, sPk: sPk, roles: roles)
                     if roles.contains("club_admin"), let k = sPk, !(r.adminKeys[account] ?? []).contains(k) { r.adminKeys[account, default: []].append(k) }
@@ -218,8 +223,8 @@ enum Keys {
                     guard var m = r.members[account] else { return nil }
                     m.removed = true; r.members[account] = m
                 case "recovery_key":
-                    guard account == "00000000-0000-0000-0000-000000000000", roles.isEmpty, sPk == nil else { return nil }
-                    r.recoveryKey = xPk
+                    guard account == "00000000-0000-0000-0000-000000000000", roles.isEmpty else { return nil }
+                    r.recoveryKey = xPk; r.crkS = sPk
                 default: return nil
                 }
                 r.head = hash(prev + e.raw); r.seq += 1; r.hashes[r.seq] = r.head

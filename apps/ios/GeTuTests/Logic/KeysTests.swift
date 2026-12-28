@@ -93,7 +93,7 @@ final class KeysTests: XCTestCase {
     private func signerAccount(_ pk: Bytes) -> String {
         var all = (club["entries"] as! [Case]).map { $0["entry"] as! Case }
         all += [(club["fork"] as! Case)["entry"] as! Case, (club["entry_6_by_coach"] as! Case)["entry"] as! Case]
-        for c in club["cases"] as! [Case] { all += (c["entries"] as! [Case]).map { $0["entry"] as! Case } }
+        for c in (club["cases"] as! [Case]) + (club["refused"] as! [Case]) { all += (c["entries"] as! [Case]).map { $0["entry"] as! Case } }
         return all.first { ($0["s_pk"] as? String) == pk.hex }.map { $0["account_id"] as! String } ?? "unknown"
     }
     private func chain(_ list: [Case]) -> [(raw: Bytes, sig: Bytes, signer: String)] {
@@ -119,6 +119,14 @@ final class KeysTests: XCTestCase {
                 var mine = Keys.newAccountKeys(); mine.xPk = hex(o, "x_pk"); mine.sPk = hex(o, "s_pk")
                 XCTAssertEqual(r.isOwn(o["account_id"] as! String, mine), o["own"] as? Bool, name)
             }
+        }
+    }
+
+    func testRosterTakesFromTheSheetKeyOnlyAnAdminsNewKey() throws {
+        for c in try XCTUnwrap(club["refused"] as? [Case]) {
+            let name = c["name"] as! String, es = c["entries"] as! [Case]
+            XCTAssertNotNil(Keys.Roster.verify(chain(Array(es.dropLast())), clubId: clubId), name)
+            XCTAssertNil(Keys.Roster.verify(chain(es), clubId: clubId), name)
         }
     }
 
@@ -224,11 +232,20 @@ final class KeysTests: XCTestCase {
         // A key of the wrong length is refused.
         var short = entry(2, r1.head, "role_changed", other, ["club_admin"]); short["x_pk"] = String(other.xPk.hex.dropLast(2))
         XCTAssertNil(Keys.Roster.verify([e1, signed(admin, club, short)], clubId: club))
-        // A recovery_key entry has the nil uuid, no roles and no s_pk.
+        // A recovery_key entry has the nil uuid and no roles; its s_pk is absent in the old form, never null.
         var crk = entry(2, r1.head, "recovery_key", other, []); crk["account_id"] = "00000000-0000-0000-0000-000000000000"
+        let new = try XCTUnwrap(Keys.Roster.verify([e1, signed(admin, club, crk)], clubId: club))
+        XCTAssertEqual(new.crkS, other.sPk)
+        crk["s_pk"] = NSNull()
         XCTAssertNil(Keys.Roster.verify([e1, signed(admin, club, crk)], clubId: club))
         crk["s_pk"] = nil
-        XCTAssertEqual(Keys.Roster.verify([e1, signed(admin, club, crk)], clubId: club)?.recoveryKey, other.xPk)
+        let old = try XCTUnwrap(Keys.Roster.verify([e1, signed(admin, club, crk)], clubId: club))
+        XCTAssertEqual(old.recoveryKey, other.xPk)
+        // A later entry of the old form leaves no older signing key behind.
+        var next = entry(3, new.head, "recovery_key", other, []); next["account_id"] = crk["account_id"]; next["s_pk"] = nil
+        var first = crk; first["s_pk"] = other.sPk.hex
+        let both = try XCTUnwrap(Keys.Roster.verify([e1, signed(admin, club, first), signed(admin, club, next)], clubId: club))
+        XCTAssertNil(both.crkS)
     }
 
     func testTheSheetReaderIgnoresAnyWhitespace() {
