@@ -2,7 +2,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
-import { PlatformSystem } from './PlatformSystem'
+import { openShot, PlatformSystem } from './PlatformSystem'
 
 const settings = { backupEnabled: true, backupTime: '02:00', backupKeepDays: 14, sessionDays: 30, maxFailedLogins: 5, lockMinutes: 15, passwordMinLength: 10, inviteDays: 7, webmasterEmail: '', resetMinutes: 60, passwordResetEnabled: true, privacyUrl: '' }
 
@@ -35,5 +35,13 @@ describe('platform feedback', () => {
     const out = html('feedback', [{ ...row, id: '1', text: 'Offene Nachricht', textSealed: null }, { ...row, id: '2', text: '', textSealed: 'AQ' }])
     expect(out).toContain('Offene Nachricht')
     expect(out).toContain('Gesperrt')
+    expect(out).not.toContain('Bildschirmfoto ansehen')
+    expect(html('feedback', [{ ...row, id: '3', clubId: 'c', text: 'x', hasScreenshot: true }])).toContain('Bildschirmfoto ansehen')
+  })
+
+  it('shows a plain screenshot as is and asks for the key for a sealed one', async () => {
+    const png = new Blob(['x'], { type: 'image/png' })
+    expect(await openShot(png, null)).toBe(png)
+    expect(await openShot(new Blob(['x'], { type: 'application/octet-stream' }), null)).toBeNull()
   })
 })

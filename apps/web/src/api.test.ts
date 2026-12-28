@@ -22,6 +22,12 @@ it('platform feedback asks only for the filters that are set', async () => {
   expect(f.mock.calls.map((c) => (c as unknown as [string])[0])).toEqual(['/api/v2/platform/feedback?', '/api/v2/platform/feedback?clubId=c1&status=new'])
 })
 
+it('a feedback screenshot resolves to its bytes, not to parsed JSON', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => new Response('x', { headers: { 'Content-Type': 'application/octet-stream' } })))
+  const shot = await api.platformFeedbackScreenshot('c1', 'f1')
+  expect([shot.type, await shot.text()]).toEqual(['application/octet-stream', 'x'])
+})
+
 it('every request carries X-Client and a 426 raises the outdated event', async () => {
   const f = vi.fn(async () => new Response('{"code":"client_outdated"}', { status: 426 }))
   vi.stubGlobal('fetch', f)

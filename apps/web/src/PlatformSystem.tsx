@@ -170,7 +170,7 @@ function PlatformLog() {
   )
 }
 
-/** All feedback of all clubs, read only; the screenshot and «erledigt» stay in the club's own admin. */
+/** All feedback of all clubs, read only; «erledigt» stays in the club's own admin. */
 function PlatformFeedback() {
   const [f, setF] = useState<{ clubId?: string; status?: string }>({})
   const clubs = useQuery({ queryKey: ['platform', 'clubs'], queryFn: api.platformClubs })
@@ -211,7 +211,7 @@ function PlatformFeedback() {
                 <td>{r.person?.name ?? '–'}</td>
                 <td>{KIND_LABEL[r.kind]}</td>
                 <td>{!r.page ? <span className="muted">–</span> : safePath(r.page.path) ? <a href={r.page.path}>{r.page.title || r.page.path}</a> : r.page.title || r.page.path}</td>
-                <td title={text ?? undefined}>{text === null ? <span className="muted">Gesperrt</span> : text.length > 80 ? <details><summary>{shorten(text)}</summary>{text}</details> : text}{r.hasScreenshot && <small className="muted block">mit Bildschirmfoto</small>}</td>
+                <td title={text ?? undefined}>{text === null ? <span className="muted">Gesperrt</span> : text.length > 80 ? <details><summary>{shorten(text)}</summary>{text}</details> : text}{r.hasScreenshot && <Screenshot clubId={r.clubId} id={r.id} sk={sk} />}</td>
                 <td>{r.status === 'new' ? <span className="chip">Neu</span> : <span className="chip none">Erledigt</span>}</td>
               </tr>
               )
@@ -221,6 +221,37 @@ function PlatformFeedback() {
         </table>
       </div>
     </section>
+  )
+}
+
+/** A sealed screenshot comes as `application/octet-stream`; null means it needs the feedback key first. */
+export async function openShot(shot: Blob, sk: Uint8Array | null) {
+  if (shot.type !== 'application/octet-stream') return shot
+  return sk ? new Blob([openFeedbackBox(new Uint8Array(await shot.arrayBuffer()), sk) as BlobPart]) : null
+}
+
+function Screenshot({ clubId, id, sk }: { clubId: string; id: string; sk: Uint8Array | null }) {
+  const [shot, setShot] = useState<Blob | null>(null)
+  const [src, setSrc] = useState('')
+  const [error, setError] = useState('')
+  const load = () => api.platformFeedbackScreenshot(clubId, id).then((b) => { setError(''); setShot(b) }, () => setError('Das Bildschirmfoto konnte nicht geladen werden.'))
+  useEffect(() => {
+    if (!shot) return
+    let url = ''
+    let gone = false
+    openShot(shot, sk).then((img) => {
+      if (gone) return
+      if (img) setSrc(url = URL.createObjectURL(img))
+      setError(img ? '' : 'Gib zuerst den geheimen Feedback-Schlüssel ein.')
+    }, () => { if (!gone) setError('Bildschirmfoto nicht lesbar.') })
+    return () => { gone = true; if (url) URL.revokeObjectURL(url); setSrc('') }
+  }, [shot, sk])
+  return (
+    <div>
+      <small className="muted block">mit Bildschirmfoto</small>
+      {src ? <img src={src} alt="Bildschirmfoto zum Feedback" style={{ maxWidth: '100%' }} /> : <button type="button" className="link" onClick={load}>Bildschirmfoto ansehen</button>}
+      {error && <p role="alert" className="error">{error}</p>}
+    </div>
   )
 }
 

@@ -298,6 +298,7 @@ async function req<T>(method: string, path: string, body?: unknown, raw?: boolea
     }
     throw new ApiError(res.status, p?.code ?? 'unknown', typeof p?.retryAfter === 'number' ? p.retryAfter : undefined, typeof p?.reason === 'string' ? p.reason : undefined)
   }
+  if (/^(image\/|application\/octet-stream)/.test(res.headers.get('Content-Type') ?? '')) return (await res.blob()) as T
   // 204 and bodiless 202 answers have no JSON to parse.
   const text = await res.text()
   return (text ? JSON.parse(text) : undefined) as T
@@ -437,6 +438,7 @@ export const api = {
   mailStatus: () => req<MailStatus>('GET', '/system/mail'),
   sendTestMail: () => req<void>('POST', '/system/mail/test'),
   platformFeedback: (f: { clubId?: string; status?: string }) => req<PlatformFeedback[]>('GET', `/platform/feedback?${platformFeedbackQuery(f)}`),
+  platformFeedbackScreenshot: (clubId: string, id: string) => req<Blob>('GET', `/platform/feedback/${id}/screenshot?clubId=${clubId}`),
   sendFeedback: (body: unknown) => req<Feedback>('POST', '/feedback', body),
   feedback: () => planNamed(req<Feedback[]>('GET', '/feedback'), (d, k, r) => d.openFeedback(k, r)),
   patchFeedback: (id: string, status: 'new' | 'done') => req<Feedback>('PATCH', `/feedback/${id}`, { status }),
