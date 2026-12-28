@@ -11,7 +11,10 @@ const tabs = (roles: string[]) => {
   const html = renderToStaticMarkup(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={['/admin/trainingsplan']}>
-        <Routes><Route element={<Outlet context={me} />}><Route path="/admin/*" element={<Admin />} /></Route></Routes>
+        {/* The same nesting as main.tsx and App.tsx, because the router resolves relative tab links by it. */}
+        <Routes><Route path="*" element={
+          <Routes><Route element={<Outlet context={me} />}><Route path="/admin" element={<Admin />}><Route path="trainingsplan" element={null} /></Route></Route></Routes>
+        } /></Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
