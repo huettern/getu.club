@@ -77,6 +77,31 @@ describe('keys.json: roster', () => {
     expect(adminKeys(r).map(k.hex).sort()).toEqual([R.signers.admin, R.signers.second].sort())
   })
 
+  it('derives crk_s from the club recovery secret', () => {
+    const c = k.crkSigner(h(v.crk_s.crk_sk))
+    expect(k.hex(c.sPk)).toBe(v.crk_s.s_pk)
+    expect(k.hex(c.sSk.subarray(0, 32))).toBe(v.crk_s.seed)
+    expect(verifyRoster(club, chain(5)).crkS).toBe(v.crk_s.s_pk)
+  })
+
+  it.each<any>(R.refused)('refuses the last entry of $name', (c: any) => {
+    expect(verifyRoster(club, c.entries.slice(0, -1).map(row)).head!.seq).toBe(c.entries.length - 1)
+    expect(() => verifyRoster(club, c.entries.map(row))).toThrow(RosterError)
+  })
+
+  it('takes a release by crk_s without making it an admin key', () => {
+    const c = R.cases.find((x: any) => x.name === 'sheet_release')
+    const r = verifyRoster(club, c.entries.map(row))
+    expect(adminKeys(r).map(k.hex)).not.toContain(v.crk_s.s_pk)
+    expect([...r.past.values()].flat()).not.toContain(v.crk_s.s_pk)
+  })
+
+  it.each<any>(R.cases)('replays $name and its own keys', (c: any) => {
+    const r = verifyRoster(club, c.entries.map(row))
+    expect(r.head!.hash).toBe(c.head)
+    for (const o of c.own) expect(ownKeyProblem(r, { accountId: o.account_id, xPk: h(o.x_pk), sPk: h(o.s_pk) } as k.Account)).toBe(o.own ? null : 'mismatch')
+  })
+
   it('refuses a fork, a truncation, a coach entry, a bad signature and a changed entry', () => {
     const code = (f: () => unknown) => { try { f() } catch (e) { return e instanceof RosterError ? e.code : 'other' } return 'none' }
     const fork = [...chain(4), row(R.fork)]
@@ -98,7 +123,7 @@ describe('keys.json: roster', () => {
     const crk = k.boxKeypair()
     const e1 = makeEntry(club, null, { kind: 'member_added', accountId: x.accountId, roles: ['club_admin'], xPk: x.xPk, sPk: x.sPk, at: '2026-01-01T00:00:00Z' }, x)
     const r1 = verifyRoster(club, rowsOf([e1]))
-    const e2 = makeEntry(club, r1.head, { kind: 'recovery_key', accountId: NIL, roles: [], xPk: crk.publicKey, at: '2026-01-01T00:01:00Z' }, x)
+    const e2 = makeEntry(club, r1.head, { kind: 'recovery_key', accountId: NIL, roles: [], xPk: crk.publicKey, sPk: k.crkSigner(crk.privateKey).sPk, at: '2026-01-01T00:01:00Z' }, x)
     const e3 = makeEntry(club, verifyRoster(club, rowsOf([e1, e2])).head, { kind: 'member_added', accountId: y.accountId, roles: ['coach'], xPk: y.xPk, sPk: y.sPk, at: '2026-01-01T00:02:00Z' }, x)
     const r = verifyRoster(club, rowsOf([e1, e2, e3]))
     expect(r.crk).toBe(k.hex(crk.publicKey))
@@ -204,13 +229,13 @@ describe('roster entry shape', () => {
   const x = k.newAccount('11111111-1111-4111-8111-111111111111')
   const first = (e: Partial<Parameters<typeof makeEntry>[2]>) =>
     verifyRoster(club, rowsOf([makeEntry(club, null, { kind: 'member_added', accountId: x.accountId, roles: ['club_admin'], xPk: x.xPk, sPk: x.sPk, at: '2026-01-01T00:00:00Z', ...e }, x)]))
-  it('accepts a well-formed entry and refuses odd roles, a bad account id, a short key and a recovery key with roles or a signing key', () => {
+  it('accepts a well-formed entry and refuses odd roles, a bad account id, a short key and a recovery key with roles or an empty signing key', () => {
     expect(first({}).members.size).toBe(1)
     expect(() => first({ roles: ['club_admin', 'root'] })).toThrow()
     expect(() => first({ accountId: 'not-a-uuid' })).toThrow()
     expect(() => first({ xPk: new Uint8Array(31) })).toThrow()
-    const rec = (e: Partial<Parameters<typeof makeEntry>[2]>) => verifyRoster(club, rowsOf([makeEntry(club, null, { kind: 'recovery_key', accountId: NIL, roles: [], xPk: x.xPk, at: '', ...e }, x)]))
+    const rec = (e: Partial<Parameters<typeof makeEntry>[2]>) => verifyRoster(club, rowsOf([makeEntry(club, null, { kind: 'recovery_key', accountId: NIL, roles: [], xPk: x.xPk, sPk: x.sPk, at: '', ...e }, x)]))
     expect(() => rec({ roles: ['club_admin'] })).toThrow()
-    expect(() => rec({ sPk: x.sPk })).toThrow()
+    expect(() => rec({ sPk: new Uint8Array(0) })).toThrow()
   })
 })

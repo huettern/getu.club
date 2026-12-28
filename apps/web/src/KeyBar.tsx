@@ -72,7 +72,10 @@ export function UnlockForm({ me }: { me: Me }) {
   const newKey = (form: HTMLFormElement) => {
     const password = String(new FormData(form).get('pw') ?? '')
     if (askPassword && !password) return setErr('Gib zuerst dein neues Passwort ein.')
-    if (confirm('Ohne das Blatt bekommst du neue Schlüssel. Ein Admin muss dir danach die Vereinsschlüssel neu freigeben. Fortfahren?')) run(() => newKeyAfterReset(me, password))
+    const back = me.roles.includes('club_admin')
+      ? 'Die Vereinsschlüssel bekommst du danach mit dem Wiederherstellungsblatt des Vereins (Seite «Schlüssel») oder von einem anderen Admin zurück.'
+      : 'Ein Admin muss dir danach die Vereinsschlüssel neu freigeben.'
+    if (confirm(`Ohne das Blatt bekommst du neue Schlüssel. ${back} Fortfahren?`)) run(() => newKeyAfterReset(me, password))
   }
   return (
     <form className="auth-form" onSubmit={submit}>

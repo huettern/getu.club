@@ -106,6 +106,7 @@ export const auditSentence = (e: Pick<AuditEntry, 'action' | 'detail'>, n: Audit
     case 'settings.update': return `Einstellungen geändert: ${list(d.keys).map((k) => label(SETTINGS, k)).join(', ')}`
     case 'season.update': return `Saisonbeginn geändert: ${seasonDay(d.from)} zu ${seasonDay(d.to)}`
     case 'pay.rates': return `Ansätze geändert: ${list(d.fields).map((k) => label(RATES, k)).join(', ')}`
+    case 'roster.sheet_release': return 'Neuer Schlüssel mit dem Vereins-Wiederherstellungsblatt freigegeben'
     case 'escrow.on': return 'Hinterlegung des Wiederherstellungsschlüssels bei der Plattform eingeschaltet'
     case 'escrow.off': return 'Hinterlegung des Wiederherstellungsschlüssels bei der Plattform ausgeschaltet'
     case 'backup.auto': return `Automatische Sicherung: ${d.ok ? 'erfolgreich' : 'fehlgeschlagen'}`

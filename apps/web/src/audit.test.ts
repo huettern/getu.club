@@ -62,6 +62,7 @@ const CASES: [string, object, string][] = [
   ['settings.update', { keys: ['clubName'] }, 'Einstellungen geändert: Vereinsname'],
   ['season.update', { from: { startMonth: 8, startDay: 1 }, to: { startMonth: 9, startDay: 1 } }, 'Saisonbeginn geändert: 1. August zu 1. September'],
   ['pay.rates', { fields: ['leiter', 'fahrt'] }, 'Ansätze geändert: Leitung, Fahrt'],
+  ['roster.sheet_release', {}, 'Neuer Schlüssel mit dem Vereins-Wiederherstellungsblatt freigegeben'],
   ['escrow.on', {}, 'Hinterlegung des Wiederherstellungsschlüssels bei der Plattform eingeschaltet'],
   ['escrow.off', {}, 'Hinterlegung des Wiederherstellungsschlüssels bei der Plattform ausgeschaltet'],
   ['backup.auto', { ok: true }, 'Automatische Sicherung: erfolgreich'],

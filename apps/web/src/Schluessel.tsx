@@ -37,6 +37,9 @@ export function AdminKeys() {
     } catch (e) {
       const own: Record<string, string> = {
         bad_sheet: 'Das Blatt stimmt nicht oder gehört nicht zum Verein.',
+        not_listed: 'Dein Konto steht nicht als Admin in der Mitgliederliste. Das Vereinsblatt hilft nur Admins, die dort stehen.',
+        old_sheet: 'Dieses Vereinsblatt ist von der alten Art und kann deinen neuen Schlüssel nicht freigeben. Lass dich von einem anderen Admin freigeben.',
+        read_only: 'Dieses Gerät kennt einen neueren Schlüssel. Klicke zuerst auf «Schlüssel erneuern» und gib dann das Vereinsblatt nochmals ein.',
         bad_member_key: 'Der Schlüssel dieser Person ist nicht gültig. Gib ihn nicht frei.',
         sheet_void: 'Ein anderer Admin hat den Wiederherstellungsschlüssel des Vereins schon ersetzt. Dein Blatt von eben ist ungültig. Nimm das neue Blatt des anderen Admins.',
       }
@@ -51,6 +54,8 @@ export function AdminKeys() {
   const rotating = c?.keys.scopes.filter((s) => s.rotate).map((s) => s.scope) ?? []
   const setUp = !!c?.roster.head
   const escrowOnNow = !!c?.keys.escrowAt
+  // Nobody releases their own new key: that takes the club sheet or another admin.
+  const ownKey = (t: RosterTodo) => t.action === 'key' && t.accountId === me.accountId
   // A new club sheet opens only what this admin holds, so every current key has to be open here.
   const clubOpen = !!c && !c.readOnly.length && !!fields?.bk && [1, 2, 3].every((s) => fields.current.has(s))
   const escrowSubmit = (e: FormEvent<HTMLFormElement>) => (e.preventDefault(), run(() => escrowOn(me, String(new FormData(e.currentTarget).get('sheet')))))
@@ -82,9 +87,13 @@ export function AdminKeys() {
             {rotating.length > 0 && (
               <>
                 <p>Es braucht neue Schlüssel, weil jemand einen Zugang verloren hat.<Help id="neue-schluessel" /></p>
-                <button type="button" className="btn primary" disabled={busy || c.todo.length > 0} onClick={() => run(() => rotate(me, rotating))}>Neue Schlüssel erstellen</button>
-                {c.todo.length > 0 && <p className="muted sm">Gib zuerst die wartenden Mitglieder frei.</p>}
+                <button type="button" className="btn primary" disabled={busy} onClick={() => run(() => rotate(me, rotating))}>Neue Schlüssel erstellen</button>
               </>
+            )}
+            {c.roster.crk && !c.roster.crkS && clubOpen && (
+              <p role="status">Euer Vereinsblatt ist von der alten Art: Es kann keinen neuen Admin-Schlüssel freigeben. {escrowOnNow
+                ? 'Drucke ein neues: Schalte unten die Treuhand aus, dabei entsteht ein neues Blatt. Danach kannst du sie wieder einschalten.'
+                : 'Drucke unten mit «Neues Vereinsblatt drucken» ein neues.'}</p>
             )}
           </>
         )}
@@ -97,8 +106,10 @@ export function AdminKeys() {
           <ul>
             {c.todo.map((t) => (
               <li key={t.accountId + t.action}>
-                <strong>{name(t.personId)}</strong>: {ACTION[t.action]}. {t.action !== 'remove' && <>Du gibst frei als: {roleLabels(t.roles) || 'keine Rolle'}. </>}{t.sPk && t.action !== 'role' && <>Prüfsumme des Schlüssels: <code>{fingerprint(unb64(t.sPk))}</code>. </>}
-                <button type="button" className="btn" disabled={busy} aria-label={`${name(t.personId)} ${t.action === 'remove' ? 'entfernen' : 'freigeben'}`} onClick={() => run(() => approve(me, t))}>{t.action === 'remove' ? 'Entfernen' : 'Freigeben'}</button>
+                <strong>{name(t.personId)}</strong>: {ACTION[t.action]}. {t.action !== 'remove' && !ownKey(t) && <>Du gibst frei als: {roleLabels(t.roles) || 'keine Rolle'}. </>}{t.sPk && t.action !== 'role' && <>Prüfsumme des Schlüssels: <code>{fingerprint(unb64(t.sPk))}</code>. </>}
+                {ownKey(t)
+                  ? <>Das bist du. Gib das Vereinsblatt unten unter «Mit dem Vereinsblatt öffnen» ein oder lass dich von einem anderen Admin freigeben.</>
+                  : <button type="button" className="btn" disabled={busy} aria-label={`${name(t.personId)} ${t.action === 'remove' ? 'entfernen' : 'freigeben'}`} onClick={() => run(() => approve(me, t))}>{t.action === 'remove' ? 'Entfernen' : 'Freigeben'}</button>}
               </li>
             ))}
           </ul>
@@ -127,8 +138,15 @@ export function AdminKeys() {
       {c && setUp && (
         <section>
           <WithHelp id="vereinsblatt"><h2>Mit dem Vereinsblatt öffnen</h2></WithHelp>
-          <form className="auth-form" onSubmit={(e) => (e.preventDefault(), run(async () => void (await recoverClubKeys(me, String(new FormData(e.currentTarget).get('club-sheet'))))))}>
-            <p>Hast du alle Schlüssel verloren, öffnet das Wiederherstellungsblatt des Vereins die Vereinsschlüssel in diesem Tab. Ein Admin mit gültigem Schlüssel muss dir sie danach neu freigeben.</p>
+          <form className="auth-form" onSubmit={(e) => {
+            e.preventDefault()
+            const form = e.currentTarget
+            run(async () => {
+              await recoverClubKeys(me, String(new FormData(form).get('club-sheet')))
+              form.reset()
+            })
+          }}>
+            <p>Hast du deine Schlüssel verloren, zum Beispiel nach einem Zurücksetzen ohne dein eigenes Blatt? Mit dem Wiederherstellungsblatt des Vereins bekommst du sie zurück. Du musst Admin sein, ein anderer Admin ist dafür nicht nötig.</p>
             <label>Wiederherstellungsblatt des Vereins<input name="club-sheet" autoComplete="off" autoCapitalize="none" spellCheck={false} required /></label>
             <button className="btn" disabled={busy}>Öffnen</button>
           </form>
@@ -148,13 +166,13 @@ export function AdminKeys() {
           <WithHelp id="treuhand"><h2>Treuhand</h2></WithHelp>
           {escrowOnNow ? (
             <>
-              <p>Die Treuhand ist eingeschaltet. Die Plattform kann den Wiederherstellungsschlüssel des Vereins öffnen und damit alle Vereinsdaten.</p>
+              <p>Die Treuhand ist eingeschaltet. Die Plattform kann den Wiederherstellungsschlüssel des Vereins öffnen und damit alle Vereinsdaten. Sie kann damit auch den neuen Schlüssel eines Admins freigeben.</p>
               <p>Beim Ausschalten erstellen wir einen neuen Wiederherstellungsschlüssel, neue Vereinsschlüssel und ein neues Blatt. Das alte Blatt ist danach wertlos. Daten, die vorher gespeichert wurden, kann die Plattform mit ihrem Treuhand-Schlüssel weiterhin lesen.</p>
               <button type="button" className="btn" disabled={busy} onClick={() => confirm('Treuhand ausschalten und neue Schlüssel erstellen?') && run(() => escrowOff(me))}>Treuhand ausschalten</button>
             </>
           ) : (
             <form className="auth-form" onSubmit={escrowSubmit}>
-              <p>Mit der Treuhand wird der Wiederherstellungsschlüssel des Vereins verschlüsselt bei der Plattform abgelegt. Dann kann die Plattform ihn öffnen und damit alle Vereinsdaten lesen. Nur einschalten, wenn der Verein bei Verlust aller Schlüssel und Blätter Hilfe der Plattform will.</p>
+              <p>Mit der Treuhand wird der Wiederherstellungsschlüssel des Vereins verschlüsselt bei der Plattform abgelegt. Dann kann die Plattform ihn öffnen und damit alle Vereinsdaten lesen. Sie kann damit auch den neuen Schlüssel eines Admins freigeben. Nur einschalten, wenn der Verein bei Verlust aller Schlüssel und Blätter Hilfe der Plattform will.</p>
               <label>Wiederherstellungsblatt des Vereins<input name="sheet" autoComplete="off" autoCapitalize="none" spellCheck={false} required /></label>
               <button className="btn" disabled={busy}>Treuhand einschalten</button>
             </form>

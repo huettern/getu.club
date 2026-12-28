@@ -65,6 +65,14 @@ const aeadSeal = (key: Uint8Array, ad: Uint8Array, msg: Uint8Array, fixed?: Uint
 const aeadSealWith = (key: Uint8Array, ad: Uint8Array, msg: Uint8Array, nonce: Uint8Array) => cat(nonce, s.crypto_aead_xchacha20poly1305_ietf_encrypt(msg, ad, null, nonce, key))
 const aeadOpen = (key: Uint8Array, ad: Uint8Array, box: Uint8Array) => s.crypto_aead_xchacha20poly1305_ietf_decrypt(null, box.subarray(24), ad, box.subarray(0, 24), key)
 
+/** The signing half of the club recovery key `crk` (spec §7), derived from its secret; it signs only the release of an admin's new key (spec §6.3). */
+export function crkSigner(crkSk: Uint8Array) {
+  const seed = s.crypto_kdf_derive_from_key(32, 1, 'getuCRK_', crkSk)
+  const kp = s.crypto_sign_seed_keypair(seed)
+  wipe(seed)
+  return { sSk: kp.privateKey, sPk: kp.publicKey }
+}
+
 export type Account = { accountId: string; xSk: Uint8Array; xPk: Uint8Array; sSeed: Uint8Array; sSk: Uint8Array; sPk: Uint8Array }
 export function accountFrom(accountId: string, xSk: Uint8Array, sSeed: Uint8Array): Account {
   const sg = s.crypto_sign_seed_keypair(sSeed)

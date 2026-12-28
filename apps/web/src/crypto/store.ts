@@ -12,8 +12,6 @@ export type KeyState = {
   recoveryNeeded?: boolean
   /** A recovery sheet to show once, for the account or the club. */
   sheet?: { club: boolean; text: string }
-  /** Club keys opened with the club recovery sheet (scope, epoch, key), until this tab locks. */
-  recovered?: { scope: number; epoch: number; ck: Uint8Array }[]
   /** Keys to open and seal the club's fields with (spec §5), set by every club load; plaintext shows until then. */
   fields?: FieldKeys
   error?: string

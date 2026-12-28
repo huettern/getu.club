@@ -248,9 +248,13 @@ function heldKeys(me: Me, c: ClubCtx) {
 }
 const currentKeys = (c: ClubCtx, held: ReturnType<typeof heldKeys>) => new Map(held.filter((h) => h.epoch === currentOf(c.keys, h.scope)).map((h) => [h.scope, h]))
 
-/** One key wrapped to every member of the roster who is entitled to the scope, and to the club recovery key. */
-function wrapsOf(clubId: string, roster: Roster, scope: number, epoch: number, ck: Uint8Array, signer: k.Account) {
-  const ws = [...roster.members].filter(([, m]) => !m.removed && scopesOf(m.roles).includes(scope)).map(([id, m]) => k.makeWrap(clubId, scope, epoch, id, k.unhex(m.xPk), ck, signer))
+/**
+ * One key wrapped to every member of the roster who is entitled to the scope, and to the club recovery key. What still waits in `todo` is left out (ADR 0028):
+ * no wrap to a key that is to change or an account that is to go, and for a role change only the scopes that both role sets give.
+ */
+function wrapsOf(clubId: string, { roster, todo }: ClubCtx, scope: number, epoch: number, ck: Uint8Array, signer: k.Account) {
+  const waits = (id: string) => todo.some((t) => t.accountId === id && (t.action === 'key' || t.action === 'remove' || (t.action === 'role' && !scopesOf(t.roles).includes(scope))))
+  const ws = [...roster.members].filter(([id, m]) => !m.removed && scopesOf(m.roles).includes(scope) && !waits(id)).map(([id, m]) => k.makeWrap(clubId, scope, epoch, id, k.unhex(m.xPk), ck, signer))
   return roster.crk ? [...ws, k.makeWrap(clubId, scope, epoch, null, k.unhex(roster.crk), ck, signer)] : ws
 }
 
@@ -275,11 +279,14 @@ async function putWraps(me: Me, build: (c: ClubCtx) => k.Wrap[], replacing?: str
   }
 }
 
-/** Appends on the head it has just read; once more when another admin was faster (409 `roster_stale`). */
-async function append(me: Me, e: Parameters<typeof makeEntry>[2]) {
+type NewEntry = Parameters<typeof makeEntry>[2]
+/** Appends on the head it has just read; once more when another admin was faster (409 `roster_stale`). A function judges each freshly read roster; null appends nothing. */
+async function append(me: Me, e: NewEntry | ((roster: Roster) => NewEntry | null), signer: Pick<k.Account, 'sSk'> = need()) {
   for (let i = 0; ; i++) {
     const { roster } = await loadRoster(me)
-    const x = makeEntry(me.club!.id, roster.head, e, need())
+    const entry = typeof e === 'function' ? e(roster) : e
+    if (!entry) return
+    const x = makeEntry(me.club!.id, roster.head, entry, signer)
     try {
       return await api.appendRoster(x.entry, x.sig)
     } catch (err) {
@@ -290,7 +297,7 @@ async function append(me: Me, e: Parameters<typeof makeEntry>[2]) {
 
 /** The next epochs of the scopes, one request each (the server takes only current + 1), wrapped to the entitled members and the club recovery key (spec §6.4). */
 export async function rotate(me: Me, scopes: number[], force = false) {
-  for (const s of scopes.filter((x) => x !== 131)) await putWraps(me, (c) => (currentOf(c.keys, s) ? wrapsOf(me.club!.id, c.roster, s, currentOf(c.keys, s) + 1, k.random(32), need()) : []), undefined, force)
+  for (const s of scopes.filter((x) => x !== 131)) await putWraps(me, (c) => (currentOf(c.keys, s) ? wrapsOf(me.club!.id, c, s, currentOf(c.keys, s) + 1, k.random(32), need()) : []), undefined, force)
 }
 /** After an entry that marks rotation (spec §6.4: the appending client creates the next epochs itself). */
 export const rotatePending = async (me: Me) => rotate(me, (await api.clubKeys()).scopes.filter((s) => s.rotate).map((s) => s.scope))
@@ -322,15 +329,17 @@ export async function setupClub(me: Me) {
     roster = (await loadRoster(me)).roster
   }
   const missing = SCOPES.filter((s) => !keys.scopes.some((x) => x.scope === s))
-  if (missing.length) await putWraps(me, (c) => missing.filter((s) => !c.keys.scopes.some((x) => x.scope === s)).flatMap((s) => wrapsOf(me.club!.id, c.roster, s, 1, k.random(32), a)))
+  if (missing.length) await putWraps(me, (c) => missing.filter((s) => !c.keys.scopes.some((x) => x.scope === s)).flatMap((s) => wrapsOf(me.club!.id, c, s, 1, k.random(32), a)))
 }
 
 /** A new club recovery key as a `recovery_key` entry. The sheet is shown before the append and withdrawn when it fails: a key that never landed must not be printed. */
 async function newCrkEntry(me: Me) {
   const crk = k.boxKeypair()
+  const { sPk, sSk } = k.crkSigner(crk.privateKey)
+  k.wipe(sSk)
   setKeyState({ sheet: { club: true, text: sheetText(crk.privateKey) } })
   try {
-    await append(me, { kind: 'recovery_key', accountId: NIL, roles: [], xPk: crk.publicKey, at: now() })
+    await append(me, { kind: 'recovery_key', accountId: NIL, roles: [], xPk: crk.publicKey, sPk, at: now() })
   } catch (e) {
     setKeyState({ sheet: undefined })
     throw e
@@ -412,17 +421,41 @@ export async function escrowOff(me: Me) {
   await api.deleteEscrow()
 }
 
-/** Opens every club key the club recovery sheet gives (ADR 0023 decision 4): the sheet must match the roster's `crk.pk`, whose first 16 bytes the wraps sign. The keys stay in memory. */
+/**
+ * For an admin whose account key is new and who has only the club recovery sheet (spec §7, ADR 0028), each step safe to repeat: release the own key with `crk_s`,
+ * create the epochs that release asks for, wrap what the sheet opens to the own account, and load the club from those wraps. Nothing opened with the sheet is kept.
+ */
 export async function recoverClubKeys(me: Me, text: string) {
+  notInSupport()
   await k.loadSodium()
   const sk = parseSheet(text)
-  const c = await loadClub(me)
-  const pk = sk && k.scalarBase(sk)
-  if (!sk || !pk || !c.roster.crk || k.hex(pk) !== c.roster.crk) throw new Error('bad_sheet')
-  const recovered = c.keys.wraps.filter((w) => w.accountId === null).flatMap((w) => {
-    const ck = tryOpen(me, c.roster, c.keys, w, { xPk: pk, xSk: sk })
-    return ck ? [{ scope: w.scope, epoch: w.epoch, ck }] : []
-  })
-  setKeyState({ recovered })
-  return recovered.length
+  if (!sk) throw new Error('bad_sheet')
+  const a = need()
+  const pk = k.scalarBase(sk)
+  const crkS = k.crkSigner(sk)
+  const check = (roster: Roster) => {
+    if (roster.crk !== k.hex(pk)) throw new Error('bad_sheet')
+  }
+  try {
+    await append(me, (roster) => {
+      check(roster)
+      const m = roster.members.get(a.accountId)
+      if (!m || m.removed || !m.roles.includes('club_admin')) throw new Error('not_listed')
+      if (!ownKeyProblem(roster, a)) return null
+      if (!roster.crkS) throw new Error('old_sheet') // a sheet from before `crk_s` opens the keys but releases nothing
+      return { kind: 'key_changed', accountId: a.accountId, roles: m.roles, xPk: a.xPk, sPk: a.sPk, at: now() }
+    }, crkS)
+    await rotatePending(me)
+    await putWraps(me, (c) => {
+      check(c.roster)
+      const mine = (w: Stored) => c.keys.wraps.some((x) => x.accountId === a.accountId && x.scope === w.scope && x.epoch === w.epoch)
+      return c.keys.wraps.filter((w) => w.accountId === null && !mine(w)).flatMap((w) => {
+        const ck = tryOpen(me, c.roster, c.keys, w, { xPk: pk, xSk: sk })
+        return ck ? [k.makeWrap(me.club!.id, w.scope, w.epoch, a.accountId, a.xPk, ck, a)] : []
+      })
+    })
+    await loadClub(me)
+  } finally {
+    k.wipe(sk, crkS.sSk)
+  }
 }
