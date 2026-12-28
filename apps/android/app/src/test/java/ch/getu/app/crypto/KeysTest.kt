@@ -111,11 +111,13 @@ class KeysTest {
     private val roster get() = root.getValue("club_roster").jsonObject
     private val clubId get() = roster.hex("club_id")
     private fun raw(c: JsonObject, signers: Map<String, String>) =
-        RawEntry(c.getValue("entry").jsonObject.getValue("seq").jsonPrimitive.long.toInt(), c.hex("canonical"), c.hex("sig"), signers.getValue(c.str("signer_pk")))
+        RawEntry(c.getValue("entry").jsonObject.getValue("seq").jsonPrimitive.long.toInt(), c.hex("canonical"), c.hex("sig"), signers[c.str("signer_pk")] ?: "00000000-0000-0000-0000-000000000000")
 
     private fun chain() = roster.getValue("entries").jsonArray.map { it.jsonObject }
     // Which account holds which signing key: every key the chain lists.
-    private fun signers(): Map<String, String> = (chain() + listOf(roster.getValue("fork").jsonObject, roster.getValue("entry_6_by_coach").jsonObject))
+    private fun signers() = signersOf(chain() + listOf(roster.getValue("fork").jsonObject, roster.getValue("entry_6_by_coach").jsonObject))
+    // A recovery key entry has the nil account, so `crk_s` maps to it; a key no entry lists gets it too.
+    private fun signersOf(entries: List<JsonObject>): Map<String, String> = entries
         .flatMap { c -> c.getValue("entry").jsonObject.let { e -> listOfNotNull(e["s_pk"]?.jsonPrimitive?.content?.let { it to e.getValue("account_id").jsonPrimitive.content }) } }.toMap()
 
     @Test fun rosterChain() {
@@ -136,7 +138,7 @@ class KeysTest {
     @Test fun rosterOwnKeyCases() {
         for (c in roster.getValue("cases").jsonArray.map { it.jsonObject }) {
             val es = c.getValue("entries").jsonArray.map { it.jsonObject }
-            val sg = es.associate { it.getValue("entry").jsonObject.let { e -> e.getValue("s_pk").jsonPrimitive.content to e.getValue("account_id").jsonPrimitive.content } }
+            val sg = signersOf(es)
             val r = RosterCheck.verify(clubId, es.map { raw(it, sg) })
             assertEquals(c.str("name"), c.str("head"), r.hashes.last().toHexString())
             for (o in c.getValue("own").jsonArray.map { it.jsonObject }) {
@@ -144,6 +146,16 @@ class KeysTest {
                 if (o.getValue("own").jsonPrimitive.boolean) assertTrue(c.str("name"), r.members.containsKey(o.str("account_id")))
                 assertEquals(c.str("name"), !o.getValue("own").jsonPrimitive.boolean, r.ownKeyMismatch(o.str("account_id"), o.hex("x_pk"), o.hex("s_pk")))
             }
+        }
+    }
+
+    @Test fun rosterRefusedChains() {
+        for (c in roster.getValue("refused").jsonArray.map { it.jsonObject }) {
+            val es = c.getValue("entries").jsonArray.map { it.jsonObject }
+            val sg = signersOf(es)
+            val raws = es.map { raw(it, sg) }
+            RosterCheck.verify(clubId, raws.dropLast(1))
+            assertThrows(c.str("name"), CryptoRefused::class.java) { RosterCheck.verify(clubId, raws) }
         }
     }
 

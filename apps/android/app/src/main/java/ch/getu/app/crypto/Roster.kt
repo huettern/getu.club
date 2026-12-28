@@ -42,6 +42,7 @@ object RosterCheck {
         if (entries.isEmpty()) throw CryptoRefused("empty roster")
         val members = HashMap<String, RosterMember>()
         var crk: ByteArray? = null
+        var crkS: ByteArray? = null
         val hashes = ArrayList<ByteArray>()
         val adminKeys = HashMap<String, MutableList<ByteArray>>()
         for ((i, raw) in entries.withIndex()) try {
@@ -55,18 +56,22 @@ object RosterCheck {
             val x = o["x_pk"]?.jsonPrimitive?.content?.hexToByteArray()
             val s = o["s_pk"]?.jsonPrimitive?.content?.hexToByteArray()
             if (o["seq"]?.jsonPrimitive?.int != raw.seq || o["prev_hash"]?.jsonPrimitive?.content != prev.toHexString() || kind !in KINDS || id == null || roles == null || x?.size != 32 || (s != null && s.size != 32)) throw CryptoRefused("roster entry malformed")
-            // The first entry is the founding admin's own, signed with the key it lists; every later one by an admin of the roster so far.
+            // The first entry is the founding admin's own, signed with the key it lists; every later one by an admin of the roster so far, or a release below.
+            fun signedBy(key: ByteArray?) = key != null && Sodium.verify(raw.sig, "getu/v1/roster|".toByteArray() + clubId + raw.entry, key)
+            // The one entry the club sheet's key may sign (spec §6.3, ADR 0028): a listed club admin's new key, with the same roles. The server does not sign `signerAccountId`, so it plays no part.
+            fun sheetRelease() = kind == "key_changed" && members[id].let { it != null && !it.removed && "club_admin" in it.roles && it.roles == roles } && signedBy(crkS)
             val signerKey = if (i == 0) s else members[raw.signerAccountId]?.takeIf { raw.signerAccountId.isNotEmpty() && !it.removed && "club_admin" in it.roles }?.sPk
             if (i == 0 && (kind != "member_added" || "club_admin" !in roles || id != raw.signerAccountId)) throw CryptoRefused("first roster entry")
-            if (signerKey == null || !Sodium.verify(raw.sig, "getu/v1/roster|".toByteArray() + clubId + raw.entry, signerKey)) throw CryptoRefused("roster signer")
+            if (!signedBy(signerKey) && !sheetRelease()) throw CryptoRefused("roster signer")
+            // Only a recovery key entry stored before ADR 0028 has no `s_pk`.
+            if (s == null && kind != "recovery_key") throw CryptoRefused("entry without s_pk")
             when (kind) {
-                "recovery_key" -> { if (id != NIL || roles.isNotEmpty() || s != null) throw CryptoRefused("recovery_key entry"); crk = x }
+                "recovery_key" -> { if (id != NIL || roles.isNotEmpty()) throw CryptoRefused("recovery_key entry"); crk = x; crkS = s }
                 "member_removed" -> members[id] = (members[id] ?: throw CryptoRefused("removing an unknown member")).let { RosterMember(it.xPk, it.sPk, it.roles, true) }
                 else -> {
-                    if (s == null) throw CryptoRefused("entry without s_pk")
                     if (kind != "member_added" && id !in members) throw CryptoRefused("$kind for an unknown member")
-                    members[id] = RosterMember(x, s, roles, false)
-                    if ("club_admin" in roles) adminKeys.getOrPut(id) { ArrayList() }.let { l -> if (l.none { it.contentEquals(s) }) l += s }
+                    members[id] = RosterMember(x, s!!, roles, false)
+                    if ("club_admin" in roles) adminKeys.getOrPut(id) { ArrayList() }.let { l -> if (l.none { it.contentEquals(s) }) l += s!! }
                 }
             }
             hashes += Sodium.hash(32, prev + raw.entry)
