@@ -5,7 +5,6 @@ import ch.getu.api.models.PersonRef
 import ch.getu.api.models.Season
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
@@ -42,23 +41,13 @@ class PayTest {
         assertFalse(validRange("2026-01-02", "2026-01-01"))
         assertFalse(validRange("2025-01-01", "2026-02-05")) // 400 days or more
         assertTrue(validRange("2025-01-01", "2026-02-03"))
-        assertEquals("Endet am Tag davor: 31. Juli. Aktuelle Saison 2026/27 · 1. Aug. 2026 – 31. Juli 2027.", seasonLine(DEFAULT_SEASON, now))
     }
 
-    @Test fun moneyAndFormula() {
+    @Test fun money() {
         assertEquals("3'000.00", chf(3000.0))
         assertEquals("605.00", chf(605.0))
         assertEquals("1'234'567.50", chf(1234567.5))
         assertEquals("0.00", chf(0.0))
-        assertEquals("18 × 30.00 + 3 × 15.00 + 1 Fahrt × 20.00 = CHF 605.00", formula(18, 3, 1, 30.0, 15.0, 20.0, 605.0))
-        assertEquals("22 × 15.00 + 2 Fahrten × 20.00 = CHF 370.00", formula(0, 22, 2, 30.0, 15.0, 20.0, 370.0))
-        assertEquals("Keine Einsätze = CHF 0.00", formula(0, 0, 0, 30.0, 15.0, 20.0, 0.0))
-        assertEquals(30.0, parseRate("30")!!, 0.0)
-        assertEquals(15.5, parseRate(" 15,5 ")!!, 0.0)
-        assertNull(parseRate("1.005"))
-        assertNull(parseRate("-1"))
-        assertNull(parseRate(""))
-        assertNull(parseRate("100000.01"))
     }
 
     @Test fun oneLinePerEinsatz() {

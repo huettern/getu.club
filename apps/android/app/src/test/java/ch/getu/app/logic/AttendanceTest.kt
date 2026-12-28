@@ -293,4 +293,9 @@ class AttendanceTest {
         assertTrue(g.leaderFunctions.first { it.personId == u("x") }.functionCt.endsWith("|${CoachFunction.leiter}"))
         assertTrue(g.leaderFunctions.first { it.personId == u("y") }.functionCt.endsWith("|hilfsleiter"))
     }
+
+    @Test fun aReloadedDayKeepsTheTogglesMadeHere() {
+        // Loaded: a and b present. Here: b off, c on. The other coach's day: a off, b and d present.
+        assertEquals(setOf("c", "d"), reapply(setOf("b", "d"), setOf("a", "b"), setOf("a", "c")))
+    }
 }

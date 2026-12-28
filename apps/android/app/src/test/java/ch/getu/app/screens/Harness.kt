@@ -101,7 +101,10 @@ class FakeServer : ExternalResource() {
     val url get() = server.url("/").toString().trimEnd('/')
 }
 
-fun dates(s: String): String = Regex("__TODAY(?:\\+(\\d+))?__").replace(s) { LocalDate.now().plusDays((it.groupValues[1].ifEmpty { "0" }).toLong()).toString() }
+/** The day every screen test runs on: a fixed one, so that no result depends on the date of the run. */
+val TODAY: LocalDate = LocalDate.parse("2026-12-28")
+
+fun dates(s: String): String = Regex("__TODAY(?:\\+(\\d+))?__").replace(s) { TODAY.plusDays((it.groupValues[1].ifEmpty { "0" }).toLong()).toString() }
 
 private const val W360 = "w360dp-h740dp-xhdpi"
 
@@ -135,6 +138,7 @@ abstract class ScreenTest {
             val app = ApplicationProvider.getApplicationContext<Application>()
             GetuApp.api = Api(app, server.url).also { it.forgetSession() }
             GetuApp.keys = KeyFlow(GetuApp.api, GetuApp.prefs)
+            ch.getu.app.logic.clock = java.time.Clock.fixed(TODAY.atTime(12, 0).atZone(java.time.ZoneId.of("Europe/Zurich")).toInstant(), java.time.ZoneId.of("Europe/Zurich"))
             stubs()
         }
     }

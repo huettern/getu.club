@@ -73,15 +73,21 @@ class UebungenViewModel : ViewModel() {
         state.update { try { State(elementLists(api, GetuApp.keys)) } catch (e: ApiError) { it.copy(error = errText(e)) } }
     }
 
+    /** The id of a list not confirmed yet, per Gerät: a retry after a lost answer must not make a second one. */
+    private var newId: Pair<String?, UUID>? = null
+
     /** «Neue Übung oder Liste» (new routine or list): an empty one called «Neue Übung» (with its Gerät) or «Neue Liste»; the new id, or null with the error in the state. */
     suspend fun create(app: String?): UUID? {
         val api = GetuApp.api
         val routine = app != null
         return try {
-            val id = UUID.randomUUID()
+            val id = newId?.takeIf { it.first == app }?.second ?: UUID.randomUUID().also { newId = app to it }
             val name = if (routine) "Neue Übung" else "Neue Liste"
             val (nameCt, assigneesCt) = GetuApp.keys.listCts(id, name, emptyList(), emptyList())
-            api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = name, items = emptyList(), people = emptyList(), groups = emptyList(), apparatus = app, id = id, nameCt = nameCt, assigneesCt = assigneesCt)) }.id
+            // 409 `id_taken`: the earlier attempt did arrive.
+            try { api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = name, items = emptyList(), people = emptyList(), groups = emptyList(), apparatus = app, id = id, nameCt = nameCt, assigneesCt = assigneesCt)) } } catch (e: ApiError) { if (e.code != "id_taken") throw e }
+            newId = null
+            id
         }
         catch (e: ApiError) { state.update { it.copy(error = errText(e)) }; null }
         catch (e: ch.getu.app.crypto.ReadOnlyScope) { state.update { it.copy(error = ch.getu.app.crypto.READ_ONLY_TEXT) }; null }
@@ -93,7 +99,7 @@ private fun assignees(l: ElementListSummary): String {
     return if (n.size > 2) "${n.size} Zuweisungen" else n.joinToString(", ")
 }
 private fun meta(l: ElementListSummary) =
-    listOfNotNull(code(l.apparatus).ifEmpty { "gemischt" }, l.category?.let { CAT_LABEL[it] }, "${l.itemCount} Elemente", assignees(l).ifEmpty { null }).joinToString(" · ")
+    listOfNotNull(code(l.apparatus).ifEmpty { "gemischt" }, l.category?.let { CAT_LABEL[it] }, "${l.itemCount} ${if (l.itemCount == 1) "Element" else "Elemente"}", assignees(l).ifEmpty { null }).joinToString(" · ")
 
 @Composable
 fun UebungenScreen(snack: SnackbarHostState, onBack: () -> Unit, onCatalogue: () -> Unit, onOpen: (UUID) -> Unit, vm: UebungenViewModel = viewModel()) {

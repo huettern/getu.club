@@ -137,7 +137,7 @@ fun ElementeScreen(snack: SnackbarHostState, lists: Boolean, onBack: () -> Unit,
     var selectedCsv by rememberSaveable { mutableStateOf("") }
     var sheet by rememberSaveable { mutableStateOf("") }
     var onlySel by rememberSaveable { mutableStateOf(false) }
-    var adding by remember { mutableStateOf<List<Int>?>(null) }
+    var adding by rememberSaveable { mutableStateOf<List<Int>?>(null) }
 
     val sw = swCsv.split(',').filter { it in SW }
     val f = Filters(app, sw, if (app.isEmpty()) "" else group, level)
@@ -189,7 +189,7 @@ fun ElementeScreen(snack: SnackbarHostState, lists: Boolean, onBack: () -> Unit,
                     val shown = if (onlySel) index.orEmpty().map { it.e }.filter { it.id in selected } else r.results
                     item {
                         Row(Modifier.fillMaxWidth().padding(start = Tok.space4, end = Tok.space2), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                            Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("${shown.size}") }; append(if (onlySel) " ausgewählte Elemente" else " Elemente") }, style = MaterialTheme.typography.labelLarge)
+                            Text(buildAnnotatedString { withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("${shown.size}") }; append(if (onlySel) (if (shown.size == 1) " ausgewähltes Element" else " ausgewählte Elemente") else if (shown.size == 1) " Element" else " Elemente") }, style = MaterialTheme.typography.labelLarge)
                             if (filtered) GTextButton("Filter zurücksetzen", ::reset)
                             if (lists) GTextButton(if (selecting) "Fertig" else "Auswählen", { selecting = !selecting; selectedCsv = ""; onlySel = false })
                         }
@@ -347,14 +347,17 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
     val api = GetuApp.api
     val scope = rememberCoroutineScope()
     var lists by remember { mutableStateOf<List<ElementListSummary>?>(null) }
-    var picked by remember { mutableStateOf<ElementListSummary?>(null) }
+    var pickedId by rememberSaveable { mutableStateOf<java.util.UUID?>(null) }
+    val picked = lists?.find { it.id == pickedId }
     var err by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
-    var newName by remember { mutableStateOf<String?>(null) }
-    var newRoutine by remember { mutableStateOf(false) }
-    var newApp by remember { mutableStateOf("") }
-    var f by remember { mutableStateOf("") }
+    var newName by rememberSaveable { mutableStateOf<String?>(null) }
+    var newRoutine by rememberSaveable { mutableStateOf(false) }
+    var newApp by rememberSaveable { mutableStateOf("") }
+    var f by rememberSaveable { mutableStateOf("") }
     var showApps by remember { mutableStateOf(false) }
+    // The new list keeps its id until the draft changes: a retry after a lost answer must not make a second one.
+    val newId = rememberSaveable(newName, newRoutine, newApp) { java.util.UUID.randomUUID() }
     LaunchedEffect(Unit) {
         try { lists = elementLists(api, GetuApp.keys) } catch (e: ApiError) { lists = emptyList(); err = errText(e) }
     }
@@ -370,9 +373,11 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
         try {
             // A new list is created with its items in one request: two calls once left an empty list behind when the second one failed.
             val target = if (create != null) {
-                val id = java.util.UUID.randomUUID()
+                val id = newId
                 val (nameCt, assigneesCt) = GetuApp.keys.listCts(id, create, emptyList(), emptyList())
-                api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = create, items = ids.map { ElementListInputItemsInner(elementId = it) }, people = emptyList(), groups = emptyList(), apparatus = if (routine) app else null, id = id, nameCt = nameCt, assigneesCt = assigneesCt)) }.let { it.id to create }
+                // 409 `id_taken`: the earlier attempt did arrive.
+                try { api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = create, items = ids.map { ElementListInputItemsInner(elementId = it) }, people = emptyList(), groups = emptyList(), apparatus = if (routine) app else null, id = id, nameCt = nameCt, assigneesCt = assigneesCt)) } } catch (e: ApiError) { if (e.code != "id_taken") throw e }
+                id to create
             }
             else { val t = l!!; api.call { api.elements.appendElementListItems(t.id, AppendElementListItemsRequest(ids)) }; t.id to t.name }
             onDone("${if (ids.size == 1) "1 Element" else "${ids.size} Elemente"} zu «${target.second}» hinzugefügt.")
@@ -381,7 +386,7 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
     }
     @Composable fun row(l: ElementListSummary) =
         Row(
-            Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(picked?.id == l.id, enabled = !busy, onClick = { picked = l; newName = null }, role = Role.RadioButton).padding(horizontal = Tok.space4),
+            Modifier.fillMaxWidth().heightIn(min = 56.dp).selectable(picked?.id == l.id, enabled = !busy, onClick = { pickedId = l.id; newName = null }, role = Role.RadioButton).padding(horizontal = Tok.space4),
             Arrangement.spacedBy(12.dp), Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
@@ -411,8 +416,8 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
         Column(Modifier.imePadding().padding(Tok.space4).padding(bottom = Tok.space2), Arrangement.spacedBy(Tok.space2)) {
             val n = newName
             if (n == null) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Tok.space2)) {
-                GTextButton("Neue Übung", { newName = ""; newRoutine = true; picked = null; newApp = "" }, Modifier.weight(1f))
-                GTextButton("Neue Liste", { newName = ""; newRoutine = false; picked = null }, Modifier.weight(1f))
+                GTextButton("Neue Übung", { newName = ""; newRoutine = true; pickedId = null; newApp = "" }, Modifier.weight(1f))
+                GTextButton("Neue Liste", { newName = ""; newRoutine = false; pickedId = null }, Modifier.weight(1f))
             }
             else {
                 GField(if (newRoutine) "Name der neuen Übung" else "Name der neuen Liste", n, { newName = it.take(120) })

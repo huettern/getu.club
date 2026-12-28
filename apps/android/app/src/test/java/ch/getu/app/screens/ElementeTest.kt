@@ -50,4 +50,14 @@ class ElementeTest : ScreenTest() {
         text("Kippe").performClick()
         waitFor("Dieses Element gibt es nicht.")
     }
+
+    @Test fun aTypedHintSurvivesRotation() {
+        more("Elemente")
+        waitFor("Kippe")
+        text("Kippe").performClick()
+        waitFor("Zuerst an der tiefen Stange üben.")
+        type("Neuer Hinweis", "Arme lang")
+        compose.activityRule.scenario.recreate()
+        waitFor("Arme lang")
+    }
 }

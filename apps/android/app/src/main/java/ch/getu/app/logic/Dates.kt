@@ -15,7 +15,10 @@ private val ZURICH = ZoneId.of("Europe/Zurich")
 private val DAYS = listOf("So", "Mo", "Di", "Mi", "Do", "Fr", "Sa")
 private val MONTHS = listOf("Jan.", "Feb.", "März", "Apr.", "Mai", "Juni", "Juli", "Aug.", "Sep.", "Okt.", "Nov.", "Dez.")
 
-fun today(): String = LocalDate.now(ZURICH).toString()
+/** «Now» of the screens; screen tests fix it, so that no test depends on the day it runs. */
+var clock: java.time.Clock = java.time.Clock.system(ZURICH)
+
+fun today(): String = LocalDate.now(clock).toString()
 
 fun addDays(iso: String, n: Long): String = LocalDate.parse(iso).plusDays(n).toString()
 
@@ -54,7 +57,7 @@ fun formatDate(iso: String): String = iso.split('-').reversed().joinToString("."
 fun releaseDeadline(date: String, start: String) = "${formatDay(addDays(date, -2))}, $start"
 
 /** shortcut: daylight saving time is ignored (48 h = 2 calendar days), the API stays the authority; upgrade if a session ever starts within a night of a clock change. */
-fun canRelease(date: String, start: String, now: LocalDateTime = LocalDateTime.now(ZURICH)): Boolean =
+fun canRelease(date: String, start: String, now: LocalDateTime = LocalDateTime.now(clock)): Boolean =
     LocalDateTime.parse("${addDays(date, -2)}T$start").isAfter(now)
 
 data class Folded(val open: List<String>, val next: List<String>, val later: List<String>)

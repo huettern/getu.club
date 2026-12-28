@@ -2,6 +2,7 @@
 
 package ch.getu.app
 
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -154,7 +155,7 @@ private fun Chips(options: List<String>, selected: String, label: (String) -> St
             val on = o == selected
             Box(
                 Modifier.heightIn(min = 48.dp).defaultMinSize(minWidth = 48.dp).clip(MaterialTheme.shapes.medium).background(if (on) Tok.petrolSoft else Tok.surfaceRaised)
-                    .border(1.dp, if (on) Tok.petrolSoft else Tok.inkMuted, MaterialTheme.shapes.medium).clickable(role = Role.Button) { onPick(o) }.padding(horizontal = Tok.space4),
+                    .border(1.dp, if (on) Tok.petrolSoft else Tok.inkMuted, MaterialTheme.shapes.medium).selectable(on, role = Role.Button) { onPick(o) }.padding(horizontal = Tok.space4),
                 Alignment.Center,
             ) { Text(label(o), style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium)) }
         }
@@ -300,11 +301,17 @@ fun ContestScreen(me: Me, id: UUID, tab: String?, onBack: () -> Unit, onGymnast:
     val enter = c != null && canEnter(me, c)
     val grades = enter && (chosen ?: if (live) "noten" else "rangliste") == "noten"
 
+    // A grade that does not save would be gone with this screen: send first, ask when something is left.
+    val leave = leaveGuard(
+        vm.drafts.isNotEmpty(), onBack, "Nicht gespeicherte Noten", "Noch nicht jede Note ist gespeichert.", "Nochmals senden",
+        onSave = { vm.drafts.keys.toList().forEach(vm::retry); sendGrades() }, onDiscard = { vm.drafts.clear() }, send = ::sendGrades,
+    )
     Column(Modifier.fillMaxSize()) {
-        AppBar(c?.name ?: "Wettkampf", onBack)
+        AppBar(c?.name ?: "Wettkampf", leave)
         PullToRefreshBox(st.refreshing, { scope.launch { vm.load(id) } }, Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Tok.space4), Arrangement.spacedBy(Tok.space4)) {
                 ErrorText(st.notice)
+                if (c == null && st.notice.isEmpty()) Muted("Lädt …")
                 if (c != null) {
                     val (done, all) = progress(c)
                     Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) {
@@ -335,9 +342,7 @@ private fun RankingView(c: CContest, who: Map<UUID, Who>, atMs: Long, onGymnast:
     val cats = lists.map { it.category }.distinct()
     val cat = chip.takeIf { it in cats } ?: ""
     if (cats.size > 1) Chips(listOf("") + cats, cat, { it.ifEmpty { "Alle" } }) { chip = it }
-    var now by remember { mutableStateOf(contestClock()) }
-    LaunchedEffect(atMs) { while (true) { now = contestClock(); delay(1000) } }
-    if (live) Muted("Zwischenstand, aktualisiert vor ${maxOf(0, (now - atMs) / 1000)} Sekunden")
+    if (live) LiveAge(atMs)
     val byPerson = c.entries.associateBy { it.personId }
     lists.filter { cat.isEmpty() || it.category == cat }.forEach { l ->
         val top = topGrades(l.rows.map { byPerson.getValue(it.personId) })
@@ -352,6 +357,14 @@ private fun RankingView(c: CContest, who: Map<UUID, Who>, atMs: Long, onGymnast:
     }
 }
 
+/** Its own composable, so that the tick each second does not recompose the ranking. */
+@Composable
+private fun LiveAge(atMs: Long) {
+    var now by remember { mutableStateOf(contestClock()) }
+    LaunchedEffect(atMs) { while (true) { now = contestClock(); delay(1000) } }
+    Muted("Zwischenstand, aktualisiert vor ${maxOf(0, (now - atMs) / 1000)} Sekunden")
+}
+
 @Composable
 private fun GradesView(c: CContest, who: Map<UUID, Who>, vm: ContestViewModel) {
     val codes = c.entries.flatMap { it.disciplines }.distinct().inPresetOrder()
@@ -363,7 +376,7 @@ private fun GradesView(c: CContest, who: Map<UUID, Who>, vm: ContestViewModel) {
         codes.forEach { d ->
             val on = d == ap
             Column(
-                Modifier.weight(1f).heightIn(min = 56.dp).background(if (on) BLUE else Color.White).clickable(role = Role.Button) { picked = d }
+                Modifier.weight(1f).heightIn(min = 56.dp).background(if (on) BLUE else Color.White).selectable(on, role = Role.Button) { picked = d }
                     .semantics { contentDescription = "${apparatusName(d) ?: d}, ${done(d)} von ${at(d).size} Noten" }, Arrangement.Center, Alignment.CenterHorizontally,
             ) {
                 Text(d, color = if (on) Color.White else Tok.ink, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold))
@@ -495,14 +508,15 @@ fun GymnastScreen(personId: UUID, onBack: () -> Unit, vm: GymnastViewModel = vie
                     val sel = pick.takeIf { it in keys } ?: latest?.let { key(it.category, it.count) } ?: keys.firstOrNull().orEmpty()
                     val best = v.bests.firstOrNull { key(it.category, it.count) == sel }
                     val byId = cs.associateBy { it.id }
-                    val line = listOfNotNull(st.who?.group?.let { "Gruppe $it" }, latest?.let { "startet in ${it.category}" }).joinToString(", ")
+                    val line = listOfNotNull(st.who?.group?.let { if (it.startsWith("Gruppe ")) it else "Gruppe $it" }, latest?.let { "startet in ${it.category}" }).joinToString(", ")
                     if (line.isNotEmpty()) Muted(line)
                     if (best == null) {
                         Text("Noch kein abgeschlossener Wettkampf", style = MaterialTheme.typography.titleMedium)
                         Muted("Sobald ein Wettkampf mit ihren Noten abgeschlossen ist, steht er hier.")
                     } else {
                         if (keys.size in 2..3) GSegmented(keys, keys.indexOf(sel), { pick = keys[it] }) else if (keys.size > 3) Chips(keys, sel) { pick = it }
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tok.radiusTile)).background(BLUE).padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.SpaceBetween, Alignment.Bottom) {
+                        // The season column wraps below the best total when large text leaves no room beside it.
+                        FlowRow(Modifier.fillMaxWidth().clip(RoundedCornerShape(Tok.radiusTile)).background(BLUE).padding(horizontal = 20.dp, vertical = 16.dp), Arrangement.SpaceBetween, Arrangement.spacedBy(Tok.space2)) {
                             Column {
                                 Text("Bestleistung $sel", color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
                                 Text(formatGrade(best.personal.total), color = Color.White, style = MaterialTheme.typography.displayLarge.copy(fontSize = 48.sp, lineHeight = 52.sp, fontWeight = FontWeight.ExtraBold))

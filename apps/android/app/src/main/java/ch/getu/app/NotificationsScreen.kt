@@ -48,7 +48,9 @@ fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -
             Text("Benachrichtigungen, Passwort, E-Mail und Schlüssel gehören zum Konto von ${actingAs.substringBefore(' ')}.", style = MaterialTheme.typography.bodyLarge)
         }
     }
-    LaunchedEffect(Unit) {
+    var attempt by remember { mutableStateOf(0) }
+    LaunchedEffect(attempt) {
+        failed = false
         try { api.call { api.attendance.getMyPreferences() }.also { p = it } } catch (e: ApiError) { failed = true }
     }
     // Android 13 and later asks when the setting is turned on; a «no» leaves the setting saved and says what is missing.
@@ -57,15 +59,18 @@ fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -
         else scope.launch { Push.register(ctx) }
     }
 
-    // Every change saves at once, like the other admin screens (see `AdminKit.kt`); a failed save keeps the edit visible and says why.
+    // Every change saves at once, like the other admin screens (see `AdminKit.kt`); a failed save puts the old value back and says why.
     fun commit(next: Preferences) {
+        val before = p
         p = next; error = ""
         scope.launch {
+            var saved = false
             try {
                 api.call { api.attendance.setMyPreferences(next) }
+                saved = true
                 if (next.notifyAttendance || next.notifyOpenSlots == true) Push.register(ctx)
                 snack.showSnackbar("Gespeichert.")
-            } catch (e: ApiError) { error = errText(e) }
+            } catch (e: ApiError) { error = errText(e); if (!saved && p == next) p = before }
         }
     }
 
@@ -73,7 +78,7 @@ fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -
         AppBar("Benachrichtigungen", onBack)
         val cur = p
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(Tok.space4), Arrangement.spacedBy(Tok.space4)) {
-            if (failed) ErrorText("Die Einstellungen konnten nicht geladen werden.")
+            if (failed) { ErrorText("Die Einstellungen konnten nicht geladen werden."); GButton("Nochmals versuchen", { attempt++ }) }
             else if (cur == null) Muted("Lädt …")
             else {
                 SwitchRow("Wenn eine Gruppe keine Leitung hat", cur.notifyOpenSlots == true, {

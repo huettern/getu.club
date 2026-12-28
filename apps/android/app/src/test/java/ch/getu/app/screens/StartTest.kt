@@ -12,6 +12,7 @@ class StartTest : ScreenTest() {
     override fun stubs() {
         if (testName == "planErrorShowsGermanText") server.problem("GET", "/plan", 500, "internal")
         if (testName == "claimAtATimeYouAlreadyLeadAsksFirst" || testName == "theQuestionClosesWhenAReloadLiftsTheConflict") server.on("GET", "/coach-slots", raw("GET_coach-slots").replace("\"myConflict\": null", """"myConflict": {"groupSession":{"id":"00000000-0000-4000-8000-000000000102"},"group":{"id":"00000000-0000-4000-8000-000000000002","name":"Gruppe B"}}"""))
+        if (testName == "failedTasksAreSaid") server.problem("GET", "/me/tasks", 500, "internal")
     }
 
     @Test fun showsNextTrainingAndClaimsAnOpenSlot() {
@@ -53,5 +54,9 @@ class StartTest : ScreenTest() {
 
     @Test fun planErrorShowsGermanText() {
         waitFor("Der Plan konnte nicht geladen werden.")
+    }
+
+    @Test fun failedTasksAreSaid() {
+        waitFor("Offene Anwesenheiten konnten nicht geladen werden.", substring = true)
     }
 }

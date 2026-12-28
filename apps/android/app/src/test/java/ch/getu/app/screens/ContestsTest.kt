@@ -1,5 +1,7 @@
 package ch.getu.app.screens
 
+import androidx.compose.ui.test.performClick
+
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -175,5 +177,20 @@ class ContestsTest : ScreenTest() {
         shot("turnerin")
         compose.onNode(hasText("Alle Wettkämpfe")).performScrollTo()
         shot("turnerin-entwicklung")
+    }
+
+    @Test fun leavingWithAGradeThatDidNotSaveAsksFirst() {
+        openNoten()
+        pickSr()
+        cell("Jasmin Probe, Schaukelringe").performTextInput("935")
+        cell("Jasmin Probe, Schaukelringe").performImeAction()
+        waitFor("Nicht gespeichert, nochmals senden")
+        compose.onNode(hasContentDescription("Zurück")).performClick()
+        waitFor("Nicht gespeicherte Noten")
+        tap("Abbrechen")
+        waitFor("Nicht gespeichert, nochmals senden")
+        compose.onNode(hasContentDescription("Zurück")).performClick()
+        tap("Verwerfen")
+        waitFor("Noten erfassen")
     }
 }

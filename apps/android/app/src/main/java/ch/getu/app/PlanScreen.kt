@@ -1,5 +1,8 @@
 package ch.getu.app
 
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
@@ -80,14 +83,15 @@ class PlanViewModel : ViewModel() {
         val from = state.value.from
         try {
             val all = planDays(api, GetuApp.keys, LocalDate.parse(from), LocalDate.parse(addDays(from, 13)))
-            state.update { it.copy(all = all, error = false) }
+            // An answer for a range that was left meanwhile must not show under the new header.
+            state.update { if (it.from == from) it.copy(all = all, error = false) else it }
         } catch (e: ApiError) {
-            state.update { it.copy(error = true) }
+            state.update { if (it.from == from) it.copy(error = true) else it }
         }
     }
 
     fun setFrom(from: String) {
-        state.update { it.copy(from = from, all = null) }
+        state.update { it.copy(from = from, all = null, error = false) }
         viewModelScope.launch { reload() }
     }
 
@@ -139,23 +143,32 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
         AppBar("Trainingsplan", actions = {
             IconButton({ vm.setFrom(mondayOf(now)) }) { Icon(Icons.today, "Heute") }
         })
-        Column(Modifier.background(Tok.surfaceRaised).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(Tok.space2)) {
-            Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                IconButton({ vm.setFrom(addDays(from, -7)) }) { Icon(Icons.chevron, "Vorherige Woche", Modifier.rotate(180f)) }
-                Text(tableRange(from), style = MaterialTheme.typography.titleMedium)
-                IconButton({ vm.setFrom(addDays(from, 7)) }) { Icon(Icons.chevron, "Nächste Woche") }
+        @Composable fun weekHeader() {
+            Column(Modifier.background(Tok.surfaceRaised).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(Tok.space2)) {
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    IconButton({ vm.setFrom(addDays(from, -7)) }) { Icon(Icons.chevron, "Vorherige Woche", Modifier.rotate(180f)) }
+                    Text(tableRange(from), style = MaterialTheme.typography.titleMedium)
+                    IconButton({ vm.setFrom(addDays(from, 7)) }) { Icon(Icons.chevron, "Nächste Woche") }
+                }
+                GSegmented(listOf("Tage", "Tabelle"), if (table) 1 else 0, { table = it == 1 })
+                Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2)) {
+                    GChip("Nur meine", mine, { mine = !mine })
+                    // The Tabelle of `apps/web/src/phone.tsx` has no training filter, only «Nur meine»; this board shows both. The web wins where they differ.
+                    if (!table) GChip(trainings.find { it.id.toString() == tid }?.name ?: "Alle Trainings", tid != "all", { pickTraining = true }, dropdown = true)
+                }
             }
-            GSegmented(listOf("Tage", "Tabelle"), if (table) 1 else 0, { table = it == 1 })
-            Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2)) {
-                GChip("Nur meine", mine, { mine = !mine })
-                // The Tabelle of `apps/web/src/phone.tsx` has no training filter, only «Nur meine»; this board shows both. The web wins where they differ.
-                if (!table) GChip(trainings.find { it.id.toString() == tid }?.name ?: "Alle Trainings", tid != "all", { pickTraining = true }, dropdown = true)
-            }
+            HorizontalDivider(color = Tok.line)
         }
-        HorizontalDivider(color = Tok.line)
-        ApparatusLegend()
-        if (st.error) Box(Modifier.padding(Tok.space4)) { ErrorText("Der Plan konnte nicht geladen werden.") }
-        if (st.all == null && !st.error) Box(Modifier.fillMaxWidth().padding(Tok.space6), Alignment.Center) { CircularProgressIndicator(color = Tok.petrol) }
+        @Composable fun notes() {
+            ApparatusLegend()
+            if (st.error) Box(Modifier.padding(Tok.space4)) { ErrorText("Der Plan konnte nicht geladen werden.") }
+            if (st.all == null && !st.error) Box(Modifier.fillMaxWidth().padding(Tok.space6), Alignment.Center) { CircularProgressIndicator(color = Tok.petrol) }
+        }
+        BoxWithConstraints(Modifier.weight(1f)) {
+        // In landscape or with large text a pinned header would fill the screen, so it scrolls with the content.
+        val short = maxHeight < 480.dp * LocalDensity.current.fontScale
+        Column(Modifier.fillMaxSize()) {
+        if (!short) weekHeader()
 
         if (!table) {
             val threshold = with(LocalDensity.current) { 64.dp.toPx() }
@@ -165,10 +178,12 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
                     // Swipe right for the earlier week, left for the later week.
                     detectHorizontalDragGestures(onDragStart = { dx = 0f }, onDragEnd = { if (dx > threshold) vm.setFrom(addDays(from, -7)) else if (dx < -threshold) vm.setFrom(addDays(from, 7)) }) { _, d -> dx += d }
                 },
-                contentPadding = PaddingValues(Tok.space4), verticalArrangement = Arrangement.spacedBy(Tok.space4),
+                contentPadding = PaddingValues(bottom = Tok.space4), verticalArrangement = Arrangement.spacedBy(Tok.space4),
             ) {
+                item { Column { if (short) weekHeader(); notes() } }
+                val side = Modifier.padding(horizontal = Tok.space4)
                 if (next != null) item {
-                    GCard(Modifier.clickable(role = A11yRole.Button) { pick(next.day.date.toString(), next.group.id) }) {
+                    GCard(side.clickable(role = A11yRole.Button) { pick(next.day.date.toString(), next.group.id) }) {
                         Column(Modifier.padding(Tok.space4).fillMaxWidth(), Arrangement.spacedBy(2.dp)) {
                             Text("DEIN NÄCHSTES TRAINING", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
                             Text("${formatDay(next.day.date.toString())} · ${next.group.group.name} · ${next.session.startTime}", style = MaterialTheme.typography.titleMedium)
@@ -177,21 +192,25 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
                         }
                     }
                 }
-                if (st.all != null && cards.isEmpty()) item { Text("In diesen zwei Wochen gibt es keine Trainings.") }
-                if (earlier.isNotEmpty()) item { GButton(if (past) "Frühere Tage ausblenden" else "Frühere Tage anzeigen (${earlier.size})", { past = !past }) }
-                items(shownCards, key = { it.date.toString() }) { d -> DaySection(d, me, ::pick, ::claim) }
+                if (st.all != null && cards.isEmpty()) item { Text("In diesen zwei Wochen gibt es keine Trainings.", side) }
+                if (earlier.isNotEmpty()) item { Box(side) { GButton(if (past) "Frühere Tage ausblenden" else "Frühere Tage anzeigen (${earlier.size})", { past = !past }) } }
+                items(shownCards, key = { it.date.toString() }) { d -> Box(side) { DaySection(d, me, ::pick, ::claim) } }
             }
-        } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(top = Tok.space4)) {
+        } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            if (short) weekHeader()
+            notes()
             if (st.all != null && rot.trainings.isEmpty()) Text(if (mine) "Du hast in diesen zwei Wochen keine Trainings." else "Keine Trainings.", Modifier.padding(Tok.space4))
             else PlanTableView(rot, rot.dates.indexOfFirst { it.date >= now }, ::pick)
             Muted("Zelle antippen öffnet die Gruppe.", Modifier.padding(Tok.space4))
+        }
+        }
         }
     }
 
     if (pickTraining) PickerSheet("Training", listOf(Opt("all", "Alle Trainings")) + trainings.map { Opt(it.id.toString(), it.name, dot = true) }, tid, { tid = it; pickTraining = false }, { pickTraining = false })
     if (day != null && session != null && group != null) {
         GroupSheet(day, session, group, me, manager, ::close, { editing = true }, ::claim, ::run)
-        if (editing && manager) EditSheet(session, group, st.people, { editing = false }, { h, b -> scope.launch { act(h, vm::reload, null, b) } }) { vm.loadPeople() }
+        if (editing && manager) EditSheet(session, group, st.people, { editing = false }, { h, b, done -> scope.launch { act(h, { vm.reload(); done() }, null, b) } }) { vm.loadPeople() }
     }
 }
 
@@ -207,6 +226,7 @@ fun GChip(label: String, selected: Boolean, onClick: () -> Unit, dropdown: Boole
         border = FilterChipDefaults.filterChipBorder(true, selected, borderColor = Tok.inkMuted, selectedBorderColor = Tok.petrolSoft),
     )
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DaySection(d: Day, me: Me, pick: (String, UUID) -> Unit, claim: (CoachSlot, GroupSession, String) -> Unit) {
     val date = d.date.toString()
@@ -242,6 +262,7 @@ private fun DaySection(d: Day, me: Me, pick: (String, UUID) -> Unit, claim: (Coa
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GroupRow(d: Day, s: Session, g: GroupSession, me: Me, onOpen: () -> Unit, claim: (CoachSlot, GroupSession, String) -> Unit) {
     val cancelled = s.status == TrainingStatus.cancelled || g.status == TrainingStatus.cancelled
@@ -254,7 +275,7 @@ private fun GroupRow(d: Day, s: Session, g: GroupSession, me: Me, onOpen: () -> 
         Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f).padding(vertical = Tok.space2)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Tok.space2), itemVerticalAlignment = Alignment.CenterVertically) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
                     GroupDot(g.group.color)
                     Text(g.group.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold, textDecoration = if (cancelled) TextDecoration.LineThrough else null))
@@ -271,6 +292,7 @@ private fun GroupRow(d: Day, s: Session, g: GroupSession, me: Me, onOpen: () -> 
 }
 
 /** Phone table: rows are groups, columns dates. The group column stays pinned; above 4 dates the date columns scroll and open at the next training day. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PlanTableView(rot: Rotated, nextCol: Int, pick: (String, UUID) -> Unit) {
     val scroll = rememberScrollState()
@@ -321,7 +343,7 @@ private fun PlanTableView(rot: Rotated, nextCol: Int, pick: (String, UUID) -> Un
                             if (date.closed != null || c.cell is Cell.None || c.gsId == null) Box(cell.semantics { contentDescription = "${g.name}, ${formatDay(date.date)}, kein Training" }, Alignment.Center) { Text("–", color = Tok.inkMuted) }
                             else Box(cell.clickable(role = A11yRole.Button) { pick(date.date, c.gsId) }.semantics { contentDescription = "${g.name}, ${formatDay(date.date)}" }, Alignment.Center) {
                                 when (val k = c.cell) {
-                                    is Cell.Ok -> if (k.resources.isEmpty()) Text("frei", color = Tok.inkMuted, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) else Row(Modifier.fillMaxWidth()) { k.resources.forEach { Box(Modifier.weight(1f), Alignment.Center) { Apparatus(it) } } }
+                                    is Cell.Ok -> if (k.resources.isEmpty()) Text("frei", color = Tok.inkMuted, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall) else FlowRow(Modifier.fillMaxWidth(), Arrangement.SpaceEvenly) { k.resources.forEach { Apparatus(it) } }
                                     else -> Text("Fällt aus", color = Tok.inkMuted, textAlign = TextAlign.Center, style = MaterialTheme.typography.labelSmall)
                                 }
                             }
@@ -333,7 +355,7 @@ private fun PlanTableView(rot: Rotated, nextCol: Int, pick: (String, UUID) -> Un
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 private fun GroupSheet(
     d: Day, s: Session, g: GroupSession, me: Me, manager: Boolean, onClose: () -> Unit, onEdit: () -> Unit,
@@ -356,7 +378,7 @@ private fun GroupSheet(
             }
             if (g.resources.isNotEmpty()) Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
                 Text("GERÄTE", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2)) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
                     g.resources.forEach { c ->
                         Column(Modifier.border(1.dp, Tok.line, MaterialTheme.shapes.medium).padding(horizontal = Tok.space4, vertical = Tok.space2), horizontalAlignment = Alignment.CenterHorizontally) {
                             Apparatus(c, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Bold), color = Tok.ink)
@@ -390,7 +412,6 @@ private fun GroupSheet(
             if (holdsToday && !ended) GTextButton("Ich bin an diesem Tag abwesend", { confirmAbsent = true })
             if (manager && !ended) Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
                 Text("NUR FÜR HAUPTLEITUNG", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
-                GButton("Leitung einteilen", onEdit)
                 GButton("Termin bearbeiten", onEdit)
             }
         }
@@ -436,14 +457,16 @@ private fun UntilButtons(x: CoachSlot, s: Session, g: GroupSession, own: Boolean
 /** Head coach (Hauptleitung): who coaches, open slots, cancel, devices; each change is saved at once. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun EditSheet(s: Session, g: GroupSession, people: List<Person>?, onClose: () -> Unit, run: (SnackbarHostState, suspend () -> String) -> Unit, loadPeople: suspend () -> Unit) {
+private fun EditSheet(s: Session, g: GroupSession, people: List<Person>?, onClose: () -> Unit, run: (SnackbarHostState, suspend () -> String, () -> Unit) -> Unit, loadPeople: suspend () -> Unit) {
     // A snackbar of the screen would sit behind this sheet's window, so the sheet has its own (the API's error, e.g. already_coaching, must be seen).
     val local = remember { SnackbarHostState() }
     LaunchedEffect(Unit) { loadPeople() }
     val api = GetuApp.api
     val coaches = people.orEmpty().filter { Role.coach in it.roles }
     var pickSlot by remember { mutableStateOf<CoachSlot?>(null) }
-    fun save(block: suspend () -> Any?) = run(local) { block(); "" }
+    // Each change sends the whole set as last loaded, so a second one before the reload would undo the first.
+    var busy by remember { mutableStateOf(false) }
+    fun save(block: suspend () -> Any?) { if (!busy) { busy = true; run(local, { block(); "" }) { busy = false } } }
     ModalBottomSheet(onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) { Box {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = Tok.space4).padding(bottom = Tok.space6), Arrangement.spacedBy(Tok.space4)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -455,18 +478,18 @@ private fun EditSheet(s: Session, g: GroupSession, people: List<Person>?, onClos
             }
             g.slots.forEachIndexed { i, x ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.Bottom) {
-                    Box(Modifier.weight(1f)) { PickerField("Leitung ${i + 1}", x.person?.name ?: "Offen") { pickSlot = x } }
-                    if (x.person == null) GTextButton("Entfernen", { save { api.call { api.schedule.deleteSlot(x.id) } } }, danger = true, modifier = Modifier.semantics { contentDescription = "Leitung ${i + 1} entfernen" })
+                    Box(Modifier.weight(1f)) { PickerField("Leitung ${i + 1}", x.person?.name ?: "Offen") { if (!busy) pickSlot = x } }
+                    if (x.person == null) GTextButton("Entfernen", { save { api.call { api.schedule.deleteSlot(x.id) } } }, enabled = !busy, danger = true, modifier = Modifier.semantics { contentDescription = "Leitung ${i + 1} entfernen" })
                 }
             }
-            GButton("Offene Stelle hinzufügen", { save { api.call { api.schedule.addSlot(g.id) } } })
+            GButton("Offene Stelle hinzufügen", { save { api.call { api.schedule.addSlot(g.id) } } }, enabled = !busy)
             val cancelled = g.status == TrainingStatus.cancelled
-            GButton(if (cancelled) "Findet statt" else "Fällt aus", { save { api.call { api.schedule.patchGroupSession(g.id, PatchGroupSessionRequest(status = if (cancelled) TrainingStatus.planned else TrainingStatus.cancelled)) } } })
+            GButton(if (cancelled) "Findet statt" else "Fällt aus", { save { api.call { api.schedule.patchGroupSession(g.id, PatchGroupSessionRequest(status = if (cancelled) TrainingStatus.planned else TrainingStatus.cancelled)) } } }, enabled = !busy)
             Column {
                 Text("Disziplinen (höchstens 3)", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
                 Packet.codes.forEach { code ->
                     val on = code in g.resources
-                    val enabled = on || g.resources.size < 3
+                    val enabled = !busy && (on || g.resources.size < 3)
                     Row(
                         Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, enabled, A11yRole.Checkbox) {
                             save { api.call { api.schedule.patchGroupSession(g.id, PatchGroupSessionRequest(resources = (if (on) g.resources - code else g.resources + code).toSet())) } }

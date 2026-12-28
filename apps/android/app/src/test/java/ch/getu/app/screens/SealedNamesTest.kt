@@ -166,7 +166,7 @@ class SealedNamesTest : ScreenTest() {
 
     @Test fun aDayShowsAMovedPersonAndNamesEmptyAnswers() {
         val o = runBlocking { owners(GetuApp.api, GetuApp.keys) }
-        val day = runBlocking { GetuApp.api.call { GetuApp.api.attendance.getAttendance(java.time.LocalDate.now(), perSession = true) } }
+        val day = runBlocking { GetuApp.api.call { GetuApp.api.attendance.getAttendance(TODAY, perSession = true) } }
         val home = day.groups.first().let { g -> g.copy(members = listOf(g.members.first().copy(id = UUID.fromString(LEA), name = "", present = false))) }
         val gone = UUID.randomUUID()
         val row = UUID.randomUUID()
@@ -193,8 +193,8 @@ class SealedNamesTest : ScreenTest() {
     @Test fun einsaetzeTakeFunctionAndCountsFromTheSavedRows() {
         val row = UUID.randomUUID()
         fun d(ct: String?) = MyEinsaetze(
-            java.time.LocalDate.now(), java.time.LocalDate.now(),
-            listOf(Einsatz(java.time.LocalDate.now(), "Training", emptyList(), "leiter", false, leaderFunctions = listOf(EinsatzLeaderFunctionsInner(row, ct)))),
+            TODAY, TODAY,
+            listOf(Einsatz(TODAY, "Training", emptyList(), "leiter", false, leaderFunctions = listOf(EinsatzLeaderFunctionsInner(row, ct)))),
             PayCounts(1, 0, 0),
         )
         val sealed = GetuApp.keys.shown(d(ct(Fields.LEADER_FUNCTION, row.toString(), "hilfsleiter")))

@@ -42,5 +42,5 @@ fun <T> slotGroups(rows: List<T>, time: (T) -> String): List<Pair<String, List<T
     }
 
 /** Mirrors the API's `too_late`: a Leitung can be released only more than 48 h before the session starts. */
-fun canUndo(date: String, startTime: String, now: java.time.LocalDateTime = java.time.LocalDateTime.now(java.time.ZoneId.of("Europe/Zurich"))) =
+fun canUndo(date: String, startTime: String, now: java.time.LocalDateTime = java.time.LocalDateTime.now(clock)) =
     java.time.LocalDateTime.parse("${date}T$startTime").isAfter(now.plusHours(48))

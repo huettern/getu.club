@@ -2,6 +2,7 @@
 
 package ch.getu.app.screens
 
+import androidx.compose.ui.test.onAllNodesWithText
 import android.os.Looper
 import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.ui.test.assertCountEquals
@@ -149,6 +150,11 @@ class ActingRoleTest : ScreenTest() {
         server.problem("GET", "/me/tasks", 409, "acting_ended")
         compose.onAllNodes(hasText("Offen"))[0].performClick() // The segment; a Leitung slot below says «Offen» too.
         waitFor("Deine letzte Änderung wurde nicht gespeichert. Du bist wieder Lea Muster.")
+        // The screens are rebuilt for oneself, so the marks made as the other person are gone.
+        tap("Verstanden")
+        tab("Anwesenheit")
+        waitFor("Jasmin Probe")
+        compose.onAllNodesWithText("Speichern").assertCountEquals(0)
     }
 
     @Test fun anUnsavedGradeStopsTheSwitch() {
@@ -160,12 +166,10 @@ class ActingRoleTest : ScreenTest() {
         compose.onNode(cell).performTextInput("935")
         compose.onNode(cell).performImeAction()
         waitFor("Nicht gespeichert, nochmals senden") // The server has no answer for this PUT.
-        tab("Start") // The draft outlives the screen.
-        gone("Nicht gespeichert, nochmals senden")
-        tap("Beenden")
-        waitFor("Eine Note ist nicht gespeichert.")
+        tap("Beenden") // The screen with the grade asks before anything happens.
+        waitFor("Nicht gespeicherte Noten")
         assertEquals(0, server.sent("DELETE", "/me/acting-person").size)
-        more("Wettkämpfe")
+        tap("Abbrechen")
         waitFor("Nicht gespeichert, nochmals senden")
         // Emptying the field drops a grade the server does not have.
         compose.onNode(cell).performTextClearance()

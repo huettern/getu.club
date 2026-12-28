@@ -1,5 +1,8 @@
 package ch.getu.app
 
+import ch.getu.app.logic.clock
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
@@ -17,7 +20,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
@@ -77,13 +79,12 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import java.time.LocalDate
 import java.time.LocalTime
-import java.time.ZoneId
 
 /** Plan of the next 14 days, open slots of the next 60 (the two queries of `apps/web/src/Start.tsx`). */
 class StartViewModel : ViewModel() {
     private val api = GetuApp.api
 
-    data class State(val days: List<Day>? = null, val open: List<BoardEntry>? = null, val gaps: List<TasksAttendanceInner> = emptyList(), val error: Boolean = false, val refreshing: Boolean = false, val contests: List<CContest> = emptyList())
+    data class State(val days: List<Day>? = null, val open: List<BoardEntry>? = null, val gaps: List<TasksAttendanceInner> = emptyList(), val gapsFailed: Boolean = false, val error: Boolean = false, val refreshing: Boolean = false, val contests: List<CContest> = emptyList())
 
     val state = MutableStateFlow(State())
     /** Head coaches of a club with Anwesenheit also load their open attendances (set by the screen before it loads). */
@@ -100,9 +101,9 @@ class StartViewModel : ViewModel() {
             val days = planDays(api, GetuApp.keys, now, now.plusDays(14), o)
             // The open-slot board only decorates; its failure must not hide the plan.
             val open = try { api.call { api.board.listBoard("open", now, now.plusDays(60)) }.map(o::board) } catch (e: ApiError) { null }
-            // Like the open-slot board, the tasks only decorate.
-            val gaps = if (withTasks) try { api.call { api.attendance.getMyTasks(perSession = true) }.attendance.map(o::gap) } catch (e: ApiError) { emptyList() } else emptyList()
-            state.update { it.copy(days = days, open = open, gaps = gaps, error = false, refreshing = false) }
+            // The tasks must not hide the plan either, but a missing list reads as «nothing open», so the failure is said.
+            val gaps = if (withTasks) try { api.call { api.attendance.getMyTasks(perSession = true) }.attendance.map(o::gap) } catch (e: ApiError) { null } else emptyList()
+            state.update { it.copy(days = days, open = open, gaps = gaps.orEmpty(), gapsFailed = gaps == null, error = false, refreshing = false) }
         } catch (e: ApiError) {
             state.update { it.copy(error = true, refreshing = false) }
         }
@@ -134,7 +135,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
     val nMine = st.gaps.count { it.mine == true }
     val mine = (view.ifEmpty { if (nMine > 0) "mine" else "all" }) == "mine"
     val shown = groupGaps(st.gaps, mine).flatMap { it.second }
-    val phase = next?.let { (day, s) -> phaseOf(day.date.toString(), s.startTime, s.endTime, now, LocalTime.now(ZoneId.of("Europe/Zurich")).toString().take(5)) } ?: Phase.Upcoming
+    val phase = next?.let { (day, s) -> phaseOf(day.date.toString(), s.startTime, s.endTime, now, LocalTime.now(clock).toString().take(5)) } ?: Phase.Upcoming
 
     fun take(e: BoardEntry) = scope.launch {
         val label = "${formatDay(e.session.date.toString())} · ${startGroupLabel(e.groupSession.group.name, e.groupSession.group.level)}"
@@ -159,6 +160,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
             if (st.error) ErrorText("Der Plan konnte nicht geladen werden.")
             st.contests.filter { it.status == ContestStatus.live }.forEach { LiveTile(it, canEnter(me, it), onStart = true, open = go) }
 
+            if (st.gapsFailed) ErrorText("Offene Anwesenheiten konnten nicht geladen werden.")
             if (st.gaps.isNotEmpty()) Column(Modifier.semantics { contentDescription = "Offene Anwesenheiten" }) {
                 Text("Offene Anwesenheiten", Modifier.padding(bottom = Tok.space2), color = Tok.amber, style = MaterialTheme.typography.titleMedium)
                 if (nMine > 0) GSegmented(listOf("Meine ($nMine)", "Alle (${st.gaps.size})"), if (mine) 0 else 1, { view = if (it == 0) "mine" else "all" }, Modifier.padding(bottom = Tok.space2))
@@ -226,7 +228,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                                 Column(Modifier.fillMaxWidth().background(if (own) Tok.petrolSoft else Tok.surfaceRaised).clickable(role = Role.Button) { go("plan") }.heightIn(min = 72.dp).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.Center) {
                                     val c = coachParts(g, me.id)
                                     Text(startGroupLabel(g.group.name, g.group.level) + if (own) " (Du)" else "", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
-                                    if (g.resources.isEmpty()) Muted("kein Geräteplan") else Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2)) { g.resources.forEach { Apparatus(it) } }
+                                    if (g.resources.isEmpty()) Muted("kein Geräteplan") else FlowRow(horizontalArrangement = Arrangement.spacedBy(Tok.space2)) { g.resources.forEach { Apparatus(it) } }
                                     if (c.names.isEmpty() && c.open == 0) Muted("Leitung: –")
                                     else Row(verticalAlignment = Alignment.CenterVertically) {
                                         Text(buildAnnotatedString {
@@ -256,7 +258,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                                     Muted("${e.session.startTime}–${e.session.endTime} · ${e.session.training.name}")
                                     if (e.myConflict != null) Text("Du leitest dann schon ${e.myConflict.group.name}", color = Tok.amber, style = MaterialTheme.typography.labelLarge)
                                 }
-                                GButton("Übernehmen", { if (e.myConflict == null) take(e) else confirm = e.slot.id.toString() }, modifier = Modifier.semantics { contentDescription = "Übernehmen, ${startGroupLabel(g.group.name, g.group.level)}, $date" }.width(132.dp))
+                                GButton("Übernehmen", { if (e.myConflict == null) take(e) else confirm = e.slot.id.toString() }, modifier = Modifier.semantics { contentDescription = "Übernehmen, ${startGroupLabel(g.group.name, g.group.level)}, $date" }.widthIn(min = 132.dp))
                             }
                         }
                     }

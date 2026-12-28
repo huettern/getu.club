@@ -59,24 +59,8 @@ fun seasonOptions(s: Season, now: String): List<Pair<String, String>> =
     (0..4).map { seasonStarting(s, seasonOf(s, now).year - it) }.map { it.year.toString() to it.label }
 fun yearOptions(now: String): List<Pair<String, String>> = (0..4).map { (now.take(4).toInt() - it).toString() }.map { it to it }
 
-/** «Endet am Tag davor: 31. Juli. Aktuelle Saison 2026/27 · 1. Aug. 2026 – 31. Juli 2027.» */
-fun seasonLine(s: Season, now: String): String {
-    val x = seasonOf(s, now)
-    return "Endet am Tag davor: ${formatShort(x.to).dropLast(5)}. Aktuelle Saison ${x.label} · ${formatShort(x.from)} – ${formatShort(x.to)}."
-}
-
 /** CHF with the Swiss apostrophe: 3'000.00 (the CSV from the API has plain numbers). */
 fun chf(n: Double): String = "%.2f".format(java.util.Locale.ROOT, n).replace(Regex("\\B(?=(\\d{3})+\\.)"), "'")
-
-/** «18 × 30.00 + 3 × 15.00 + 1 Fahrt × 20.00 = CHF 605.00»; terms with a count of 0 are left out. */
-fun formula(leiter: Int, hilfsleiter: Int, fahrten: Int, rl: Double, rh: Double, rf: Double, total: Double): String {
-    val terms = listOfNotNull(
-        if (leiter > 0) "$leiter × ${chf(rl)}" else null,
-        if (hilfsleiter > 0) "$hilfsleiter × ${chf(rh)}" else null,
-        if (fahrten > 0) "$fahrten ${if (fahrten == 1) "Fahrt" else "Fahrten"} × ${chf(rf)}" else null,
-    )
-    return "${if (terms.isEmpty()) "Keine Einsätze" else terms.joinToString(" + ")} = CHF ${chf(total)}"
-}
 
 private fun plus(hhmm: String, add: Int): String {
     val t = hhmm.take(2).toInt() * 60 + hhmm.drop(3).toInt() + add
@@ -98,9 +82,3 @@ fun byMonth(rows: List<Einsatz>): List<Pair<String, List<Einsatz>>> =
 
 /** «Sa, 21. Nov. 2026» */
 fun einsatzDay(date: String) = "${formatDay(date)} ${date.take(4)}"
-
-/** The rate fields hold text: a number with at most two decimals, 0 to 100000; null when it is not one. */
-fun parseRate(s: String): Double? {
-    val t = s.trim().replace(',', '.')
-    return if (Regex("\\d{1,6}(\\.\\d{1,2})?").matches(t) && t.toDouble() <= 100000) t.toDouble() else null
-}

@@ -1,6 +1,7 @@
 package ch.getu.app.screens
 
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.hasContentDescription
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import androidx.compose.ui.test.onFirst
@@ -44,5 +45,25 @@ class UebungenTest : ScreenTest() {
     @Test fun listErrorShowsGermanText() {
         more("Elemente"); waitFor("Kippe"); tap("Übungen und Listen")
         waitFor("Das hat nicht geklappt.", substring = true)
+    }
+
+    @Test fun backWithUnsavedChangesAsksFirst() {
+        open()
+        type("Name", "x")
+        compose.onNode(hasContentDescription("Zurück")).performClick()
+        waitFor("Ungespeicherte Änderungen")
+        tap("Verwerfen")
+        waitFor("Kür Jasmin")
+        assertEquals(0, server.sent("PUT", LIST).size)
+    }
+
+    @Test fun aRetriedCreateKeepsItsIdAndAcceptsThatItArrived() {
+        val vm = ch.getu.app.UebungenViewModel()
+        server.problem("POST", "/packets/getu/element-lists", 500, "internal")
+        kotlinx.coroutines.runBlocking { vm.create(null) }
+        server.problem("POST", "/packets/getu/element-lists", 409, "id_taken")
+        val id = kotlinx.coroutines.runBlocking { vm.create(null) }
+        val sent = server.sent("POST", "/packets/getu/element-lists").map { bodyOf(it)["id"].toString() }
+        assertEquals(listOf("\"$id\"", "\"$id\""), sent)
     }
 }

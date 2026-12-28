@@ -1,5 +1,10 @@
 package ch.getu.app
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.selected
+import kotlinx.coroutines.async
+import ch.getu.app.logic.reapply
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.activity.compose.BackHandler
@@ -120,6 +125,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 
+private const val STALE = "Jemand anderes hat diese Anwesenheit inzwischen gespeichert."
 private val COACH_ROLES = setOf(ch.getu.app.logic.Role.coach, ch.getu.app.logic.Role.head_coach, ch.getu.app.logic.Role.club_admin)
 private val ZURICH = ZoneId.of("Europe/Zurich")
 private fun time(at: OffsetDateTime) = at.atZoneSameInstant(ZURICH).format(DateTimeFormatter.ofPattern("HH:mm"))
@@ -135,7 +141,7 @@ class AnwesendViewModel : ViewModel() {
         val leaders: Map<String, List<UUID>> = emptyMap(), // only the groups whose Leitung was edited here
         val drivers: Set<UUID> = emptySet(),
         val people: Map<UUID, String> = emptyMap(), // everybody by id, for the names in the log
-        val coaches: List<Person> = emptyList(), val empties: Set<String> = emptySet(), val skips: Set<String> = emptySet(), val loading: Boolean = true, val loadError: Boolean = false, val busy: Boolean = false, val error: String = "", val notice: String = "",
+        val coaches: List<Person> = emptyList(), val empties: Set<String> = emptySet(), val skips: Set<String> = emptySet(), val loading: Boolean = true, val loadError: Boolean = false, val busy: Boolean = false, val stale: Boolean = false, val error: String = "", val notice: String = "",
     ) {
         val names get() = coaches.associate { it.id to it.name } + loaded?.groups.orEmpty().flatMap { g -> g.leaders.map { it.id to it.name } }
         val diff get() = loaded?.let { attendanceDiff(it.groups, present, empties, leaders, skips) }.orEmpty()
@@ -153,12 +159,23 @@ class AnwesendViewModel : ViewModel() {
 
     private fun fresh(a: AttendanceDay, s: State = State()) = s.copy(
         loaded = a, present = presentIds(a.groups), kind = a.kind, duration = a.durationMin, leaders = emptyMap(), drivers = a.drivers.map { it.id }.toSet(),
-        empties = emptySet(), skips = emptySet(), loading = false, loadError = false, busy = false, error = "",
+        empties = emptySet(), skips = emptySet(), loading = false, loadError = false, busy = false, stale = false, error = "",
     )
+
+    /** This freshly loaded day with the unsaved changes of `old` on top. */
+    private fun State.withEditsOf(old: State): State {
+        val before = old.loaded ?: return this
+        return copy(
+            present = reapply(present, presentIds(before.groups), old.present),
+            kind = if (old.dayChanged) old.kind else kind, duration = if (old.dayChanged) old.duration else duration,
+            drivers = if (old.driversChanged) old.drivers else drivers, leaders = old.leaders, empties = old.empties, skips = old.skips,
+        )
+    }
 
     private var loadJob: Job? = null
 
-    fun load(date: String) {
+    /** `keep` is «Neu laden» after `list_stale`: the same day again, with the unsaved changes kept. */
+    fun load(date: String, keep: Boolean = false) {
         state.update { it.copy(loading = true, loadError = false) }
         loadJob?.cancel() // A slow answer for the previously picked day must not overwrite the current one.
         loadJob = viewModelScope.launch {
@@ -171,16 +188,17 @@ class AnwesendViewModel : ViewModel() {
                 val coaches = all?.filter { p -> p.roles.any { it in COACH_ROLES } }?.let { l -> if (o.people.isEmpty()) l else l.sortedWith { x, y -> ch.getu.app.logic.byName(x.name, y.name) } } ?: state.value.coaches
                 val people = all?.let { l -> l.associate { it.id to it.name } + o.people } ?: (state.value.people + o.people)
                 ensureActive() // A replaced load can swallow its wrapped IOException in the inner catch, so check before writing.
-                state.update { fresh(a, State(people = people, coaches = coaches)) }
+                state.update { cur -> fresh(a, State(people = people, coaches = coaches)).let { if (keep) it.withEditsOf(cur) else it } }
             } catch (e: Exception) {
                 ensureActive() // A cancelled load must not report an error: its IOException arrives wrapped as an ApiError. A present list that does not open (CryptoRefused) also shows as an error.
                 // The old day must not stay under the new date: a save would write to the old one.
-                state.update { it.copy(loading = false, loadError = true, loaded = null) }
+                state.update { if (keep) it.copy(loading = false) else it.copy(loading = false, loadError = true, loaded = null) }
             }
         }
     }
 
-    private fun edit(f: (State) -> State) = state.update { f(it).copy(error = "") }
+    // The answer to a save replaces the day, so a mark made meanwhile would be lost.
+    private fun edit(f: (State) -> State) = state.update { if (it.busy) it else f(it).copy(error = if (it.stale) it.error else "") }
     fun toggle(g: AttendanceDayGroupsInner, id: UUID) = edit { val k = presentKey(g, id); it.copy(present = if (k in it.present) it.present - k else it.present + k) }
     fun setAll(g: AttendanceDayGroupsInner, on: Boolean) = edit { s ->
         val ids = g.members.filter { it.moved != true }.map { presentKey(g, it.id) }
@@ -217,21 +235,64 @@ class AnwesendViewModel : ViewModel() {
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             // Same guard as the success path: an answer for another day must not show its error here.
-            val text = if (e is ApiError) errText(e) else if (e is ch.getu.app.crypto.ReadOnlyScope) ch.getu.app.crypto.READ_ONLY_TEXT else "Speichern nicht möglich."
-            state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else cur.copy(busy = false, error = text) }
+            val stale = e is ApiError && e.code == "list_stale"
+            val text = if (stale) STALE else if (e is ApiError) errText(e) else if (e is ch.getu.app.crypto.ReadOnlyScope) ch.getu.app.crypto.READ_ONLY_TEXT else "Speichern nicht möglich."
+            state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else cur.copy(busy = false, stale = stale, error = text) }
             null
         }
     }
 }
 
-/** Lets the bottom bar ask the attendance screen before it leaves: `dirty` = unsaved edits, `blocked` = the navigation waiting for the answer. */
+/**
+ * While `dirty`, asks before the screen is left: by the back gesture, the bottom bar or a view switch, and by the returned function (the app-bar arrow).
+ * `send` first tries to save on its own; `onSave` is the dialog's save button. Both return true when nothing is left to lose.
+ */
+@Composable
+fun leaveGuard(
+    dirty: Boolean, onBack: () -> Unit, title: String, text: String, saveLabel: String,
+    onSave: suspend () -> Boolean, onDiscard: () -> Unit, send: suspend () -> Boolean = { false },
+): () -> Unit {
+    var pending by remember { mutableStateOf<(() -> Unit)?>(null) }
+    var job by remember { mutableStateOf<Job?>(null) }
+    val scope = rememberCoroutineScope()
+    fun proceed(go: () -> Unit) { pending = null; AttendanceGuard.dirty = false; AttendanceGuard.blocked = null; go() }
+    fun ask(go: () -> Unit) { if (job?.isActive != true) job = scope.launch { if (send()) proceed(go) else pending = go } }
+    SideEffect { AttendanceGuard.dirty = dirty }
+    DisposableEffect(Unit) { onDispose { AttendanceGuard.dirty = false; AttendanceGuard.blocked = null } }
+    LaunchedEffect(AttendanceGuard.blocked) { AttendanceGuard.blocked?.let(::ask) }
+    BackHandler(dirty) { ask(onBack) }
+    pending?.let { go ->
+        UnsavedDialog(
+            title, text, saveLabel, { onDiscard(); proceed(go) },
+            { pending = null; job = scope.launch { if (onSave()) proceed(go) else AttendanceGuard.blocked = null } },
+            { pending = null; AttendanceGuard.blocked = null },
+        )
+    }
+    return { if (dirty) ask(onBack) else onBack() }
+}
+
+@Composable
+private fun UnsavedDialog(title: String, text: String, saveLabel: String, onDiscard: () -> Unit, onSave: () -> Unit, onCancel: () -> Unit) =
+    AlertDialog(
+        onCancel, title = { Text(title) }, text = { Text(text) },
+        confirmButton = {
+            Row {
+                GTextButton("Verwerfen", onDiscard, danger = true)
+                GTextButton(saveLabel, onSave)
+            }
+        },
+        dismissButton = { GTextButton("Abbrechen", onCancel) },
+        containerColor = Tok.surfaceRaised,
+    )
+
+/** Lets the bottom bar ask the screen with unsaved work (attendance, a Übung, grades) before it leaves: `dirty` = something unsaved, `blocked` = the navigation waiting for the answer. */
 object AttendanceGuard {
     var dirty by mutableStateOf(false)
     var blocked by mutableStateOf<(() -> Unit)?>(null)
 }
 private const val NAV = "\u0000nav"
 
-/** Runs `go` at once, or hands it to the attendance screen, which asks about its unsaved edits first. */
+/** Runs `go` at once, or hands it to the screen with unsaved work, which asks first. */
 fun askingFirst(go: () -> Unit) = if (AttendanceGuard.dirty) AttendanceGuard.blocked = go else go()
 
 @Composable
@@ -266,7 +327,8 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
     LaunchedEffect(leaving) { if (leaving) dispatcher?.onBackPressed() }
     fun save(then: (() -> Unit)? = null) = scope.launch {
         // The log names the real person, also while acting as another (ADR 0025).
-        val text = vm.save(me.actingBy?.id ?: me.id) ?: return@launch
+        // The save runs in the ViewModel's scope: rotation or a tab change must not cancel it half way.
+        val text = vm.viewModelScope.async { vm.save(me.actingBy?.id ?: me.id) }.await() ?: return@launch
         snack.currentSnackbarData?.dismiss()
         then?.invoke()
         // The screen stays editable, so «Anpassen» only closes the note; it replaces the web's result card (`apps/web/src/Anwesenheit.tsx`).
@@ -288,33 +350,26 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
             PullToRefreshBox(st.loading, { if (st.edits) scope.launch { snack.showSnackbar("Zuerst speichern, dann aktualisieren.") } else vm.load(date) }, Modifier.weight(1f)) {
                 Day(l, st, me, vm, date, focus?.let(UUID::fromString), nearestTraining(recent, date, max), ::pickDay, Modifier.fillMaxSize())
             }
-            if (st.edits) SaveBar(st.busy, st.loading, st.error) { save() }
+            if (st.edits) SaveBar(st.busy, st.loading, st.error, st.stale) { if (st.stale) vm.load(date, keep = true) else save() }
         }
     }
 
     pending?.let { d ->
-        AlertDialog(
-            { cancel() }, title = { Text("Ungespeicherte Änderungen") }, text = { Text(st.loaded?.let { saveSummary(it.groups, st.diff, st.kind != it.kind || st.duration != it.durationMin, st.driversChanged) }.orEmpty()) },
-            confirmButton = {
-                Row {
-                    GTextButton("Verwerfen", { proceed(d) }, danger = true)
-                    GTextButton("Speichern", { save { proceed(d) }; pending = null })
-                }
-            },
-            dismissButton = { GTextButton("Abbrechen", { cancel() }) },
-            containerColor = Tok.surfaceRaised,
+        UnsavedDialog(
+            "Ungespeicherte Änderungen", st.loaded?.let { saveSummary(it.groups, st.diff, st.kind != it.kind || st.duration != it.durationMin, st.driversChanged) }.orEmpty(), "Speichern",
+            { proceed(d) }, { save { proceed(d) }; pending = null }, { cancel() },
         )
     }
 }
 
 /** Pinned above the bottom bar while a group has unsaved edits: shows the progress, or the reason and a retry (the edits stay). */
 @Composable
-private fun SaveBar(saving: Boolean, loading: Boolean, error: String, onSave: () -> Unit) {
+private fun SaveBar(saving: Boolean, loading: Boolean, error: String, stale: Boolean, onSave: () -> Unit) {
     Column(Modifier.fillMaxWidth().background(Tok.surfaceRaised)) {
         HorizontalDivider(color = Tok.line)
         Column(Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(Tok.space1)) {
             if (!saving) ErrorText(if (error.isEmpty()) "" else "$error Deine Änderungen sind noch da.")
-            GButton(if (saving) "Wird gespeichert …" else if (error.isNotEmpty()) "Erneut versuchen" else "Speichern", onSave, primary = true, enabled = !saving && !loading)
+            GButton(if (saving) "Wird gespeichert …" else if (stale) "Neu laden" else if (error.isNotEmpty()) "Erneut versuchen" else "Speichern", onSave, primary = true, enabled = !saving && !loading)
         }
     }
 }
@@ -501,7 +556,7 @@ private fun CalendarDay(c: String, st: DayState, open: String, selected: Boolean
             .border(BorderStroke(1.5.dp, edge), MaterialTheme.shapes.medium)
             .then(if (st == DayState.Planned && !selected) Modifier.drawBehind { drawRoundRect(Tok.inkMuted, cornerRadius = CornerRadius(8.dp.toPx()), style = Stroke(1.5.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(10f, 8f)))) } else Modifier)
             .alpha(if (enabled) 1f else 0.5f)
-            .clickable(enabled = enabled, role = Role.Button) { onPick(c) }.semantics { contentDescription = "${formatDay(c)}, $label" + if (open.isNotEmpty() && st == DayState.Open) ", $open" else "" },
+            .selectable(selected, enabled = enabled, role = Role.Button) { onPick(c) }.semantics { contentDescription = "${formatDay(c)}, $label" + if (open.isNotEmpty() && st == DayState.Open) ", $open" else "" },
         Alignment.Center,
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -517,6 +572,7 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
     val ms = g.members.filter { it.moved != true }
     val here = ms.count { presentKey(g, it.id) in st.present }
     val ro = g.readOnly == true
+    val off = ro || st.busy
     val key = entryKey(g)
     val all = here == ms.size
     val bring = remember { BringIntoViewRequester() }
@@ -543,8 +599,8 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
                     }
                     if (!changed) g.recordedBy?.let { Muted("Erfasst von ${it.name}, ${time(g.recordedAt!!)}") }
                 }
-                Box(Modifier.width(88.dp).semantics(mergeDescendants = true) { contentDescription = "${if (all) "Keine" else "Alle"}, ${g.group.name}" }) {
-                    GButton(if (all) "Keine" else "Alle", { vm.setAll(g, !all) }, enabled = !ro)
+                Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "${if (all) "Keine" else "Alle"}, ${g.group.name}" }) {
+                    GButton(if (all) "Keine" else "Alle", { vm.setAll(g, !all) }, enabled = !off, modifier = Modifier.widthIn(min = 88.dp))
                 }
             }
             // Cell = padding + check icon + the longest expected word (a first name or a hyphen-separated surname part), so a name breaks only at a space or hyphen; it grows with the font scale.
@@ -554,7 +610,7 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     g.members.chunked(cols).forEach { row ->
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap)) {
-                            row.forEach { m -> Box(Modifier.weight(1f)) { NameToggle(m.name, presentKey(g, m.id) in st.present, m.moved == true || ro) { vm.toggle(g, m.id) } } }
+                            row.forEach { m -> Box(Modifier.weight(1f)) { NameToggle(m.name, presentKey(g, m.id) in st.present, m.moved == true || off) { vm.toggle(g, m.id) } } }
                             repeat(cols - row.size) { Box(Modifier.weight(1f)) }
                         }
                     }
@@ -564,12 +620,12 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
             if (gs.action && !ro) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), Alignment.CenterStart) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
                     if (gs.tone == GroupTone.Need) Icon(Icons.warn, null, Modifier.size(16.dp), tint = Tok.amber)
-                    GTextButton((if (key in st.empties) "✓ " else "") + "Kein Training / niemand da", { vm.markEmpty(key) })
+                    GTextButton((if (key in st.empties) "✓ " else "") + "Kein Training / niemand da", { vm.markEmpty(key) }, Modifier.semantics { selected = key in st.empties })
                 }
             }
             if (gs.action && !ro) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), Alignment.CenterStart) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
-                    GTextButton((if (key in st.skips) "✓ " else "") + "Nicht erfasst", { vm.markSkipped(key) })
+                    GTextButton((if (key in st.skips) "✓ " else "") + "Nicht erfasst", { vm.markSkipped(key) }, Modifier.semantics { selected = key in st.skips })
                 }
             }
             HorizontalDivider(color = Tok.line)
@@ -580,8 +636,8 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
                 ids.forEach { id -> LeaderChip(st.names[id].orEmpty(), id in plan) { if (!ro) vm.setLeaders(g, ids - id) } }
                 repeat(g.openSlots) { OpenChip() }
-                if (g.leadersPrefilled && ids.isNotEmpty() && key !in st.leaders) GButton("Leitung bestätigen", { vm.setLeaders(g, ids) }, enabled = !ro)
-                Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Leitung hinzufügen, ${g.group.name}" }) { GButton("+ Leitung", { adding = true }, enabled = !ro) }
+                if (g.leadersPrefilled && ids.isNotEmpty() && key !in st.leaders) GButton("Leitung bestätigen", { vm.setLeaders(g, ids) }, enabled = !off)
+                Box(Modifier.semantics(mergeDescendants = true) { contentDescription = "Leitung hinzufügen, ${g.group.name}" }) { GButton("+ Leitung", { adding = true }, enabled = !off) }
             }
             g.endTime?.let { end -> g.leaders.filter { it.id in ids }.mapNotNull { untilWarning(it.until, end) }.distinct() }.orEmpty()
                 .forEach { Text(it, color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)) }

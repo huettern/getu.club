@@ -1,7 +1,6 @@
 package ch.getu.app.logic
 
 import java.time.LocalDateTime
-import java.time.ZoneId
 
 // Port of apps/web/src/leiterplanung.ts.
 
@@ -17,7 +16,7 @@ fun weekLabel(date: String, now: String): String {
 }
 
 /** shortcut: the device clock is read as Europe/Zurich, as `canRelease` does in `apps/web/src/dates.ts`; the API stays the authority, upgrade when a club or its coaches work outside the Europe/Zurich time zone. */
-fun hasEnded(date: String, end: String, now: LocalDateTime = LocalDateTime.now(ZoneId.of("Europe/Zurich"))): Boolean =
+fun hasEnded(date: String, end: String, now: LocalDateTime = LocalDateTime.now(clock)): Boolean =
     !LocalDateTime.parse("${date}T$end").isAfter(now)
 
 fun conflictQuestion(group: String) = "Du leitest gleichzeitig $group – trotzdem übernehmen?"

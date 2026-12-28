@@ -64,6 +64,9 @@ fun attendanceDiff(loaded: List<AttendanceDayGroupsInner>, present: Set<String>,
 
 fun presentIds(groups: List<AttendanceDayGroupsInner>): Set<String> = groups.flatMap { g -> g.members.filter { it.present }.map { presentKey(g, it.id) } }.toSet()
 
+/** The presence marks of a day loaded again (`fresh`), with what was toggled here (`local` against `loaded`) applied on top. */
+fun reapply(fresh: Set<String>, loaded: Set<String>, local: Set<String>): Set<String> = fresh + (local - loaded) - (loaded - local)
+
 /** The line under «Leitung» of a group, from what the server returned. Only «Leitung offen» is a problem; the plan's Leitung is a neutral pre-fill. */
 fun leaderStatus(g: AttendanceDayGroupsInner): String = when {
     g.openSlots > 0 -> if (g.openSlots == 1) "Leitung offen" else "${g.openSlots} Leitungen offen"

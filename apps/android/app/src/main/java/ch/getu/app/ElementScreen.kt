@@ -1,5 +1,9 @@
 package ch.getu.app
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.key
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.async
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
@@ -89,13 +93,16 @@ class ElementViewModel : ViewModel() {
     }
 
     /** Creates (`hint == null`) or edits a Hinweis; the error text, or null when it worked. */
-    suspend fun saveHint(id: Int, hint: UUID?, body: String): String? {
+    /** `newId` is the row id of a new Hinweis; it stays the same when the save is tried again. */
+    suspend fun saveHint(id: Int, hint: UUID?, body: String, newId: UUID): String? {
         val api = GetuApp.api
         if (ch.getu.app.unreadable(body)) return "Speichern nicht möglich: Der Hinweis lässt sich nicht lesen."
         return try {
-            val row = hint ?: UUID.randomUUID()
+            val row = hint ?: newId
             val ct = GetuApp.keys.seal(Fields.HINT_BODY, row, body)
-            if (hint == null) api.call { api.elements.createElementHint(id, ElementHintInput(body, id = row, bodyCt = ct)) } else api.call { api.elements.updateElementHint(hint, ElementHintInput(body, bodyCt = ct)) }
+            suspend fun update() { api.call { api.elements.updateElementHint(row, ElementHintInput(body, bodyCt = ct)) } }
+            // 409 `id_taken`: the earlier attempt did arrive; the text may have changed since.
+            if (hint != null) update() else try { api.call { api.elements.createElementHint(id, ElementHintInput(body, id = row, bodyCt = ct)) } } catch (e: ApiError) { if (e.code != "id_taken") throw e; update() }
             load(id)
             null
         } catch (e: ApiError) { load(id); errText(e) }
@@ -114,7 +121,7 @@ fun ElementScreen(id: Int, me: Me, snack: SnackbarHostState, onBack: () -> Unit,
     val lists = ch.getu.app.logic.isOn(me.club?.features.orEmpty(), ch.getu.app.logic.Feature.lists)
     LaunchedEffect(id, lists) { vm.load(id, lists) }
     val d = st.detail?.takeIf { it.element.id == id }
-    var adding by remember { mutableStateOf(false) }
+    var adding by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     Column(Modifier.fillMaxSize()) {
         AppBar(d?.element?.title?.let(::cleanTitle) ?: "Element", onBack)
@@ -142,7 +149,7 @@ fun ElementScreen(id: Int, me: Me, snack: SnackbarHostState, onBack: () -> Unit,
             Column(verticalArrangement = Arrangement.spacedBy(Tok.space4)) {
                 Text("Hinweise der Leitung", style = MaterialTheme.typography.titleMedium)
                 if (d.hints.isEmpty()) Muted("Noch keine Hinweise. Was hilft beim Lernen dieses Elements?")
-                d.hints.forEach { h -> Hint(h, Role.club_admin in me.roles, id, vm) }
+                d.hints.forEach { h -> key(h.id) { Hint(h, Role.club_admin in me.roles, id, vm) } }
                 // Keyed by the count, so the form empties after a new Hinweis (note).
                 HintEditor(id, null, vm, key = d.hints.size) {}
             }
@@ -180,7 +187,7 @@ fun MarkdownText(src: String) = Column(verticalArrangement = Arrangement.spacedB
 @Composable
 private fun Hint(h: ElementHint, admin: Boolean, elementId: Int, vm: ElementViewModel) {
     val scope = rememberCoroutineScope()
-    var edit by remember { mutableStateOf(false) }
+    var edit by rememberSaveable { mutableStateOf(false) }
     var sure by remember { mutableStateOf(false) }
     var err by remember { mutableStateOf("") }
     Column(Modifier.fillMaxWidth().background(Tok.surfaceRaised, MaterialTheme.shapes.medium).padding(Tok.space4), Arrangement.spacedBy(Tok.space2)) {
@@ -211,11 +218,13 @@ private fun Hint(h: ElementHint, admin: Boolean, elementId: Int, vm: ElementView
 /** Editor with the tabs «Schreiben» (write) and «Vorschau» (preview); a set `hint` means that hint is being edited. */
 @Composable
 private fun HintEditor(elementId: Int, hint: ElementHint?, vm: ElementViewModel, key: Int = 0, onDone: () -> Unit) {
-    var text by remember(key) { mutableStateOf(hint?.body.orEmpty()) }
-    var tab by remember { mutableStateOf(0) }
+    var text by rememberSaveable(key) { mutableStateOf(hint?.body.orEmpty()) }
+    var tab by rememberSaveable { mutableStateOf(0) }
     var err by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    // The row id of a new Hinweis stays until it is saved, so a retry after a lost answer does not add a second one.
+    var row by rememberSaveable(key) { mutableStateOf(UUID.randomUUID()) }
     val n = text.length
     val bad = text.isBlank() || n > MAX
     Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
@@ -236,9 +245,9 @@ private fun HintEditor(elementId: Int, hint: ElementHint?, vm: ElementViewModel,
                 GButton(if (hint != null) "Speichern" else "Hinweis speichern", {
                     scope.launch {
                         busy = true
-                        err = vm.saveHint(elementId, hint?.id, text).orEmpty()
+                        err = vm.viewModelScope.async { vm.saveHint(elementId, hint?.id, text, row) }.await().orEmpty()
                         busy = false
-                        if (err.isEmpty()) { if (hint == null) text = ""; onDone() }
+                        if (err.isEmpty()) { if (hint == null) { text = ""; row = UUID.randomUUID() }; onDone() }
                     }
                 }, primary = true, enabled = !bad && !busy)
             }

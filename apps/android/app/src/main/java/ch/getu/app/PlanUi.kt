@@ -57,7 +57,7 @@ fun Apparatus(code: String, modifier: Modifier = Modifier, style: TextStyle = Ma
     val name = apparatusName(code)
     androidx.compose.foundation.layout.Row(modifier.semantics(mergeDescendants = true) { name?.let { contentDescription = it } }, verticalAlignment = Alignment.CenterVertically) {
         Icons.apparatus(code)?.let { androidx.compose.material3.Icon(it, null, Modifier.size(14.dp), tint = if (color == Color.Unspecified) Tok.inkMuted else color) }
-        androidx.compose.material3.Text(code.uppercase(), color = color, style = style)
+        androidx.compose.material3.Text(code.uppercase(), color = color, style = style, softWrap = false)
     }
 }
 
@@ -72,8 +72,9 @@ fun ApparatusLegend() {
 }
 
 /** A title with the group's apparatus icons after it, as the Trainingsplan rows. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun WithDisc(g: GroupSession, color: Color = Color.Unspecified, title: @Composable () -> Unit) = Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) { title(); g.resources.forEach { Apparatus(it, color = color) } }
+fun WithDisc(g: GroupSession, color: Color = Color.Unspecified, title: @Composable () -> Unit) = FlowRow(horizontalArrangement = Arrangement.spacedBy(Tok.space2), itemVerticalAlignment = Alignment.CenterVertically) { title(); g.resources.forEach { Apparatus(it, color = color) } }
 
 fun disc(g: GroupSession) = g.resources.joinToString(" · ")
 

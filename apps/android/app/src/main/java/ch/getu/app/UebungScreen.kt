@@ -1,5 +1,7 @@
 package ch.getu.app
 
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.async
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -110,6 +112,8 @@ class UebungViewModel : ViewModel() {
 
     val state = MutableStateFlow(State())
     private var nextKey = 0
+    /** The id of a copy not confirmed yet, per source state: a retry after a lost answer must not make a second one. */
+    private var copyId: Pair<String, UUID>? = null
 
     private fun adopt(l: ElementList, saved: Boolean = false) {
         nextKey = l.items.size
@@ -175,6 +179,9 @@ class UebungViewModel : ViewModel() {
         state.update { it.copy(busy = false) }
     }
 
+    /** «Verwerfen»: back to the saved list. A tab change keeps this ViewModel, so the draft must go. */
+    fun discard() = state.update { s -> s.copy(draft = s.base?.let(::toDraft), err = "") }
+
     /** «Neu laden» (reload) after a 409 conflict: drops the draft. */
     suspend fun reload() { state.value.base?.let { load(it.id) } }
 
@@ -191,7 +198,8 @@ class UebungViewModel : ViewModel() {
         val routine = l.kind == ListKind.routine && !asList
         if (unreadable(l.name, *l.items.map { it.note.orEmpty() }.toTypedArray())) { state.update { it.copy(err = UNREADABLE_SAVE) }; return null }
         return try {
-            val id = UUID.randomUUID()
+            val key = "$asList ${l.id} ${l.updatedAt}"
+            val id = copyId?.takeIf { it.first == key }?.second ?: UUID.randomUUID().also { copyId = key to it }
             val name = (l.name + if (asList) " (Liste)" else " (Kopie)").take(120)
             val (nameCt, assigneesCt) = GetuApp.keys.listCts(id, name, emptyList(), emptyList())
             val body = ElementListInput(
@@ -199,7 +207,10 @@ class UebungViewModel : ViewModel() {
                 items = l.items.map { GetuApp.keys.item(it.element.id, it.note, null) }, people = emptyList(), groups = emptyList(), apparatus = if (routine) l.apparatus else null, category = if (routine) l.category else null,
                 id = id, nameCt = nameCt, assigneesCt = assigneesCt,
             )
-            api.call { api.elements.createElementList(body) }.id
+            // 409 `id_taken`: the earlier attempt did arrive.
+            try { api.call { api.elements.createElementList(body) } } catch (e: ApiError) { if (e.code != "id_taken") throw e }
+            copyId = null
+            id
         } catch (e: ApiError) { state.update { it.copy(err = errText(e)) }; null }
         catch (e: ch.getu.app.crypto.ReadOnlyScope) { state.update { it.copy(err = ch.getu.app.crypto.READ_ONLY_TEXT) }; null }
     }
@@ -219,9 +230,13 @@ fun UebungScreen(
     var adding by remember { mutableStateOf(false) }
     val d = st.draft
     val base = st.base
+    val leave = leaveGuard(
+        st.dirty, onBack, "Ungespeicherte Änderungen", "Deine Änderungen an «${base?.name.orEmpty()}» sind noch nicht gespeichert.", "Speichern",
+        onSave = { vm.viewModelScope.async { vm.save() }.await(); !vm.state.value.dirty }, onDiscard = vm::discard,
+    )
     Box(Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize()) {
-            AppBar(base?.name ?: "Übung", onBack) {
+            AppBar(base?.name ?: "Übung", leave) {
                 if (base != null) {
                     IconButton(onPrint, enabled = !st.dirty) { Icon(Icons.print, "Drucken oder als PDF speichern") }
                     Box {
@@ -242,7 +257,7 @@ fun UebungScreen(
             HorizontalDivider(color = Tok.line)
             Row(Modifier.fillMaxWidth().background(Tok.surfaceRaised).padding(Tok.space4), Arrangement.spacedBy(Tok.space4), Alignment.CenterVertically) {
                 Muted(if (st.saved) "Gespeichert." else if (st.dirty) "Nicht gespeichert" else "", Modifier.weight(1f))
-                Box(Modifier.weight(1f)) { GButton("Speichern", { scope.launch { vm.save() } }, primary = true, enabled = st.dirty && !st.busy) }
+                GButton("Speichern", { vm.viewModelScope.launch { vm.save() } }, primary = true, enabled = st.dirty && !st.busy, modifier = Modifier)
             }
         }
         if (d != null) ExtendedFloatingActionButton(

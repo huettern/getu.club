@@ -40,7 +40,7 @@ private val HM = DateTimeFormatter.ofPattern("HH:mm")
 private val DMY = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
 /** «heute 19:12», «gestern 08:05» or «03.11.2026 19:12». */
-fun whenText(t: OffsetDateTime, now: ZonedDateTime = ZonedDateTime.now(ZURICH)): String {
+fun whenText(t: OffsetDateTime, now: ZonedDateTime = ZonedDateTime.now(clock)): String {
     val z = t.atZoneSameInstant(ZURICH)
     val hm = z.format(HM)
     return when (ChronoUnit.DAYS.between(z.toLocalDate(), now.withZoneSameInstant(ZURICH).toLocalDate())) {

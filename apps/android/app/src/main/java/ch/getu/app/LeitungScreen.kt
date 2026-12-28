@@ -1,5 +1,6 @@
 package ch.getu.app
 
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.setValue
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -133,7 +134,7 @@ fun LeitungScreen(snack: SnackbarHostState, onMine: () -> Unit = {}, vm: Leitung
             val g = e.groupSession
             val date = formatDay(e.session.date.toString())
             SlotItem(e.session.training, e.session.startTime, e.session.endTime, g, e.myConflict?.let { "Du leitest dann schon ${it.group.name}" }, warn = true, co = coLeadersLine(g.slots)) {
-                GButton("Übernehmen", { if (e.myConflict == null) take(e) else confirm = e.slot.id.toString() }, modifier = Modifier.semantics { contentDescription = "Übernehmen, ${startGroupLabel(g.group.name, g.group.level)}, $date" }.width(132.dp))
+                GButton("Übernehmen", { if (e.myConflict == null) take(e) else confirm = e.slot.id.toString() }, modifier = Modifier.semantics { contentDescription = "Übernehmen, ${startGroupLabel(g.group.name, g.group.level)}, $date" }.widthIn(min = 132.dp))
             }
         }
     }
