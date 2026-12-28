@@ -64,7 +64,7 @@ export const FEATURE_OF_V2: Record<string, Feature | "core"> = {
   "PUT /me/acting-role": "core", "DELETE /me/acting-role": "core", "GET /me/acting-options": "core", "PUT /me/acting-person": "core", "DELETE /me/acting-person": "core",
   ...Object.fromEntries(["POST /auth/prelogin", "GET /account/key", "PUT /account/key", "PUT /account/password", "PUT /account/unlocks", "DELETE /account/unlocks/{id}", "GET /club/keys", "PUT /club/keys", "GET /club/reseal", "PUT /club/reseal", "GET /club/roster", "POST /club/roster", "PUT /club/escrow", "DELETE /club/escrow", "GET /me/privacy", "PUT /me/privacy", "GET /club/grants", "POST /club/grants", "DELETE /club/grants/{id}", "GET /club/support-log", "GET /support/grants", "GET /support/session", "POST /support/session", "DELETE /support/session"].map((k) => [k, "core" as const])),
   ...Object.fromEntries(["GET /contests", "POST /contests", "GET /contests/{id}", "PATCH /contests/{id}", "DELETE /contests/{id}", "PUT /contests/{id}/entries", "PUT /contests/{id}/entries/{personId}/scores/{discipline}", "DELETE /contests/{id}/entries/{personId}/scores/{discipline}"].map((k) => [k, "contests" as const])),
-  "GET /platform/users": "core", "GET /packets/getu/groups": "core", "PUT /packets/getu/groups/{id}": "core",
+  "GET /platform/users": "core", "GET /platform/feedback/{id}/screenshot": "core", "GET /packets/getu/groups": "core", "PUT /packets/getu/groups/{id}": "core",
 };
 
 /** preValidation after `auth`: 403 `feature_off` when the club of the request lacks the packet. */

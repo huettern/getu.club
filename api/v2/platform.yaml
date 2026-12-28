@@ -450,7 +450,7 @@ paths:
       operationId: listPlatformFeedback
       tags: [platform]
       summary: Feedback of all clubs
-      description: Platform admin only (403 otherwise). Read only. Newest first, at most 200 over all clubs. `hasScreenshot` says whether one exists; the image is served by `exportFeedbackScreenshot`. A sealed message is in `textSealed` (`text` is `""`).
+      description: Platform admin only (403 otherwise). Read only. Newest first, at most 200 over all clubs. `hasScreenshot` says whether one exists; the image is served by `getPlatformFeedbackScreenshot`. A sealed message is in `textSealed` (`text` is `""`).
       parameters:
         - name: clubId
           in: query
@@ -469,6 +469,31 @@ paths:
         '400': { $ref: 'core.yaml#/components/responses/Validation' }
         '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
         '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /platform/feedback/{id}/screenshot:
+    parameters:
+      - { $ref: 'core.yaml#/components/parameters/Id' }
+    get:
+      operationId: getPlatformFeedbackScreenshot
+      tags: [platform]
+      summary: Screenshot of a feedback item
+      description: Platform admin only (403 otherwise). `clubId` is the `clubId` of the item in the list. 404 when the item has no screenshot or belongs to another club. A sealed screenshot comes as the sealed box, `application/octet-stream`.
+      parameters:
+        - name: clubId
+          in: query
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: The image.
+          content:
+            image/jpeg: { schema: { type: string, format: binary } }
+            image/png: { schema: { type: string, format: binary } }
+            application/octet-stream: { schema: { type: string, format: binary } }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /feedback-export:
     get:

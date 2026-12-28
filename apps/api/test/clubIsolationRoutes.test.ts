@@ -31,7 +31,7 @@ const EXEMPT: Record<string, string> = {
   "GET /platform/users": "platform admin only (403 for a club admin), lists every account with its clubs on purpose (platform.test.ts)",
   ...Object.fromEntries(["GET /platform/clubs/{id}", "PATCH /platform/clubs/{id}", "PUT /platform/clubs/{id}/logo", "DELETE /platform/clubs/{id}/logo", "GET /platform/accounts", "GET /platform/clubs/{id}/members", "POST /platform/clubs/{id}/members",
     "PATCH /platform/clubs/{id}/members/{personId}", "DELETE /platform/clubs/{id}/members/{personId}", "POST /platform/clubs/{id}/members/{personId}/invite", "GET /platform/admins", "POST /platform/admins", "DELETE /platform/admins/{accountId}",
-    "GET /platform/settings", "PATCH /platform/settings", "POST /platform/sessions/revoke", "GET /platform/audit", "GET /platform/audit.csv", "GET /platform/feedback"].map((k) => [k, "platform admin only (403 for a club admin); club rows only inside withClub(id) (platform.test.ts)"])),
+    "GET /platform/settings", "PATCH /platform/settings", "POST /platform/sessions/revoke", "GET /platform/audit", "GET /platform/audit.csv", "GET /platform/feedback", "GET /platform/feedback/{id}/screenshot"].map((k) => [k, "platform admin only (403 for a club admin); club rows only inside withClub(id) (platform.test.ts)"])),
   "GET /feedback-export/{id}/screenshot": "feedback API key only, no session; the club row is read inside withClub(clubId), so another club's id answers 404 (feedbackKey.test.ts)",
   "GET /admin/status": "platform admin only (403 for a club admin)",
   "GET /backups": "platform admin only (403 for a club admin)",
@@ -50,7 +50,7 @@ const EXEMPT: Record<string, string> = {
 };
 
 /** Exemptions of routes that exist in v2 only. */
-const V2_ONLY = /^(GET \/platform\/users|\w+ \/(account|me\/privacy))/;
+const V2_ONLY = /^(GET \/platform\/(users|feedback\/)|\w+ \/(account|me\/privacy))/;
 
 /** First path segment -> id of B's row. `{id}` is B's row of that resource; routes below it use the same id. */
 const RESOURCE: Record<string, string> = {

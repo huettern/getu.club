@@ -1,4 +1,4 @@
-import type { FastifyInstance } from "fastify";
+import type { FastifyInstance, FastifyReply, FastifyRequest } from "fastify";
 import type { Config } from "./app.js";
 import { platformAudit, audit, type PlatformArea } from "./audit.js";
 import { cleanEmail, COOKIE, platformAuth } from "./auth.js";
@@ -311,11 +311,14 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   api.get("/platform/feedback", { ...pre, schema: { querystring: feedbackQuery } }, async (req) => allFeedback(db, req.query as FeedbackQuery));
 
   api.get("/feedback-export", { preValidation: keyAuth(db), schema: { querystring: feedbackQuery } }, async (req) => allFeedback(db, req.query as FeedbackQuery));
-  api.get("/feedback-export/:id/screenshot", { preValidation: keyAuth(db), schema: { querystring: { type: "object", required: ["clubId"], properties: { clubId: { type: "string", format: "uuid" } } } } }, async (req, reply) => {
+  const shotSchema = { querystring: { type: "object", required: ["clubId"], properties: { clubId: { type: "string", format: "uuid" } } } };
+  const screenshot = async (req: FastifyRequest, reply: FastifyReply) => {
     const row = (await withClub(db, (req.query as { clubId: string }).clubId, (c) => c.query("SELECT screenshot, screenshot_type, screenshot_sealed FROM feedback WHERE id::text = $1", [(req.params as { id: string }).id]))).rows[0];
     if (!row?.screenshot && !row?.screenshot_sealed) throw new HttpError(404, "not_found");
     return reply.header("Content-Security-Policy", "default-src 'none'").header("X-Content-Type-Options", "nosniff").type(row.screenshot ? row.screenshot_type : "application/octet-stream").send(row.screenshot ?? row.screenshot_sealed);
-  });
+  };
+  if (v2) api.get("/platform/feedback/:id/screenshot", { ...pre, schema: shotSchema }, screenshot);
+  api.get("/feedback-export/:id/screenshot", { preValidation: keyAuth(db), schema: shotSchema }, screenshot);
 
   const args = (q: { clubId?: string; area?: string; from?: string; to?: string }, cursor: string | null, limit: number) => [q.clubId ?? null, q.area ?? null, q.from ?? null, q.to ?? null, cursor, limit];
   api.get("/platform/audit", { ...pre, schema: { querystring: { ...auditFilters, properties: { ...auditFilters.properties, cursor: { type: "string", pattern: "^\\d{1,18}$" } } } } }, async (req) => {

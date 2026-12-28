@@ -84,6 +84,28 @@ describe("platform feedback", () => {
   });
 });
 
+describe("platform feedback screenshot (v2)", () => {
+  it("serves a sealed box as octet-stream, per club, to a platform admin only", async () => {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("x")]);
+    const marco = await as(s.app, "marco", "v2");
+    const lea = await as(s.app, "lea", "v2");
+    const post = await (await as(s.app, "marco"))("POST", "/feedback", { kind: "bug", text: "Mit Bild", client: { version: "t", userAgent: "t", viewportWidth: 800 }, screenshot: { type: "image/png", data: png.toString("base64") } });
+    expect(post.statusCode).toBe(201);
+    const item = (await lea("GET", "/platform/feedback")).json().find((f: any) => f.text === "Mit Bild");
+    const url = `/platform/feedback/${item.id}/screenshot`;
+    const plain = await lea("GET", `${url}?clubId=${item.clubId}`);
+    expect([plain.statusCode, plain.headers["content-type"], plain.rawPayload.equals(png)]).toEqual([200, "image/png", true]);
+    const box = Buffer.from([1, 2, 3]);
+    await s.db.query("UPDATE feedback SET screenshot = NULL, screenshot_sealed = $2 WHERE id = $1", [item.id, box]);
+    const sealed = await lea("GET", `${url}?clubId=${item.clubId}`);
+    expect([sealed.statusCode, sealed.headers["content-type"], sealed.rawPayload.equals(box)]).toEqual([200, "application/octet-stream", true]);
+    expect((await marco("GET", `${url}?clubId=${item.clubId}`)).statusCode).toBe(403);
+    const other = (await lea("GET", "/platform/clubs")).json().find((c: any) => c.id !== item.clubId).id;
+    expect((await lea("GET", `${url}?clubId=${other}`)).statusCode).toBe(404);
+    expect((await lea("GET", url)).statusCode).toBe(400);
+  });
+});
+
 describe("platform users (v2)", () => {
   const contract = parseBundle(readFileSync(new URL("../../../api/v2/openapi.yaml", import.meta.url), "utf8")).components.schemas.PlatformUser;
   const logLines = async () => Number((await s.db.query("SELECT count(*) FROM platform_audit WHERE action = 'users.list'")).rows[0].count);
