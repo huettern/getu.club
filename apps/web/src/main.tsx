@@ -32,7 +32,8 @@ const router = createBrowserRouter([{ path: '*', element: <App />, errorElement:
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
     <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
+      {/* In a React transition a text field bound to the URL (the element search) would lose its cursor position. */}
+      <RouterProvider router={router} useTransitions={false} />
     </QueryClientProvider>
   </React.StrictMode>,
 )
