@@ -106,7 +106,8 @@ fun PrivacyScreen(app: AppViewModel, vm: PrivacyViewModel = viewModel()) {
     AccountPage("Datenschutz", null) {
         Text("Bevor es weitergeht, brauchen wir deine Zustimmung zur aktuellen Datenschutzvereinbarung. Sie sagt, welche Daten GeTu.club speichert, wer sie sieht und welche Rechte du hast.")
         GTextButton("Ganze Vereinbarung lesen", { GetuApp.openUrl(ctx, GetuApp.api.baseUrl + PRIVACY_PATH) })
-        Tick("Ich stimme der Datenschutzvereinbarung zu.", agreed) { agreed = it }
+        // Only once the version is here: it keys `agreed`, so a tick set before would be cleared when it arrives.
+        if (s.version != null) Tick("Ich stimme der Datenschutzvereinbarung zu.", agreed) { agreed = it }
         ErrorText(s.error)
         if (s.version == null && s.error.isNotEmpty()) GButton("Nochmals versuchen", { vm.load() })
         GButton("Einverstanden", { vm.accept(app::privacyAccepted) }, primary = true, enabled = agreed && s.version != null && !s.busy)

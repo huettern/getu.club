@@ -184,8 +184,8 @@ class KeysScreenTest : ScreenTest() {
         server.problem("GET", "/club/keys", 404, "not_found")
         tap("Einverstanden")
         waitFor("Hoi Lea")
-        compose.waitForIdle()
-        assertTrue(server.sent("GET", "/club/keys").size > before)
+        // The reload goes out on its own: the start page does not wait for it.
+        compose.waitUntil(10_000) { server.sent("GET", "/club/keys").size > before }
     }
 
     @Test fun unlockWithThePassword() {

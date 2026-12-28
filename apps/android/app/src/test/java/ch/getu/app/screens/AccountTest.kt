@@ -20,7 +20,7 @@ class PrivacyScreenTest : ScreenTest() {
             server.on("POST", "/auth/session", GET_ME)
             server.problem("GET", "/account/key", 403, "privacy_acceptance_required")
         } else server.problem("GET", "/me/clubs", 403, "privacy_acceptance_required")
-        server.on("GET", "/me/privacy", """{"current":"1.0","accepted":null}""")
+        server.on("GET", "/me/privacy", """{"current":"1.0","accepted":null}""", delayMs = 500) // late on purpose: a tick set before this answer must not be lost
         server.on("PUT", "/me/privacy", "", 204)
     }
 
