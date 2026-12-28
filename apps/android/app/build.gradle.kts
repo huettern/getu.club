@@ -24,6 +24,12 @@ if (isStaging) {
 if (isStaging) {
     require(releaseApiUrl.isNullOrEmpty() || releaseApiUrl.startsWith("https://")) { "getu.apiUrl must be https://<host> (https only)" }
 }
+// Feedback sealing public keys (crypto spec §9), one per server; empty: feedback leaves unsealed.
+fun feedbackPk(name: String) = providers.gradleProperty(name).orNull.orEmpty().also {
+    require(it.isEmpty() || it.matches(Regex("[0-9a-fA-F]{64}"))) { "$name must be 64 hex characters or empty" }
+}
+val releaseFeedbackPk = feedbackPk("getu.feedbackPk")
+val stagingFeedbackPk = feedbackPk("getu.stagingFeedbackPk")
 val shortSha = providers.exec { commandLine("git", "rev-parse", "--short", "HEAD") }.standardOutput.asText.get().trim()
 if (isRelease) {
     require(!releaseApiUrl.isNullOrEmpty() && releaseApiUrl.startsWith("https://")) {
@@ -58,6 +64,8 @@ android {
         versionCode = buildMinute
         versionName = "0.1.$commitCount"
         buildConfigField("String", "PROD_API_URL", "\"\"")
+        buildConfigField("String", "FEEDBACK_PK", "\"\"")
+        buildConfigField("String", "PROD_FEEDBACK_PK", "\"\"")
     }
     signingConfigs {
         if (uploadProps.exists()) {
@@ -84,12 +92,15 @@ android {
             resValue("string", "app_label", "GeTu Test")
             buildConfigField("String", "API_URL", "\"${stagingApiUrl ?: ""}\"")
             buildConfigField("String", "PROD_API_URL", "\"${releaseApiUrl ?: ""}\"")
+            buildConfigField("String", "FEEDBACK_PK", "\"$stagingFeedbackPk\"")
+            buildConfigField("String", "PROD_FEEDBACK_PK", "\"$releaseFeedbackPk\"")
             signingConfig = signingConfigs.getByName("debug")
             matchingFallbacks += listOf("debug")
         }
         release {
             resValue("string", "app_label", "GeTu.club")
             buildConfigField("String", "API_URL", "\"${releaseApiUrl ?: ""}\"")
+            buildConfigField("String", "FEEDBACK_PK", "\"$releaseFeedbackPk\"")
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("upload")
         }

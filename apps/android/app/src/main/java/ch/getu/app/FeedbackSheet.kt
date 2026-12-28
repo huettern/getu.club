@@ -4,7 +4,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import android.graphics.Bitmap
 import android.os.Build
-import android.util.Base64
 import android.view.View
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
@@ -17,8 +16,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.Role
 import androidx.core.view.drawToBitmap
-import ch.getu.api.models.FeedbackScreenshot
+import ch.getu.app.crypto.Sodium
 import ch.getu.app.logic.SHOT_MAX_BYTES
+import ch.getu.app.logic.feedbackWire
 import ch.getu.app.logic.fitSize
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -82,7 +82,7 @@ fun FeedbackSheet(me: Me, page: FeedbackPage?, screen: Bitmap?, draft: FeedbackD
     var busy by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val width = LocalConfiguration.current.screenWidthDp
-    var withShot by rememberSaveable { mutableStateOf(true) }
+    var withShot by rememberSaveable { mutableStateOf(false) }
     var shot by remember { mutableStateOf<Shot?>(null) }
     // Write the result back on the Main thread: under Robolectric (the JVM test runner) the effect otherwise resumes on a worker thread, and the write is never seen.
     LaunchedEffect(screen) { if (screen != null) { val e = withContext(Dispatchers.Default) { encodeShot(screen) }; withContext(Dispatchers.Main) { shot = e } } }
@@ -95,7 +95,9 @@ fun FeedbackSheet(me: Me, page: FeedbackPage?, screen: Bitmap?, draft: FeedbackD
             scope.launch {
                 val api = GetuApp.api
                 try {
-                    api.call { api.feedback.createFeedback(buildBody(draft, page, clientInfo(width), shot?.takeIf { withShot }?.let { FeedbackScreenshot("image/jpeg", Base64.encodeToString(it.jpeg, Base64.NO_WRAP)) })) }
+                    Sodium.init()
+                    val body = feedbackWire(buildBody(draft, page, clientInfo(width)), shot?.takeIf { withShot }?.jpeg, GetuApp.feedbackKey())
+                    api.call { api.feedback.createFeedback(body) }
                     onSent()
                 } catch (e: ApiError) { error = sendError(e); busy = false }
             }
@@ -104,7 +106,7 @@ fun FeedbackSheet(me: Me, page: FeedbackPage?, screen: Bitmap?, draft: FeedbackD
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Tok.space4).padding(bottom = Tok.space6), Arrangement.spacedBy(Tok.space4)) {
             Text("Feedback senden", style = MaterialTheme.typography.headlineMedium)
-            Muted("Etwas funktioniert nicht oder könnte besser sein? Deine Nachricht geht an den Webmaster.")
+            Muted("Etwas funktioniert nicht oder könnte besser sein? Deine Nachricht liest das GeTu.club-Team.")
             Column(verticalArrangement = Arrangement.spacedBy(Tok.space1)) {
                 Muted("Worum geht es?")
                 GSegmented(KINDS.map { it.second }, KINDS.indexOfFirst { it.first == draft.kind }, { setDraft(draft.copy(kind = KINDS[it].first)) })
@@ -138,6 +140,7 @@ fun FeedbackSheet(me: Me, page: FeedbackPage?, screen: Bitmap?, draft: FeedbackD
                     Image(s.preview.asImageBitmap(), "Vorschau des Bildschirmfotos", Modifier.height(72.dp).border(1.dp, Tok.line), contentScale = ContentScale.Fit)
                 }
             }
+            if (shot != null) Muted("Ein Bild kann Daten anderer Personen zeigen. Häng es nur an, wenn das GeTu.club-Team sie sehen darf.")
             Muted("Dazu Version, Android-Version und Gerät. Keine Daten von Turner:innen.")
             if (me.emailVerified && !me.email.isNullOrEmpty()) Muted("Antworten kommen an ${me.email}.")
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Tok.space2)) {

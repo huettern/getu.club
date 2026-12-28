@@ -7,6 +7,7 @@ import android.net.Uri
 import ch.getu.api.infrastructure.Serializer
 import ch.getu.app.crypto.KeyFlow
 import ch.getu.app.logic.Dismissal
+import ch.getu.app.logic.pickFeedbackKey
 import ch.getu.app.logic.pickServer
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
@@ -61,6 +62,11 @@ class GetuApp : Application() {
 
         /** Empty except in the test app (staging build), which can switch to the production server; a `var` for tests. */
         var prodUrl = BuildConfig.PROD_API_URL
+        /** Feedback sealing keys of the build's server and, in the test app, of production; a `var` for tests. */
+        var feedbackPk = BuildConfig.FEEDBACK_PK
+        var prodFeedbackPk = BuildConfig.PROD_FEEDBACK_PK
+        fun feedbackKey() = pickFeedbackKey(feedbackPk, prodFeedbackPk, prodUrl, prodServer)
+
         private const val PROD_SERVER = "getu.prodServer"
         val prodServer get() = prefs.getBoolean(PROD_SERVER, false)
         fun serverUrl() = pickServer(BuildConfig.API_URL, prodUrl, prodServer)

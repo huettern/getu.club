@@ -14,5 +14,8 @@ class ServerPickTest {
         assertTrue(onProd("https://p", true))
         assertFalse(onProd("https://p", false))
         assertFalse(onProd("", true))
+        assertEquals("p", pickFeedbackKey("t", "p", "https://p", true))
+        assertEquals("t", pickFeedbackKey("t", "p", "https://p", false))
+        assertEquals("", pickFeedbackKey("t", "", "https://p", true))
     }
 }

@@ -4,7 +4,10 @@ import ch.getu.api.models.CreateFeedbackRequest
 import ch.getu.api.models.FeedbackClient
 import ch.getu.api.models.FeedbackPage
 import ch.getu.api.models.FeedbackScreenshot
+import ch.getu.api.models.FeedbackScreenshotSealed
 import ch.getu.app.ApiError
+import ch.getu.app.crypto.Sodium
+import ch.getu.app.crypto.b64
 
 // Port of apps/web/src/feedback.ts. Change both sides together; the test cases are the same.
 
@@ -32,13 +35,24 @@ fun textError(text: String): String {
     return if (n < TEXT_MIN) "Schreibe mindestens $TEXT_MIN Zeichen." else if (n > TEXT_MAX) "Höchstens $TEXT_MAX Zeichen." else ""
 }
 
-fun buildBody(d: FeedbackDraft, page: FeedbackPage?, client: FeedbackClient, screenshot: FeedbackScreenshot? = null) = CreateFeedbackRequest(
+fun buildBody(d: FeedbackDraft, page: FeedbackPage?, client: FeedbackClient) = CreateFeedbackRequest(
     kind = d.kind,
     client = FeedbackClient(client.version.take(100), client.userAgent.take(500), maxOf(0, client.viewportWidth)),
     text = d.text.trim(),
     page = if (d.withPage) page else null,
-    screenshot = screenshot,
 )
+
+/**
+ * The wire body of `POST /feedback` (crypto spec §9): with a feedback public key (hex) the text and the opted-in JPEG leave only sealed to it.
+ * Call `Sodium.init()` first. Mirrors `feedbackWire` of apps/web/src/crypto/support.ts.
+ */
+fun feedbackWire(body: CreateFeedbackRequest, jpeg: ByteArray?, pk: String): CreateFeedbackRequest {
+    val type = "image/jpeg"
+    if (pk.isEmpty()) return body.copy(screenshot = jpeg?.let { FeedbackScreenshot(type, java.util.Base64.getEncoder().encodeToString(it)) })
+    val key = pk.hexToByteArray()
+    fun seal(plain: ByteArray) = b64(byteArrayOf(1) + Sodium.seal(plain, key))
+    return body.copy(text = null, textSealed = seal(body.text!!.toByteArray()), screenshotSealed = jpeg?.let { FeedbackScreenshotSealed(type, seal(it)) })
+}
 
 fun sendError(e: Throwable): String =
     if (e is ApiError && e.status == 429) "Du hast gerade viel geschickt. Versuche es in ${maxOf(1, Math.ceil((e.retryAfter ?: 60) / 60.0).toInt())} Min. nochmals."
