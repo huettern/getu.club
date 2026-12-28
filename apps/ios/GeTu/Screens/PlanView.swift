@@ -180,7 +180,7 @@ struct PlanView: View {
         } header: {
             VStack(alignment: .leading, spacing: Tok.space2) {
                 HStack(alignment: .bottom) {
-                    Text(formatDay(d.date)).tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+                    Text(formatHeading(d.date)).tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                     Spacer()
                     VStack(alignment: .trailing) {
                         ForEach([(V.A, "Abwesend"), (V.E, "Eventuell")], id: \.1) { k, label in

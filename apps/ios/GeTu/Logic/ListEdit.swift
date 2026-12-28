@@ -40,7 +40,7 @@ func whenText(_ t: Date, now: Date = Date()) -> String {
     switch days {
     case 0: return "heute \(hm)"
     case 1: return "gestern \(hm)"
-    default: return "\(z.day!).\(z.month!).\(z.year!) \(hm)"
+    default: return String(format: "%02d.%02d.%d %@", z.day!, z.month!, z.year!, hm)
     }
 }
 

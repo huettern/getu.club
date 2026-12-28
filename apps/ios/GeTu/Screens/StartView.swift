@@ -12,6 +12,8 @@ final class StartModel {
     var refreshing = false
     var allTasks = false
     var allGroups = false
+    /// The open slot whose conflict question is on screen.
+    var confirm: String?
     /// "mine", "all" or "" (mine when there are own gaps).
     var view = ""
     /// Head coaches of a club with Anwesenheit also load their open attendances (set by the screen before it loads).
@@ -82,7 +84,7 @@ struct StartView: View {
             HStack {
                 VStack(alignment: .leading) {
                     Text(hoi(me.name)).tok("display").foregroundStyle(Tok.ink)
-                    Muted(longDate())
+                    Muted(formatHeading(today()))
                 }
                 Spacer()
                 Button { app.tab = .mehr } label: {
@@ -108,12 +110,6 @@ struct StartView: View {
         }
     }
 
-    private func longDate() -> String {
-        let f = DateFormatter()
-        f.locale = Locale(identifier: "de_CH"); f.timeZone = TimeZone(identifier: "Europe/Zurich"); f.dateFormat = "EEEE, d. MMMM"
-        return f.string(from: currentDate())
-    }
-
     private func gapsPanel(_ shown: [Gap], nMine: Int, mine: Bool) -> some View {
         @Bindable var m = model
         return VStack(alignment: .leading, spacing: Tok.space2) {
@@ -125,7 +121,7 @@ struct StartView: View {
                 .pickerStyle(.segmented)
             }
             ForEach(groupByDate(m.allTasks ? shown : Array(shown.prefix(5))) { $0.date }, id: \.0) { d, list in
-                Text(formatDay(d)).tok("label").foregroundStyle(Tok.inkMuted).padding(.top, Tok.space2)
+                Text(formatHeading(d)).tok("label").foregroundStyle(Tok.inkMuted).padding(.top, Tok.space2)
                 GCard(edge: Tok.amber, edgeWidth: 2) {
                     ForEach(Array(list.enumerated()), id: \.offset) { i, t in
                         if i > 0 { Divider().overlay(Tok.line) }
@@ -157,7 +153,7 @@ struct StartView: View {
                         Text(nextLabel(phase, next?.day.date == now, attendance).uppercased()).tok("caption").foregroundStyle(.white)
                         if let next {
                             WithDisc(g: next.group, color: .white) {
-                                Text("\(formatDay(next.day.date)) · \(startGroupLabel(next.group.group.name, next.group.group.level))").tok("heading").foregroundStyle(.white).multilineTextAlignment(.leading)
+                                Text("\(formatHeading(next.day.date)) · \(startGroupLabel(next.group.group.name, next.group.group.level))").tok("heading").foregroundStyle(.white).multilineTextAlignment(.leading)
                             }
                             Text("\(next.session.startTime)–\(next.session.endTime) · \(next.session.facility.name) · \(coachNames(next.group, me.id))").tok("label").fontWeight(.regular).foregroundStyle(.white).fixedSize(horizontal: false, vertical: true)
                         } else if m.days != nil {
@@ -215,7 +211,7 @@ struct StartView: View {
 
     private func dayCard(_ me: Components.Schemas.Me, _ nday: NextDay, now: String) -> some View {
         VStack(alignment: .leading, spacing: Tok.space2) {
-            Text("Nächster Trainingstag · \(formatDay(nday.day.date))" + (nday.day.date == now ? " (heute)" : "")).tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+            Text("Nächster Trainingstag · \(formatHeading(nday.day.date))" + (nday.day.date == now ? " (heute)" : "")).tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
             GCard {
                 ForEach(Array(slotGroups(nday.rows) { "\($0.session.startTime)–\($0.session.endTime)" }.enumerated()), id: \.offset) { si, slot in
                     if si > 0 { Divider().overlay(Tok.line) }
@@ -265,13 +261,20 @@ struct StartView: View {
                         }
                         .padding(.vertical, Tok.space2)
                         Spacer(minLength: 0)
-                        GButton("Übernehmen") { claim(e, date: date, label: label) }.frame(width: 132).disabled(e.myConflict != nil)
+                        GButton("Übernehmen") { if e.myConflict == nil { claim(e, date: date, label: label) } else { model.confirm = e.slot.id } }.frame(width: 132)
                             .accessibilityLabel("Übernehmen, \(label), \(date)")
                     }
                     .frame(minHeight: 72).padding(.leading, Tok.space4).padding(.trailing, Tok.space2)
                 }
             }
             GTextButton("Zur Leiterplanung") { app.tab = .leitung }
+        }
+        .alert(conflictQuestion(open.first { $0.slot.id == model.confirm }?.myConflict?.group.name ?? ""), isPresented: Binding(get: { model.confirm != nil }, set: { if !$0 { model.confirm = nil } })) {
+            Button("Übernehmen") {
+                if let e = open.first(where: { $0.slot.id == model.confirm }) { claim(e, date: formatDay(e.session.date), label: startGroupLabel(e.groupSession.group.name, e.groupSession.group.level)) }
+                model.confirm = nil
+            }
+            Button("Abbrechen", role: .cancel) { model.confirm = nil }
         }
     }
 

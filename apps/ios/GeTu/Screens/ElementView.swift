@@ -3,7 +3,7 @@ import SwiftUI
 private let MAX = 4000
 private let whenFormat: DateFormatter = {
     let f = DateFormatter()
-    f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "Europe/Zurich"); f.dateFormat = "d.M.yyyy, HH:mm"
+    f.locale = Locale(identifier: "en_US_POSIX"); f.timeZone = TimeZone(identifier: "Europe/Zurich"); f.dateFormat = "dd.MM.yyyy, HH:mm"
     return f
 }()
 

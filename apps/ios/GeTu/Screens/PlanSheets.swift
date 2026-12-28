@@ -98,7 +98,7 @@ struct GroupSheetView: View {
                 if holdsToday && !ended { GTextButton("Ich bin an diesem Tag abwesend") { confirmAbsent = true } }
                 if manager(me) && !ended {
                     VStack(alignment: .leading, spacing: Tok.space2) {
-                        sectionLabel("NUR FÜR HAUPTLEITER")
+                        sectionLabel("NUR FÜR HAUPTLEITUNG")
                         GButton("Leitung einteilen") { model.editing = true }
                         GButton("Termin bearbeiten") { model.editing = true }
                     }

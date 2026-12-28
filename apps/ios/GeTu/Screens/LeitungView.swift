@@ -95,7 +95,7 @@ struct LeitungView: View {
                     }
                     ForEach(fold.open, id: \.self) { d in
                         HStack(alignment: .bottom) {
-                            Text(formatDay(d)).tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+                            Text(formatHeading(d)).tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                             Spacer()
                             Text("\(by[d]!.count) offen").tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber)
                         }
@@ -151,7 +151,7 @@ struct LeitungView: View {
         let on = isOpen(count, model.openDays.contains(d)), k = by[d]!.count
         Button { toggle(d) } label: {
             HStack(spacing: Tok.space2) {
-                Text(formatDay(d)).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
+                Text(formatHeading(d)).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
                 Spacer()
                 Text("\(k) offen").tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber)
                 Image(systemName: on ? "chevron.up" : "chevron.down").font(.footnote.weight(.semibold)).foregroundStyle(Tok.inkMuted)

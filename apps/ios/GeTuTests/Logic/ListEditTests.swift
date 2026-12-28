@@ -30,6 +30,8 @@ final class ListEditTests: XCTestCase {
         let now = at(16, 20, 0)
         XCTAssertEqual("heute 19:12", whenText(at(16, 19, 12), now: now))
         XCTAssertEqual("gestern 08:05", whenText(at(15, 8, 5), now: now))
-        XCTAssertEqual("3.11.2026 19:12", whenText(at(3, 19, 12), now: now))
+        XCTAssertEqual("01.08.2026 08:05", whenText(ISO8601DateFormatter().date(from: "2026-08-01T08:05:00+02:00")!, now: now))
+        XCTAssertEqual("Samstag, 1. August", formatHeading("2026-08-01"))
+        XCTAssertEqual("03.11.2026 19:12", whenText(at(3, 19, 12), now: now))
     }
 }

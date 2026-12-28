@@ -415,7 +415,7 @@ struct AnwesendView: View {
             }
             if days.isEmpty { Muted("Alles erfasst.").accessibilityIdentifier("anwesend.offen.leer") }
             ForEach(days, id: \.0) { d, list in
-                Text(formatDay(d)).tok("label").foregroundStyle(Tok.inkMuted)
+                Text(formatHeading(d)).tok("label").foregroundStyle(Tok.inkMuted)
                 GCard(edge: Tok.amber, edgeWidth: 2) {
                     ForEach(Array(list.enumerated()), id: \.offset) { i, t in
                         if i > 0 { Divider().overlay(Tok.line) }

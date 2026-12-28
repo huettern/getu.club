@@ -75,7 +75,7 @@ struct MeineView: View {
                     if m.days != nil && mine.isEmpty { Muted("Du hast in den nächsten 60 Tagen keine Trainings.") }
                     ForEach(groupByDate(mine) { $0.t.date }, id: \.0) { date, items in
                         VStack(alignment: .leading, spacing: Tok.space2) {
-                            Text(formatDay(date)).tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+                            Text(formatHeading(date)).tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                             GCard {
                                 ForEach(Array(items.enumerated()), id: \.offset) { i, x in
                                     if i > 0 { Divider().overlay(Tok.line) }

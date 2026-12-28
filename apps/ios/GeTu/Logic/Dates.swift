@@ -44,6 +44,13 @@ func mondayOf(_ s: String) -> String {
     return iso(utc.date(byAdding: .day, value: -((utc.component(.weekday, from: d) + 5) % 7), to: d)!) // weekday 1 = Sunday
 }
 
+/// "Samstag, 1. August", for headings.
+func formatHeading(_ s: String) -> String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "de_CH"); f.timeZone = utc.timeZone; f.dateFormat = "EEEE, d. MMMM"
+    return f.string(from: parse(s))
+}
+
 /// "Fr, 13. Nov."
 func formatDay(_ s: String) -> String {
     let d = parse(s), c = utc.dateComponents([.weekday, .day, .month], from: d)
