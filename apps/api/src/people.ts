@@ -1,4 +1,5 @@
 import { audit } from "./audit.js";
+import { zurichToday } from "./clock.js";
 import { dropLostScopes } from "./crypto.js";
 import type { Q } from "./db.js";
 import { HttpError } from "./errors.js";
@@ -93,17 +94,22 @@ export async function updatePerson(c: Q, id: string, b: { name?: string; firstNa
 /**
  * Takes a person out of the club. `delete` removes the row (the club admin's "Person entfernen"); `unlink` is the platform's: the row stays when it is a gymnast or has history
  * (attendance, hints, log authorship), without account and coach roles. Both: 409 `last_admin` / `person_in_use`, the sessions of the account in this club end, an account nobody belongs to any more goes too.
+ * `leave` is one's own account deletion (ADR 0027): the row always stays, future slots open instead of `person_in_use`, devices and preferences go; the caller decides about the last admin.
  */
-export async function removePerson(c: Q, id: string, by: By, mode: "delete" | "unlink") {
+export async function removePerson(c: Q, id: string, by: By, mode: "delete" | "unlink" | "leave") {
   await lockNames(c);
   const cur = (await c.query("SELECT roles, account_id FROM person WHERE id = $1 FOR UPDATE", [id])).rows[0];
   if (!cur) throw new HttpError(404, "not_found");
-  if (cur.roles.includes("club_admin")) await keepAnAdmin(c, id);
+  if (mode !== "leave" && cur.roles.includes("club_admin")) await keepAnAdmin(c, id);
   await dropLostScopes(c, cur.account_id, cur.roles, []);
-  if ((await c.query("SELECT 1 FROM coach_slot WHERE person_id = $1 UNION ALL SELECT 1 FROM regular_coach WHERE person_id = $1 LIMIT 1", [id])).rowCount) throw new HttpError(409, "person_in_use");
+  if (mode === "leave") {
+    await c.query("UPDATE coach_slot SET person_id = NULL, origin = NULL, until_time = NULL WHERE person_id = $1 AND group_session_id IN (SELECT gs.id FROM group_session gs JOIN session x ON x.id = gs.session_id WHERE x.date >= $2)", [id, zurichToday()]);
+    for (const t of ["regular_coach", "push_device", "person_pref", "push_sent"]) await c.query(`DELETE FROM ${t} WHERE person_id = $1`, [id]);
+  } else if ((await c.query("SELECT 1 FROM coach_slot WHERE person_id = $1 UNION ALL SELECT 1 FROM regular_coach WHERE person_id = $1 LIMIT 1", [id])).rowCount) throw new HttpError(409, "person_in_use");
   const keep = (roles: string[]) => c.query("UPDATE person SET account_id = NULL, roles = $2 WHERE id = $1", [id, roles]);
   if (mode === "delete") await c.query("DELETE FROM person WHERE id = $1", [id]);
   else if (cur.roles.includes("participant")) await keep(["participant"]);
+  else if (mode === "leave") await keep([]);
   else {
     await c.query("SAVEPOINT remove_person");
     try {

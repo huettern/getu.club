@@ -86,7 +86,7 @@ async function processClub(db: Db, cfg: Pick<Config, "mailFrom">, clubId: string
   }
 }
 
-/** Deletes sent and failed mails 7 days after their last attempt, club by club, on the owner connection like the other retention jobs; pending ones stay. */
+/** Deletes sent and failed mails 7 days after their last attempt, club by club and then those without a club, on the owner connection like the other retention jobs; pending ones stay. */
 export async function purgeMail(owner: Db, at: Date) {
   // The owner may be a superuser, which row-level security does not bind, so the statement names the club.
   for (const { id } of (await owner.query("SELECT id FROM club")).rows)

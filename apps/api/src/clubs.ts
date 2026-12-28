@@ -2,11 +2,12 @@ import { randomUUID } from "node:crypto";
 import type { PoolClient } from "pg";
 import { DEFAULT_ABBREVIATIONS } from "./abbreviations.js";
 import { audit, platformAudit } from "./audit.js";
+import { now } from "./clock.js";
 import { tx, withAccount, withClub, type Db } from "./db.js";
 import { checkFeatures, FEATURES } from "./features.js";
 import { HttpError } from "./errors.js";
-import { linkMail, mailReady, queueMail } from "./mail.js";
-import { invitePerson, namePart } from "./people.js";
+import { esc, linkMail, mailReady, queueMail, wrapHtml } from "./mail.js";
+import { invitePerson, lockNames, namePart, removePerson } from "./people.js";
 
 /** The coach roles of a member: Leiter:in, Hauptleiter:in, Vereinsadmin (the highest one is what the UI shows). */
 export const MEMBER_ROLES = { coach: ["coach"], head_coach: ["coach", "head_coach"], club_admin: ["coach", "head_coach", "club_admin"] } as const;
@@ -112,14 +113,17 @@ export async function clubRowCounts(db: Db, slug: string) {
 }
 
 /**
- * Deletes a club with all its rows in one transaction (CLI only, irreversible; needs the owner connection).
- * Accounts are global and stay, even when this was their last club. Sessions and invites of the club go with the `club` row (ON DELETE CASCADE);
+ * Deletes a club with all its rows in one transaction (irreversible; needs the owner connection).
+ * Accounts that belong to no club any more go too, unless they are platform admins. With `due` (the hourly job) only a club that is still suspended and past `delete_after`. Sessions and invites of the club go with the `club` row (ON DELETE CASCADE);
  * `platform_audit` rows keep their text and lose only `target_club_id` (ON DELETE SET NULL), and one «club deleted» entry is added.
  */
-export async function deleteClub(db: Db, slug: string, by: string) {
+export async function deleteClub(db: Db, slug: string, by: string, due?: Date) {
   const info = await clubRowCounts(db, slug);
   if (!info) throw new HttpError(404, "not_found");
   await withClub(db, info.id, async (c) => {
+    // Checked again under the row lock, so a platform admin's cancellation wins.
+    if (due && !(await c.query("SELECT 1 FROM club WHERE id = $1 AND status = 'suspended' AND delete_after <= $2 FOR UPDATE", [info.id, due])).rowCount) return;
+    const accounts = (await c.query("SELECT account_id AS id FROM person WHERE club_id = $1 AND account_id IS NOT NULL ORDER BY account_id", [info.id])).rows;
     // Club tables reference each other (some without ON DELETE): retry the ones blocked by a foreign key until every table is empty.
     let todo = Object.keys(info.counts).filter((t) => t !== "login_session" && t !== "invite");
     while (todo.length) {
@@ -139,7 +143,60 @@ export async function deleteClub(db: Db, slug: string, by: string) {
       todo = blocked;
     }
     await c.query("DELETE FROM club WHERE id = $1", [info.id]);
+    for (const { id } of accounts) {
+      await c.query("SELECT set_config('app.account_id', $1, true)", [id]); // Lets the check see persons in other clubs.
+      await c.query("DELETE FROM account WHERE id = $1 AND NOT platform_admin AND NOT EXISTS (SELECT 1 FROM person WHERE account_id = $1)", [id]);
+    }
     await platformAudit(c, { name: by }, "clubs", "club.delete", `Verein «${info.name}» gelöscht`, null, { slug, name: info.name, rows: info.counts });
   });
   return info;
+}
+
+/** Deletes the clubs whose 60 days after «Verein mitlöschen» are over (hourly, on the owner connection). */
+export async function purgeDeletedClubs(owner: Db, at: Date) {
+  for (const { slug } of (await owner.query("SELECT slug FROM club WHERE status = 'suspended' AND delete_after <= $1", [at])).rows)
+    await deleteClub(owner, slug, "System", at).catch((e) => console.error("club deletion:", String(e))); // One failing club does not keep the others.
+}
+
+const CLUB_GRACE_MS = 60 * 86400_000;
+/**
+ * Deletes an account at once (ADR 0027), in one transaction: it leaves every club (`removePerson` mode `leave`), a club in `deleteClubs` is suspended for 60 days, and a mail confirms it.
+ * 409 `last_platform_admin`; 409 `last_admin` with `clubs` while it is the only admin of a club not in `deleteClubs`; 400 for an entry of which it is not the only admin.
+ */
+export async function deleteAccount(db: Db, accountId: string, deleteClubs: string[], publicUrl: string) {
+  await tx(db, async (c) => {
+    const scope = (clubId: string) => c.query("SELECT set_config('app.club_id', $1, true)", [clubId]);
+    const mine = (await c.query("SELECT id, club_id FROM person WHERE account_id = $1 ORDER BY club_id", [accountId])).rows as { id: string; club_id: string }[];
+    // Club locks before account locks, the order `updatePerson` takes them in; a second admin who deletes at the same time waits here.
+    for (const m of mine) {
+      await scope(m.club_id);
+      await lockNames(c);
+    }
+    const locked = (await c.query("SELECT id, email, username, platform_admin FROM account WHERE platform_admin OR id = $1 ORDER BY id FOR UPDATE", [accountId])).rows;
+    const a = locked.find((x) => x.id === accountId);
+    if (!a) return;
+    if (a.platform_admin && locked.filter((x) => x.platform_admin).length === 1) throw new HttpError(409, "last_platform_admin");
+    const sole: string[] = [];
+    for (const m of mine) {
+      await scope(m.club_id);
+      // Only admins who can log in count. The club is named, because the account scope also shows one's own rows elsewhere.
+      const r = (await c.query("SELECT COALESCE(bool_or(p.account_id = $1), false) AS me, count(*) FILTER (WHERE p.account_id <> $1 AND NOT a.login_locked)::int AS others FROM person p JOIN account a ON a.id = p.account_id WHERE p.club_id = $2 AND 'club_admin' = ANY(p.roles)", [accountId, m.club_id])).rows[0];
+      if (r.me && !r.others) sole.push(m.club_id);
+    }
+    if (deleteClubs.some((id) => !sole.includes(id))) throw new HttpError(400, "validation");
+    if (sole.some((id) => !deleteClubs.includes(id))) throw new HttpError(409, "last_admin", undefined, { clubs: (await c.query("SELECT id, name FROM club WHERE id = ANY($1) ORDER BY name", [sole])).rows });
+    for (const m of mine) {
+      await scope(m.club_id);
+      await removePerson(c, m.id, { id: m.id }, "leave");
+      if (deleteClubs.includes(m.club_id)) await c.query("UPDATE club SET status = 'suspended', status_reason = 'Vom letzten Admin gelöscht', status_changed_at = now(), delete_after = $2 WHERE id = $1", [m.club_id, new Date(+now() + CLUB_GRACE_MS)]);
+    }
+    await scope(""); // The mail belongs to no club.
+    await c.query("DELETE FROM login_attempt WHERE login = ANY($1)", [[a.email, a.username].filter(Boolean).map((x: string) => x.toLowerCase())]);
+    await c.query("DELETE FROM registration WHERE email = lower($1)", [a.email]);
+    await c.query("DELETE FROM account WHERE id = $1", [accountId]);
+    if (a.email) {
+      const text = "Dein Konto bei GeTu.club ist gelöscht.\nWarst du das nicht? Dann melde dich beim Admin deines Vereins.";
+      await queueMail(c, { kind: "account_deleted", to: a.email, subject: "Dein Konto ist gelöscht", text: `Hoi\n\n${text}\n`, html: wrapHtml(publicUrl, `<p>Hoi</p><p>${esc(text).replace(/\n/g, "<br>")}</p>`) });
+    }
+  }, { accountId });
 }

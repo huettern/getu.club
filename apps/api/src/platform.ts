@@ -53,11 +53,12 @@ const keyAuth = (db: Db) => async (req: { headers: { authorization?: string } })
 /** Everything of the platform: clubs, their members with login, platform admins, platform settings, sessions and the platform log. Every route needs a platform admin and no chosen club; club data is only reached inside `withClub(clubId)`, so row-level security still guards it. */
 export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   const v2 = isV2Api(api);
+  const cols = v2 ? `${COLS}, c.delete_after AS "deleteAfter"` : COLS;
   const pre = { preValidation: platformAuth(db) };
   const actor = (req: { user?: { accountId: string; name: string } }) => ({ accountId: req.user!.accountId, name: req.user!.name });
 
   const clubRow = async (id: string) => {
-    const k = (await withPlatform(db, (c) => c.query(`SELECT ${COLS} FROM club c WHERE c.id = $1`, [id]))).rows[0];
+    const k = (await withPlatform(db, (c) => c.query(`SELECT ${cols} FROM club c WHERE c.id = $1`, [id]))).rows[0];
     if (!k) throw new HttpError(404, "not_found");
     return k;
   };
@@ -71,7 +72,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   const platformClub = async (id: string) => decorate(await clubRow(id));
 
   api.get("/platform/clubs", pre, async () => {
-    const clubs = (await withPlatform(db, (c) => c.query(`SELECT ${COLS} FROM club c`))).rows.sort(byName);
+    const clubs = (await withPlatform(db, (c) => c.query(`SELECT ${cols} FROM club c`))).rows.sort(byName);
     return Promise.all(clubs.map(decorate));
   });
 
@@ -109,7 +110,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       const status = b.status ?? old.status;
       if (status !== old.status || b.statusReason !== undefined) {
         const reason = status === "active" ? null : b.statusReason !== undefined ? b.statusReason : old.reason;
-        await c.query("UPDATE club SET status = $2, status_reason = $3, status_changed_at = CASE WHEN status <> $2 THEN now() ELSE status_changed_at END WHERE id = $1", [id, status, reason]);
+        await c.query("UPDATE club SET status = $2, status_reason = $3, status_changed_at = CASE WHEN status <> $2 THEN now() ELSE status_changed_at END, delete_after = CASE WHEN $2 = 'active' THEN NULL ELSE delete_after END WHERE id = $1", [id, status, reason]);
         if (status !== old.status) await log("clubs", status === "suspended" ? "club.suspend" : "club.unsuspend", `Verein «${b.name ?? old.name}» ${status === "suspended" ? "gesperrt" : "entsperrt"}${reason ? `: ${reason}` : ""}`);
       }
     });
@@ -226,8 +227,9 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const club = await clubRow(id);
     await withClub(db, id, async (c) => {
       const { email } = await member(c, personId);
-      await removePerson(c, personId, "platform", "unlink");
+      // Before the removal: an account that goes with it takes its address out of this line too.
       await platformAudit(c, by, "members", "member.remove", `Mitglied ${email} aus «${club.name}» entfernt`, id, { personId });
+      await removePerson(c, personId, "platform", "unlink");
     });
     return reply.code(204).send();
   });

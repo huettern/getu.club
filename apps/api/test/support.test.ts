@@ -305,7 +305,7 @@ describe("a support session", () => {
     expect((await p.call("GET", "/people")).statusCode).toBe(200);
     const id = randomUUID();
     const refused: [string, string, string][] = [["GET", "/club/reseal", "/club/reseal"], ["GET", "/platform/clubs", "/platform/clubs"], ["GET", "/me/clubs", "/me/clubs"], ["GET", "/support/grants", "/support/grants"], ["PUT", "/me/club", "/me/club"], ["POST", "/people", "/people"],
-      ["POST", "/support/session", "/support/session"], ["PATCH", "/settings", "/settings"], ["DELETE", `/people/${id}`, "/people/:id"], ["POST", "/club/grants", "/club/grants"], ["DELETE", `/club/grants/${g.id}`, "/club/grants/:id"]];
+      ["POST", "/support/session", "/support/session"], ["POST", "/account/deletion", "/account/deletion"], ["PATCH", "/settings", "/settings"], ["DELETE", `/people/${id}`, "/people/:id"], ["POST", "/club/grants", "/club/grants"], ["DELETE", `/club/grants/${g.id}`, "/club/grants/:id"]];
     for (const [m, u] of refused) {
       const r = await p.call(m as any, u, m === "GET" || m === "DELETE" ? undefined : {});
       expect([m, u, r.statusCode, r.json().code]).toEqual([m, u, 403, "forbidden"]);

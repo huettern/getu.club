@@ -43,7 +43,7 @@ const EXEMPT: Record<string, string> = {
   "GET /me/tasks": "the caller's own club's open gaps; no id in the request",
   "GET /head-coaches": "the caller's own club's head coaches; no id in the request",
   "PUT /me/absences": "the caller's own answers",
-  ...Object.fromEntries(["GET /account/key", "PUT /account/key", "PUT /account/password", "PUT /account/unlocks", "DELETE /account/unlocks/{id}", "GET /me/privacy", "PUT /me/privacy"].map((k) => [k, "the caller's own account (global tables, no club rows); crypto.test.ts"])),
+  ...Object.fromEntries(["GET /account/key", "PUT /account/key", "PUT /account/password", "PUT /account/unlocks", "DELETE /account/unlocks/{id}", "POST /account/deletion", "GET /me/privacy", "PUT /me/privacy"].map((k) => [k, "the caller's own account (global tables, no club rows); crypto.test.ts"])),
   "GET /me/preferences": "the caller's own settings",
   "PUT /me/preferences": "the caller's own settings",
   "POST /me/devices": "the caller's own push token",

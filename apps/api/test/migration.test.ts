@@ -403,7 +403,7 @@ describe("the migration runner", () => {
   it("numbers every file once across the core and the packets, and lists them in lexical order", () => {
     const names = migrationFiles().map((f) => f.name);
     expect(names).toEqual([...names].sort());
-    expect(names.slice(-8)).toEqual(["047_getu_sealed.sql", "048_privacy_acceptance_closed.sql", "049_support_grants.sql", "050_contests.sql", "051_feedback_sealed.sql", "052_acting_person.sql", "053_log_ids.sql", "054_registration.sql"]);
+    expect(names.slice(-9)).toEqual(["047_getu_sealed.sql", "048_privacy_acceptance_closed.sql", "049_support_grants.sql", "050_contests.sql", "051_feedback_sealed.sql", "052_acting_person.sql", "053_log_ids.sql", "054_registration.sql", "055_account_deletion.sql"]);
   });
 
   it("refuses a repeated number and a missing packet folder", () => {
@@ -918,7 +918,7 @@ describe("a full migrate", () => {
     try {
       await migrate(p);
       await p.query("DELETE FROM schema_migration WHERE name = '031_getu_group.sql'");
-      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 054_registration.sql is already applied/);
+      await expect(migrate(p)).rejects.toThrow(/031_getu_group.sql is pending but 055_account_deletion.sql is already applied/);
     } finally {
       await p.end();
       await admin.query(`DROP SCHEMA ${sc} CASCADE`);

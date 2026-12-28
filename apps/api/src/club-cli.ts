@@ -18,7 +18,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
       await prepareDatabase(pool, process.env.APP_ENV ?? "");
       const info = await clubRowCounts(pool, slug);
       if (!info) throw new Error(`No club with slug "${slug}".`);
-      console.log(`Club «${info.name}» (${slug}) would be deleted with:\n${Object.entries(info.counts).filter(([, n]) => n).map(([t, n]) => `  ${t}: ${n}`).join("\n") || "  (no rows)"}`);
+      console.log(`Club «${info.name}» (${slug}) would be deleted, with every account that has no other club, and:\n${Object.entries(info.counts).filter(([, n]) => n).map(([t, n]) => `  ${t}: ${n}`).join("\n") || "  (no rows)"}`);
       let ok = args.includes("--yes");
       if (!ok && process.stdin.isTTY) {
         const rl = createInterface({ input: process.stdin, output: process.stdout });
@@ -26,7 +26,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
         rl.close();
       }
       if (!ok) { console.error("Nothing deleted. Confirm with --yes, or type the slug when asked."); process.exitCode = 1; }
-      else { await deleteClub(pool, slug, "Plattform (CLI)"); console.log("Deleted. Accounts are kept."); }
+      else { await deleteClub(pool, slug, "Plattform (CLI)"); console.log("Deleted."); }
     } else {
       const [slug, name, adminEmail, adminName] = ["slug", "name", "admin-email", "admin-name"].map(arg);
       if (![slug, name, adminEmail].every((v) => v && !v.startsWith("--")) || adminName.startsWith("--") || !/^[a-z0-9-]{2,40}$/.test(slug) || !/^\S+@\S+\.\S+$/.test(adminEmail)) throw new Error(`Usage: ${CREATE_USAGE}\n       ${DELETE_USAGE}`);

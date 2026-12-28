@@ -1,6 +1,8 @@
 import type { FastifyInstance } from "fastify";
 import { audit } from "./audit.js";
+import type { Config } from "./app.js";
 import { auditLockout, auth, COOKIE, countFailure, lockedOut, lockLeft } from "./auth.js";
+import { deleteAccount } from "./clubs.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { getSodium, hashAuthKey, isAuthKeyHash, sha256, verifyAuthKey } from "./password.js";
@@ -85,7 +87,7 @@ export const lockSigner = async (c: Q, key: { s_pk: Buffer }, accountId: string)
   if (!r || r.kind === "member_removed" || !r.roles.includes("club_admin") || JSON.parse(r.entry.toString()).s_pk !== key.s_pk.toString("hex")) throw new HttpError(403, "forbidden");
   return roster;
 };
-export function cryptoRoutes(api: FastifyInstance, db: Db) {
+export function cryptoRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   const account = { preValidation: auth(db, undefined, false) };
   const admin = { preValidation: auth(db, "club_admin") };
   const coach = { preValidation: auth(db, "coach") };
@@ -462,6 +464,18 @@ export function cryptoRoutes(api: FastifyInstance, db: Db) {
       if ((await c.query("DELETE FROM club_escrow")).rowCount) await audit(c, req.user!, "system", "escrow.off");
     });
     return reply.status(204).send();
+  });
+
+  // --- deleting the own account (ADR 0027)
+
+  api.post("/account/deletion", { ...account, schema: { body: { type: "object", additionalProperties: false, required: ["currentAuthKey"], properties: { currentAuthKey: bytesProp, deleteClubs: { type: "array", maxItems: 100, items: { type: "string", format: "uuid" } } } } } }, async (req, reply) => {
+    const id = req.user!.accountId;
+    const b = req.body as { currentAuthKey: string; deleteClubs?: string[] };
+    const hash = (await db.query("SELECT password_hash FROM account WHERE id = $1", [id])).rows[0].password_hash as string | null;
+    if (!hash || !isAuthKeyHash(hash)) throw new HttpError(409, "password_upgrade_required");
+    await checkAuthKey(id, dec(b.currentAuthKey, 32));
+    await deleteAccount(db, id, (b.deleteClubs ?? []).map((x) => x.toLowerCase()), cfg.publicUrl);
+    return reply.clearCookie(COOKIE, { path: "/" }).status(204).send();
   });
 
   // --- privacy agreement

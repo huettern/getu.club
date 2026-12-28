@@ -116,7 +116,7 @@ export function buildApp(db: Db, cfg: Config) {
         if (isV2Api(api)) v2Edge(api); else v1Edge(api);
         api.get("/healthz", async () => ({ status: "ok", env: cfg.appEnv, version: cfg.version }));
         authRoutes(api, db, cfg);
-        if (isV2Api(api)) { cryptoRoutes(api, db); supportRoutes(api, db, cfg); }
+        if (isV2Api(api)) { cryptoRoutes(api, db, cfg); supportRoutes(api, db, cfg); }
         systemRoutes(api, db, cfg);
         platformRoutes(api, db, cfg);
         scheduleRoutes(api, db);
