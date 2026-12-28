@@ -136,7 +136,7 @@ New problem code: `registration_closed`. `/api/v1` is unchanged, its login page 
 ## Not in this record
 
 - Proof of the contracts for clubs that a platform admin created: their columns stay empty.
-- A reminder after 24 months without login (`docs/legal/01` §5).
+- Reminding and closing accounts after a time without login; `docs/legal/01` §5 promises none.
 - Passkeys at registration (ADR 0008).
 
 ## Residual risks

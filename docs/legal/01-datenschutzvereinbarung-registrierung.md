@@ -48,7 +48,7 @@ Die Web-App wird von der Plattform ausgeliefert. Wir veröffentlichen jede Versi
 
 ## 5. Wie lange
 
-- Dein Konto bleibt, bis du es löschst (Ziffer 6). Konten, die 24 Monate nicht genutzt werden, erinnern wir per E-Mail und schliessen sie nach weiteren 3 Monaten.
+- Dein Konto bleibt, bis du es löschst (Ziffer 6).
 - Vereinsdaten bewahrt dein Verein so lange auf, wie es für J+S und den Verein nötig ist, und löscht sie danach.
 - Sicherungskopien werden nach spätestens 12 Monaten überschrieben; sie enthalten die Vereinsdaten nur verschlüsselt.
 
