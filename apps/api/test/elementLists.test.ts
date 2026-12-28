@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { as, haveCatalogue, setup } from "./helpers.js";
 
@@ -168,5 +169,23 @@ describe.skipIf(!haveCatalogue)("lists and routines", () => {
     expect((await post({ elementIds: [2] })).json().code).toBe("validation");
     expect((await marco("POST", `/element-lists/00000000-0000-0000-0000-000000000000/items`, { elementIds: [2] })).statusCode).toBe(404);
     expect((await marco("DELETE", `/element-lists/00000000-0000-0000-0000-000000000000`)).statusCode).toBe(404);
+  });
+});
+
+describe("appending again after a lost answer (v2)", () => {
+  it("appends each client id once and refuses an id of another list", async () => {
+    const m2 = await as(s.app, "marco", "v2"), path = "/packets/getu/element-lists";
+    await s.db.query("INSERT INTO packet_getu_element (id, title, levels, groups, criteria) VALUES (90001, 'Rolle', '{}', '{}', '{}') ON CONFLICT DO NOTHING");
+    const make = async () => (await m2("POST", path, input({ apparatus: "BO", items: [{ elementId: 90001, note: null }, { elementId: 90001, note: null }] }))).json();
+    const [l, other] = [await make(), await make()];
+    const ids = [randomUUID(), randomUUID()];
+    const post = (list: string, body: object) => m2("POST", `${path}/${list}/items`, body);
+    const first = (await post(l.id, { elementIds: [90001, 90001], ids })).json();
+    expect(first.items.map((i: any) => i.id).slice(2)).toEqual(ids);
+    const again = await post(l.id, { elementIds: [90001, 90001], ids });
+    expect(again.json()).toEqual(first);
+    expect((await post(other.id, { elementIds: [90001], ids: [ids[0]] })).json()).toMatchObject({ status: 409, code: "id_taken" });
+    expect((await post(l.id, { elementIds: [90001, 90001], ids: [ids[0]] })).statusCode).toBe(400);
+    expect((await post(l.id, { elementIds: [90001, 90001], ids: [ids[0], ids[0]] })).statusCode).toBe(400);
   });
 });

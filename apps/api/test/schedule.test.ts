@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { as, makeTraining, setup } from "./helpers.js";
 
@@ -75,6 +76,20 @@ describe("occurrence edits", () => {
     const filled = added.json().slots.find((x: any) => x.person);
     if (filled) expect((await lea("DELETE", `/coach-slots/${filled.id}`)).json().code).toBe("slot_taken");
     expect((await lea("POST", "/group-sessions/00000000-0000-0000-0000-000000000000/slots")).statusCode).toBe(404);
+  });
+
+  it("adds a slot with a client id once, and takes a v2 request without a body", async () => {
+    const lea = await as(s.app, "lea", "v2"), id = randomUUID();
+    const { groupSessionId: a } = await makeTraining(s.db, "2030-04-05", "18:00", [null]);
+    const { groupSessionId: b } = await makeTraining(s.db, "2030-04-12", "18:00", [null]);
+    const post = (gs: string, body?: object) => lea("POST", `/group-sessions/${gs}/slots`, body);
+    const first = await post(a, { id });
+    expect(first.statusCode, first.body).toBe(201);
+    expect((await post(a, { id })).json()).toEqual(first.json());
+    expect(first.json().slots).toHaveLength(2);
+    expect((await post(b, { id })).json()).toMatchObject({ status: 409, code: "id_taken" });
+    expect((await post(a)).json().slots).toHaveLength(3);
+    expect((await post(a, { nope: 1 })).statusCode).toBe(400);
   });
 
   it("assigning sets edited, a coach claiming or releasing does not", async () => {

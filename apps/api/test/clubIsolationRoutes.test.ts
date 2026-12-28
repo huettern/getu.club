@@ -131,7 +131,7 @@ const V2_BODY: Record<string, (i: Record<string, string | number>) => unknown> =
   "PUT /packets/getu/groups/{id}": () => ({ rotation: ["SP"], perSession: 1 }),
   "PATCH /contests/{id}": () => ({ status: "closed" }),
   "PUT /contests/{id}/entries": () => [],
-  "PATCH /contests/{id}/entries": () => ({ entries: [], knownPersonIds: [] }),
+  "PATCH /contests/{id}/entries": () => ({ upsert: [], remove: [] }),
   "PUT /contests/{id}/entries/{personId}/scores/{discipline}": () => ({ id: randomUUID(), valueCt: Buffer.alloc(90, 1).toString("base64url") }),
 };
 /** A v1 route key as v2 names it, for the tables above that are keyed in v1 spelling. */

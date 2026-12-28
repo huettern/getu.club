@@ -671,7 +671,7 @@ paths:
         Adding someone to a session moves them out of every other row of that date whose session overlaps it in time (touching sessions do not overlap) and out of the rows of the day; adding someone to the rows of the day moves them out of every planned session of the date. A person present in sessions that do not overlap is present in each of those groups. Rows of cancelled sessions take no part in this rule. An entry with an effective change gets recordedBy/At and its group one log row. A group left with nobody present and marked neither `empty` nor `skipped` is not recorded afterwards (recordedBy/At null, counted in the calendar's `open`, listed as a gap); its log row stays, and its saved Leitung is unaffected.
         `kind`, `durationMin` and `drivers` are optional: a missing one keeps the day's saved value (on a day with nothing saved: `Training`, `null`, no drivers), so a client sends them only when the user changed them; a sent one is last write wins. One exception: with `kind` present, a missing `durationMin` means `null`, so send `durationMin` whenever `kind` is sent. A group's `leaders`, when present, replace that group's saved list (sending the prefilled list saves it; the person's function in the active J+S course covering the session, else their own current function, is copied onto the row); omitted = unchanged. Leaders need role coach, head_coach or club_admin; a person may lead several groups. One transaction; returns the fresh day.
         `durationMin`: Training and Lagertag `null`; Trainingstag 240 or 300 (required); Wettkampf `null` or 60, 75, 90, 120, 150, 180, 210, 240, 270, 300. `drivers` (Fahrt, once per person and day): only on a Wettkampf day (an empty list otherwise, which also clears earlier drivers) and only people who lead a group that day after this save.
-        These rules apply to the day as it is after the save: a `kind` other than Wettkampf while drivers stay saved is 400 `validation` (send `drivers: []` with it). The leader rule checks a sent `drivers` list only; saved drivers are not checked again.
+        These rules apply to the day as it is after the save: a `kind` other than Wettkampf while drivers stay saved is 400 `validation` (send `drivers: []` with it). A non-empty `drivers` without `kind` on a day that is not `Wettkampf` (somebody else changed the kind) is 409 `list_stale` instead. The leader rule checks the drivers a save adds only; saved drivers are not checked again, also when the list is sent again.
         The log gets a line for a changed leader list («Marco · Tu 1: Leitung Marco, Lea») and for changed drivers («Marco · Fahrt: Marco»).
         Sealed lists (ADR 0020 decision 6, core «Sealed fields»): an entry may carry `presentCt`, the sealed list of everyone present in it after this save (an empty list for `empty` and `skipped`), with `rowId`, `presentCount` and `recordedAt` as read; `presentCt` needs no `added` or `removed`. The client applies the move rule above to the lists of that date itself and sends every entry whose list it changed. 409 `list_stale` when the entry's stored `recordedAt` or `rowId` differs from the one sent (the client re-reads, re-applies its change and retries). Until the contract release the server keeps applying `added` and `removed` and the move rule to its plaintext rows and keeps `presentCount` from them: a `presentCount` other than the number of people present after the save is 400 `validation`, and an entry whose plaintext rows change without a `presentCt` in this request (the move rule included) gets `presentCt` null. A leader row kept by a save keeps its `rowId`; `leaderFunctions` gives the `rowId` of new rows and the sealed copy of each leader's function, which the server stores next to the function it copies (400 `validation` for a person not in `leaders`). 400 `validation` too: a `presentCt` for an entry that ends up not recorded (nobody present, neither `empty` nor `skipped`), a `presentCt` for an entry whose rows did not change when no list is stored for it, a `presentCount` other than 0 without `presentCt`, a `presentCt` without `rowId`, the same `personId` twice in `leaderFunctions`, and a `functionCt` for a kept leader row that has no stored function. The `rowId` of a new entry or leader row is chosen by the client.
         An entry that ends up not recorded (its last person was removed, by this change or by the move rule, and it is neither `empty` nor `skipped`) has no list: the client sends `presentCount: 0` without `presentCt`, with `rowId` and `recordedAt` as read (409 `list_stale` as above). 400 `validation` together with `empty: true` or `skipped: true`, or when somebody is present after the save. The contract release ignores `added` and `removed`: an entry then changes only through `presentCt` with `presentCount`, or through this `presentCount: 0`, and an entry with ids in `added` or `removed` and neither of them is 400 `validation`, so no change is lost silently.
@@ -942,7 +942,7 @@ paths:
       tags: [planning]
       summary: Generate the schedule
       description: >-
-        Role head_coach or club_admin. Same body as the preview plus its `token`. The difference is recomputed inside one transaction; when its hash differs from `token` nothing changes and the answer is 409 `preview_stale`. When the resulting plan has resource clashes and `allowClashes` is not true, nothing changes and the answer is 409 `discipline_clash`. A backup (trigger `before_generate`) is taken right before the change is applied, unless one from the last 5 minutes exists; when it fails the answer is 500 and nothing changes.
+        Role head_coach or club_admin. Same body as the preview plus its `token`. Stored times of one training with the same weekday and start count as one time, with the regular coaches of all of them (preview too). The difference is recomputed inside one transaction; when its hash differs from `token` nothing changes and the answer is 409 `preview_stale`. When the resulting plan has resource clashes and `allowClashes` is not true, nothing changes and the answer is 409 `discipline_clash`. A backup (trigger `before_generate`) is taken right before the change is applied, unless one from the last 5 minutes exists; when it fails the answer is 500 and nothing changes.
       requestBody:
         required: true
         content:
@@ -1074,9 +1074,18 @@ paths:
       operationId: addSlot
       tags: [schedule]
       summary: Add an open coach slot
-      description: Role head_coach or club_admin. Sets `edited` on the group session.
+      description: >-
+        Role head_coach or club_admin. Sets `edited` on the group session. `id` (optional body) is the client-chosen id of the new slot: when this group session already has that slot, nothing is added and the answer is 201 with the group session as it is, so a repeated request adds one slot. 409 `id_taken` when another slot has the id.
       parameters:
         - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                id: { type: string, format: uuid, x-data-class: structure }
       responses:
         '201':
           description: The group session with one more open slot.
@@ -1086,6 +1095,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
         "426": { $ref: '#/components/responses/ClientOutdated' }
   /coach-slots:
     get:
@@ -2061,7 +2071,7 @@ paths:
       summary: Set the gymnasts of a contest
       description: |
         Role head_coach. Replaces the list. Each item: a person with role `participant`, at most once (400 `validation`); `categoryCt` sealed with the item's `id` (scope people; «Sealed fields»: 409 `key_setup_required`, `key_epoch_stale`, `id_taken`); `disciplines` a non-empty subset of the contest's, no code twice (400 `validation`), all of the contest's when absent.
-        A person who keeps an entry keeps its row, its `id` (another `id` is 409 `list_stale`: the client reads the contest again) and the grades of the disciplines it keeps; a discipline taken from an entry deletes that grade (the web asks first). A person left out loses the entry and its grades; `PATCH` keeps the people the client never saw.
+        A person who keeps an entry keeps its row, its `id` (another `id` is 409 `list_stale`: the client reads the contest again) and the grades of the disciplines it keeps; a person left out loses the entry. `PUT` never deletes a grade: 409 `list_stale`, with nothing written, when a person with a grade is left out or a graded discipline is taken from an entry. `PATCH` writes only the entries it names.
       parameters:
         - { $ref: '#/components/parameters/Id' }
       requestBody:
@@ -2095,9 +2105,9 @@ paths:
     patch:
       operationId: patchContestEntries
       tags: [contests]
-      summary: Change the gymnasts of a contest from a loaded list
+      summary: Add, change and remove single gymnasts of a contest
       description: |
-        Role head_coach. Like `PUT` on this path (same items, checks and errors), except for who loses the entry: only a person who is in `knownPersonIds` and not in `entries`. Anyone else already entered stays, with category, disciplines and grades, so a list loaded before somebody else added a person does not delete them. The answer has the full resulting list; more than 500 entries in it is 400 `validation`.
+        Role head_coach. `upsert` holds only the entries the client added (`added: true`) or changed, `remove` the `personId`s it removed; every other entry stays as it is, with category, disciplines and grades. Items as in `PUT` (same checks and errors), except that a changed entry without `disciplines` keeps its own. 409 `list_stale`, with nothing written: a changed entry whose person has no entry any more, or any item whose person has an entry under another `id`. An added one is created; sent again it is changed, not doubled. A removed person without an entry is ignored; the same person in `upsert` and `remove` is 400 `validation`. 409 `grades_exist`, with nothing written, when a removed entry has a grade or a discipline taken from an entry has one, unless `dropGrades` is true. The answer has the full resulting list; more than 500 entries in it is 400 `validation`.
       parameters:
         - { $ref: '#/components/parameters/Id' }
       requestBody:
@@ -2107,9 +2117,9 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [entries, knownPersonIds]
+              required: [upsert, remove]
               properties:
-                entries:
+                upsert:
                   type: array
                   maxItems: 500
                   items:
@@ -2121,12 +2131,13 @@ paths:
                       personId: { type: string, format: uuid, x-data-class: structure }
                       categoryCt: { $ref: 'crypto.yaml#/components/schemas/Sealed', x-data-class: personal }
                       disciplines: { $ref: '#/components/schemas/ContestDisciplines' }
-                knownPersonIds:
+                      added: { type: boolean, default: false }
+                remove:
                   type: array
                   maxItems: 500
                   items: { type: string, format: uuid }
-                  description: The `personId`s of the entries in the contest as the client loaded it.
                   x-data-class: structure
+                dropGrades: { type: boolean, default: false }
       responses:
         '200':
           description: The contest after the change.
@@ -2149,7 +2160,7 @@ paths:
       tags: [contests]
       summary: Enter or correct one grade
       description: |
-        Role head_coach in any state; role coach only while the contest is `live` (409 `contest_not_live`). 404 `not_found` when the person has no entry; 400 `validation` when `discipline` is not one of the entry's. `valueCt` is the grade sealed with `id` (scope people, crypto spec §5; «Sealed fields»: 409 `key_setup_required`, `key_epoch_stale`, `id_taken`); the client checks the range before sealing, the server cannot. A new grade takes the client's `id`; a stored one keeps its id (another `id` is 409 `list_stale`: the client reads the contest again). Each grade saves on its own.
+        Role head_coach in any state; role coach only while the contest is `live` (409 `contest_not_live`). 404 `not_found` when the person has no entry; 400 `validation` when `discipline` is not one of the entry's. `valueCt` is the grade sealed with `id` (scope people, crypto spec §5; «Sealed fields»: 409 `key_setup_required`, `key_epoch_stale`, `id_taken`); the client checks the range before sealing, the server cannot. A new grade takes the client's `id`; a stored one keeps its id (another `id` is 409 `list_stale`: the client reads the contest again). Each grade saves on its own. `expectedValueCt` (optional) is the `valueCt` the client read for this place, or null for none: when the stored one differs (and is not already the `valueCt` sent), 409 `list_stale` with `current`, the stored grade or null, and nothing is written. Without it the save overwrites.
       requestBody:
         required: true
         content:
@@ -2161,6 +2172,9 @@ paths:
               properties:
                 id: { type: string, format: uuid, x-data-class: structure }
                 valueCt: { $ref: 'crypto.yaml#/components/schemas/Sealed', x-data-class: personal }
+                expectedValueCt:
+                  oneOf: [{ $ref: 'crypto.yaml#/components/schemas/Sealed' }, { type: 'null' }]
+                  x-data-class: personal
       responses:
         '200':
           description: The stored grade.
@@ -2177,7 +2191,10 @@ paths:
       operationId: clearContestScore
       tags: [contests]
       summary: Clear one grade
-      description: Same roles and checks as `PUT`. A grade that is not there is 204 too.
+      description: >-
+        Same roles and checks as `PUT`. A grade that is not there, or already gone, is 204 too, with or without `expectedValueCt`. `expectedValueCt` (optional) is the `valueCt` the client read: when a stored grade differs, 409 `list_stale` with `current`, the stored grade, and nothing is deleted. Without it the grade is cleared whatever it is.
+      parameters:
+        - { name: expectedValueCt, in: query, required: false, schema: { $ref: 'crypto.yaml#/components/schemas/Sealed' }, x-data-class: personal }
       responses:
         '204': { description: Cleared. }
         '400': { $ref: '#/components/responses/Validation' }
@@ -2273,7 +2290,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: Conflict (`slot_taken`, `already_coaching`, `too_late`, `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`, `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`, `cannot_lock_self`, `person_in_use`, `time_exists`, `club_required`, `slug_taken`, `already_member`, `last_platform_admin`, `club_suspended`, `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`, `account_shared`, `contest_not_live`, `privacy_version_stale`, `password_upgrade_required` or `acting_ended`, as described on the operation or in «Sealed fields»).
+      description: Conflict (`slot_taken`, `already_coaching`, `too_late`, `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`, `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`, `cannot_lock_self`, `person_in_use`, `time_exists`, `club_required`, `slug_taken`, `already_member`, `last_platform_admin`, `club_suspended`, `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`, `account_shared`, `contest_not_live`, `privacy_version_stale`, `password_upgrade_required`, `grades_exist` or `acting_ended`, as described on the operation or in «Sealed fields»).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -3163,6 +3180,19 @@ components:
             - contest_not_live
             - acting_ended
             - registration_closed
+            - grades_exist
+        current:
+          description: 'Only with `list_stale` of `putContestScore` or `clearContestScore` with `expectedValueCt`: the stored grade, or null.'
+          oneOf: [{ $ref: '#/components/schemas/ContestScore' }, { type: 'null' }]
+        path:
+          type: string
+          x-data-class: structure
+          description: 'Only with `validation` of the element catalogue import: a JSON pointer to the wrong place in the file, such as `/elements/12/apparatus`.'
+        reason:
+          type: string
+          x-data-class: structure
+          description: 'With `path`: a short code. A JSON Schema keyword (`required`, `additionalProperties`, `type`, `enum`, `const`, `pattern`, `minLength`, `maxLength`, `minimum`, `maximum`, `minItems`, `maxItems`, `maxProperties`, `propertyNames`) or `json`, `duplicate`, `missing`, `unused`, `encoding`, `too_large`, `not_png`, `hash_mismatch`, `not_webp`.'
+          x-extensible-enum: [required, additionalProperties, type, enum, const, pattern, json, duplicate, missing, unused, encoding, too_large, not_png, hash_mismatch, not_webp]
         clubs:
           type: array
           description: 'Only with `last_admin` of `deleteAccount`: the clubs whose only admin the account is.'

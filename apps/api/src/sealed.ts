@@ -91,7 +91,7 @@ export async function sealedBody(c: Q, b: Record<string, any>, pairs: [string, s
 /** The constraints on an `id` column that a client-chosen id can break; a composite key (a race on `setting`'s club and key) is not one of them. */
 const ID_CONSTRAINTS = new Set([...["training", "training_group", "facility", "calendar_entry", "person", "js_course", "packet_getu_element_hint", "packet_getu_element_list"].map((t) => `${t}_pkey`),
   ...["attendance_group", "attendance_leader", "js_course_function", "setting", "packet_getu_element_list_item"].map((t) => `${t}_id_key`),
-  ...["contest", "contest_entry", "contest_score"].map((t) => `${t}_pkey`)]);
+  ...["coach_slot", "contest", "contest_entry", "contest_score"].map((t) => `${t}_pkey`)]);
 /** 409 `id_taken` for a client-chosen id that is used already, in this club or another (the id columns are unique across clubs); `fn` is a plain INSERT, never an upsert by id. */
 export const idTaken = async <T>(fn: () => Promise<T>) => {
   try { return await fn(); } catch (e: any) { throw e.code === "23505" && ID_CONSTRAINTS.has(e.constraint) ? new HttpError(409, "id_taken") : e; }

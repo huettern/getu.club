@@ -197,6 +197,8 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
       if ((b.kind !== undefined || b.durationMin !== undefined) && (durationMin === null ? kind === "Trainingstag" : !DURATIONS[kind].includes(durationMin))) throw new HttpError(400, "validation");
       const drivers = b.drivers && uniq(b.drivers);
       // Saved drivers block a change away from Wettkampf until the client clears them with `drivers: []`.
+      // Trips without a `kind` come from a screen that showed «Wettkampf»; if the day is something else now, somebody else moved it.
+      if (drivers?.length && b.kind === undefined && kind !== "Wettkampf") throw new HttpError(409, "list_stale");
       if ((drivers ?? (b.kind === undefined ? [] : drove)).length && kind !== "Wettkampf") throw new HttpError(400, "validation");
       const leaderIds = uniq(b.groups.flatMap((g) => g.leaders ?? []));
       const groupIds = uniq(b.groups.map((g) => g.groupId));
@@ -339,7 +341,8 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
         `SELECT person_id FROM attendance_leader WHERE date = $1
          UNION SELECT s.person_id FROM coach_slot s JOIN (${V1("$1", "$1", per)}) pl ON pl.gsid = s.group_session_id
            WHERE s.person_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = $1 AND l.group_id = pl.group_id AND l.session_id = pl.session_id)`, [d])).rows.map((r) => r.person_id as string));
-      if (drivers?.some((p) => !lead.has(p))) throw new HttpError(400, "validation");
+      // Only a new driver must lead: a saved one stays, though the Leitung changed since.
+      if (drivers?.some((p) => !drove.includes(p) && !lead.has(p))) throw new HttpError(400, "validation");
       const driversChanged = !!drivers && (drove.length !== drivers.length || drove.some((p) => !drivers.includes(p)));
       if (driversChanged) {
         await c.query("DELETE FROM attendance_driver WHERE date = $1", [d]);

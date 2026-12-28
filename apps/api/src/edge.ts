@@ -16,8 +16,8 @@ const IN: Record<string, Record<string, string>> = {
 const VALUE: Record<string, string> = { Ba: "BA", Re: "RE", Bo: "BO", Sp: "SP", gymnast: "participant", hall_closed: "facility_closed" };
 /** PATCH routes whose nullable properties are always replaced, so an absent one clears (the v2 contract says so). */
 const REPLACES = new Set(["PATCH /calendar/{id}"]);
-/** PUT routes where an absent top-level property keeps the saved value, so nothing is filled with null; their handlers read an absent nested one as null. */
-const KEEPS = new Set(["PUT /attendance/{date}"]);
+/** PUT routes where an absent top-level property is not the same as null (kept value, no expected value), so nothing is filled; their handlers read an absent nested one as null. */
+const KEEPS = new Set(["PUT /attendance/{date}", "PUT /contests/{id}/entries/{personId}/scores/{discipline}"]);
 
 const plain = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && Object.getPrototypeOf(v) === Object.prototype;
 const nullable = (s: any) => (Array.isArray(s?.type) ? s.type.includes("null") : Array.isArray(s?.enum) && s.enum.includes(null));

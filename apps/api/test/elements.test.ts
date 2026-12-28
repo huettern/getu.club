@@ -146,6 +146,12 @@ describe("API", () => {
       { ...f, thumbnails: undefined },
     ];
     for (const b of cases) expect((await post(b)).statusCode).toBe(400);
+    const v2 = await as(s.app, "lea", "v2");
+    const why = async (b: unknown) => (await v2("POST", "/packets/getu/elements/import/preview", b as object)).json();
+    expect(await why(cases[5])).toMatchObject({ code: "validation", path: "/elements/0/apparatus", reason: "enum" });
+    expect(await why(cases[0])).toMatchObject({ path: "/extra", reason: "additionalProperties" });
+    expect(await why({ ...f, elements: Array(2).fill({ ...f.elements[0], apparatus: null }) })).toMatchObject({ path: "/elements/1/id", reason: "duplicate" });
+    expect((await post(cases[5])).json()).not.toHaveProperty("path");
     expect(await count("packet_getu_element")).toBe(0);
   });
 

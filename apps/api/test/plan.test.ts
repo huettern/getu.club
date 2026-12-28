@@ -31,6 +31,16 @@ const existing = (date: string, over: Partial<ExistingSession> = {}, gs: Partial
 });
 
 describe("computeDiff: fill", () => {
+  it("treats stored times with the same weekday and start as one, with the regular coaches of both", () => {
+    const r = rules({
+      times: [...rules().times, { id: "M2", trainingId: "T1", weekday: 1, start: "18:00", end: "19:00", hall: H2 }],
+      regular: [{ groupId: "G1", timeId: "M1", personId: "P1" }, { groupId: "G1", timeId: "M2", personId: "P1" }, { groupId: "G1", timeId: "M2", personId: "P2" }],
+    });
+    const d = run(r, none, "2030-01-07", "2030-01-07");
+    expect(d.ops).toMatchObject([{ op: "createSession", timeId: "M1", groups: [{ slots: ["P1", "P2"] }] }]);
+    expect(run(r, { sessions: [existing("2030-01-07", { timeId: "M2", end: "19:00", hall: H2 })], lastDisciplines: {} }, "2030-01-07", "2030-01-07", "rebuild").ops.every((o) => o.op !== "createSession" && o.op !== "updateSession")).toBe(true);
+  });
+
   it("creates the missing sessions, continuing the rotation across the range and from before it", () => {
     const d = run(rules(), { sessions: [], lastDisciplines: { G1: ["Bo", "SR", "Sp"] } }, "2030-01-07", "2030-01-21");
     expect(d.items.map((i) => [i.action, i.date, i.groups[0].disciplines])).toEqual([

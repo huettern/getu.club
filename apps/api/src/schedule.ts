@@ -7,7 +7,7 @@ import { findClashes, type Resources } from "./plan.js";
 import { isV2Api } from "./edge.js";
 import type { PacketId } from "./packets.js";
 import { fromV1, groupToWire, isV2, toV1, v1Disciplines } from "./codes.js";
-import { ctCols } from "./sealed.js";
+import { ctCols, idTaken } from "./sealed.js";
 
 export const SLOT_SQL = `SELECT s.id, s.group_session_id AS "groupSessionId", s.origin, to_char(s.until_time, 'HH24:MI') AS until,
   CASE WHEN p.id IS NULL THEN NULL ELSE json_build_object('id', p.id, 'name', p.name) END AS person
@@ -169,10 +169,16 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
     return { ...(await groupSessionById(db, id)), clashes: await clashesOn(db, date) };
   });
 
-  api.post("/group-sessions/:id/slots", { preValidation: head }, async (req, reply) => {
+  // v1 takes no body; a v2 client may send the id of the new slot, or no body at all.
+  const slotSchema = isV2Api(api) ? { schema: { body: { type: ["object", "null"], additionalProperties: false, properties: { id: { type: "string", format: "uuid" } } } } } : {};
+  api.post("/group-sessions/:id/slots", { preValidation: head, ...slotSchema }, async (req, reply) => {
     const { id } = req.params as { id: string };
+    const slot = isV2Api(api) ? (req.body as { id?: string } | null)?.id : undefined;
     await tx(db, async (c) => {
-      if (!(await c.query("INSERT INTO coach_slot (group_session_id) SELECT id FROM group_session WHERE id = $1", [id])).rowCount) throw new HttpError(404, "not_found");
+      // The lock makes a retry that overlaps its first request wait and then find the slot.
+      if (!(await c.query("SELECT 1 FROM group_session WHERE id = $1 FOR UPDATE", [id])).rowCount) throw new HttpError(404, "not_found");
+      if (slot && (await c.query("SELECT 1 FROM coach_slot WHERE id = $1 AND group_session_id = $2", [slot, id])).rowCount) return;
+      await idTaken(() => c.query("INSERT INTO coach_slot (id, group_session_id) VALUES (COALESCE($2::uuid, gen_random_uuid()), $1)", [id, slot ?? null]));
       await markEdited(c, id);
       await audit(c, req.user!, "plan", "slot.add", { groupSessionId: id, ...(await slotOf(c, id)) });
     });

@@ -202,15 +202,20 @@ export function elementListRoutes(api: FastifyInstance, db: Db) {
     });
   });
 
-  api.post("/element-lists/:id/items", { ...coach, schema: { body: { type: "object", additionalProperties: false, required: ["elementIds"], properties: { elementIds: { type: "array", minItems: 1, maxItems: 60, items: { type: "integer", minimum: 1 } } } } } }, async (req) => {
+  api.post("/element-lists/:id/items", { ...coach, schema: { body: { type: "object", additionalProperties: false, required: ["elementIds"], properties: { elementIds: { type: "array", minItems: 1, maxItems: 60, items: { type: "integer", minimum: 1 } }, ...(v2 && { ids: { type: "array", maxItems: 60, items: uuid } }) } } } }, async (req) => {
     const id = (req.params as any).id;
-    const ids = (req.body as { elementIds: number[] }).elementIds;
+    const { elementIds: ids, ids: itemIds } = req.body as { elementIds: number[]; ids?: string[] };
+    if (itemIds && (itemIds.length !== ids.length || new Set(itemIds.map((i) => i.toLowerCase())).size !== ids.length)) throw bad();
     return tx(db, async (c) => {
       if (!(await c.query("SELECT 1 FROM packet_getu_element_list WHERE id = $1 FOR UPDATE", [id])).rowCount) throw notFound();
       const n = (await c.query("SELECT count(*)::int AS n FROM packet_getu_element_list_item WHERE list_id = $1", [id])).rows[0].n;
       const uniq = [...new Set(ids)];
-      if (n + ids.length > 60 || (await c.query("SELECT count(*)::int AS n FROM packet_getu_element WHERE id = ANY($1)", [uniq])).rows[0].n !== uniq.length) throw bad();
-      await c.query("INSERT INTO packet_getu_element_list_item (list_id, position, element_id) SELECT $1, $2 + ord, e FROM unnest($3::int[]) WITH ORDINALITY AS t(e, ord)", [id, n, ids]);
+      // A retry after a lost answer sends the same item ids: those already in this list are not appended again.
+      const have = new Set(itemIds && (await c.query("SELECT id FROM packet_getu_element_list_item WHERE list_id = $1 AND id = ANY($2)", [id, itemIds])).rows.map((r) => r.id as string));
+      const add = ids.map((e, i) => ({ e, i: itemIds?.[i].toLowerCase() ?? null })).filter((x) => !x.i || !have.has(x.i));
+      if (!add.length) return oneList(c, id);
+      if (n + add.length > 60 || (await c.query("SELECT count(*)::int AS n FROM packet_getu_element WHERE id = ANY($1)", [uniq])).rows[0].n !== uniq.length) throw bad();
+      await idTaken(() => c.query("INSERT INTO packet_getu_element_list_item (id, list_id, position, element_id) SELECT COALESCE(i, gen_random_uuid()), $1, $2 + ord, e FROM unnest($3::int[], $4::uuid[]) WITH ORDINALITY AS t(e, i, ord)", [id, n, add.map((x) => x.e), add.map((x) => x.i)]));
       await c.query("UPDATE packet_getu_element_list SET updated_at = now(), updated_by = $2 WHERE id = $1", [id, req.user!.id]);
       return oneList(c, id);
     });

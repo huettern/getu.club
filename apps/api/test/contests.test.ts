@@ -167,16 +167,18 @@ describe("entries", () => {
     expect(r.entries.find((e: any) => e.id === a.id)).toMatchObject({ personId: p[0], categoryCt: a.categoryCt, disciplines: ["RE", "BO", "SR", "SP", "BA"], scores: [] });
     expect(r.entries.find((e: any) => e.id === b.id).disciplines).toEqual(["RE", "BO"]);
     await grade(hc, c.id, p[1], "RE"); await grade(hc, c.id, p[1], "BO"); await grade(hc, c.id, p[0], "RE");
-    // keep both, take BO from the second, new category for the first; drop nobody
+    // a list that would delete a grade is stale and writes nothing
+    for (const list of [[{ ...b, disciplines: ["RE", "BO"] }], [a, { ...b, disciplines: ["RE"] }]]) expect((await entries(c.id, list)).json()).toMatchObject({ status: 409, code: "list_stale" });
+    expect((await co("GET", `/contests/${c.id}`)).json().entries.flatMap((e: any) => e.scores)).toHaveLength(3);
+    // keep both, take the ungraded BO from the first, new category for it; drop nobody
     const c2 = cat("K4");
-    const r2 = (await entries(c.id, [{ ...a, categoryCt: c2 }, { ...b, disciplines: ["RE"] }])).json();
+    const r2 = (await entries(c.id, [{ ...a, categoryCt: c2, disciplines: ["RE"] }, b])).json();
     expect(r2.entries.find((e: any) => e.id === a.id)).toMatchObject({ categoryCt: c2 });
     expect(r2.entries.find((e: any) => e.id === a.id).scores).toHaveLength(1);
-    expect(r2.entries.find((e: any) => e.id === b.id).scores.map((x: any) => x.discipline)).toEqual(["RE"]);
-    // remove the first: entry and grades go
-    expect((await entries(c.id, [{ ...b, disciplines: ["RE"] }])).json().entries.map((e: any) => e.personId)).toEqual([p[1]]);
-    expect((await Q("SELECT count(*)::int AS n FROM contest_score WHERE entry_id = $1", [a.id]))[0].n).toBe(0);
-    expect((await entries(c.id, [])).json().entries).toEqual([]);
+    expect(r2.entries.find((e: any) => e.id === b.id).scores.map((x: any) => x.discipline).sort()).toEqual(["BO", "RE"]);
+    // without its grade the first can be left out
+    expect((await hc("DELETE", `/contests/${c.id}/entries/${p[0]}/scores/RE`)).statusCode).toBe(204);
+    expect((await entries(c.id, [b])).json().entries.map((e: any) => e.personId)).toEqual([p[1]]);
   });
 
   it("is 409 list_stale for a stored person under another id, id_taken for a used id, and 400 for the rest", async () => {
@@ -218,21 +220,62 @@ describe("entries", () => {
 });
 
 describe("two head coaches on the entry list", () => {
-  it("removes only people the client knew; PUT still replaces the list", async () => {
+  const patch = (id: string, upsert: object[], remove: string[] = [], o: object = {}) => hc("PATCH", `/contests/${id}/entries`, { upsert, remove, ...o });
+  const stored = async (id: string) => (await co("GET", `/contests/${id}`)).json().entries as any[];
+
+  it("writes only what it names; PUT still replaces the list", async () => {
     const c = await mkContest();
-    const [pia, per, pam] = [item(p[0]!), item(p[1]!), item(p[2]!)];
-    const patch = (list: object[], knownPersonIds: string[]) => hc("PATCH", `/contests/${c.id}/entries`, { entries: list, knownPersonIds });
-    expect((await entries(c.id, [pia, per])).statusCode).toBe(200);
-    // Somebody else adds Pam and grades her.
-    expect((await entries(c.id, [pia, per, pam])).statusCode).toBe(200);
+    const [pia, per, pam] = [item(p[0]!), item(p[1]!, { disciplines: ["BO"] }), item(p[2]!)];
+    expect((await patch(c.id, [{ ...pia, added: true }, { ...per, added: true }])).statusCode).toBe(200);
+    expect((await patch(c.id, [{ ...pam, added: true }])).statusCode).toBe(200);
     expect((await grade(hc, c.id, p[2]!, "BO")).statusCode).toBe(200);
-    // The stale list of [Pia, Per] drops Per.
-    const r = await patch([pia], [p[0]!, p[1]!]);
+    // A change of Per alone leaves Pia and Pam as they are and keeps Per's disciplines.
+    const category = cat("K5");
+    const r = await patch(c.id, [{ ...per, disciplines: undefined, categoryCt: category }]);
     expect(r.statusCode, r.body).toBe(200);
-    expect(r.json().entries.map((e: any) => e.personId).sort()).toEqual([p[0], p[2]].sort());
-    expect(r.json().entries.find((e: any) => e.personId === p[2]).scores).toHaveLength(1);
-    // Without the known list the old form replaces the whole list.
-    expect((await entries(c.id, [pia])).json().entries.map((e: any) => e.personId)).toEqual([p[0]]);
+    expect(r.json().entries).toHaveLength(3);
+    expect(r.json().entries.find((e: any) => e.id === per.id)).toMatchObject({ categoryCt: category, disciplines: ["BO"] });
+    expect(r.json().entries.find((e: any) => e.id === pam.id).scores).toHaveLength(1);
+    expect((await patch(c.id, [], [p[1]!])).json().entries).toHaveLength(2);
+    // Per was removed meanwhile: a change of him is stale and nothing of the request is written.
+    expect((await patch(c.id, [per], [p[0]!])).json()).toMatchObject({ status: 409, code: "list_stale" });
+    expect(await stored(c.id)).toHaveLength(2);
+    expect((await patch(c.id, [{ ...per, added: true }])).json().entries).toHaveLength(3);
+    expect((await patch(c.id, [pia], [p[0]!])).statusCode).toBe(400);
+    expect((await entries(c.id, [pia])).json()).toMatchObject({ status: 409, code: "list_stale" }); // Pam has a grade
+    expect((await entries(c.id, [pia, pam])).json().entries.map((e: any) => e.personId).sort()).toEqual([p[0], p[2]].sort());
+  });
+
+  it("drops a discipline with a grade only when confirmed", async () => {
+    const c = await mkContest(), a = item(p[0]!, { disciplines: ["BO", "RE"] });
+    await patch(c.id, [{ ...a, added: true }]);
+    await grade(hc, c.id, p[0]!, "BO");
+    const less = [{ ...a, disciplines: ["RE"] }];
+    expect((await patch(c.id, less)).json()).toMatchObject({ status: 409, code: "grades_exist" });
+    expect((await stored(c.id))[0]).toMatchObject({ disciplines: ["BO", "RE"], scores: [{ discipline: "BO" }] });
+    expect((await patch(c.id, less, [], { dropGrades: true })).json().entries[0]).toMatchObject({ disciplines: ["RE"], scores: [] });
+    await grade(hc, c.id, p[0]!, "RE");
+    expect((await patch(c.id, [{ ...item(p[1]!), added: true }], [p[0]!])).json()).toMatchObject({ status: 409, code: "grades_exist" });
+    expect(await stored(c.id)).toMatchObject([{ personId: p[0], scores: [{ discipline: "RE" }] }]);
+    expect((await patch(c.id, [], [p[0]!], { dropGrades: true })).json().entries).toEqual([]);
+  });
+
+  it("saves a grade only over the base it names", async () => {
+    const c = await mkContest(), a = item(p[0]!);
+    await patch(c.id, [{ ...a, added: true }]);
+    const first = val("900"), second = val("910"), third = val("920");
+    const save = (valueCt: string, expectedValueCt: string | null) => grade(hc, c.id, p[0]!, "BO", { valueCt, expectedValueCt });
+    expect((await save(first, null)).statusCode).toBe(200);
+    expect((await save(first, null)).statusCode).toBe(200); // the retry of a save that arrived
+    expect((await save(second, first)).statusCode).toBe(200);
+    expect((await save(third, first)).json()).toMatchObject({ status: 409, code: "list_stale", current: { discipline: "BO", valueCt: second } });
+    expect((await save(third, null)).json()).toMatchObject({ code: "list_stale" });
+    const clear = (expected: string) => hc("DELETE", `/contests/${c.id}/entries/${p[0]}/scores/BO?expectedValueCt=${encodeURIComponent(expected)}`);
+    expect((await clear(first)).json()).toMatchObject({ status: 409, code: "list_stale", current: { valueCt: second } });
+    expect((await stored(c.id))[0].scores[0].valueCt).toBe(second);
+    expect((await clear(second)).statusCode).toBe(204);
+    expect((await clear(second)).statusCode).toBe(204); // already gone
+    expect((await save(third, second)).json()).toMatchObject({ code: "list_stale", current: null });
   });
 });
 

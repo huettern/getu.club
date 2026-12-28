@@ -1467,8 +1467,11 @@ paths:
 
         These rules apply to the day as it is after the save: a `kind` other
         than Wettkampf while drivers stay saved is 400 `validation` (send
-        `drivers: []` with it). The leader rule checks a sent `drivers` list
-        only; saved drivers are not checked again.
+        `drivers: []` with it). A non-empty `drivers` without `kind` on a day
+        that is not `Wettkampf` (somebody else changed the kind) is 409
+        `list_stale` instead. The leader rule checks the drivers a save adds
+        only; saved drivers are not checked again, also when the list is sent
+        again.
 
         The log gets a line for a changed leader list («Marco · Tu 1: Leitung
         Marco, Lea») and for changed drivers («Marco · Fahrt: Marco»).
@@ -2052,8 +2055,10 @@ paths:
       summary: Generate the schedule
       description: >-
         Role head_coach or club_admin. Same body as the preview plus its
-        `token`. The difference is recomputed inside one transaction; when its
-        hash differs from `token` nothing changes and the answer is 409
+        `token`. Stored times of one training with the same weekday and start
+        count as one time, with the regular coaches of all of them (preview
+        too). The difference is recomputed inside one transaction; when its hash
+        differs from `token` nothing changes and the answer is 409
         `preview_stale`. When the resulting plan has resource clashes and
         `allowClashes` is not true, nothing changes and the answer is 409
         `discipline_clash`. A backup (trigger `before_generate`) is taken right
@@ -2250,9 +2255,25 @@ paths:
       tags:
         - schedule
       summary: Add an open coach slot
-      description: Role head_coach or club_admin. Sets `edited` on the group session.
+      description: >-
+        Role head_coach or club_admin. Sets `edited` on the group session. `id`
+        (optional body) is the client-chosen id of the new slot: when this group
+        session already has that slot, nothing is added and the answer is 201
+        with the group session as it is, so a repeated request adds one slot.
+        409 `id_taken` when another slot has the id.
       parameters:
         - $ref: '#/components/parameters/Id'
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                id:
+                  type: string
+                  format: uuid
+                  x-data-class: structure
       responses:
         '201':
           description: The group session with one more open slot.
@@ -2266,6 +2287,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -3996,9 +4019,10 @@ paths:
 
         A person who keeps an entry keeps its row, its `id` (another `id` is 409
         `list_stale`: the client reads the contest again) and the grades of the
-        disciplines it keeps; a discipline taken from an entry deletes that
-        grade (the web asks first). A person left out loses the entry and its
-        grades; `PATCH` keeps the people the client never saw.
+        disciplines it keeps; a person left out loses the entry. `PUT` never
+        deletes a grade: 409 `list_stale`, with nothing written, when a person
+        with a grade is left out or a graded discipline is taken from an entry.
+        `PATCH` writes only the entries it names.
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -4054,14 +4078,21 @@ paths:
       operationId: patchContestEntries
       tags:
         - contests
-      summary: Change the gymnasts of a contest from a loaded list
+      summary: Add, change and remove single gymnasts of a contest
       description: >
-        Role head_coach. Like `PUT` on this path (same items, checks and
-        errors), except for who loses the entry: only a person who is in
-        `knownPersonIds` and not in `entries`. Anyone else already entered
-        stays, with category, disciplines and grades, so a list loaded before
-        somebody else added a person does not delete them. The answer has the
-        full resulting list; more than 500 entries in it is 400 `validation`.
+        Role head_coach. `upsert` holds only the entries the client added
+        (`added: true`) or changed, `remove` the `personId`s it removed; every
+        other entry stays as it is, with category, disciplines and grades. Items
+        as in `PUT` (same checks and errors), except that a changed entry
+        without `disciplines` keeps its own. 409 `list_stale`, with nothing
+        written: a changed entry whose person has no entry any more, or any item
+        whose person has an entry under another `id`. An added one is created;
+        sent again it is changed, not doubled. A removed person without an entry
+        is ignored; the same person in `upsert` and `remove` is 400
+        `validation`. 409 `grades_exist`, with nothing written, when a removed
+        entry has a grade or a discipline taken from an entry has one, unless
+        `dropGrades` is true. The answer has the full resulting list; more than
+        500 entries in it is 400 `validation`.
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -4072,10 +4103,10 @@ paths:
               type: object
               additionalProperties: false
               required:
-                - entries
-                - knownPersonIds
+                - upsert
+                - remove
               properties:
-                entries:
+                upsert:
                   type: array
                   maxItems: 500
                   items:
@@ -4099,16 +4130,19 @@ paths:
                         x-data-class: personal
                       disciplines:
                         $ref: '#/components/schemas/ContestDisciplines'
-                knownPersonIds:
+                      added:
+                        type: boolean
+                        default: false
+                remove:
                   type: array
                   maxItems: 500
                   items:
                     type: string
                     format: uuid
-                  description: >-
-                    The `personId`s of the entries in the contest as the client
-                    loaded it.
                   x-data-class: structure
+                dropGrades:
+                  type: boolean
+                  default: false
       responses:
         '200':
           description: The contest after the change.
@@ -4154,7 +4188,11 @@ paths:
         `id_taken`); the client checks the range before sealing, the server
         cannot. A new grade takes the client's `id`; a stored one keeps its id
         (another `id` is 409 `list_stale`: the client reads the contest again).
-        Each grade saves on its own.
+        Each grade saves on its own. `expectedValueCt` (optional) is the
+        `valueCt` the client read for this place, or null for none: when the
+        stored one differs (and is not already the `valueCt` sent), 409
+        `list_stale` with `current`, the stored grade or null, and nothing is
+        written. Without it the save overwrites.
       requestBody:
         required: true
         content:
@@ -4172,6 +4210,11 @@ paths:
                   x-data-class: structure
                 valueCt:
                   $ref: '#/components/schemas/Sealed'
+                  x-data-class: personal
+                expectedValueCt:
+                  oneOf:
+                    - $ref: '#/components/schemas/Sealed'
+                    - type: 'null'
                   x-data-class: personal
       responses:
         '200':
@@ -4199,7 +4242,19 @@ paths:
       tags:
         - contests
       summary: Clear one grade
-      description: Same roles and checks as `PUT`. A grade that is not there is 204 too.
+      description: >-
+        Same roles and checks as `PUT`. A grade that is not there, or already
+        gone, is 204 too, with or without `expectedValueCt`. `expectedValueCt`
+        (optional) is the `valueCt` the client read: when a stored grade
+        differs, 409 `list_stale` with `current`, the stored grade, and nothing
+        is deleted. Without it the grade is cleared whatever it is.
+      parameters:
+        - name: expectedValueCt
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/Sealed'
+          x-data-class: personal
       responses:
         '204':
           description: Cleared.
@@ -8486,7 +8541,8 @@ paths:
       summary: Preview a catalogue import
       description: >
         Role club_admin. Raw `application/json` body (not multipart), at most 64
-        MiB (413 maps to `validation`). Validates the file, diffs it
+        MiB (413 maps to `validation`). A wrong file is 400 `validation` with
+        `path` and `reason` for the first fault. Validates the file, diffs it
 
         against the stored elements and writes nothing. The thumbnails are
         derived data and never part of the diff.
@@ -8520,8 +8576,9 @@ paths:
         - elements
       summary: Apply a catalogue import
       description: >
-        Role club_admin. Same body as the preview. The diff is recomputed under
-        a lock; when its token differs from `token`, nothing is written
+        Role club_admin. Same body and file errors as the preview. The diff is
+        recomputed under a lock; when its token differs from `token`, nothing is
+        written
 
         and the answer is 409 `preview_stale`. 409 `mass_withdrawal` when more
         than max(10, 10 % of the active elements) would be
@@ -8966,6 +9023,11 @@ paths:
         Role coach. Appends at the end in the given order, without a note; the
         same element twice is allowed. 400 `validation` for an unknown
         `elementId`, or when the list would exceed 60 items. Bumps `updatedAt`.
+        `ids` (optional) are client-chosen ids of the new items, one per
+        `elementId` in the same order (400 `validation` for another length or an
+        id twice): an id this list already holds is not appended again, so a
+        repeated request answers with the list as it is, unchanged. 409
+        `id_taken` when another list has one of them; nothing is written.
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -8985,6 +9047,13 @@ paths:
                   items:
                     type: integer
                     minimum: 1
+                ids:
+                  type: array
+                  maxItems: 60
+                  items:
+                    type: string
+                    format: uuid
+                    x-data-class: structure
       responses:
         '200':
           description: The list after appending.
@@ -9000,6 +9069,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -9264,8 +9335,8 @@ components:
         `slug_taken`, `already_member`, `last_platform_admin`, `club_suspended`,
         `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`,
         `account_shared`, `contest_not_live`, `privacy_version_stale`,
-        `password_upgrade_required` or `acting_ended`, as described on the
-        operation or in «Sealed fields»).
+        `password_upgrade_required`, `grades_exist` or `acting_ended`, as
+        described on the operation or in «Sealed fields»).
       content:
         application/problem+json:
           schema:
@@ -11710,6 +11781,47 @@ components:
             - contest_not_live
             - acting_ended
             - registration_closed
+            - grades_exist
+        current:
+          description: >-
+            Only with `list_stale` of `putContestScore` or `clearContestScore`
+            with `expectedValueCt`: the stored grade, or null.
+          oneOf:
+            - $ref: '#/components/schemas/ContestScore'
+            - type: 'null'
+        path:
+          type: string
+          x-data-class: structure
+          description: >-
+            Only with `validation` of the element catalogue import: a JSON
+            pointer to the wrong place in the file, such as
+            `/elements/12/apparatus`.
+        reason:
+          type: string
+          x-data-class: structure
+          description: >-
+            With `path`: a short code. A JSON Schema keyword (`required`,
+            `additionalProperties`, `type`, `enum`, `const`, `pattern`,
+            `minLength`, `maxLength`, `minimum`, `maximum`, `minItems`,
+            `maxItems`, `maxProperties`, `propertyNames`) or `json`,
+            `duplicate`, `missing`, `unused`, `encoding`, `too_large`,
+            `not_png`, `hash_mismatch`, `not_webp`.
+          x-extensible-enum:
+            - required
+            - additionalProperties
+            - type
+            - enum
+            - const
+            - pattern
+            - json
+            - duplicate
+            - missing
+            - unused
+            - encoding
+            - too_large
+            - not_png
+            - hash_mismatch
+            - not_webp
         clubs:
           type: array
           description: >-
@@ -11737,6 +11849,15 @@ components:
       additionalProperties:
         type: integer
         minimum: 0
+    Sealed:
+      type: string
+      minLength: 104
+      maxLength: 87382
+      pattern: ^[A-Za-z0-9_-]+$
+      description: >-
+        A field envelope of crypto spec §5 (suite, scope, epoch, nonce,
+        ciphertext with tag), base64url without padding. Every module refers to
+        this schema for a sealed property (ADR 0002 decision 4).
     Bytes:
       type: string
       pattern: ^[A-Za-z0-9_-]*$
@@ -11751,15 +11872,6 @@ components:
       description: >-
         `Sealed` in a response: null while the value is not sealed (ADR 0020
         decision 6, `core.yaml` «Sealed fields»).
-    Sealed:
-      type: string
-      minLength: 104
-      maxLength: 87382
-      pattern: ^[A-Za-z0-9_-]+$
-      description: >-
-        A field envelope of crypto spec §5 (suite, scope, epoch, nonce,
-        ciphertext with tag), base64url without padding. Every module refers to
-        this schema for a sealed property (ADR 0002 decision 4).
     Membership:
       type: object
       required:

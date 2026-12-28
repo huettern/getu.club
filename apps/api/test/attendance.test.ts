@@ -279,7 +279,8 @@ describe("a stale attendance screen (v2)", () => {
     expect(kept.json()).toMatchObject(day);
     // Removing the driver's Leitung without sending drivers does not fail on the saved value.
     expect((await save(b, { groups: [{ ...leads, leaders: [] }] })).json()).toMatchObject(day);
-    expect((await save(b, { drivers: [marcoId] })).statusCode).toBe(400); // no longer a leader
+    expect((await save(b, { drivers: [marcoId] })).json()).toMatchObject(day); // the saved driver sent again stays
+    expect((await save(b, { drivers: [marcoId, await pid("Lea")] })).statusCode).toBe(400); // a new one must lead
     expect((await save(b, { kind: "Training" })).statusCode).toBe(400); // saved drivers would stay
     expect((await save(b, { durationMin: 90 })).json()).toMatchObject({ kind: "Wettkampf", durationMin: 90 });
     expect((await save(b, { durationMin: null })).json()).toMatchObject({ kind: "Wettkampf", durationMin: null });
@@ -287,6 +288,7 @@ describe("a stale attendance screen (v2)", () => {
     // Installed apps omit `durationMin` instead of sending null: with a `kind` that clears it.
     await save(a, { kind: "Trainingstag", durationMin: 240, drivers: [] });
     expect((await save(b, { kind: "Training", drivers: [] })).json()).toMatchObject({ kind: "Training", durationMin: null });
-    expect((await save(b, { drivers: [marcoId], groups: [leads] })).statusCode).toBe(400); // drivers on a saved Training day
+    // Trips sent from a screen that still showed «Wettkampf».
+    expect((await save(b, { drivers: [marcoId], groups: [leads] })).json()).toMatchObject({ status: 409, code: "list_stale" });
   });
 });

@@ -124,27 +124,41 @@ export function contestRoutes(api: FastifyInstance, db: Db) {
     reply.status(204);
   });
 
-  type Item = { id: string; personId: string; categoryCt: string; disciplines?: string[] };
-  const entryList = { type: "array", maxItems: 500, items: { type: "object", additionalProperties: false, required: ["id", "personId", "categoryCt"], properties: { id: uuid, personId: uuid, categoryCt: ctProp, disciplines: codes } } };
-  /** Writes the entry list of a contest. `knownPersonIds`: only these people can lose their entry; without it, anyone left out does. */
-  const setEntries = (id: string, items: Item[], knownPersonIds: string[] | null) => {
+  type Item = { id: string; personId: string; categoryCt: string; disciplines?: string[]; added?: boolean };
+  const itemProps = { id: uuid, personId: uuid, categoryCt: ctProp, disciplines: codes };
+  const listOf = (properties: object) => ({ type: "array", maxItems: 500, items: { type: "object", additionalProperties: false, required: ["id", "personId", "categoryCt"], properties } });
+  const entryList = listOf(itemProps);
+  /** Writes entries of a contest. `change` null (`PUT`): `items` is the whole list. Else (`PATCH`): only `items` are written and only `change.remove` lose their entry. */
+  const setEntries = (id: string, items: Item[], change: { remove: string[]; dropGrades?: boolean } | null) => {
     if (!unique(items.map((i) => i.personId)) || !unique(items.map((i) => i.id)) || items.some((i) => i.disciplines && !unique(i.disciplines))) throw bad();
+    if (change && items.some((i) => change.remove.includes(i.personId))) throw bad();
     return tx(db, async (c) => {
       const contest = await lock(c, id);
       if (items.some((i) => i.disciplines?.some((d) => !contest.disciplines.includes(d)))) throw bad();
-      const people = [...new Set(items.map((i) => i.personId))];
-      if (people.length && (await c.query("SELECT count(*)::int AS n FROM person WHERE id = ANY($1) AND 'participant' = ANY(roles)", [people])).rows[0].n !== people.length) throw bad();
-      const stored = new Map((await c.query("SELECT id, person_id FROM contest_entry WHERE contest_id = $1", [id])).rows.map((r) => [r.person_id as string, r.id as string]));
-      for (const i of items) if (stored.has(i.personId) && stored.get(i.personId) !== i.id) throw new HttpError(409, "list_stale");
-      await c.query("DELETE FROM contest_entry WHERE contest_id = $1 AND person_id <> ALL($2) AND ($3::uuid[] IS NULL OR person_id = ANY($3))", [id, people, knownPersonIds]);
+      const stored = new Map((await c.query("SELECT id, person_id, disciplines FROM contest_entry WHERE contest_id = $1", [id])).rows.map((r) => [r.person_id as string, r as { id: string; disciplines: string[] }]));
+      // Before the person check: a changed entry whose person somebody removed meanwhile is stale, whatever happened to the person.
       for (const i of items) {
-        const ct = await checkCt(c, "contest_entry.category", i.categoryCt), d = i.disciplines ?? contest.disciplines;
-        if (stored.has(i.personId)) {
+        const old = stored.get(i.personId);
+        if (old ? old.id !== i.id : change && !i.added) throw new HttpError(409, "list_stale");
+      }
+      const people = items.map((i) => i.personId);
+      if (people.length && (await c.query("SELECT count(*)::int AS n FROM person WHERE id = ANY($1) AND 'participant' = ANY(roles)", [people])).rows[0].n !== people.length) throw bad();
+      // A grade goes only when the request says so. `PUT` cannot say it: only web tabs loaded before `PATCH` existed send it, so their list counts as stale.
+      const gradeLoss = () => new HttpError(409, change ? "grades_exist" : "list_stale");
+      const gone = `e.contest_id = $1 AND e.person_id ${change ? "= ANY" : "<> ALL"}($2)`, args = [id, change ? change.remove : people];
+      if (!change?.dropGrades && (await c.query(`SELECT 1 FROM contest_score s JOIN contest_entry e ON e.id = s.entry_id WHERE ${gone} LIMIT 1`, args)).rowCount) throw gradeLoss();
+      await c.query(`DELETE FROM contest_entry e WHERE ${gone}`, args);
+      for (const i of items) {
+        const old = stored.get(i.personId);
+        const ct = await checkCt(c, "contest_entry.category", i.categoryCt), d = i.disciplines ?? (change && old ? old.disciplines : contest.disciplines);
+        if (old) {
           await c.query("UPDATE contest_entry SET category_ct = $2, disciplines = $3 WHERE id = $1", [i.id, ct, d]);
-          await c.query("DELETE FROM contest_score WHERE entry_id = $1 AND discipline <> ALL($2)", [i.id, d]);
+          const lost = (await c.query("DELETE FROM contest_score WHERE entry_id = $1 AND discipline <> ALL($2)", [i.id, d])).rowCount;
+          // The throw rolls the whole request back, the deletion too.
+          if (lost && !change?.dropGrades) throw gradeLoss();
         } else await idTaken(() => c.query("INSERT INTO contest_entry (id, contest_id, person_id, disciplines, category_ct) VALUES ($1, $2, $3, $4, $5)", [i.id, id, i.personId, d, ct]));
       }
-      // Entries kept from others count towards the list's maximum too.
+      // Entries not named count towards the list's maximum too.
       if ((await c.query("SELECT count(*)::int AS n FROM contest_entry WHERE contest_id = $1", [id])).rows[0].n > entryList.maxItems) throw bad();
       await touch(c, id);
       return one(c, id);
@@ -153,9 +167,9 @@ export function contestRoutes(api: FastifyInstance, db: Db) {
 
   api.put("/contests/:id/entries", { ...head, schema: { body: entryList } }, async (req) => setEntries((req.params as { id: string }).id, req.body as Item[], null));
 
-  api.patch("/contests/:id/entries", { ...head, schema: { body: { type: "object", additionalProperties: false, required: ["entries", "knownPersonIds"], properties: { entries: entryList, knownPersonIds: { type: "array", maxItems: 500, items: uuid } } } } }, async (req) => {
-    const b = req.body as { entries: Item[]; knownPersonIds: string[] };
-    return setEntries((req.params as { id: string }).id, b.entries, b.knownPersonIds);
+  api.patch("/contests/:id/entries", { ...head, schema: { body: { type: "object", additionalProperties: false, required: ["upsert", "remove"], properties: { upsert: listOf({ ...itemProps, added: { type: "boolean" } }), remove: { type: "array", maxItems: 500, items: uuid }, dropGrades: { type: "boolean" } } } } }, async (req) => {
+    const { upsert, ...change } = req.body as { upsert: Item[]; remove: string[]; dropGrades?: boolean };
+    return setEntries((req.params as { id: string }).id, upsert, change);
   });
 
   /** The write checks of both score routes, in the contract's order: 404, then 409 `contest_not_live` for a plain coach, then 400 for a discipline the entry does not have. */
@@ -170,23 +184,32 @@ export function contestRoutes(api: FastifyInstance, db: Db) {
   };
   const path = "/contests/:id/entries/:personId/scores/:discipline";
 
-  api.put(path, { ...coach, schema: { body: { type: "object", additionalProperties: false, required: ["id", "valueCt"], properties: { id: uuid, valueCt: ctProp } } } }, async (req) => {
-    const b = req.body as { id: string; valueCt: string };
+  api.put(path, { ...coach, schema: { body: { type: "object", additionalProperties: false, required: ["id", "valueCt"], properties: { id: uuid, valueCt: ctProp, expectedValueCt: { ...ctProp, type: ["string", "null"] } } } } }, async (req) => {
+    const b = req.body as { id: string; valueCt: string; expectedValueCt?: string | null };
     return tx(db, async (c) => {
       const t = await target(c, req);
       const ct = await checkCt(c, "contest_score.value", b.valueCt);
-      const old = (await c.query("SELECT id FROM contest_score WHERE entry_id = $1 AND discipline = $2 FOR UPDATE", [t.entryId, t.discipline])).rows[0];
+      const old = await read(c, t);
+      // The server cannot open a grade, so the base is the envelope as read. A retry of a save that arrived finds its own value and passes.
+      const now = old?.valueCt ?? null;
+      if (b.expectedValueCt !== undefined && now !== b.expectedValueCt && now !== b.valueCt) throw new HttpError(409, "list_stale", undefined, { current: old ?? null });
       if (old && old.id !== b.id) throw new HttpError(409, "list_stale");
       if (old) await c.query("UPDATE contest_score SET value_ct = $2, updated_at = now() WHERE id = $1", [b.id, ct]);
       else await idTaken(() => c.query("INSERT INTO contest_score (id, entry_id, discipline, value_ct) VALUES ($1, $2, $3, $4)", [b.id, t.entryId, t.discipline, ct]));
       await touch(c, t.id);
-      return (await c.query(`SELECT id, discipline, b64u(value_ct) AS "valueCt", ${STAMP("updated_at")} AS "updatedAt" FROM contest_score WHERE id = $1`, [b.id])).rows[0];
+      return read(c, t);
     });
   });
 
-  api.delete(path, coach, async (req, reply) => {
+  /** The stored grade of one place, locked. */
+  const read = async (c: Q, t: { entryId: string; discipline: string }) => (await c.query(`SELECT id, discipline, b64u(value_ct) AS "valueCt", ${STAMP("updated_at")} AS "updatedAt" FROM contest_score WHERE entry_id = $1 AND discipline = $2 FOR UPDATE`, [t.entryId, t.discipline])).rows[0];
+
+  api.delete(path, { ...coach, schema: { querystring: { type: "object", properties: { expectedValueCt: ctProp } } } }, async (req, reply) => {
+    const { expectedValueCt } = req.query as { expectedValueCt?: string };
     await tx(db, async (c) => {
       const t = await target(c, req);
+      const old = expectedValueCt === undefined ? undefined : await read(c, t);
+      if (old && old.valueCt !== expectedValueCt) throw new HttpError(409, "list_stale", undefined, { current: old });
       if ((await c.query("DELETE FROM contest_score WHERE entry_id = $1 AND discipline = $2", [t.entryId, t.discipline])).rowCount) await touch(c, t.id);
     });
     reply.status(204);

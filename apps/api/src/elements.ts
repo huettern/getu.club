@@ -4,7 +4,7 @@ import { audit } from "./audit.js";
 import { auth } from "./auth.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
-import { fromV1, rowToV1 } from "./codes.js";
+import { fromV1, isV2, rowToV1 } from "./codes.js";
 
 // Import of the STV element catalogue (Schweizerischer Turnverband): a pure diff and validation, plus the only SQL parts (loadElements, applyElements).
 
@@ -62,30 +62,40 @@ export function diffElements(existing: StoredEl[], file: Pick<ElementsFile, "ele
   return { items, summary, ops, token: sha256(fileSha256 + JSON.stringify({ items, summary, ops })) };
 }
 
-const bad = () => new HttpError(400, "validation");
+/** A wrong file: `path` is a JSON pointer into it and `reason` a short code (v2 only). */
+const wrong = (path: string, reason: string) => new HttpError(400, "validation", undefined, isV2() ? { path, reason } : {});
 // A base64 round trip rejects stray characters, wrong padding and non-canonical trailing bits.
-const decode = (s: string) => {
+const decode = (s: string, path: string) => {
   const b = Buffer.from(s, "base64");
-  if (b.toString("base64") !== s) throw bad();
+  if (b.toString("base64") !== s) throw wrong(path, "encoding");
   return b;
 };
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 /** Beyond the JSON schema: ids are unique, pictograms are real PNG images whose hash is their key, thumbnails are real WebP images under the same keys, nothing referenced is missing and nothing unreferenced is carried. */
 export function checkPictograms(file: ElementsFile): void {
-  if (new Set(file.elements.map((e) => e.id)).size !== file.elements.length) throw bad();
+  const ids = new Set<number>();
+  file.elements.forEach((e, i) => {
+    if (ids.has(e.id)) throw wrong(`/elements/${i}/id`, "duplicate");
+    ids.add(e.id);
+    if (e.pictogram && !(e.pictogram in file.pictograms)) throw wrong(`/elements/${i}/pictogram`, "missing");
+  });
+  const named = new Set(file.elements.flatMap((e) => (e.pictogram ? [e.pictogram] : [])));
   const keys = Object.keys(file.pictograms);
   for (const k of keys) {
-    const png = decode(file.pictograms[k]);
-    if (png.length > 1024 * 1024 || !png.subarray(0, 8).equals(PNG) || sha256(png) !== k) throw bad();
+    const path = `/pictograms/${k}`, png = decode(file.pictograms[k], path);
+    if (png.length > 1024 * 1024) throw wrong(path, "too_large");
+    if (!png.subarray(0, 8).equals(PNG)) throw wrong(path, "not_png");
+    if (sha256(png) !== k) throw wrong(path, "hash_mismatch");
+    if (!named.has(k)) throw wrong(path, "unused");
+    if (!(k in file.thumbnails)) throw wrong(`/thumbnails/${k}`, "missing");
   }
-  const named = new Set(file.elements.flatMap((e) => (e.pictogram ? [e.pictogram] : [])));
-  if (named.size !== keys.length || ![...named].every((h) => h in file.pictograms)) throw bad();
-  const tk = Object.keys(file.thumbnails);
-  if (tk.length !== keys.length || !tk.every((k) => k in file.pictograms)) throw bad();
-  for (const k of tk) {
-    const w = decode(file.thumbnails[k]);
-    if (w.length > 64 * 1024 || w.length < 12 || w.toString("latin1", 0, 4) !== "RIFF" || w.toString("latin1", 8, 12) !== "WEBP") throw bad();
+  for (const k of Object.keys(file.thumbnails)) {
+    const path = `/thumbnails/${k}`;
+    if (!(k in file.pictograms)) throw wrong(path, "unused");
+    const w = decode(file.thumbnails[k], path);
+    if (w.length > 64 * 1024) throw wrong(path, "too_large");
+    if (w.length < 12 || w.toString("latin1", 0, 4) !== "RIFF" || w.toString("latin1", 8, 12) !== "WEBP") throw wrong(path, "not_webp");
   }
 }
 
@@ -176,11 +186,21 @@ export function elementRoutes(api: FastifyInstance, db: Db) {
     r.removeAllContentTypeParsers();
     r.addContentTypeParser("application/json", { parseAs: "buffer" }, (req, body: Buffer, done) => {
       (req as Req).fileSha256 = sha256(body);
-      try { done(null, JSON.parse(body.toString("utf8"))); } catch { done(Object.assign(new Error("invalid JSON"), { statusCode: 400 })); }
+      try { done(null, JSON.parse(body.toString("utf8"))); } catch { done(wrong("", "json")); }
     });
-    const opts = (schema: object = {}) => ({ onRequest: auth(db, "club_admin"), bodyLimit: 64 * MiB, schema: { body: fileSchema, ...schema } });
+    const opts = (schema: object = {}) => ({ onRequest: auth(db, "club_admin"), bodyLimit: 64 * MiB, schema: { body: fileSchema, ...schema }, attachValidation: true });
+    /** The first schema error as `wrong`; a missing or unknown property is part of the path. */
+    const checkShape = (req: FastifyRequest) => {
+      const err = req.validationError as any;
+      if (!err) return;
+      const [v] = err.validation;
+      if (err.validationContext !== "body") throw new HttpError(400, "validation");
+      const prop = v.params.missingProperty ?? v.params.additionalProperty ?? v.params.propertyName;
+      throw wrong(prop === undefined ? v.instancePath : `${v.instancePath}/${prop}`, v.keyword);
+    };
 
     r.post("/elements/import/preview", opts(), async (req) => {
+      checkShape(req);
       const file = req.body as ElementsFile;
       checkPictograms(file);
       const fileSha256 = (req as Req).fileSha256!;
@@ -189,6 +209,7 @@ export function elementRoutes(api: FastifyInstance, db: Db) {
     });
 
     r.post("/elements/import", opts({ querystring: { type: "object", required: ["token"], properties: { token: { type: "string" }, allowMassWithdrawal: { type: "string", enum: ["true", "false"] } } } }), async (req) => {
+      checkShape(req);
       const file = req.body as ElementsFile;
       checkPictograms(file);
       const q = req.query as { token: string; allowMassWithdrawal?: string };

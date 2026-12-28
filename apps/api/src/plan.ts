@@ -83,8 +83,9 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
   const seen = new Set<string>(); // Existing session ids that the rules still produce.
   const holds = (g: ExistingGroupSession) => g.slots.some((s) => s.origin === "claimed" || s.origin === "assigned");
 
-  const expectedSlots = (g: Rules["groups"][number], timeId: string, date: string, keep: (string | null)[]) => {
-    const slots = rules.regular.filter((r) => r.groupId === g.id && r.timeId === timeId && !keep.includes(r.personId)).map((r) => (absent.has(`${r.personId}|${date}`) ? null : r.personId));
+  const expectedSlots = (g: Rules["groups"][number], timeIds: string[], date: string, keep: (string | null)[]) => {
+    const regular = new Set(rules.regular.filter((r) => r.groupId === g.id && timeIds.includes(r.timeId) && !keep.includes(r.personId)).map((r) => r.personId));
+    const slots = [...regular].map((p) => (absent.has(`${p}|${date}`) ? null : p));
     while (slots.length + keep.length < g.coachesNeeded) slots.push(null);
     return slots;
   };
@@ -98,8 +99,15 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
       if (c.hallId) for (const tid of new Set(onDay.filter((t) => covers(c, t)).map((t) => t.trainingId))) { const name = training.get(tid)!.name; skipped.push({ date, ...(isV2() && { calendarEntryId: c.id, trainingId: tid }), training: name, label: c.label }); } // A hall entry names each training it stops.
       else if (onDay.some((t) => covers(c, t))) skipped.push({ date, ...(isV2() && { calendarEntryId: c.id, trainingId: c.trainingId }), training: c.trainingId ? training.get(c.trainingId)?.name ?? null : null, label: c.label });
     }
-    const expected = onDay
-      .filter((t) => !off.some((c) => covers(c, t)))
+    // A training has one session per date and start: stored times that share both count as one, with the regular coaches of all of them.
+    // The time an existing session was generated from stands for them, else the lowest id.
+    const times = new Map<string, Rules["times"][number][]>();
+    const linked = (t: Rules["times"][number]) => Number(existing.sessions.some((s) => s.date === date && s.timeId === t.id));
+    for (const t of onDay.filter((t) => !off.some((c) => covers(c, t))).sort((a, b) => linked(b) - linked(a) || a.id.localeCompare(b.id))) {
+      const k = `${t.trainingId}|${t.start}`;
+      times.set(k, [...(times.get(k) ?? []), t]);
+    }
+    const expected = [...times.values()].map((v) => v[0])
       .sort((a, b) => a.start.localeCompare(b.start) || training.get(a.trainingId)!.pos - training.get(b.trainingId)!.pos);
 
     for (const t of expected) {
@@ -129,7 +137,7 @@ export function computeDiff(rules: Rules, existing: Existing, range: { from: str
           action = mode === "rebuild" && (eg.edited || ex!.edited || holds(eg)) ? "kept" : "unchanged";
         } else {
           disciplines = packets[tr.packet ?? "getu"].next({ rotation: g.rotation, perSession: g.perSession }, last.get(g.id));
-          const exp = expectedSlots(g, t.id, date, keptSlots.map((s) => s.personId));
+          const exp = expectedSlots(g, times.get(`${t.trainingId}|${t.start}`)!.map((x) => x.id), date, keptSlots.map((s) => s.personId));
           slots = [...keptSlots.map((s) => s.personId), ...exp];
           action = "create";
           if (!eg) {
