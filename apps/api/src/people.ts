@@ -23,9 +23,9 @@ export const roleText = (r: string[]) => (r.includes("club_admin") ? "Admin" : r
 export const jsTaken = (e: any) => (e.code === "23505" && /^person_club_js_number(_bidx)?$/.test(e.constraint) ? new HttpError(409, "js_number_taken") : e);
 export const taken = (e: any) => (e.code === "23505" ? (/^person_club_js_number(_bidx)?$/.test(e.constraint) ? jsTaken(e) : new HttpError(409, "email_taken")) : e);
 
-/** Locks all club admins (so concurrent changes cannot both pass) and refuses when `id` is the last unlocked one. */
+/** Locks the club's admins who have an account (so concurrent changes cannot both pass) and refuses when `id` is the last unlocked one, the last who can log in. */
 export const keepAnAdmin = async (c: Q, id: string) => {
-  const admins = (await c.query("SELECT p.id, COALESCE(a.login_locked, false) AS login_locked FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE 'club_admin' = ANY(p.roles) FOR UPDATE OF p")).rows;
+  const admins = (await c.query("SELECT p.id, a.login_locked FROM person p JOIN account a ON a.id = p.account_id WHERE 'club_admin' = ANY(p.roles) FOR UPDATE OF p")).rows;
   const others = admins.filter((a) => a.id !== id && !a.login_locked).length;
   if (!others && admins.some((a) => a.id === id && !a.login_locked)) throw new HttpError(409, "last_admin");
 };

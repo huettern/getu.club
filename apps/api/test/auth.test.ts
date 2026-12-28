@@ -195,6 +195,11 @@ describe("people and logins", () => {
     const me = (await find(lea, "Lea"));
     const admins = (await lea("GET", "/people")).json().filter((p: any) => p.roles.includes("club_admin"));
     expect(admins).toHaveLength(1);
+    // an admin without an account cannot log in, so does not count; he may be removed
+    const none = (await lea("POST", "/people", { name: "Ohne Konto", roles: ["coach", "club_admin"] })).json();
+    expect((await lea("PATCH", `/people/${me.id}`, { roles: ["coach"] })).json().code).toBe("last_admin");
+    expect((await lea("DELETE", `/people/${me.id}`)).json().code).toBe("last_admin");
+    expect((await lea("DELETE", `/people/${none.id}`)).statusCode).toBe(204);
     expect((await lea("PATCH", `/people/${me.id}`, { loginLocked: true })).json().code).toBe("cannot_lock_self");
     expect((await lea("PATCH", `/people/${me.id}`, { roles: ["coach"] })).json().code).toBe("last_admin");
     expect((await lea("DELETE", `/people/${me.id}`)).json().code).toBe("last_admin");
