@@ -19,6 +19,28 @@
 | Admin (auch «Vereinsadmin») | dazu: Personen, Logins, Entschädigung, Schlüssel und Verein verwalten |
 | J+S-Coach | zusätzliche Rolle: J+S-Kurse, J+S-Nummern und NDS-Export |
 
-Unter «Konto» (am Telefon «Mehr») kannst du mit «Als … ansehen» prüfen, was eine andere Rolle sieht. «Zurück» beendet die Ansicht.
-
 Siehst du «Nicht verfügbar»? Dann ist diese Funktion für deinen Verein ausgeschaltet.
+
+## Ansicht wechseln {#ansicht-wechseln}
+
+Mit «Ansicht wechseln» benutzt du die App mit einer anderen Rolle oder als eine andere Person. Den Eintrag sehen nur Hauptleitung und Admins.
+
+- **Hauptleitung** kann zur Rolle Leitung wechseln.
+- **Admins** können zu Leitung, Hauptleitung und J+S-Coach wechseln. Sie können auch als eine Person aus dem eigenen Verein handeln, die ein Login hat. Andere Admins sind nicht wählbar.
+
+1. Öffne «Konto» (am Telefon «Mehr») und tippe auf «Ansicht wechseln».
+2. Wähle eine Rolle. Oder suche bei «Person suchen» einen Namen und tippe darauf.
+3. Oben steht jetzt «Du handelst als …». Was du änderst, wird wirklich gespeichert.
+4. Tippe auf «Beenden», wenn du fertig bist.
+
+Im Browser findest du bei «Admin», «Personen und Logins» auch direkt bei der Person «Handeln als». Als andere Person endet die Ansicht spätestens nach 12 Stunden von selbst.
+
+### Was heisst das für Mitglieder? {#handeln-als}
+
+**Admins deines Vereins können in der App sehen, was du siehst, und für dich etwas ändern.** Sie können zum Beispiel deine Abwesenheit eintragen, wenn du anrufst. Du bekommst dazu keine Meldung.
+
+- Das [Protokoll](admin-verein.md#protokoll) hält fest, wer es war: wann ein Admin als du gehandelt hat und was er geändert hat. Dort steht der Name des Admins «als» dein Name. Was er nur angesehen hat, steht nicht einzeln dort.
+- Das Protokoll sehen nur Admins. Frag einen Admin, wenn du etwas wissen willst.
+- Deine Benachrichtigungen, dein Passwort, deine E-Mail-Adresse und deinen Schlüssel kann ein Admin so nicht ändern.
+
+Wechselt jemand nur die Rolle, steht im Protokoll wie immer der eigene Name.

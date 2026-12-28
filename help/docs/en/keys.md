@@ -54,7 +54,7 @@ The app shows the sheet once, when your key is set up. Print it and keep it safe
 2. Tap «Mit dem Blatt entsperren» (unlock with the sheet).
 3. Type all the characters. Upper and lower case, spaces and dashes do not matter. If you have reloaded the page in the meantime, enter your new password too.
 
-**Lost the sheet?** As long as you know your password, everything keeps working. If you have also reset the password, choose «Ich habe das Blatt nicht mehr» (I no longer have the sheet). You get a new key and a new sheet. An admin must then [release](#freigabe) you again.
+**Lost the sheet?** As long as you know your password, everything keeps working. If you have also reset the password, choose «Ich habe das Blatt nicht mehr» (I no longer have the sheet). You get a new key and a new sheet. An admin must then [release](#freigabe) you again. If you are an admin yourself, the [club sheet](#vereinsblatt-benutzen) works too.
 
 You create a new sheet of your own under «Konto» (account; on the phone «Mehr», more) with «Neues Blatt erstellen» (create new sheet). Your key must be open for this. The old sheet is then worthless.
 
@@ -89,7 +89,7 @@ If a checksum does not match, do not release the person, and contact the platfor
 
 ## Two admins with a key {#zwei-admins}
 
-A club needs at least two admins with a key. If one loses their key, the other can release them again. With only one admin, everything would depend on one person.
+A club needs at least two admins with a key. If one loses their key, the other can release them again. This is the best backup: you then do not need the [club sheet](#vereinsblatt). With only one admin, everything would depend on one person.
 
 1. Give a second person the [role Admin](admin-people.md#rollen).
 2. They log in and save their recovery sheet.
@@ -105,7 +105,7 @@ Someone who leaves the club still knows the old club key. New keys make sure the
 2. If «Neue Schlüssel erstellen» (create new keys) is still there, click it.
 3. Under [«Daten verschlüsseln»](#daten-verschluesseln) (encrypt data), click «Jetzt verschlüsseln» (encrypt now) if something is still open.
 
-**Without new keys** the old key also fits new data. Even new keys cannot take back what the person saw before. Only blocking a login does not create new keys.
+**Without new keys** the old key also fits new data. Even new keys cannot take back what the person saw before. If the person was an admin, also print a [new club sheet](#neues-vereinsblatt). Only blocking a login does not create new keys.
 
 ## Older key {#aelterer-schluessel}
 
@@ -126,20 +126,48 @@ Click «Fertigstellen» (finish). The sheet stays the same.
 
 ## Club recovery sheet {#vereinsblatt}
 
-This sheet is the emergency key of the whole club. You need it if admins lose their keys. It is not the same as your own sheet.
+This sheet («Vereinsblatt», club sheet) is the emergency key of the whole club. With it, an admin gets the club keys back after a lost password, even if no other admin can help. It is not the same as your own sheet.
 
-It is shown once, when you set up the club keys. Print it and keep it away from the computer, ideally with someone the committee trusts. Whoever has it can open all of the club's data. A lost sheet cannot be shown again. But an admin whose club keys are open can create a new one with «Neues Vereinsblatt drucken» (print new club sheet). The old one then stops working. With escrow on, the new sheet is created when you turn escrow off.
+It is shown once, when you set up the club keys. Print it and keep it away from the computer, ideally with someone the committee trusts. Whoever has it can open all of the club's data.
 
-How to use it:
+**The best backup** is still a [second admin with a key](#zwei-admins). They can release you again without any sheet.
 
-1. Enter the characters under «Mit dem Vereinsblatt öffnen» (open with the club sheet) and click «Öffnen» (open). The keys are now open, but only in this tab.
-2. Ask an admin with a valid key to [release](#freigabe) you again. If there is none left, the keys stay open in this tab only.
+### Getting the club keys back {#vereinsblatt-benutzen}
 
-**Without the sheet, without an admin key and without [escrow](#treuhand)** the encrypted data can no longer be opened.
+This works only in the web app. You must be an admin and be listed as an admin in the member list.
+
+1. Set a new password through [«Passwort vergessen?»](login.md) (forgotten password) and log in.
+2. Tap «Mit dem Blatt entsperren» (unlock with the sheet). If you still have your own sheet, enter it. Everything is then open again and you are done.
+3. Otherwise choose «Ich habe das Blatt nicht mehr» (I no longer have the sheet). You get a new key and a new sheet of your own. Print it.
+4. Open «Admin», «Schlüssel» (keys). Enter the club sheet under «Mit dem Vereinsblatt öffnen» (open with the club sheet) and click «Öffnen» (open).
+5. Then release everyone listed under [«Wartet auf Freigabe»](#freigabe) (waiting for release).
+
+The club sheet stays valid. In the [log](admin-club.md#protokoll) the other admins see that it was used.
+
+Does the app say the sheet is «von der alten Art» (of the old kind)? Then it cannot release your new key. Ask another admin to release you.
+
+### Printing a new club sheet {#neues-vereinsblatt}
+
+Print a new sheet when:
+
+- your sheet is of the old kind. Under «Vereinsschlüssel» (club keys) it then says «Euer Vereinsblatt ist von der alten Art» (your club sheet is of the old kind).
+- an admin leaves who may have the sheet.
+- the sheet is lost. It cannot be shown again.
+
+How to do it:
+
+1. If your sheet is of the old kind, wait until all admins and all other members have the newest version of the phone app. After the change, older versions say that the member list is invalid and open no club keys. Updating fixes this.
+2. Open «Admin», «Schlüssel». Your club keys must be open.
+3. Click «Neues Vereinsblatt drucken» (print new club sheet) and confirm.
+4. Print the new sheet and destroy the old one. The old one no longer works.
+
+If [escrow](#treuhand) is on, this button is missing. Turn escrow off; this creates a new sheet. You can then turn it on again with the new sheet.
+
+**Without the sheet, without an admin key and without escrow** the encrypted data can no longer be opened.
 
 ## Escrow {#treuhand}
 
-With escrow («Treuhand») the club stores its emergency key, encrypted, with the platform. This helps if you lose all keys and the sheet. In return, **the platform can read all of the club's data with it**.
+With escrow («Treuhand») the club stores its emergency key, encrypted, with the platform. This helps if you lose all keys and the sheet. In return, **the platform can read all of the club's data with it**. It can also use it to release an admin's new key.
 
 Escrow is optional and off at first. Decide this in the committee. You see this section only if the platform offers escrow.
 

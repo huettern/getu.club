@@ -25,6 +25,7 @@ nav:
   - Übersicht: index.md
   - Für alle:
       - Anmelden und Passwort: anmelden.md
+      - Verein registrieren: verein-registrieren.md
       - Start: start.md
       - Anwesenheit: anwesenheit.md
       - Leiterplanung und Verfügbarkeit: leiterplanung.md
@@ -34,6 +35,7 @@ nav:
       - Benachrichtigungen: benachrichtigungen.md
       - Feedback senden: feedback.md
       - Telefon-Apps: apps.md
+      - Konto löschen: konto-loeschen.md
   - Für Admins und Hauptleitung:
       - Personen, Rollen und Logins: admin-personen.md
       - Turner:innen und Gruppen: admin-turnerinnen.md

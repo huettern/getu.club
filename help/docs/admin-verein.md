@@ -23,6 +23,8 @@ Das Protokoll zeigt, wer wann was geändert hat. Du brauchst es, wenn etwas plö
 1. Öffne «Admin», «Verein» und schränke die Liste mit «Bereich», «Person», «Von» und «Bis» ein.
 2. Mit «Als CSV herunterladen» bekommst du die Einträge als Datei.
 
+Hat ein Admin [als eine andere Person gehandelt](start.md#handeln-als), stehen beide Namen da: der Admin «als» die Person.
+
 Niemand kann Einträge in der App ändern oder löschen. Du kannst Änderungen hier nur nachlesen, nicht rückgängig machen. Was der Support liest, steht unter [Supportzugriff](#supportzugriff).
 
 ## Vereinsschlüssel einrichten {#vereinsschluessel-einrichten}

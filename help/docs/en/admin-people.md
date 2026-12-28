@@ -35,11 +35,15 @@ You change it for a person under «Bearbeiten» (edit). The club should have [tw
 | Manage gymnasts and contests | no | yes | yes |
 | People, logins, pay, club, keys | no | no | yes |
 
-J+S-Coach is an additional role that you tick for a person under «Bearbeiten» (edit). Only J+S coaches see J+S numbers and the NDS export; without this role, admins do not.
+J+S-Coach is an additional role that you tick for a person under «Bearbeiten» (edit). J+S numbers and the NDS export are visible only in this role. Admins without it can switch to it with [«Ansicht wechseln»](start.md#ansicht-wechseln) (switch view).
 
 The «Funktion» (function: Leitung, coach, or Hilfsleitung, assistant coach) is not a role. It counts for J+S and pay, starting with the next recorded day.
 
 **With the wrong role** someone is missing pages or sees too much. After a change they may be listed under [«Wartet auf Freigabe»](keys.md#freigabe) (waiting for release).
+
+## Acting for someone
+
+In the list, click «Handeln als» (act as) next to the person. You then see the app as this person does and can change things for them. The log records that it was you. The button is missing for other admins. More: [Switching the view](start.md#ansicht-wechseln).
 
 ## Solving login problems
 

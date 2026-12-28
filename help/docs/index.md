@@ -7,7 +7,8 @@ Diese Seiten erklären GeTu.club für Leiterinnen, Leiter und Admins. Du brauchs
 ## Für alle
 
 - [Anmelden und Passwort](anmelden.md): Einladung annehmen, anmelden, Passwort vergessen.
-- [Start](start.md): was die Startseite zeigt und welche Rollen es gibt.
+- [Verein registrieren](verein-registrieren.md): einen neuen Verein anlegen und was danach zuerst kommt.
+- [Start](start.md): was die Startseite zeigt, welche Rollen es gibt und wie du die Ansicht wechselst.
 - [Anwesenheit](anwesenheit.md): festhalten, wer da war und wer geleitet hat.
 - [Leiterplanung und Verfügbarkeit](leiterplanung.md): Trainings übernehmen und abgeben, Ferien eintragen, eigene Einsätze ansehen.
 - [Trainingsplan](trainingsplan.md): den Plan lesen und einzelne Trainings ändern.
@@ -16,6 +17,7 @@ Diese Seiten erklären GeTu.club für Leiterinnen, Leiter und Admins. Du brauchs
 - [Benachrichtigungen](benachrichtigungen.md): einstellen, woran dich die App erinnert.
 - [Feedback senden](feedback.md): einen Fehler melden oder etwas vorschlagen.
 - [Telefon-Apps](apps.md): was in der App geht und was nur im Browser.
+- [Konto löschen](konto-loeschen.md): was gelöscht wird und was beim Verein bleibt.
 
 ## Für Admins und Hauptleitung
 

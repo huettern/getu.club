@@ -12,7 +12,8 @@ These pages explain GeTu.club for coaches and admins. You do not need a login to
 ## For everyone
 
 - [Login and password](login.md): accept an invitation, log in, reset a forgotten password.
-- [Start page and roles](start.md): what the start page shows and which roles exist.
+- [Registering a club](register-club.md): create a new club and what comes first afterwards.
+- [Start page and roles](start.md): what the start page shows, which roles exist and how to switch the view.
 - [Attendance](attendance.md): record who was there and who led.
 - [Coach planning and availability](coach-planning.md): take over and give up trainings, enter holidays, see your sessions.
 - [Training plan](training-plan.md): read the plan and change single trainings.
@@ -21,6 +22,7 @@ These pages explain GeTu.club for coaches and admins. You do not need a login to
 - [Notifications](notifications.md): choose what the app reminds you of.
 - [Sending feedback](feedback.md): report an error or suggest something.
 - [Phone apps](apps.md): what works in the app and what only in the browser.
+- [Deleting your account](delete-account.md): what is deleted and what stays with the club.
 
 ## For admins and head coaches
 

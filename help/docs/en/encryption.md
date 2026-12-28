@@ -73,7 +73,7 @@ If a server asks for weaker Argon2id settings than the specification requires, t
 
 ### The club's keys
 
-- A club has one key per area: **club** (texts), **people** and **J+S**, plus a search key for J+S numbers. Coaches get club and people, J+S coaches also J+S and the search key, admins all of them, so that they can pass the keys on. The app still shows J+S numbers and the NDS export only to J+S coaches.
+- A club has one key per area: **club** (texts), **people** and **J+S**, plus a search key for J+S numbers. Coaches get club and people, J+S coaches also J+S and the search key, admins all of them, so that they can pass the keys on. The app still shows J+S numbers and the NDS export only in the role J+S-Coach.
 - In the web app, an admin encrypts each area key to the public key of every entitled member and signs it.
 - Who holds which keys is recorded in a **hash-chained member list** whose entries admins sign. Every app checks the chain and the signatures. It detects and warns about an entry without an admin signature, or a list that was rewritten or cut short. Every app also checks that the list really holds your own key.
 - One gap remains at joining: with an invitation by e-mail, a malicious server could swap a new member's key before an admin signs it. Only the own-key check or admins comparing key fingerprints catch that. Invitations without this gap come later.

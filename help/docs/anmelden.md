@@ -2,7 +2,7 @@
 
 *[English](en/login.md)*
 
-Du kannst dich nicht selbst registrieren. Ein Admin deines Vereins lädt dich ein.
+Einem bestehenden Verein kannst du nicht selbst beitreten. Ein Admin deines Vereins lädt dich ein. Benutzt dein Verein GeTu.club noch nicht? Siehe [Verein registrieren](verein-registrieren.md).
 
 ## Zum ersten Mal anmelden
 

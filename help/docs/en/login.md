@@ -7,7 +7,7 @@ hide:
 
 *[Deutsch](../anmelden.md)*
 
-You cannot sign up yourself. An admin of your club invites you.
+You cannot join an existing club yourself. An admin of your club invites you. Does your club not use GeTu.club yet? See [Registering a club](register-club.md).
 
 ## Logging in for the first time
 

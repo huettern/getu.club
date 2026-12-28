@@ -30,11 +30,15 @@ Du änderst sie bei der Person unter «Bearbeiten». Der Verein sollte [zwei Adm
 | Turner:innen und Wettkämpfe verwalten | nein | ja | ja |
 | Personen, Logins, Entschädigung, Verein, Schlüssel | nein | nein | ja |
 
-J+S-Coach ist eine zusätzliche Rolle, die du bei der Person unter «Bearbeiten» ankreuzt. Nur J+S-Coaches sehen J+S-Nummern und den NDS-Export, auch Admins sonst nicht.
+J+S-Coach ist eine zusätzliche Rolle, die du bei der Person unter «Bearbeiten» ankreuzt. Nur in dieser Rolle sieht man J+S-Nummern und den NDS-Export. Admins ohne diese Rolle können mit [«Ansicht wechseln»](start.md#ansicht-wechseln) dazu wechseln.
 
 Die «Funktion» (Leitung oder Hilfsleitung) ist keine Rolle. Sie zählt für J+S und die Entschädigung und gilt ab dem nächsten erfassten Tag.
 
 **Mit der falschen Rolle** fehlen jemandem Seiten, oder die Person sieht zu viel. Nach einer Änderung steht sie vielleicht unter [«Wartet auf Freigabe»](schluessel.md#freigabe).
+
+## Für jemanden handeln
+
+Klicke in der Liste bei der Person auf «Handeln als». Du siehst die App dann wie diese Person und kannst für sie etwas ändern. Das Protokoll hält fest, dass du es warst. Bei anderen Admins fehlt der Knopf. Mehr dazu: [Ansicht wechseln](start.md#ansicht-wechseln).
 
 ## Probleme mit dem Login lösen
 

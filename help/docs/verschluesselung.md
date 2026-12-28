@@ -68,7 +68,7 @@ Fragt ein Server nach schwächeren Argon2id-Einstellungen, als die Spezifikation
 
 ### Die Schlüssel des Vereins
 
-- Ein Verein hat je einen Schlüssel pro Bereich: **Verein** (Texte), **Personen** und **J+S**, dazu einen Suchschlüssel für J+S-Nummern. Leitende bekommen Verein und Personen, J+S-Coaches zusätzlich J+S und den Suchschlüssel, Admins alle, damit sie die Schlüssel weitergeben können. J+S-Nummern und den NDS-Export zeigt die App trotzdem nur J+S-Coaches.
+- Ein Verein hat je einen Schlüssel pro Bereich: **Verein** (Texte), **Personen** und **J+S**, dazu einen Suchschlüssel für J+S-Nummern. Leitende bekommen Verein und Personen, J+S-Coaches zusätzlich J+S und den Suchschlüssel, Admins alle, damit sie die Schlüssel weitergeben können. J+S-Nummern und den NDS-Export zeigt die App trotzdem nur in der Rolle J+S-Coach.
 - Ein Admin verschlüsselt jeden Bereichsschlüssel in der Web-App an den öffentlichen Schlüssel jedes berechtigten Mitglieds und signiert ihn.
 - Wer welche Schlüssel hat, steht in einer **Mitgliederliste mit Hash-Kette**, deren Einträge Admins signieren. Jede App prüft Kette und Signaturen. Einen Eintrag ohne Admin-Signatur, eine umgeschriebene oder abgeschnittene Liste erkennt sie und warnt. Zudem prüft jede App, ob in der Liste wirklich dein eigener Schlüssel steht.
 - Eine Lücke bleibt beim Beitritt: Mit einer Einladung per E-Mail könnte ein böswilliger Server den Schlüssel eines neuen Mitglieds austauschen, bevor ein Admin ihn signiert. Das erkennt nur die Prüfung des eigenen Schlüssels oder ein Vergleich der Schlüssel-Fingerabdrücke unter Admins. Einladungen ohne diese Lücke kommen später.

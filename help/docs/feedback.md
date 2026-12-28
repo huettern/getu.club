@@ -7,10 +7,12 @@ Etwas funktioniert nicht oder könnte besser sein? Schreib es uns direkt aus der
 1. Öffne «Feedback» (am Telefon «Mehr», dann «Feedback senden»).
 2. Wähle «Fehler», «Verbesserung» oder «Frage».
 3. Beschreibe, was passiert ist oder was du dir wünschst.
-4. Hänge bei Bedarf mit «Bild anhängen» ein Bild an.
+4. Willst du ein Bild mitschicken? Im Browser wählst du es mit «Bild anhängen» aus. In der Telefon-App schaltest du «Bildschirmfoto mitsenden» ein. Von selbst geht kein Bild mit.
 5. Tippe auf «Feedback senden».
 
-Deine Nachricht geht an den Webmaster der Plattform, nicht an deinen Verein. Mitgeschickt werden auch die Version, dein Browser und die Bildschirmbreite. Die Seite, auf der du warst, schickst du nur mit, wenn «Aktuelle Seite mitsenden» angekreuzt ist.
+Deine Nachricht geht an das GeTu.club-Team, nicht an deinen Verein. Text und Bild werden schon auf deinem Gerät für das Team [verschlüsselt](verschluesselung.md).
+
+Nicht verschlüsselt sind die Art der Meldung, die Version, dein Browser oder Telefon und die Bildschirmbreite. Dazu kommt die Seite, auf der du warst. Willst du sie nicht mitschicken, schalte «Aktuelle Seite mitsenden» aus.
 
 Achte darauf, dass auf dem Bild keine Namen von Turner:innen stehen.
 

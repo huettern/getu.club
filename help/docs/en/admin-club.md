@@ -28,6 +28,8 @@ The log («Protokoll») shows who changed what and when. You need it when someth
 1. Open «Admin», «Verein» and narrow the list with «Bereich» (area), «Person», «Von» (from) and «Bis» (to).
 2. «Als CSV herunterladen» (download as CSV) gives you the entries as a file.
 
+If an admin [acted as another person](start.md#handeln-als), both names are shown: the admin «als» (as) the person.
+
 Nobody can change or delete entries in the app. You can only look changes up here, not undo them. What support reads is listed under [Support access](#supportzugriff).
 
 ## Setting up the club keys {#vereinsschluessel-einrichten}
