@@ -198,8 +198,8 @@ final class AnwesendModel {
     /// A Fahrt (trip) belongs to a Wettkampf: another Tätigkeit (kind of day, such as Training) clears it.
     func setKind(_ k: AttendanceKind) { edit { kind = k; duration = durationFor(k, duration); if k != V.Wettkampf { drivers = [] } } }
 
-    func body(_ l: AttendanceDay, _ diff: [GroupDiff], _ sent: [String]) throws -> Operations.saveAttendance.Input.Body.jsonPayload {
-        .init(kind: kind, durationMin: duration, drivers: sent, groups: try sealedGroups(l, diff, KeyModel.current, functions: functions))
+    func body(_ l: AttendanceDay, _ diff: [GroupDiff]) throws -> Operations.saveAttendance.Input.Body.jsonPayload {
+        saveRequest(l, kind, duration, driving, try sealedGroups(l, diff, KeyModel.current, functions: functions))
     }
 
     /// Saves everything in one request: the toast text, or nil when the save failed (the reason is in `error`, the edits stay).
@@ -208,7 +208,7 @@ final class AnwesendModel {
         busy = true; error = ""
         do {
             let diff = self.diff
-            let b = try body(l, diff, kind == V.Wettkampf ? driving : [])
+            let b = try body(l, diff)
             let a = try await Api.call { try await Api.client.saveAttendance(path: .init(date: l.date), query: .init(perSession: true), body: .json(b)).ok.body.json }
             // An answer for a day no longer shown must not put it back under the new date.
             guard l.date == date else { busy = false; return "Gespeichert" }

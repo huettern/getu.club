@@ -283,6 +283,15 @@ func openedDay(_ a: AttendanceDay, _ o: Owners = Owners()) -> AttendanceDay {
 
 typealias GroupItem = Operations.saveAttendance.Input.Body.jsonPayload.groupsPayloadPayload
 
+/// The body of a save. Kind, duration and drivers go out only when they differ from the day as `loaded`, so an old screen keeps what others saved.
+/// Kind and duration go together: a missing `durationMin` beside a `kind` means none.
+func saveRequest(_ loaded: AttendanceDay, _ kind: AttendanceKind, _ duration: Int?, _ driving: [String], _ groups: [GroupItem]) -> Operations.saveAttendance.Input.Body.jsonPayload {
+    let day = kind != loaded.kind || duration != loaded.durationMin
+    // Only a Wettkampf has drivers: leaving it clears the saved ones with an empty list.
+    let drivers = kind == V.Wettkampf ? driving : []
+    return .init(kind: day ? kind : nil, durationMin: day ? duration : nil, drivers: Set(drivers) != Set(loaded.drivers.map(\.id)) ? drivers : nil, groups: groups)
+}
+
 /// The `groups` of a save: the entries of `diff` and every other entry the move rule changes, each with its sealed list where the scope has a key; the Leitung with the sealed function of each leader the card shows, a leader added here with the function (`functions`, person id to function) of the opened people list. Where it is not known (or does not open) no `functionCt` is sent for that leader, and the server stores the plaintext function it copies from the person.
 @MainActor
 func sealedGroups(_ l: AttendanceDay, _ diff: [GroupDiff], _ k: KeyModel?, functions: [String: String] = [:]) throws -> [GroupItem] {

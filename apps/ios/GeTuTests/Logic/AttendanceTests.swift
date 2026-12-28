@@ -207,6 +207,26 @@ final class AttendanceTests: XCTestCase {
         XCTAssertNil(nearestTraining([], "2026-11-28", "2026-11-28"))
     }
 
+    /// The same cases as in SerializerTest of apps/android: a field the save leaves out keeps the saved value.
+    func testAttendanceRequestHoldsOnlyWhatChanged() throws {
+        let day = AttendanceDay(date: "2026-11-25", kind: V.Training, recorded: false, drivers: [], groups: [], log: [])
+        var contest = day
+        contest.kind = V.Wettkampf; contest.durationMin = 90; contest.drivers = [.init(id: "d", name: "Reto")]
+        func sent(_ l: AttendanceDay, _ kind: AttendanceKind? = nil, _ duration: Int?? = nil, _ driving: [String]? = nil) throws -> NSDictionary {
+            let b = saveRequest(l, kind ?? l.kind, duration ?? l.durationMin, driving ?? l.drivers.map(\.id), [])
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(b)) as? NSDictionary)
+        }
+        let none: [String] = []
+        XCTAssertEqual(try sent(day), ["groups": none])
+        XCTAssertEqual(try sent(contest), ["groups": none])
+        XCTAssertEqual(try sent(day, V.Trainingstag, 240), ["groups": none, "kind": "Trainingstag", "durationMin": 240])
+        XCTAssertEqual(try sent(contest, nil, 120), ["groups": none, "kind": "Wettkampf", "durationMin": 120])
+        XCTAssertEqual(try sent(contest, nil, .some(nil)), ["groups": none, "kind": "Wettkampf"]) // no `durationMin` beside a kind: none
+        XCTAssertEqual(try sent(contest, nil, nil, []), ["groups": none, "drivers": none]) // also a driver whose Leitung was removed
+        XCTAssertEqual(try sent(contest, V.Training, .some(nil), []), ["groups": none, "kind": "Training", "drivers": none])
+        XCTAssertEqual(try sent(day, V.Wettkampf, 90), ["groups": none, "kind": "Wettkampf", "durationMin": 90])
+    }
+
     @MainActor func testRefreshKeepsPendingEdits() async {
         let model = AnwesendModel(loaded: AttendanceDay(date: "2026-11-25", kind: V.Training, recorded: false, drivers: [], groups: [grp("g1", [m("a", false)])], log: []))
         model.toggle(model.loaded!.groups[0], "a")
