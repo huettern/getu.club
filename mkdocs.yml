@@ -40,6 +40,8 @@ nav:
       - Epoch floor, recovery-key wraps bound to crk.pk: adr/0023-epoch-floor.md
       - Support grants: adr/0024-support-grants.md
       - Acting as a role or as another person: adr/0025-acting-person.md
+      - Self-registration and club onboarding: adr/0026-registration.md
+      - Deleting one's own account: adr/0027-account-deletion.md
       - The club recovery sheet releases an admin's new key: adr/0028-club-sheet-release.md
       - Writing a sport packet: packets.md
   - Data model:

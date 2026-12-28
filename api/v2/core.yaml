@@ -2203,7 +2203,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
-      description: Role missing or not allowed on this object (`forbidden`), or the privacy agreement is not accepted (`privacy_acceptance_required`, `PUT /me/privacy`), or the support grant of the session has ended or expired (`support_inactive`, `api/v2/support.yaml`).
+      description: Role missing or not allowed on this object (`forbidden`), or the privacy agreement is not accepted (`privacy_acceptance_required`, `PUT /me/privacy`), or the support grant of the session has ended or expired (`support_inactive`, `api/v2/support.yaml`), or registration is not open (`registration_closed`).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2218,7 +2218,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: Conflict (`slot_taken`, `already_coaching`, `too_late`, `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`, `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`, `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`, `already_member`, `last_platform_admin`, `club_suspended`, `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`, `account_shared`, `contest_not_live` or `acting_ended`, as described on the operation or in «Sealed fields»).
+      description: Conflict (`slot_taken`, `already_coaching`, `too_late`, `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`, `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`, `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`, `already_member`, `last_platform_admin`, `club_suspended`, `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`, `account_shared`, `contest_not_live`, `privacy_version_stale`, `password_upgrade_required` or `acting_ended`, as described on the operation or in «Sealed fields»).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -3105,6 +3105,16 @@ components:
             - support_inactive
             - contest_not_live
             - acting_ended
+            - registration_closed
+        clubs:
+          type: array
+          description: 'Only with `last_admin` of `deleteAccount`: the clubs whose only admin the account is.'
+          items:
+            type: object
+            required: [id, name]
+            properties:
+              id: { type: string, format: uuid, x-data-class: meta }
+              name: { type: string, x-data-class: meta }
     FacilityResources:
       type: object
       description: Count per resource type code of the club's packets; a missing code counts as 0. On write the whole map is replaced, and an unknown code is 400 `validation`.

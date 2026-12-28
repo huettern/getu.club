@@ -4321,6 +4321,208 @@ paths:
           $ref: '#/components/responses/ClientOutdated'
         '429':
           $ref: '#/components/responses/TooMany'
+  /auth/registrations:
+    post:
+      operationId: startRegistration
+      tags:
+        - auth
+      summary: Ask for a registration link
+      description: >
+        Public (ADR 0026). 403 `registration_closed` while registration is not
+        open (`registrationEnabled` of `/public/login-page`).
+
+        Otherwise 202 with an empty body, whether or not the address has an
+        account: no account enumeration, and the time taken does not differ
+        noticeably. A new address gets a link, single use and valid for 24
+        hours; an address with an account gets a mail that says so and points to
+        login and password reset. Nothing but the address is stored.
+
+        Per address one mail per 60 seconds and five per hour: a request above
+        that answers 202 too and sends nothing. 429 `rate_limited` per client IP
+        (shared with `login`) and when the platform's hourly number of
+        registration mails is reached.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - email
+              properties:
+                email:
+                  type: string
+                  minLength: 1
+                  maxLength: 200
+                  x-data-class: meta
+      responses:
+        '202':
+          description: Accepted; nothing more is said.
+        '400':
+          $ref: '#/components/responses/Validation'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+        '429':
+          $ref: '#/components/responses/TooMany'
+  /auth/registrations/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema:
+          type: string
+    get:
+      operationId: getRegistration
+      tags:
+        - auth
+      summary: Look up a registration link
+      description: >-
+        Public. An unknown, expired or used token is 404 `invite_invalid`; 403
+        `registration_closed` while registration is not open.
+      security: []
+      responses:
+        '200':
+          description: Whom the link is for, and what has to be accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - email
+                  - expiresAt
+                  - passwordMinLength
+                  - privacyVersion
+                  - clubTermsVersion
+                properties:
+                  email:
+                    type: string
+                    x-data-class: meta
+                  expiresAt:
+                    type: string
+                    format: date-time
+                    x-data-class: meta
+                  passwordMinLength:
+                    type: integer
+                    description: >-
+                      Setting `passwordMinLength`; the clients check it before
+                      they derive (ADR 0020 decision 2).
+                    x-data-class: meta
+                  privacyVersion:
+                    type: string
+                    description: >-
+                      Current version of the privacy agreement
+                      (`docs/legal/01`).
+                    x-data-class: meta
+                  clubTermsVersion:
+                    type: string
+                    description: >-
+                      Current version of the processing agreement and the club
+                      terms (`docs/legal/02` and `03`, one version for both).
+                    x-data-class: meta
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/InviteInvalid'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+    post:
+      operationId: completeRegistration
+      tags:
+        - auth
+      summary: Create the account and the club
+      description: >
+        Public. Single use, shares the per-IP limit of `login`. One transaction
+        creates the account (e-mail verified by the link), stores both
+        acceptances, creates the club with the caller as its first club_admin
+        and logs in (the `getu_session` cookie is set, the club is chosen). The
+        caller then sets up the account key as after an invite (`PUT
+        /account/key`).
+
+        Nothing is consumed and the link stays usable on 409 `slug_taken`, 409
+        `privacy_version_stale` (either version is not the current one) and 409
+        `email_taken` (the address got an account meanwhile). 404
+        `invite_invalid`, 403 `registration_closed`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - password
+                - firstName
+                - lastName
+                - clubName
+                - clubSlug
+                - privacyVersion
+                - clubTermsVersion
+              properties:
+                password:
+                  $ref: '#/components/schemas/PasswordVerifier'
+                firstName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  description: >-
+                    In clear until the club has keys, then sealed like every
+                    name (ADR 0020).
+                  x-data-class: personal
+                lastName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  x-data-class: personal
+                clubName:
+                  type: string
+                  minLength: 1
+                  maxLength: 100
+                  x-data-class: meta
+                clubSlug:
+                  type: string
+                  pattern: ^[a-z0-9-]{2,40}$
+                  x-data-class: meta
+                privacyVersion:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                  description: The version the person accepted.
+                  x-data-class: meta
+                clubTermsVersion:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                  description: The version the person accepted for the club.
+                  x-data-class: meta
+      responses:
+        '200':
+          description: Account and club created, logged in.
+          headers:
+            Set-Cookie:
+              description: The `getu_session` cookie, as for `login`.
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Me'
+        '400':
+          $ref: '#/components/responses/Validation'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/InviteInvalid'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+        '429':
+          $ref: '#/components/responses/TooMany'
   /auth/password-reset:
     post:
       operationId: requestPasswordReset
@@ -4467,6 +4669,14 @@ paths:
                 properties:
                   passwordResetEnabled:
                     type: boolean
+                  registrationEnabled:
+                    type: boolean
+                    description: >-
+                      True while a new club can register itself on the web (ADR
+                      0026): platform setting `registrationEnabled` on,
+                      `privacyVersion` and `clubTermsVersion` set and mail
+                      enabled. Absent means false.
+                    x-data-class: meta
                   usernameLoginUntil:
                     type:
                       - string
@@ -6955,6 +7165,71 @@ paths:
           $ref: '#/components/responses/TooMany'
       security:
         - cookieAuth: []
+  /account/deletion:
+    post:
+      operationId: deleteAccount
+      tags:
+        - keys
+      summary: Delete my account
+      description: >
+        Any logged-in account with an Argon2id verifier (409
+        `password_upgrade_required` otherwise), also before the current privacy
+        agreement is accepted. Takes effect at once and cannot be undone (ADR
+        0027). `currentAuthKey` is checked like a login (401
+        `invalid_credentials`, counted for lockout; 429 while locked). 403 in a
+        support session and while acting as a person.
+
+        In one transaction the account leaves every club: the person row stays
+        with the club, without login and roles, its future coach slots become
+        open, and its keys, unlock rows, club key wraps, sessions and push
+        devices are deleted. A mail confirms it.
+
+        409 `last_admin` with `clubs` while the account is the only admin of a
+        club that is not in `deleteClubs`; nothing changes. Those clubs are then
+        handed over (another member becomes club_admin) or named in
+        `deleteClubs`: such a club is suspended at once and deleted with all its
+        data after 60 days. A `deleteClubs` entry of which the account is not
+        the only admin is 400 `validation`.
+
+        409 `last_platform_admin` for the only platform admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - currentAuthKey
+              properties:
+                currentAuthKey:
+                  $ref: '#/components/schemas/Bytes'
+                  x-data-class: meta
+                deleteClubs:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: string
+                    format: uuid
+                  description: Ids of the clubs to delete with the account.
+                  x-data-class: meta
+      responses:
+        '204':
+          description: Deleted; the session cookie is cleared.
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+        '429':
+          $ref: '#/components/responses/TooMany'
+      security:
+        - cookieAuth: []
   /account/unlocks:
     put:
       operationId: putUnlock
@@ -7524,8 +7799,9 @@ paths:
         409 `privacy_version_stale` when `version` is not the current one. While
         the platform setting `privacyVersion` is set and the account has not
         accepted it, every other operation of a session except `/auth/*`, `/me`,
-        `/me/privacy` and `/healthz` answers 403 `privacy_acceptance_required`;
-        nothing is enforced while the setting is unset.
+        `/me/privacy`, `/account/deletion` and `/healthz` answers 403
+        `privacy_acceptance_required`; nothing is enforced while the setting is
+        unset.
       requestBody:
         required: true
         content:
@@ -8790,7 +9066,8 @@ components:
         Role missing or not allowed on this object (`forbidden`), or the privacy
         agreement is not accepted (`privacy_acceptance_required`, `PUT
         /me/privacy`), or the support grant of the session has ended or expired
-        (`support_inactive`, `api/v2/support.yaml`).
+        (`support_inactive`, `api/v2/support.yaml`), or registration is not open
+        (`registration_closed`).
       content:
         application/problem+json:
           schema:
@@ -8815,8 +9092,9 @@ components:
         `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`,
         `already_member`, `last_platform_admin`, `club_suspended`,
         `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`,
-        `account_shared`, `contest_not_live` or `acting_ended`, as described on
-        the operation or in «Sealed fields»).
+        `account_shared`, `contest_not_live`, `privacy_version_stale`,
+        `password_upgrade_required` or `acting_ended`, as described on the
+        operation or in «Sealed fields»).
       content:
         application/problem+json:
           schema:
@@ -11258,6 +11536,25 @@ components:
             - support_inactive
             - contest_not_live
             - acting_ended
+            - registration_closed
+        clubs:
+          type: array
+          description: >-
+            Only with `last_admin` of `deleteAccount`: the clubs whose only
+            admin the account is.
+          items:
+            type: object
+            required:
+              - id
+              - name
+            properties:
+              id:
+                type: string
+                format: uuid
+                x-data-class: meta
+              name:
+                type: string
+                x-data-class: meta
     FacilityResources:
       type: object
       description: >-
@@ -12154,6 +12451,16 @@ components:
               format: date-time
             statusReason:
               $ref: '#/components/schemas/NullableString'
+            deleteAfter:
+              type:
+                - string
+                - 'null'
+              format: date-time
+              description: >-
+                Set when the last admin deleted the club with the account (ADR
+                0027): the club is suspended and is deleted with all its data at
+                this time. Setting `status` to `active` cancels it.
+              x-data-class: meta
     CreatedClub:
       allOf:
         - $ref: '#/components/schemas/PlatformClub'
@@ -12452,6 +12759,23 @@ components:
             The version of the privacy policy every account must accept (`GET
             /me/privacy`); null (the default) switches the gate off. Set it only
             once every client at the minimum version shows the agreement screen.
+        registrationEnabled:
+          type: boolean
+          description: >-
+            Lets a new club register itself on the web (ADR 0026); false by
+            default. It opens only with `privacyVersion` and `clubTermsVersion`
+            set and mail enabled.
+          x-data-class: meta
+        clubTermsVersion:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 40
+          description: >-
+            The version of the processing agreement and the club terms a new
+            club accepts; null (the default) keeps registration closed.
+          x-data-class: meta
     PlatformSettingsPatch:
       type: object
       additionalProperties: false
@@ -12521,6 +12845,23 @@ components:
             The version of the privacy policy every account must accept (`GET
             /me/privacy`); null (the default) switches the gate off. Set it only
             once every client at the minimum version shows the agreement screen.
+        registrationEnabled:
+          type: boolean
+          description: >-
+            Lets a new club register itself on the web (ADR 0026); false by
+            default. It opens only with `privacyVersion` and `clubTermsVersion`
+            set and mail enabled.
+          x-data-class: meta
+        clubTermsVersion:
+          type:
+            - string
+            - 'null'
+          minLength: 1
+          maxLength: 40
+          description: >-
+            The version of the processing agreement and the club terms a new
+            club accepts; null (the default) keeps registration closed.
+          x-data-class: meta
     Status:
       type: object
       required:

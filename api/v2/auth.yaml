@@ -131,6 +131,101 @@ paths:
         '409': { $ref: 'core.yaml#/components/responses/Conflict' }
         '429': { $ref: 'core.yaml#/components/responses/TooMany' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /auth/registrations:
+    post:
+      operationId: startRegistration
+      tags: [auth]
+      summary: Ask for a registration link
+      description: |
+        Public (ADR 0026). 403 `registration_closed` while registration is not open (`registrationEnabled` of `/public/login-page`).
+        Otherwise 202 with an empty body, whether or not the address has an account: no account enumeration, and the time taken does not differ noticeably. A new address gets a link, single use and valid for 24 hours; an address with an account gets a mail that says so and points to login and password reset. Nothing but the address is stored.
+        Per address one mail per 60 seconds and five per hour: a request above that answers 202 too and sends nothing. 429 `rate_limited` per client IP (shared with `login`) and when the platform's hourly number of registration mails is reached.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, minLength: 1, maxLength: 200, x-data-class: meta }
+      responses:
+        '202': { description: Accepted; nothing more is said. }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '429': { $ref: 'core.yaml#/components/responses/TooMany' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /auth/registrations/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getRegistration
+      tags: [auth]
+      summary: Look up a registration link
+      description: Public. An unknown, expired or used token is 404 `invite_invalid`; 403 `registration_closed` while registration is not open.
+      security: []
+      responses:
+        '200':
+          description: Whom the link is for, and what has to be accepted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [email, expiresAt, passwordMinLength, privacyVersion, clubTermsVersion]
+                properties:
+                  email: { type: string, x-data-class: meta }
+                  expiresAt: { type: string, format: date-time, x-data-class: meta }
+                  passwordMinLength: { type: integer, description: 'Setting `passwordMinLength`; the clients check it before they derive (ADR 0020 decision 2).', x-data-class: meta }
+                  privacyVersion: { type: string, description: 'Current version of the privacy agreement (`docs/legal/01`).', x-data-class: meta }
+                  clubTermsVersion: { type: string, description: 'Current version of the processing agreement and the club terms (`docs/legal/02` and `03`, one version for both).', x-data-class: meta }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/InviteInvalid' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    post:
+      operationId: completeRegistration
+      tags: [auth]
+      summary: Create the account and the club
+      description: |
+        Public. Single use, shares the per-IP limit of `login`. One transaction creates the account (e-mail verified by the link), stores both acceptances, creates the club with the caller as its first club_admin and logs in (the `getu_session` cookie is set, the club is chosen). The caller then sets up the account key as after an invite (`PUT /account/key`).
+        Nothing is consumed and the link stays usable on 409 `slug_taken`, 409 `privacy_version_stale` (either version is not the current one) and 409 `email_taken` (the address got an account meanwhile). 404 `invite_invalid`, 403 `registration_closed`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password, firstName, lastName, clubName, clubSlug, privacyVersion, clubTermsVersion]
+              properties:
+                password: { $ref: 'crypto.yaml#/components/schemas/PasswordVerifier' }
+                firstName: { type: string, minLength: 1, maxLength: 100, description: 'In clear until the club has keys, then sealed like every name (ADR 0020).', x-data-class: personal }
+                lastName: { type: string, minLength: 1, maxLength: 100, x-data-class: personal }
+                clubName: { type: string, minLength: 1, maxLength: 100, x-data-class: meta }
+                clubSlug: { type: string, pattern: '^[a-z0-9-]{2,40}$', x-data-class: meta }
+                privacyVersion: { type: string, minLength: 1, maxLength: 40, description: The version the person accepted., x-data-class: meta }
+                clubTermsVersion: { type: string, minLength: 1, maxLength: 40, description: The version the person accepted for the club., x-data-class: meta }
+      responses:
+        '200':
+          description: Account and club created, logged in.
+          headers:
+            Set-Cookie:
+              description: The `getu_session` cookie, as for `login`.
+              schema: { type: string }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Me' }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/InviteInvalid' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        '429': { $ref: 'core.yaml#/components/responses/TooMany' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /auth/password-reset:
     post:
       operationId: requestPasswordReset
@@ -219,6 +314,7 @@ paths:
                 required: [privacyUrl, env, passwordResetEnabled]
                 properties:
                   passwordResetEnabled: { type: boolean }
+                  registrationEnabled: { type: boolean, description: 'True while a new club can register itself on the web (ADR 0026): platform setting `registrationEnabled` on, `privacyVersion` and `clubTermsVersion` set and mail enabled. Absent means false.', x-data-class: meta }
                   usernameLoginUntil: { type: [string, 'null'], format: date, description: Last day the old username still logs in; null when username login is over. }
                   privacyUrl: { type: string, description: 'Platform setting `privacyUrl`; empty when not set.' }
                   env: { type: string, x-extensible-enum: [dev, test, prod] }

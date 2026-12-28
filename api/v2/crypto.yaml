@@ -106,6 +106,35 @@ paths:
         '409': { $ref: 'core.yaml#/components/responses/Conflict' }
         '429': { $ref: 'core.yaml#/components/responses/TooMany' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /account/deletion:
+    post:
+      operationId: deleteAccount
+      tags: [keys]
+      summary: Delete my account
+      description: |
+        Any logged-in account with an Argon2id verifier (409 `password_upgrade_required` otherwise), also before the current privacy agreement is accepted. Takes effect at once and cannot be undone (ADR 0027). `currentAuthKey` is checked like a login (401 `invalid_credentials`, counted for lockout; 429 while locked). 403 in a support session and while acting as a person.
+        In one transaction the account leaves every club: the person row stays with the club, without login and roles, its future coach slots become open, and its keys, unlock rows, club key wraps, sessions and push devices are deleted. A mail confirms it.
+        409 `last_admin` with `clubs` while the account is the only admin of a club that is not in `deleteClubs`; nothing changes. Those clubs are then handed over (another member becomes club_admin) or named in `deleteClubs`: such a club is suspended at once and deleted with all its data after 60 days. A `deleteClubs` entry of which the account is not the only admin is 400 `validation`.
+        409 `last_platform_admin` for the only platform admin.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentAuthKey]
+              properties:
+                currentAuthKey: { $ref: '#/components/schemas/Bytes', x-data-class: meta }
+                deleteClubs: { type: array, maxItems: 100, items: { type: string, format: uuid }, description: 'Ids of the clubs to delete with the account.', x-data-class: meta }
+      responses:
+        '204': { description: Deleted; the session cookie is cleared. }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        '429': { $ref: 'core.yaml#/components/responses/TooMany' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /account/unlocks:
     put:
       operationId: putUnlock
@@ -358,7 +387,7 @@ paths:
       tags: [privacy]
       summary: Accept the current privacy agreement
       description: |
-        Any logged-in account. Stores version, time and channel (the platform of `X-Client`: `web`, `android`, `ios` or `unknown`; ADR 0008 decision 4). 409 `privacy_version_stale` when `version` is not the current one. While the platform setting `privacyVersion` is set and the account has not accepted it, every other operation of a session except `/auth/*`, `/me`, `/me/privacy` and `/healthz` answers 403 `privacy_acceptance_required`; nothing is enforced while the setting is unset.
+        Any logged-in account. Stores version, time and channel (the platform of `X-Client`: `web`, `android`, `ios` or `unknown`; ADR 0008 decision 4). 409 `privacy_version_stale` when `version` is not the current one. While the platform setting `privacyVersion` is set and the account has not accepted it, every other operation of a session except `/auth/*`, `/me`, `/me/privacy`, `/account/deletion` and `/healthz` answers 403 `privacy_acceptance_required`; nothing is enforced while the setting is unset.
       requestBody:
         required: true
         content:

@@ -664,6 +664,7 @@ components:
             lastLoginAt: { type: [string, 'null'], format: date-time, description: Newest login of a member. }
             createdAt: { type: string, format: date-time }
             statusReason: { $ref: 'core.yaml#/components/schemas/NullableString' }
+            deleteAfter: { type: [string, 'null'], format: date-time, description: 'Set when the last admin deleted the club with the account (ADR 0027): the club is suspended and is deleted with all its data at this time. Setting `status` to `active` cancels it.', x-data-class: meta }
     CreatedClub:
       allOf:
         - $ref: '#/components/schemas/PlatformClub'
@@ -768,6 +769,8 @@ components:
         minAndroidVersion: { type: string, pattern: '^\d+(\.\d+){0,3}$', description: 'Android builds below this dotted version get 426 `client_outdated`; `0` (the default) lets every build in.' }
         minIosVersion: { type: string, pattern: '^\d+(\.\d+){0,3}$', description: 'The same for iOS builds.' }
         privacyVersion: { type: [string, 'null'], minLength: 1, maxLength: 40, description: 'The version of the privacy policy every account must accept (`GET /me/privacy`); null (the default) switches the gate off. Set it only once every client at the minimum version shows the agreement screen.' }
+        registrationEnabled: { type: boolean, description: 'Lets a new club register itself on the web (ADR 0026); false by default. It opens only with `privacyVersion` and `clubTermsVersion` set and mail enabled.', x-data-class: meta }
+        clubTermsVersion: { type: [string, 'null'], minLength: 1, maxLength: 40, description: 'The version of the processing agreement and the club terms a new club accepts; null (the default) keeps registration closed.', x-data-class: meta }
     PlatformSettingsPatch:
       type: object
       additionalProperties: false
@@ -789,6 +792,8 @@ components:
         minAndroidVersion: { type: string, pattern: '^\d+(\.\d+){0,3}$', description: 'Android builds below this dotted version get 426 `client_outdated`; `0` (the default) lets every build in.' }
         minIosVersion: { type: string, pattern: '^\d+(\.\d+){0,3}$', description: 'The same for iOS builds.' }
         privacyVersion: { type: [string, 'null'], minLength: 1, maxLength: 40, description: 'The version of the privacy policy every account must accept (`GET /me/privacy`); null (the default) switches the gate off. Set it only once every client at the minimum version shows the agreement screen.' }
+        registrationEnabled: { type: boolean, description: 'Lets a new club register itself on the web (ADR 0026); false by default. It opens only with `privacyVersion` and `clubTermsVersion` set and mail enabled.', x-data-class: meta }
+        clubTermsVersion: { type: [string, 'null'], minLength: 1, maxLength: 40, description: 'The version of the processing agreement and the club terms a new club accepts; null (the default) keeps registration closed.', x-data-class: meta }
     Status:
       type: object
       required: [env, version, buildDate, publicUrl, database, sessions]
