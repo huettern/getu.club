@@ -202,15 +202,20 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
       if (await count("SELECT count(*)::int AS n FROM person WHERE id = ANY($1) AND roles && $2", [leaderIds, LEADER_ROLES]) !== leaderIds.length) throw new HttpError(400, "validation");
 
       // Sealed lists: the envelope check, and the entry's stored row as the client read it (`rowId`, `recordedAt`), before anything is written.
+      // `presentCount: 0` without a list says the entry is not recorded any more; `stored` are those with a row to drop.
+      const clears = (g: (typeof b.groups)[number]) => g.presentCt === undefined && g.presentCount === 0;
+      const stored = new Set<(typeof b.groups)[number]>();
       for (const g of b.groups) {
-        if ((g.presentCt !== undefined) !== (g.presentCount !== undefined) || (g.presentCt !== undefined && !g.rowId) || (g.leaderFunctions && !g.leaders)) throw new HttpError(400, "validation");
+        const listed = g.presentCt !== undefined || clears(g);
+        if (listed !== (g.presentCount !== undefined) || (listed && !g.rowId) || (clears(g) && (g.empty || g.skipped)) || (g.leaderFunctions && !g.leaders)) throw new HttpError(400, "validation");
         if (g.leaderFunctions && (new Set(g.leaderFunctions.map((f) => f.personId)).size !== g.leaderFunctions.length || g.leaderFunctions.some((f) => !g.leaders!.includes(f.personId)))) throw new HttpError(400, "validation");
-        if (g.presentCt === undefined) continue;
-        g.presentCt = await checkCt(c, "attendance_group.present", g.presentCt);
+        if (!listed) continue;
+        if (g.presentCt !== undefined) g.presentCt = await checkCt(c, "attendance_group.present", g.presentCt);
         const sid0 = per ? g.sessionId ?? null : null;
         const row = (await c.query(per ? "SELECT id, recorded_at FROM attendance_group WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM $3::uuid FOR UPDATE" : "SELECT id, recorded_at FROM attendance_group WHERE date = $1 AND group_id = $2 AND session_id IS NOT DISTINCT FROM (SELECT session_id FROM (" + PLANNED + ") v WHERE v.group_id = $2) FOR UPDATE", per ? [d, g.groupId, sid0] : [d, g.groupId])).rows[0];
         const at = g.recordedAt ? new Date(g.recordedAt).getTime() : null;
         if (row ? row.id !== g.rowId || row.recorded_at?.getTime() !== at : at !== null) throw new HttpError(409, "list_stale");
+        if (row && clears(g)) stored.add(g);
       }
       // A v1 save writes to the group's v1 session, or to the day rows (null) when it has none; per session, an entry names its session, or the day rows of a group with no planned session.
       const v1 = new Map((await c.query(`SELECT group_id, session_id FROM (${PLANNED}) v`, [d])).rows.map((r) => [r.group_id as string, r.session_id as string]));
@@ -261,10 +266,13 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
       for (const g of b.groups) if (g.empty && await here(g)) throw new HttpError(400, "validation");
       for (const k of nowEmpty) if (!wasEmpty.has(k)) changed.add(k);
 
+      for (const g of b.groups) if (clears(g) && await here(g)) throw new HttpError(400, "validation");
+      for (const g of stored) changed.add(K(g.groupId, sid(g)));
+
       // «Nicht erfasst» (not recorded): the flag as stored, and what this save makes of it. Adding names, or sending `empty: true` or `skipped: false`, clears it. Emptying the group makes it open again. Anything else leaves it, and groups outside the save are not touched.
       const wasSkipped = await flagged("skipped");
       if (b.groups.some((g) => g.skipped && g.empty)) throw new HttpError(400, "validation");
-      const nowSkipped = new Set(b.groups.filter((g) => g.skipped ?? (!g.empty && !moved.has(K(g.groupId, sid(g))) && wasSkipped.has(K(g.groupId, sid(g))))).map((g) => K(g.groupId, sid(g))));
+      const nowSkipped = new Set(b.groups.filter((g) => g.skipped ?? (!g.empty && !clears(g) && !moved.has(K(g.groupId, sid(g))) && wasSkipped.has(K(g.groupId, sid(g))))).map((g) => K(g.groupId, sid(g))));
       for (const g of b.groups) if (g.skipped && await here(g)) throw new HttpError(400, "validation");
       for (const g of b.groups) if (g.skipped !== undefined && wasSkipped.has(K(g.groupId, sid(g))) !== nowSkipped.has(K(g.groupId, sid(g)))) changed.add(K(g.groupId, sid(g)));
 

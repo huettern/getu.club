@@ -162,8 +162,10 @@ export function payRoutes(api: FastifyInstance, db: Db) {
 
   // Returns only the person's own data, never money.
   api.get("/me/einsaetze", { preValidation: auth(db, "coach"), schema: { querystring } }, async (req) => {
-    const p = range(req), rows = await load(db, p.from, p.to, req.user!.id);
-    return { ...p, rows: rows.map(slim), counts: count(rows) };
+    const p = range(req), r = await rows(db, p.from, p.to, req.user!.id), es = einsaetze(r.leaders, r.drivers);
+    // v2: the sealed copies of the Leitung rows each Einsatz was merged from (same merge key as `einsaetze`), so the client derives the function itself.
+    const fns = (e: Einsatz) => r.leaders.filter((l) => l.date === e.date && (e.kind !== "Training" || l.time === e.time)).map(({ rowId, functionCt }) => ({ rowId, functionCt }));
+    return { ...p, rows: es.map((e) => ({ ...slim(e), ...(isV2() && { leaderFunctions: fns(e) }) })), counts: count(es) };
   });
 }
 

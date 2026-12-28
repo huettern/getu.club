@@ -262,16 +262,17 @@ describe("roles", () => {
     const id = "00000000-0000-0000-0000-000000000000";
     const calls: [string, string, unknown?][] = [
       ["POST", "/plan/preview", range()], ["POST", "/plan/generate", { ...range(), token: "x" }],
-      ["GET", "/trainings"], ["POST", "/trainings", { name: "X" }], ["PATCH", `/trainings/${id}`, {}],
+      ["POST", "/trainings", { name: "X" }], ["PATCH", `/trainings/${id}`, {}],
       ["POST", `/trainings/${id}/times`, { weekday: 1, startTime: "10:00", endTime: "11:00", hallId: id }],
       ["PATCH", `/training-times/${id}`, {}], ["DELETE", `/training-times/${id}`],
       ["POST", `/trainings/${id}/groups`, { name: "X", level: "x", coachesNeeded: 1 }], ["PATCH", `/groups/${id}`, {}], ["PUT", `/groups/${id}/regular-coaches`, []],
-      ["GET", "/calendar?from=2030-01-01&to=2030-01-02"], ["GET", "/calendar/affected"], ["POST", "/calendar", { from: "2030-01-01", to: "2030-01-02", label: "x" }], ["PATCH", `/calendar/${id}`, {}], ["DELETE", `/calendar/${id}`],
+      ["GET", "/calendar/affected"], ["POST", "/calendar", { from: "2030-01-01", to: "2030-01-02", label: "x" }], ["PATCH", `/calendar/${id}`, {}], ["DELETE", `/calendar/${id}`],
       ["POST", "/sessions", { trainingId: id, date: "2030-01-01", startTime: "10:00", endTime: "11:00", hallId: id }], ["PATCH", `/sessions/${id}`, {}],
       ["POST", "/halls", { name: "X" }], ["PATCH", `/halls/${id}`, {}],
       ["PATCH", `/group-sessions/${id}`, {}], ["POST", `/group-sessions/${id}/slots`], ["DELETE", `/coach-slots/${id}`], ["PUT", `/coach-slots/${id}/assignee`, { personId: null }],
     ];
     for (const [m, url, body] of calls) expect([m, url, (await marco(m as any, url, body)).statusCode]).toEqual([m, url, 403]);
+    for (const url of ["/trainings", "/calendar?from=2030-01-01&to=2030-01-02"]) expect([url, (await marco("GET", url)).statusCode]).toEqual([url, 200]); // reads only
     const anon = await s.app.inject({ method: "GET", url: "/api/v1/trainings" });
     expect(anon.statusCode).toBe(401);
     expect((await marco("GET", "/groups")).statusCode).toBe(200); // the plain list stays open to coaches

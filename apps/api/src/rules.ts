@@ -84,6 +84,7 @@ const exists = async (q: Q, table: string, id: string) => {
 
 export function rulesRoutes(api: FastifyInstance, db: Db) {
   const head = { preValidation: auth(db, "head_coach") };
+  const coach = { preValidation: auth(db, "coach") }; // Reads only: coaches resolve the names of the plan from these lists (ADR 0020).
   const v2 = isV2Api(api);
   const HALLS = v2 ? "/facilities" : "/halls";
   const nextPos = "(SELECT COALESCE(max(pos), 0) + 1 FROM %)";
@@ -117,7 +118,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     return hallById(db, id);
   });
 
-  api.get("/trainings", head, async () => loadTrainings(db, "true", []));
+  api.get("/trainings", coach, async () => loadTrainings(db, "true", []));
 
   api.post("/trainings", { ...head, schema: body({ name: str, pos: { type: "integer" }, ...(v2 ? { id: uuid, nameCt: ctProp } : { color }) }, ["name"]) }, async (req, reply) => {
     const b = req.body as { id?: string; name: string; nameCt?: Buffer; pos?: number; color?: string };
@@ -258,7 +259,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
   const calCols = { from: "from_date", to: "to_date", label: "label", labelCt: "label_ct", noTraining: "no_training", trainingId: "training_id", hallId: "facility_id", kind: "kind" };
   const calById = async (id: string) => (await db.query(`${calSql()} WHERE id = $1`, [id])).rows[0];
 
-  api.get("/calendar", { ...head, schema: { querystring: { type: "object", required: ["from", "to"], properties: { from: date, to: date } } } }, async (req) => {
+  api.get("/calendar", { ...coach, schema: { querystring: { type: "object", required: ["from", "to"], properties: { from: date, to: date } } } }, async (req) => {
     const q = req.query as { from: string; to: string };
     return (await db.query(`${calSql()} WHERE from_date <= $2 AND to_date >= $1 ORDER BY from_date, label`, [q.from, q.to])).rows;
   });

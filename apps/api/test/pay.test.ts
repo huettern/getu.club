@@ -183,6 +183,19 @@ describe("pay per session (ADR 0015 decision 1)", () => {
     expect([r.counts.leiter, r.rows.map((x: any) => x.time)]).toEqual([2, ["17:00", "19:00"]]);
   });
 
+  it("v2 /me/einsaetze gives one leaderFunctions item per merged Leitung row; v1 and /pay give none", async () => {
+    const [m, d] = [await pid("Marco"), "2019-09-09"];
+    const a = await twoSessions(d), b = await twoSessions(d);
+    await leadIn(d, a.s1, a.gid, m); await leadIn(d, b.s1, b.gid, m); await leadIn(d, a.s2, a.gid, m);
+    const id = async (sessionId: string, gid: string) => (await s.db.query("SELECT id FROM attendance_leader WHERE session_id = $1 AND group_id = $2", [sessionId, gid])).rows[0].id as string;
+    const v2 = await as(s.app, "marco", "v2");
+    const rows = (await v2("GET", `/me/einsaetze?from=${d}&to=${d}`)).json().rows;
+    expect(rows.map((x: any) => x.leaderFunctions.map((f: any) => f.rowId).sort())).toEqual([[await id(a.s1, a.gid), await id(b.s1, b.gid)].sort(), [await id(a.s2, a.gid)]]);
+    expect(rows[1].leaderFunctions[0].functionCt).toBeNull();
+    expect(JSON.stringify(await mine(d))).not.toContain("leaderFunctions");
+    expect((await lea("GET", `/pay/${m}?from=${d}&to=${d}`)).body).not.toContain("leaderFunctions");
+  });
+
   it("a Leitung row of a cancelled session counts as a day row: the group's earliest planned start time", async () => {
     const [m, d] = [await pid("Marco"), "2019-09-03"];
     const a = await twoSessions(d);
@@ -235,7 +248,7 @@ describe("v2 feeds by ids", () => {
     const r = (await l2("GET", `/attendance/period?from=${d}&to=${d}`)).json();
     expect(r.entries).toEqual([{
       date: d, groupId: gid, sessionId: t.sessionId, trainingId: tid, dayKind: "Training", empty: false, skipped: false, groupSessionId: t.groupSessionId,
-      facilityId: expect.any(String), start: "18:00", end: "19:30", plannedMinutes: 90, cancelled: false, courseIds: [course], presentIds: [m],
+      facilityId: expect.any(String), start: "18:00", end: "19:30", plannedMinutes: 90, cancelled: false, courseIds: [course], presentIds: [m], rowId: expect.any(String), presentCt: null,
       leaders: [{ personId: l, rowId: expect.any(String), function: "leiter", functionCt: null }],
     }]);
     expect(r.roster).toEqual(expect.any(Array));

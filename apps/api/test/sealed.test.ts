@@ -156,6 +156,46 @@ describe("attendance lists", () => {
   });
 });
 
+describe("clearing an entry (presentCount: 0 without presentCt)", () => {
+  it("drops the entry when its last person is removed or moved, and refuses it otherwise", async () => {
+    const day = ymd(-4);
+    const group = async () => (await Q("SELECT group_id AS g FROM group_session WHERE id = $1", [(await makeTraining(s.db, day, "18:00", [])).groupSessionId]))[0].g as string;
+    const a = await group(), b = await group();
+    const p = (await Q("INSERT INTO person (name, first_name, last_name, roles, section) VALUES ('Cle A', 'Cle', 'A', '{participant}', 'Tu') RETURNING id"))[0].id;
+    await joinGroup(s.db, p, a);
+    const put = (...groups: object[]) => adm("PUT", `/attendance/${day}`, { kind: "Training", durationMin: null, drivers: [], groups });
+    const read = async (g: string) => (await adm("GET", `/attendance?date=${day}`)).json().groups.find((x: any) => x.group.id === g);
+    const save = async (g: string, e: object) => expect((await put({ groupId: g, added: [], removed: [], ...e })).statusCode).toBe(200);
+    const list = () => ({ presentCt: ct(2), rowId: randomUUID(), recordedAt: null });
+    const clear = async (g: string, e: object = {}) => { const x = await read(g); return { groupId: g, added: [], removed: [], rowId: x.rowId ?? randomUUID(), presentCount: 0, recordedAt: x.recordedAt, ...e }; };
+
+    await save(a, { added: [p], ...list(), presentCount: 1 });
+    expect((await put(await clear(a))).statusCode).toBe(400); // somebody is still present
+    expect((await put(await clear(a, { removed: [p], empty: true }))).statusCode).toBe(400);
+    expect((await put(await clear(a, { removed: [p], skipped: true }))).statusCode).toBe(400);
+    expect((await put(await clear(a, { removed: [p], rowId: undefined }))).statusCode).toBe(400);
+    expect((await put(await clear(a, { removed: [p], presentCount: 1 }))).statusCode).toBe(400);
+    expect((await put(await clear(a, { removed: [p], recordedAt: null }))).json()).toMatchObject({ code: "list_stale" });
+    expect((await put(await clear(a, { removed: [p], rowId: randomUUID() }))).json()).toMatchObject({ code: "list_stale" });
+    expect((await put(await clear(a, { removed: [p] }))).statusCode).toBe(200);
+    expect(await read(a)).toMatchObject({ rowId: null, recordedAt: null });
+
+    // the move rule empties the other entry
+    await save(a, { added: [p], ...list(), presentCount: 1 });
+    expect((await put({ groupId: b, added: [p], removed: [], ...list(), presentCount: 1 }, await clear(a))).statusCode).toBe(200);
+    expect(await read(a)).toMatchObject({ rowId: null });
+    expect(await read(b)).toMatchObject({ presentCount: 1 });
+
+    // a stored flag does not keep the entry
+    for (const flag of ["empty", "skipped"]) {
+      await save(a, { [flag]: true, ...list(), presentCount: 0 });
+      expect((await read(a)).rowId).not.toBeNull();
+      expect((await put(await clear(a))).statusCode).toBe(200);
+      expect(await read(a)).toMatchObject({ rowId: null, empty: false, skipped: false });
+    }
+  });
+});
+
 describe("reseal", () => {
   it("is for a club admin's own session only", async () => {
     expect((await coach("GET", "/club/reseal")).statusCode).toBe(403);

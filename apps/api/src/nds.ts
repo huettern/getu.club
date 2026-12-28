@@ -138,7 +138,7 @@ export async function buildSheet(q: Q, from: string, to: string, group?: string,
  */
 export async function buildPeriod(q: Q, from: string, to: string) {
   const entries = (await q.query(
-    `SELECT DISTINCT ON (ag.date, ag.group_id, ag.session_id) to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS "groupId", ag.session_id AS "sessionId", g.training_id AS "trainingId",
+    `SELECT DISTINCT ON (ag.date, ag.group_id, ag.session_id) to_char(ag.date, 'YYYY-MM-DD') AS date, ag.group_id AS "groupId", ag.session_id AS "sessionId", g.training_id AS "trainingId", ag.id AS "rowId", b64u(ag.present_ct) AS "presentCt",
        COALESCE((SELECT kind FROM attendance_day d WHERE d.date = ag.date), 'Training') AS "dayKind", ag.empty, ${SKIPPED()} AS skipped,
        gs.id AS "groupSessionId", x.facility_id AS "facilityId", to_char(x.start_time, 'HH24:MI') AS start, to_char(x.end_time, 'HH24:MI') AS "end",
        (extract(epoch FROM x.end_time - x.start_time) / 60)::int AS "plannedMinutes", (gs.id IS NOT NULL AND NOT (x.status = 'planned' AND gs.status = 'planned')) AS cancelled,
