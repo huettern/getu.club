@@ -4,7 +4,7 @@ Note for us (English): Draft by Claude, not legal advice. Accepted by a club adm
 
 # Nutzungsbedingungen für Vereine
 
-Version [1.0] · gültig ab [Datum]
+Version 1.0 · gültig ab 28. Dezember 2026
 
 ## 1. Geltung
 
@@ -62,4 +62,4 @@ Die Plattform haftet für Vorsatz und grobe Fahrlässigkeit. Jede weitere Haftun
 
 ## 11. Recht und Gerichtsstand
 
-Schweizer Recht. Gerichtsstand [Ort].
+Schweizer Recht. Gerichtsstand [Gerichtsstand].

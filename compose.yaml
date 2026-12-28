@@ -62,7 +62,7 @@ services:
       - ./secrets:/run/secrets:ro
 
   proxy:
-    build: { context: ., dockerfile: apps/web/Dockerfile, args: { APP_ENV: "${APP_ENV}", PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}", APP_VERSION: "${APP_VERSION:-0.0.0}", ESCROW_PK: "${ESCROW_PK:-}", SUPPORT_PK: "${SUPPORT_PK:-}", FEEDBACK_PK: "${FEEDBACK_PK:-}" } }
+    build: { context: ., dockerfile: apps/web/Dockerfile, args: { APP_ENV: "${APP_ENV}", PUBLIC_URL: "${PUBLIC_URL:-http://localhost:8080}", APP_VERSION: "${APP_VERSION:-0.0.0}", ESCROW_PK: "${ESCROW_PK:-}", SUPPORT_PK: "${SUPPORT_PK:-}", FEEDBACK_PK: "${FEEDBACK_PK:-}", OPERATOR_NAME: "${OPERATOR_NAME:-}", OPERATOR_ADDRESS: "${OPERATOR_ADDRESS:-}", OPERATOR_EMAIL: "${OPERATOR_EMAIL:-}", OPERATOR_JURISDICTION: "${OPERATOR_JURISDICTION:-}" } }
     restart: always
     depends_on: [api]
     environment:

@@ -4,7 +4,7 @@ Note for us (English): Draft by Claude, not legal advice. Shown at registration 
 
 # Datenschutzvereinbarung für dein Konto bei getu.club
 
-Version [1.0] · gültig ab [Datum]
+Version 1.0 · gültig ab 28. Dezember 2026
 
 Du erstellst ein persönliches Konto auf getu.club. Diese Vereinbarung erklärt, welche Daten über dich bearbeitet werden, wer sie sehen kann und welche Rechte du hast. Ohne deine Zustimmung können wir kein Konto für dich anlegen.
 
@@ -12,7 +12,7 @@ Du erstellst ein persönliches Konto auf getu.club. Diese Vereinbarung erklärt,
 
 getu.club ist eine Plattform, auf der Sportvereine ihre Trainings, Leitungen, Anwesenheiten und J+S-Kurse verwalten. Zwei Stellen tragen Verantwortung:
 
-- **Für dein Konto** (Login-E-Mail, Anmeldung, Geräte für Mitteilungen) ist der Betreiber der Plattform verantwortlich: [Name, Adresse, E-Mail], nachfolgend «Plattform».
+- **Für dein Konto** (Login-E-Mail, Anmeldung, Geräte für Mitteilungen) ist der Betreiber der Plattform verantwortlich: [Betreiber], [Adresse des Betreibers], [E-Mail des Betreibers], nachfolgend «Plattform».
 - **Für die Vereinsdaten** (deine Rolle im Verein, Trainings, Einsätze, Anwesenheiten, J+S-Angaben) ist **dein Verein** verantwortlich. Die Plattform bearbeitet diese Daten nur im Auftrag des Vereins (Auftragsbearbeitungsvertrag). Fragen dazu richtest du zuerst an deinen Verein.
 
 ## 2. Welche Daten über dich bearbeitet werden
@@ -32,13 +32,13 @@ Wir speichern **keine** AHV-Nummern, Gesundheitsdaten, Fotos von Teilnehmenden, 
 
 ## 3. Wo die Daten liegen
 
-Die Plattform läuft auf Servern in der Schweiz. Der gesamte Datenverkehr läuft über Cloudflare (Cloudflare, Inc., USA und weltweit), also im Ausland: Cloudflare beendet die Verbindung und leitet sie weiter, sieht dabei also IP-Adresse, Webadressen (URLs), Sitzungsdaten, bei der Anmeldung einen aus deinem Passwort abgeleiteten Anmeldeschlüssel (nicht das Passwort selbst; er erlaubt die Anmeldung, öffnet aber keine verschlüsselten Inhalte) und alle nicht Ende-zu-Ende verschlüsselten Inhalte im Klartext. Nur ältere App-Versionen senden bei der Anmeldung noch das Passwort selbst, bis wir ihren Zugang abschalten; Cloudflare sieht es dann. Für die USA gilt: Cloudflare, Inc. ist nach dem Datenschutzrahmen Schweiz–USA (Swiss–US Data Privacy Framework) zertifiziert, damit gilt der Datenschutz dort als angemessen. Fällt das weg, gelten die Standardvertragsklauseln in [Cloudflares Datenbearbeitungsvereinbarung](https://www.cloudflare.com/cloudflare-customer-dpa/). Auswertungen zum Verkehr (darin auch IP-Adressen) können wir bei Cloudflare mindestens 30 Tage lang einsehen. Wie lange Cloudflare seine eigenen Netzwerkprotokolle aufbewahrt, legt Cloudflare [nach eigenen Regeln](https://www.cloudflare.com/privacypolicy/) fest. E-Mails versendet der Dienst Brevo (Sendinblue SAS, Frankreich, Server in der EU); die E-Mails enthalten keine Namen, sondern nur deine Adresse und den Text (mit Link und allenfalls dem Vereinsnamen). Für Mitteilungen auf das Handy nutzen wir Apple (APNs) und Google (Firebase Cloud Messaging); diese erhalten nur eine Gerätekennung und keinen Inhalt mit Namen. Die Liste aller Unterauftragsbearbeiter findest du unter [URL].
+Die Plattform läuft auf Servern in der Schweiz. Der gesamte Datenverkehr läuft über Cloudflare (Cloudflare, Inc., USA und weltweit), also im Ausland: Cloudflare beendet die Verbindung und leitet sie weiter, sieht dabei also IP-Adresse, Webadressen (URLs), Sitzungsdaten, bei der Anmeldung einen aus deinem Passwort abgeleiteten Anmeldeschlüssel (nicht das Passwort selbst; er erlaubt die Anmeldung, öffnet aber keine verschlüsselten Inhalte) und alle nicht Ende-zu-Ende verschlüsselten Inhalte im Klartext. Nur ältere App-Versionen senden bei der Anmeldung noch das Passwort selbst, bis wir ihren Zugang abschalten; Cloudflare sieht es dann. Für die USA gilt: Cloudflare, Inc. ist nach dem Datenschutzrahmen Schweiz–USA (Swiss–US Data Privacy Framework) zertifiziert, damit gilt der Datenschutz dort als angemessen. Fällt das weg, gelten die Standardvertragsklauseln in [Cloudflares Datenbearbeitungsvereinbarung](https://www.cloudflare.com/cloudflare-customer-dpa/). Auswertungen zum Verkehr (darin auch IP-Adressen) können wir bei Cloudflare mindestens 30 Tage lang einsehen. Wie lange Cloudflare seine eigenen Netzwerkprotokolle aufbewahrt, legt Cloudflare [nach eigenen Regeln](https://www.cloudflare.com/privacypolicy/) fest. E-Mails versendet der Dienst Brevo (Sendinblue SAS, Frankreich, Server in der EU); die E-Mails enthalten keine Namen, sondern nur deine Adresse und den Text (mit Link und allenfalls dem Vereinsnamen). Für Mitteilungen auf das Handy nutzen wir Apple (APNs) und Google (Firebase Cloud Messaging); diese erhalten nur eine Gerätekennung und keinen Inhalt mit Namen. Die Liste aller Unterauftragsbearbeiter findest du unter [Transparenz](https://huettern.github.io/getu.club/transparency/).
 
 ## 4. Verschlüsselung und ihre Grenzen
 
 Namen, Kontaktangaben, Anwesenheiten, J+S-Angaben und alle Texte deines Vereins werden **auf deinem Gerät verschlüsselt**, bevor sie die Plattform erreichen. Die Schlüssel haben nur Mitglieder deines Vereins. Der Betreiber der Plattform kann diese Daten nicht lesen, ausser ein Vereins-Admin erlaubt es für eine begrenzte Zeit (Support-Zugriff); jede Anfrage unter einer solchen Freigabe wird für die Admins deines Vereins protokolliert (ohne Inhalte, 2 Jahre aufbewahrt), und der Support-Zugriff ist nur lesend.
 
-Nicht verschlüsselt sind: deine E-Mail-Adresse, deine Vereinszugehörigkeit und Rolle, Zeitpunkte deiner Anmeldungen und der Ablauf der Trainings (Daten, Zeiten, welche Kennnummer welche Leitung übernimmt). Weil deine Kennnummer mit deinem Konto verbunden ist, kann die Plattform sehen, **wann du welche Leitung übernimmst oder abwesend bist**, aber nicht, wie die Gruppe oder die Turnenden heissen. Die vollständige Liste steht unter [URL/transparenz].
+Nicht verschlüsselt sind: deine E-Mail-Adresse, deine Vereinszugehörigkeit und Rolle, Zeitpunkte deiner Anmeldungen und der Ablauf der Trainings (Daten, Zeiten, welche Kennnummer welche Leitung übernimmt). Weil deine Kennnummer mit deinem Konto verbunden ist, kann die Plattform sehen, **wann du welche Leitung übernimmst oder abwesend bist**, aber nicht, wie die Gruppe oder die Turnenden heissen. Die vollständige Liste steht unter [Transparenz](https://huettern.github.io/getu.club/transparency/).
 
 Die Web-App wird von der Plattform ausgeliefert. Wir veröffentlichen jede Version mit Prüfsumme, damit unabhängig geprüft werden kann, dass sie dem öffentlichen Quellcode entspricht.
 
@@ -68,8 +68,8 @@ Bist du jünger als [16] Jahre, brauchst du für ein eigenes Konto das Einverst�
 
 ## 9. Kontakt
 
-[Name, Adresse, E-Mail für Datenschutzfragen]
+Fragen zum Datenschutz: [Betreiber], [Adresse des Betreibers], [E-Mail des Betreibers]
 
 ---
 
-☐ Ich habe diese Datenschutzvereinbarung (Version [1.0]) gelesen und bin einverstanden.
+☐ Ich habe diese Datenschutzvereinbarung (Version 1.0) gelesen und bin einverstanden.

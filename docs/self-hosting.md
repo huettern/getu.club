@@ -30,6 +30,8 @@ sudo mkdir -p /srv/getu/backups && sudo chown 1000:1000 /srv/getu/backups
 
 `SUPPORT_PK` (optional) lets club admins allow your support team to read chosen data for a limited time (docs/adr/0024). Create the pair once on an offline machine with `pnpm --filter @getu/web support-key`, keep the printed sheet offline and set the printed public key. The api and the web build read it, so a change needs `up --build`; unset, the web offers no grant.
 
+`OPERATOR_NAME`, `OPERATOR_ADDRESS`, `OPERATOR_EMAIL` and `OPERATOR_JURISDICTION` (all optional) are your details as the operator of the instance. The proxy build writes them into the legal pages under `/hilfe/rechtliches/`, so a change needs `up --build`; an unset one stays as a placeholder in brackets. The texts are drafts and name Swiss hosting on your own servers and the services listed in them: check them against your setup (`docs/legal/`).
+
 ## First start and bootstrap
 
 ```sh

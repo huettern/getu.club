@@ -4,11 +4,11 @@ Note for us (English): Public privacy policy and imprint for getu.club (web, sto
 
 # Datenschutzerklärung von getu.club
 
-Stand [Datum]
+Stand 28. Dezember 2026
 
 ## 1. Verantwortlich
 
-[Name/Firma des Betreibers], [Adresse], [E-Mail]. Für Daten, die ein Verein auf getu.club erfasst, ist der jeweilige Verein verantwortlich; wir bearbeiten sie in seinem Auftrag.
+[Betreiber], [Adresse des Betreibers], [E-Mail des Betreibers]. Für Daten, die ein Verein auf getu.club erfasst, ist der jeweilige Verein verantwortlich; wir bearbeiten sie in seinem Auftrag.
 
 ## 2. Was wir als Betreiber bearbeiten
 
@@ -35,7 +35,7 @@ Keine Cookies ausser dem Sitzungs-Cookie. Kein Tracking, keine Analyse- oder Wer
 
 ## 3. Verschlüsselung und was wir trotzdem sehen
 
-Vereinsinhalte werden Ende-zu-Ende verschlüsselt, sobald die Verschlüsselung eingeführt ist; bis dahin sehen wir diese Daten, und Cloudflare sieht sie bei der Übertragung. Wir sehen: E-Mail-Adressen, öffentliche Schlüssel und verschlüsselte Schlüssel (nicht lesbar), das Mitgliederprotokoll eines Vereins (Kontonummer und Rolle je Mitglied, ohne Namen), Vereinszugehörigkeiten und Rollen, Anmeldezeitpunkte, Vereinsnamen und aktivierte Sportarten, den zeitlichen Ablauf der Trainings, welche Kennnummer welche Leitung übernimmt oder abwesend ist, wer bei einer Gruppe Leitung hatte und wer fuhr (je als Kennnummer), die Anzahl Anwesender je Gruppe und Datum sowie einen Prüfwert je J+S-Nummer (zeigt nur, ob zwei Nummern im selben Verein gleich sind). Plattform-Administratoren sehen eine Liste aller Konten mit E-Mail-Adresse, Vereinen mit Leitungsrolle samt der höchsten Rolle je Verein und Anmeldestatus (gesperrt, aktiv, eingeladen, nie angemeldet), aber ohne Namen; jedes Öffnen dieser Liste wird im Plattform-Audit-Log festgehalten. Schaltet ein Verein die Hinterlegung des Wiederherstellungsschlüssels ein, halten wir eine versiegelte Kopie; mit unserem Hinterlegungsschlüssel (nicht auf dem Server) könnten wir dann die Inhalte dieses Vereins öffnen, nur auf Entscheid des Vereins und protokolliert. Mit dieser Kopie könnten wir auch den Schlüssel eines Vereins-Admins ersetzen. Die vollständige Liste und das Sicherheitskonzept sind öffentlich: [Link zum Bedrohungsmodell und zur Krypto-Spezifikation]. Jede Version der Web-App veröffentlichen wir mit Prüfsumme: [Link].
+Vereinsinhalte werden Ende-zu-Ende verschlüsselt, sobald die Verschlüsselung eingeführt ist; bis dahin sehen wir diese Daten, und Cloudflare sieht sie bei der Übertragung. Wir sehen: E-Mail-Adressen, öffentliche Schlüssel und verschlüsselte Schlüssel (nicht lesbar), das Mitgliederprotokoll eines Vereins (Kontonummer und Rolle je Mitglied, ohne Namen), Vereinszugehörigkeiten und Rollen, Anmeldezeitpunkte, Vereinsnamen und aktivierte Sportarten, den zeitlichen Ablauf der Trainings, welche Kennnummer welche Leitung übernimmt oder abwesend ist, wer bei einer Gruppe Leitung hatte und wer fuhr (je als Kennnummer), die Anzahl Anwesender je Gruppe und Datum sowie einen Prüfwert je J+S-Nummer (zeigt nur, ob zwei Nummern im selben Verein gleich sind). Plattform-Administratoren sehen eine Liste aller Konten mit E-Mail-Adresse, Vereinen mit Leitungsrolle samt der höchsten Rolle je Verein und Anmeldestatus (gesperrt, aktiv, eingeladen, nie angemeldet), aber ohne Namen; jedes Öffnen dieser Liste wird im Plattform-Audit-Log festgehalten. Schaltet ein Verein die Hinterlegung des Wiederherstellungsschlüssels ein, halten wir eine versiegelte Kopie; mit unserem Hinterlegungsschlüssel (nicht auf dem Server) könnten wir dann die Inhalte dieses Vereins öffnen, nur auf Entscheid des Vereins und protokolliert. Mit dieser Kopie könnten wir auch den Schlüssel eines Vereins-Admins ersetzen. Die vollständige Liste und das Sicherheitskonzept sind öffentlich: [Bedrohungsmodell](https://huettern.github.io/getu.club/security/threat-model/) und [Krypto-Spezifikation](https://huettern.github.io/getu.club/security/crypto-spec/). Jede Version der Web-App veröffentlichen wir mit Prüfsumme: [Releases](https://github.com/huettern/getu.club/releases).
 
 ### Support-Zugriff
 
@@ -54,7 +54,7 @@ Admins eines Vereins können im Namen eines Mitglieds mit Leitungsrolle handeln;
 
 | Dienst | Zweck | Ort |
 |---|---|---|
-| [Hosting] | Server und Datenbank | Schweiz |
+| Eigene Server des Betreibers | Server und Datenbank | Schweiz |
 | Cloudflare, Inc. (Tunnel und TLS-Terminierung) | Weiterleitung des gesamten Datenverkehrs zwischen Ihrem Gerät und unseren Servern | USA und weltweit (Datenverkehr; USA: Swiss–US Data Privacy Framework, ersatzweise Standardvertragsklauseln, siehe unten) |
 | Brevo (Sendinblue SAS) | Versand von System-E-Mails | Frankreich/EU |
 | Apple Inc. (APNs) | Push-Mitteilungen auf iPhones | USA (nur Gerätekennung, kein Inhalt) |
@@ -68,15 +68,15 @@ Cloudflare steht im Datenweg: Die Verbindung zur Plattform wird bei Cloudflare e
 
 ## 5. Ihre Rechte
 
-Auskunft, Berichtigung, Datenherausgabe, Löschung und Widerspruch: per E-Mail an [Adresse]; Ihr Konto löschen Sie selbst in der App. Beschwerde beim EDÖB, Feldeggweg 1, 3003 Bern.
+Auskunft, Berichtigung, Datenherausgabe, Löschung und Widerspruch: per E-Mail an [E-Mail des Betreibers]; Ihr Konto löschen Sie selbst in der App. Beschwerde beim EDÖB, Feldeggweg 1, 3003 Bern.
 
 ## 6. Sicherheitslücken melden
 
-[security@…], siehe SECURITY.md im öffentlichen Quellcode.
+Vertraulich auf GitHub, wie in [SECURITY.md](https://github.com/huettern/getu.club/blob/main/SECURITY.md) im öffentlichen Quellcode beschrieben.
 
 ---
 
 ## Impressum
 
-[Name/Firma] · [Adresse] · [E-Mail] · [UID falls vorhanden]
-Quellcode: [GitHub-Link], Lizenz AGPL-3.0.
+[Betreiber] · [Adresse des Betreibers] · [E-Mail des Betreibers]
+Quellcode: [https://github.com/huettern/getu.club](https://github.com/huettern/getu.club), Lizenz AGPL-3.0.

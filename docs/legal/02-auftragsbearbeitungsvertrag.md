@@ -4,13 +4,13 @@ Note for us (English): Draft by Claude, not legal advice. Processing agreement u
 
 # Vertrag über die Auftragsbearbeitung (ABV)
 
-Version [1.0] · zwischen
+Version 1.0 · zwischen
 
 **[Name des Vereins]**, [Adresse], vertreten durch die bei der Annahme angemeldete Person mit Admin-Rolle («Verein»)
 
 und
 
-**[Name/Firma des Betreibers]**, [Adresse] («Plattform»)
+**[Betreiber]**, [Adresse des Betreibers] («Plattform»)
 
 ## 1. Gegenstand
 
@@ -90,10 +90,10 @@ Der Verein kann sich über die Einhaltung dieses Vertrags informieren: durch die
 
 12.2 Bei Widersprüchen geht dieser Vertrag den Nutzungsbedingungen in Fragen des Datenschutzes vor.
 
-12.3 Es gilt Schweizer Recht. Gerichtsstand ist [Ort].
+12.3 Es gilt Schweizer Recht. Gerichtsstand ist [Gerichtsstand].
 
 ---
 
 **Anhang 1** – Datenkategorien, Zweck, Schutzklasse (aus der Dateninventur)
 **Anhang 2** – Technische und organisatorische Massnahmen (Verschlüsselung, Zugriffskonzept, Zeilen-Isolation pro Verein, verschlüsselte Sicherungen in der Schweiz mit Wiederherstellungstests, Protokollierung, Schwachstellenmeldung, Release-Prüfsummen)
-**Anhang 3** – Unterauftragsbearbeiter (Hosting: [Anbieter/eigene Infrastruktur, Ort]; Datenverkehr: Cloudflare, Inc. – Tunnel und TLS-Terminierung, USA und weltweit, sieht den gesamten Verkehr im Klartext, bei der Anmeldung den Anmeldeschlüssel `authKey` statt des Passworts (ausser bei älteren App-Versionen, siehe Ziffer 7.3); Garantie für die USA: Swiss–US Data Privacy Framework, ersatzweise Standardvertragsklauseln; E-Mail: Brevo (Sendinblue SAS), Frankreich/EU – Empfängeradresse und Mailtext ohne Personennamen; Push: Apple Inc., Google LLC – nur Gerätekennung, kein Inhalt)
+**Anhang 3** – Unterauftragsbearbeiter (Hosting: Eigene Server des Betreibers, Schweiz; Datenverkehr: Cloudflare, Inc. – Tunnel und TLS-Terminierung, USA und weltweit, sieht den gesamten Verkehr im Klartext, bei der Anmeldung den Anmeldeschlüssel `authKey` statt des Passworts (ausser bei älteren App-Versionen, siehe Ziffer 7.3); Garantie für die USA: Swiss–US Data Privacy Framework, ersatzweise Standardvertragsklauseln; E-Mail: Brevo (Sendinblue SAS), Frankreich/EU – Empfängeradresse und Mailtext ohne Personennamen; Push: Apple Inc., Google LLC – nur Gerätekennung, kein Inhalt)
