@@ -1,8 +1,8 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { SPECS } from "../src/sealed.js";
-import { addLogin, as, haveCatalogue, joinGroup, makeTraining, setup, ymd } from "./helpers.js";
+import { addLogin, as, haveCatalogue, joinGroup, makeTraining, setup, ymd, keepData } from "./helpers.js";
 
 // ADR 0020 pull request 7: sealed fields on the server. Ciphertexts are random bytes with a valid envelope header; the server never opens them.
 let s: Awaited<ReturnType<typeof setup>>;
@@ -28,6 +28,7 @@ beforeAll(async () => {
   (s as any).a1 = a1;
   groupId = (await Q("SELECT id FROM training_group LIMIT 1"))[0].id;
 });
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 /** Two keyed admins with a wrap of the current epoch of every scope: the gate of `people` and `js` values opens. */
@@ -36,6 +37,7 @@ const openGate = async () => {
   for (const sc of [1, 2, 3]) await Q("INSERT INTO club_scope (scope, epoch) VALUES ($1, 1) ON CONFLICT DO NOTHING", [sc]);
   for (const a of [(s as any).a1.accountId, adm2.accountId]) await wrapFor(2, 1, a);
 };
+beforeEach(openGate);
 
 describe("the registry", () => {
   it("has a spec for every field of the map and no other", () => {
@@ -45,8 +47,6 @@ describe("the registry", () => {
 });
 
 describe("club-scope fields", () => {
-  beforeAll(async () => { await Q("INSERT INTO club_scope (scope, epoch) VALUES (1, 1) ON CONFLICT DO NOTHING"); });
-
   it("stores a facility name with its ciphertext and client id; refuses wrong scope, stale epoch, a ciphertext without plaintext and a taken id", async () => {
     const id = randomUUID();
     const c1 = ct(1);
@@ -84,6 +84,8 @@ describe("club-scope fields", () => {
 describe("people and the J+S number", () => {
   it("is 409 key_setup_required below two keyed admins, then stores names, number and blind index", async () => {
     const f = ct(2), l = ct(2);
+    await Q("DELETE FROM club_key_wrap"); // back to one keyed admin
+    await Q("DELETE FROM account_key WHERE account_id = $1", [adm2.accountId]);
     expect((await adm("POST", "/people", { id: randomUUID(), firstName: "Anna", lastName: "Sealed", roles: ["participant"], firstNameCt: f, lastNameCt: l })).json()).toMatchObject({ status: 409, code: "key_setup_required" });
     await openGate();
     const id = randomUUID();

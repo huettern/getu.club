@@ -1,9 +1,9 @@
 import { once } from "node:events";
 import { createServer, type AddressInfo, type Socket } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { buildApp } from "../src/app.js";
 import { assertMailGuard, processOutbox, purgeMail, queueMail, setTransport, smtpTransport, wrapHtml } from "../src/mail.js";
-import { as, setup } from "./helpers.js";
+import { as, setup, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let on: ReturnType<typeof buildApp>; // the same database with mail switched on
@@ -15,6 +15,13 @@ beforeAll(async () => {
   cfg = { ...s.cfg, mailEnabled: true, smtpHost: "mailpit" };
   on = buildApp(s.db, cfg);
   await on.ready();
+});
+beforeEach(keepData(() => s.db));
+// The transport and what it saw live outside the database.
+beforeEach(() => {
+  sent.length = 0;
+  fail = false;
+  setTransport({ sendMail: async (m) => { if (fail) throw new Error("connect ECONNREFUSED"); sent.push(m); } });
 });
 afterAll(async () => {
   setTransport(null);
@@ -29,6 +36,7 @@ const get = async (u: string, path: string) => (await as(on, u).then((r) => r("G
 
 describe("outbox", () => {
   it("with mail off, queueMail stores nothing and the status says off", async () => {
+    setTransport(null);
     expect(await queueMail(s.db, mail())).toBe(false);
     expect((await s.db.query("SELECT count(*)::int AS n FROM mail_outbox")).rows[0].n).toBe(0);
     const r = await (await as(s.app, "lea"))("GET", "/system/mail");
@@ -36,7 +44,6 @@ describe("outbox", () => {
   });
 
   it("sends a pending mail and keeps a redacted body without the link", async () => {
-    setTransport({ sendMail: async (m) => { if (fail) throw new Error("connect ECONNREFUSED"); sent.push(m); } });
     expect(await queueMail(s.db, mail())).toBe(true);
     const id = (await s.db.query("SELECT max(id)::int AS id FROM mail_outbox")).rows[0].id;
     expect((await row(id)).status).toBe("pending");
@@ -88,11 +95,15 @@ describe("outbox", () => {
   });
 
   it("recovers: the next mail goes out and the state is ready again", async () => {
+    fail = true;
+    await queueMail(s.db, mail("Kaputt"));
+    await processOutbox(s.db, cfg);
+    expect((await get("lea", "/system/mail")).json().state).toBe("error");
     fail = false;
     await queueMail(s.db, mail("Wieder da"));
     await processOutbox(s.db, cfg);
-    expect(sent.map((m) => m.subject)).toEqual(["Hallo", "Wieder da"]);
-    expect((await get("lea", "/system/mail")).json()).toMatchObject({ state: "ready", sentToday: 2 });
+    expect(sent.map((m) => m.subject)).toEqual(["Wieder da"]);
+    expect((await get("lea", "/system/mail")).json()).toMatchObject({ state: "ready", sentToday: 1 });
   });
 });
 
@@ -169,9 +180,8 @@ describe("without a club", () => {
     await s.db.query("UPDATE account SET platform_admin = true WHERE username = 'lea'");
     const lea = await as(on, "lea");
     await s.db.query("UPDATE login_session SET club_id = NULL");
-    setTransport({ sendMail: async (m) => { if (fail) throw new Error("connect ECONNREFUSED"); sent.push(m); } });
     expect((await lea("POST", "/system/mail/test")).statusCode).toBe(202);
-    expect(sent.at(-1)).toMatchObject({ to: "lea@getu.test", subject: "Test-E-Mail von GeTu.club" });
+    expect(sent.at(-1)).toMatchObject({ to: "lea@getu.test", subject: "Test-E-Mail von GeTu.club", attachments: [{ cid: "email-header" }] });
     fail = true;
     expect((await lea("POST", "/system/mail/test")).json().code).toBe("mail_failed");
     fail = false;

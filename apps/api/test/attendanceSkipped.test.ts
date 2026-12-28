@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { catchUpStart, gaps } from "../src/attendance.js";
 import { withClub } from "../src/db.js";
 import { as, makeTraining, setup } from "./helpers.js";
@@ -141,7 +141,7 @@ describe("catch-up list", () => {
   const start = (now: string) => withClub(s.appDb, s.clubId, (q) => catchUpStart(q, at(now)));
   const NOW = "2021-03-10T12:00:00+01:00";
   const clean = () => s.db.query("DELETE FROM js_course_time; DELETE FROM js_course; DELETE FROM setting WHERE key = 'season'");
-  beforeAll(clean);
+  beforeEach(clean);
   afterAll(clean);
 
   it("falls back to the season start, also a changed setting", async () => {

@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { checkPictograms, diffElements, type ElementsFile, type El, type StoredEl } from "../src/elements.js";
-import { addLogin, as, catalogueV1, haveCatalogue, login as loginAs, setup } from "./helpers.js";
+import { addLogin, as, catalogueV1, haveCatalogue, keepData, login as loginAs, setup } from "./helpers.js";
 
 const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
 const png = (n: number) => Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from(`pic${n}`)]);
@@ -114,6 +114,7 @@ describe("API", () => {
     lea = await as(s.app, "lea");
     for (const t of ["packet_getu_element_list", "packet_getu_element_hint", "packet_getu_element_import", "packet_getu_element", "packet_getu_element_pictogram"]) await s.db.query(`DELETE FROM ${t}`); // the seed's catalogue is not these tests' fixture
   });
+  beforeEach(keepData(() => s.db));
   afterAll(() => s.close());
   const count = async (t: string) => (await s.db.query(`SELECT count(*)::int AS n FROM ${t}`)).rows[0].n;
   const preview = (f: unknown) => lea("POST", "/elements/import/preview", f);
@@ -181,6 +182,7 @@ describe("API", () => {
 
   it("the same file again changes nothing and records no run", async () => {
     const f = mk(3, 1);
+    await run(f);
     const p = (await preview(f)).json();
     expect(p.items).toEqual([]);
     const r = await apply(f, p.token);
@@ -191,6 +193,7 @@ describe("API", () => {
 
   it("a changed thumbnail alone is no change", async () => {
     const f = mk(3, 1);
+    await run(f);
     const k = Object.keys(f.thumbnails)[0];
     f.thumbnails[k] = webp(99).toString("base64");
     expect((await preview(f)).json().items).toEqual([]);
@@ -198,6 +201,7 @@ describe("API", () => {
 
   it("stale token (other file, or table changed) is 409 preview_stale and writes nothing", async () => {
     const a = mk(4, 1), b = mk(5, 1);
+    await run(mk(3, 1));
     const token = (await preview(a)).json().token;
     const r = await apply(b, token);
     expect([r.statusCode, r.json().code]).toEqual([409, "preview_stale"]);
@@ -210,6 +214,7 @@ describe("API", () => {
   });
 
   it("two applies at once: the second gets preview_stale", async () => {
+    await run(mk(3, 1));
     const f = mk(4, 1);
     const token = (await preview(f)).json().token;
     const rs = await Promise.all([apply(f, token), apply(f, token)]);
@@ -221,6 +226,7 @@ describe("API", () => {
 
   it("a withdrawn element keeps its row and pictogram; restore clears it", async () => {
     const f = mk(4, 1);
+    await run(f);
     const g = { ...f, elements: f.elements.slice(0, 3) }; // drops element 4 (no pictogram) ...
     expect((await run(g)).statusCode).toBe(200);
     expect((await s.db.query("SELECT withdrawn_at IS NOT NULL AS w FROM packet_getu_element WHERE id = 4")).rows[0].w).toBe(true);

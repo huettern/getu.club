@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { addDays, isoWeekday } from "../src/plan.js";
-import { as, setup, ymd } from "./helpers.js";
+import { as, setup, ymd, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let lea: Awaited<ReturnType<typeof as>>;
@@ -24,9 +24,14 @@ beforeAll(async () => {
   await lea("PUT", `/groups/${group.id}/regular-coaches`, [{ timeId: time.id, personId: marco }]);
   training = { id: t.id, times: [time] };
 });
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 const range = () => ({ from: ymd(1), to: ymd(30) });
+const generate = async () => {
+  const p = (await lea("POST", "/plan/preview", range())).json();
+  expect((await lea("POST", "/plan/generate", { ...range(), token: p.token })).statusCode).toBe(200);
+};
 
 describe("preview and generate", () => {
   it("preview writes nothing; generate applies exactly the previewed diff; a second run creates nothing", async () => {
@@ -51,6 +56,7 @@ describe("preview and generate", () => {
   });
 
   it("the second run continues the rotation from the existing rows", async () => {
+    await generate();
     const r = { from: ymd(31), to: ymd(40) };
     const p = (await lea("POST", "/plan/preview", r)).json();
     expect(p.items[0].groups[0].disciplines).toEqual(["Bo", "SR", "Sp"]); // 4 sessions of 3 went before and ended on Re
@@ -71,6 +77,7 @@ describe("preview and generate", () => {
   });
 
   it("rebuild updates generated rows to the new rules and keeps edited ones", async () => {
+    await generate();
     const r = range();
     const sessions = (await s.db.query("SELECT id FROM session WHERE training_id = $1 AND date BETWEEN $2 AND $3 ORDER BY date", [training.id, r.from, r.to])).rows;
     const [vonHand, neu] = [await newHall("Von Hand"), await newHall("Neue Halle")];
@@ -165,6 +172,7 @@ describe("rules", () => {
     expect((await lea("PATCH", `/groups/${group.id}`, { perSession: 9 })).json().code).toBe("validation");
     expect((await lea("PATCH", `/trainings/${training.id}`, { archived: true })).json().archived).toBe(true);
     expect((await lea("PATCH", `/trainings/${training.id}`, { archived: false })).json().archived).toBe(false);
+    await generate();
     const before = await count("session");
     expect((await lea("DELETE", `/training-times/${training.times[0].id}`)).statusCode).toBe(204);
     expect(await count("session")).toBeLessThan(before); // untouched future sessions go with their time
@@ -234,7 +242,8 @@ describe("halls and colours", () => {
 
 describe("calendar kind, hall and affected sessions", () => {
   it("validates kind and the one-scope rule, and lists affected sessions", async () => {
-    const day = ymd(10); // same weekday as the Plan Test time, which an earlier test deleted
+    const day = ymd(10); // the weekday of the Plan Test time, which is deleted here to add it anew
+    expect((await lea("DELETE", `/training-times/${training.times[0].id}`)).statusCode).toBe(204);
     const { id: hallId } = (await s.db.query("SELECT id FROM facility LIMIT 1")).rows[0];
     expect((await lea("POST", `/trainings/${training.id}/times`, { weekday: isoWeekday(day), startTime: "18:00", endTime: "19:00", hallId })).statusCode).toBe(201);
     expect((await lea("POST", "/plan/generate", { ...range(), token: (await lea("POST", "/plan/preview", range())).json().token })).statusCode).toBe(200);

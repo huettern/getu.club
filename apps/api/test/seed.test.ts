@@ -1,11 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { prepareDatabase } from "../src/db.js";
 import { seed } from "../src/seed.js";
 import { findClashes } from "../src/plan.js";
-import { as, assertTestUrl, haveCatalogue, setup, ymd } from "./helpers.js";
+import { as, assertTestUrl, haveCatalogue, setup, ymd, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => (s = await setup()));
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 describe("seed", () => {

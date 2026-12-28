@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { createClub } from "../src/clubs.js";
-import { addInvite, addLogin, as, setup } from "./helpers.js";
+import { addInvite, addLogin, as, setup, keepData } from "./helpers.js";
 import { parseBundle } from "./miniYaml.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => (s = await setup()));
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 const body = { slug: "turnen-b", name: "Turnen B", adminEmail: "Bea@Getu.Test", adminName: "Bea Muster" };
 
@@ -86,6 +87,7 @@ describe("platform feedback", () => {
 
 describe("platform feedback screenshot (v2)", () => {
   it("serves a sealed box as octet-stream, per club, to a platform admin only", async () => {
+    await createClub(s.appDb, { slug: "s-club", name: "S Club", adminEmail: "sam@getu.test", adminName: "Sam" }, "http://x", "test"); // a second club for the 404
     const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from("x")]);
     const marco = await as(s.app, "marco", "v2");
     const lea = await as(s.app, "lea", "v2");

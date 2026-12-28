@@ -1,6 +1,6 @@
 import { createCipheriv, randomBytes, randomUUID } from "node:crypto";
 import { Writable } from "node:stream";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { buildApp } from "../src/app.js";
 import { addLogin, as, setup } from "./helpers.js";
 
@@ -37,6 +37,8 @@ const grade = (who: typeof hc, id: string, person: string, d: string, o: object 
   return who("PUT", `/contests/${id}/entries/${person}/scores/${d}`, { id: gid.get(k), valueCt: val(), ...o });
 };
 
+const wraps = async () => { await wrap(2, 1, a1.accountId); await wrap(2, 1, a2.accountId); };
+
 beforeAll(async () => {
   s = await setup();
   a1 = await addLogin(s.db, { username: "ca1", roles: "{club_admin}" });
@@ -46,12 +48,23 @@ beforeAll(async () => {
   adm = await as(s.app, "ca1", "v2"); hc = await as(s.app, "chc", "v2"); co = await as(s.app, "cco", "v2");
   p = [];
   for (const n of ["Pia", "Per", "Pam"]) p.push((await Q("INSERT INTO person (name, roles, section) VALUES ($1, '{participant}', 'Tu') RETURNING id", [n]))[0].id);
+  await Q("UPDATE club SET features = array_append(features, 'contests')");
+  await Q("INSERT INTO club_scope (scope, epoch) VALUES (1, 1), (2, 1), (3, 1)");
+  await mkKey(a1.accountId); await mkKey(a2.accountId);
+});
+// Each test starts without contests and on the first epoch of the club keys, which some tests raise.
+beforeEach(async () => {
+  await Q("DELETE FROM contest");
+  await Q("UPDATE club_scope SET epoch = 1");
+  await wraps();
 });
 afterAll(() => s.close());
 
 describe("feature and keys", () => {
   it("is feature_off until a club turns it on, then needs the keys of both scopes", async () => {
     const body = { id: randomUUID(), nameCt: name(), date: "2026-11-01", disciplines: ["BO"] };
+    await Q("DELETE FROM club_key_wrap"); await Q("DELETE FROM account_key"); await Q("DELETE FROM club_scope");
+    await Q("UPDATE club SET features = array_remove(features, 'contests')");
     expect((await hc("POST", "/contests", body)).json()).toMatchObject({ status: 403, code: "feature_off" });
     expect((await hc("GET", "/contests")).json()).toMatchObject({ code: "feature_off" });
     await Q("UPDATE club SET features = array_append(features, 'contests')");
@@ -60,7 +73,7 @@ describe("feature and keys", () => {
     const c = await mkContest();
     expect((await entries(c.id, [item(p[0])])).json()).toMatchObject({ status: 409, code: "key_setup_required" }); // two keyed admins first
     await mkKey(a1.accountId); await mkKey(a2.accountId);
-    await wrap(2, 1, a1.accountId); await wrap(2, 1, a2.accountId);
+    await wraps();
     expect((await entries(c.id, [item(p[0])])).statusCode).toBe(200);
   });
 });
@@ -281,7 +294,7 @@ describe("two head coaches on the entry list", () => {
 
 describe("grades", () => {
   let c: any;
-  beforeAll(async () => {
+  beforeEach(async () => {
     c = await mkContest({ disciplines: ["RE", "BO", "SR"] });
     await entries(c.id, [item(p[0], { disciplines: ["RE", "BO"] })]);
   });
@@ -299,6 +312,7 @@ describe("grades", () => {
   });
 
   it("keeps the id of a stored grade (another is 409 list_stale), refuses a used id and a missing entry or discipline", async () => {
+    await grade(hc, c.id, p[0], "RE"); await grade(hc, c.id, p[0], "BO");
     const id = gid.get(`${c.id}${p[0]}RE`)!, v = val("940");
     const r = await grade(hc, c.id, p[0], "RE");
     expect(r.json()).toMatchObject({ id, discipline: "RE" });
@@ -375,7 +389,8 @@ describe("no plaintext anywhere", () => {
     const app = buildApp(s.appDb, { ...s.cfg, appEnv: "dev", logStream: sink });
     await app.ready();
     const h = await as(app, "chc", "v2");
-    await Q("UPDATE club_scope SET epoch = 2 WHERE scope IN (1, 2)"); // already so; harmless
+    await Q("UPDATE club_scope SET epoch = 2 WHERE scope IN (1, 2)");
+    for (const sc of [1, 2]) { await wrap(sc, 2, a1.accountId); await wrap(sc, 2, a2.accountId); }
     const NAME = "Zebrafink-Cup", CAT = "KZEBRA", GRADE = "9~875"; // known plaintexts (no hex, uuid, base64url or timestamp contains `~`), sealed before they leave the "client"
     const id = randomUUID(), pid = p[0];
     const k = { id: randomUUID(), personId: pid, categoryCt: seal(2, CAT, 2) };

@@ -3,6 +3,8 @@ import sodium from 'libsodium-wrappers-sumo'
 import type { AccountKey, ClubKeyWrapInput, Me, RosterRow, RosterTodo } from '../api'
 
 vi.hoisted(() => void (import.meta.env.VITE_ESCROW_PK = '11'.repeat(32))) // so the escrow switch is on in this file
+// The password cases run the real Argon2id, which takes more than the default 5 seconds on a busy machine.
+vi.setConfig({ testTimeout: 30_000 })
 
 // An in-memory server that keeps the rules the flows depend on: roster appends on the head, plain inserts of wraps (an existing one is 409 `key_epoch_stale`).
 const srv = vi.hoisted(() => ({

@@ -1,7 +1,7 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { DEFAULT_ABBREVIATIONS } from "../src/abbreviations.js";
 import { setTransport } from "../src/mail.js";
-import { as, login, setup } from "./helpers.js";
+import { as, login, setup, keepData } from "./helpers.js";
 
 // The platform admin's API (clubs, members, features, status, admins, settings, sessions, log). Club A is the seeded club (lea: platform admin and club admin there).
 let s: Awaited<ReturnType<typeof setup>>;
@@ -13,9 +13,13 @@ beforeAll(async () => {
   lea = await as(s.app, "lea");
   pia = await as(s.app, "pia@getu.test");
 });
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 const ALL = ["trainingsplan", "attendance", "elements", "lists"];
 const logoPng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]);
+
+/** The second club, with Jasmin as its invited admin; returns its id. */
+const turnenM = async () => (await lea("POST", "/platform/clubs", { slug: "turnen-m", name: "Turnen M", adminEmail: "jasmin@getu.test", adminName: "Jasmin Muster" })).json().id as string;
 
 describe("clubs", () => {
   it("creates a club with all features and the default abbreviations, no elements; features are checked", async () => {
@@ -52,6 +56,7 @@ describe("clubs", () => {
   });
 
   it("lists, reads, renames, and refuses a feature without its prerequisite", async () => {
+    await turnenM();
     const all = (await lea("GET", "/platform/clubs")).json();
     expect(all.map((c: any) => c.name)).toEqual([...all.map((c: any) => c.name)].sort((a, b) => a.localeCompare(b, "de")));
     const m = all.find((c: any) => c.slug === "turnen-m");
@@ -66,7 +71,7 @@ describe("clubs", () => {
   });
 
   it("the logo is set and removed by a platform admin only", async () => {
-    const id = (await lea("GET", "/platform/clubs")).json().find((c: any) => c.slug === "turnen-m").id;
+    const id = await turnenM();
     const { cookie } = await login(s.app, "lea");
     const put = (c: object, body: Buffer = logoPng, type = "image/png") => s.app.inject({ method: "PUT", url: `/api/v1/platform/clubs/${id}/logo`, cookies: c as any, headers: { "content-type": type }, payload: body });
     expect((await put({})).statusCode).toBe(401);
@@ -83,11 +88,22 @@ describe("members", () => {
   let id: string;
   let list: () => Promise<any[]>;
   const find = async (name: string) => (await list()).find((m) => m.name === name);
-  beforeAll(async () => {
-    id = (await lea("GET", "/platform/clubs")).json().find((c: any) => c.slug === "turnen-m").id;
+  beforeEach(async () => {
+    id = await turnenM();
     list = async () => (await lea("GET", `/platform/clubs/${id}/members`)).json();
   });
   const club = (p = "") => `/platform/clubs/${id}/members${p}`;
+  const patch = (m: any, b: object) => lea("PATCH", club(`/${m.personId}`), b);
+  /** Adds Tom (new login, coach) and Lea (existing login, head coach) beside Jasmin. */
+  const addBoth = async () => {
+    expect((await lea("POST", club(), { email: "tom@getu.test", name: "Tom Neu", role: "coach", send: false })).statusCode).toBe(201);
+    expect((await lea("POST", club(), { email: "lea@getu.test", role: "head_coach", send: false })).statusCode).toBe(201);
+  };
+  /** Makes Tom the club admin in Jasmin's place. */
+  const handOver = async () => {
+    expect((await patch(await find("Tom"), { role: "club_admin" })).statusCode).toBe(200);
+    expect((await patch(await find("Jasmin"), { role: "coach" })).statusCode).toBe(200);
+  };
 
   it("adds a new address (invite link), refuses a second add, and links an existing account", async () => {
     expect(await list()).toMatchObject([{ name: "Jasmin", role: "club_admin", login: "invited", otherClubs: 0, lastLoginAt: null }]);
@@ -107,9 +123,9 @@ describe("members", () => {
   });
 
   it("changes roles, keeps one club admin, locks and unlocks, and never lets a platform admin lock themselves", async () => {
+    await addBoth();
     const tom = await find("Tom");
     const jasmin = await find("Jasmin");
-    const patch = (m: any, b: object) => lea("PATCH", club(`/${m.personId}`), b);
     expect((await patch(tom, { role: "club_admin" })).json().role).toBe("club_admin");
     expect((await patch(jasmin, { role: "coach" })).json().role).toBe("coach");
     // tom is the last unlocked club admin now
@@ -123,6 +139,8 @@ describe("members", () => {
   });
 
   it("makes a new one-time link and removes members", async () => {
+    await addBoth();
+    await handOver();
     const jasmin = await find("Jasmin");
     const inv = await lea("POST", club(`/${jasmin.personId}/invite`), { send: false });
     expect(inv.json()).toMatchObject({ url: expect.stringContaining("/einladung/"), expiresAt: expect.any(String), mailQueued: false });
@@ -137,6 +155,7 @@ describe("members", () => {
   });
 
   it("refuses to remove a regular coach, and lists club A's members", async () => {
+    await addBoth(); // gives Lea a second club
     const a = (await lea("GET", `/platform/clubs/${s.clubId}/members`)).json();
     const marco = a.find((m: any) => m.name === "Marco");
     expect(marco).toMatchObject({ role: "coach", login: "active" });
@@ -145,6 +164,12 @@ describe("members", () => {
   });
 
   it("member changes are in the club's log as the platform admin, and in the platform log", async () => {
+    expect((await lea("PATCH", `/platform/clubs/${id}`, { name: "Turnen Muster" })).statusCode).toBe(200);
+    await addBoth();
+    await handOver();
+    const jasmin = await find("Jasmin");
+    expect((await lea("POST", club(`/${jasmin.personId}/invite`), { send: false })).statusCode).toBe(200);
+    expect((await lea("DELETE", club(`/${jasmin.personId}`))).statusCode).toBe(204);
     const own = (await s.db.query("SELECT person_id, area, detail FROM audit_log WHERE club_id = $1 AND area = 'people'", [id])).rows;
     expect(own.length).toBeGreaterThan(4);
     expect(own.every((r) => r.person_id === null && r.detail.by === "platform")).toBe(true);
@@ -202,6 +227,7 @@ describe("features and status", () => {
   });
 
   it("a suspended club closes for its members, not for the platform", async () => {
+    await turnenM();
     const marco = await as(s.app, "marco");
     expect((await marco("GET", "/people")).statusCode).toBe(200);
     const r = await lea("PATCH", `/platform/clubs/${s.clubId}`, { status: "suspended", statusReason: "Rechnung offen" });
@@ -296,6 +322,7 @@ describe("platform admins, settings, sessions, log", () => {
   });
 
   it("the platform log filters, pages and exports as CSV; entries cannot be changed by the API role", async () => {
+    await turnenM();
     await s.db.query("INSERT INTO platform_audit (actor, area, action, text) SELECT 'x', 'system', 'filler', 'x' FROM generate_series(1, 55)");
     const page = (await lea("GET", "/platform/audit")).json();
     expect(page.items.length).toBe(50);

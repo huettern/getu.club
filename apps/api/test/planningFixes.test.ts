@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { processReminders, setPushTransport } from "../src/reminders.js";
-import { addLogin, addTime, as, makeTraining, setup, ymd } from "./helpers.js";
+import { addLogin, addTime, as, makeTraining, setup, ymd, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let lea: Awaited<ReturnType<typeof as>>, marco: Awaited<ReturnType<typeof as>>;
@@ -12,6 +12,7 @@ beforeAll(async () => {
   s = await setup();
   [lea, marco] = [await as(s.app, "lea"), await as(s.app, "marco")];
 });
+beforeEach(keepData(() => s.db));
 afterAll(async () => {
   setPushTransport(null);
   await s.close();

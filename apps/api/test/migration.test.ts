@@ -115,8 +115,10 @@ describe("migrations 002_trainingsplan and 003_halls_colors", () => {
   });
 
   it("007 and 008 add the gymnast columns and the attendance tables", async () => {
-    const cols = (await db.query("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()")).rows.map((r) => `${r.table_name}.${r.column_name}`);
-    for (const c of ["person.gymnast_group_id", "person.gymnast_archived", "attendance_day.kind", "attendance_day.saved_by", "attendance_leader.person_id", "attendance_group.recorded_by", "attendance.group_id", "attendance_log.detail"]) expect(cols).toContain(c);
+    await at030(async () => {}, async (p) => {
+      const cols = (await p.query("SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = current_schema()")).rows.map((r) => `${r.table_name}.${r.column_name}`);
+      for (const c of ["person.gymnast_group_id", "person.gymnast_archived", "attendance_day.kind", "attendance_day.saved_by", "attendance_leader.person_id", "attendance_group.recorded_by", "attendance.group_id", "attendance_log.detail"]) expect(cols).toContain(c);
+    });
   });
 
   it("009 moves production-shaped data: usernames stay, open links get a purpose, logins keep working", async () => {

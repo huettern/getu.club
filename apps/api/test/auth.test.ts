@@ -1,9 +1,10 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { passwordProblem, sha256 } from "../src/password.js";
-import { addInvite, addLogin, as, giveEmail, login, loginV1, setup } from "./helpers.js";
+import { addInvite, addLogin, as, giveEmail, login, loginV1, setup, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => (s = await setup()));
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 describe("login", () => {

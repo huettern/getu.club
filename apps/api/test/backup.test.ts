@@ -1,11 +1,11 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { isoWeekday } from "../src/plan.js";
 import { execFileSync, spawnSync } from "node:child_process";
 import { readdirSync, rmSync, writeFileSync } from "node:fs";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { backupRecipients, hasRecentDump, listBackups, runBackup, startBackupTimer } from "../src/backup.js";
-import { as, pgRestore, restoreList, setup } from "./helpers.js";
+import { as, keepData, pgRestore, restoreList, setup } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let lea: Awaited<ReturnType<typeof as>>;
@@ -16,6 +16,12 @@ beforeAll(async () => {
 afterAll(() => s.close());
 
 describe("backups", () => {
+  const reset = keepData(() => s.db);
+  beforeEach(async () => {
+    await reset();
+    for (const f of readdirSync(s.cfg.backupDir)) rmSync(`${s.cfg.backupDir}/${f}`);
+  });
+
   it("a manual backup is a real dump, listed, downloadable and audited", async () => {
     const r = await lea("POST", "/backups");
     expect(r.statusCode).toBe(201);
@@ -40,6 +46,7 @@ describe("backups", () => {
   });
 
   it("status has the documented shape", async () => {
+    expect((await lea("POST", "/backups")).statusCode).toBe(201);
     const st = (await lea("GET", "/admin/status")).json();
     expect(st).toMatchObject({ env: "test", version: "abc1234", buildDate: "2026-11-12", publicUrl: "http://localhost:8080", database: { reachable: true }, lastBackup: { ok: true } });
     expect(st.database.migration).toMatch(/^\d{3}_.*\.sql$/);
@@ -47,7 +54,7 @@ describe("backups", () => {
   });
 
   it("a second manual backup within 5 minutes answers with the first and writes nothing", async () => {
-    const first = (await lea("GET", "/backups")).json()[0];
+    const first = (await lea("POST", "/backups")).json();
     const logged = async () => (await lea("GET", "/platform/audit?area=backup")).json().items.length;
     const before = await logged();
     const r = await lea("POST", "/backups");
@@ -58,7 +65,6 @@ describe("backups", () => {
   });
 
   it("a failing dump is reported in the status and fails the request", async () => {
-    for (const f of readdirSync(s.cfg.backupDir)) rmSync(`${s.cfg.backupDir}/${f}`); // else the recent manual one is answered
     const good = s.cfg.dump.slice();
     s.cfg.dump.splice(0, s.cfg.dump.length, "false");
     expect((await lea("POST", "/backups")).statusCode).toBe(500);

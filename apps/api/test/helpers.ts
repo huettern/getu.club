@@ -206,3 +206,27 @@ export async function loginV1(app: App, db: pg.Pool, who: string) {
     await db.query("UPDATE account SET password_hash = $2 WHERE username = $1", [who, old]);
   }
 }
+
+/** For `beforeEach`: the first call notes the rows of every table, each later one puts them back, so a test finds the data of `beforeAll` whatever ran before it. */
+export function keepData(db: () => pg.Pool) {
+  let kept: { t: string; cols: string; rows: string | null }[] | undefined;
+  return async () => {
+    const c = await db().connect();
+    try {
+      if (!kept) {
+        // This empties tables, so never outside the schema that `setup` made.
+        if (!/^t_[0-9a-f]{32}$/.test((await c.query("SELECT current_schema() AS s")).rows[0].s)) throw new Error("keepData: not a test schema");
+        const all: NonNullable<typeof kept> = (await c.query("SELECT table_name AS t, string_agg(quote_ident(column_name), ', ') AS cols FROM information_schema.columns JOIN information_schema.tables USING (table_schema, table_name) WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' AND is_generated = 'NEVER' GROUP BY 1")).rows;
+        for (const k of all) k.rows = (await c.query(`SELECT json_agg(x)::text AS j FROM "${k.t}" x`)).rows[0].j;
+        kept = all;
+        return;
+      }
+      await c.query("SET session_replication_role = replica"); // no triggers and no foreign key checks while the tables are filled
+      await c.query(`TRUNCATE ${kept.map((k) => `"${k.t}"`).join(", ")}`);
+      for (const k of kept) if (k.rows) await c.query(`INSERT INTO "${k.t}" (${k.cols}) OVERRIDING SYSTEM VALUE SELECT ${k.cols} FROM json_populate_recordset(NULL::"${k.t}", $1)`, [k.rows]);
+    } finally {
+      await c.query("SET session_replication_role = DEFAULT");
+      c.release();
+    }
+  };
+}

@@ -1,9 +1,9 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { purgeRegistrations } from "../src/auth.js";
 import { withClub, withPlatform } from "../src/db.js";
 import { processOutbox, purgeMail, queueMail, setTransport } from "../src/mail.js";
 import { sha256 } from "../src/password.js";
-import { as, devAuthKey, NOW, settled, setup } from "./helpers.js";
+import { as, devAuthKey, NOW, settled, setup, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let lea: Awaited<ReturnType<typeof as>>;
@@ -39,6 +39,7 @@ beforeAll(async () => {
   setTransport({ sendMail: async (m) => void sent.push(m) });
   lea = await as(s.app, "lea", "v2");
 });
+beforeEach(keepData(() => s.db));
 afterAll(async () => {
   setTransport(null);
   await s.close();
@@ -71,7 +72,7 @@ describe("registration is closed by default", () => {
 });
 
 describe("asking for a link", () => {
-  beforeAll(open);
+  beforeEach(open);
 
   it("answers known and unknown addresses alike; only the unknown one gets a link", async () => {
     const [a, b] = [await start("LEA@getu.test"), await start("fremd@example.test")];
@@ -122,7 +123,7 @@ describe("asking for a link", () => {
 });
 
 describe("the link", () => {
-  beforeAll(open);
+  beforeEach(open);
 
   it("creates account, acceptances, club and session once, without any mail or invite", async () => {
     const email = "nora@example.test";

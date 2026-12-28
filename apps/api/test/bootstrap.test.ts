@@ -1,11 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { bootstrap } from "../src/bootstrap-cli.js";
 import { prepareDatabase } from "../src/db.js";
 import { setup } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
-beforeAll(async () => (s = await setup({ seed: false })));
-afterAll(() => s.close());
+// An empty database for each test: bootstrap only runs on one without people.
+beforeEach(async () => (s = await setup({ seed: false })));
+afterEach(() => s.close());
 const count = async (t: string) => (await s.db.query(`SELECT count(*)::int AS n FROM ${t}`)).rows[0].n;
 
 describe("bootstrap", () => {
@@ -36,6 +37,7 @@ describe("bootstrap", () => {
   });
 
   it("refuses a database that already has people", async () => {
+    await bootstrap(s.db, "Lea", "lea@getu.test");
     await expect(bootstrap(s.db, "Lea", "lea@getu.test")).rejects.toThrow(/already has people/);
   });
 

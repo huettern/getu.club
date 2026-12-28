@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, setup } from "./helpers.js";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
+import { as, setup, keepData } from "./helpers.js";
 
 // Requirement: for EVERY route of the contract, a club admin of A who targets club B's ids never sees, changes or deletes a B row.
 // The route table is read from api/openapi.yaml (like hardening.test.ts), so a new route is covered, or fails here, without editing a list.
@@ -115,13 +115,13 @@ const V2_PACKET: Record<string, string> = { groups: "group", elements: "element"
 const V2_BODY: Record<string, (i: Record<string, string | number>) => unknown> = {
   "PATCH /people/{id}": () => ({ firstName: `${MARK} hacked`, lastName: "x" }),
   "PATCH /participants/{id}": () => ({ firstName: `${MARK} hacked`, lastName: "x", groupIds: [] }),
-  "POST /participants": (i) => ({ personId: i.spare ?? i.person, groupIds: [i.group] }), // the v1 control already made A's coach a participant, so A has a spare person
+  "POST /participants": (i) => ({ personId: i.spare ?? i.person, groupIds: [i.group] }), // A's coach stays untouched: a spare person becomes the participant
   "PATCH /facilities/{id}": () => ({ name: `${MARK} hacked` }),
   "POST /trainings/{id}/times": (i) => ({ weekday: 3, startTime: "18:00", endTime: "19:00", facilityId: i.hall }),
   "PATCH /groups/{id}": () => ({ name: `${MARK} hacked` }),
   "PATCH /calendar/{id}": () => ({ label: `${MARK} hacked` }),
   "POST /sessions": (i) => ({ trainingId: i.training, date: "2026-12-02", startTime: "18:00", endTime: "19:00", facilityId: i.hall }),
-  "POST /packets/getu/element-lists": (i) => ({ kind: "list", name: "x", apparatus: "BO", category: null, items: [{ elementId: i.element, note: null }], people: [i.person], groups: [i.group] }),
+  "POST /packets/getu/element-lists": (i) => ({ kind: "list", name: "x", apparatus: "BO", category: null, items: [{ elementId: i.element, note: null }], people: [i.gymnast], groups: [i.group] }),
   "PUT /packets/getu/element-lists/{id}": () => ({ kind: "list", name: `${MARK} hacked`, apparatus: "BO", category: null, items: [], people: [], groups: [], updatedAt: "2026-11-13T10:00:00Z" }),
   "POST /packets/getu/element-lists/{id}/items": (i) => ({ elementIds: [i.element] }),
   "POST /packets/getu/elements/{id}/hints": () => ({ body: `${MARK} hacked` }),
@@ -218,6 +218,7 @@ beforeAll(async () => {
   await s.db.query("INSERT INTO login_session (token_hash, expires_at, account_id, club_id) VALUES ('bmark', now() + interval '1 day', $1, $2)", [acc, B]);
   await s.db.query("INSERT INTO invite (token_hash, person_id, expires_at, account_id, club_id) VALUES ('bmark', $1, now() + interval '1 day', $2, $3)", [ids.person, acc, B]);
 });
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 /** Every club table (a `club_id` column), as a stable text snapshot of club B's rows. */

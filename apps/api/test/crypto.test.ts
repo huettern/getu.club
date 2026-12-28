@@ -112,7 +112,7 @@ describe("account key", () => {
 
   it("after a reset (no password row) replaces the pair, the unlock rows and the club wraps in every club", async () => {
     const w = await keyed("ak5");
-    await s.db.query("INSERT INTO club_scope (scope, epoch) VALUES (2, 1) ON CONFLICT DO NOTHING");
+    const made = (await s.db.query("INSERT INTO club_scope (scope, epoch) VALUES (2, 1) ON CONFLICT DO NOTHING")).rowCount;
     await s.db.query("INSERT INTO club_key_wrap (scope, epoch, account_id, wrapped, signer_account_id, sig) VALUES (2, 1, $1, '\\x01', $1, $2)", [w.accountId, randomBytes(64)]);
     await s.db.query("DELETE FROM account_unlock WHERE account_id = $1 AND method = 'password'", [w.accountId]);
     const fresh = { ...w, x: sodium.crypto_box_keypair(), s: sodium.crypto_sign_keypair() };
@@ -120,24 +120,26 @@ describe("account key", () => {
     expect(r.statusCode).toBe(200);
     expect(r.json().xPk).toBe(b64(fresh.x.publicKey));
     expect((await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE account_id = $1", [w.accountId])).rows[0].n).toBe(0);
-    await s.db.query("DELETE FROM club_scope WHERE scope = 2");
+    if (made) await s.db.query("DELETE FROM club_scope WHERE club_id = $1 AND scope = 2", [s.clubId]); // only a scope this test made has no other wraps
   });
 
   it("after a reset deletes the wraps in every club of the account", async () => {
     const w = await keyed("ak6");
     const other = (await s.db.query("INSERT INTO club (slug, name) VALUES ('second', 'Zweiter') RETURNING id")).rows[0].id as string;
     await s.db.query("INSERT INTO person (club_id, name, account_id, roles, section) VALUES ($1, 'ak6', $2, '{coach}', 'Tu')", [other, w.accountId]);
+    const made: string[] = []; // the scopes this test made have no other wraps and go again
     for (const c of [s.clubId, other]) {
-      await s.db.query("INSERT INTO club_scope (club_id, scope, epoch) VALUES ($1, 2, 1) ON CONFLICT DO NOTHING", [c]);
+      if ((await s.db.query("INSERT INTO club_scope (club_id, scope, epoch) VALUES ($1, 2, 1) ON CONFLICT DO NOTHING", [c])).rowCount) made.push(c);
       await s.db.query("INSERT INTO club_key_wrap (club_id, scope, epoch, account_id, wrapped, signer_account_id, sig) VALUES ($1, 2, 1, $2, '\\x01', $2, $3)", [c, w.accountId, randomBytes(64)]);
     }
     await s.db.query("DELETE FROM account_unlock WHERE account_id = $1 AND method = 'password'", [w.accountId]);
     expect((await w.req("PUT", "/account/key", keyBody({ ...w, x: sodium.crypto_box_keypair(), s: sodium.crypto_sign_keypair() }))).statusCode).toBe(200);
     expect((await s.db.query("SELECT count(*)::int AS n FROM club_key_wrap WHERE account_id = $1", [w.accountId])).rows[0].n).toBe(0);
-    await s.db.query("DELETE FROM club_scope WHERE scope = 2");
+    await s.db.query("DELETE FROM club_scope WHERE club_id = ANY($1) AND scope = 2", [made]);
   });
 
   it("fills pw_salt with a different random value for every account", async () => {
+    for (let i = 1; i <= 6; i++) await person(`salt${i}`);
     const r = (await s.db.query("SELECT count(*)::int AS n, count(DISTINCT pw_salt)::int AS d, min(octet_length(pw_salt)) AS len, min(pw_ops) AS ops, min(pw_mem) AS mem FROM account WHERE pw_salt <> $1", [DEV_SALT])).rows[0]; // not the seeded accounts: they share one salt, so a client derives one dev key
     expect(r.n).toBeGreaterThan(5);
     expect(r).toMatchObject({ d: r.n, len: 16, ops: 3, mem: 67108864 });
@@ -200,7 +202,8 @@ describe("password and unlock rows", () => {
   });
 });
 
-describe("roster and club keys in club A", () => {
+// One story: each test builds on the roster and the wraps that the ones before it left.
+describe("roster and club keys in club A", { shuffle: false }, () => {
   let adm1: Who, adm2: Who, co1: Who, js1: Who, late: Who;
   let club: string;
   let head = ZERO;
@@ -440,7 +443,8 @@ describe("roster and club keys in club A", () => {
   });
 });
 
-describe("signer against the roster in a club of its own", () => {
+// One story: each test builds on the roster and the wraps that the ones before it left.
+describe("signer against the roster in a club of its own", { shuffle: false }, () => {
   let C: string, adm: Who, co: Who;
   let seq = 0, head = ZERO;
   const post = (w: Who, o: Parameters<typeof rosterEntry>[2]) => { const e = rosterEntry(w, C, o); return w.req("POST", "/club/roster", e.body).then((res) => ({ res, hash: e.hash })); };
@@ -485,7 +489,8 @@ describe("signer against the roster in a club of its own", () => {
   });
 });
 
-describe("release with the club sheet in a club of its own (ADR 0028)", () => {
+// One story: each test builds on the roster and the wraps that the ones before it left.
+describe("release with the club sheet in a club of its own (ADR 0028)", { shuffle: false }, () => {
   let R: string, adm: Who, adm2: Who, co: Who, gone: Who;
   let seq = 0, head = ZERO;
   let crkOf: () => Who["s"]; // the `crk_s` of the latest new-form entry
@@ -589,7 +594,8 @@ describe("release with the club sheet in a club of its own (ADR 0028)", () => {
   });
 });
 
-describe("departing admin in a club of its own (ADR 0021)", () => {
+// One story: each test builds on the roster and the wraps that the ones before it left.
+describe("departing admin in a club of its own (ADR 0021)", { shuffle: false }, () => {
   let D: string, adm: Who, adm2: Who, adm3: Who, adm4: Who, co: Who, co2: Who, co3: Who;
   let seq = 0, head = ZERO;
   const NILA = "00000000-0000-0000-0000-000000000000";
@@ -726,7 +732,8 @@ describe("departing admin in a club of its own (ADR 0021)", () => {
   });
 });
 
-describe("signatures of the vectors", () => {
+// One story: each test builds on the roster and the wraps that the ones before it left.
+describe("signatures of the vectors", { shuffle: false }, () => {
   // The vector club: an admin who signed roster entries 1 to 3, a second admin (4 and 5) and a coach, with the keys of the roster.
   const V = vectors.club_roster.club_id.replace(/^(.{8})(.{4})(.{4})(.{4})(.{12})$/, "$1-$2-$3-$4-$5") as string;
   const entries = vectors.club_roster.entries as { entry: any; canonical: string; sig: string }[];
@@ -824,6 +831,8 @@ describe("self-signature of the vector account key", () => {
 });
 
 describe("privacy agreement", () => {
+  // Every other account of the file would have to accept the version first.
+  afterAll(() => s.db.query("DELETE FROM platform_setting WHERE key = 'privacyVersion'"));
   it("has no current version until the setting exists, then records the acceptance with the channel", async () => {
     const w = await person("pr1", "{coach}", { "x-client": "web/1.0.0" });
     expect((await w.req("GET", "/me/privacy")).json()).toEqual({ current: null, accepted: null, acceptedAt: null });

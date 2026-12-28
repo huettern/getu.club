@@ -1,12 +1,13 @@
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { below } from "../src/clients.js";
 import pg from "pg";
 import { buildApp } from "../src/app.js";
-import { appUrl, as, setup } from "./helpers.js";
+import { appUrl, as, setup, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => (s = await setup()));
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 const counts = async (where = "true") => (await s.db.query(`SELECT prefix, route, client, count::int FROM request_count_day WHERE ${where} ORDER BY 1, 2, 3`)).rows;

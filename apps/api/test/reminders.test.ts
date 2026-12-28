@@ -4,7 +4,7 @@ import { withClub } from "../src/db.js";
 import { fcmTransport } from "../src/fcm.js";
 import { apnsTransport, routePush } from "../src/apns.js";
 import { processReminders, purgePushSent, setPushTransport } from "../src/reminders.js";
-import { as, makeTraining, setup, ymd } from "./helpers.js";
+import { as, makeTraining, setup, ymd, keepData } from "./helpers.js";
 import { createVerify, generateKeyPairSync } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,13 +20,14 @@ beforeAll(async () => {
   s = await setup();
   [marco, lea] = [await as(s.app, "marco"), await as(s.app, "lea")];
 });
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 beforeEach(() => setPushTransport(null));
 
 describe("gap query", () => {
   const D = "2020-03-03";
   let sessionId: string, groupId: string;
-  beforeAll(async () => {
+  beforeEach(async () => {
     sessionId = (await makeTraining(s.db, D, "18:00", [null], "19:00")).sessionId;
     groupId = await gidOf(sessionId);
   });
@@ -154,7 +155,7 @@ describe("reminder worker", () => {
     await s.db.query("INSERT INTO person_pref (person_id, notify_attendance, notify_hour, notify_every, notify_open_slots) VALUES ($1, $2, $3, $4, false) ON CONFLICT (club_id, person_id) DO UPDATE SET notify_attendance = $2, notify_hour = $3, notify_every = $4, notify_open_slots = false", [await leaId(), on, hour, every]);
   };
   const run = (now: string) => processReminders(s.appDb, at(now), () => {});
-  beforeAll(async () => {
+  beforeEach(async () => {
     groupId = await gidOf((await makeTraining(s.db, D, "18:00", [null], "19:00")).sessionId);
     await s.db.query("INSERT INTO push_device (person_id, token, platform) VALUES ($1, 'dev-1', 'android')", [await leaId()]);
   });
@@ -235,6 +236,7 @@ describe("reminder worker", () => {
   });
 
   it("sends nothing to a token whose login has expired, and drops it", async () => {
+    await pref(true, 8, 1);
     await s.db.query("INSERT INTO login_session (token_hash, account_id, expires_at) SELECT 'expired-login', p.account_id, now() - interval '1 minute' FROM person p JOIN push_device d ON d.person_id = p.id LIMIT 1");
     await s.db.query("UPDATE push_device SET session_hash = 'expired-login'");
     const sent: unknown[] = [];
@@ -341,7 +343,7 @@ describe("open-slot notice", () => {
     for (const n of names) await s.db.query("INSERT INTO push_device (person_id, token, platform) SELECT p.id, $2, 'android' FROM person p JOIN account a ON a.id = p.account_id WHERE a.username = $1", [n, `d-${n}`]);
   };
   let open: Awaited<ReturnType<typeof makeTraining>>;
-  beforeAll(async () => { open = await makeTraining(s.db, D, "18:00", [null], "19:00"); });
+  beforeEach(async () => { open = await makeTraining(s.db, D, "18:00", [null], "19:00"); });
   beforeEach(async () => {
     sent.length = 0;
     await s.db.query("DELETE FROM person_pref");

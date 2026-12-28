@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, joinGroup, makeTraining, setup, ymd } from "./helpers.js";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
+import { as, joinGroup, makeTraining, setup, ymd, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let marco: Awaited<ReturnType<typeof as>>, lea: Awaited<ReturnType<typeof as>>, urs: Awaited<ReturnType<typeof as>>;
@@ -14,6 +14,7 @@ beforeAll(async () => {
   s = await setup();
   [marco, lea, urs] = [await as(s.app, "marco"), await as(s.app, "lea"), await as(s.app, "urs")];
 });
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 describe("attendance", () => {

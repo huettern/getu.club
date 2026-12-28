@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addLogin, as, setup } from "./helpers.js";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
+import { addLogin, as, setup, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let marco: Awaited<ReturnType<typeof as>>, lea: Awaited<ReturnType<typeof as>>, head: Awaited<ReturnType<typeof as>>, jsOnly: Awaited<ReturnType<typeof as>>;
@@ -10,6 +10,7 @@ beforeAll(async () => {
   await addLogin(s.db, { username: "jsc", roles: "{coach,js_coach}" });
   [marco, lea, head, jsOnly] = [await as(s.app, "marco"), await as(s.app, "lea"), await as(s.app, "kopf"), await as(s.app, "jsc")];
 });
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 describe("season setting", () => {

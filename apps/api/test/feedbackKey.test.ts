@@ -1,33 +1,39 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { createKey, listKeys, revokeKey } from "../src/feedback-key-cli.js";
-import { as, login, setup } from "./helpers.js";
+import { as, login, setup, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let token: string;
-beforeAll(async () => (s = await setup()));
+let clubK: string;
+const client = { version: "t", userAgent: "t", viewportWidth: 800 };
+// A second club, one entry of each club and a key.
+beforeAll(async () => {
+  s = await setup();
+  const lea = await as(s.app, "lea");
+  const b = (await lea("POST", "/platform/clubs", { slug: "turnen-k", name: "Turnen K", adminEmail: "kai@getu.test", adminName: "Kai Muster" })).json();
+  const redeem = await s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${b.inviteUrl.split("/einladung/")[1]}`, payload: { password: "kai-secret-1234" } });
+  const cookies = { getu_session: redeem.cookies.find((c) => c.name === "getu_session")!.value };
+  expect((await s.app.inject({ method: "POST", url: "/api/v1/feedback", cookies, payload: { kind: "idea", text: "Aus Verein K", client } })).statusCode).toBe(201);
+  expect((await (await as(s.app, "marco"))("POST", "/feedback", { kind: "bug", text: "Aus Verein A", client })).statusCode).toBe(201);
+
+  clubK = b.id;
+  token = await createKey(s.db, "poll");
+});
+beforeEach(keepData(() => s.db));
 afterAll(async () => s.close());
 
-const client = { version: "t", userAgent: "t", viewportWidth: 800 };
 const get = (url: string, authorization?: string, cookies?: Record<string, string>) => s.app.inject({ method: "GET", url: `/api/v1${url}`, headers: authorization ? { authorization } : {}, cookies });
 const lastUsed = async () => (await s.db.query("SELECT last_used_at FROM feedback_api_key WHERE name = 'poll'")).rows[0].last_used_at;
 
 describe("feedback export with an API key", () => {
   it("returns the feedback of every club, filtered by status and club", async () => {
-    const lea = await as(s.app, "lea");
-    const b = (await lea("POST", "/platform/clubs", { slug: "turnen-k", name: "Turnen K", adminEmail: "kai@getu.test", adminName: "Kai Muster" })).json();
-    const redeem = await s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${b.inviteUrl.split("/einladung/")[1]}`, payload: { password: "kai-secret-1234" } });
-    const cookies = { getu_session: redeem.cookies.find((c) => c.name === "getu_session")!.value };
-    expect((await s.app.inject({ method: "POST", url: "/api/v1/feedback", cookies, payload: { kind: "idea", text: "Aus Verein K", client } })).statusCode).toBe(201);
-    expect((await (await as(s.app, "marco"))("POST", "/feedback", { kind: "bug", text: "Aus Verein A", client })).statusCode).toBe(201);
-
-    token = await createKey(s.db, "poll");
     expect(token).toMatch(/^gtfk_[A-Za-z0-9_-]{43}$/);
     expect(await lastUsed()).toBeNull();
     const all = await get("/feedback-export", `Bearer ${token}`);
     expect(all.statusCode).toBe(200);
     expect(all.json().map((f: any) => [f.text, f.clubName])).toEqual(expect.arrayContaining([["Aus Verein K", "Turnen K"], ["Aus Verein A", "TV Musterdorf"]]));
     expect(await lastUsed()).not.toBeNull();
-    expect((await get(`/feedback-export?clubId=${b.id}`, `Bearer ${token}`)).json().map((f: any) => f.text)).toEqual(["Aus Verein K"]);
+    expect((await get(`/feedback-export?clubId=${clubK}`, `Bearer ${token}`)).json().map((f: any) => f.text)).toEqual(["Aus Verein K"]);
     expect((await get("/feedback-export?status=done", `Bearer ${token}`)).json()).toEqual([]);
     expect((await get("/feedback-export?status=x", `Bearer ${token}`)).statusCode).toBe(400);
   });

@@ -1,11 +1,12 @@
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { buildApp } from "../src/app.js";
 import { sha256 } from "../src/password.js";
-import { addInvite, addLogin, as, devAuthKey, giveEmail, login, makeTraining, setup, ymd } from "./helpers.js";
+import { addInvite, addLogin, as, devAuthKey, giveEmail, login, makeTraining, setup, ymd, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => (s = await setup()));
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 const post = (body: object, ip = "203.0.113.7") =>
@@ -32,7 +33,7 @@ describe("settings", () => {
   });
 
   it("the login page shows exactly the public fields, without login", async () => {
-    await (await as(s.app, "lea"))("PATCH", "/settings", { usernameLoginUntil: "2099-01-01", clubName: "TV Test" });
+    await (await as(s.app, "lea"))("PATCH", "/settings", { usernameLoginUntil: "2099-01-01", clubName: "TV Test", privacyUrl: "https://example.org/datenschutz" });
     const r = await s.app.inject({ method: "GET", url: "/api/v1/public/login-page" });
     expect(r.json()).toEqual({ privacyUrl: "https://example.org/datenschutz", env: "test", passwordResetEnabled: false, usernameLoginUntil: expect.any(String) });
     await (await as(s.app, "lea"))("PATCH", "/settings", { usernameLoginUntil: "2099-01-01", clubName: "TV Musterdorf", privacyUrl: "" });
@@ -237,6 +238,7 @@ describe("audit log", () => {
 
   it("is rolled back with the change", async () => {
     const lea = await as(s.app, "lea");
+    expect((await lea("POST", "/halls", { name: "Audit-Halle" })).statusCode).toBe(201);
     const n = Number((await s.db.query("SELECT count(*) FROM audit_log")).rows[0].count);
     expect((await lea("POST", "/halls", { name: "Audit-Halle" })).statusCode).toBe(400); // duplicate name
     expect(Number((await s.db.query("SELECT count(*) FROM audit_log")).rows[0].count)).toBe(n);

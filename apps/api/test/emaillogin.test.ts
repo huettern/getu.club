@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { processOutbox, setTransport } from "../src/mail.js";
-import { addInvite, addLogin, as, login, setup, ymd } from "./helpers.js";
+import { addInvite, addLogin, as, login, setup, ymd, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 const sent: any[] = [];
@@ -8,6 +8,7 @@ beforeAll(async () => {
   s = await setup();
   setTransport({ sendMail: async (m) => void sent.push(m) });
 });
+beforeEach(keepData(() => s.db));
 afterAll(async () => {
   setTransport(null);
   await s.close();

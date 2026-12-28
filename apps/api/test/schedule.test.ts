@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, makeTraining, setup } from "./helpers.js";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
+import { as, makeTraining, setup, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 beforeAll(async () => (s = await setup()));
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 const edited = async (table: "session" | "group_session", id: string) => (await s.db.query(`SELECT edited FROM ${table} WHERE id = $1`, [id])).rows[0].edited;

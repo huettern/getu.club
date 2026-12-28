@@ -1,13 +1,13 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { setNow } from "../src/clock.js";
 import { u32 } from "../src/crypto.js";
 import { withClub } from "../src/db.js";
 import { FEATURE_OF_V2 } from "../src/features.js";
 import { getSodium, sha256 } from "../src/password.js";
 import { chainHash, endExpiredGrants, pruneLogs } from "../src/support.js";
-import { login, NOW, setup } from "./helpers.js";
+import { login, NOW, setup, keepData } from "./helpers.js";
 
 // ADR 0024 pull request 2: grants, support sessions and their logs on the server (crypto spec §9). The vectors of crypto/vectors/v1/support.json prove the chain and the grant formulas against the generator.
 let s: Awaited<ReturnType<typeof setup>>;
@@ -39,6 +39,7 @@ beforeAll(async () => {
   await s.db.query("INSERT INTO account (email, email_verified_at, password_hash, platform_admin) SELECT 'pia@getu.test', now(), password_hash, true FROM account WHERE username = 'marco'");
   pia = await person("pia@getu.test");
 });
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 const sortDeep = (v: any): any => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1)).map(([k, x]) => [k, sortDeep(x)])) : v);
@@ -407,7 +408,6 @@ describe("a support session", () => {
     expect((await p.call("DELETE", "/auth/session")).statusCode).toBe(204);
     expect((await accessRows()).at(-1)).toMatchObject({ method: "DELETE", route: "/auth/session", status: 204 });
     expect((await p.call("GET", "/me")).statusCode).toBe(401);
-    pia = await person("pia@getu.test");
   });
 
   it("refuses an expired grant before the worker ran, an ended one at once, and shows the session as inactive", async () => {

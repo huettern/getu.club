@@ -1,8 +1,8 @@
 import { createHash } from "node:crypto";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { withClub } from "../src/db.js";
-import { addLogin, appUrl, as, login, setup } from "./helpers.js";
+import { addLogin, appUrl, as, login, setup, keepData } from "./helpers.js";
 
 // Two clubs in one database: A is the seeded club, B is created here. The app runs as getu_app, bound by row-level security.
 let s: Awaited<ReturnType<typeof setup>>;
@@ -19,6 +19,7 @@ beforeAll(async () => {
   bHall = (await s.db.query("INSERT INTO facility (club_id, name) VALUES ($1, 'Halle B') RETURNING id", [B])).rows[0].id;
   await s.db.query("INSERT INTO audit_log (club_id, actor, area, action, text) VALUES ($1, 'x', 'system', 'only.b', 'nur B')", [B]);
 });
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 describe("row-level security as getu_app", () => {
@@ -132,7 +133,8 @@ describe("club selection", () => {
     expect((await get("/me/clubs")).json().find((m: any) => m.lastOpened).club.name).toBe("B Club");
     // switching: the other club's data, same session
     expect((await put(s.clubId)).statusCode).toBe(200);
-    expect((await get("/halls")).json().some((h: any) => h.name === "Halle B")).toBe(true); // the A hall of the same name made above
+    await s.db.query("INSERT INTO facility (name) VALUES ('Halle B')"); // A may have a hall of the same name
+    expect((await get("/halls")).json().some((h: any) => h.name === "Halle B")).toBe(true); // A's own hall
     expect((await get("/people")).json().some((p: any) => p.name === "Bea Bé")).toBe(false);
   });
 

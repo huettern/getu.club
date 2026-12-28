@@ -1,5 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { as, haveCatalogue, loginV1, setup } from "./helpers.js";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { as, haveCatalogue, keepData, loginV1, setup } from "./helpers.js";
 
 // Records what v1 answers on the seeded club, so the move to the core and packet model (ADR 0014 decision 7) can prove v1 did not change.
 // Fixed dates only: the test never reads today's date. Rerecord with `vitest -u` only for a reviewed change of the v1 wire.
@@ -33,14 +33,19 @@ let lea: Awaited<ReturnType<typeof as>>, marco: Awaited<ReturnType<typeof as>>;
 const range = `from=${FROM}&to=${TO}`;
 const groupId = async (name: string) => (await s.db.query("SELECT id FROM training_group WHERE name = $1", [name])).rows[0].id as string;
 
+// Both blocks start from the seeded club, whichever runs first.
+const reset = keepData(() => s.db);
 beforeAll(async () => {
   s = await setup();
   lea = await as(s.app, "lea");
   marco = await as(s.app, "marco");
+  await reset();
 });
 afterAll(() => s.close());
 
 describe("v1 golden: reads on the seeded club", () => {
+  beforeEach(reset);
+
   it("has sessions on the fixed dates", async () => {
     const plan = (await lea("GET", `/plan?${range}`)).json();
     expect(plan.length).toBeGreaterThan(10);
@@ -82,7 +87,10 @@ describe("v1 golden: reads on the seeded club", () => {
   });
 });
 
-describe("v1 golden: writes, each followed by the reads it changes", () => {
+// One story: each golden file holds the writes of the tests before it.
+describe("v1 golden: writes, each followed by the reads it changes", { shuffle: false }, () => {
+  beforeAll(reset);
+
   it("adds a gymnast without a group and a hall with an SSB resource (fixture additions)", async () => {
     await s.db.query("INSERT INTO person (name, roles, section) VALUES ('Golden Ohne Gruppe', '{participant}', 'Tu')");
     await golden("hall-create", await lea("POST", "/halls", { name: "Golden Halle", resources: { Ba: 1, Re: 1, Bo: 1, SSB: 1, SR: 1, Sp: 1 } }), 201);

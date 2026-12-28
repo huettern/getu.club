@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { coveredBy } from "../src/jsScope.js";
 import { addLogin, addTime, as, joinGroup, makeTraining, setup, ymd } from "./helpers.js";
 
@@ -44,7 +44,15 @@ afterAll(() => s.close());
 
 const body = (over: object = {}) => ({ name: "Jugend 2026/27", ndsNumber: " 12345 ", from: ymd(-30), to: ymd(300), groupIds: [ga, gb], ...over });
 
+/** The course of the beforeAll data, with no other course beside it. */
+const freshCourse = async () => {
+  await s.db.query("DELETE FROM js_course");
+  course = (await jsOnly("POST", "/js/courses", body())).json();
+};
+
 describe("J+S courses", () => {
+  beforeEach(freshCourse);
+
   it("only J+S-Coaches use them: everybody else gets 403", async () => {
     expect((await marco("GET", "/js/courses")).statusCode).toBe(403);
     expect((await marco("POST", "/js/courses", body())).statusCode).toBe(403);
@@ -55,6 +63,7 @@ describe("J+S courses", () => {
   });
 
   it("creates a course (trimmed number), lists it with its counts and refuses bad input", async () => {
+    await s.db.query("DELETE FROM js_course");
     const r = await jsOnly("POST", "/js/courses", body());
     expect(r.statusCode).toBe(201);
     course = r.json();
@@ -132,7 +141,7 @@ describe("J+S courses", () => {
     const gcName = (await s.db.query("SELECT name FROM training_group WHERE id = $1", [gc])).rows[0].name;
     expect(sheet.body.includes(`;${gcName};`)).toBe(false); // group C is not in the course
     expect((await marco("GET", `/js/courses/${course.id}/export.csv`)).statusCode).toBe(403);
-    const log = (await s.db.query("SELECT detail FROM audit_log WHERE action = 'js.export' ORDER BY at")).rows;
+    const log = (await s.db.query("SELECT detail FROM audit_log WHERE action = 'js.export' AND detail->>'courseId' = $1 ORDER BY at", [course.id])).rows;
     expect(log).toHaveLength(2);
     expect(log[0].detail).toMatchObject({ courseId: course.id, format: "nds", lines: 2 });
   });
@@ -242,6 +251,7 @@ describe("J+S course times (ADR 0015 decisions 2, 3, 5)", () => {
   });
 
   it("writes the place as ORT in the course's NDS file, else the facility name", async () => {
+    await freshCourse();
     const ort = async () => (await lea("GET", `/js/courses/${course.id}/export.csv?from=${D1}&to=${ymd(-1)}`)).body.split("\r\n").slice(1, -1).map((l) => l.split(";")[6]);
     expect(await ort()).toEqual(["H", "H"]);
     await s.db.query("UPDATE js_course SET place = 'Rüti' WHERE id = $1", [course.id]);

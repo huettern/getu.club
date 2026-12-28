@@ -1,6 +1,6 @@
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { buildPayCsv, computePay, count, einsaetze, total, type Fn, type LeaderRow } from "../src/pay.js";
-import { addLogin, as, makeTraining, setup, ymd } from "./helpers.js";
+import { addLogin, as, makeTraining, setup, ymd, keepData } from "./helpers.js";
 
 const row = (o: Partial<LeaderRow>): LeaderRow => ({ date: "2026-11-02", personId: "p1", name: "Marco", groupId: "g1", groupName: "Tu 1", function: "leiter", time: "17:15", kind: "Training", durationMin: 90, ...o });
 const RATES = { leiter: 30, hilfsleiter: 20, fahrt: 15 };
@@ -67,6 +67,7 @@ beforeAll(async () => {
   await addLogin(s.db, { username: "kopf", roles: "{coach,head_coach}" });
   [marco, lea, head] = [await as(s.app, "marco"), await as(s.app, "lea"), await as(s.app, "kopf")];
 });
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 describe("pay routes", () => {
@@ -91,6 +92,7 @@ describe("pay routes", () => {
   });
 
   it("computes the table and a person's Einsätze from saved Leitung; Marco sees his own without money", async () => {
+    expect((await lea("PUT", "/pay/rates", { leiter: 30, hilfsleiter: 20, fahrt: 15 })).statusCode).toBe(200);
     const [m, l] = [await pid("Marco"), await pid("Lea")];
     const [d1, d2, d3] = [ymd(-30), ymd(-23), ymd(-16)];
     const a = await makeTraining(s.db, d1, "17:15", []), b = await makeTraining(s.db, d1, "17:15", []), c = await makeTraining(s.db, d1, "18:30", []);

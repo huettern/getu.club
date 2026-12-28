@@ -1,17 +1,20 @@
 import sodium from "libsodium-wrappers-sumo";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, beforeEach } from "vitest";
 import { createKey } from "../src/feedback-key-cli.js";
 import { sealStoredFeedback } from "../src/feedback.js";
 import { processOutbox, setTransport } from "../src/mail.js";
-import { addLogin, as, setup } from "./helpers.js";
+import { addLogin, as, setup, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 const sent: any[] = [];
 beforeAll(async () => (s = await setup()));
+beforeEach(keepData(() => s.db));
 afterAll(async () => {
   setTransport(null);
   await s.close();
 });
+// The mail transport lives outside the database.
+beforeEach(() => setTransport(null));
 
 const client = { version: "abc1234", userAgent: "Mozilla/5.0 (iPhone)", viewportWidth: 390 };
 const ok = { kind: "bug", text: "Die Anwesenheit speichert nicht.", page: { path: "/anwesenheit?date=2026-11-16", title: "Anwesenheit" }, client };
@@ -20,8 +23,9 @@ const count = async () => (await s.db.query("SELECT count(*)::int AS n FROM feed
 const hook = (to: string) => s.db.query("INSERT INTO platform_setting (key, value) VALUES ('webmasterEmail', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value", [JSON.stringify(to)]);
 
 describe("storing", () => {
+  beforeEach(() => hook("webmaster@getu.test"));
+
   it("stores with mail off and still answers 201", async () => {
-    await hook("webmaster@getu.test");
     const r = await (await as(s.app, "marco"))("POST", "/feedback", ok);
     expect(r.statusCode).toBe(201);
     expect(r.json()).toMatchObject({ kind: "bug", text: ok.text, page: ok.page, client, status: "new", person: { name: expect.any(String) } });
@@ -185,6 +189,7 @@ describe("screenshot", () => {
   });
 
   it("the webmaster mail says «mit Bildschirmfoto» and does not attach it", async () => {
+    await hook("webmaster@getu.test");
     setTransport({ sendMail: async (m) => void sent.push(m) });
     await s.db.query("DELETE FROM mail_outbox");
     await (await as(s.app, "marco"))("POST", "/feedback", shot("image/png", png));
@@ -207,6 +212,7 @@ describe("sealed (FEEDBACK_PK)", () => {
   };
   const row = async (id: string) => (await s.db.query("SELECT * FROM feedback WHERE id = $1", [id])).rows[0];
 
+  beforeEach(() => void (s.cfg.feedbackPk = undefined));
   beforeAll(async () => {
     await sodium.ready;
     keys = sodium.crypto_box_keypair();

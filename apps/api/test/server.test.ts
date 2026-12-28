@@ -1,12 +1,12 @@
 import { writeFileSync } from "node:fs";
-import { readdir, readFile, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import pg from "pg";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { buildApp, guardPool, type Config } from "../src/app.js";
 import { hasRecentDump, listBackups, runBackup, startBackupTimer } from "../src/backup.js";
 import { setNow } from "../src/clock.js";
 import { readLogo } from "../src/system.js";
-import { appUrl, as, NOW, setup } from "./helpers.js";
+import { appUrl, as, keepData, NOW, setup } from "./helpers.js";
 
 const fakeDb = (query: () => Promise<unknown>) => ({ query }) as any;
 const cfg = { appEnv: "test", version: "v", trustProxy: "" } as Config;
@@ -39,7 +39,19 @@ describe("logo check", () => {
 
 describe("database", () => {
   let s: Awaited<ReturnType<typeof setup>>;
-  beforeAll(async () => (s = await setup()));
+  let dump: string[];
+  const reset = keepData(() => s.db);
+  beforeAll(async () => {
+    s = await setup();
+    dump = s.cfg.dump;
+  });
+  // The clock, the dump command and the backup folder are not in the database.
+  beforeEach(async () => {
+    await reset();
+    setNow(NOW);
+    s.cfg.dump = dump;
+    for (const file of await readdir(s.cfg.backupDir)) await rm(`${s.cfg.backupDir}/${file}`);
+  });
   afterAll(async () => {
     setNow(NOW);
     await s.close();

@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { addLogin, addTime, as, joinGroup, makeTraining, setup, ymd } from "./helpers.js";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { addLogin, addTime, as, joinGroup, makeTraining, setup, ymd, keepData } from "./helpers.js";
 
 // ADR 0020 pull request 7, second part: the routes with a Ct, the null rule through other paths, reseal and its limits.
 let s: Awaited<ReturnType<typeof setup>>;
@@ -23,6 +23,7 @@ beforeAll(async () => {
   await key(a1.accountId);
   for (const sc of [1, 2, 3]) await Q("INSERT INTO club_scope (scope, epoch) VALUES ($1, 1) ON CONFLICT DO NOTHING", [sc]);
 });
+beforeEach(keepData(() => s.db));
 afterAll(() => s.close());
 
 const openGate = async () => {
@@ -41,7 +42,7 @@ describe("reseal below two keyed admins", () => {
 });
 
 describe("reseal", () => {
-  beforeAll(openGate);
+  beforeEach(openGate);
 
   it("writes two fields of one row in one batch, refuses a JS number without its index, and skips a current-epoch row at its true token", async () => {
     const p = await person("Two F", "{coach}");
@@ -128,14 +129,24 @@ describe("club-scope names on trainings, groups and calendar", () => {
 
 describe("J+S courses", () => {
   let courseId: string, trainingPerson: string;
-  it("takes course Cts: 400 next to an empty value and without id, nulled by a plaintext PATCH", async () => {
+  beforeEach(openGate);
+  /** A training with a time and one participant in its group; returns the body of a course on it. */
+  const arrange = async () => {
     const { sessionId, groupSessionId } = await makeTraining(s.db, ymd(-3), "18:00", []);
     const tt = await addTime(s.db, sessionId);
     const t = (await Q("SELECT training_id, weekday, to_char(start_time, 'HH24:MI') AS st FROM training_time WHERE id = $1", [tt]))[0];
     const g = (await Q("SELECT group_id AS g FROM group_session WHERE id = $1", [groupSessionId]))[0].g as string;
     trainingPerson = await person("Kurs P", "{participant}");
     await joinGroup(s.db, trainingPerson, g);
-    const base = { name: "Kurs", from: ymd(-10), to: ymd(10), times: [{ trainingId: t.training_id, weekday: t.weekday, startTime: t.st }] };
+    return { name: "Kurs", from: ymd(-10), to: ymd(10), times: [{ trainingId: t.training_id, weekday: t.weekday, startTime: t.st }] };
+  };
+  const course = async () => {
+    courseId = randomUUID();
+    expect((await adm("POST", "/js/courses", { ...(await arrange()), id: courseId })).statusCode).toBe(201);
+  };
+
+  it("takes course Cts: 400 next to an empty value and without id, nulled by a plaintext PATCH", async () => {
+    const base = await arrange();
     const [n, d, pl] = [ct(3), ct(3), ct(3)];
     expect((await adm("POST", "/js/courses", { ...base, ndsNumber: "123", place: "Ort", nameCt: n, ndsNumberCt: d, placeCt: pl })).statusCode).toBe(400); // no id
     expect((await adm("POST", "/js/courses", { ...base, id: randomUUID(), ndsNumber: "", nameCt: n, ndsNumberCt: d })).statusCode).toBe(400); // next to an empty value
@@ -151,6 +162,7 @@ describe("J+S courses", () => {
   });
 
   it("stores a course function with its id and Ct and serves both back", async () => {
+    await course();
     const f = `/js/courses/${courseId}/functions/${trainingPerson}`;
     const id = randomUUID(), c1 = ct(2);
     expect((await adm("PUT", f, { function: "hilfsleiter", id, functionCt: c1 })).statusCode).toBe(204); // the person's own function is leiter
@@ -182,6 +194,7 @@ describe("J+S courses", () => {
   });
 
   it("lists course people as ids and imports sealed numbers into gaps only, refusing a clash as a whole", async () => {
+    await course();
     const [a, b, c, d] = [await person("Imp A", "{participant}"), await person("Imp B", "{participant}"), await person("Imp C", "{participant}"), await person("Imp D", "{participant}")];
     const rows = (await adm("GET", "/js/course-people")).json();
     expect(JSON.stringify(rows)).not.toContain("Kurs P");
@@ -213,6 +226,7 @@ describe("J+S courses", () => {
 });
 
 describe("leaderFunctions", () => {
+  beforeEach(openGate);
   it("names rows, keeps the client rowId and refuses malformed lists", async () => {
     const { groupSessionId } = await makeTraining(s.db, ymd(-2), "18:00", []);
     const g = (await Q("SELECT group_id AS g FROM group_session WHERE id = $1", [groupSessionId]))[0].g as string;
