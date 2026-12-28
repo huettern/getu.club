@@ -7,10 +7,15 @@ FILL = {'[Betreiber]': 'OPERATOR_NAME', '[Adresse des Betreibers]': 'OPERATOR_AD
 def fill(s, env):
     for token, var in FILL.items():
         if env.get(var):
-            s = s.replace(token, html.escape(env[var]))
+            value = html.escape(env[var])
+            if var == 'OPERATOR_EMAIL':
+                value = f'<!--email_off-->{value}<!--/email_off-->'  # Cloudflare would replace the address, and `script-src 'none'` blocks the script that restores it.
+            s = s.replace(token, value)
     return s
 
 assert fill('[Betreiber] [Gerichtsstand]', {'OPERATOR_NAME': 'A & B', 'OPERATOR_JURISDICTION': ''}) == 'A &amp; B [Gerichtsstand]'
+assert fill('[E-Mail des Betreibers]', {'OPERATOR_EMAIL': 'a@example.ch'}) == '<!--email_off-->a@example.ch<!--/email_off-->'
+assert fill('[E-Mail des Betreibers]', {}) == '[E-Mail des Betreibers]'
 
 site = pathlib.Path(sys.argv[1])
 # Comments go last: docs/legal opens with internal drafting notes.
