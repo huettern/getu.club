@@ -135,8 +135,35 @@ info:
     /club/keys` first and say so on the page.
 
 
-    The contract release removes the plaintext properties, their copies and the
-    server computations that read them (ADR 0020 «Expand, migrate, contract»).
+    **The contract release (R3)** (ADR 0020 «Before the contract release»). The
+    server then holds no plaintext of a sealed field, and:
+
+    - Responses keep every property, so no generated client breaks, but answer a
+    plaintext property that has a `Ct`, and every copy of a sealed value (names
+    of people, groups, trainings, facilities, courses and lists, calendar
+    labels, the names in the attendance log), empty: a required string `""`, a
+    required number 0, a required array `[]`, a required function (`function`,
+    `coachFunction`) the constant `leiter`, a nullable property null, an
+    optional one absent. Where a description says that the contract release
+    removes a property, this is what it does; the property itself goes later,
+    once the minimum client versions allow it. An empty value is never data:
+    clients open the `Ct`, or resolve the id from the owning list, and show a
+    placeholder when neither works.
+
+    - `Me.name` is never empty before R3 and always empty after it. A client
+    that has chosen a club, sees an empty `Me.name` and holds none of the club's
+    keys shows its key notice (unlock, set up, or wait for an admin) in place of
+    the club's pages.
+
+    - Requests: the `Ct` alone is the value. A missing `Ct` where a value is
+    required is 400 `validation`; the plaintext properties become optional and
+    are ignored, never stored and never logged. `firstNameCt` and `lastNameCt`
+    stay optional, because a club has no people key until two club_admins have
+    set up theirs; clients then show the e-mail, else «Ohne Namen». A null
+    `coachFunctionCt` means `leiter`.
+
+    - Lists the server sorted by a name come in the order of their other sort
+    keys, then by id; clients sort by the opened name.
 servers:
   - url: /api/v2
 tags:
@@ -1438,10 +1465,21 @@ paths:
         400 `validation` too: a `presentCt` for an entry that ends up not
         recorded (nobody present, neither `empty` nor `skipped`), a `presentCt`
         for an entry whose rows did not change when no list is stored for it, a
-        `presentCount` without `presentCt`, a `presentCt` without `rowId`, the
-        same `personId` twice in `leaderFunctions`, and a `functionCt` for a
-        kept leader row that has no stored function. The `rowId` of a new entry
-        or leader row is chosen by the client.
+        `presentCount` other than 0 without `presentCt`, a `presentCt` without
+        `rowId`, the same `personId` twice in `leaderFunctions`, and a
+        `functionCt` for a kept leader row that has no stored function. The
+        `rowId` of a new entry or leader row is chosen by the client.
+
+        An entry that ends up not recorded (its last person was removed, by this
+        change or by the move rule, and it is neither `empty` nor `skipped`) has
+        no list: the client sends `presentCount: 0` without `presentCt`, with
+        `rowId` and `recordedAt` as read (409 `list_stale` as above). 400
+        `validation` together with `empty: true` or `skipped: true`, or when
+        somebody is present after the save. The contract release ignores `added`
+        and `removed`: an entry then changes only through `presentCt` with
+        `presentCount`, or through this `presentCount: 0`, and an entry with ids
+        in `added` or `removed` and neither of them is 400 `validation`, so no
+        change is lost silently.
 
         400 `validation`: date after today (Europe/Zurich), unknown group,
         unknown person or not an active participant, leader without a coaching
@@ -1507,8 +1545,9 @@ paths:
                         type: string
                         format: uuid
                         description: >-
-                          With `presentCt`: the entry's `rowId` as read, or a
-                          client-chosen id when it was null.
+                          With `presentCt` or `presentCount: 0`: the entry's
+                          `rowId` as read, or a client-chosen id when it was
+                          null.
                         x-data-class: structure
                       presentCt:
                         $ref: '#/components/schemas/Sealed'
@@ -1519,7 +1558,10 @@ paths:
                       presentCount:
                         type: integer
                         minimum: 0
-                        description: 'With `presentCt`: the number of ids in it.'
+                        description: >-
+                          With `presentCt`: the number of ids in it. 0 without
+                          `presentCt`: the entry is not recorded any more (see
+                          the operation).
                         x-data-class: structure
                       recordedAt:
                         type:
@@ -1527,8 +1569,8 @@ paths:
                           - 'null'
                         format: date-time
                         description: >-
-                          With `presentCt`: the entry's `recordedAt` as read
-                          (null: not recorded).
+                          With `presentCt` or `presentCount: 0`: the entry's
+                          `recordedAt` as read (null: not recorded).
                         x-data-class: structure
                       leaders:
                         type: array
@@ -1668,6 +1710,7 @@ paths:
   /pay:
     get:
       operationId: getPay
+      deprecated: true
       tags:
         - pay
       summary: Pay of everybody for a period
@@ -1741,6 +1784,7 @@ paths:
   /pay.csv:
     get:
       operationId: exportPay
+      deprecated: true
       tags:
         - pay
       summary: Pay of a period as a CSV
@@ -1790,6 +1834,7 @@ paths:
   /pay/{personId}:
     get:
       operationId: getPayPerson
+      deprecated: true
       tags:
         - pay
       summary: The Einsätze of one person for a period
@@ -2403,8 +2448,10 @@ paths:
         - rules
       summary: The full rule set
       description: >-
-        Role head_coach or club_admin. Trainings by position with their times
-        and groups (incl. regular coaches), archived ones included.
+        Role coach (read only; every write of the rule set stays with head_coach
+        and club_admin). Trainings by position with their times and groups
+        (incl. regular coaches), archived ones included. Coaches resolve the
+        training names of the plan from here.
       responses:
         '200':
           description: All trainings.
@@ -2840,8 +2887,9 @@ paths:
         - rules
       summary: Calendar entries
       description: >-
-        Role head_coach or club_admin. Entries that overlap `from`..`to`, sorted
-        by start date.
+        Role coach (read only; every write stays with head_coach and
+        club_admin). Entries that overlap `from`..`to`, sorted by start date.
+        Coaches resolve the calendar labels of the plan from here.
       parameters:
         - name: from
           in: query
@@ -4172,6 +4220,11 @@ paths:
                 properties:
                   name:
                     type: string
+                    description: >-
+                      The person's name for the greeting; `""` after the
+                      contract release (this page has no key), and clients then
+                      greet without a name.
+                    x-data-class: personal
                   email:
                     type:
                       - string
@@ -4719,6 +4772,7 @@ paths:
   /people/js-numbers/import:
     post:
       operationId: importJsNumbers
+      deprecated: true
       tags:
         - people
       summary: Read J+S numbers from the NDS «Teilnehmende» file
@@ -4777,6 +4831,7 @@ paths:
   /attendance/export/check:
     get:
       operationId: checkAttendanceExport
+      deprecated: true
       tags:
         - attendance
       summary: What an export would contain, and what is wrong with it
@@ -4890,6 +4945,7 @@ paths:
   /attendance/export:
     get:
       operationId: exportAttendance
+      deprecated: true
       tags:
         - attendance
       summary: Attendance as an NDS (AWK) file or a spreadsheet CSV
@@ -5310,6 +5366,7 @@ paths:
   /js/courses/{id}/export.csv:
     get:
       operationId: exportJsCourse
+      deprecated: true
       tags:
         - js
       summary: The NDS file or the spreadsheet of a course
@@ -5889,7 +5946,8 @@ paths:
       description: >-
         Platform admin only (403 otherwise). Lower-cased exact match, no search.
         For the add dialogs. `name` is that of the account's person in its last
-        opened club, null when there is no account.
+        opened club (always null after the contract release), null when there is
+        no account.
       parameters:
         - name: email
           in: query
@@ -9519,6 +9577,32 @@ components:
           x-extensible-enum:
             - leiter
             - hilfsleiter
+        leaderFunctions:
+          type: array
+          description: >-
+            Optional, always sent by `GET /me/einsaetze`: the saved Leitung rows
+            this Einsatz was built from. Clients open each `functionCt`:
+            `leiter` when any of them is `leiter`, else `hilfsleiter`, and count
+            `counts.leiter` and `counts.hilfsleiter` from the rows. While any
+            `functionCt` is null, `function` and `counts` of the server hold.
+          items:
+            type: object
+            required:
+              - rowId
+            properties:
+              rowId:
+                type: string
+                format: uuid
+                description: >-
+                  Id of the `attendance_leader` row, which the `ad` of
+                  `functionCt` names.
+                x-data-class: structure
+              functionCt:
+                $ref: '#/components/schemas/NullableSealed'
+                description: >-
+                  Optional, always sent by the server.
+                  `attendance_leader.function` sealed.
+                x-data-class: personal
         drove:
           type: boolean
     PayLeaders:
@@ -11266,6 +11350,11 @@ components:
           x-data-class: meta
         name:
           type: string
+          description: >-
+            The person's display name; `""` after the contract release (core
+            «Sealed fields»). Clients resolve it from `GET /people` by `id`, and
+            greet without a name while they cannot.
+          x-data-class: personal
         username:
           type:
             - string
@@ -11501,7 +11590,25 @@ components:
                 items:
                   type: string
                   format: uuid
-                  x-data-class: structure
+                  x-data-class: personal
+                description: >-
+                  Empty after the contract release: clients open `presentCt`,
+                  and use `presentIds` only while it is null.
+              rowId:
+                type:
+                  - string
+                  - 'null'
+                format: uuid
+                description: >-
+                  Optional, always sent by the server. Id of the stored list of
+                  this entry, which the `ad` of `presentCt` names.
+                x-data-class: structure
+              presentCt:
+                $ref: '#/components/schemas/NullableSealed'
+                description: >-
+                  Optional, always sent by the server. Who was present, as in
+                  `AttendanceDay.groups[].presentCt`.
+                x-data-class: personal
               leaders:
                 type: array
                 items:
@@ -11774,6 +11881,10 @@ components:
             - participant
             - leiter
             - hilfsleiter
+          description: >-
+            After the contract release `leiter` for everybody who leads: clients
+            then open `courseFunctionCt`, else the person's
+            `Person.coachFunctionCt`.
         courseFunction:
           $ref: '#/components/schemas/CoachFunction'
           description: >-
@@ -11828,7 +11939,10 @@ components:
         rows:
           type: integer
           minimum: 0
-          description: Lines the NDS file would have (without the header).
+          description: >-
+            Lines the NDS file would have (without the header). 0 after the
+            contract release: clients count the lines of the file they build
+            from `GET /attendance/period`.
         uncoveredSessions:
           type: integer
           minimum: 0
@@ -11858,7 +11972,10 @@ components:
               description: Course groups on those days.
             participants:
               type: integer
-              description: Distinct people present on Training days who were not Leitung.
+              description: >-
+                Distinct people present on Training days who were not Leitung. 0
+                after the contract release: clients count them from `GET
+                /attendance/period`.
             leaders:
               type: integer
               description: Distinct Leitung on Training days.
@@ -11965,6 +12082,11 @@ components:
                 properties:
                   name:
                     type: string
+                    description: >-
+                      The person's display name; the e-mail address of the
+                      account after the contract release, `""` without one (as
+                      `PlatformAdmin.name`, ADR 0012 decision 7).
+                    x-data-class: personal
                   pending:
                     type: boolean
                     description: True while the admin has no password yet.
@@ -12007,6 +12129,11 @@ components:
           format: uuid
         name:
           type: string
+          description: >-
+            The person's display name; the e-mail address of the account after
+            the contract release, `""` without one (as `PlatformAdmin.name`, ADR
+            0012 decision 7).
+          x-data-class: personal
         email:
           $ref: '#/components/schemas/NullableString'
         role:

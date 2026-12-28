@@ -28,7 +28,11 @@ info:
 
     **Sealed only** (ADR 0019 amendment 7): `Contest.nameCt`, `ContestEntry.categoryCt` and `ContestScore.valueCt` have no plaintext property, now or later. In requests they are required where the operation names them, in responses never null (`Sealed`); the rules above on plaintext, null ciphertexts and readers' fallbacks do not apply to them. A club without keys cannot store them (409 `key_epoch_stale` for club scope without an epoch, `key_setup_required` for people scope); clients check `GET /club/keys` first and say so on the page.
 
-    The contract release removes the plaintext properties, their copies and the server computations that read them (ADR 0020 «Expand, migrate, contract»).
+    **The contract release (R3)** (ADR 0020 «Before the contract release»). The server then holds no plaintext of a sealed field, and:
+    - Responses keep every property, so no generated client breaks, but answer a plaintext property that has a `Ct`, and every copy of a sealed value (names of people, groups, trainings, facilities, courses and lists, calendar labels, the names in the attendance log), empty: a required string `""`, a required number 0, a required array `[]`, a required function (`function`, `coachFunction`) the constant `leiter`, a nullable property null, an optional one absent. Where a description says that the contract release removes a property, this is what it does; the property itself goes later, once the minimum client versions allow it. An empty value is never data: clients open the `Ct`, or resolve the id from the owning list, and show a placeholder when neither works.
+    - `Me.name` is never empty before R3 and always empty after it. A client that has chosen a club, sees an empty `Me.name` and holds none of the club's keys shows its key notice (unlock, set up, or wait for an admin) in place of the club's pages.
+    - Requests: the `Ct` alone is the value. A missing `Ct` where a value is required is 400 `validation`; the plaintext properties become optional and are ignored, never stored and never logged. `firstNameCt` and `lastNameCt` stay optional, because a club has no people key until two club_admins have set up theirs; clients then show the e-mail, else «Ohne Namen». A null `coachFunctionCt` means `leiter`.
+    - Lists the server sorted by a name come in the order of their other sort keys, then by id; clients sort by the opened name.
 servers:
   - url: /api/v2
 security:
@@ -663,7 +667,8 @@ paths:
         `kind`, `durationMin` and `drivers` are last write wins. A group's `leaders`, when present, replace that group's saved list (sending the prefilled list saves it; the person's function in the active J+S course covering the session, else their own current function, is copied onto the row); omitted = unchanged. Leaders need role coach, head_coach or club_admin; a person may lead several groups. One transaction; returns the fresh day.
         `durationMin`: Training and Lagertag `null`; Trainingstag 240 or 300 (required); Wettkampf `null` or 60, 75, 90, 120, 150, 180, 210, 240, 270, 300. `drivers` (Fahrt, once per person and day): only on a Wettkampf day (an empty list otherwise, which also clears earlier drivers) and only people who lead a group that day after this save.
         The log gets a line for a changed leader list («Marco · Tu 1: Leitung Marco, Lea») and for changed drivers («Marco · Fahrt: Marco»).
-        Sealed lists (ADR 0020 decision 6, core «Sealed fields»): an entry may carry `presentCt`, the sealed list of everyone present in it after this save (an empty list for `empty` and `skipped`), with `rowId`, `presentCount` and `recordedAt` as read; `presentCt` needs no `added` or `removed`. The client applies the move rule above to the lists of that date itself and sends every entry whose list it changed. 409 `list_stale` when the entry's stored `recordedAt` or `rowId` differs from the one sent (the client re-reads, re-applies its change and retries). Until the contract release the server keeps applying `added` and `removed` and the move rule to its plaintext rows and keeps `presentCount` from them: a `presentCount` other than the number of people present after the save is 400 `validation`, and an entry whose plaintext rows change without a `presentCt` in this request (the move rule included) gets `presentCt` null. A leader row kept by a save keeps its `rowId`; `leaderFunctions` gives the `rowId` of new rows and the sealed copy of each leader's function, which the server stores next to the function it copies (400 `validation` for a person not in `leaders`). 400 `validation` too: a `presentCt` for an entry that ends up not recorded (nobody present, neither `empty` nor `skipped`), a `presentCt` for an entry whose rows did not change when no list is stored for it, a `presentCount` without `presentCt`, a `presentCt` without `rowId`, the same `personId` twice in `leaderFunctions`, and a `functionCt` for a kept leader row that has no stored function. The `rowId` of a new entry or leader row is chosen by the client.
+        Sealed lists (ADR 0020 decision 6, core «Sealed fields»): an entry may carry `presentCt`, the sealed list of everyone present in it after this save (an empty list for `empty` and `skipped`), with `rowId`, `presentCount` and `recordedAt` as read; `presentCt` needs no `added` or `removed`. The client applies the move rule above to the lists of that date itself and sends every entry whose list it changed. 409 `list_stale` when the entry's stored `recordedAt` or `rowId` differs from the one sent (the client re-reads, re-applies its change and retries). Until the contract release the server keeps applying `added` and `removed` and the move rule to its plaintext rows and keeps `presentCount` from them: a `presentCount` other than the number of people present after the save is 400 `validation`, and an entry whose plaintext rows change without a `presentCt` in this request (the move rule included) gets `presentCt` null. A leader row kept by a save keeps its `rowId`; `leaderFunctions` gives the `rowId` of new rows and the sealed copy of each leader's function, which the server stores next to the function it copies (400 `validation` for a person not in `leaders`). 400 `validation` too: a `presentCt` for an entry that ends up not recorded (nobody present, neither `empty` nor `skipped`), a `presentCt` for an entry whose rows did not change when no list is stored for it, a `presentCount` other than 0 without `presentCt`, a `presentCt` without `rowId`, the same `personId` twice in `leaderFunctions`, and a `functionCt` for a kept leader row that has no stored function. The `rowId` of a new entry or leader row is chosen by the client.
+        An entry that ends up not recorded (its last person was removed, by this change or by the move rule, and it is neither `empty` nor `skipped`) has no list: the client sends `presentCount: 0` without `presentCt`, with `rowId` and `recordedAt` as read (409 `list_stale` as above). 400 `validation` together with `empty: true` or `skipped: true`, or when somebody is present after the save. The contract release ignores `added` and `removed`: an entry then changes only through `presentCt` with `presentCount`, or through this `presentCount: 0`, and an entry with ids in `added` or `removed` and neither of them is 400 `validation`, so no change is lost silently.
         400 `validation`: date after today (Europe/Zurich), unknown group, unknown person or not an active participant, leader without a coaching role, `durationMin` not allowed for the kind, driver on a non-Wettkampf day or not a leader; with `perSession=true` a `sessionId` that is not a planned group session of the group that date, rows of the day for a group with a planned group session that date, or two entries for one group and session; without it, any `sessionId`.
       requestBody:
         required: true
@@ -688,10 +693,10 @@ paths:
                       sessionId: { type: [string, 'null'], format: uuid, description: 'Only with `perSession=true`: the session; absent or null: the group''s rows of the day.', x-data-class: structure }
                       added: { type: array, items: { type: string, format: uuid } }
                       removed: { type: array, items: { type: string, format: uuid } }
-                      rowId: { type: string, format: uuid, description: 'With `presentCt`: the entry''s `rowId` as read, or a client-chosen id when it was null.', x-data-class: structure }
+                      rowId: { type: string, format: uuid, description: 'With `presentCt` or `presentCount: 0`: the entry''s `rowId` as read, or a client-chosen id when it was null.', x-data-class: structure }
                       presentCt: { $ref: 'crypto.yaml#/components/schemas/Sealed', description: 'The present list of this entry after the save (see the operation).', x-data-class: personal }
-                      presentCount: { type: integer, minimum: 0, description: 'With `presentCt`: the number of ids in it.', x-data-class: structure }
-                      recordedAt: { type: [string, 'null'], format: date-time, description: 'With `presentCt`: the entry''s `recordedAt` as read (null: not recorded).', x-data-class: structure }
+                      presentCount: { type: integer, minimum: 0, description: 'With `presentCt`: the number of ids in it. 0 without `presentCt`: the entry is not recorded any more (see the operation).', x-data-class: structure }
+                      recordedAt: { type: [string, 'null'], format: date-time, description: 'With `presentCt` or `presentCount: 0`: the entry''s `recordedAt` as read (null: not recorded).', x-data-class: structure }
                       leaders: { type: array, items: { type: string, format: uuid }, description: 'Replaces the group saved leaders; omitted = unchanged.' }
                       leaderFunctions:
                         type: array
@@ -756,6 +761,7 @@ paths:
   /pay:
     get:
       operationId: getPay
+      deprecated: true
       tags: [pay]
       summary: Pay of everybody for a period
       description: |
@@ -796,6 +802,7 @@ paths:
   /pay.csv:
     get:
       operationId: exportPay
+      deprecated: true
       tags: [pay]
       summary: Pay of a period as a CSV
       description: |
@@ -819,6 +826,7 @@ paths:
   /pay/{personId}:
     get:
       operationId: getPayPerson
+      deprecated: true
       tags: [pay]
       summary: The Einsätze of one person for a period
       description: |
@@ -1202,7 +1210,7 @@ paths:
       operationId: listTrainings
       tags: [rules]
       summary: The full rule set
-      description: Role head_coach or club_admin. Trainings by position with their times and groups (incl. regular coaches), archived ones included.
+      description: Role coach (read only; every write of the rule set stays with head_coach and club_admin). Trainings by position with their times and groups (incl. regular coaches), archived ones included. Coaches resolve the training names of the plan from here.
       responses:
         '200':
           description: All trainings.
@@ -1463,7 +1471,7 @@ paths:
       operationId: listCalendar
       tags: [rules]
       summary: Calendar entries
-      description: Role head_coach or club_admin. Entries that overlap `from`..`to`, sorted by start date.
+      description: Role coach (read only; every write stays with head_coach and club_admin). Entries that overlap `from`..`to`, sorted by start date. Coaches resolve the calendar labels of the plan from here.
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date } }
@@ -2467,6 +2475,15 @@ components:
           type: array
           items: { $ref: '#/components/schemas/PersonRef' }
         function: { type: string, x-extensible-enum: [leiter, hilfsleiter] }
+        leaderFunctions:
+          type: array
+          description: 'Optional, always sent by `GET /me/einsaetze`: the saved Leitung rows this Einsatz was built from. Clients open each `functionCt`: `leiter` when any of them is `leiter`, else `hilfsleiter`, and count `counts.leiter` and `counts.hilfsleiter` from the rows. While any `functionCt` is null, `function` and `counts` of the server hold.'
+          items:
+            type: object
+            required: [rowId]
+            properties:
+              rowId: { type: string, format: uuid, description: 'Id of the `attendance_leader` row, which the `ad` of `functionCt` names.', x-data-class: structure }
+              functionCt: { $ref: 'crypto.yaml#/components/schemas/NullableSealed', description: 'Optional, always sent by the server. `attendance_leader.function` sealed.', x-data-class: personal }
         drove: { type: boolean }
     PayLeaders:
       type: object

@@ -84,7 +84,7 @@ paths:
                 type: object
                 required: [name, purpose, passwordMinLength, expiresAt]
                 properties:
-                  name: { type: string }
+                  name: { type: string, description: 'The person''s name for the greeting; `""` after the contract release (this page has no key), and clients then greet without a name.', x-data-class: personal }
                   email: { type: [string, 'null'], description: 'The address the link was made for (shown read-only). Never null for a link that can be used: a link with no e-mail is 404 `invite_invalid`.' }
                   purpose: { type: string, x-extensible-enum: [invite, reset, verify_email] }
                   expiresAt: { type: string, format: date-time }
@@ -410,7 +410,7 @@ components:
       properties:
         id: { type: string, format: uuid, description: 'The person id in the chosen club, the chosen person while `actingBy` is set; the account id while no club is chosen.' }
         accountId: { type: string, format: uuid, description: 'The account id of the login, with or without a chosen club and also while acting as another person: the `account_id` the key setup, unlock wraps and signatures bind (crypto spec §4.1, §6.2).', x-data-class: meta }
-        name: { type: string }
+        name: { type: string, description: 'The person''s display name; `""` after the contract release (core «Sealed fields»). Clients resolve it from `GET /people` by `id`, and greet without a name while they cannot.', x-data-class: personal }
         username: { type: [string, 'null'], description: Null once the e-mail is verified. }
         email: { type: [string, 'null'], description: 'Verified or suggested address; see `emailVerified`.' }
         emailVerified: { type: boolean }

@@ -157,7 +157,7 @@ paths:
       operationId: lookupPlatformAccount
       tags: [platform]
       summary: Does an account with this e-mail exist?
-      description: Platform admin only (403 otherwise). Lower-cased exact match, no search. For the add dialogs. `name` is that of the account's person in its last opened club, null when there is no account.
+      description: Platform admin only (403 otherwise). Lower-cased exact match, no search. For the add dialogs. `name` is that of the account's person in its last opened club (always null after the contract release), null when there is no account.
       parameters:
         - { name: email, in: query, required: true, schema: { type: string, minLength: 3, maxLength: 200 } }
       responses:
@@ -633,7 +633,7 @@ components:
                 type: object
                 required: [name, pending]
                 properties:
-                  name: { type: string }
+                  name: { type: string, description: 'The person''s display name; the e-mail address of the account after the contract release, `""` without one (as `PlatformAdmin.name`, ADR 0012 decision 7).', x-data-class: personal }
                   pending: { type: boolean, description: True while the admin has no password yet. }
             openInvites: { type: integer, description: 'Unused, unexpired one-time links of the club.' }
             lastLoginAt: { type: [string, 'null'], format: date-time, description: Newest login of a member. }
@@ -651,7 +651,7 @@ components:
       properties:
         personId: { type: string, format: uuid }
         accountId: { type: string, format: uuid }
-        name: { type: string }
+        name: { type: string, description: 'The person''s display name; the e-mail address of the account after the contract release, `""` without one (as `PlatformAdmin.name`, ADR 0012 decision 7).', x-data-class: personal }
         email: { $ref: 'core.yaml#/components/schemas/NullableString' }
         role: { $ref: '#/components/schemas/MemberRole' }
         login: { type: string, x-extensible-enum: [active, invited, locked, never], description: '`locked` before `active` before `invited` (an open one-time link) before `never`.' }

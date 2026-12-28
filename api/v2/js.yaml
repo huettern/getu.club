@@ -7,6 +7,7 @@ paths:
   /people/js-numbers/import:
     post:
       operationId: importJsNumbers
+      deprecated: true
       tags: [people]
       summary: Read J+S numbers from the NDS «Teilnehmende» file
       description: |
@@ -37,6 +38,7 @@ paths:
   /attendance/export/check:
     get:
       operationId: checkAttendanceExport
+      deprecated: true
       tags: [attendance]
       summary: What an export would contain, and what is wrong with it
       description: |
@@ -85,6 +87,7 @@ paths:
   /attendance/export:
     get:
       operationId: exportAttendance
+      deprecated: true
       tags: [attendance]
       summary: Attendance as an NDS (AWK) file or a spreadsheet CSV
       description: |
@@ -264,6 +267,7 @@ paths:
   /js/courses/{id}/export.csv:
     get:
       operationId: exportJsCourse
+      deprecated: true
       tags: [js]
       summary: The NDS file or the spreadsheet of a course
       description: |
@@ -426,7 +430,9 @@ components:
               plannedMinutes: { type: [integer, 'null'], description: 'Optional, always sent by the server. Length of the session in minutes.' }
               cancelled: { type: boolean }
               courseIds: { type: array, items: { type: string, format: uuid, x-data-class: structure } }
-              presentIds: { type: array, items: { type: string, format: uuid, x-data-class: structure } }
+              presentIds: { type: array, items: { type: string, format: uuid, x-data-class: personal }, description: 'Empty after the contract release: clients open `presentCt`, and use `presentIds` only while it is null.' }
+              rowId: { type: [string, 'null'], format: uuid, description: 'Optional, always sent by the server. Id of the stored list of this entry, which the `ad` of `presentCt` names.', x-data-class: structure }
+              presentCt: { $ref: 'crypto.yaml#/components/schemas/NullableSealed', description: 'Optional, always sent by the server. Who was present, as in `AttendanceDay.groups[].presentCt`.', x-data-class: personal }
               leaders:
                 type: array
                 items:
@@ -526,7 +532,7 @@ components:
       properties:
         personId: { type: string, format: uuid }
         name: { type: string }
-        inCourseAs: { type: string, x-extensible-enum: [participant, leiter, hilfsleiter] }
+        inCourseAs: { type: string, x-extensible-enum: [participant, leiter, hilfsleiter], description: 'After the contract release `leiter` for everybody who leads: clients then open `courseFunctionCt`, else the person''s `Person.coachFunctionCt`.' }
         courseFunction: { $ref: 'core.yaml#/components/schemas/CoachFunction', description: 'Present only when the course sets a function for the person (`PUT /js/courses/{id}/functions/{personId}`).', x-data-class: js }
         courseFunctionId: { type: [string, 'null'], format: uuid, description: 'Optional, always sent by the server. Id of the course''s entry for the person, which the `ad` of `courseFunctionCt` names; null without one.', x-data-class: structure }
         courseFunctionCt: { $ref: 'crypto.yaml#/components/schemas/NullableSealed', description: 'Optional, always sent by the server.', x-data-class: personal }
@@ -545,7 +551,7 @@ components:
       properties:
         from: { type: string, format: date }
         to: { type: string, format: date }
-        rows: { type: integer, minimum: 0, description: 'Lines the NDS file would have (without the header).' }
+        rows: { type: integer, minimum: 0, description: 'Lines the NDS file would have (without the header). 0 after the contract release: clients count the lines of the file they build from `GET /attendance/period`.' }
         uncoveredSessions: { type: integer, minimum: 0, description: 'Planned sessions of the period that no active course covers (see the operation).', x-data-class: structure }
         counts:
           type: object
@@ -553,7 +559,7 @@ components:
           properties:
             days: { type: integer, description: 'Training days with a recorded, non-empty course group (only Training is in the NDS file).' }
             groups: { type: integer, description: 'Course groups on those days.' }
-            participants: { type: integer, description: 'Distinct people present on Training days who were not Leitung.' }
+            participants: { type: integer, description: 'Distinct people present on Training days who were not Leitung. 0 after the contract release: clients count them from `GET /attendance/period`.' }
             leaders: { type: integer, description: 'Distinct Leitung on Training days.' }
             trainings: { type: integer, description: 'Days of kind Training.' }
             competitions: { type: integer, description: 'Days of kind Wettkampf; not in the NDS file (shown as «nicht im Export»).' }

@@ -97,7 +97,7 @@ Each sealed value is a `bytea` column `<column>_ct` holding the §5 envelope (AD
 
 - The schema that owns a sealed column gains `<property>Ct`: `Sealed` in requests (optional), `type: [string, 'null']` in responses (null while not sealed). `Person` gains `firstNameCt` and `lastNameCt`; `name` keeps being sent until the contract.
 - A create of a row with a sealed column accepts a client-chosen `id` (uuid), required together with any `Ct`, because the `ad` names the row before the server has seen it; 409 on a duplicate.
-- Copies of a sealed field inside other schemas (a person's name in a slot, a group's name in the plan, the course name in a preview) get no `Ct`; they go in the contract, and clients resolve the id from the owning list they already load and open. Since 2026-12-23 `PlanPreview.skipped[]` (`calendarEntryId`, `trainingId`), `Clash.groups[]` (`trainingId`, `groupId`), `PlanItem` (`trainingId`, `groups[].groupId`) and `CoachName` (`personId`) carry those ids, and the copied names are marked deprecated.
+- Copies of a sealed field inside other schemas (a person's name in a slot, a group's name in the plan, the course name in a preview) get no `Ct`; they are answered empty from the contract release on, and clients resolve the id from the owning list they already load and open. Since 2026-12-23 `PlanPreview.skipped[]` (`calendarEntryId`, `trainingId`), `Clash.groups[]` (`trainingId`, `groupId`), `PlanItem` (`trainingId`, `groups[].groupId`) and `CoachName` (`personId`) carry those ids, and the copied names are marked deprecated.
 - Attendance (`PUT /attendance/{date}`): each group item gains `presentCt`, `presentCount` and `recordedAt` as read (409 `list_stale` when it changed; the client re-reads, re-applies its change, retries). The client applies ADR 0015's move rule to the lists of that date and sends every list it changed. Until the contract the deltas stay and the server keeps its rule on the plaintext rows.
 - Server computations that read a sealed column move into the web in M6.3 and leave the server in the contract: the AWK and sheet export and its check, the J+S number import, J+S course people, `people` and `missingNumbers` counts and `GET /js/missing-numbers` (out of the v2 contract since 2026-12-23; clients use `GET /js/course-people`), pay overview, per person and CSV (rates are `js`), the display-name disambiguation of `039`, every sort by name, and the password rule. `GET /me/einsaetze` keeps its counts on plaintext ids; a split by function moves to the client.
 
@@ -127,6 +127,8 @@ Every new column, with `COMMENT ON COLUMN … IS 'class: <class>'`:
 | `attendance_group.id`, `setting.id`, `packet_getu_element_list_item.id`; with decision for Noah 1 (b) also `attendance_leader.id`, `js_course_function.id` | structure | row ids for the `ad` |
 | API only: `Me.accountId` | meta | the account id, as `account_key.account_id` |
 | API only (pull request 7): client-chosen `id` on creates, `rowId`, `courseFunctionId`, `leaderFunctions[].personId`, `presentCount`, `jsNumberBidx` | structure | the row ids, count and blind index above under API names |
+| API only (before the contract release): `AttendancePeriod.entries[].rowId`, `Einsatz.leaderFunctions[].rowId` | structure | row ids for the `ad` |
+| API only (before the contract release): `AttendancePeriod.entries[].presentCt`, `Einsatz.leaderFunctions[].functionCt` | personal | `attendance_group.present_ct`, `attendance_leader.function_ct` |
 
 Reclassified (privacy updates `docs/privacy/data-inventory.md` in the pull requests): `js_course_function.person_id` js → structure and `attendance_leader.person_id`, `attendance_driver.person_id` personal → structure (decision for Noah 1); the catalogue columns of decision 4 club_words → structure. API properties carry the same class in `x-data-class` (ADR 0002 decision 4); `crypto.yaml` has it on every property.
 
@@ -137,7 +139,7 @@ Numbering: placeholders `<m>` to `<m+4>`. At merge each gets the highest applied
 1. **`<m>_account_keys.sql`** (core, `045`, pull request 2a, before R1; it only adds): the `account` columns (salt filled with `overlay(uuid_send(gen_random_uuid()) placing substring(uuid_send(gen_random_uuid()) from 1 for 3) from 7)`, 16 uniform random bytes, then `NOT NULL`), `account_key`, `account_unlock`, `privacy_acceptance`, `club_scope`, `club_key_wrap`, `club_roster` (`REVOKE UPDATE, DELETE` from `getu_app`), `club_escrow`, comments, grants.
 2. **`<m+1>_sealed_columns.sql`** (core, R2): the core `_ct` columns, their scope CHECKs, `js_number_bidx` and its unique index, the new `id` columns, `attendance_group.present_count` filled from `attendance`.
 3. **`<m+2>_getu_sealed.sql`** (packet, R2): the packet `_ct` columns, `packet_getu_element_list_item.id`, the catalogue class comments.
-4. **`<m+3>_drop_plaintext.sql`** (core, R3): first a precondition that raises, naming table, column and row count, for any plaintext value without its ciphertext (and any `attendance` row whose group activity has no `present_ct`); then `NOT NULL` on the `_ct` columns whose plaintext was `NOT NULL`, and the drops: the plaintext columns of decision 4, `person.name` with the trigger and functions of `039`, the `022` index, `attendance`, `setting.value` for `payRates` (the column becomes nullable), and scrypt hashes still left (those accounts log in after a reset).
+4. **`<m+3>_drop_plaintext.sql`** (core, R3): first a precondition that raises, naming table, column and row count, for any plaintext value without its ciphertext (and any `attendance` row whose group activity has no `present_ct`); then `NOT NULL` on the `_ct` columns whose plaintext was `NOT NULL`, except `person.first_name_ct`, `last_name_ct` and `coach_function_ct` ([«Before the contract release»](#before-the-contract-release) decision 5), and the drops: the plaintext columns of decision 4, `person.name` with the trigger and functions of `039`, the `022` index, `attendance`, `setting.value` for `payRates` (the column becomes nullable), and scrypt hashes still left (those accounts log in after a reset).
 5. **`<m+4>_getu_drop_plaintext.sql`** (packet, R3): the same precondition and drops for the packet columns and `packet_getu_element_list_assignee`.
 
 ### Expand, migrate, contract
@@ -149,7 +151,7 @@ Numbering: placeholders `<m>` to `<m+4>`. At merge each gets the highest applied
 | Keys, migrate | M6.2 store builds, released before R1 (they keep the old password flow until they have once seen `prelogin` answer, remembered per device); the web with R1; then key builds without the old flow, and the minimums are raised to them (a setting) | none | each client sets up its account key at the next login, a scrypt account after the mailed link; the first club_admin creates the club keys, the roster and the club recovery sheet; a second club_admin completes key setup | after the second raise, M6.2 builds: 426 |
 | Fields, expand | R2 | `<m+1>`, `<m+2>` | `Ct` siblings, client ids, `/club/reseal`, decision 5 | key builds keep working; their plaintext writes null the ciphertext |
 | Fields, migrate | the web with R2; M6.3 store builds (write plaintext and ciphertext); then the minimums are raised to them; then a club_admin runs the reseal in the web until `remaining` is 0 (M6.5) | none | none | after the third raise, key builds: 426 |
-| Contract | R3, after the reseal is done and ADR 0012 decisions 1 and 3 are in | `<m+3>`, `<m+4>` | plaintext properties, embedded copies, the scrypt branch of `login`, `password_upgrade_required` and the server computations of decision 6 removed | below the minimum: 426 |
+| Contract | R3, after the reseal is done and ADR 0012 decisions 1 and 3 are in | `<m+3>`, `<m+4>` | plaintext properties and embedded copies answered empty ([«Before the contract release»](#before-the-contract-release) decision 2); the scrypt branch of `login`, `password_upgrade_required` and the server computations of decision 6 removed | below the minimum: 426 |
 
 - Rollback. R1 and R2 only add; the previous tag runs on their schema, except that accounts upgraded under R1, and devices that have seen `prelogin` answer, cannot log in on a pre-R1 tag until it rolls forward. R3 drops columns: once it has run, the rollback is the dump restore of ADR 0014 decision 9, allowed only until the next club write. A failing precondition stops the start, leaves the schema intact, and the previous tag runs.
 - After R3: the fresh baseline for new installations (ADR 0001 decision 1, ADR 0014 decision 10).
@@ -178,7 +180,7 @@ In this order. Every migration, crypto or auth pull request gets `security` and 
     - Settled 2026-12-23 (was open for pull requests 8 and 11): each `AttendanceDay.groups[]` entry carries `courseFunctions` (`personId`, `rowId`, `functionCt`), the `js_course_function` rows of the active J+S course covering its session; for every new leader row, prefilled or added by hand, the client copies that person's item, else `Person.coachFunctionCt` (`core.yaml`). A prefilled leader's plaintext `function` is the one a save copies.
 8. **Fields in the web** (coder-web, Sonnet; `swiss`). Opens and seals every field, opening each ciphertext it built before writing it (spec change 10), writes both; the server computations of decision 6 with the server's golden files; the reseal page for club_admins, which opens older epochs under either signer rule of ADR 0021 decision 1. Check: `pnpm test`, `pnpm build`.
 9. **Fields on Android** and 10. **on iOS** (Sonnet). The daily-task fields (plan, calendar, attendance with lists and the move rule, elements), writing both, each ciphertext opened before it is written. Check: `pnpm android:test`, `pnpm ios:test` with `fields.json`.
-11. **Contract** (coder-api, Sonnet). Owns `<m+3>`, `<m+4>`, the plaintext removed from contract and server code, the migration test (one unsealed value per field makes the start fail and leaves the schema intact). Check: as 2.
+11. **Contract** (coder-api, Sonnet). Starts after steps 1 to 4 of [«Before the contract release»](#before-the-contract-release). Owns `<m+3>`, `<m+4>`, the plaintext removed from server code and answered empty, the request schemas of its decision 4, the deprecated operations removed, the seed and the CLIs, the migration test (one unsealed value per field makes the start fail and leaves the schema intact). Check: as 2.
 12. **Baseline** (coder-api, Sonnet). ADR 0001 decision 1 with its CI comparison.
 
 Privacy items per pull request (privacy review; each names what the pull request must carry, `code/docs/privacy/data-inventory.md` = «inventory», `docs/legal/06-bearbeitungsverzeichnis.md` = «record», metadata list = `code/docs/legal/05` §2 table):
@@ -199,6 +201,132 @@ Open points the privacy review found (decisions 4 and 5 settle the first two; PR
 - `prelogin` for a known account answers its stored parameters, an unknown e-mail the defaults; once an account's parameters are raised (decision 2 last line of «Not in this record») the answer tells that the account exists. Keep stored parameters equal to the defaults until a raise route exists, or answer unknown e-mails with a derived value from a small fixed set.
 
 Outside the code repository: `reliability` writes the R1 to R3 runbook steps (`usernameLoginUntil` passed and store builds live before R1, the three minimum raises, the reseal run on production) and decides with Noah whether R3 gets the production drill; the precondition already refuses to drop unsealed data. `PRELOGIN_SECRET` goes to the hosts.
+
+## Before the contract release
+
+Amendment, 2026-12-28, for pull request 11. R3 is the release that runs `<m+3>` and `<m+4>`. Everything below that is marked «now» is additive on R2 and ships before the reseal; everything marked «R3» belongs to pull request 11. Released apps see optional properties they ignore and two 403 answers that become 200.
+
+### Decisions
+
+1. **Coaches read the rule set.** `GET /trainings` and `GET /calendar` open to the role coach, read only (now). Every write and `GET /calendar/affected` stay with head_coach and club_admin. Both hold club words (scope 1, which every coach holds) and structure that a coach already sees in the plan, except archived trainings, which is accepted. Rejected: `Ct` copies of the names in the plan (a second place to reseal and rotate); a separate route for names (the lists exist).
+2. **Responses keep their properties, empty.** After R3 a plaintext property with a `Ct`, and every copy of a sealed value, is `""`, 0, `[]`, the constant `leiter` for a required function, null, or absent, by its type (the exact rule is in the contract, core «Sealed fields»; precedent `AuditEntry.actor`, ADR 0012). The generated iOS and Android clients require `name` and would fail to decode an answer without it. The properties are really removed later, after pull request 12, once the minimum versions exclude every build that requires them. Rejected: making `name` optional now (released builds still require it); a v3 (ADR 0014 decision 11); a placeholder text from the server (clients could not tell it from data).
+3. **An empty `Me.name` means R3 is live and no name is resolved yet.** Clients take their own name, and that of `Me.actingBy`, from the opened `GET /people` by id. With a club chosen, an empty served name and none of the club's keys on the device, a client shows its existing key notice in place of the club's pages; account, key and platform pages stay reachable. This also keeps a locked device from writing. Where a name is missing for another reason: greet without a name, show the e-mail where the answer has one, else «Ohne Namen». Rejected: a placeholder in every screen; a new flag in `Me`.
+4. **Requests.** At R3 the plaintext request properties become optional, are ignored, and are never stored or logged; the `Ct` is the value, and a missing required one is 400 `validation`. The schemas change in pull request 11, not now. Builds made after R3 send the `Ct` only.
+5. **People without a name.** A person created by the platform, by the CLI or before two club_admins hold keys cannot have a sealed name (crypto spec §7). `person.first_name_ct`, `last_name_ct` and `coach_function_ct` therefore stay nullable; a null function means `leiter`. `POST /people` accepts a coach without a name at R3; a club_admin adds it once the gate is open. The gate itself stays.
+6. **Clearing an attendance entry.** Today only the ids in `removed` say that nobody is left in an entry. New signal: `presentCount: 0` without `presentCt` (now). At R3 the server ignores `added` and `removed`, and refuses an entry that carries ids there with neither `presentCt` nor `presentCount: 0`, so an old build gets an error instead of losing a change.
+7. **Printing in the apps.** The app builds the handout as HTML from the list it has already opened, in the layout of `ElementPrint.tsx`, and loads it into the web view it already prints from: text escaped, JavaScript off, no session cookie, pictograms fetched with the app's API client and embedded as `data:` URIs. Rejected: handing keys to the web view (they would enter a web page the server delivers); injecting opened values into the served page (needs JavaScript and a trusted page); a native renderer (a second layout for two platforms).
+8. **Platform names.** Where the platform sees a person (`PlatformClub.admins[].name`, `PlatformMember.name`), `name` is the account's e-mail address at R3, as `PlatformAdmin.name` and `Backup.person` are already (ADR 0012 decision 7). `GET /platform/accounts` answers `name` null, and `PlatformFeedback.person` is null. No new property.
+9. **Guests in a J+S course.** `GET /js/courses/{id}/people` and `GET /js/course-people` list, besides leaders and members of the course groups, everyone who was once present there. That union needs the plaintext rows and ends at R3. The export preview still names a guest without a J+S number, from the period feed. Rejected: resolving guests in the course list from the period feed (a whole season of lists opened for a rare case).
+10. **Operations that end at R3** are marked `deprecated` now: `GET /pay`, `/pay.csv`, `/pay/{personId}`, `/attendance/export`, `/attendance/export/check`, `/js/courses/{id}/export.csv` and `POST /people/js-numbers/import`. No client of this repository calls them.
+
+### State of the known gaps
+
+| Gap | State |
+|---|---|
+| Embedded names in slots, plan and log, web | done; `apps/web/src/crypto/data.ts` resolves by id. `GET /js/missing-numbers` is out of v2 and replaced by `/js/course-people` |
+| Ids in `PlanPreview.skipped[]`, `Clash.groups[]`, `PlanItem` | done in contract and server |
+| Coach and `GET /trainings`, `GET /calendar` | decision 1; task api, web |
+| `Me.name` | decisions 2 and 3; Android and iOS resolve it, the web does not; task web, Android, iOS |
+| Print | decision 7; task Android, iOS |
+| `Backup.person` | done (e-mail address) |
+| `PlatformFeedback.person` | decision 8; R3 |
+
+### Response properties after R3
+
+«Done» means that every client already reads the replacement. Properties not listed have no plaintext of a sealed field.
+
+| Property | Class | Source after R3 | Status |
+|---|---|---|---|
+| `Me.name`, `Me.actingBy.name` | personal | `GET /people` by id (decision 3) | Android, iOS done, except the empty case; task web, Android, iOS |
+| invite `name` (public) | personal | none; greet without a name | task web |
+| `Person`, `Participant`: `firstName`, `lastName`, `jsNumber`, `coachFunction` | personal, js | own `Ct`; `name` is computed from the opened parts | done |
+| `PersonRef.name` in slots, absences, feedback, imports, hints, `regularCoaches`, `CoachName.name`, head coaches, acting options | personal | `GET /people` by id | done |
+| Group, training, facility, calendar entry: `name`, `level`, `label`, and their copies (`GroupBase`, `TrainingRef`, `FacilityRef`, `Day.calendar`, `BoardEntry.myConflict`, `PlanItem`, `PlanPreview.skipped`, `Clash`, `Tasks`) | club_words | own `Ct`; copies by id | done; for a plain coach decision 1 |
+| `AttendanceDay.groups[].presentCt`, `leaders[].function`, `courseFunctions[].function` | personal | own `Ct` | done |
+| `AttendanceDay.groups[].members[]` | personal | only active home members; people present from another group come from the opened list and `GET /people` | task web, Android, iOS |
+| `AttendanceLeader.function` of a prefilled leader (`rowId` null) | personal | course function, else the person's `coachFunctionCt` | iOS done; task web, Android |
+| `AttendanceDay.log[]`: `text`, names | personal | sentence built from ids | done |
+| `AttendancePeriod.entries[].presentIds` | personal | new `presentCt` with `rowId` | contract done; task api, web |
+| `AttendancePeriod.entries[].leaders[].function` | personal | own `functionCt` | done |
+| `Einsatz.function`, `MyEinsaetze.counts` | personal | new `leaderFunctions[]` | contract done; task api, web, Android, iOS |
+| `PayLeaders` | personal | own `functionCt` | done |
+| `PayRates` numbers | js | `valueCt` | done |
+| `JsCourse`: `name`, `ndsNumber`, `place` | js | own `Ct` | done |
+| `JsCoursePerson`: `name`, `groups[].name`, `courseFunction` | personal, club_words | by id; `courseFunctionCt` | done |
+| `JsCoursePerson.jsNumber` | js | `Person.jsNumberCt` by `personId` | task web |
+| `JsCoursePerson.inCourseAs` | personal | `participant` stays; for leaders `courseFunctionCt`, else `coachFunctionCt` | task web |
+| `JsExportPreview`: `rows`, `no_number` | js | counted from the period feed | done |
+| `JsExportPreview.counts.participants`, `warnings[].groupName` | structure, club_words | counted from the period feed; by `groupId` | task web |
+| `ElementList`: `name`, `items[].note`, hint `body` | club_words | own `Ct` | done |
+| `ElementList`: `people`, `groups` | personal | ids of `assigneesCt`, names by id | Android, iOS done; task web |
+| `ElementDetail.lists[].name` | club_words | the element lists by id | Android, iOS done; task web |
+| `Feedback.text`, screenshot | personal | sealed to the platform (ADR 0024) | done |
+| `PlatformClub.admins[].name`, `PlatformMember.name`, `GET /platform/accounts` `name`, `PlatformFeedback.person` | personal | decision 8 | R3 |
+| `AuditEntry.actor`, `text` | personal | ids | done |
+
+### Server code that reads plaintext
+
+Lines as of commit `53bb33f`, all under `apps/api/src`. «Removed» and «replaced» are pull request 11 unless the row says now.
+
+| Code | What it does | After R3 |
+|---|---|---|
+| `auth.ts:53,134,462,489`, `gymnasts.ts:14`, `schedule.ts:13,25,36,116`, `rules.ts:28,49`, `board.ts:135`, `js.ts:25,42-47`, `elementLists.ts:17,73,80,81,105`, `elements.ts:238`, `feedback.ts:17`, `attendance.ts:81,353` | select names into answers | empty values of decision 2 |
+| `auth.ts:489`, `gymnasts.ts:24`, `rules.ts:28,33,49,91,263,273`, `schedule.ts:27,38,103,113`, `getuGroups.ts:15`, `board.ts:44,135`, `js.ts:57,102,174,248`, `elementLists.ts:80,81` | sort by name or label | position, date, time, then id; clients sort by the opened name |
+| `planning.ts:18-24`, `plan.ts:98,150` | names in the plan preview | names dropped, ids stay; the plan itself uses ids only |
+| `auth.ts:402` | invite greeting | `""` |
+| `auth.ts:424-425` | v1 password rule with the name | removed with v1 |
+| `auth.ts:492-521`, `gymnasts.ts:53-113`, `people.ts:15-88` | create and change people, compare old and new names, name lock, log of changed fields | `Ct` only; a sent `Ct` counts as changed; lock and display name removed |
+| `people.ts` `removePerson` | keeps a former participant who has attendance rows (foreign key) | the row is deleted; the id stays inside old sealed lists (residual risk below) |
+| `clubs.ts:18-29,42-49,73-80`, `platform.ts:20,34,66-74,140-143,183-193` | names of known accounts, member lists | e-mail (decision 8); creating a member needs no name |
+| `attendance.ts:30` | «skipped» while no row in `attendance` | `present_count = 0` |
+| `attendance.ts:79-101` | members plus people present from elsewhere | active home members only |
+| `attendance.ts:114-128` | German log line | `""` |
+| `attendance.ts:175-335` | deltas, move rule, count check | `presentCt` and `presentCount`; the client applies the move rule (decision 6 for cleared entries, accepted now) |
+| `attendance.ts:286-295` | default function of a new leader row | `leaderFunctions` required for a new row |
+| `nds.ts:36-128` `buildAwk`, `buildSheet`; `/attendance/export`, `/attendance/export/check`; the import with `parseTeilnehmende` | NDS files and J+S number import | removed; the web does both |
+| `nds.ts:139-172` `buildPeriod` | period feed | gives `rowId` and `presentCt` now; `presentIds` `[]` at R3 |
+| `js.ts:37-66` `courseMembers` | leaders, members and guests with function and number | guests end (decision 9); function `leiter`, number null |
+| `js.ts:78-125` | export preview, course CSV | `not_recorded` and `no_leader` stay (they use ids); counts 0; CSV removed |
+| `js.ts:218-224` | an entry equal to the person's own function is no entry | the client compares and sends DELETE (now: the server answers 400 to a `functionCt` for the own function, and the web sends one); at R3 the server stores what it gets |
+| `js.ts:295` | `js_place_missing` | removed with the CSV; the web checks |
+| `js.ts:313-322` | `GET /js/missing-numbers` (v1) | removed with v1 |
+| `pay.ts:33-151` | pay per person, sums, CSV, rates | removed; `/me/einsaetze` keeps the merge by ids and gives `leaderFunctions` now |
+| `elementLists.ts:45-49`, the assignee table and trigger | checks and stores assignees | `assigneesCt` only |
+| `sealed.ts:21-37`, `crypto.ts:311,355` | plaintext for the reseal | only old epochs are resealed |
+| `sealed.ts` `sealedBody` | a `Ct` needs its plaintext | the `Ct` stands alone |
+| `seed.ts`, `seed-cli.ts`, `bootstrap-cli.ts`, `club-cli.ts` | write plaintext rows | seed with fixed development keys and sealed rows; the CLIs create people without names |
+
+Checked and free of sealed values: `reminders.ts`, `mail.ts`, `support.ts`, `contests.ts` and the push code. They use ids, dates, club names (meta) and e-mail addresses.
+
+### Data classes of the new properties
+
+| Property | Class | Column |
+|---|---|---|
+| `AttendancePeriod.entries[].rowId` | structure | `attendance_group.id` |
+| `AttendancePeriod.entries[].presentCt` | personal | `attendance_group.present_ct` |
+| `Einsatz.leaderFunctions[].rowId` | structure | `attendance_leader.id` |
+| `Einsatz.leaderFunctions[].functionCt` | personal | `attendance_leader.function_ct` |
+
+`AttendancePeriod.entries[].presentIds` changes from structure to personal, the class of the list it copies. No column is added, so there is no migration before `<m+3>`.
+
+### Order
+
+| Step | Ships | Old apps see |
+|---|---|---|
+| 1 | server and web: decisions 1 and 6, the new properties | extra optional properties; 200 where a coach got 403 |
+| 2 | Android and iOS builds with the tasks above | nothing |
+| 3 | the minimum versions are raised to the builds of step 2 | 426 |
+| 4 | every club reseals until `remaining` is 0 | nothing |
+| 5 | R3 (pull request 11), then the baseline (12) | nothing above the minimum |
+| 6 | later: the empty properties leave the contract, with one more raise of the minimum | 426 |
+
+R3 covers all clubs of an instance at once: one club that still has plaintext (for example with a single keyed club_admin, whose names cannot be sealed) stops the start. Such a club gets its second admin or is deleted before step 5. The precondition ignores empty strings, as the reseal does.
+
+### Risks of this amendment
+
+- Builds from before R3 above the minimum keep sending plaintext beside the `Ct`; the server discards it, but sees it.
+- A coach also reads archived trainings, `coachesNeeded` and calendar entries outside the plan's range.
+- The server can no longer check that a move between groups was applied to both lists; a faulty client can list a person twice on one date.
 
 ## Spec changes for security (pull request 0)
 
