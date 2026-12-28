@@ -242,29 +242,38 @@ func presentBefore(_ g: AttGroup, _ k: KeyModel?) -> Set<String>? {
 func presentUnreadable(_ g: AttGroup) -> Bool { KeyModel.current != nil && g.presentCt != nil && presentBefore(g, KeyModel.current) == nil }
 
 /// Readers show the opened `Ct`, else the plaintext: the present flags of a card with a sealed list come from the list (a card whose list does not open is read-only), a Leitung's function from its envelope; the names of `o` replace the copies (core «Sealed fields»).
+/// The served members are the active home members only: whoever else the list holds is shown as moved (ADR 0020 «Before the contract release»); a person the loaded people list lacks was deleted and drops out.
 @MainActor
 func openedDay(_ a: AttendanceDay, _ o: Owners = Owners()) -> AttendanceDay {
     var a = a
+    if let k = KeyModel.current {
+        for i in a.groups.indices {
+            if a.groups[i].presentCt != nil {
+                let ids = presentBefore(a.groups[i], k)
+                let home = Set(a.groups[i].members.map(\.id))
+                for j in a.groups[i].members.indices { a.groups[i].members[j].present = ids?.contains(a.groups[i].members[j].id) ?? false }
+                for id in (ids ?? []).subtracting(home).sorted() where o.listed.map({ $0[id] != nil }) ?? true {
+                    a.groups[i].members.append(.init(id: id, name: o.listed?[id] ?? UNREADABLE, present: true, moved: true))
+                }
+                if ids == nil { a.groups[i].readOnly = true }
+            }
+            for j in a.groups[i].leaders.indices {
+                let l = a.groups[i].leaders[j]
+                a.groups[i].leaders[j].function = k.text(l.functionCt, plain: l.function, .leaderFunction, row: l.rowId ?? "")
+            }
+        }
+    }
     for i in a.log.indices { a.log[i].by = o.ref(a.log[i].by); a.log[i].group = a.log[i].group.map(o.groupRef) }
     for i in a.groups.indices {
         if let g = o.groups[a.groups[i].group.id] { a.groups[i].group.name = g.name; a.groups[i].group.level = g.level }
         a.groups[i].group.training = o.training(a.groups[i].group.training)
-        for j in a.groups[i].members.indices { if let n = o.people[a.groups[i].members[j].id] { a.groups[i].members[j].name = n } }
+        for j in a.groups[i].members.indices {
+            let n = o.people[a.groups[i].members[j].id] ?? a.groups[i].members[j].name
+            a.groups[i].members[j].name = n.isEmpty ? "Ohne Namen" : n
+        }
         if !o.people.isEmpty { a.groups[i].members.sort { byName($0.name, $1.name) } }
         for j in a.groups[i].leaders.indices { if let n = o.people[a.groups[i].leaders[j].id] { a.groups[i].leaders[j].name = n } }
         a.groups[i].recordedBy = a.groups[i].recordedBy.map(o.ref)
-    }
-    guard let k = KeyModel.current else { return a }
-    for i in a.groups.indices {
-        if a.groups[i].presentCt != nil {
-            let ids = presentBefore(a.groups[i], k)
-            for j in a.groups[i].members.indices { a.groups[i].members[j].present = ids?.contains(a.groups[i].members[j].id) ?? false }
-            if ids == nil { a.groups[i].readOnly = true }
-        }
-        for j in a.groups[i].leaders.indices {
-            let l = a.groups[i].leaders[j]
-            a.groups[i].leaders[j].function = k.text(l.functionCt, plain: l.function, .leaderFunction, row: l.rowId ?? "")
-        }
     }
     return a
 }
@@ -282,6 +291,9 @@ func sealedGroups(_ l: AttendanceDay, _ diff: [GroupDiff], _ k: KeyModel?, funct
         if let k, let a = lists[key], !a.ids.isEmpty || d?.empty == true || d?.skipped == true {
             let row = g.rowId ?? newId()
             if let ct = k.seal(Fields.canonicalList(Array(a.ids)), .present, row: row) { it.rowId = row; it.presentCt = ct; it.presentCount = a.ids.count; it.recordedAt = g.recordedAt }
+        } else if lists[key]?.ids.isEmpty == true {
+            // An entry that ends up not recorded (nobody left, not marked) has no list: `presentCount` 0 says so (ADR 0020 «Before the contract release» decision 6).
+            it.rowId = g.rowId ?? newId(); it.presentCount = 0; it.recordedAt = g.recordedAt
         }
         if let ids = d?.leaders {
             it.leaders = ids

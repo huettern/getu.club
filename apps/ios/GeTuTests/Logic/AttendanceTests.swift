@@ -230,4 +230,42 @@ final class AttendanceTests: XCTestCase {
         XCTAssertEqual(k.open(fns[0].functionCt, .leaderFunction, row: fns[0].rowId), "hilfsleiter")
         XCTAssertEqual(k.open(fns[1].functionCt, .leaderFunction, row: fns[1].rowId), "leiter")
     }
+
+    /// ADR 0020 «Before the contract release»: an entry left with nobody says so with `presentCount` 0 and names the row it read.
+    @MainActor func testAClearedEntrySendsCountZero() throws {
+        let saved = KeyModel.current; defer { KeyModel.current = saved }
+        let k = KeyModel(); KeyModel.current = k
+        k.setTestKeys(clubId: uuidBytes(newId())!, scope: 2, epoch: 1, key: Keys.random(32))
+        let a = newId()
+        var g = grp("g1")
+        g.rowId = newId(); g.recordedAt = Date(timeIntervalSince1970: 0)
+        g.members = [m(a, true)]; g.presentCt = k.seal(Fields.canonicalList([a]), .present, row: g.rowId!)
+        let day = AttendanceDay(date: "2026-11-25", kind: V.Training, recorded: true, drivers: [], groups: [g], log: [])
+        let out = try sealedGroups(day, [GroupDiff(groupId: "g1", added: [], removed: [a])], k)
+        XCTAssertEqual(out[0].presentCount, 0)
+        XCTAssertNil(out[0].presentCt)
+        XCTAssertEqual(out[0].rowId, g.rowId)
+        XCTAssertEqual(out[0].recordedAt, g.recordedAt)
+        XCTAssertEqual(out[0].removed, [a])
+    }
+
+    @MainActor func testADayShowsMovedPeopleAndDropsDeletedOnes() {
+        let saved = KeyModel.current; defer { KeyModel.current = saved }
+        let k = KeyModel(); KeyModel.current = k
+        k.setTestKeys(clubId: uuidBytes(newId())!, scope: 2, epoch: 1, key: Keys.random(32))
+        let home = newId(), guest = newId(), gone = newId(), row = newId()
+        var g = grp("g1", [.init(id: home, name: "", present: false)])
+        g.rowId = row; g.presentCt = k.seal(Fields.canonicalList([home, guest, gone]), .present, row: row)
+        let day = AttendanceDay(date: "2026-11-25", kind: V.Training, recorded: true, drivers: [], groups: [g], log: [])
+        let o = Owners(people: [home: "Lina", guest: "Juna"], listed: [home: "", guest: ""])
+        let ms = openedDay(day, o).groups[0].members
+        XCTAssertEqual(ms.map(\.name), ["Juna", "Lina"])
+        XCTAssertEqual(ms.map { $0.moved == true }, [true, false])
+        XCTAssertEqual(ms.map(\.present), [true, true])
+        // Without the people list nobody can be told apart from a deleted person: every id stays.
+        let blind = openedDay(day).groups[0].members
+        XCTAssertEqual(blind.count, 3)
+        XCTAssertEqual(blind[0].name, "Ohne Namen")
+        XCTAssertEqual(Set(blind.dropFirst().map(\.name)), [UNREADABLE])
+    }
 }

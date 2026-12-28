@@ -81,14 +81,14 @@ struct StartView: View {
             if let club = app.club { ClubMark(club: club, rev: app.logoRev) }
             HStack {
                 VStack(alignment: .leading) {
-                    Text("Hoi \(me.name.split(separator: " ").first.map(String.init) ?? me.name)").tok("display").foregroundStyle(Tok.ink)
+                    Text(hoi(me.name)).tok("display").foregroundStyle(Tok.ink)
                     Muted(longDate())
                 }
                 Spacer()
                 Button { app.tab = .mehr } label: {
-                    Text(String(me.name.prefix(1))).tok("title").foregroundStyle(Tok.ink).frame(width: 48, height: 48).background(Tok.petrolSoft, in: Circle())
+                    Initial(name: me.name)
                 }
-                .accessibilityLabel("Mehr, \(me.name)")
+                .accessibilityLabel(me.name.isEmpty ? "Mehr" : "Mehr, \(me.name)")
             }
             if m.error { ErrorBox("Der Plan konnte nicht geladen werden.") }
             if !m.gaps.isEmpty { gapsPanel(shown, nMine: nMine, mine: mine) }
@@ -300,5 +300,14 @@ struct StartView: View {
                 return "Übernommen: \(date) · \(label)"
             }
         }
+    }
+}
+
+/// The round avatar: the first letter of the name, a person icon while there is none.
+struct Initial: View {
+    let name: String
+    var body: some View {
+        Group { if name.isEmpty { Image(systemName: "person") } else { Text(String(name.prefix(1))) } }
+            .tok("title").foregroundStyle(Tok.ink).frame(width: 48, height: 48).background(Tok.petrolSoft, in: Circle())
     }
 }

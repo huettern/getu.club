@@ -37,9 +37,15 @@ final class KeyModel {
     private var sealKeys: [Int: (epoch: Int, key: Bytes)] = [:]
     private var clubId: Bytes?
     /// The club in view; the keys of another one are dropped at once.
-    var wantedClub: String? { didSet { if wantedClub != oldValue { dropClubKeys() } } }
+    var wantedClub: String? { didSet { if wantedClub != oldValue { emptyHanded = false; dropClubKeys() } } }
+    /// This device holds no key of the club in view (no account key, or a finished load without one).
+    var noClubKey: Bool { account == nil || emptyHanded }
     /// The club whose keys the last `syncClub` finished loading (`clubLoaded`).
     private var syncedClub: String?
+    /// The last load of the club in view gave no key.
+    private var emptyHanded = false
+    /// The login's derived keys, kept while the agreement screen holds the account key back.
+    private var pending: (me: Components.Schemas.Me, authKey: Bytes, unlockKey: Bytes)?
     /// A load that started before the latest drop or lock gives its result to nobody.
     private var generation = 0
     private var locks = 0
@@ -61,7 +67,7 @@ final class KeyModel {
     /// Another person in the same club: `clubLoaded` waits again for the sync that follows.
     func resync() { syncedClub = nil }
 
-    func lock() { locks += 1; dropClubKeys(); account = nil; amk = nil; locked = false; warning = ""; clubWarning = ""; checkedUnlockKey = nil; sheet = nil }
+    func lock() { locks += 1; dropClubKeys(); account = nil; amk = nil; locked = false; warning = ""; clubWarning = ""; checkedUnlockKey = nil; sheet = nil; pending = nil; emptyHanded = false }
 
     // MARK: Login
 
@@ -103,6 +109,8 @@ final class KeyModel {
         do {
             do { try open(try await fetch(), key: unlockKey, method: "password", me: me) }
             catch let e as ApiError where e.status == 404 && e.code == "key_missing" { try await setUp(me, authKey: authKey, unlockKey: unlockKey) }
+        } catch let e as ApiError where e.code == "privacy_acceptance_required" {
+            pending = (me, authKey, unlockKey)
         } catch let e as ApiError where e.code == "password_upgrade_required" {
             let sent = (try? await Api.call { _ = try await Api.client.requestPasswordReset(body: .json(.init(email: me.email ?? ""))).accepted }) != nil
             warning = sent ? UPGRADE_MAIL : UPGRADE_RETRY
@@ -147,6 +155,19 @@ final class KeyModel {
         if !viaDevice { DeviceKey.save(amk: amk, accountId: id) }
     }
 
+    /// After «Einverstanden»: the key is opened or set up with what the login derived, else looked up as after a restart.
+    func resume(_ me: Components.Schemas.Me?) async {
+        guard let p = pending else { return await restore(me) }
+        pending = nil
+        await openOrSetUp(p.me, authKey: p.authKey, unlockKey: p.unlockKey)
+    }
+
+    /// The `authKey` of a password the person types again (account deletion).
+    func authKey(_ login: String, _ password: String) async throws -> Bytes {
+        guard case .params(let p) = try await prelogin(login) else { throw KeyFailure.downgrade }
+        return try await derive(password, p).authKey
+    }
+
     // MARK: Unlock
 
     /// After a restart the session cookie is still good but the keys are gone: asks whether the account has a key.
@@ -154,7 +175,8 @@ final class KeyModel {
         guard keyed, me != nil, account == nil else { return }
         // An account without a key cannot be set up here (no password at hand), and a failed call is no reason to stay silent.
         let server = Api.baseURL
-        do { _ = try await fetch(); if server == Api.baseURL { locked = true } } catch { if server == Api.baseURL { warning = NOT_READY } }
+        do { _ = try await fetch(); if server == Api.baseURL { locked = true } }
+        catch { if server == Api.baseURL && (error as? ApiError)?.code != "privacy_acceptance_required" { warning = NOT_READY } }
     }
 
     func unlock(password: String, me: Components.Schemas.Me?) async throws {
@@ -203,11 +225,11 @@ final class KeyModel {
         dropClubKeys(); clubWarning = ""
         guard let k = account, let club, let clubId = uuidBytes(club.id), let me, let (mine, _) = accountId(me) else {
             // Nothing will load for this club, so nobody waits; without an account the unlock still has to.
-            if account != nil { syncedClub = club?.id }
+            if account != nil { syncedClub = club?.id; emptyHanded = true }
             return
         }
         let started = generation
-        defer { if started == generation { syncedClub = club.id } }
+        defer { if started == generation { syncedClub = club.id; emptyHanded = scopeKeys.isEmpty } }
         do {
             let r = try await Api.call { try await Api.client.getRoster(query: .init(after: 0)).ok.body.json }
             guard started == generation else { return }

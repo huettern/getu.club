@@ -62,17 +62,22 @@ func renamed<P: NamedPerson>(_ l: [P], _ names: [String: String]) -> [P] {
 
 /// Names of the whole club for the names other answers only copy; empty for a club that seals none, when a list does not load, or when the club changes meanwhile (the server's names stay).
 @MainActor
-func peopleNames() async -> [String: String] {
+func peopleNames() async -> [String: String] { await peopleLists().names }
+
+/// `peopleNames`, and everybody listed with the served name by id; `listed` is nil while the lists are not loaded.
+@MainActor
+func peopleLists() async -> (names: [String: String], listed: [String: String]?) {
     await KeyModel.current?.clubLoaded()
     let club = KeyModel.current?.wantedClub
     async let listed = try? Api.call { try await Api.client.listPeople().ok.body.json }
     // Archived participants set names apart too, and stay assigned.
     async let listedParts = try? Api.call { try await Api.client.listParticipants(query: .init(archived: true)).ok.body.json }
     // Half the club would shorten names that are not unique, and another club's lists must not meet these keys.
-    guard let people = await listed, let parts = await listedParts, club == KeyModel.current?.wantedClub else { return [:] }
+    guard let people = await listed, let parts = await listedParts, club == KeyModel.current?.wantedClub else { return ([:], nil) }
     let all: [any NamedPerson] = people + parts
-    guard all.contains(where: { $0.firstNameCt != nil || $0.lastNameCt != nil }) else { return [:] }
-    return nameMap(all)
+    let served = Dictionary(all.map { ($0.id, $0.name) }, uniquingKeysWith: { a, _ in a })
+    guard all.contains(where: { $0.firstNameCt != nil || $0.lastNameCt != nil }) else { return ([:], served) }
+    return (nameMap(all), served)
 }
 
 typealias PersonRef = Components.Schemas.PersonRef
@@ -92,6 +97,8 @@ struct Owners {
     var groups: [String: GroupBase] = [:]
     var trainings: [String: String] = [:]
     var facilities: [String: String] = [:]
+    /// The people lists as served, by id; nil while they are not loaded.
+    var listed: [String: String]?
 
     func ref(_ p: PersonRef) -> PersonRef { var p = p; p.name = people[p.id] ?? p.name; return p }
     func groupRef(_ p: PersonRef) -> PersonRef { var p = p; p.name = groups[p.id]?.name ?? p.name; return p }
@@ -111,12 +118,12 @@ func owners() async -> Owners {
     let k = KeyModel.current
     await k?.clubLoaded()
     let club = k?.wantedClub
-    async let people = peopleNames()
+    async let people = peopleLists()
     async let groups = try? Api.call { try await Api.client.listGroups().ok.body.json }
     async let trainings = try? Api.call { try await Api.client.listTrainings().ok.body.json }
     async let facilities = try? Api.call { try await Api.client.listFacilities().ok.body.json }
     var o = Owners()
-    o.people = await people
+    (o.people, o.listed) = await people
     let (gs, ts, fs) = await (groups, trainings, facilities)
     guard club == k?.wantedClub else { return Owners() }
     for g in gs ?? [] where g.nameCt != nil || g.levelCt != nil { o.groups[g.id] = openedGroup(g) }

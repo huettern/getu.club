@@ -58,3 +58,6 @@ private func plusHours(_ now: String, _ h: Int) -> String {
     let f = DateFormatter(); f.calendar = u; f.timeZone = u.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd'T'HH:mm:ss"
     return f.string(from: f.date(from: now)!.addingTimeInterval(Double(h) * 3600))
 }
+
+/// «Hoi Lea», or «Hoi» alone while no name is resolved (core «Sealed fields»).
+func hoi(_ name: String) -> String { name.split(separator: " ").first.map { "Hoi \($0)" } ?? "Hoi" }

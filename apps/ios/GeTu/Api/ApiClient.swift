@@ -8,7 +8,11 @@ struct ApiError: Error, Equatable, Sendable {
     var status: Int
     var code: String
     var retryAfter: Int? = nil
+    /// Only with `last_admin` of `deleteAccount`: the clubs whose only admin the account is.
+    var clubs: [ProblemClub] = []
 }
+
+struct ProblemClub: Equatable, Sendable { var id: String; var name: String }
 
 extension Notification.Name {
     /// 401 `unauthenticated` from any call: the app goes back to login.
@@ -23,6 +27,8 @@ extension Notification.Name {
     static let apiKeyEpochStale = Notification.Name("getu.keyEpochStale")
     /// 409 `acting_ended`: the session can no longer act as the other person (ADR 0025). The object is true when the failed call was not a GET.
     static let apiActingEnded = Notification.Name("getu.actingEnded")
+    /// 403 `privacy_acceptance_required`: the agreement screen takes over.
+    static let apiPrivacyRequired = Notification.Name("getu.privacyRequired")
 }
 
 /// The API's timestamps come from JS `toISOString()` (with milliseconds), but some date-times arrive without a fraction; reads both, writes milliseconds.
@@ -128,7 +134,9 @@ enum Api {
         if status == 426 && code == "client_outdated" { NotificationCenter.default.post(name: .apiOutdated, object: nil) }
         if status == 409 && code == "key_epoch_stale" { NotificationCenter.default.post(name: .apiKeyEpochStale, object: nil) }
         if status == 403 && code == "feature_off" { NotificationCenter.default.post(name: .apiFeatureOff, object: nil) }
-        return ApiError(status: status, code: code, retryAfter: p?["retryAfter"] as? Int)
+        if status == 403 && code == "privacy_acceptance_required" { NotificationCenter.default.post(name: .apiPrivacyRequired, object: nil) }
+        let clubs = (p?["clubs"] as? [[String: Any]] ?? []).compactMap { c in (c["id"] as? String).map { ProblemClub(id: $0, name: c["name"] as? String ?? "") } }
+        return ApiError(status: status, code: code, retryAfter: p?["retryAfter"] as? Int, clubs: clubs)
     }
 
     static func me() async throws -> Components.Schemas.Me { try await call { try await client.getMe().ok.body.json } }

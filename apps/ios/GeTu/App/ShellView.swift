@@ -20,10 +20,12 @@ struct RootView: View {
             if !keyWarnings.isEmpty { KeyWarningBanner(text: keyWarnings.joined(separator: " ")) }
             if !app.ready { ProgressView().tint(Tok.petrol).frame(maxWidth: .infinity, maxHeight: .infinity) }
             else if app.me == nil { LoginFlow(app: app) }
+            else if let version = app.agreement { AgreementView(app: app, version: version) }
             else if let sheet = app.keys.sheet { RecoverySheetView(app: app, text: sheet) }
             else if app.keys.locked { UnlockView(app: app) }
             else if app.needsClub { ClubSelectView(app: app) }
             else if app.needsEmailStep { EmailStepView(app: app) }
+            else if app.keyNotice { KeyNoticeView(app: app) }
             else { ShellView(app: app) }
         }
         .background(Tok.surface.ignoresSafeArea())
@@ -41,7 +43,7 @@ struct RootView: View {
         }
         .animation(.default, value: app.toast)
         .task { await app.start() }
-        .task(id: KeySync(me: app.me?.id, club: app.club?.id, unlocked: app.keys.unlocked)) { await app.keys.syncClub(me: app.me, club: app.club); await app.nameMe() }
+        .task(id: KeySync(me: app.me?.id, club: app.club?.id, unlocked: app.keys.unlocked, agreed: app.agreement == nil)) { await app.keys.syncClub(me: app.me, club: app.club); await app.nameMe() }
     }
 }
 
@@ -54,7 +56,7 @@ extension View {
 }
 
 /// What the roster check of the club in view depends on.
-private struct KeySync: Equatable { var me: String?; var club: String?; var unlocked: Bool }
+private struct KeySync: Equatable { var me: String?; var club: String?; var unlocked: Bool; var agreed: Bool }
 
 /// Shown above the current screen once the server answers 426, so an unsaved draft stays visible.
 /// shortcut: text only, no store link because there is no App Store id yet, add the link once the app is listed.
@@ -128,6 +130,7 @@ struct MoreView: View {
     @State private var switching = false
     @State private var choice: ActingChoice?
     @State private var feedback = false
+    @State private var deleting = false
     @State private var fbDraft = FeedbackDraft()
     @State private var fbPage: Components.Schemas.FeedbackPage?
     @State private var fbShot: UIImage?
@@ -141,10 +144,11 @@ struct MoreView: View {
                     Section {
                         if let club = app.club { ClubMark(club: club, height: 40, rev: app.logoRev) }
                         HStack(spacing: Tok.space4) {
-                            Text(String(me.name.prefix(1))).tok("title").frame(width: 48, height: 48).background(Tok.petrolSoft, in: Circle())
+                            let email = me.actingBy == nil ? me.email.flatMap { $0.isEmpty ? nil : $0 } : nil
+                            Initial(name: me.name)
                             VStack(alignment: .leading) {
-                                Text(me.name).tok("heading").foregroundStyle(Tok.ink)
-                                Text(([me.email.flatMap { $0.isEmpty ? nil : $0 }].compactMap { $0 } + [me.roles.contains(V.club_admin) ? "Admin" : me.roles.contains(V.head_coach) ? "Hauptleitung" : "Leitung"]).joined(separator: " · "))
+                                Text(me.name.isEmpty ? email ?? "Ohne Namen" : me.name).tok("heading").foregroundStyle(Tok.ink)
+                                Text(([me.name.isEmpty ? nil : email].compactMap { $0 } + [me.roles.contains(V.club_admin) ? "Admin" : me.roles.contains(V.head_coach) ? "Hauptleitung" : "Leitung"]).joined(separator: " · "))
                                     .tok("label").fontWeight(.regular).foregroundStyle(Tok.inkMuted)
                             }
                         }
@@ -180,6 +184,7 @@ struct MoreView: View {
                         .buttonStyle(.plain).accessibilityIdentifier("more.feedback")
                     Button { app.logout() } label: { Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right") }
                         .foregroundStyle(Tok.ink).accessibilityIdentifier("more.logout")
+                    if me?.actingBy == nil { Button(role: .destructive) { deleting = true } label: { Label("Konto löschen", systemImage: "trash") }.accessibilityIdentifier("more.delete") }
                 } header: { Text("Konto") } footer: {
                     Text(versionLine(app: Api.appVersion, server: app.serverVersion)).tok("label").fontWeight(.regular).foregroundStyle(Tok.inkMuted)
                         .accessibilityElement(children: .ignore).accessibilityLabel(versionLine(app: Api.appVersion, server: app.serverVersion))
@@ -191,6 +196,7 @@ struct MoreView: View {
             .onChange(of: app.contestWish) { _, w in if w != nil { contestsOpen = true } }
             .onAppear { if app.contestWish != nil { contestsOpen = true } }
             .fullScreenCover(isPresented: $elemente) { VStack(spacing: 0) { ActingBar(app: app).zIndex(1); ActingEndedNotice(app: app); ElementeView(app: app) }.blockedWhileSwitching(app) }
+            .sheet(isPresented: $deleting) { DeleteAccountView(app: app) { deleting = false } }
             .sheet(isPresented: $feedback) {
                 if let me { FeedbackSheet(me: me, page: fbPage, screen: fbShot, draft: $fbDraft, onSent: { feedback = false; fbDraft = FeedbackDraft(); app.show(THANKS) }, onClose: { feedback = false }) }
             }

@@ -48,6 +48,10 @@ final class AppModel {
     var logoRev = 0
     /// The notice after 409 `acting_ended`, and whether a switch or the way back is under way.
     var ended: ActingEnded?
+    /// The version of the privacy agreement the account still has to accept; the agreement screen stands in for everything while set.
+    var agreement: String?
+    /// The account was just deleted: the login screen says so.
+    var accountDeleted = false
     var switchingView = false
     /// The way back after `acting_ended` failed: the server still refuses every call of this session.
     var endStuck = false
@@ -64,6 +68,8 @@ final class AppModel {
     }
 
     var needsClub: Bool { me != nil && (club == nil || switching) }
+    /// An empty name means the server holds no names (core «Sealed fields»): without a club key, the key notice stands in for the club's pages.
+    var keyNotice: Bool { me?.club != nil && me?.name.isEmpty == true && keys.noClubKey }
     var features: [Components.Schemas.Feature] { club?.features ?? [] }
     func on(_ f: Components.Schemas.Feature) -> Bool { isOn(features, f) }
     var needsEmailStep: Bool {
@@ -81,6 +87,7 @@ final class AppModel {
         Task { for await _ in NotificationCenter.default.notifications(named: .apiFeatureOff) { refreshMe() } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiOutdated) { outdated = true } }
         Task { for await write in NotificationCenter.default.notifications(named: .apiActingEnded).map({ $0.object as? Bool == true }) { actingEnded(write: write) } }
+        Task { for await _ in NotificationCenter.default.notifications(named: .apiPrivacyRequired) { await loadAgreement() } }
         Task { for await _ in NotificationCenter.default.notifications(named: .apiKeyEpochStale) { await keys.syncClub(me: me, club: club) } }
         await load()
         ready = true
@@ -94,7 +101,7 @@ final class AppModel {
         guard server == Api.baseURL else { return }
         page = p
         // A network failure here shows the login screen; the stored cookie is kept for the next start.
-        if let s = try? await Api.me(), server == Api.baseURL { me = s; club = s.club; await keys.restore(s); syncPush() }
+        if let s = try? await Api.me(), server == Api.baseURL { await loadAgreement(); me = s; club = s.club; await keys.restore(s); syncPush() }
     }
 
     /// Test app only: switches between the test and the production server (cookies are per host, so an existing session comes back).
@@ -108,7 +115,7 @@ final class AppModel {
 
     /// Forgets what belongs to the session: the next one may be another person or another server.
     private func endSession() {
-        me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); contests = ContestsModel(); switching = false; emailRequested = false; registeredToken = nil; ended = nil; endStuck = false
+        me = nil; club = nil; keys.lock(); attendance = AnwesendModel(); contests = ContestsModel(); switching = false; emailRequested = false; registeredToken = nil; ended = nil; endStuck = false; agreement = nil
     }
 
     func setMe(_ s: Components.Schemas.Me?) {
@@ -122,6 +129,7 @@ final class AppModel {
         // The server refuses to register a phone while acting; forgetting the token makes the next own `Me` register it again.
         if s?.actingBy != nil { registeredToken = nil }
         me = s; club = s?.club; switching = false; endStuck = false
+        if s == nil { agreement = nil } else { accountDeleted = false }
         // The start-up health call may fail (stack not up yet); retry once someone is logged in.
         if s != nil { syncPush() }
         if s?.club != nil && keys.unlocked { Task { await nameMe() } } // A fresh `me` carries the server's copy of the name again.
@@ -134,6 +142,41 @@ final class AppModel {
         me?.name = name
         guard let by = me?.actingBy?.id, let real = await peopleNames()[by], real != UNREADABLE, me?.id == id else { return }
         me?.actingBy?.name = real
+    }
+
+    func loadAgreement() async {
+        let server = Api.baseURL
+        guard let p = try? await Api.call({ try await Api.client.getPrivacyAcceptance().ok.body.json }), server == Api.baseURL else { return }
+        agreement = agreementDue(current: p.current, accepted: p.accepted)
+    }
+
+    /// «Einverstanden»: what the server refused until now (account key, club keys, push) runs again.
+    func acceptAgreement(_ version: String) async throws {
+        try await Api.call { _ = try await Api.client.acceptPrivacy(body: .json(.init(version: version))).noContent }
+        await keys.resume(me)
+        attendance = AnwesendModel(); contests = ContestsModel()
+        agreement = nil
+        syncPush()
+    }
+
+    /// Deletes the account (ADR 0027) after the password check, then forgets what a logout forgets.
+    func deleteAccount(password: String, deleteClubs: [String]) async throws {
+        guard let me else { return }
+        // `prelogin` needs what the person logs in with: a verified address, else the username.
+        let login = (me.emailVerified ? me.email : me.username ?? me.email) ?? ""
+        let authKey = try await keys.authKey(login, password)
+        try await Api.call { _ = try await Api.client.deleteAccount(body: .json(.init(currentAuthKey: authKey.b64u, deleteClubs: deleteClubs.isEmpty ? nil : deleteClubs))).noContent }
+        forgetLocal()
+        accountDeleted = true
+    }
+
+    private func forgetLocal() {
+        registeredToken = nil
+        Api.forgetSession()
+        writeDismissal(nil)
+        emailRequested = false
+        keys.forget()
+        setMe(nil)
     }
 
     private func loadHealth() async {
@@ -203,6 +246,13 @@ final class AppModel {
 
     func refreshMe() { let server = Api.baseURL; Task { if let s = try? await Api.me(), server == Api.baseURL { setMe(s) } } }
 
+    /// «Nochmals versuchen» on the key notice: an admin may have let this account in meanwhile.
+    func retryKeys() async {
+        if !keys.unlocked { await keys.restore(me) }
+        await keys.syncClub(me: me, club: club)
+        await nameMe()
+    }
+
     /// «Verein wechseln»: show the selection again; the server only changes on the next choice.
     func leaveClub() { switching = true }
 
@@ -214,13 +264,8 @@ final class AppModel {
     func logout() {
         Task {
             if let t = registeredToken ?? apnsToken { _ = try? await Api.call { try await Api.client.removeMyDevice(path: .init(token: t)).noContent } } // The server needs the session for this call, so it runs before the logout.
-            registeredToken = nil
             _ = try? await Api.call { try await Api.client.logout().noContent }
-            Api.forgetSession()
-            writeDismissal(nil)
-            emailRequested = false
-            keys.forget()
-            setMe(nil)
+            forgetLocal()
         }
     }
 }

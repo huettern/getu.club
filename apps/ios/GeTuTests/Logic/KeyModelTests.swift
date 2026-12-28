@@ -99,6 +99,23 @@ final class KeyModelTests: XCTestCase {
         XCTAssertEqual(login["authKey"], put["currentAuthKey"] as? String)
     }
 
+    /// ADR 0026 §7: the server holds the account key back until the agreement is accepted; nothing typed is asked for again.
+    func testAKeyHeldBackByTheAgreementIsSetUpAfterAccepting() async throws {
+        StubURLProtocol.handler = { m, p, _ in
+            if p.hasSuffix("/auth/prelogin") { return self.pre() }
+            if p.hasSuffix("/auth/session") { return .init(body: self.me) }
+            return self.problem(403, "privacy_acceptance_required")
+        }
+        let m = KeyModel()
+        let who = try await m.login("lea@example.org", "geheim")
+        XCTAssertFalse(m.unlocked); XCTAssertTrue(m.warning.isEmpty)
+        StubURLProtocol.handler = { m, _, _ in m == "GET" ? self.problem(404, "key_missing") : .init(body: Data(self.keyRow.utf8)) }
+        await m.resume(who)
+        XCTAssertTrue(m.unlocked); XCTAssertNotNil(m.sheet)
+        // The test host's own app model hears the refusal too and asks for the agreement.
+        XCTAssertEqual(paths.filter { $0 != "me/privacy" }, ["auth/prelogin", "auth/session", "account/key", "account/key", "account/key"])
+    }
+
     func testAnotherNotFoundIsNotAMissingKey() async throws {
         StubURLProtocol.handler = { m, p, _ in
             if p.hasSuffix("/auth/prelogin") { return self.pre() }

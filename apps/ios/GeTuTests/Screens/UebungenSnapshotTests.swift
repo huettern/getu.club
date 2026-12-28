@@ -88,9 +88,4 @@ final class UebungenSnapshotTests: XCTestCase {
     }
 
     func testEditorLargestDynamicType() { shoot(page(UebungModel(base: routine()), open: true), "uebung", a11y: true) }
-
-    // MARK: Plumbing
-
-
-    func testPrintsTheWebsPrintPage() { XCTAssertEqual("/elemente/uebungen/abc/drucken", printURL("abc").path) }
 }

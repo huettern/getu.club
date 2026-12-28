@@ -61,7 +61,7 @@ extension AppModel {
             ended = nil
             setMe(s)
             tab = .start
-            if c == .end { await nameMe(); if let name = me?.name { show("Du bist wieder \(name).") } }
+            if c == .end { await nameMe(); if let name = me?.name { show(endedText(lost: false, me: name)) } }
             return true
         } catch { show(errText(error)); return false }
     }
@@ -136,7 +136,7 @@ struct ActingBar: View {
 
     var body: some View {
         if let me = app.me, me.actingBy != nil || me.actingRole != nil {
-            let name = me.actingBy != nil ? me.name : roleLabel(me.actingRole ?? "")
+            let name = me.actingBy == nil ? roleLabel(me.actingRole ?? "") : me.name.isEmpty ? "Ohne Namen" : me.name
             // At accessibility sizes the buttons go below the name, which would otherwise have no room.
             let layout = dts.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: Tok.space2)) : AnyLayout(HStackLayout(spacing: Tok.space2))
             layout {

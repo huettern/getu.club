@@ -59,7 +59,7 @@ struct ClubSelectView: View {
                 Text("Die Plattform verwaltest du im Web auf getu.club.").tok("title").foregroundStyle(Tok.ink)
                 GButton("Abmelden") { app.logout() }
             } else {
-                Text("Hoi \(me.name.split(separator: " ").first.map(String.init) ?? me.name), wähle deinen Verein").tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+                Text("\(hoi(me.name)), wähle deinen Verein").tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
             }
             ErrorBox(m.error)
             if m.loadError { ErrorBox("Die Vereine konnten nicht geladen werden. Versuche es nochmals.") }
@@ -69,6 +69,7 @@ struct ClubSelectView: View {
                 ProgressView().tint(Tok.petrol).frame(maxWidth: .infinity).padding(Tok.space6)
             }
             if !platformOnly { Muted("Ein Verein fehlt? Der Admin dieses Vereins lädt dich mit deiner E-Mail-Adresse ein.") }
+            if me.actingBy == nil { DeleteAccountButton(app: app) }
         }
     }
 

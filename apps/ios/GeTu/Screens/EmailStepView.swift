@@ -47,7 +47,7 @@ struct EmailStepView: View {
                         GButton("Adresse ändern") { m.sentAt = 0; m.error = "" }
                         GButton("Weiter zu GeTu", primary: true) { done(.sent) }.accessibilityIdentifier("email.continue")
                     } else {
-                        Text("Hoi \(me.name.split(separator: " ").first.map(String.init) ?? me.name), neu meldest du dich mit E-Mail an").tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
+                        Text("\(hoi(me.name)), neu meldest du dich mit E-Mail an").tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                         Text("Mit der E-Mail-Adresse kannst du dein Passwort künftig selbst zurücksetzen. Dein Passwort bleibt gleich.").tok("body").foregroundStyle(Tok.ink)
                         GField(label: "E-Mail", text: Binding(get: { m.email ?? me.email ?? "" }, set: { m.email = $0 }), kind: .email,
                                caption: (me.email ?? "").isEmpty ? "" : "Vom Admin vorgeschlagen; du kannst sie ändern.", id: "email.field")

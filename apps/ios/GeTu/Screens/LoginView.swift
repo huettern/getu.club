@@ -12,7 +12,7 @@ final class LoginModel {
         busy = true; error = ""
         let (l, p) = (login.trimmingCharacters(in: .whitespacesAndNewlines), password)
         Task {
-            do { app.setMe(try await app.keys.login(l, p)); password = "" } catch { self.error = loginError(error, keyed: app.keys.keyed) }
+            do { let me = try await app.keys.login(l, p); await app.loadAgreement(); app.setMe(me); password = "" } catch { self.error = loginError(error, keyed: app.keys.keyed) }
             busy = false
         }
     }
@@ -21,11 +21,13 @@ final class LoginModel {
 struct LoginView: View {
     let app: AppModel
     var model = LoginModel()
+    @Environment(\.openURL) private var openURL
     let onForgot: () -> Void
 
     var body: some View {
         @Bindable var m = model
         AuthForm(brand: true) {
+            if app.accountDeleted { Text("Dein Konto ist gelöscht").tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink) }
             VStack(alignment: .leading, spacing: Tok.space1) {
                 Text("Anmelden").tok("title").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
                 Muted("Mit deinem GeTu.club-Konto. Deinen Verein wählst du danach.")
@@ -39,6 +41,8 @@ struct LoginView: View {
             if app.page?.passwordResetEnabled == true { GTextButton("Passwort vergessen?", action: onForgot) }
             Divider().overlay(Tok.line)
             Muted("Noch kein Login? Du erhältst eine Einladung per E-Mail und setzt dein Passwort selbst.")
+            // Registration is web only (ADR 0026 §8).
+            if app.page?.registrationEnabled == true { GTextButton("Neuer Verein? Im Browser registrieren") { openURL(Api.baseURL.appendingPathComponent("registrieren")) } }
             LoginFooter(privacyUrl: app.page?.privacyUrl ?? "")
             if Api.canSwitchServer {
                 Toggle("Produktiv-Server (getu.club)", isOn: Binding(get: { app.prodServer }, set: { app.useProd($0) }))

@@ -171,7 +171,7 @@ struct UebungView: View {
         .task(id: id) { if m.base?.id != id { await m.load(id) } }
         .navigationDestination(item: $element) { ElementView(app: app, id: $0) }
         .navigationDestination(item: $other) { UebungView(app: app, id: $0, onChange: onChange) }
-        .navigationDestination(isPresented: $printing) { PrintView(id: id, name: m.base?.name ?? "Übung") }
+        .navigationDestination(isPresented: $printing) { PrintView(id: id, leader: app.me?.name ?? "", club: app.club?.name ?? "") }
         .sheet(isPresented: $adding) { if let d = m.draft { AddElementSheet(d: d, m: m) { adding = false } } }
         .alert("Löschen?", isPresented: $sure) {
             Button("Ja, löschen", role: .destructive) { Task { if await m.delete() { onChange(); if let onDeleted { onDeleted() } else { dismiss() } } } }

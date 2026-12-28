@@ -48,9 +48,9 @@ struct NotificationsView: View {
                     // Own-account settings are read-only as another person (ADR 0025).
                     GCard {
                         VStack(alignment: .leading, spacing: Tok.space1) {
-                            let first = me.name.split(separator: " ").first.map(String.init) ?? me.name
-                            Text("Nur \(first) kann das ändern").tok("body").fontWeight(.bold).foregroundStyle(Tok.ink)
-                            Text("Benachrichtigungen, Passwort, E-Mail und Schlüssel gehören zum Konto von \(first).").tok("body").foregroundStyle(Tok.ink)
+                            let first = me.name.split(separator: " ").first.map(String.init)
+                            Text("Nur \(first ?? "diese Person") kann das ändern").tok("body").fontWeight(.bold).foregroundStyle(Tok.ink)
+                            Text("Benachrichtigungen, Passwort, E-Mail und Schlüssel gehören zum Konto \(first.map { "von \($0)" } ?? "dieser Person").").tok("body").foregroundStyle(Tok.ink)
                         }
                         .padding(Tok.space4).frame(maxWidth: .infinity, alignment: .leading)
                     }
