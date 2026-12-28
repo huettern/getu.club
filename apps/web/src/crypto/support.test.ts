@@ -8,7 +8,7 @@ import * as k from './keys'
 import { canon, makeEntry, type Roster } from './roster'
 import { sheetText } from './sheet'
 import { keyState, resetKeys } from './store'
-import { accessText, buildGrant, enterSupport, grantStatus, openGrant, readGrants, supportSecret, untilAt, verifyLog } from './support'
+import { accessText, buildGrant, enterSupport, feedbackSecret, feedbackWire, grantStatus, openFeedbackBox, openGrant, readGrants, supportSecret, untilAt, verifyLog } from './support'
 
 // the built-in support key is the vectors' one (`support_x_pk`)
 const { SUPPORT } = vi.hoisted(() => ({ SUPPORT: { pk: '' } }))
@@ -190,5 +190,33 @@ describe('support mode', () => {
     expect(keyState().fields).toBeUndefined()
     expect(held.every((x) => x === 0)).toBe(true)
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('sealed feedback', () => {
+  const [textCase, shotCase, wrongKey] = v.feedback
+  const pk: string = textCase.feedback_x_pk
+  const open = (t: string) => new TextDecoder().decode(openFeedbackBox(k.unb64(t), h(textCase.feedback_x_sk)))
+
+  it('opens the vector boxes and refuses another key or suite', () => {
+    for (const c of [textCase, shotCase]) expect(k.hex(openFeedbackBox(h(c.sealed), h(c.feedback_x_sk)))).toBe(c.plaintext)
+    expect(() => openFeedbackBox(h(wrongKey.sealed), h(wrongKey.feedback_x_sk))).toThrow()
+    expect(() => openFeedbackBox(h('02' + textCase.sealed.slice(2)), h(textCase.feedback_x_sk))).toThrow('unknown_suite')
+  })
+  it('takes only the secret of the built-in key', () => {
+    expect(k.hex(feedbackSecret(` ${textCase.feedback_x_sk.toUpperCase()} `, pk)!)).toBe(textCase.feedback_x_sk)
+    expect(feedbackSecret(wrongKey.feedback_x_sk, pk)).toBeNull()
+    expect(feedbackSecret('nonsense', pk)).toBeNull()
+    expect(feedbackSecret(textCase.feedback_x_sk, '')).toBeNull()
+  })
+  it('sends no plaintext when the key is set', async () => {
+    const body = { kind: 'bug' as const, text: textCase.text as string }
+    const jpeg = btoa('jpeg-bytes')
+    const wire: any = await feedbackWire(body, jpeg, pk)
+    expect(Object.keys(wire).sort()).toEqual(['kind', 'screenshotSealed', 'textSealed'])
+    expect(JSON.stringify(wire)).not.toContain(jpeg)
+    expect(open(wire.textSealed)).toBe(textCase.text)
+    expect(open(wire.screenshotSealed.data)).toBe('jpeg-bytes')
+    expect(await feedbackWire(body, jpeg, '')).toEqual({ ...body, screenshot: { type: 'image/jpeg', data: jpeg } })
   })
 })

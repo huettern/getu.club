@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react'
+import { FormEvent, useEffect, useState } from 'react'
 import { Navigate, useOutletContext, useParams, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { api, ApiError, auditQuery, Me, PlatformArea, PlatformAuditFilter } from './api'
@@ -8,6 +8,8 @@ import { KIND_LABEL, newCount, safePath, shorten } from './mail'
 import { Segmented } from './Segmented'
 import { BackupTable, MAIL_HINT, MailBlock, Num, num, SettingsCard, StatusCard, TestMail, txt } from './SystemAdmin'
 import { day, dayTime, SubNav } from './platformUi'
+import { FEEDBACK_PK, loadSodium, unb64, wipe } from './crypto/keys'
+import { feedbackSecret, openFeedbackBox } from './crypto/support'
 
 const AREAS: [PlatformArea, string][] = [['clubs', 'Vereine'], ['members', 'Mitglieder'], ['features', 'Funktionen'], ['admins', 'Plattform-Admins'], ['system', 'System'], ['backup', 'Sicherung']]
 
@@ -174,34 +176,70 @@ function PlatformFeedback() {
   const clubs = useQuery({ queryKey: ['platform', 'clubs'], queryFn: api.platformClubs })
   const q = useQuery({ queryKey: ['platform', 'feedback', f], queryFn: () => api.platformFeedback(f) })
   const rows = q.data ?? []
+  // The feedback secret key lives only in this component: leaving the tab forgets it.
+  const [sk, setSk] = useState<Uint8Array | null>(null)
+  useEffect(() => () => { if (sk) wipe(sk) }, [sk])
+  const textOf = (r: (typeof rows)[number]) => {
+    if (!r.textSealed) return r.text
+    if (!sk) return null
+    try {
+      return new TextDecoder().decode(openFeedbackBox(unb64(r.textSealed), sk))
+    } catch {
+      return 'Nicht lesbar.'
+    }
+  }
   return (
     <section className="card">
       <div className="row"><h2>Feedback</h2>{newCount(rows) > 0 && <span className="chip">{newCount(rows)} neu</span>}</div>
-      <p className="muted">Rückmeldungen aus allen Vereinen, neueste zuerst (höchstens 200). Sie gehen zusätzlich an den Webmaster. Erledigt markieren können die Vereinsadmins im jeweiligen Verein.</p>
+      <p className="muted">Rückmeldungen aus allen Vereinen, neueste zuerst (höchstens 200). Der Webmaster erhält dazu eine E-Mail. Erledigt markieren können die Vereinsadmins im jeweiligen Verein.</p>
       <div className="fields gap-b">
         <Select label="Verein" value={f.clubId ?? ''} onChange={(v) => setF({ ...f, clubId: v || undefined })} options={[{ value: '', label: 'Alle Vereine' }, ...(clubs.data ?? []).map((c) => ({ value: c.id, label: c.name }))]} />
         <Segmented label="Status" value={f.status ?? ''} onChange={(v) => setF({ ...f, status: v || undefined })} options={[{ value: '', label: 'Alle' }, { value: 'new', label: 'Neu' }, { value: 'done', label: 'Erledigt' }]} />
       </div>
+      {FEEDBACK_PK && !sk && <FeedbackUnlock onKey={setSk} />}
       {q.isError && <p role="alert" className="error">Das Feedback konnte nicht geladen werden.</p>}
       <div className="scroll">
         <table className="plan edit-table wide mid left stack">
           <thead><tr>{['Zeit', 'Verein', 'Von', 'Art', 'Seite', 'Text', 'Status'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>
-            {rows.map((r) => (
+            {rows.map((r) => {
+              const text = textOf(r)
+              return (
               <tr key={r.id}>
                 <td style={{ whiteSpace: 'nowrap' }}>{dayTime(r.at)}</td>
                 <td>{r.clubName}</td>
                 <td>{r.person?.name ?? '–'}</td>
                 <td>{KIND_LABEL[r.kind]}</td>
                 <td>{!r.page ? <span className="muted">–</span> : safePath(r.page.path) ? <a href={r.page.path}>{r.page.title || r.page.path}</a> : r.page.title || r.page.path}</td>
-                <td title={r.text}>{r.text.length > 80 ? <details><summary>{shorten(r.text)}</summary>{r.text}</details> : r.text}{r.hasScreenshot && <small className="muted block">mit Bildschirmfoto</small>}</td>
+                <td title={text ?? undefined}>{text === null ? <span className="muted">Gesperrt</span> : text.length > 80 ? <details><summary>{shorten(text)}</summary>{text}</details> : text}{r.hasScreenshot && <small className="muted block">mit Bildschirmfoto</small>}</td>
                 <td>{r.status === 'new' ? <span className="chip">Neu</span> : <span className="chip none">Erledigt</span>}</td>
               </tr>
-            ))}
+              )
+            })}
             {q.isSuccess && rows.length === 0 && <tr><td colSpan={7} className="muted">Noch kein Feedback.</td></tr>}
           </tbody>
         </table>
       </div>
     </section>
+  )
+}
+
+function FeedbackUnlock({ onKey }: { onKey: (sk: Uint8Array) => void }) {
+  const [typed, setTyped] = useState('')
+  const [error, setError] = useState('')
+  const submit = async (e: FormEvent) => {
+    e.preventDefault()
+    await loadSodium()
+    const sk = feedbackSecret(typed)
+    if (sk) onKey(sk)
+    else setError('Der Schlüssel ist falsch abgetippt oder gehört nicht zum Feedback-Schlüssel.')
+  }
+  return (
+    <form className="fields gap-b" onSubmit={submit}>
+      <label>Geheimer Feedback-Schlüssel<input type="password" value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" spellCheck={false} required /></label>
+      <button className="btn">Nachrichten entsperren</button>
+      <p className="muted small">Gesperrte Nachrichten liest du nur mit diesem Schlüssel. Er bleibt, bis du diese Ansicht verlässt, und wird nicht gespeichert.</p>
+      {error && <p role="alert" className="error">{error}</p>}
+    </form>
   )
 }

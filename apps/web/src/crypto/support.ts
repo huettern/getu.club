@@ -101,6 +101,31 @@ export function supportSecret(sheet: string, supportPk = k.SUPPORT_PK) {
 }
 
 /**
+ * The wire body of `POST /feedback` (spec §9): with a feedback public key the text and the opted-in JPEG (base64) leave only sealed to it.
+ * Without one they are sent as they are and the server decides what it stores.
+ */
+export async function feedbackWire<T extends { text: string }>(body: T, jpeg: string | null, pk = k.FEEDBACK_PK) {
+  const type = 'image/jpeg'
+  if (!pk) return { ...body, ...(jpeg ? { screenshot: { type, data: jpeg } } : {}) }
+  await k.loadSodium()
+  const seal = (plain: Uint8Array) => k.b64(k.cat([k.SUITE], k.boxSeal(plain, k.unhex(pk))))
+  const { text, ...rest } = body
+  return { ...rest, textSealed: seal(new TextEncoder().encode(text)), ...(jpeg ? { screenshotSealed: { type, data: seal(Uint8Array.from(atob(jpeg), (c) => c.charCodeAt(0))) } } : {}) }
+}
+/** The typed feedback secret key (64 hex), only if it belongs to the built-in public key. */
+export function feedbackSecret(typed: string, pk = k.FEEDBACK_PK) {
+  const t = typed.trim().toLowerCase()
+  if (!pk || !/^[0-9a-f]{64}$/.test(t)) return null
+  const sk = k.unhex(t)
+  return k.hex(k.scalarBase(sk)) === pk ? sk : null
+}
+/** Opens a sealed feedback box; throws on an unknown suite or another key. */
+export function openFeedbackBox(box: Uint8Array, sk: Uint8Array) {
+  if (box[0] !== k.SUITE) throw new Error('unknown_suite')
+  return k.boxSealOpen(box.subarray(1), k.scalarBase(sk), sk)
+}
+
+/**
  * The scope keys of a support session: the grant and every wrap are signed by a current club admin of the verified roster, the grant names this
  * support key and has not run out. A wrap of another epoch than the scope's current one is left out (a rotation during the grant needs a new grant).
  */

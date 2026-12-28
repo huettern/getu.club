@@ -11,6 +11,9 @@ ENV VITE_ESCROW_PK=$ESCROW_PK
 # Support public key (64 hex), a build input like ESCROW_PK; empty hides the support grant button (docs/adr/0024).
 ARG SUPPORT_PK=
 ENV VITE_SUPPORT_PK=$SUPPORT_PK
+# Feedback sealing public key (64 hex), a build input like ESCROW_PK; empty sends feedback unsealed (docs/adr/0024).
+ARG FEEDBACK_PK=
+ENV VITE_FEEDBACK_PK=$FEEDBACK_PK
 ENV PUBLIC_URL=$PUBLIC_URL
 RUN corepack enable
 WORKDIR /repo

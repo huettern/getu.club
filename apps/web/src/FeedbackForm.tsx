@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
 import { api, FeedbackKind, Me } from './api'
 import { buildBody, Draft, KINDS, Page, sendError, textError, TEXT_MAX } from './feedback'
+import { feedbackWire } from './crypto/support'
 import { prepareScreenshot } from './screenshot'
 import { Segmented } from './Segmented'
 import { Icon } from './icons'
@@ -32,7 +33,7 @@ export function FeedbackForm({ me, page, draft, setDraft, onSent, onCancel }: { 
     setError('')
     try {
       const body = buildBody(draft, page, { version: await getVersion(), userAgent: navigator.userAgent, viewportWidth: window.innerWidth })
-      await api.sendFeedback({ ...body, ...(shot ? { screenshot: { type: 'image/jpeg', data: shot.data } } : {}) })
+      await api.sendFeedback(await feedbackWire(body, shot?.data ?? null))
       onSent()
     } catch (err) {
       setError(sendError(err))
@@ -41,7 +42,7 @@ export function FeedbackForm({ me, page, draft, setDraft, onSent, onCancel }: { 
   }
   return (
     <form className="fb stack" onSubmit={submit} noValidate>
-      <p className="muted">Etwas funktioniert nicht oder könnte besser sein? Deine Nachricht geht an den Webmaster.</p>
+      <p className="muted">Etwas funktioniert nicht oder könnte besser sein? Deine Nachricht liest das GeTu.club-Team.</p>
       <Segmented label="Worum geht es?" value={draft.kind} options={KINDS} onChange={(v) => setDraft({ ...draft, kind: v as FeedbackKind })} />
       <label>
         Was ist passiert, oder was wünschst du dir?
@@ -60,6 +61,7 @@ export function FeedbackForm({ me, page, draft, setDraft, onSent, onCancel }: { 
             <input type="file" accept="image/*" onChange={pick} style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} />
           </label>
         )}
+        <p className="muted small">Ein Bild kann Daten anderer Personen zeigen. Häng es nur an, wenn das GeTu.club-Team sie sehen darf.</p>
         {shotError && <p role="alert" className="error">{shotError}</p>}
       </div>
       <div className="fb-page stack">

@@ -153,6 +153,9 @@ export const blindIndex = (bk: Uint8Array, digits: string) => s.crypto_genericha
 // Support grants (spec §9). Built in like the escrow key; empty hides the grant button.
 export const SUPPORT_PK: string = (import.meta.env.VITE_SUPPORT_PK ?? '').toLowerCase()
 
+// Sealed feedback (spec §9). Built in like the escrow key; empty sends feedback unsealed.
+export const FEEDBACK_PK: string = (import.meta.env.VITE_FEEDBACK_PK ?? '').toLowerCase()
+
 // Platform escrow (spec §7). The public key is built in, never taken from an API response; unset means the switch is not offered.
 export const ESCROW_PK: string = import.meta.env.VITE_ESCROW_PK ?? ''
 export function sealEscrow(clubId: string, crkSk: Uint8Array, escrowPk: Uint8Array, signer: Account) {

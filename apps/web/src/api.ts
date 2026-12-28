@@ -49,7 +49,7 @@ export type Settings = {
 }
 export type MailStatus = { state: 'ready' | 'off' | 'error'; host: string | null; from: string | null; sentToday: number; dailyLimit: number; lastError: { at: string; text: string } | null }
 export type FeedbackKind = 'bug' | 'idea' | 'question'
-export type Feedback = { id: string; at: string; person: { id: string; name: string } | null; kind: FeedbackKind; text: string; page: { path: string; title: string } | null; client: { version: string; userAgent: string; viewportWidth: number }; status: 'new' | 'done'; hasScreenshot: boolean }
+export type Feedback = { id: string; at: string; person: { id: string; name: string } | null; kind: FeedbackKind; text: string; page: { path: string; title: string } | null; client: { version: string; userAgent: string; viewportWidth: number }; status: 'new' | 'done'; hasScreenshot: boolean; textSealed?: string | null }
 export type PlatformFeedback = Feedback & { clubId: string; clubName: string }
 export type Status = {
   env: 'dev' | 'test' | 'prod'; version: string; buildDate: string; publicUrl: string

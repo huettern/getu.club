@@ -6,8 +6,9 @@ import { PlatformSystem } from './PlatformSystem'
 
 const settings = { backupEnabled: true, backupTime: '02:00', backupKeepDays: 14, sessionDays: 30, maxFailedLogins: 5, lockMinutes: 15, passwordMinLength: 10, inviteDays: 7, webmasterEmail: '', resetMinutes: 60, passwordResetEnabled: true, privacyUrl: '' }
 
-const html = (tab: string) => {
+const html = (tab: string, feedback?: object[]) => {
   const qc = new QueryClient()
+  if (feedback) qc.setQueryData(['platform', 'feedback', {}], feedback)
   qc.setQueryData(['platform', 'settings'], settings)
   return renderToStaticMarkup(
     <QueryClientProvider client={qc}>
@@ -25,5 +26,14 @@ describe('platform system settings cards', () => {
     expect(out).toMatch(/<form class="card" hidden=""><h2>Datensicherung/)
     expect(out).toMatch(/<form class="card"><h2>Anmelden und Sicherheit/)
     expect(out).toMatch(/<form class="card" hidden=""><h2>E-Mail-Versand/)
+  })
+})
+
+describe('platform feedback', () => {
+  it('shows plaintext rows and locks sealed ones without the key', () => {
+    const row = { at: '2026-03-01T10:00:00Z', clubName: 'TV Musterdorf', person: null, kind: 'bug', page: null, status: 'new', hasScreenshot: false }
+    const out = html('feedback', [{ ...row, id: '1', text: 'Offene Nachricht', textSealed: null }, { ...row, id: '2', text: '', textSealed: 'AQ' }])
+    expect(out).toContain('Offene Nachricht')
+    expect(out).toContain('Gesperrt')
   })
 })
