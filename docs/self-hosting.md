@@ -97,6 +97,22 @@ find . -type f | sed 's|^\./||' | LC_ALL=C sort | while IFS= read -r f; do print
 
 Compare the last line with `digest` in the release's `build.json` (and the release notes). It covers only what the server sent to that request: a server or edge can serve different files to different visitors. Against the operator or a compromised CI only a rebuild of the public tag holds (`docker build --target build -f apps/web/Dockerfile` with the same arguments gives the same `dist/build.json`). The native apps are the safer way to use the app every day.
 
+## Recovering a club from escrow
+
+A club that switched escrow on («Treuhand», off by default) can get its recovery key back from the maintainers, who hold the secret half of `ESCROW_PK` offline (crypto spec §7). The secret opens every escrowed club, so it never touches the server or any online machine.
+
+1. Make sure the request comes from a person who is a `club_admin` of that club, over a channel you already trust. The key lets the holder read the club's data.
+2. On the server, read the two public values, with the club's slug in place of `<slug>`:
+
+    ```sh
+    docker compose --env-file .env.prod exec db psql -U getu -d getu -At -c "SELECT encode(e.sealed_crk, 'hex'), encode(r.x_pk, 'hex') FROM club c JOIN club_escrow e ON e.club_id = c.id JOIN LATERAL (SELECT x_pk FROM club_roster WHERE club_id = c.id AND kind = 'recovery_key' ORDER BY seq DESC LIMIT 1) r ON true WHERE c.slug = '<slug>'"
+    ```
+
+    No row means the club has no escrow and nothing can be recovered.
+3. Take both values to an offline machine with a checkout of the repository on which `pnpm install` has run, and run `node tools/escrow-open.mjs <sealed_crk> <public key> <escrow key file>`. With `-` as the last argument the key is read from stdin. The file holds the secret key as 64 hex characters or in the sheet form (13 groups of 4 characters and a checksum). The script uses no network and writes no file.
+4. It prints the club's recovery key as on the club recovery sheet. Hand over exactly that line, in person or end-to-end encrypted, never by plain e-mail, and keep no copy (do not redirect the output to a file; clear the terminal afterwards). Never hand over the escrow key.
+5. The club admin logs in, sets up a new account key if the old one is lost, and types the line on the page «Schlüssel» in the web app. Then have them switch escrow off, which makes a new club recovery key and sheet and voids the one you sent; they may switch escrow on again.
+
 ## Backups
 
 The api writes `getu-<timestamp>-<trigger>.dump` files (`pg_dump -Fc`) to `${BACKUP_DIR}` on the host (`/backups` in the container): on a schedule, before every plan generation and on "Jetzt sichern". Copy that folder off the machine regularly; a backup on the same disk does not survive the disk. If backups fail with a permission error, fix the owner (uid 1000, see above).
