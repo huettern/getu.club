@@ -1,10 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { catchUpStart, gaps } from "./attendance.js";
-import { auth } from "./auth.js";
+import { auth, COOKIE } from "./auth.js";
 import { now as clockNow } from "./clock.js";
 import { tx, withClub, type Db, type Q, logErr } from "./db.js";
 import { isV2Api } from "./edge.js";
 import type { PushMessage, PushTransport } from "./fcm.js";
+import { sha256 } from "./password.js";
 
 let transport: PushTransport | null = null;
 /** Test seam, like `setTransport` in apps/api/src/mail.ts. Without a transport the worker sends nothing. */
@@ -64,7 +65,7 @@ export function reminderRoutes(api: FastifyInstance, db: Db) {
     const b = req.body as { token: string; platform: string };
     // One phone, one person: a token another account left behind in any club (a logout without network) moves to the caller.
     await inEveryClub(db, "DELETE FROM push_device WHERE token = $1 AND person_id NOT IN (SELECT id FROM person WHERE account_id = $2)", [b.token, req.user!.accountId]);
-    await db.query("INSERT INTO push_device (person_id, token, platform) VALUES ($1, $2, $3) ON CONFLICT (club_id, token) DO UPDATE SET updated_at = now()", [req.user!.id, b.token, b.platform]);
+    await db.query("INSERT INTO push_device (person_id, token, platform, session_hash) VALUES ($1, $2, $3, $4) ON CONFLICT (club_id, token) DO UPDATE SET updated_at = now(), session_hash = EXCLUDED.session_hash", [req.user!.id, b.token, b.platform, sha256(req.cookies[COOKIE]!)]);
     return reply.code(204).send();
   });
 
@@ -130,6 +131,8 @@ async function attendanceReminders(q: Q, clubId: string, now: Date): Promise<Not
 /** Sends to one person's devices; true when at least one went out. Tokens that Firebase Cloud Messaging (FCM) or Apple reports as unregistered are deleted. */
 async function pushTo(db: Db, clubId: string, n: Notice, log: (e: unknown) => void) {
   let sent = false;
+  // An expired login gets no more notices. A deleted one took its devices with it (foreign key, migration 057).
+  await withClub(db, clubId, (q) => q.query("DELETE FROM push_device WHERE person_id = $1 AND session_hash IN (SELECT token_hash FROM login_session WHERE expires_at <= now())", [n.personId]));
   for (const d of (await withClub(db, clubId, (q) => q.query("SELECT id, token, platform FROM push_device WHERE person_id = $1", [n.personId]))).rows) {
     try {
       const r = await transport!({ ...n.message, token: d.token, platform: d.platform });

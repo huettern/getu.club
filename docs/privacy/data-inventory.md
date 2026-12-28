@@ -15,7 +15,7 @@ Date: 2026-12-28 · Source: getu migrations `001`–`055` (`054` and `055`: ADR 
 | *(new)* platform users read (`GET /platform/users`, v2) | per account: `email`, `platformAdmin`, login status (`login`), and per club `clubId`, `personId`, `clubName`, highest role. No name, no last login, no created-at (Noah, 2026-12-12). Platform admins only; every opening writes one `platform_audit` line `users.list` with actor and time, no content | meta | new; read of existing columns, no new storage |
 | account.email_verified_at, last_login_at, login_locked, platform_admin, last_club_id, created_at | login state | meta | keep |
 | login_session.* | hashed token, account, club, expiry, acting role (a role the session acts with, ADR 0022); `acting_person_id`, `acting_until` (`052`): the person of the club a club admin's session acts as, and until when, at most 12 hours (ADR 0025); `support_grant_id` (`049`): the support grant a platform admin's session is bound to (ADR 0024) | meta | keep; the binding is cleared when the grant ends, the acting values when acting ends, the club changes or the session is deleted |
-| invite.* | hashed token, purpose, e-mail, expiry | meta | keep; add invite MAC fields (crypto spec §6.3) |
+| invite.* | hashed token, purpose, e-mail, expiry; `by_club` (`056`): the link was shown to a club admin; a mailed invite has a second row for the link only the mailbox gets | meta | keep; add invite MAC fields (crypto spec §6.3) |
 | login_attempt.login | tried login string (may be any text); from R1 the e-mail only (`LoginInput.login`) | meta | keep 1 day, as today |
 | club.slug, name, status, features, packets, created_at | club identity | meta | keep; `name` stays plaintext (needed for login and club list) — say so in the processing agreement |
 | club.logo, logo_type | club logo | meta | keep (public-facing) |
@@ -116,7 +116,7 @@ The club keys the person holds (`clubKeys`, Android; `KeyModel`, iOS) stay in me
 | *(new)* contest_entry.category_ct (`050`) | the person's category code (the preset's `categories`), sealed to the people key; **sealed only** | personal | new; as the entry |
 | *(new)* contest_score (`050`) | `id`, `club_id`, `entry_id`, `discipline`, `updated_at` (when the grade was last written) | structure | new; a cleared grade is a deleted row; deleted with its entry (cascade), with the person, the contest or the club |
 | *(new)* contest_score.value_ct (`050`) | the grade as an integer in hundredths (0 to the preset's `max`, GeTu 1000), sealed to the people key; **sealed only** | personal | new; as the grade |
-| push_device.token, platform | device push token | meta | keep; add device public key |
+| push_device.token, platform, session_hash | device push token; `session_hash` (`057`): the hashed token of the login that registered it, the row goes with that login | meta | keep; add device public key |
 | person_pref.* | notification settings | structure | keep |
 | push_sent.* | send log | structure | keep 90 days |
 

@@ -1021,7 +1021,9 @@ paths:
       description: >
         Role club_admin. Needs an e-mail on the person (400 `validation`
         otherwise). Revokes only the person's open links of the same purpose.
-        The URL is only returned here. Valid for `inviteDays` days.
+        The URL is only returned here; the mail, when one is sent, carries
+        another link, which alone proves the address. Valid for `inviteDays`
+        days.
 
         On a person who has a password this is the reset (purpose `reset`): the
         password hash is cleared and all their sessions are deleted.
@@ -3489,7 +3491,9 @@ paths:
         any club, moves to the caller. The server sends the reminders to these
         tokens, through FCM for `android` and APNs for `ios` (the token is the
         hex APNs device token), and deletes tokens the provider reports as
-        unregistered.
+        unregistered. A token belongs to the login that registered it; logout, a
+        revoked or expired session and a password reset end it, so apps register
+        again after each start.
       requestBody:
         required: true
         content:
@@ -4331,7 +4335,9 @@ paths:
       summary: Look up an invite
       description: >-
         Public. Works for every `purpose`; an unknown, expired or used token is
-        404 `invite_invalid`.
+        404 `invite_invalid`. A confirmation link (`verify_email`) for an
+        address that is not yet confirmed answers `purpose` `reset`, because
+        accepting it sets a new password.
       security: []
       responses:
         '200':
@@ -4403,9 +4409,13 @@ paths:
         (the `getu_session` cookie is set; not for a locked login or a person
         without a coach role).
 
-        `verify_email`: no body is needed. The e-mail is set and verified and
-        `username` becomes NULL; 204 without a session, because whoever got the
-        mail need not be the member (an existing session stays).
+        `verify_email` for an address that is not yet confirmed: like `reset` in
+        every way (`password` required, sessions and push tokens end, logged in,
+        200 `Me`), because whoever set the old password need not read this
+        mailbox.
+
+        `verify_email` for an address that is already confirmed: no body is
+        needed. 204 without a session (an existing session stays).
 
         A link with no e-mail anywhere (legacy invite) is 404 `invite_invalid`
         and stays unused: the e-mail is the only login identifier.
@@ -4413,18 +4423,17 @@ paths:
         409 `email_taken` when another person has the address meanwhile; nothing
         is consumed and the link stays usable.
 
-        The club admin sees a link of `createInvite`, so it verifies no address:
-        unless the account already verified it, it stays unverified, a
-        `verify_email` mail goes to it and the next login needs that
-        confirmation (an `/api/v1` username login keeps working until then; on a
-        server without mail the link verifies). Such a link is 404
-        `invite_invalid` once the account belongs to other clubs or is a
-        platform admin's.
+        The club admin sees the link `createInvite` returns, so it verifies no
+        address (the mailed link is another one and does): unless the account
+        already verified it, it stays unverified, a `verify_email` mail goes to
+        it and the next login needs that confirmation (an `/api/v1` username
+        login keeps working until then; on a server without mail the link
+        verifies). Such a link is 404 `invite_invalid` once the account belongs
+        to other clubs or is a platform admin's.
 
-        Setting a password also uses up the account's other open `invite` and
-        `reset` links.
+        Setting a password also uses up every other open link of the account.
 
-        Answers 200 `Me` for `invite` and `reset`.
+        Answers 200 `Me` whenever a password was set.
       security: []
       requestBody:
         required: false
@@ -4437,8 +4446,8 @@ paths:
                 password:
                   $ref: '#/components/schemas/PasswordVerifier'
                   description: >-
-                    Required for `invite` and `reset`, ignored for
-                    `verify_email`.
+                    Required whenever `getInvite` answers `invite` or `reset`,
+                    ignored for `verify_email`.
       responses:
         '200':
           description: Account set up and logged in.
@@ -4452,7 +4461,9 @@ paths:
               schema:
                 $ref: '#/components/schemas/Me'
         '204':
-          description: '`verify_email`: the address is verified. No session is started.'
+          description: >-
+            `verify_email` of an already confirmed address. No session is
+            started.
         '400':
           $ref: '#/components/responses/Validation'
         '404':
@@ -4676,9 +4687,10 @@ paths:
         exists: no account enumeration, and the time taken must not differ
         noticeably.
 
-        A `reset` mail goes out only for a verified e-mail of an unlocked login
-        that has a password (a legacy hash counts), and only while setting
-        `passwordResetEnabled` is on and mail is enabled.
+        A mail goes out only for an unlocked login that has a password (a legacy
+        hash counts), and only while setting `passwordResetEnabled` is on and
+        mail is enabled: a `reset` mail for a verified e-mail, else the
+        `verify_email` mail, whose link sets a new password (`acceptInvite`).
 
         Rate limits (per address and per client IP) answer 202 too and send
         nothing.
@@ -4714,8 +4726,9 @@ paths:
         Any logged-in user. Stores `email` as the person's suggested address and
         queues a `verify_email` link to it (valid 24 hours).
 
-        The address counts only after the link is opened. The address is trimmed
-        and stored lower-cased; it must look like an address (400 `validation`).
+        The address counts only after the link is opened; accepting it sets a
+        new password (`acceptInvite`). The address is trimmed and stored
+        lower-cased; it must look like an address (400 `validation`).
 
         A person whose address is already verified: the same address answers 202
         and does nothing; a different one is 400 `validation` (changing a

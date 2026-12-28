@@ -2,7 +2,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ipKey } from "../src/auth.js";
 import { processOutbox, setTransport } from "../src/mail.js";
 import { sha256 } from "../src/password.js";
-import { addInvite, addLogin, as, login, makeTraining, setup, ymd } from "./helpers.js";
+import { addInvite, addLogin, as, login, makeTraining, setup, ymd, settled } from "./helpers.js";
+import { lockNames } from "../src/people.js";
 
 // Who may reset, lock, verify or remove an account that is more than one club's.
 let s: Awaited<ReturnType<typeof setup>>;
@@ -53,7 +54,7 @@ describe("a club admin and an account that is not only this club's", () => {
     const boss = await as(s.app, "boss");
     const who = await addLogin(s.db, { name: "Ida", username: "ida", email: "ida@getu.test", pw: false });
     await addInvite(s.db, sha256("ida-link"), who.id, "invite", "ida@getu.test");
-    const holder = await s.db.connect(); // plays `acceptInvite`: the link first, then the account
+    const holder = await s.db.connect(); // plays another holder of the link: the link first, then the account
     try {
       await holder.query("BEGIN");
       await holder.query("SELECT 1 FROM invite WHERE token_hash = $1 FOR UPDATE", [sha256("ida-link")]);
@@ -99,10 +100,81 @@ describe("a link that a club admin has seen", () => {
     expect((await account(acc)).pw).toBe(false); // whoever set that password is out
     expect((await s.app.inject({ method: "GET", url: "/api/v1/me", cookies })).statusCode).toBe(401);
 
-    // The platform's own link and the mailed verify link do prove the address.
+    // The platform's own link proves the address, and setting a password with it ends the verify link too.
     expect((await accept(tokenOf(mail.text), "longenough-pw")).json()).toMatchObject({ emailVerified: true });
-    expect((await accept(verify)).statusCode).toBe(204);
+    expect((await accept(verify)).statusCode).toBe(404);
     expect((await lea("POST", "/platform/admins", { email: "vic@getu.test" })).statusCode).toBe(201);
+  });
+
+  it("leaves the password to the mailbox: «Passwort vergessen» and the confirmation link set a new one and end every login", async () => {
+    const boss = await as(s.app, "boss");
+    const { id } = (await boss("POST", "/people", { name: "Zoe", roles: ["coach"], email: "zoe@getu.test" })).json();
+    const first = await accept(tokenOf((await boss("POST", `/people/${id}/invite`, { send: false })).json().url), "longenough-pw");
+    const cookies = { getu_session: first.cookies.find((c) => c.name === "getu_session")!.value };
+    expect((await s.app.inject({ method: "POST", url: "/api/v1/auth/password-reset", payload: { email: "zoe@getu.test" }, headers: ip() })).statusCode).toBe(202);
+    await settled(s.appDb);
+    await processOutbox(s.db, s.cfg);
+    const link = tokenOf(sent.filter((m) => m.to === "zoe@getu.test").at(-1)!.text);
+    expect((await s.app.inject({ url: `/api/v1/auth/invites/${link}` })).json()).toMatchObject({ purpose: "reset" });
+    expect((await accept(link)).json().code).toBe("validation");
+    expect((await accept(link, "the-owners-password")).json()).toMatchObject({ emailVerified: true });
+    expect((await s.app.inject({ url: "/api/v1/me", cookies })).statusCode).toBe(401);
+  });
+
+  it("is not the one in the mail, which proves the address at once", async () => {
+    const boss = await as(s.app, "boss");
+    const { id } = (await boss("POST", "/people", { name: "Yan", roles: ["coach"], email: "yan@getu.test" })).json();
+    const shown = tokenOf((await boss("POST", `/people/${id}/invite`, { send: true })).json().url);
+    await processOutbox(s.db, s.cfg);
+    const mailed = tokenOf(sent.filter((m) => m.to === "yan@getu.test").at(-1)!.text);
+    expect(mailed).not.toBe(shown);
+    expect((await accept(mailed, "longenough-pw")).json()).toMatchObject({ emailVerified: true });
+    expect((await accept(shown, "another-longenough-pw")).json().code).toBe("invite_invalid");
+  });
+
+  it("waits for a change of the person before it locks the account, so the two cannot deadlock", async () => {
+    const who = await addLogin(s.db, { name: "Ada", username: "ada", email: "ada@getu.test", pw: false });
+    await addInvite(s.db, sha256("ada-link"), who.id, "invite", "ada@getu.test");
+    const holder = await s.db.connect(); // plays a writer of the person: the club's name lock, the person, then the account
+    try {
+      await holder.query("BEGIN");
+      await lockNames(holder);
+      await holder.query("SELECT 1 FROM person WHERE id = $1 FOR UPDATE", [who.id]);
+      const pid = (await holder.query("SELECT pg_backend_pid() AS pid")).rows[0].pid;
+      const answer = accept("ada-link", "longenough-pw").then((r) => r);
+      while (!(await s.db.query("SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))", [pid])).rowCount) await new Promise((r) => setTimeout(r, 20));
+      await holder.query("SELECT 1 FROM account WHERE id = $1 FOR UPDATE NOWAIT", [who.accountId]);
+      await holder.query("COMMIT");
+      expect((await answer).statusCode).toBe(200);
+    } finally {
+      await holder.query("ROLLBACK");
+      holder.release();
+    }
+  });
+
+  it("is queued only once the club's name lock is free, by /me/email and by «Passwort vergessen»", async () => {
+    await addLogin(s.db, { name: "Nia", username: "nia", email: "nia@getu.test" });
+    const nia = await as(s.app, "nia");
+    const requests = [
+      () => nia("POST", "/me/email", { email: "nia@getu.test" }),
+      () => s.app.inject({ method: "POST", url: "/api/v1/auth/password-reset", payload: { email: "nia@getu.test" }, headers: ip() }),
+    ];
+    for (const request of requests) {
+      const holder = await s.db.connect(); // plays `acceptInvite`, which holds the name lock while it takes its rows
+      try {
+        await holder.query("BEGIN");
+        await lockNames(holder);
+        const pid = (await holder.query("SELECT pg_backend_pid() AS pid")).rows[0].pid;
+        const answer = request().then((r) => r);
+        while (!(await s.db.query("SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))", [pid])).rowCount) await new Promise((r) => setTimeout(r, 20));
+        await holder.query("COMMIT");
+        expect((await answer).statusCode).toBe(202);
+        await settled(s.appDb);
+      } finally {
+        await holder.query("ROLLBACK");
+        holder.release();
+      }
+    }
   });
 
   it("leaves an already verified address verified", async () => {

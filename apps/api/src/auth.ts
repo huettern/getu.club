@@ -167,15 +167,19 @@ export const ipKey = (ip: string) => {
 };
 
 /** Queues the mail whose link proves that the account's owner reads this address; it replaces the account's earlier one. Runs in the club's scope. */
-async function sendVerifyLink(c: Q, publicUrl: string, by: { id: string }, accountId: string, email: string, intro: string) {
+async function sendVerifyLink(c: Q, publicUrl: string, by: { id: string }, accountId: string, email: string, why: string) {
   const t = newToken();
   await c.query("DELETE FROM invite WHERE account_id = $1 AND purpose = 'verify_email' AND used_at IS NULL", [accountId]);
   await c.query(`INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at) VALUES ($1, $2, $3, ${CLUB}, 'verify_email', $4, now() + interval '24 hours')`, [sha256(t), by.id, accountId, email]);
+  // Accepting this link sets a new password: the old one may be somebody else's (`acceptInvite`).
+  const intro = `${why}\nDort setzt du ein neues Passwort.`;
   const outro = "Gültig für 24 Stunden und nur einmal.\nWarst du das nicht? Dann ignoriere diese E-Mail; an deinem Login ändert sich nichts.";
   const queued = await queueMail(c, linkMail({ kind: "verify_email", to: email, subject: "Bestätige deine E-Mail-Adresse für GeTu.club", intro, button: "Adresse bestätigen", link: `${publicUrl}/einladung/${t}`, outro }));
   if (queued) await audit(c, by, "mail", "mail.verify_queued", { personId: by.id });
 }
 
+/** Whether the link's address is already the account's confirmed one (needs `invite i` and `account a`). */
+const CONFIRMED = "(a.email_verified_at IS NOT NULL AND lower(a.email) = lower(COALESCE(i.email, a.email)))";
 const invalid = () => new HttpError(404, "invite_invalid");
 const token = { type: "object", properties: { token: { type: "string" } } };
 let dummy: Promise<string> | undefined;
@@ -409,6 +413,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const intro = `Du hast diese Adresse für dein GeTu.club-Login hinterlegt. Bestätige sie über diesen Link; danach meldest du dich damit an${gone}.`;
     try {
       await tx(db, async (c) => {
+        await lockNames(c); // Before any row, the order of `acceptInvite`.
         await c.query("UPDATE account SET email = $2 WHERE id = $1", [u.accountId, email]);
         await sendVerifyLink(c, cfg.publicUrl, u, u.accountId, email, intro);
       });
@@ -425,7 +430,8 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const h = sha256((req.params as any).token);
     const club = await openInvite(h);
     if (!club) throw invalid();
-    const row = (await withClub(db, club, (c) => c.query('SELECT p.name, COALESCE(i.email, a.email) AS email, i.purpose, i.expires_at AS "expiresAt" FROM invite i JOIN person p ON p.id = i.person_id JOIN account a ON a.id = i.account_id WHERE i.token_hash = $1', [h]))).rows[0];
+    // The first confirmation of an address asks for a new password, so clients get it as a `reset` link.
+    const row = (await withClub(db, club, (c) => c.query(`SELECT p.name, COALESCE(i.email, a.email) AS email, CASE WHEN i.purpose = 'verify_email' AND NOT ${CONFIRMED} THEN 'reset' ELSE i.purpose END AS purpose, i.expires_at AS "expiresAt" FROM invite i JOIN person p ON p.id = i.person_id JOIN account a ON a.id = i.account_id WHERE i.token_hash = $1`, [h]))).rows[0];
     if (!row) throw invalid();
     return { ...row, passwordMinLength: (await getSettings(db)).passwordMinLength };
   });
@@ -437,12 +443,14 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const club = await openInvite(h);
     if (!club) throw invalid();
     const u = await withClub(db, club, async (c) => {
-      const { rows } = await c.query("SELECT i.person_id, i.account_id, i.purpose, i.by_club, COALESCE(i.email, a.email) AS email, a.username FROM invite i JOIN account a ON a.id = i.account_id WHERE i.token_hash = $1 AND i.used_at IS NULL AND i.expires_at > now() FOR UPDATE OF i", [h]);
+      await lockNames(c); // Every writer of a person or an account takes it before any row, so taking it later here deadlocks with them.
+      const { rows } = await c.query(`SELECT i.person_id, i.account_id, i.purpose, i.by_club, COALESCE(i.email, a.email) AS email, a.username, ${CONFIRMED} AS confirmed FROM invite i JOIN account a ON a.id = i.account_id WHERE i.token_hash = $1 AND i.used_at IS NULL AND i.expires_at > now() FOR UPDATE OF i`, [h]);
       if (!rows[0]) throw invalid();
-      const { person_id, account_id, purpose, by_club, email, username } = rows[0];
+      const { person_id, account_id, purpose, by_club, email, username, confirmed } = rows[0];
       // A club's link for an account that has become more than that club's is dead.
       if (by_club && (await sharedAccount(c, account_id))) throw invalid();
-      const verify = purpose === "verify_email";
+      // Only an already confirmed address needs no password: before that, whoever set the old one need not read this mailbox.
+      const verify = purpose === "verify_email" && confirmed;
       // An account with neither an address nor (v1 only) a username could never log in.
       if (!email && (v2 || !username)) throw invalid();
       if (!verify && password === undefined) throw new HttpError(400, "validation");
@@ -463,16 +471,16 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
         throw e.code === "23505" ? new HttpError(409, "email_taken") : e;
       }
       await c.query("UPDATE invite SET used_at = now() WHERE token_hash = $1", [h]);
-      // Whoever gets this mail need not be the member (a mistyped address), so it starts no session.
+      // Nothing but the confirmation changes, so it starts no session.
       if (verify) {
         await audit(c, { id: person_id }, "mail", "email.confirmed");
         return null;
       }
       // Other open links could set the password again.
-      await c.query("DELETE FROM invite WHERE account_id = $1 AND used_at IS NULL AND purpose <> 'verify_email'", [account_id]);
+      await c.query("DELETE FROM invite WHERE account_id = $1 AND used_at IS NULL", [account_id]);
       await c.query("DELETE FROM login_session WHERE account_id = $1", [account_id]);
       // The password wrap of `amk` used the old password's unlock key (crypto spec §4.4); only this reset deletes it.
-      if (v2) await c.query("DELETE FROM account_unlock WHERE account_id = $1 AND method = 'password'", [account_id]);
+      await c.query("DELETE FROM account_unlock WHERE account_id = $1 AND method = 'password'", [account_id]);
       const a = (await c.query(`SELECT ${ACCOUNT}, a.login_locked AS "loginLocked" FROM account a WHERE a.id = $1`, [account_id])).rows[0];
       const p = (await c.query('SELECT id AS "personId", name, roles, section, $2::uuid AS "clubId" FROM person WHERE id = $1', [person_id, club])).rows[0];
       const ms = canLogin(p.roles) ? [p] : [];
@@ -666,7 +674,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   // shortcut: in-memory like ipLimit (one API instance, reset on restart), upgrade to a shared store with more than one instance.
   const resetHits = new Map<string, number[]>();
-  /** The `reset` mail of «Passwort vergessen» for a normalised address: limited per address, silent when it is unknown, locked or has no password (a legacy hash counts as one). */
+  /** The mail of «Passwort vergessen» for a normalised address: limited per address, silent when it is unknown, locked or has no password (a legacy hash counts as one). An unconfirmed address gets the confirmation link, which also sets a new password. */
   const requestReset = async (email: string) => {
     const now = Date.now();
     if (resetHits.size > 1000) for (const [k, v] of resetHits) if (v[v.length - 1] < now - 3600_000) resetHits.delete(k);
@@ -676,13 +684,17 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     if (!limited) h.push(now);
     resetHits.set(email, h);
     // The lookup runs for every request, so the answer takes about the same time either way.
-    const [st, found] = await Promise.all([getSettings(db), db.query("SELECT id, email, password_hash IS NOT NULL AS pw, login_locked, last_club_id FROM account WHERE lower(email) = $1 AND email_verified_at IS NOT NULL", [email])]);
+    const [st, found] = await Promise.all([getSettings(db), db.query("SELECT id, email, email_verified_at IS NOT NULL AS verified, password_hash IS NOT NULL AS pw, login_locked, last_club_id FROM account WHERE lower(email) = $1", [email])]);
     const a = found.rows[0];
     if (!limited && a?.pw && !a.login_locked && st.passwordResetEnabled && mailReady()) {
       // The mail and its audit entry belong to a club of the account: the last opened one, else the first.
       const ms = await withAccount(db, a.id, (c) => memberships(c, a.id));
       const m = ms.find((x) => x.clubId === a.last_club_id) ?? ms[0];
-      if (m) {
+      if (m && !a.verified) await withClub(db, m.clubId, async (c) => {
+        await lockNames(c); // Before any row, the order of `acceptInvite`.
+        await sendVerifyLink(c, cfg.publicUrl, { id: m.personId }, a.id, a.email, "Für dein Login wurde ein neues Passwort angefordert. Deine Adresse ist noch nicht bestätigt, bestätige sie über diesen Link.");
+      });
+      else if (m) {
         const t = newToken();
         await withClub(db, m.clubId, async (c) => {
           await c.query("DELETE FROM invite WHERE account_id = $1 AND used_at IS NULL AND purpose = 'reset'", [a.id]);

@@ -158,15 +158,21 @@ export async function invitePerson(c: Q, publicUrl: string, id: string, o: { by:
     await c.query("DELETE FROM login_session WHERE account_id = $1", [p.account_id]);
   }
   await c.query("DELETE FROM invite WHERE person_id = $1 AND used_at IS NULL AND purpose = $2", [id, purpose]);
-  const { rows } = await c.query(`INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at, by_club) VALUES ($1, $2, $3, ${CLUB}, $4, $5, now() + make_interval(days => $6), $7) RETURNING expires_at`, [sha256(t), id, p.account_id, purpose, p.email, (await getSettings(c)).inviteDays, byClub]);
+  const days = (await getSettings(c)).inviteDays;
+  const add = (token: string, seen: boolean) => c.query(`INSERT INTO invite (token_hash, person_id, account_id, club_id, purpose, email, expires_at, by_club) VALUES ($1, $2, $3, ${CLUB}, $4, $5, now() + make_interval(days => $6), $7) RETURNING expires_at`, [sha256(token), id, p.account_id, purpose, p.email, days, seen]);
+  const { rows } = await add(t, byClub);
+  const send = (o.send ?? true) && mailReady();
+  // A club admin sees the returned link, so the mail carries another one: opening that one proves the mailbox.
+  const mailed = byClub && send ? newToken() : t;
+  if (mailed !== t) await add(mailed, false);
   // The audit entry never holds the link or the token.
   await audit(c, o.by, "people", p.pw ? "person.reset" : "invite.create", { personId: id });
-  const link = `${publicUrl}/einladung/${t}`;
+  const link = `${publicUrl}/einladung/${mailed}`;
   const until = `Der Link funktioniert einmal und ist gültig bis ${when(rows[0].expires_at)}.`;
   const mail = p.pw
     ? linkMail({ kind: "reset", to: p.email, subject: "Neues Passwort für GeTu.club", intro: "Für dein Login wurde ein neues Passwort angefordert. Über diesen Link setzt du es:", button: "Neues Passwort setzen", link, outro: `${until}\nWarst du das nicht? Dann ignoriere diese E-Mail, dein Passwort bleibt wie es ist.` })
     : linkMail({ kind: "invite", to: p.email, subject: "Dein Login für GeTu.club", intro: o.intro, button: "Passwort setzen", link, outro: `${until}\nDu hast diese E-Mail nicht erwartet? Dann ignoriere sie einfach.` });
-  const mailQueued = (o.send ?? mailReady()) && (await queueMail(c, mail));
+  const mailQueued = send && (await queueMail(c, mail));
   if (mailQueued) await audit(c, o.by, "mail", p.pw ? "mail.reset_queued" : "mail.invite_queued", { personId: id });
-  return { url: link, expiresAt: rows[0].expires_at, mailQueued };
+  return { url: `${publicUrl}/einladung/${t}`, expiresAt: rows[0].expires_at, mailQueued };
 }

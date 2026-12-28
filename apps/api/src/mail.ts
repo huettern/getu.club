@@ -33,8 +33,8 @@ export const ACCOUNT_FOOTER = "Gesendet von GeTu.club";
 // The header image travels inside each mail (Content-ID), so opening a mail loads nothing from a server and Gmail shows it.
 // It is read at import, so a missing file stops the start and not the first mail.
 const HEADER = { filename: "email-header.png", content: readFileSync(new URL("../../web/public/email-header.png", import.meta.url)), cid: "email-header", contentDisposition: "inline" as const };
-/** Brand header image above the content, footer line below it. */
 const images = (html: string) => (html.includes(`src="cid:${HEADER.cid}"`) ? [HEADER] : undefined);
+/** Brand header image above the content, footer line below it. */
 export const wrapHtml = (body: string, footer = ACCOUNT_FOOTER) => `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"><img src="cid:${HEADER.cid}" width="600" height="120" alt="GeTu.club">${body}<p>${esc(footer)}</p></div>`;
 /** The one mail shape of the app: greeting (never with a name, ADR 0012 decision 3), intro, one button-link, outro (plain text and minimal HTML with the same words). */
 export const linkMail = (m: { kind: string; to: string; subject: string; intro: string; button: string; link: string; outro: string }): Mail => {

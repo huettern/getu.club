@@ -65,7 +65,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   // Person and invite counts live in the club, so read them in its scope.
   const decorate = (k: Awaited<ReturnType<typeof clubRow>>) => withClub(db, k.id, async (c) => {
     const ms = (await c.query(`SELECT p.name, p.roles, a.password_hash IS NOT NULL AS pw, a.last_login_at AS "lastLoginAt" FROM person p JOIN account a ON a.id = p.account_id WHERE p.roles && ${COACH}`)).rows;
-    const open = (await c.query(`SELECT count(*)::int AS n FROM invite WHERE club_id = $1 AND used_at IS NULL AND expires_at > now() AND purpose <> 'verify_email'`, [k.id])).rows[0].n;
+    const open = (await c.query(`SELECT count(DISTINCT person_id)::int AS n FROM invite WHERE club_id = $1 AND used_at IS NULL AND expires_at > now() AND purpose <> 'verify_email'`, [k.id])).rows[0].n;
     const last = ms.map((m) => m.lastLoginAt as Date | null).filter((d): d is Date => !!d).sort((a, b) => b.getTime() - a.getTime())[0];
     return { ...k, memberCount: ms.length, admins: ms.filter((m) => m.roles.includes("club_admin")).sort(byName).map((m) => ({ name: m.name, pending: !m.pw })), openInvites: open, lastLoginAt: last ?? null };
   });

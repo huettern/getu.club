@@ -73,7 +73,7 @@ paths:
       operationId: getInvite
       tags: [auth]
       summary: Look up an invite
-      description: Public. Works for every `purpose`; an unknown, expired or used token is 404 `invite_invalid`.
+      description: 'Public. Works for every `purpose`; an unknown, expired or used token is 404 `invite_invalid`. A confirmation link (`verify_email`) for an address that is not yet confirmed answers `purpose` `reset`, because accepting it sets a new password.'
       security: []
       responses:
         '200':
@@ -102,12 +102,13 @@ paths:
         `invite` and `reset`: `password` is required (400 `validation` without it): the `PasswordVerifier` of the new password (`pw_salt`, the fixed parameters, `authKey`; crypto spec §4.2), never the password. The clients run the password rule of ADR 0016 decision 2 (length of the NFKC form, common, personal) before deriving; the server cannot. For `reset` the `password` unlock row is deleted too (crypto spec §4.4).
         The verifier is stored, the e-mail the link was sent to is set and verified, all the person's sessions are deleted, and the person is logged in
         (the `getu_session` cookie is set; not for a locked login or a person without a coach role).
-        `verify_email`: no body is needed. The e-mail is set and verified and `username` becomes NULL; 204 without a session, because whoever got the mail need not be the member (an existing session stays).
+        `verify_email` for an address that is not yet confirmed: like `reset` in every way (`password` required, sessions and push tokens end, logged in, 200 `Me`), because whoever set the old password need not read this mailbox.
+        `verify_email` for an address that is already confirmed: no body is needed. 204 without a session (an existing session stays).
         A link with no e-mail anywhere (legacy invite) is 404 `invite_invalid` and stays unused: the e-mail is the only login identifier.
         409 `email_taken` when another person has the address meanwhile; nothing is consumed and the link stays usable.
-        The club admin sees a link of `createInvite`, so it verifies no address: unless the account already verified it, it stays unverified, a `verify_email` mail goes to it and the next login needs that confirmation (an `/api/v1` username login keeps working until then; on a server without mail the link verifies). Such a link is 404 `invite_invalid` once the account belongs to other clubs or is a platform admin's.
-        Setting a password also uses up the account's other open `invite` and `reset` links.
-        Answers 200 `Me` for `invite` and `reset`.
+        The club admin sees the link `createInvite` returns, so it verifies no address (the mailed link is another one and does): unless the account already verified it, it stays unverified, a `verify_email` mail goes to it and the next login needs that confirmation (an `/api/v1` username login keeps working until then; on a server without mail the link verifies). Such a link is 404 `invite_invalid` once the account belongs to other clubs or is a platform admin's.
+        Setting a password also uses up every other open link of the account.
+        Answers 200 `Me` whenever a password was set.
       security: []
       requestBody:
         required: false
@@ -117,7 +118,7 @@ paths:
               type: object
               additionalProperties: false
               properties:
-                password: { $ref: 'crypto.yaml#/components/schemas/PasswordVerifier', description: 'Required for `invite` and `reset`, ignored for `verify_email`.' }
+                password: { $ref: 'crypto.yaml#/components/schemas/PasswordVerifier', description: 'Required whenever `getInvite` answers `invite` or `reset`, ignored for `verify_email`.' }
       responses:
         '200':
           description: Account set up and logged in.
@@ -128,7 +129,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Me' }
-        '204': { description: '`verify_email`: the address is verified. No session is started.' }
+        '204': { description: '`verify_email` of an already confirmed address. No session is started.' }
         '400': { $ref: 'core.yaml#/components/responses/Validation' }
         '404': { $ref: 'core.yaml#/components/responses/InviteInvalid' }
         '409': { $ref: 'core.yaml#/components/responses/Conflict' }
@@ -236,7 +237,7 @@ paths:
       summary: Forgot password
       description: |
         Public. Always 202 with an empty body, whether or not the address exists: no account enumeration, and the time taken must not differ noticeably.
-        A `reset` mail goes out only for a verified e-mail of an unlocked login that has a password (a legacy hash counts), and only while setting `passwordResetEnabled` is on and mail is enabled.
+        A mail goes out only for an unlocked login that has a password (a legacy hash counts), and only while setting `passwordResetEnabled` is on and mail is enabled: a `reset` mail for a verified e-mail, else the `verify_email` mail, whose link sets a new password (`acceptInvite`).
         Rate limits (per address and per client IP) answer 202 too and send nothing.
       security: []
       requestBody:
@@ -260,7 +261,7 @@ paths:
       summary: Set or confirm my e-mail
       description: |
         Any logged-in user. Stores `email` as the person's suggested address and queues a `verify_email` link to it (valid 24 hours).
-        The address counts only after the link is opened. The address is trimmed and stored lower-cased; it must look like an address (400 `validation`).
+        The address counts only after the link is opened; accepting it sets a new password (`acceptInvite`). The address is trimmed and stored lower-cased; it must look like an address (400 `validation`).
         A person whose address is already verified: the same address answers 202 and does nothing; a different one is 400 `validation` (changing a verified address is not offered).
         409 `email_taken` when another person has it (compared case-insensitively, verified or suggested); 429 `rate_limited` (one mail per person per 60 seconds).
         With mail switched off the address is still stored and the answer is 202, but no mail is queued.

@@ -74,7 +74,7 @@ describe("POST /me/email and the verify link", () => {
     return (await as(s.app, login))("POST", "/me/email", { email });
   };
 
-  it("queues a mail with a single-use link; verifying drops the username, keeps sessions and starts none", async () => {
+  it("queues a mail with a single-use link; verifying drops the username, sets a new password and ends the sessions", async () => {
     const id = await person("vf1", null);
     const before = sent.length;
     const r = await ask(id, "  Vf1@GeTu.test ");
@@ -92,16 +92,15 @@ describe("POST /me/email and the verify link", () => {
 
     const t = tokenOf(m.text);
     const { cookie } = await login(s.app, "vf1");
-    expect(JSON.parse((await s.app.inject({ method: "GET", url: `/api/v1/auth/invites/${t}` })).body)).toMatchObject({ purpose: "verify_email", email: "vf1@getu.test" });
-    const ok = await s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${t}` });
-    expect(ok.statusCode).toBe(204); // whoever opens the link is not logged in by it
-    expect(ok.cookies).toEqual([]);
-    expect((await s.app.inject({ method: "GET", url: "/api/v1/me", cookies: cookie })).json()).toMatchObject({ username: null, email: "vf1@getu.test", emailVerified: true });
+    expect(JSON.parse((await s.app.inject({ method: "GET", url: `/api/v1/auth/invites/${t}` })).body)).toMatchObject({ purpose: "reset", email: "vf1@getu.test" });
+    expect((await s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${t}` })).json().code).toBe("validation"); // whoever opens it has to set a password
+    const ok = await s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${t}`, payload: { password: "longenough-pw" } });
+    expect(ok.json()).toMatchObject({ username: null, email: "vf1@getu.test", emailVerified: true });
     expect((await s.db.query("SELECT a.username FROM person p JOIN account a ON a.id = p.account_id WHERE p.id = $1", [id])).rows[0].username).toBeNull();
-    expect((await s.app.inject({ method: "GET", url: "/api/v1/me", cookies: cookie })).statusCode).toBe(200); // old session survives
+    expect((await s.app.inject({ method: "GET", url: "/api/v1/me", cookies: cookie })).statusCode).toBe(401); // the old session ends
     expect((await s.app.inject({ method: "POST", url: `/api/v1/auth/invites/${t}` })).json().code).toBe("invite_invalid");
     expect((await post({ login: "vf1", password: "getu-dev" })).statusCode).toBe(401);
-    expect((await post({ login: "vf1@getu.test", password: "getu-dev" })).statusCode).toBe(200);
+    expect((await post({ login: "vf1@getu.test", password: "longenough-pw" })).statusCode).toBe(200);
     expect((await s.db.query("SELECT 1 FROM audit_log WHERE action = 'email.confirmed' AND person_id = $1", [id])).rowCount).toBe(1);
   });
 

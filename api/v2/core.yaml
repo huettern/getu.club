@@ -475,7 +475,7 @@ paths:
       tags: [people]
       summary: Create an invite link
       description: |
-        Role club_admin. Needs an e-mail on the person (400 `validation` otherwise). Revokes only the person's open links of the same purpose. The URL is only returned here. Valid for `inviteDays` days.
+        Role club_admin. Needs an e-mail on the person (400 `validation` otherwise). Revokes only the person's open links of the same purpose. The URL is only returned here; the mail, when one is sent, carries another link, which alone proves the address. Valid for `inviteDays` days.
         On a person who has a password this is the reset (purpose `reset`): the password hash is cleared and all their sessions are deleted.
         `send` (default true when mail is ready, false otherwise) queues the link by mail to the person's e-mail; `mailQueued` says whether that happened.
         The link works either way, so it can be copied and handed over when mail is off or fails. Because the admin sees it, it verifies no address (see `acceptInvite`).
@@ -1789,7 +1789,7 @@ paths:
       operationId: registerMyDevice
       tags: [attendance]
       summary: Register a push token
-      description: Role coach. Idempotent per token; a token held by another account, in any club, moves to the caller. The server sends the reminders to these tokens, through FCM for `android` and APNs for `ios` (the token is the hex APNs device token), and deletes tokens the provider reports as unregistered.
+      description: Role coach. Idempotent per token; a token held by another account, in any club, moves to the caller. The server sends the reminders to these tokens, through FCM for `android` and APNs for `ios` (the token is the hex APNs device token), and deletes tokens the provider reports as unregistered. A token belongs to the login that registered it; logout, a revoked or expired session and a password reset end it, so apps register again after each start.
       requestBody:
         required: true
         content:

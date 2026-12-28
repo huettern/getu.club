@@ -116,6 +116,16 @@ describe("preferences and devices", () => {
     await s.db.query("DELETE FROM person_pref");
   });
 
+  it("ends a token with the login that registered it, and keeps one from before that was recorded", async () => {
+    const tokens = async () => (await s.db.query("SELECT token FROM push_device WHERE token LIKE 'ses-%' ORDER BY token")).rows.map((r) => r.token);
+    const phone = await as(s.app, "marco");
+    await phone("POST", "/me/devices", { token: "ses-gone", platform: "android" });
+    await s.db.query("INSERT INTO push_device (person_id, token, platform) SELECT person_id, 'ses-old', 'android' FROM push_device WHERE token = 'ses-gone'");
+    expect((await phone("DELETE", "/auth/session")).statusCode).toBe(204);
+    expect(await tokens()).toEqual(["ses-old"]);
+    await s.db.query("DELETE FROM push_device WHERE token = 'ses-old'");
+  });
+
   it("registers a token once, moves it between people and removes only the caller's", async () => {
     expect((await lea("POST", "/me/devices", { token: "tok:1-a_b", platform: "android" })).statusCode).toBe(204);
     expect((await lea("POST", "/me/devices", { token: "tok:1-a_b", platform: "android" })).statusCode).toBe(204);
@@ -221,6 +231,18 @@ describe("reminder worker", () => {
     await run("2020-04-07T20:00:00+02:00");
     expect((await s.db.query("SELECT count(*)::int AS n FROM push_device WHERE token = 'dev-1'")).rows[0].n).toBe(0);
     expect((await s.db.query("SELECT count(*)::int AS n FROM push_sent")).rows[0].n).toBe(0);
+    await s.db.query("INSERT INTO push_device (person_id, token, platform) VALUES ($1, 'dev-1', 'android')", [await leaId()]);
+  });
+
+  it("sends nothing to a token whose login has expired, and drops it", async () => {
+    await s.db.query("INSERT INTO login_session (token_hash, account_id, expires_at) SELECT 'expired-login', p.account_id, now() - interval '1 minute' FROM person p JOIN push_device d ON d.person_id = p.id LIMIT 1");
+    await s.db.query("UPDATE push_device SET session_hash = 'expired-login'");
+    const sent: unknown[] = [];
+    setPushTransport(async (m) => { sent.push(m); return "ok"; });
+    await processReminders(s.appDb, at("2027-03-01T21:00:00+01:00"));
+    expect(sent).toEqual([]);
+    expect((await s.db.query("SELECT 1 FROM push_device WHERE session_hash = 'expired-login'")).rowCount).toBe(0);
+    await s.db.query("DELETE FROM login_session WHERE token_hash = 'expired-login'");
     await s.db.query("INSERT INTO push_device (person_id, token, platform) VALUES ($1, 'dev-1', 'android')", [await leaId()]);
   });
 

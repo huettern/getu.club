@@ -92,7 +92,7 @@ Each wrap is stored as `wrapped = suite (1) || nonce (24) || XChaCha20-Poly1305(
 ### 4.4 Password change and reset
 
 - Change: the client unwraps `amk` with the old `unlock_key` and rewraps with the new one. Data stays readable.
-- Reset by e-mail link (login only): the server deletes the `password` unlock row. Only a reset deletes it, never a request of the account itself: the missing row is what allows the account key to be replaced (`PUT /account/key`). The account logs in but cannot unlock until it uses the recovery sheet, another unlock method, or a club admin re-shares the club keys to a **new** account key pair (§6.4). The UI says so before the reset is confirmed.
+- Reset by e-mail link (login only; the first confirmation of an address counts as one, because whoever set the old password need not read that mailbox): the server deletes the `password` unlock row. Only a reset deletes it, never a request of the account itself: the missing row is what allows the account key to be replaced (`PUT /account/key`). The account logs in but cannot unlock until it uses the recovery sheet, another unlock method, or a club admin re-shares the club keys to a **new** account key pair (§6.4). The UI says so before the reset is confirmed.
 
 ## 5. Field envelope
 
