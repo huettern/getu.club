@@ -635,7 +635,7 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   });
 
   api.post("/people/:id/invite", { ...admin, schema: { body: { type: ["object", "null"], additionalProperties: false, properties: { send: { type: "boolean" } } } } }, async (req) => {
-    const intro = `Ein Vereinsadmin hat dir ein Login für GeTu.club eingerichtet, die Plattform der Geräteturnen-Leiter:innen.\nSetze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.`;
+    const intro = `Ein Vereinsadmin hat dir ein Login für GeTu.club eingerichtet, die Plattform für Leitungen im Geräteturnen.\nSetze dein Passwort über diesen Link. Danach meldest du dich mit dieser E-Mail-Adresse an.`;
     return tx(db, (c) => invitePerson(c, cfg.publicUrl, (req.params as any).id, { by: req.user!, send: (req.body as { send?: boolean } | null)?.send, intro }));
   });
 

@@ -152,6 +152,8 @@ describe("members", () => {
     const items = (await lea("GET", `/platform/audit?clubId=${id}&area=members`)).json().items;
     expect(items.map((e: any) => e.action)).toEqual(expect.arrayContaining(["member.add", "member.update", "member.invite", "member.remove"]));
     expect(items[0]).toMatchObject({ actor: "lea@getu.test", clubName: "Turnen Muster", area: "members" });
+    const texts = items.map((e: any) => e.text).join("\n");
+    for (const t of ["(neues Login, Leitung)", "(bestehendes Login, Hauptleitung)", "Rolle zu Leitung"]) expect(texts).toContain(t);
   });
 });
 

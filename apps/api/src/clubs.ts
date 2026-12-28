@@ -9,7 +9,7 @@ import { HttpError } from "./errors.js";
 import { esc, linkMail, mailReady, queueMail, wrapHtml } from "./mail.js";
 import { invitePerson, lockNames, namePart, removePerson } from "./people.js";
 
-/** The coach roles of a member: Leiter:in, Hauptleiter:in, Vereinsadmin (the highest one is what the UI shows). */
+/** The coach roles of a member: Leitung, Hauptleitung, Vereinsadmin (the highest one is what the UI shows). */
 export const MEMBER_ROLES = { coach: ["coach"], head_coach: ["coach", "head_coach"], club_admin: ["coach", "head_coach", "club_admin"] } as const;
 export const COACH ="'{coach,head_coach,club_admin}'::text[]";
 

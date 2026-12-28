@@ -197,7 +197,7 @@ export function platformRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const m = await withClub(db, id, async (c) => {
       const r = await addMember(c, { email, ...who, roles: MEMBER_ROLES[b.role], known, club: club.name, publicUrl: cfg.publicUrl, send: b.send, by: "platform", intro });
       await audit(c, "platform", "people", "person.create", { personId: r.personId, roles: MEMBER_ROLES[b.role] });
-      await platformAudit(c, by, "members", "member.add", `Mitglied ${email} hinzugefügt (${known ? "bestehendes Login" : "neues Login"}, ${{ coach: "Leiter", head_coach: "Hauptleiter", club_admin: "Admin" }[b.role]}) in «${club.name}»`, id, { personId: r.personId });
+      await platformAudit(c, by, "members", "member.add", `Mitglied ${email} hinzugefügt (${known ? "bestehendes Login" : "neues Login"}, ${{ coach: "Leitung", head_coach: "Hauptleitung", club_admin: "Admin" }[b.role]}) in «${club.name}»`, id, { personId: r.personId });
       return r;
     });
     reply.code(201);

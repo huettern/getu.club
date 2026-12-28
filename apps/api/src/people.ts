@@ -19,7 +19,7 @@ export const fullName = (first: string, last: string) => `${first} ${last}`.trim
 /** A name part of API v2: trimmed, and not empty once trimmed (the schema's minLength counts the spaces). */
 export const namePart = (v: string) => { const t = v.trim(); if (!t) throw new HttpError(400, "validation"); return t; };
 export const LEADER_ROLES = ["coach", "head_coach", "club_admin"];
-export const roleText = (r: string[]) => (r.includes("club_admin") ? "Admin" : r.includes("head_coach") ? "Hauptleiter" : r.includes("coach") ? "Leiter" : "ohne Login-Rolle");
+export const roleText = (r: string[]) => (r.includes("club_admin") ? "Admin" : r.includes("head_coach") ? "Hauptleitung" : r.includes("coach") ? "Leitung" : "ohne Login-Rolle");
 export const jsTaken = (e: any) => (e.code === "23505" && /^person_club_js_number(_bidx)?$/.test(e.constraint) ? new HttpError(409, "js_number_taken") : e);
 export const taken = (e: any) => (e.code === "23505" ? (/^person_club_js_number(_bidx)?$/.test(e.constraint) ? jsTaken(e) : new HttpError(409, "email_taken")) : e);
 

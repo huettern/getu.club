@@ -147,6 +147,7 @@ describe("admin invite and reset by mail", () => {
     expect(m.html).toContain("Gesendet von GeTu.club");
     expect(m.from + m.subject + m.text + m.html).not.toMatch(/Musterdorf|Turnverein/);
     expect(m.text).toContain("Ein Vereinsadmin hat dir ein Login");
+    expect(m.text).toContain("die Plattform für Leitungen im Geräteturnen.");
     expect(tokenOf(m.text)).toBe(r.url.split("/").pop());
     expect((await accept(tokenOf(m.text))).statusCode).toBe(200);
     expect((await s.db.query("SELECT text_body, html_body FROM mail_outbox ORDER BY id DESC LIMIT 1")).rows[0]).toEqual({ text_body: expect.stringContaining("[Link entfernt]"), html_body: expect.not.stringContaining(r.url) });
