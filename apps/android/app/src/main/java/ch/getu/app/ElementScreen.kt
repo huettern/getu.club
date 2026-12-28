@@ -1,5 +1,6 @@
 package ch.getu.app
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.key
 import androidx.lifecycle.viewModelScope
@@ -98,7 +99,7 @@ class ElementViewModel : ViewModel() {
         if (ch.getu.app.unreadable(body)) return "Speichern nicht möglich: Der Hinweis lässt sich nicht lesen."
         return try {
             val row = hint ?: newId
-            val ct = GetuApp.keys.seal(Fields.HINT_BODY, row, body)
+            val ct = GetuApp.keys.unlocking { GetuApp.keys.seal(Fields.HINT_BODY, row, body) }
             suspend fun update() { api.call { api.elements.updateElementHint(row, ElementHintInput(body, bodyCt = ct)) } }
             // 409 `id_taken`: the earlier attempt did arrive; the text may have changed since.
             if (hint != null) update() else try { api.call { api.elements.createElementHint(id, ElementHintInput(body, id = row, bodyCt = ct)) } } catch (e: ApiError) { if (e.code != "id_taken") throw e; update() }
@@ -122,8 +123,20 @@ fun ElementScreen(id: Int, me: Me, snack: SnackbarHostState, onBack: () -> Unit,
     val d = st.detail?.takeIf { it.element.id == id }
     var adding by rememberSaveable { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    var dropping by remember { mutableStateOf(false) }
+    val typed = typedDrafts.any { it.hint }
+    val back = { if (typed) dropping = true else onBack() }
+    BackHandler(typed) { dropping = true }
+    if (dropping) AlertDialog(
+        { dropping = false },
+        confirmButton = { GTextButton("Verwerfen", { dropping = false; onBack() }, danger = true) },
+        dismissButton = { GTextButton("Weiterschreiben", { dropping = false }) },
+        title = { Text("Hinweis verwerfen?") },
+        text = { Text("Der Hinweis ist noch nicht gespeichert.") },
+        containerColor = Tok.surfaceRaised,
+    )
     Column(Modifier.fillMaxSize()) {
-        AppBar(d?.element?.title?.let(::cleanTitle) ?: "Element", onBack)
+        AppBar(d?.element?.title?.let(::cleanTitle) ?: "Element", back)
         if (d == null) {
             Column(Modifier.padding(Tok.space4)) { if (st.error.isNotEmpty()) ErrorText(st.error) else Muted("Lädt …") }
             return@Column
@@ -224,6 +237,7 @@ private fun HintEditor(elementId: Int, hint: ElementHint?, vm: ElementViewModel,
     val scope = rememberCoroutineScope()
     // The row id of a new Hinweis stays until it is saved, so a retry after a lost answer does not add a second one.
     var row by rememberSaveable(key) { mutableStateOf(UUID.randomUUID()) }
+    KeepDraft(text.isNotBlank() && text != hint?.body.orEmpty(), hint = true)
     val n = text.length
     val bad = text.isBlank() || n > MAX
     Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {

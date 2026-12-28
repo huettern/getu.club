@@ -36,6 +36,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import ch.getu.api.models.AddSlotRequest
 import ch.getu.api.models.*
 import ch.getu.app.logic.AbsenceKind
 import ch.getu.app.logic.Packet
@@ -482,7 +483,7 @@ private fun EditSheet(s: Session, g: GroupSession, people: List<Person>?, onClos
                     if (x.person == null) GTextButton("Entfernen", { save { api.call { api.schedule.deleteSlot(x.id) } } }, enabled = !busy, danger = true, modifier = Modifier.semantics { contentDescription = "Leitung ${i + 1} entfernen" })
                 }
             }
-            GButton("Offene Stelle hinzufügen", { save { api.call { api.schedule.addSlot(g.id) } } }, enabled = !busy)
+            GButton("Offene Stelle hinzufügen", { save { once("slot ${g.id}", 1) { api.call { api.schedule.addSlot(g.id, AddSlotRequest(it.single())) } } } }, enabled = !busy)
             val cancelled = g.status == TrainingStatus.cancelled
             GButton(if (cancelled) "Findet statt" else "Fällt aus", { save { api.call { api.schedule.patchGroupSession(g.id, PatchGroupSessionRequest(status = if (cancelled) TrainingStatus.planned else TrainingStatus.cancelled)) } } }, enabled = !busy)
             Column {

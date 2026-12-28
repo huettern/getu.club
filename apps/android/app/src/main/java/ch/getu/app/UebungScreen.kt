@@ -164,12 +164,14 @@ class UebungViewModel : ViewModel() {
         try {
             if (unreadable(d.name, *d.items.map { it.note }.toTypedArray(), *(d.people + d.groups).map { it.name }.toTypedArray())) { state.update { it.copy(busy = false, err = UNREADABLE_SAVE) }; return }
             val name = d.name.trim()
-            val (nameCt, assigneesCt) = GetuApp.keys.listCts(base.id, name, d.people.map { it.id }, d.groups.map { it.id })
-            val req = ReplaceElementListRequest(
-                kind = if (d.routine) ListKind.routine else ListKind.list, name = name,
-                items = itemsOf(d), people = d.people.map { it.id }, groups = d.groups.map { it.id }, updatedAt = base.updatedAt,
-                apparatus = d.apparatus, category = if (d.routine) d.category else null, nameCt = nameCt, assigneesCt = assigneesCt,
-            )
+            val req = GetuApp.keys.unlocking {
+                val (nameCt, assigneesCt) = GetuApp.keys.listCts(base.id, name, d.people.map { it.id }, d.groups.map { it.id })
+                ReplaceElementListRequest(
+                    kind = if (d.routine) ListKind.routine else ListKind.list, name = name,
+                    items = itemsOf(d), people = d.people.map { it.id }, groups = d.groups.map { it.id }, updatedAt = base.updatedAt,
+                    apparatus = d.apparatus, category = if (d.routine) d.category else null, nameCt = nameCt, assigneesCt = assigneesCt,
+                )
+            }
             adopt(api.call { api.elements.replaceElementList(base.id, req) }.let { GetuApp.keys.shown(it, owners(api, GetuApp.keys)) }, saved = true)
         } catch (e: ch.getu.app.crypto.ReadOnlyScope) {
             state.update { it.copy(err = e.text) }
@@ -201,12 +203,14 @@ class UebungViewModel : ViewModel() {
             val key = "$asList ${l.id} ${l.updatedAt}"
             val id = copyId?.takeIf { it.first == key }?.second ?: UUID.randomUUID().also { copyId = key to it }
             val name = (l.name + if (asList) " (Liste)" else " (Kopie)").take(120)
-            val (nameCt, assigneesCt) = GetuApp.keys.listCts(id, name, emptyList(), emptyList())
-            val body = ElementListInput(
-                kind = if (routine) ListKind.routine else ListKind.list, name = name,
-                items = l.items.map { GetuApp.keys.item(it.element.id, it.note, null) }, people = emptyList(), groups = emptyList(), apparatus = if (routine) l.apparatus else null, category = if (routine) l.category else null,
-                id = id, nameCt = nameCt, assigneesCt = assigneesCt,
-            )
+            val body = GetuApp.keys.unlocking {
+                val (nameCt, assigneesCt) = GetuApp.keys.listCts(id, name, emptyList(), emptyList())
+                ElementListInput(
+                    kind = if (routine) ListKind.routine else ListKind.list, name = name,
+                    items = l.items.map { GetuApp.keys.item(it.element.id, it.note, null) }, people = emptyList(), groups = emptyList(), apparatus = if (routine) l.apparatus else null, category = if (routine) l.category else null,
+                    id = id, nameCt = nameCt, assigneesCt = assigneesCt,
+                )
+            }
             // 409 `id_taken`: the earlier attempt did arrive.
             try { api.call { api.elements.createElementList(body) } } catch (e: ApiError) { if (e.code != "id_taken") throw e }
             copyId = null

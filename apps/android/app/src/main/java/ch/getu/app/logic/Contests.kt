@@ -3,8 +3,8 @@ package ch.getu.app.logic
 // Contest rankings (ADR 0019 decision 3 and amendments 1 to 5). Pure functions over opened values; `packets/getu/golden/contest.json` holds the cases the web and iOS tests share.
 // Grades are integers in hundredths; ids are strings. Equal values share a rank (1, 1, 3); equal bests keep the earlier contest (date, then id).
 
-/** One gymnast in one contest. [id] and [scoreIds] (discipline to grade id) are the rows to write back; the ranking does not read them. */
-data class CEntry(val personId: String, val category: String, val disciplines: List<String>, val scores: Map<String, Int>, val id: String = "", val scoreIds: Map<String, String> = emptyMap()) {
+/** One gymnast in one contest. [id] and [rows] (discipline to stored grade) are what a save writes back; the ranking does not read them. */
+data class CEntry(val personId: String, val category: String, val disciplines: List<String>, val scores: Map<String, Int>, val id: String = "", val rows: Map<String, GradeRow> = emptyMap()) {
     val count get() = disciplines.size
     val graded get() = disciplines.count { it in scores }
     val total get() = disciplines.sumOf { scores[it] ?: 0 }

@@ -8,8 +8,18 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,6 +70,7 @@ class KeyFormViewModel : ViewModel() {
     }
 
     fun password(email: String, password: String) = run("Das Passwort stimmt nicht. Falls du es neu gesetzt hast, nimm das Wiederherstellungsblatt.") { GetuApp.keys.submitPassword(email, password) }
+    fun device(context: android.content.Context) = run("Entsperren mit diesem Gerät geht nicht mehr. Nimm dein Passwort.") { GetuApp.keys.unlockDevice(context) }
     fun sheet(text: String) = run("Das Wiederherstellungsblatt stimmt nicht. Prüfe die Zeichen, auch die letzten zwei.") { GetuApp.keys.submitSheet(text) }
 }
 
@@ -75,6 +86,7 @@ fun KeyScreen(app: AppViewModel, vm: KeyFormViewModel = viewModel()) {
         is KeyPhase.Sheet -> AuthShell(st.page, bar = "Wiederherstellungsblatt", footer = false) {
             val ctx = LocalContext.current
             Title("Bewahre dieses Blatt sicher auf")
+            if (p.replaced) Text("Dein letztes Blatt hast du nicht bestätigt. Darum gilt es nicht mehr, und du bekommst ein neues.")
             Text("Mit diesem Blatt öffnest du deine Daten, wenn du dein Passwort und alle deine Geräte verlierst. Wir haben keine Kopie. Du siehst es nur jetzt.")
             Box(Modifier.fillMaxWidth().background(Tok.surfaceRaised).padding(Tok.space4)) {
                 Text(p.text, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.titleMedium)
@@ -83,7 +95,7 @@ fun KeyScreen(app: AppViewModel, vm: KeyFormViewModel = viewModel()) {
             GButton("Teilen oder drucken", {
                 ctx.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, p.text), null))
             })
-            GButton("Ich habe das Blatt aufbewahrt", { GetuApp.keys.sheetSaved() }, primary = true)
+            GButton("Ich habe das Blatt gesichert", { GetuApp.keys.sheetSaved() }, primary = true)
         }
         KeyPhase.Setup, KeyPhase.Unlock -> AuthShell(st.page, bar = if (p == KeyPhase.Setup) "Schlüssel einrichten" else "Entsperren", footer = false) {
             if (p == KeyPhase.Setup) {
@@ -95,6 +107,8 @@ fun KeyScreen(app: AppViewModel, vm: KeyFormViewModel = viewModel()) {
             }
             GField("Passwort", password, { password = it }, password = true, floating = true)
             ErrorText(s.error)
+            val ctx = LocalContext.current
+            if (p == KeyPhase.Unlock && GetuApp.keys.deviceOffered) GButton("Mit diesem Gerät entsperren", { vm.device(ctx) }, enabled = !s.busy)
             GButton(if (p == KeyPhase.Setup) "Einrichten" else "Mit Passwort entsperren", { vm.password(me.email.orEmpty(), password) }, primary = true, enabled = !s.busy && password.isNotEmpty() && !me.email.isNullOrEmpty())
             if (p == KeyPhase.Unlock) {
                 HorizontalDivider(color = Tok.line)
@@ -110,6 +124,7 @@ fun KeyScreen(app: AppViewModel, vm: KeyFormViewModel = viewModel()) {
             var feedback by rememberSaveable { mutableStateOf(false) }
             var draft by rememberFeedbackDraft()
             var sent by rememberSaveable { mutableStateOf(false) }
+            KeepDraft(draft.text.isNotBlank())
             Title("Kein Schlüssel für deinen Verein")
             Muted("Auf diesem Gerät fehlt der Schlüssel für die Vereinsdaten. Warte, bis ein Admin dich freigeschaltet hat, oder melde dich ab und wieder an.")
             GButton("Nochmals versuchen", app::retryKeys, primary = true)
@@ -118,6 +133,44 @@ fun KeyScreen(app: AppViewModel, vm: KeyFormViewModel = viewModel()) {
             if (sent) Muted(THANKS)
             GTextButton("Abmelden", app::logout, Modifier.fillMaxWidth())
             if (feedback) FeedbackSheet(me, null, null, draft, { draft = it }, { feedback = false; draft = FeedbackDraft(); sent = true }) { feedback = false }
+        }
+    }
+}
+
+/** Over the current screen: the question whether to unlock with this phone, and the unlock a save waits for. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun KeyDialogs(app: AppViewModel, vm: KeyFormViewModel = viewModel(key = "unlock-dialog")) {
+    val st by app.state.collectAsStateWithLifecycle()
+    val keys = GetuApp.keys
+    val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val offer by keys.offerDevice.collectAsStateWithLifecycle()
+    if (offer && st.keyPhase == KeyPhase.Ready && st.me?.actingBy == null) AlertDialog(
+        keys::declineDevice,
+        confirmButton = { GTextButton("Einschalten", { scope.launch { keys.enableDevice(ctx) } }) },
+        dismissButton = { GTextButton("Nicht jetzt", keys::declineDevice) },
+        title = { Text("Mit diesem Gerät entsperren?") },
+        text = { Text("Statt dem Passwort genügt dann dein Fingerabdruck, dein Gesicht oder die Geräte-PIN. Du kannst das unter «Mehr» wieder ausschalten.") },
+        containerColor = Tok.surfaceRaised,
+    )
+    val asking = keys.asking.collectAsStateWithLifecycle().value ?: return
+    val s by vm.state.collectAsStateWithLifecycle()
+    var bySheet by rememberSaveable { mutableStateOf(false) }
+    var typed by remember(asking) { mutableStateOf("") }
+    LaunchedEffect(asking) { vm.state.value = FormState() }
+    LaunchedEffect(asking, st.keyPhase) { if (st.keyPhase == KeyPhase.Ready) asking.complete(true) }
+    val email = st.me?.email.orEmpty()
+    // A sheet like the other forms: a text field in an `AlertDialog` never comes to rest in the JVM tests.
+    ModalBottomSheet({ asking.complete(false) }, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = Tok.space4).padding(bottom = Tok.space6), Arrangement.spacedBy(Tok.space4)) {
+            Title("Schlüssel entsperren")
+            Text("Entsperre deinen Schlüssel, dann wird gespeichert. Deine Eingaben bleiben erhalten.")
+            if (bySheet) GField("Wiederherstellungsblatt", typed, { typed = it }) else GField("Passwort", typed, { typed = it }, password = true)
+            ErrorText(s.error)
+            GButton("Entsperren", { if (bySheet) vm.sheet(typed) else vm.password(email, typed) }, primary = true, enabled = !s.busy && typed.isNotBlank())
+            GButton("Abbrechen", { asking.complete(false) })
+            GTextButton(if (bySheet) "Mit dem Passwort entsperren" else "Mit dem Blatt entsperren", { bySheet = !bySheet; typed = "" })
         }
     }
 }

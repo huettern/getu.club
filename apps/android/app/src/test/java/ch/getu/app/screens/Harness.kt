@@ -139,6 +139,9 @@ abstract class ScreenTest {
             GetuApp.api = Api(app, server.url).also { it.forgetSession() }
             GetuApp.keys = KeyFlow(GetuApp.api, GetuApp.prefs)
             ch.getu.app.logic.clock = java.time.Clock.fixed(TODAY.atTime(12, 0).atZone(java.time.ZoneId.of("Europe/Zurich")).toInstant(), java.time.ZoneId.of("Europe/Zurich"))
+            // Both outlive an activity, so one test's leftovers would reach the next.
+            ch.getu.app.openGrades.clear()
+            ch.getu.app.typedDrafts.clear()
             stubs()
         }
     }

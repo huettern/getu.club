@@ -61,14 +61,18 @@ object Push {
 
     fun available(ctx: Context) = FirebaseApp.getApps(ctx).isNotEmpty()
 
+    /** This device's token, or null without Firebase; a test replaces it. */
+    var token: suspend (Context) -> String? = { ctx ->
+        if (!available(ctx)) null
+        else suspendCancellableCoroutine { c -> FirebaseMessaging.getInstance().token.addOnCompleteListener { c.resume(if (it.isSuccessful) it.result else null) } }
+    }
+
     /** Android 13 and later needs the user's yes; before that, notifications are on. */
     fun granted(ctx: Context) = Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(ctx, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     /** Registers this device's token with the server (idempotent). Quietly does nothing without Firebase or without the permission. */
     suspend fun register(ctx: Context) {
-        if (!available(ctx) || !granted(ctx)) return
-        val token = suspendCancellableCoroutine<String?> { c -> FirebaseMessaging.getInstance().token.addOnCompleteListener { c.resume(if (it.isSuccessful) it.result else null) } } ?: return
-        send(token)
+        if (granted(ctx)) send(token(ctx) ?: return)
     }
 
     suspend fun send(token: String) {

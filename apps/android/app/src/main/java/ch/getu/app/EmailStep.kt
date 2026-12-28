@@ -92,7 +92,7 @@ fun EmailStepScreen(app: AppViewModel, onDone: () -> Unit, vm: EmailStepViewMode
             contact()
         } else {
             Title("${hoi(me.name)}, neu meldest du dich mit E-Mail an")
-            Text("Mit der E-Mail-Adresse kannst du dein Passwort künftig selbst zurücksetzen. Dein Passwort bleibt gleich.")
+            Text("Mit der E-Mail-Adresse kannst du dein Passwort künftig selbst zurücksetzen. Beim Bestätigen setzt du ein neues Passwort. Leg dein Wiederherstellungsblatt bereit, falls du schon eines hast.")
             GField("E-Mail", email, { email = it }, email = true, caption = if (!me.email.isNullOrEmpty()) "Vom Admin vorgeschlagen; du kannst sie ändern." else "")
             ErrorText(s.error)
             GButton("Bestätigungslink senden", { vm.send(email.trim()) { app.refreshMe() } }, primary = true, enabled = !s.busy && email.isNotBlank())

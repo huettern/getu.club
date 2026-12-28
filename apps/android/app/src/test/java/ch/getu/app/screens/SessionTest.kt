@@ -37,6 +37,25 @@ class SessionTest : ScreenTest() {
         waitFor("noch nicht gespeichert", substring = true)
     }
 
+    /** Push tokens end with the login session that registered them. */
+    @Test fun everyNewSessionRegistersThePushTokenAgain() {
+        val firebase = ch.getu.app.Push.token
+        ch.getu.app.Push.token = { "push-token" }
+        org.robolectric.Shadows.shadowOf(compose.activity.application).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        try {
+            val me = runBlocking { GetuApp.api.call { GetuApp.api.auth.getMe() } }
+            val app = { ViewModelProvider(compose.activity)[AppViewModel::class.java] }
+            waitFor("Hoi Lea")
+            repeat(2) {
+                val before = server.sent("POST", "/me/devices").size
+                compose.runOnUiThread { app().setMe(null) }
+                waitFor("Anmelden")
+                compose.runOnUiThread { app().setMe(me) }
+                compose.waitUntil(10_000) { compose.waitForIdle(); server.sent("POST", "/me/devices").size > before }
+            }
+        } finally { ch.getu.app.Push.token = firebase }
+    }
+
     @Test fun aRecreatedActivityDoesNotFollowTheNotificationAgain() {
         waitFor("Hoi Lea")
         compose.activityRule.scenario.onActivity { it.intent.putExtra("kind", "attendance_gap").putExtra("date", dates("__TODAY__")) }

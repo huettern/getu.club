@@ -33,16 +33,19 @@ import java.io.IOException
 import java.util.UUID
 
 /** `code` is the Problem code from the API (`invalid_credentials`, `rate_limited`, ...); `network` when there was no usable answer. */
-class ApiError(val status: Int, val code: String, val retryAfter: Int? = null, val clubs: List<ClubRef> = emptyList()) : Exception(code)
+class ApiError(val status: Int, val code: String, val retryAfter: Int? = null, val clubs: List<ClubRef> = emptyList(),
+    /** Of a `list_stale` grade save: the stored grade, `JsonNull` for none; null when the answer names none. */
+    val current: kotlinx.serialization.json.JsonElement? = null) : Exception(code)
 
 /** A club of a `last_admin` answer to the account deletion. */
 data class ClubRef(val id: UUID, val name: String)
 
-class Api(context: Context, val baseUrl: String = GetuApp.serverUrl()) {
+class Api(context: Context, val baseUrl: String = GetuApp.serverUrl(), vault: Vault = KeystoreVault()) {
     private val cookies = context.getSharedPreferences("getu_cookies", Context.MODE_PRIVATE)
     private val jar = PersistentCookieJar(
         { cookies.all.mapNotNull { (k, v) -> (v as? String)?.let { k to it } }.toMap() },
         { m -> cookies.edit().clear().apply { m.forEach { (k, v) -> putString(k, v) } }.apply() },
+        vault,
     )
     // The contract's server is /api/v2 (a relative path in `api/openapi.yaml`); the host comes from [GetuApp.serverUrl].
     /** Shared with Coil, the image loader, because pictograms need the login cookie. Every request names the build. */
@@ -105,6 +108,15 @@ class Api(context: Context, val baseUrl: String = GetuApp.serverUrl()) {
         if (r.code() == 403 && code == "privacy_acceptance_required") privacyRequired.tryEmit(Unit)
         if (r.code() == 426 && code == "client_outdated") outdated.value = true
         val clubs = runCatching { p!!["clubs"]!!.jsonArray.map { it.jsonObject.let { c -> ClubRef(UUID.fromString(c["id"]!!.jsonPrimitive.content), c["name"]!!.jsonPrimitive.content) } } }.getOrDefault(emptyList())
-        throw ApiError(r.code(), code, runCatching { p?.get("retryAfter")?.jsonPrimitive?.int }.getOrNull(), clubs)
+        throw ApiError(r.code(), code, runCatching { p?.get("retryAfter")?.jsonPrimitive?.int }.getOrNull(), clubs, p?.get("current"))
     }
+}
+
+/** Client-made row ids, kept until the request succeeds, so that one sent again after a lost answer adds nothing twice; `apps/web/src/api.ts` `once`. */
+private val unsent = HashMap<String, List<UUID>>()
+
+suspend fun <T> once(key: String, n: Int, send: suspend (List<UUID>) -> T): T {
+    val ids = unsent.getOrPut(key) { List(n) { UUID.randomUUID() } }
+    return try { send(ids).also { unsent.remove(key) } }
+    catch (e: ApiError) { if (e.code == "id_taken") unsent.remove(key); throw e }
 }

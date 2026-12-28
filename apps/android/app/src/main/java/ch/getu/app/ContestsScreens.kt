@@ -83,6 +83,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.getu.api.models.Me
+import ch.getu.app.logic.GRADE_UNREADABLE
+import ch.getu.app.logic.GradeState
 import ch.getu.app.logic.CContest
 import ch.getu.app.logic.CEntry
 import ch.getu.app.logic.ContestStatus
@@ -288,9 +290,10 @@ fun ContestScreen(me: Me, id: UUID, tab: String?, onBack: () -> Unit, onGymnast:
     val st by vm.state.collectAsStateWithLifecycle()
     LaunchedEffect(id) { vm.load(id) }
     DisposableEffect(vm) {
-        openGrades = vm
-        // A grade that did not save stays known after a tab change, so that a switch of the view cannot drop it unsaid.
-        onDispose { vm.commitAll(); if (openGrades === vm && vm.drafts.isEmpty()) openGrades = null }
+        vm.adopt(id)
+        openGrades += vm
+        // A grade that did not save stays known after the screen is left, so that it cannot be dropped unsaid.
+        onDispose { vm.commitAll(); if (vm.drafts.isEmpty()) openGrades -= vm }
     }
     val c = st.contest
     val live = c?.status == ContestStatus.live
@@ -304,7 +307,7 @@ fun ContestScreen(me: Me, id: UUID, tab: String?, onBack: () -> Unit, onGymnast:
     // A grade that does not save would be gone with this screen: send first, ask when something is left.
     val leave = leaveGuard(
         vm.drafts.isNotEmpty(), onBack, "Nicht gespeicherte Noten", "Noch nicht jede Note ist gespeichert.", "Nochmals senden",
-        onSave = { vm.drafts.keys.toList().forEach(vm::retry); sendGrades() }, onDiscard = { vm.drafts.clear() }, send = ::sendGrades,
+        onSave = { vm.drafts.keys.toList().forEach(vm::retry); sendGrades() }, onDiscard = vm::dropAll, send = ::sendGrades,
     )
     Column(Modifier.fillMaxSize()) {
         AppBar(c?.name ?: "Wettkampf", leave)
@@ -390,7 +393,7 @@ private fun GradesView(c: CContest, who: Map<UUID, Who>, vm: ContestViewModel) {
     }
     Muted("935 tippen ergibt 9.35. Jede Note wird sofort gespeichert.")
     val rows = at(ap).sortedWith(compareBy({ who[UUID.fromString(it.personId)]?.group.orEmpty() }, { who[UUID.fromString(it.personId)]?.name.orEmpty() }))
-    val next = rows.firstOrNull { ap !in it.scores && vm.drafts["${it.personId}|$ap"] == null }
+    val next = rows.firstOrNull { ap !in it.scores && vm.saver("${it.personId}|$ap")?.dirty != true }
     rows.groupBy { who[UUID.fromString(it.personId)]?.group ?: "Ohne Gruppe" }.forEach { (group, es) ->
         Section(group) {
             Rows(es) { e ->
@@ -404,12 +407,14 @@ private fun GradesView(c: CContest, who: Map<UUID, Who>, vm: ContestViewModel) {
 @Composable
 private fun GradeRow(name: String, e: CEntry, ap: String, next: Boolean, vm: ContestViewModel) {
     val key = "${e.personId}|$ap"
-    val d = vm.drafts[key]
+    val d = vm.saver(key)?.takeIf { it.text != null }
     val saved = e.scores[ap]
     val text = d?.text ?: saved?.let(::formatGrade).orEmpty()
     val focus = LocalFocusManager.current
     val bad = d?.state == GradeState.Invalid
     val failed = d?.state == GradeState.Failed
+    val theirs = d?.theirs
+    val note = d?.note.orEmpty().ifEmpty { if (saved == null && e.rows[ap] != null) GRADE_UNREADABLE else "" }
     Row(Modifier.fillMaxWidth().heightIn(min = 72.dp).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
             Text(buildAnnotatedString {
@@ -417,10 +422,16 @@ private fun GradeRow(name: String, e: CEntry, ap: String, next: Boolean, vm: Con
                 withStyle(SpanStyle(color = Tok.inkMuted, fontSize = 14.sp)) { append("  ${e.category}") }
             }, style = MaterialTheme.typography.bodyLarge)
             when {
+                theirs != null -> {
+                    Text(theirs.row?.value?.let { "Jemand anderes hat inzwischen ${formatGrade(it)} eingetragen." } ?: "Jemand anderes hat die Note inzwischen gelöscht.", color = Tok.absent, style = MaterialTheme.typography.labelLarge)
+                    GTextButton("Meine Eingabe speichern", { vm.keepMine(key) })
+                    GTextButton("So lassen", { vm.keepTheirs(key) })
+                }
+                note.isNotEmpty() -> Text(note, color = Tok.absent, style = MaterialTheme.typography.labelLarge)
                 failed -> Text("Nicht gespeichert, nochmals senden", Modifier.heightIn(min = 44.dp).clickable(role = Role.Button) { vm.retry(key) }.padding(vertical = Tok.space2), color = Tok.absent, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, textDecoration = androidx.compose.ui.text.style.TextDecoration.Underline))
                 bad -> Text("0.00 bis 10.00", color = Tok.absent, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
                 d?.state == GradeState.Saving -> Muted("Speichert …")
-                d != null -> Muted(" ")
+                d?.dirty == true -> Muted(" ")
                 saved != null -> Row(verticalAlignment = Alignment.CenterVertically) { Icon(Icons.check, null, Modifier.size(14.dp), tint = Tok.present); Text("Gespeichert", Modifier.padding(start = 4.dp), color = Tok.present, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold)) }
                 next -> Text("Als Nächstes", color = Tok.petrol, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
                 else -> Muted("Note fehlt")
@@ -428,7 +439,7 @@ private fun GradeRow(name: String, e: CEntry, ap: String, next: Boolean, vm: Con
         }
         OutlinedTextField(
             text, { vm.edit(key, it) },
-            Modifier.width(92.dp * (1 + (LocalDensity.current.fontScale - 1) * 0.4f)).onFocusChanged { if (!it.isFocused) vm.commit(key) }.semantics { contentDescription = "$name, ${apparatusName(ap) ?: ap}" },
+            Modifier.width(92.dp * (1 + (LocalDensity.current.fontScale - 1) * 0.4f)).onFocusChanged { if (it.isFocused) vm.focus(key) else vm.commit(key) }.semantics { contentDescription = "$name, ${apparatusName(ap) ?: ap}" },
             textStyle = TextStyle(fontSize = 20.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center), singleLine = true,
             placeholder = { Text("–", Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }, isError = bad || failed, shape = MaterialTheme.shapes.medium,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),

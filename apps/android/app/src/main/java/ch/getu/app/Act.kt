@@ -3,6 +3,25 @@ package ch.getu.app
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.mutableStateSetOf
+import androidx.compose.runtime.remember
+
+/** A text typed and not sent; the unlock screen waits while there is one (see `AppViewModel.resume`). */
+class TypedDraft(val hint: Boolean)
+
+val typedDrafts = mutableStateSetOf<TypedDraft>()
+
+/** Counts the calling composable's text as a typed draft while [typed]. */
+@Composable
+fun KeepDraft(typed: Boolean, hint: Boolean = false) {
+    val draft = remember { TypedDraft(hint) }
+    DisposableEffect(typed) {
+        if (typed) typedDrafts += draft
+        onDispose { typedDrafts -= draft }
+    }
+}
 
 // Same texts as `apps/web/src/act.tsx`; the API's error code (for example `already_coaching`) stays the authority.
 private val TEXT = mapOf(

@@ -176,7 +176,10 @@ class ActingRoleTest : ScreenTest() {
         compose.onNode(cell).performImeAction()
         tap("Beenden")
         awaitSent("DELETE", "/me/acting-person")
-        assertEquals(1, server.sent("PUT", SR).size)
+        // Leaving tries the failed grade once more, with the same envelope; emptying the field adds nothing.
+        val puts = server.sent("PUT", SR).map { bodyOf(it) }
+        assertEquals(2, puts.size)
+        assertEquals(puts[0], puts[1])
     }
 
     @Test fun failedReadsEndTheViewOnce() {

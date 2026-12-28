@@ -83,7 +83,7 @@ class UebungenViewModel : ViewModel() {
         return try {
             val id = newId?.takeIf { it.first == app }?.second ?: UUID.randomUUID().also { newId = app to it }
             val name = if (routine) "Neue Übung" else "Neue Liste"
-            val (nameCt, assigneesCt) = GetuApp.keys.listCts(id, name, emptyList(), emptyList())
+            val (nameCt, assigneesCt) = GetuApp.keys.unlocking { GetuApp.keys.listCts(id, name, emptyList(), emptyList()) }
             // 409 `id_taken`: the earlier attempt did arrive.
             try { api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = name, items = emptyList(), people = emptyList(), groups = emptyList(), apparatus = app, id = id, nameCt = nameCt, assigneesCt = assigneesCt)) } } catch (e: ApiError) { if (e.code != "id_taken") throw e }
             newId = null

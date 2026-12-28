@@ -53,6 +53,8 @@ data class AppState(
     val changingPassword: Boolean = false,
     /** The account was just deleted: the login screen says so. */
     val deleted: Boolean = false,
+    /** What waits for the answer to «a grade is not saved»: a logout or a change of club. */
+    val losing: (() -> Unit)? = null,
 ) {
     val needsClub get() = me != null && (me.club == null || switching)
 
@@ -78,6 +80,8 @@ class AppViewModel : ViewModel() {
     private var lostChange = false
 
     init {
+        keys.viewer = { state.value.me?.let(::identity) }
+        keys.say = ::toast
         viewModelScope.launch { keys.phase.collect { p -> state.update { it.copy(keyPhase = p) } } }
         // Once the keys are open and a club is chosen: roster check, own-key check and the club keys.
         viewModelScope.launch {
@@ -92,6 +96,7 @@ class AppViewModel : ViewModel() {
                 // Unsaved attendance stays for whoever signs in again as the same identity.
                 state.value.me?.let { me ->
                     AttendanceGuard.keep(identity(me))
+                    if (me.club != null) gradesOwner = identity(me)
                     state.update { it.copy(expired = true) }
                 }
                 Push.drop()
@@ -137,7 +142,7 @@ class AppViewModel : ViewModel() {
         if (!state.value.ready) return
         if (state.value.offline) return reconnect()
         // The unlock screen or the key notice would replace the page, so not over unsaved work. A screen with a `leaveGuard` is `dirty`; grades that did not save stay behind it.
-        val unsaved = { AttendanceGuard.dirty || openGrades?.drafts?.isNotEmpty() == true }
+        val unsaved = { AttendanceGuard.dirty || unsavedGrades() || typedDrafts.isNotEmpty() }
         viewModelScope.launch { keys.retry(unsaved); if (!unsaved() && state.value.me?.club != null && keys.phase.value == KeyPhase.Ready) loadClubKeys() }
     }
 
@@ -148,7 +153,13 @@ class AppViewModel : ViewModel() {
         if (me == null) state.update { it.copy(pickView = false, ended = null, toast = null, privacy = false, deleting = false, changingPassword = false) }
         else state.update { it.copy(deleted = false, expired = false) }
         // Without a club nothing is decided yet: the choice of the club comes next.
-        if (me?.club != null) AttendanceGuard.dropUnless(identity(me))
+        if (me?.club != null) {
+            val who = identity(me)
+            AttendanceGuard.dropUnless(who)
+            // Grades left by another login must never be sent under this one.
+            if (gradesOwner.let { it != null && it != who }) { dropGrades(); openGrades.clear() }
+            gradesOwner = who
+        }
         state.update { it.copy(me = me, switching = false, logoRev = if (me?.club?.id != it.me?.club?.id) it.logoRev + 1 else it.logoRev) }
         if (keys.clubKeys.isNotEmpty()) viewModelScope.launch { nameMe() } // A fresh `me` carries the server's copy of the name again.
         // The start-up health call may fail when the server is not up yet; retry once someone is logged in.
@@ -249,9 +260,21 @@ class AppViewModel : ViewModel() {
     }
 
     /** «Verein wechseln»: show the selection again; the server only changes on the next choice. */
-    fun leaveClub() = state.update { it.copy(switching = true) }
+    fun leaveClub() = unlessGradesLost { state.update { it.copy(switching = true) } }
 
-    fun logout() {
+    /** Runs [then], which leaves this login or club; a grade that did not save is sent again first and asked about if it stays. */
+    private fun unlessGradesLost(then: () -> Unit) {
+        if (!unsavedGrades()) then() else viewModelScope.launch { if (sendGrades()) then() else state.update { it.copy(losing = then) } }
+    }
+
+    /** The answer to that question. */
+    fun loseGrades(yes: Boolean) {
+        val then = state.value.losing
+        state.update { it.copy(losing = null) }
+        if (yes) { dropGrades(); then?.invoke() }
+    }
+
+    fun logout() = unlessGradesLost {
         viewModelScope.launch {
             Push.unregister() // Must run while the session is still valid.
             runCatching { api.call { api.auth.logout() } }
@@ -264,6 +287,9 @@ class AppViewModel : ViewModel() {
         api.forgetSession()
         Push.drop()
         AttendanceGuard.kept = null
+        dropGrades()
+        openGrades.clear()
+        keys.disableDevice()
         // Earlier builds put the session cookie into the web view's store.
         runCatching { android.webkit.CookieManager.getInstance().run { removeAllCookies(null); flush() } }
         keys.lock()
@@ -274,7 +300,7 @@ class AppViewModel : ViewModel() {
 
     fun openPassword(open: Boolean) = state.update { it.copy(changingPassword = open) }
 
-    fun openDelete(open: Boolean) = state.update { it.copy(deleting = open) }
+    fun openDelete(open: Boolean) = if (open) unlessGradesLost { state.update { it.copy(deleting = true) } } else state.update { it.copy(deleting = false) }
 
     /** After the 204: the server has already dropped the session and the push devices. */
     fun accountDeleted() {

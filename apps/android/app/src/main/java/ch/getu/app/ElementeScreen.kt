@@ -374,12 +374,12 @@ fun AddToSheet(ids: List<Int>, onDismiss: () -> Unit, onDone: (String) -> Unit) 
             // A new list is created with its items in one request: two calls once left an empty list behind when the second one failed.
             val target = if (create != null) {
                 val id = newId
-                val (nameCt, assigneesCt) = GetuApp.keys.listCts(id, create, emptyList(), emptyList())
+                val (nameCt, assigneesCt) = GetuApp.keys.unlocking { GetuApp.keys.listCts(id, create, emptyList(), emptyList()) }
                 // 409 `id_taken`: the earlier attempt did arrive.
                 try { api.call { api.elements.createElementList(ElementListInput(kind = if (routine) ListKind.routine else ListKind.list, name = create, items = ids.map { ElementListInputItemsInner(elementId = it) }, people = emptyList(), groups = emptyList(), apparatus = if (routine) app else null, id = id, nameCt = nameCt, assigneesCt = assigneesCt)) } } catch (e: ApiError) { if (e.code != "id_taken") throw e }
                 id to create
             }
-            else { val t = l!!; api.call { api.elements.appendElementListItems(t.id, AppendElementListItemsRequest(ids)) }; t.id to t.name }
+            else { val t = l!!; once("items ${t.id} $ids", ids.size) { item -> api.call { api.elements.appendElementListItems(t.id, AppendElementListItemsRequest(ids, item)) } }; t.id to t.name }
             onDone("${if (ids.size == 1) "1 Element" else "${ids.size} Elemente"} zu «${target.second}» hinzugefügt.")
         } catch (e: ApiError) { err = errText(e); busy = false }
         catch (e: ch.getu.app.crypto.ReadOnlyScope) { err = e.text; busy = false }

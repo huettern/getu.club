@@ -2,12 +2,24 @@ package ch.getu.app
 
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
 import ch.getu.api.models.Contest
-import ch.getu.api.models.PutContestScoreRequest
 import ch.getu.api.models.Season
 import ch.getu.app.crypto.Field
 import ch.getu.app.crypto.Fields
 import ch.getu.app.crypto.KeyFlow
+import ch.getu.app.crypto.KeysLocked
+import ch.getu.app.crypto.NotReleased
+import ch.getu.app.crypto.ScoreSave
+import ch.getu.api.infrastructure.Serializer
+import ch.getu.api.models.ContestScore
+import ch.getu.app.logic.GradeConflict
+import ch.getu.app.logic.GradeIo
+import ch.getu.app.logic.GradeRow
+import ch.getu.app.logic.GradeSaver
+import ch.getu.app.logic.GradeState
+import ch.getu.app.logic.formatGrade
+import kotlinx.serialization.json.JsonNull
 import ch.getu.app.crypto.ReadOnlyScope
 import ch.getu.app.crypto.UNREADABLE
 import ch.getu.app.logic.CContest
@@ -16,7 +28,6 @@ import ch.getu.app.logic.ContestStatus
 import ch.getu.app.logic.DEFAULT_SEASON
 import ch.getu.app.logic.SeasonSpan
 import ch.getu.app.logic.gradeOfSealed
-import ch.getu.app.logic.parseGrade
 import ch.getu.app.logic.seasonOf
 import ch.getu.app.logic.seasonStarting
 import ch.getu.app.logic.today
@@ -44,17 +55,24 @@ const val KEYS_MISSING = "Die Schlüssel deines Vereins sind noch nicht eingeric
 private const val NOT_LOADED = "Die Wettkämpfe konnten nicht geladen werden."
 private const val BAD_GRADES = "Einzelne Noten lassen sich nicht lesen und fehlen in der Rangliste."
 
+private fun gradeRow(s: ContestScore) = GradeRow(s.id.toString(), try { gradeOfSealed(ContestCrypto.open(Fields.CONTEST_SCORE, s.id, s.valueCt)) } catch (x: Exception) { null }, s.valueCt)
+
+/** A refused grade save: the newer grade where the server names it, else the failure as it is. */
+private fun conflictOf(e: ApiError): Exception {
+    val current = e.current ?: return e
+    if (e.code != "list_stale") return e
+    return GradeConflict(if (current is JsonNull) null else gradeRow(Serializer.kotlinxSerializationJson.decodeFromJsonElement(ContestScore.serializer(), current)))
+}
+
 /** A contest as the server sent it, opened; the second value counts the grades that did not open to a valid value. A name or category that does not open shows as [UNREADABLE]. */
 fun openContest(c: Contest): Pair<CContest, Int> {
     var bad = 0
     fun text(f: Field, id: UUID, ct: String) = try { ContestCrypto.open(f, id, ct) } catch (e: Exception) { UNREADABLE }
     val entries = c.propertyEntries.map { e ->
-        val scores = HashMap<String, Int>()
-        for (s in e.scores) {
-            val v = try { gradeOfSealed(ContestCrypto.open(Fields.CONTEST_SCORE, s.id, s.valueCt)) } catch (x: Exception) { null }
-            if (v == null) bad++ else scores[s.discipline] = v
-        }
-        CEntry(e.personId.toString(), text(Fields.CONTEST_CATEGORY, e.id, e.categoryCt), e.disciplines, scores, e.id.toString(), e.scores.associate { it.discipline to it.id.toString() })
+        val rows = e.scores.associate { it.discipline to gradeRow(it) }
+        bad += rows.values.count { it.value == null }
+        val scores = rows.mapNotNull { (d, r) -> r.value?.let { d to it } }.toMap()
+        CEntry(e.personId.toString(), text(Fields.CONTEST_CATEGORY, e.id, e.categoryCt), e.disciplines, scores, e.id.toString(), rows)
     }
     return CContest(c.id.toString(), c.date.toString(), c.status, c.disciplines, entries, text(Fields.CONTEST_NAME, c.id, c.nameCt)) to bad
 }
@@ -107,11 +125,6 @@ class ContestsViewModel : ViewModel() {
     }
 }
 
-enum class GradeState { Editing, Invalid, Saving, Failed }
-
-/** A grade being typed or not saved yet; the refresh never replaces it. [id] is the row id of a new grade, kept for a resend. [seq] tells a late answer which draft it belongs to. */
-class GradeDraft(val text: String, val state: GradeState, val seq: Int, val id: UUID? = null)
-
 /** Writes run beyond the screen: a grade typed just before «zurück» still goes out. */
 private val saves = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -121,35 +134,54 @@ var contestRefreshMs = 15_000L
 /** Clock of «vor N Sekunden»; tests fix it. */
 var contestClock: () -> Long = System::currentTimeMillis
 
-/** The contest on screen, or the last one left with unsaved grades, so that a switch of the view (ADR 0025) can send or drop the typed grades. */
-var openGrades: ContestViewModel? = null
+/** The contest on screen and those left with unsaved grades, so that a switch of the view (ADR 0025), a logout or a club change can send, drop or ask. */
+val openGrades = mutableSetOf<ContestViewModel>()
+
+/** The identity [openGrades] were typed as. */
+var gradesOwner: String? = null
+
+fun unsavedGrades() = openGrades.any { it.drafts.isNotEmpty() }
 
 /** True while the view changes: a grade sent now could be saved under the other identity. */
 var gradesHeld = false
 
 /** Sends the typed grades and waits for the saves; false if one is invalid or did not save, which stays in its field. */
 suspend fun sendGrades(): Boolean {
-    openGrades?.commitAll()
+    openGrades.toList().forEach { it.commitAll() }
     saves.coroutineContext.job.children.toList().joinAll()
-    return openGrades?.drafts?.isNotEmpty() != true
+    return !unsavedGrades()
 }
 
 /** Drops what is still typed, so that it is never sent as someone else; true if there was something. */
-fun dropGrades(): Boolean = openGrades?.drafts?.let { d -> d.isNotEmpty().also { d.clear() } } == true
+fun dropGrades(): Boolean = unsavedGrades().also { openGrades.forEach { it.dropAll() } }
 
 class ContestViewModel : ViewModel() {
     data class State(val contest: CContest? = null, val who: Map<UUID, Who> = emptyMap(), val notice: String = "", val atMs: Long = 0, val refreshing: Boolean = false)
 
     val state = MutableStateFlow(State())
 
-    /** GradeDraft per «person|discipline». */
-    val drafts = mutableStateMapOf<String, GradeDraft>()
+    /** One saver per «person|discipline» that was focused or typed in. */
+    private val savers = mutableStateMapOf<String, GradeSaver>()
     private var id = UUID(0, 0)
-    private var seq = 0
+
+    /** The fields with something unsent or unsaved. */
+    val drafts: Map<String, GradeSaver> get() = savers.filterValues { it.dirty }
+
+    fun saver(key: String): GradeSaver? = savers[key]
+
+    private fun saverOf(key: String) = savers.getOrPut(key) { GradeSaver(saves) { io(key) } }
+
+    /** Takes over what an earlier visit of the same contest could not save; a save still on its way stays where its answer lands. */
+    fun adopt(contest: UUID) = openGrades.filter { it !== this && it.id == contest }.forEach { old ->
+        old.drafts.filterValues { it.state != GradeState.Saving }.forEach { (k, v) -> old.savers.remove(k); savers[k] = v.also { it.io = { io(k) } } }
+        if (old.drafts.isEmpty()) openGrades -= old
+    }
+
+    // A grade that did not save outlives its screen, for the question at logout and club change.
+    override fun onCleared() { if (drafts.isEmpty()) openGrades -= this }
+
     /** Counts finished saves: an answer that began before one may hold the old grade and is dropped. */
     private var version = 0
-
-    override fun onCleared() { if (openGrades === this) openGrades = null }
 
     suspend fun load(id: UUID, silent: Boolean = false) {
         this.id = id
@@ -168,61 +200,74 @@ class ContestViewModel : ViewModel() {
         }
     }
 
-    fun edit(key: String, text: String) { drafts[key] = GradeDraft(text, GradeState.Editing, ++seq, drafts[key]?.id) }
+    private fun entry(person: String) = state.value.contest?.entries?.firstOrNull { it.personId == person }
 
-    /** «Nochmals senden»: the same text again, with the same row id. */
-    fun retry(key: String) { drafts[key]?.takeIf { it.state == GradeState.Failed }?.let { drafts[key] = GradeDraft(it.text, GradeState.Editing, ++seq, it.id) }; commit(key) }
+    /** The field was entered: a later save is checked against the grade shown now. */
+    fun focus(key: String) = saverOf(key).focus()
 
-    /** The typed text goes out (after the field was left); empty clears a stored grade, none or a stored equal one drops the draft. */
-    fun commit(key: String) {
-        if (gradesHeld) return
-        val d = drafts[key]?.takeIf { it.state == GradeState.Editing } ?: return
+    fun edit(key: String, text: String) {
         val (person, discipline) = key.split('|')
-        val old = state.value.contest?.entries?.firstOrNull { it.personId == person }?.scores?.get(discipline)
-        val text = d.text.trim()
-        val value = parseGrade(text)
-        when {
-            text.isEmpty() -> if (old == null) drafts.remove(key) else save(key, d, person, discipline, null)
-            value == null -> drafts[key] = GradeDraft(d.text, GradeState.Invalid, d.seq, d.id)
-            value == old -> drafts.remove(key)
-            else -> save(key, d, person, discipline, value)
-        }
+        saverOf(key).type(text, entry(person)?.scores?.get(discipline)?.let(::formatGrade).orEmpty())
     }
 
-    fun commitAll() = drafts.keys.toList().forEach(::commit)
+    /** The field was left: what was typed goes out; empty clears the grade that was seen. */
+    fun commit(key: String) { if (!gradesHeld) savers[key]?.blur() }
 
-    private fun save(key: String, d: GradeDraft, person: String, discipline: String, value: Int?) {
-        val mine = GradeDraft(d.text, GradeState.Saving, ++seq, d.id ?: UUID.randomUUID())
-        drafts[key] = mine
+    fun retry(key: String) { if (!gradesHeld) savers[key]?.retry() }
+
+    fun keepMine(key: String) { if (!gradesHeld) savers[key]?.keepMine() }
+
+    fun keepTheirs(key: String) { savers[key]?.keepTheirs() }
+
+    fun commitAll() { if (!gradesHeld) savers.values.toList().forEach { it.flush() } }
+
+    /** Drops what is typed, so that it is never sent. */
+    fun dropAll() = savers.values.forEach { it.drop() }
+
+    /** The row of one place in the contest on screen. */
+    private fun put(person: String, discipline: String, row: GradeRow?) {
+        version++
+        state.update { s -> s.copy(contest = s.contest?.let { c -> c.copy(entries = c.entries.map { e ->
+            if (e.personId != person) e else e.copy(
+                scores = row?.value?.let { e.scores + (discipline to it) } ?: (e.scores - discipline),
+                rows = if (row == null) e.rows - discipline else e.rows + (discipline to row),
+            )
+        }) }) }
+    }
+
+    private fun io(key: String): GradeIo {
+        val (person, discipline) = key.split('|')
         val api = GetuApp.api
-        saves.launch {
-            val rowId = state.value.contest?.entries?.firstOrNull { it.personId == person }?.scoreIds?.get(discipline)?.let(UUID::fromString) ?: mine.id!!
-            var failure: Exception? = null
-            try {
-                if (value == null) api.call { api.contests.clearContestScore(id, UUID.fromString(person), discipline) }
-                else {
-                    val ct = ContestCrypto.seal(Fields.CONTEST_SCORE, rowId, value.toString()) ?: throw ApiError(409, "key_setup_required")
-                    api.call { api.contests.putContestScore(id, UUID.fromString(person), discipline, PutContestScoreRequest(rowId, ct)) }
+        return GradeIo(
+            entry(person)?.rows?.get(discipline),
+            save = { env, base ->
+                try {
+                    if (env == null) {
+                        api.call { api.later.clearContestScore(id, UUID.fromString(person), discipline, base?.ct) }
+                        null.also { put(person, discipline, null) }
+                    } else {
+                        val ct = env.ct ?: ContestCrypto.seal(Fields.CONTEST_SCORE, UUID.fromString(env.id), env.value.toString())?.also { env.ct = it } ?: throw ApiError(409, "key_setup_required")
+                        api.call { api.later.putContestScore(id, UUID.fromString(person), discipline, ScoreSave(env.id, ct, base?.ct)) }
+                        GradeRow(env.id, env.value, ct).also { put(person, discipline, it) }
+                    }
+                } catch (e: ApiError) {
+                    if (e.code == "key_epoch_stale") env?.ct = null
+                    throw conflictOf(e).also { if (it is GradeConflict) put(person, discipline, it.current) } // The field shows the newer grade beside the typed one.
                 }
-            } catch (e: Exception) { failure = e }
-            if (failure == null) {
-                version++
-                state.update { s -> s.copy(contest = s.contest?.let { c -> c.copy(entries = c.entries.map { e ->
-                    if (e.personId != person) e else e.copy(scores = if (value == null) e.scores - discipline else e.scores + (discipline to value), scoreIds = if (value == null) e.scoreIds - discipline else e.scoreIds + (discipline to rowId.toString()))
-                }) }) }
-                if (drafts[key]?.seq == mine.seq) drafts.remove(key)
-            } else {
-                if (drafts[key]?.seq == mine.seq) drafts[key] = GradeDraft(mine.text, GradeState.Failed, mine.seq, mine.id)
+            },
+            why = { failure ->
                 val code = (failure as? ApiError)?.code
                 state.update { it.copy(notice = when {
+                    failure is NotReleased || failure is KeysLocked -> (failure as ReadOnlyScope).text
                     failure is ReadOnlyScope -> "Dieses Gerät kann gerade nichts Verschlüsseltes speichern. Das Banner oben sagt, warum."
                     code == "contest_not_live" -> "Der Wettkampf ist nicht mehr live. Dann speichert nur die Hauptleitung Noten."
                     code == "key_setup_required" || code == "key_epoch_stale" -> KEYS_MISSING
                     else -> it.notice
                 }) }
-                if (code == "contest_not_live" || code == "list_stale") load(id, silent = true)
-            }
-        }
+                if (code == "contest_not_live" || code == "list_stale") viewModelScope.launch { load(id, silent = true) }
+            },
+            answered = { it is ApiError && it.status in 1..499 },
+        )
     }
 }
 

@@ -222,10 +222,22 @@ class AnwesendViewModel : ViewModel() {
         val l = s.loaded?.takeIf { !s.loading } ?: return null // While another day loads, `loaded` is still the old day, so a save would write to it.
         state.update { it.copy(busy = true, error = "") }
         return try {
-            GetuApp.keys.clubLoaded() // A load that got no answer is tried again.
-            val diff = s.diff
-            val fn = s.coaches.associate { it.id to (it.coachFunctionCt?.let { ct -> runCatching { GetuApp.keys.open(Fields.COACH_FUNCTION, it.id, ct) }.getOrNull() } ?: it.coachFunction) }
-            val body = saveRequest(l, s.kind, s.duration, s.driving, saveGroups(l.groups, s.present, diff, fn::get, GetuApp.keys::seal))
+            var edited = s
+            var asked = false
+            val body = GetuApp.keys.unlocking {
+                if (asked) {
+                    // Read while locked, the day lacks what only the keys open (a Leitung's function): read it again and put the marks on top.
+                    val day = api.call { api.attendance.getAttendance(l.date, perSession = true) }
+                    edited = fresh(GetuApp.keys.openDay(day, owners(api, GetuApp.keys)), s).withEditsOf(s)
+                }
+                asked = true
+                val base = edited.loaded ?: l
+                val fn = s.coaches.associate { it.id to (it.coachFunctionCt?.let { ct -> runCatching { GetuApp.keys.open(Fields.COACH_FUNCTION, it.id, ct) }.getOrNull() } ?: it.coachFunction) }
+                saveRequest(base, edited.kind, edited.duration, edited.driving, saveGroups(base.groups, edited.present, edited.diff, fn::get) { f, row, v ->
+                    // Someone no admin has released yet saves attendance in plaintext, as before.
+                    try { GetuApp.keys.seal(f, row, v) } catch (e: ch.getu.app.crypto.NotReleased) { null }
+                })
+            }
             val day = api.call { api.attendance.saveAttendance(l.date, body, perSession = true) }
             val o = owners(api, GetuApp.keys)
             val a = GetuApp.keys.openDay(day, o)
@@ -235,7 +247,7 @@ class AnwesendViewModel : ViewModel() {
             val notice = if (others.isEmpty()) "" else "Seit dem Laden geändert: ${others.joinToString("; ") { "${logSentence(it, named::personName)} (${time(it.at)})" }}"
             // The picked day changed while saving: the answer is for another day.
             state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else fresh(a, cur).copy(people = named.people, notice = notice) }
-            "Gespeichert · " + diff.mapNotNull { d -> l.groups.find { it.group.id == d.groupId }?.group?.name }.distinct().ifEmpty { listOf(a.kind) }.joinToString(", ")
+            "Gespeichert · " + edited.diff.mapNotNull { d -> l.groups.find { it.group.id == d.groupId }?.group?.name }.distinct().ifEmpty { listOf(a.kind) }.joinToString(", ")
         } catch (e: Exception) {
             if (e is kotlinx.coroutines.CancellationException) throw e
             // Same guard as the success path: an answer for another day must not show its error here.

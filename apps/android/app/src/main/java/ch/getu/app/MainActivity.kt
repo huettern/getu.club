@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -87,6 +88,15 @@ private fun Root(app: AppViewModel = viewModel()) {
         } }
     }
     // The sheet stays until the switch is done; it only makes way for the question about unsaved attendance.
+    if (me != null) KeyDialogs(app)
+    if (me != null && st.losing != null) AlertDialog(
+        { app.loseGrades(false) },
+        confirmButton = { GTextButton("Verwerfen", { app.loseGrades(true) }, danger = true) },
+        dismissButton = { GTextButton("Abbrechen", { app.loseGrades(false) }) },
+        title = { Text("Eine Note ist nicht gespeichert") },
+        text = { Text("Wenn du weitermachst, geht sie verloren.") },
+        containerColor = Tok.surfaceRaised,
+    )
     if (me != null && st.pickView) ViewSheet(me, st.changingView, { call -> if (AttendanceGuard.dirty) app.openView(false); askingFirst { app.switchView(call) } }, { app.openView(false) })
 }
 

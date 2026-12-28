@@ -1,5 +1,8 @@
 package ch.getu.app.screens
 
+import ch.getu.app.GetuApp
+import org.junit.Assert.assertFalse
+import kotlinx.coroutines.runBlocking
 import androidx.compose.ui.test.performClick
 
 import androidx.compose.ui.test.assertCountEquals
@@ -192,5 +195,35 @@ class ContestsTest : ScreenTest() {
         compose.onNode(hasContentDescription("Zurück")).performClick()
         tap("Verwerfen")
         waitFor("Noten erfassen")
+    }
+
+    /** A screen the server or a banner took away leaves its grades behind without having asked. */
+    @Test fun gradesLeftByAnEndedSessionGoWhenSomeoneElseSignsIn() {
+        waitFor("Hoi Lea")
+        val me = runBlocking { GetuApp.api.call { GetuApp.api.auth.getMe() } }
+        val app = androidx.lifecycle.ViewModelProvider(compose.activity)[ch.getu.app.AppViewModel::class.java]
+        compose.runOnUiThread { ch.getu.app.openGrades += ch.getu.app.ContestViewModel().apply { edit("a|b", "9,35") } }
+        server.problem("GET", "/me", 401, "unauthenticated")
+        runBlocking { runCatching { GetuApp.api.call { GetuApp.api.auth.getMe() } } }
+        waitFor("Anmelden")
+        compose.runOnUiThread { app.setMe(me) }
+        assertTrue(ch.getu.app.unsavedGrades())
+        compose.runOnUiThread { app.setMe(null); app.setMe(me.copy(id = java.util.UUID.randomUUID())) }
+        assertFalse(ch.getu.app.unsavedGrades())
+    }
+
+    @Test fun aFailedGradeLeftBehindIsAskedAboutAtLogout() {
+        waitFor("Vereinsmeisterschaft")
+        val app = androidx.lifecycle.ViewModelProvider(compose.activity)[ch.getu.app.AppViewModel::class.java]
+        compose.runOnUiThread {
+            ch.getu.app.openGrades += ch.getu.app.ContestViewModel().apply { edit("a|b", "9,35") }
+            app.logout()
+        }
+        waitFor("Eine Note ist nicht gespeichert")
+        tap("Abbrechen")
+        assertTrue(server.sent("DELETE", "/auth/session").isEmpty())
+        compose.runOnUiThread { app.logout() }
+        tap("Verwerfen")
+        awaitSent("DELETE", "/auth/session")
     }
 }

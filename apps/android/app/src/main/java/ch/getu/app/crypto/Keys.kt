@@ -10,6 +10,12 @@ class ParamsRefused(message: String) : CryptoRefused(message)
 
 /** The scope's current epoch is below this device's epoch floor (ADR 0023): nothing of it is sealed or sent; the banner says why. */
 open class ReadOnlyScope(val text: String = READ_ONLY_TEXT) : CryptoRefused("scope is read-only")
+/** The club has keys and this session has not unlocked its own: [KeyFlow.unlocking] asks for that and goes on. */
+class KeysLocked : ReadOnlyScope("Dein Schlüssel ist gesperrt. Entsperre ihn und versuche es nochmals.")
+/** The account key is open but no admin has released the club's current key to it. */
+class NotReleased : ReadOnlyScope("Ein Admin muss dich noch freigeben. Bis dahin kannst du das nicht speichern.")
+/** The person looks at another club or view than when the save began. */
+class ViewChanged : ReadOnlyScope("Der Verein oder die Ansicht hat inzwischen gewechselt. Es wurde nichts gespeichert.")
 /** Nobody knows yet whether the club has keys, so nothing may go out in plaintext. */
 class KeysNotLoaded : ReadOnlyScope("Speichern nicht möglich: Die Schlüssel deines Vereins sind nicht geladen. Öffne die Seite neu und versuche es nochmals.")
 

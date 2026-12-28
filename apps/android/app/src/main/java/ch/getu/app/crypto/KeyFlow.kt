@@ -8,8 +8,12 @@ import ch.getu.api.models.Me
 import ch.getu.api.models.PasswordVerifier
 import ch.getu.api.models.RequestPasswordResetRequest
 import ch.getu.api.models.UnlockInput
+import android.content.Context
 import ch.getu.app.Api
 import ch.getu.app.ApiError
+import ch.getu.app.DeviceLock
+import ch.getu.app.NoDeviceLock
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.CancellationException
@@ -21,6 +25,10 @@ import java.util.UUID
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.POST
+import retrofit2.http.PUT
+import retrofit2.http.DELETE
+import retrofit2.http.Path
+import retrofit2.http.Query
 
 /** «Passwort ändern»: the old password does not open the account key, or there is no password row to open (reset by e-mail). */
 class WrongPassword : Exception()
@@ -30,10 +38,14 @@ class RecoveryNeeded : Exception()
 @Serializable data class PreloginRequest(val email: String)
 @Serializable data class KdfParams(val salt: String, val opsLimit: Long, val memLimit: Long)
 @Serializable data class KeyLoginRequest(val login: String, val authKey: String)
+/** A grade save. No default on [expectedValueCt]: a null must go out, it means «no grade was there»; the generated model leaves it away. */
+@Serializable data class ScoreSave(val id: String, val valueCt: String, val expectedValueCt: String?)
 
 interface LaterApi {
     @POST("auth/prelogin") suspend fun prelogin(@Body r: PreloginRequest): Response<KdfParams>
     @POST("auth/session") suspend fun login(@Body r: KeyLoginRequest): Response<Me>
+    @PUT("contests/{id}/entries/{personId}/scores/{discipline}") suspend fun putContestScore(@Path("id") id: UUID, @Path("personId") personId: UUID, @Path("discipline") discipline: String, @Body r: ScoreSave): Response<Unit>
+    @DELETE("contests/{id}/entries/{personId}/scores/{discipline}") suspend fun clearContestScore(@Path("id") id: UUID, @Path("personId") personId: UUID, @Path("discipline") discipline: String, @Query("expectedValueCt") expected: String?): Response<Unit>
 }
 
 /** Where the account keys stand; the key screen shows for every phase that [blocks]. A failure of the key flow never blocks: it is a warning (see [KeyFlow.warning]). */
@@ -44,8 +56,8 @@ sealed interface KeyPhase {
     /** The account has no key yet and needs its password to set one up. */
     data object Setup : KeyPhase
     data object Unlock : KeyPhase
-    /** Shown once after setup. */
-    data class Sheet(val text: String) : KeyPhase
+    /** Shown once after setup; [replaced] when the one before was never confirmed and no longer works. */
+    data class Sheet(val text: String, val replaced: Boolean = false) : KeyPhase
     data object Ready : KeyPhase
 
     val blocks get() = this !is Off && this !is Ready
@@ -54,13 +66,29 @@ sealed interface KeyPhase {
 /**
  * Setup at login, unlock, recovery sheet and the club key check of crypto spec §4 and §6 (ADR 0020). No admin functions, they are web only.
  * Until this device has once seen `prelogin` answer, [login] returns null and the caller keeps the old password flow (ADR 0020 «Expand, migrate, contract»).
- * There is no device unlock yet: it needs the biometric prompt (crypto spec §4.1, threat model T9), so every cold start asks for the password or the sheet.
+ * After a password unlock the person may let the phone hold `amk` behind [DeviceLock] (crypto spec §4.1, threat model T9).
  */
-class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
+class KeyFlow(private val api: Api, private val prefs: SharedPreferences, private val device: DeviceLock = NoDeviceLock) {
     val phase = MutableStateFlow<KeyPhase>(KeyPhase.Off)
 
     /** Empty, or a German warning about the keys or the club roster; shown on every screen. */
     val warning = MutableStateFlow("")
+
+    /** True while the app may ask whether to unlock with this phone from now on. */
+    val offerDevice = MutableStateFlow(false)
+
+    private val deviceSlot = "device.${api.baseUrl}"
+    private val deviceDeclined = "deviceDeclined.${api.baseUrl}"
+
+    /** Whether this phone holds a device unlock for this server. */
+    val deviceOn = MutableStateFlow(prefs.contains(deviceSlot))
+
+    /** A save that waits for the unlock: the dialog completes it with whether to go on. */
+    val asking = MutableStateFlow<CompletableDeferred<Boolean>?>(null)
+
+    /** Who is looking at which club, and where to say something that must outlive the asking screen; both set by the app. */
+    var viewer: () -> Any? = { null }
+    var say: (String) -> Unit = {}
 
     /** Club key by (scope, epoch) for the chosen club. */
     var clubKeys: Map<Pair<Int, Int>, ByteArray> = emptyMap()
@@ -118,6 +146,7 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
         val me = api.call { api.later.login(KeyLoginRequest(email, b64(d.authKey))) }
         accountId = me.accountId.toString()
         this.email = email
+        dropOthersDevice()
         pendingPassword = d.unlockKey
         enter(d)
         return me
@@ -148,6 +177,7 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
         val verifier = PasswordVerifier(b64(salt), MIN_OPS.toInt(), MIN_MEM.toInt(), b64(d.authKey))
         api.call { api.keys.changePassword(ChangePasswordRequest(b64(old.authKey), verifier, b64(Keys.wrapAmk(d.unlockKey, opened, id, "password")))) }
         key = null // Its password row is the old one: the next unlock reads it again.
+        disableDevice()
     }
 
     /** App start with a session: ask for the password or the sheet. */
@@ -155,6 +185,7 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
         if (!newFlow) return
         accountId = me.accountId.toString()
         email = me.email.orEmpty()
+        dropOthersDevice()
         unaccepted?.let { unaccepted = null; return enter(it) }
         phase.value = KeyPhase.Checking
         unreached = null
@@ -181,10 +212,12 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
 
     private fun noAnswer(e: ApiError) = e.status == 0 || e.status >= 500
 
-    /** Unlock screen: password (also sets the key up when the account has none). */
+    /** Unlock screen and dialog: password (also sets the key up when the account has none). */
     suspend fun submitPassword(email: String, password: String) = guarded(interactive = true) {
+        // Not over a page: a new recovery sheet would replace what was typed there.
+        val renew = phase.value == KeyPhase.Unlock
         val d = derive(prelogin(email) ?: throw Downgrade(), password)
-        if (phase.value == KeyPhase.Setup) setup(d) else unlock(d.unlockKey, "password")
+        if (phase.value == KeyPhase.Setup) setup(d) else unlock(d.unlockKey, "password", renew)
     }
 
     /** Unlock screen: the recovery sheet. */
@@ -192,10 +225,69 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
         unlock(Keys.recoveryWrapKey(Keys.sheetSecret(text)), "recovery")
     }
 
-    fun sheetSaved() { phase.value = KeyPhase.Ready }
+    fun sheetSaved() {
+        prefs.edit().remove(SHEET_PENDING + accountId).commit()
+        phase.value = KeyPhase.Ready
+    }
+
+    // ---- Device unlock ----
+
+    /** The phone can hold `amk` now: it has a screen lock and the account key is open. */
+    val canEnableDevice get() = device.available && amk != null
+
+    /** The unlock screen offers the phone. */
+    val deviceOffered get() = device.available && prefs.getString(deviceSlot, null)?.startsWith("$accountId:") == true
+
+    /** Stores `amk` wrapped under a random key that only the phone's prompt releases; false when the person cancelled. */
+    suspend fun enableDevice(context: Context): Boolean {
+        val open = amk ?: return false
+        val started = generation
+        val wrapKey = Sodium.random(32)
+        val sealed = device.seal(context, wrapKey) ?: return false
+        if (started != generation) return false
+        prefs.edit().putString(deviceSlot, "$accountId:${b64(Keys.wrapAmk(wrapKey, open, id16, "device"))}:${b64(sealed)}").apply()
+        deviceOn.value = true
+        offerDevice.value = false
+        return true
+    }
+
+    fun declineDevice() {
+        prefs.edit().putBoolean(deviceDeclined, true).apply()
+        offerDevice.value = false
+    }
+
+    /** Switched off, logout, another account or a new password. */
+    fun disableDevice() {
+        device.clear()
+        prefs.edit().remove(deviceSlot).remove(deviceDeclined).apply()
+        deviceOn.value = false
+        offerDevice.value = false
+    }
+
+    private fun dropOthersDevice() {
+        val stored = prefs.getString(deviceSlot, null) ?: return
+        if (!stored.startsWith("$accountId:")) disableDevice()
+    }
+
+    /** Unlock screen: the phone's prompt. A cancelled prompt leaves everything as it was. */
+    suspend fun unlockDevice(context: Context) = guarded(interactive = true) {
+        val (_, wrapped, sealed) = prefs.getString(deviceSlot, null)?.split(":") ?: return@guarded
+        val started = generation
+        try {
+            val wrapKey = device.open(context, unb64(sealed)) ?: return@guarded
+            val k = key ?: fetchKey() ?: throw CryptoRefused("no account key")
+            if (started != generation) return@guarded
+            open(k, Keys.unwrapAmk(wrapKey, unb64(wrapped), id16, "device"))
+            finish(started, renew = true)
+        } catch (e: CryptoRefused) { disableDevice(); throw e }
+    }
+
+    private fun offer() {
+        if (device.available && !prefs.contains(deviceSlot) && !prefs.getBoolean(deviceDeclined, false)) offerDevice.value = true
+    }
 
     fun lock() {
-        generation++; key = null; amk = null; secrets = null; pendingPassword = null; unaccepted = null; loadedClub = null; clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); known = null; unreached = null; warning.value = ""
+        generation++; offerDevice.value = false; asking.value?.complete(false); key = null; amk = null; secrets = null; pendingPassword = null; unaccepted = null; loadedClub = null; clubKeys = emptyMap(); current = emptyMap(); readOnly = emptySet(); known = null; unreached = null; warning.value = ""
         phase.value = KeyPhase.Off
     }
 
@@ -216,14 +308,17 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
             ),
             b64(d.authKey),
         )
+        // Before the request: the app may be killed with the sheet on screen, and then the next unlock makes a new one.
+        prefs.edit().putBoolean(SHEET_PENDING + accountId, true).commit()
         val put = api.call { api.keys.putAccountKey(input) }
         if (started != generation) return
         key = put
         amk = k.amk; secrets = k.secrets
+        offer()
         phase.value = KeyPhase.Sheet(Keys.sheetText(rec))
     }
 
-    private suspend fun unlock(wrapKey: ByteArray, method: String) {
+    private suspend fun unlock(wrapKey: ByteArray, method: String, renew: Boolean = true) {
         val started = generation
         val k = key ?: fetchKey() ?: run { if (started == generation) phase.value = KeyPhase.Setup; return }
         if (started != generation) return
@@ -232,15 +327,34 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
         if (row == null) { if (phase.value == KeyPhase.Unlock) throw CryptoRefused("no $method row"); phase.value = KeyPhase.Unlock; return }
         // A wrong code or password fails the AEAD tag as a CryptoRefused: not a crash, the screen says «stimmt nicht».
         val opened = Keys.unwrapAmk(wrapKey, unb64(row.wrapped), id16, method, unb64(row.methodId))
+        open(k, opened)
+        // After a reset by e-mail the password row is gone; a password the server accepted at login wraps amk again (`PUT /account/unlocks`).
+        if (method == "recovery" && k.unlocks.none { it.method == "password" }) pendingPassword?.let { runCatching { api.call { api.keys.putUnlock(UnlockInput("password", "", b64(Keys.wrapAmk(it, opened, id16, "password")))) } } }
+        if (started != generation) return
+        pendingPassword = null
+        // Whoever typed the sheet has it.
+        if (method == "recovery") prefs.edit().remove(SHEET_PENDING + accountId).commit()
+        if (method == "password") offer()
+        finish(started, renew)
+    }
+
+    private fun open(k: AccountKey, opened: ByteArray) {
         val mine = Keys.openAmkSeal(opened, unb64(k.sealAmk), k.suite, id16)
         // The published public keys must be the ones inside, signed by this account, as web and iOS check.
         if (!mine.xPk.contentEquals(unb64(k.xPk)) || !mine.sPk.contentEquals(unb64(k.sPk)) || !Sodium.verify(unb64(k.sig), Keys.selfSigMessage(id16, mine.xPk, mine.sPk), mine.sPk)) throw CryptoRefused("key mismatch")
         secrets = mine
         amk = opened
-        // After a reset by e-mail the password row is gone; a password the server accepted at login wraps amk again (`PUT /account/unlocks`).
-        if (method == "recovery" && k.unlocks.none { it.method == "password" }) pendingPassword?.let { runCatching { api.call { api.keys.putUnlock(UnlockInput("password", "", b64(Keys.wrapAmk(it, opened, id16, "password")))) } } }
-        if (started != generation) return
-        pendingPassword = null
+    }
+
+    /** A recovery sheet that was shown but never confirmed is replaced by a new one, which is shown now; offline, the next unlock tries again. */
+    private suspend fun finish(started: Int, renew: Boolean) {
+        val open = amk
+        if (renew && open != null && prefs.getBoolean(SHEET_PENDING + accountId, false)) {
+            val rec = Keys.newRecoverySecret()
+            val stored = runCatching { api.call { api.keys.putUnlock(UnlockInput("recovery", "", b64(Keys.wrapAmk(Keys.recoveryWrapKey(rec), open, id16, "recovery")))) } }.isSuccess
+            if (started != generation) return
+            if (stored) { phase.value = KeyPhase.Sheet(Keys.sheetText(rec), replaced = true); return }
+        }
         phase.value = KeyPhase.Ready
     }
 
@@ -282,7 +396,12 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
         if (id == null) return@withLock
         if (phase.value != KeyPhase.Ready || s == null) {
             val started = generation
-            if (newFlow && known != id && runCatching { api.call { api.keys.getClubKeys() } }.getOrNull()?.scopes?.isEmpty() == true && chosenClub == id && started == generation) { current = emptyMap(); known = id }
+            if (!newFlow || known == id) return@withLock
+            val k = runCatching { api.call { api.keys.getClubKeys() } }.getOrNull() ?: return@withLock
+            // Without keys in the club, or none wrapped to this account (nobody released it yet), unlocking changes nothing: [seal] answers without asking.
+            if ((k.scopes.isEmpty() || k.wraps.none { it.accountId?.toString() == accountId }) && chosenClub == id && started == generation) {
+                current = k.scopes.associate { it.scope to it.epoch }; keyedAdmins = k.keyedAdmins; known = id
+            }
             return@withLock
         }
         if (id == loadedClub) return@withLock
@@ -354,19 +473,45 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
 
     /**
      * The envelope of [value] for a row of [f], opened again with the same key and `ad` before it is returned (spec §6.4); null while this device has no key for
-     * the scope's current epoch (the club has none yet) and for `people` and `js` while the server still refuses them: the caller then sends the plaintext alone.
-     * A read-only scope throws [ReadOnlyScope], keys that did not load [KeysNotLoaded]: nothing is sent.
+     * the club has no key for the scope, and for `people` and `js` while the server still refuses them: the caller then sends the plaintext alone.
+     * A read-only scope throws [ReadOnlyScope], a locked account key [KeysLocked], keys that did not load [KeysNotLoaded], a key not released to this
+     * account [NotReleased]: nothing is sent.
      */
     fun seal(f: Field, rowId: UUID, value: String): String? {
         if (f.scope in readOnly) throw ReadOnlyScope()
         // Without `prelogin` there are no keys anywhere.
-        if (newFlow && (known == null || known != chosenClub)) throw KeysNotLoaded()
+        if (newFlow && (known == null || known != chosenClub)) throw if (phase.value == KeyPhase.Ready) KeysNotLoaded() else KeysLocked()
         if (f.scope >= 2 && keyedAdmins < 2) return null
         val epoch = current[f.scope] ?: return null
-        val key = clubKeys[f.scope to epoch] ?: return null
+        val key = clubKeys[f.scope to epoch] ?: throw NotReleased()
         val env = Fields.seal(f, key, epoch, club, uuidBytes(rowId.toString()), value)
         check(open(f, rowId, b64(env)) == value) { "sealed value does not open" }
         return b64(env)
+    }
+
+    /**
+     * Runs [block], which seals. Where that needs the account key unlocked first, the person is asked over the page they are on, so that what they typed
+     * stays, and the block runs again; giving up throws [KeysLocked]. [block] sends nothing before its last [seal].
+     */
+    suspend fun <T> unlocking(block: suspend () -> T): T {
+        // A key that was rotated since the club was opened: the wraps are read once more before the save.
+        if (clubKeys.keys.any { (scope, _) -> current[scope].let { it != null && (scope to it) !in clubKeys } }) loadedClub = null
+        clubLoaded() // A load that got no answer is tried again.
+        val before = viewer()
+        return try { block() } catch (e: KeysLocked) {
+            val answer = CompletableDeferred<Boolean>()
+            asking.value?.complete(false)
+            asking.value = answer
+            // The screen that asked may be gone with its view, so the sentence does not depend on it.
+            val go = try { answer.await() } finally {
+                if (asking.value === answer) asking.value = null
+                if (viewer().let { it != null && it != before }) say(ViewChanged().text)
+            }
+            if (viewer().let { it != null && it != before }) throw ViewChanged()
+            if (!go) throw e
+            clubLoaded()
+            block()
+        }
     }
 
     /** The value of an envelope read from the server, or [CryptoRefused]: the field then shows as an error, never the plaintext. */
@@ -379,6 +524,7 @@ class KeyFlow(private val api: Api, private val prefs: SharedPreferences) {
 
     private companion object {
         const val SEEN = "preloginSeen"
+        const val SHEET_PENDING = "sheetPending."
         const val HEAD = "rosterHead."
         const val FLOOR = "epochFloor."
         const val FLOOR_BANNER = "Der Server bietet für deinen Verein einen älteren Schlüssel an, als dieses Gerät schon kannte. Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das in der Web-App mit «Schlüssel erneuern» beheben."

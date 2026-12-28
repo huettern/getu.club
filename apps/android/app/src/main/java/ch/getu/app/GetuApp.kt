@@ -45,7 +45,7 @@ class GetuApp : Application() {
         configureSerializer()
         prefs = getSharedPreferences("getu", Context.MODE_PRIVATE)
         api = Api(this)
-        keys = KeyFlow(api, prefs)
+        keys = KeyFlow(api, prefs, KeystoreLock(this, "getu.device.${api.baseUrl}"))
         Push.createChannel(this)
         SingletonImageLoader.setSafe { ImageLoader.Builder(it).components { add(OkHttpNetworkFetcherFactory({ api.http })); add(SvgDecoder.Factory()) }.build() }
     }

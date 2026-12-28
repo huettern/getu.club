@@ -153,6 +153,9 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
     var feedback by rememberSaveable { mutableStateOf(false) }
     var fbPage by remember { mutableStateOf<FeedbackPage?>(null) }
     var fbDraft by rememberFeedbackDraft()
+    KeepDraft(fbDraft.text.isNotBlank())
+    val deviceOn by GetuApp.keys.deviceOn.collectAsStateWithLifecycle()
+    val activity = androidx.compose.ui.platform.LocalContext.current
     var fbShot by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val view = androidx.compose.ui.platform.LocalView.current
     // Design wireframes (`docs/wireframes`): petrol icon on a petrol-soft pill, ink label.
@@ -231,6 +234,9 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
             MoreGroup("Konto")
             if (maySwitch) MoreRow(Icons.eye, "Ansicht wechseln") { more = false; app.openView(true) }
             if (me.actingBy == null) MoreRow(Icons.eye, "Passwort ändern") { askingFirst { more = false; app.openPassword(true) } }
+            if (me.actingBy == null && (deviceOn || GetuApp.keys.canEnableDevice)) MoreRow(Icons.person, "Mit diesem Gerät entsperren", if (deviceOn) "Eingeschaltet" else "Ausgeschaltet", chevron = false) {
+                if (deviceOn) GetuApp.keys.disableDevice() else scope.launch { GetuApp.keys.enableDevice(activity) }
+            }
             if (clubs.size > 1) MoreRow(Icons.board, "Verein wechseln", me.club?.name) { askingFirst { more = false; app.leaveClub() } }
             MoreRow(Icons.chat, "Feedback senden") { fbShot = captureScreen(view); more = false; fbPage = capturePage(nav.currentBackStackEntry); feedback = true }
             HorizontalDivider(Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2), color = Tok.line)
