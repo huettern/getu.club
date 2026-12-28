@@ -1,5 +1,5 @@
 import type { Element, ElementListInput } from './api'
-import { numericDate } from './dates'
+import { numericDate, today, zurich } from './dates'
 
 export const MAX_ITEMS = 60
 export type Item = { id?: string; element: Element; note: string }
@@ -30,8 +30,8 @@ export function validate(d: Pick<ElementListInput, 'kind' | 'name' | 'apparatus'
 /** Time label «heute 19:12» (today), «gestern 08:05» (yesterday), or a full date for older times, e.g. «03.11.2026 19:12». */
 export function when(iso: string, now = new Date()): string {
   const t = new Date(iso)
-  const day = (x: Date) => Math.floor(new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime() / 864e5)
-  const hm = t.toLocaleTimeString('de-CH', { hour: '2-digit', minute: '2-digit' })
+  const day = (x: Date) => Date.parse(today(x)) / 864e5
+  const hm = zurich(t).slice(11)
   const diff = day(now) - day(t)
   return diff === 0 ? `heute ${hm}` : diff === 1 ? `gestern ${hm}` : `${numericDate(t)} ${hm}`
 }

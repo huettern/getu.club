@@ -26,7 +26,7 @@ export function PlatformShell() {
         <img className="mark" src="/brand/getu-club-symbol.svg" alt="GeTu.club" width={32} height={32} />
         <RailLink to="/plattform" label="Vereine" icon={<Icon name="verein" />} on={!system && !users && !support} />
         <RailLink to="/plattform/benutzer" label="Benutzer" icon={ICONS.mine} />
-        {SUPPORT_PK && <RailLink to="/plattform/support" label="Support" icon={<Icon name="feedback" />} />}
+        {SUPPORT_PK && <RailLink to="/plattform/support" label="Support" icon={<Icon name="eye" />} />}
         <RailLink to="/plattform/system" label="System" icon={ICONS.admin} />
         <FeedbackLink open={feedback.open} />
         <Account me={me.data} logout={logout} switchClub />

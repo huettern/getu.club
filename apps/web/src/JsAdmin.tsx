@@ -42,7 +42,7 @@ function JsPage() {
       <p className="muted">Ein Kurs bündelt Trainingszeiten für einen Zeitraum, so wie er in der NDS angelegt ist. Die Kursnummer kommt aus der NDS.</p>
       <Segmented label="Kurse" hideLabel value={archived ? 'old' : 'active'} onChange={(v) => setArchived(v === 'old')} options={[{ value: 'active', label: `Aktiv (${active.data?.length ?? 0})` }, { value: 'old', label: `Archiviert (${old.data?.length ?? 0})` }]} />
       {(active.isError || old.isError) && <p role="alert" className="error">{errText(active.error ?? old.error)}</p>}
-      <div className="scroll">
+      <div className="scroll" tabIndex={0}>
         <table className="plan edit-table mid">
           <thead><tr>{['Kurs', 'NDS-Kursnummer', 'Zeitraum', 'Trainings', 'Personen', 'J+S-Nummern', 'Aktion'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>
@@ -57,7 +57,7 @@ function JsPage() {
                 <td><button type="button" className="link" aria-expanded={open === c.id} onClick={() => setOpen(open === c.id ? null : c.id)}>{open === c.id ? 'Schliessen' : c.archived ? 'Ansehen' : 'Bearbeiten'}</button></td>
               </tr>
             ))}
-            {!shown.length && <tr><td colSpan={7} className="muted">{archived ? 'Keine archivierten Kurse.' : 'Noch kein Kurs. Lege mit «+ Kurs» den ersten an.'}</td></tr>}
+            {(archived ? old : active).isSuccess && !shown.length && <tr><td colSpan={7} className="muted">{archived ? 'Keine archivierten Kurse.' : 'Noch kein Kurs. Lege mit «+ Kurs» den ersten an.'}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -153,7 +153,7 @@ function CoursePeople({ course }: { course: JsCourse }) {
       {people.isError && <p role="alert" className="error">{errText(people.error)}</p>}
       <p className="muted">{peopleHead(all.length, missing)}</p>
       <Segmented label="Anzeige" hideLabel value={onlyGaps ? 'gaps' : 'all'} onChange={(v) => setGaps(v === 'gaps')} options={[{ value: 'gaps', label: `Nur Lücken (${missing})` }, { value: 'all', label: `Alle (${all.length})` }]} />
-      <div className="scroll">
+      <div className="scroll" tabIndex={0}>
         <table className="plan edit-table mid">
           <thead><tr>{['Name', 'Im Kurs als', 'Gruppe', 'J+S-Nummer', 'Status'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>

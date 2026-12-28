@@ -1,3 +1,4 @@
+import { WithHelp } from './Help'
 import { ReactNode, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -72,7 +73,7 @@ export function Board() {
 
   return (
     <>
-      <h1>Leiterplanung</h1>
+      <WithHelp id="leiterplanung"><h1>Leiterplanung</h1></WithHelp>
       {board.isError && <p role="alert" className="error">Die Leiterplanung konnte nicht geladen werden.</p>}
       {all.length === 0 && board.data && <p>Im Moment gibt es keine offenen Trainings.</p>}
       {all.length > 0 && (

@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
 import { errText } from './act'
-import { importSummary, ImportEntry, matchImport, parseTeilnehmende } from './ndsExport'
+import { appliedText, importSummary, ImportEntry, matchImport, parseTeilnehmende } from './ndsExport'
 
 const COLUMNS = 'Die Datei braucht die Spalten PERSONENNUMMER, NAME und VORNAME (CSV-Export «Teilnehmende» aus der NDS).'
 
@@ -25,8 +25,8 @@ export function NdsImport() {
   }
   const apply = async () => {
     try {
-      await api.setJsNumbers(imp!.filter((x) => x.result === 'set').map((x) => ({ personId: x.personId!, jsNumber: x.jsNumber })))
-      setMsg(importSummary(imp!))
+      const done = await api.setJsNumbers(imp!.filter((x) => x.result === 'set').map((x) => ({ personId: x.personId!, jsNumber: x.jsNumber })))
+      setMsg(appliedText(done))
       setImp(null)
       setErr('')
       qc.invalidateQueries()

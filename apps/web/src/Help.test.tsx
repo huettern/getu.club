@@ -27,6 +27,7 @@ describe('help badge', () => {
     expect(h).toContain('href="/hilfe/admin-trainingsplan/#rotation" target="_blank" rel="noopener"')
     expect(h).toContain('(öffnet in neuem Tab)')
     expect(helpHref('entsperren')).toBe('/hilfe/schluessel/#entsperren')
+    expect(helpHref('kalender')).toBe('/hilfe/admin-kalender/') // a whole page
   })
 
   it.each(ids)('topic %s has a page and Swiss German text', (id) => {
@@ -38,7 +39,7 @@ describe('help badge', () => {
   it('every anchor exists on its help page', () => {
     const missing = ids.filter((id) => {
       const file = new URL(`../../../help/docs/${TOPICS[id].page}.md`, import.meta.url)
-      return !existsSync(file) || !readFileSync(file, 'utf8').includes(`{#${id}}`)
+      return !existsSync(file) || (helpHref(id).includes('#') && !readFileSync(file, 'utf8').includes(`{#${id}}`))
     })
     expect(missing).toEqual([])
   })

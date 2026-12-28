@@ -586,7 +586,6 @@ export const api = {
     const { name, ...rest } = body
     return contestRead(req<ContestData>('PATCH', `/contests/${id}`, { ...rest, ...(name !== undefined && { nameCt: await sealedWith((d, k) => d.sealContestName(k, id, name)) }) }), (d, k, c) => d.openContest(k, c))
   },
-  deleteContest: (id: string) => req<void>('DELETE', `/contests/${id}`),
   /** A kept person sends the entry id read with the contest, a new one gets its own. */
   putContestEntries: async (id: string, items: ContestEntryInput[]) => {
     const body = await sealedWith((d, k) => items.map((i) => { const eid = i.id ?? crypto.randomUUID(); return { id: eid, personId: i.personId, disciplines: i.disciplines, categoryCt: d.sealContestCategory(k, eid, i.category) } }))

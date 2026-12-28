@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from 'vitest'
-import { FUNCTION_LABEL, inviteLine, loginState, lockMinutes, nameBody, noLast, rolesFor, rolesOf, uiRole } from './people'
+import { createOnce, FUNCTION_LABEL, inviteLine, loginState, lockMinutes, nameBody, noLast, rolesFor, rolesOf, uiRole } from './people'
 
 describe('people helpers', () => {
   it('maps the select to roles and back', () => {
@@ -40,4 +40,14 @@ test('names: an empty last name is flagged and never sent in a patch', () => {
   expect([noLast({ lastName: '' }), noLast({ lastName: 'Muster' }), noLast({})]).toEqual([true, false, false])
   expect(nameBody(' Lea ', '')).toEqual({ firstName: 'Lea' })
   expect(nameBody('Lea', ' Muster ')).toEqual({ firstName: 'Lea', lastName: 'Muster' })
+})
+
+test('createOnce: a retry changes the record it already made', async () => {
+  const made: { current?: string } = {}
+  const calls: string[] = []
+  const create = async () => (calls.push('create'), { id: 'p1' })
+  const update = async (id: string) => (calls.push('update ' + id), { id })
+  await createOnce(made, create, update)
+  await createOnce(made, create, update)
+  expect(calls).toEqual(['create', 'update p1'])
 })

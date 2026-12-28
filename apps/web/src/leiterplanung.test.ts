@@ -8,8 +8,8 @@ test('weekLabel follows the calendar week, not the 7-day window', () => {
 })
 
 test('hasEnded compares the end time', () => {
-  expect(hasEnded('2026-11-27', '20:00', new Date('2026-11-27T20:00:00'))).toBe(true)
-  expect(hasEnded('2026-11-27', '20:00', new Date('2026-11-27T19:59:00'))).toBe(false)
+  expect(hasEnded('2026-11-27', '20:00', new Date('2026-11-27T20:00:00+01:00'))).toBe(true)
+  expect(hasEnded('2026-11-27', '20:00', new Date('2026-11-27T19:59:00+01:00'))).toBe(false)
 })
 
 test('conflictQuestion', () => expect(conflictQuestion('Ti 4')).toBe('Du leitest gleichzeitig Ti 4 – trotzdem übernehmen?'))

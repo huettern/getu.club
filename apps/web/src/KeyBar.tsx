@@ -80,7 +80,7 @@ export function UnlockForm({ me }: { me: Me }) {
   return (
     <form className="auth-form" onSubmit={submit}>
       {recoveryNeeded && <p>Du hast ein neues Passwort gesetzt. Um deine Schlüssel zu öffnen, brauchst du dein Wiederherstellungsblatt.</p>}
-      <label>{byPassword ? 'Passwort' : 'Wiederherstellungsblatt (alle Zeichen)'}<input name="v" type={byPassword ? 'password' : 'text'} autoComplete={byPassword ? 'current-password' : 'off'} autoCapitalize="none" spellCheck={false} required aria-describedby="unlock-err" /></label>
+      <label>{byPassword ? 'Passwort' : 'Wiederherstellungsblatt (alle Zeichen)'}<input data-autofocus name="v" type={byPassword ? 'password' : 'text'} autoComplete={byPassword ? 'current-password' : 'off'} autoCapitalize="none" spellCheck={false} required aria-describedby="unlock-err" /></label>
       {askPassword && <label>Dein neues Passwort<input name="pw" type="password" autoComplete="current-password" required /></label>}
       <p id="unlock-err" role="alert" className="error">{err}{isUpgrade(err) && <> <HelpLink id="altes-passwort" /></>}</p>
       <button className="btn primary" disabled={busy}>{busy ? 'Einen Moment …' : 'Entsperren'}</button>

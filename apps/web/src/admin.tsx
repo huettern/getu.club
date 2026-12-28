@@ -1,9 +1,10 @@
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react'
+import { ReactNode, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query'
 import { Affected, api, Day, Feature, ApiError, CalendarBody, CalendarEntry, CalendarKind, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Training } from './api'
 import { defaultNoTraining, filterEntries, KINDS, Period, scopeBody, scopeValue } from './calendar'
-import { errText, Frozen, Live, Run, useAct } from './act'
+import { errText, Frozen, Live, queued, queueSave, Run, useAct } from './act'
+import { Fade } from './Fade'
 import { SUPPORT_PK } from './crypto/keys'
 import { keyState } from './crypto/store'
 import { addDays, formatDate, formatDay, mondayOf, seasonEnd, today, weekdayShort } from './dates'
@@ -104,9 +105,11 @@ function useGuard() {
 const Err = ({ err }: { err: string }) => (err ? <small role="alert" className="error">{err}</small> : null)
 
 /** One field that saves on blur (text, number, time) or on select. `bare` hides the label (table cells). */
-function Auto({ label, value, save, type = 'text', options, bare }: {
+function Auto({ label, value, current = () => value, save, type = 'text', options, bare }: {
   label: string
   value: string
+  /** The value to compare an entry with, where saves can still be on their way. */
+  current?: () => string
   save: (v: string) => Promise<unknown>
   type?: 'text' | 'number' | 'time' | 'date'
   options?: [string, string][]
@@ -121,7 +124,10 @@ function Auto({ label, value, save, type = 'text', options, bare }: {
     const t = setTimeout(() => setSaved(false), 2500)
     return () => clearTimeout(t)
   }, [saved])
-  const commit = async (x: string) => { if (x !== value && (await go(() => save(x)))) setSaved(true) }
+  const commit = async (x: string) => {
+    if (type !== 'text' && !x.trim()) return setV(current()) // A cleared number must not save 0, a cleared date or time not ''.
+    if (x !== current() && (await go(() => save(x)))) setSaved(true)
+  }
   const common = { value: v, 'aria-label': bare ? label : undefined, 'aria-invalid': err ? true : undefined }
   const pick = (x: string) => (setV(x), commit(x))
   const input = options ? (
@@ -134,7 +140,7 @@ function Auto({ label, value, save, type = 'text', options, bare }: {
 }
 
 const Table = ({ children, wide, cards }: { children: ReactNode; wide?: boolean; cards?: boolean }) => (
-  <div className="scroll"><table className={'plan edit-table' + (wide ? ' wide' : '') + (cards ? ' stack' : '')}>{children}</table></div>
+  <div className="scroll" tabIndex={0}><table className={'plan edit-table' + (wide ? ' wide' : '') + (cards ? ' stack' : '')}>{children}</table></div>
 )
 
 // Edits the trainings.
@@ -201,12 +207,21 @@ function RotationCell({ g, times, plans, last }: { g: Group; times: Training['ti
 function CoachCell({ g, timeId, people }: { g: Group; timeId: string; people: { id: string; name: string }[] }) {
   const { err, go } = useGuard()
   const [open, setOpen] = useState(false)
+  const qc = useQueryClient()
+  const [, redraw] = useReducer((n: number) => n + 1, 0)
   const own = g.regularCoaches.filter((r) => r.timeId === timeId)
+  const key = 'coaches:' + g.id // The server replaces the whole list of the group, over all training times.
+  const all = g.regularCoaches.map((r) => ({ timeId: r.timeId, personId: r.person.id }))
+  const ticked = queued(key, all).filter((r) => r.timeId === timeId)
   const toggle = (id: string, on: boolean) =>
-    go(() => api.setRegularCoaches(g.id, [
-      ...g.regularCoaches.filter((r) => r.timeId !== timeId || r.person.id !== id).map((r) => ({ timeId: r.timeId, personId: r.person.id })),
-      ...(on ? [{ timeId, personId: id }] : []),
-    ]))
+    go(() => {
+      const saving = queueSave(key, all, (list) => [...list.filter((r) => r.timeId !== timeId || r.personId !== id), ...(on ? [{ timeId, personId: id }] : [])], async (list) => {
+        await api.setRegularCoaches(g.id, list)
+        await qc.invalidateQueries()
+      })
+      redraw()
+      return saving.finally(redraw) // A refused save takes its tick back.
+    })
   return (
     <div>
       <button disabled={!!keyState().support} className="coachbtn" aria-haspopup="dialog" aria-label={`Stammleitung von ${g.name}: ${own.map((r) => r.person.name).join(', ') || 'keine'}, ändern`} onClick={() => setOpen(true)}>
@@ -216,7 +231,7 @@ function CoachCell({ g, timeId, people }: { g: Group; timeId: string; people: { 
       {open && (
         <Sheet modal label={`Stammleitung, ${g.name}`} head={<WithHelp id="stammleitung"><h2>Stammleitung, {g.name}</h2></WithHelp>} onClose={() => setOpen(false)}>
           {people.map((p) => (
-            <label key={p.id} className="check"><input type="checkbox" checked={own.some((r) => r.person.id === p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />{p.name}</label>
+            <label key={p.id} className="check"><input type="checkbox" checked={ticked.some((r) => r.personId === p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />{p.name}</label>
           ))}
           <Err err={err} />
         </Sheet>
@@ -350,7 +365,7 @@ function TrainingEditor({ t, halls, people, plans, days, planFailed, run }: { t:
     <div className="card training">
       <header className="thead edit-head">
         <Auto label="Name des Trainings" value={t.name} save={(name) => api.patchTraining(t.id, { name })} />
-        <button data-write className="link" onClick={() => run(() => api.patchTraining(t.id, { archived: true }), 'Archiviert.')}>Training archivieren</button>
+        <button data-write className="link" onClick={() => confirm(`${t.name} archivieren? Das Training verschwindet mit seinen Gruppen aus dem Plan-Editor. Unter «Archivierte Trainings» kannst du es wiederherstellen.`) && run(() => api.patchTraining(t.id, { archived: true }), 'Archiviert.')}>Training archivieren</button>
       </header>
       <div className="pad">
         <h4>Trainingszeiten</h4>
@@ -369,7 +384,7 @@ function TrainingEditor({ t, halls, people, plans, days, planFailed, run }: { t:
             <Auto label="Von" type="time" value={x.startTime} save={(v) => api.patchTime(x.id, { startTime: v })} />
             <Auto label="Bis" type="time" value={x.endTime} save={(v) => api.patchTime(x.id, { endTime: v })} />
             {hallOptions(x.facility.id).length > 1 ? <Auto label="Halle" value={x.facility.id} options={hallOptions(x.facility.id)} save={(v) => api.patchTime(x.id, { facilityId: v })} /> : <p>Halle: {x.facility.name}</p>}
-            <button data-write className="btn" onClick={() => run(() => api.deleteTime(x.id), 'Entfernt.').then(() => setEditing(null))}>Entfernen</button>
+            <button data-write className="btn" onClick={() => confirm('Diese Trainingszeit entfernen? Ihre Stammleitung geht dabei verloren.') && run(() => api.deleteTime(x.id), 'Entfernt.').then(() => setEditing(null))}>Entfernen</button>
           </Sheet>
         )}
       </div>
@@ -453,6 +468,14 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Fa
           </button>
         ))}
       </div>
+      {trainings.some((x) => x.archived) && (
+        <details>
+          <summary>Archivierte Trainings</summary>
+          {trainings.filter((x) => x.archived).map((x) => (
+            <p key={x.id}>{x.name} <button data-write type="button" className="link" aria-label={`${x.name} wiederherstellen`} onClick={() => run(async () => { await api.patchTraining(x.id, { archived: false }); pick(x.id) }, `${x.name} wiederhergestellt.`)}>Wiederherstellen</button></p>
+          ))}
+        </details>
+      )}
       <div id="tpanel" role="tabpanel" aria-labelledby={t && `ttab-${t.id}`}>
         {t && <TrainingEditor key={t.id} t={t} halls={halls} people={coaches} plans={plans} days={plan.data ?? []} planFailed={plan.isError} run={run} />}
       </div>
@@ -463,6 +486,7 @@ function Trainings({ trainings, halls, run }: { trainings: Training[]; halls: Fa
 // Edits the halls.
 
 function Halls({ halls, run }: { halls: Facility[]; run: Run }) {
+  const qc = useQueryClient()
   const [editing, setEditing] = useState<string | null>(null)
   const h = halls.find((x) => x.id === editing)
   return (
@@ -482,7 +506,10 @@ function Halls({ halls, run }: { halls: Facility[]; run: Run }) {
         <Sheet modal label={`Halle ${h.name}`} head={<><h2>{h.name}</h2><p className="muted">Der Plan prüft, dass nie mehr Gruppen gleichzeitig an einem Gerät sind, als die Halle davon hat. Felder speichern beim Verlassen.</p></>} onClose={() => setEditing(null)}>
           <Auto label="Name der Halle" value={h.name} save={(name) => api.patchFacility(h.id, { name })} />
           <div className="hallnums">
-            {CODES.map((c) => <Auto key={c} label={`${DNAME.get(c) ?? c} (${abbr(c)})`} type="number" value={String(h.resources[c])} save={(v) => api.patchFacility(h.id, { resources: { ...h.resources, [c]: Number(v) } })} />)}
+            {CODES.map((c) => <Auto key={c} label={`${DNAME.get(c) ?? c} (${abbr(c)})`} type="number" value={String(h.resources[c])} current={() => String(queued('hall:' + h.id, h.resources)[c])} save={(v) => queueSave('hall:' + h.id, h.resources, (r) => ({ ...r, [c]: Number(v) }), async (resources) => {
+              await api.patchFacility(h.id, { resources })
+              await qc.invalidateQueries()
+            })} />)}
           </div>
         </Sheet>
       )}
@@ -554,7 +581,7 @@ function Generate({ sig, dname, before }: { sig: string; dname: Map<string, stri
           </div>
           <Segmented label="Modus" value={mode} options={[{ value: 'fill', label: 'Nur Lücken füllen' }, { value: 'rebuild', label: 'An Regeln anpassen' }]} onChange={(v) => setMode(v as PlanMode)} />
           {mode === 'rebuild' && <p role="note" className="note">Achtung: Bestehende Termine in diesem Zeitraum werden überschrieben oder entfernt, auch wenn die Regeln sie anders vorsehen. Von Hand geänderte Termine bleiben. Prüfe die Vorschau, bevor du generierst.</p>}
-          <button className="btn primary" disabled={busy} onClick={load}>{pv ? 'Vorschau aktualisieren' : 'Vorschau anzeigen'}</button>
+          <button className="btn primary" disabled={busy || !from || !to} onClick={load}>{pv ? 'Vorschau aktualisieren' : 'Vorschau anzeigen'}</button>
         </section>
       </div>
       {err && <p role="alert" className="error">{err}</p>}
@@ -647,7 +674,7 @@ export function AdminPlan() {
   const halls = useQuery({ queryKey: ['halls'], queryFn: api.facilities })
   const dname = DNAME
   if (trainings.isError || halls.isError) return <p role="alert" className="error">Die Regeln konnten nicht geladen werden.</p>
-  if (!trainings.data || !halls.data) return null
+  if (!trainings.data || !halls.data) return <p role="status" className="muted">Lädt …</p>
   return (
     <>
       <Trainings trainings={trainings.data} halls={halls.data} run={run} />
@@ -670,7 +697,7 @@ export function AdminCalendar() {
   const trainings = useQuery({ queryKey: ['trainings'], queryFn: api.trainings })
   const halls = useQuery({ queryKey: ['halls'], queryFn: api.facilities })
   if (entries.isError || trainings.isError || halls.isError) return <p role="alert" className="error">Der Kalender konnte nicht geladen werden.</p>
-  if (!entries.data || !trainings.data || !halls.data) return null
+  if (!entries.data || !trainings.data || !halls.data) return <p role="status" className="muted">Lädt …</p>
   const scopes: [string, string][] = [
     ['all', 'Alle Trainings'],
     ...trainings.data.filter((t) => !t.archived).map((t): [string, string] => ['t:' + t.id, 'Training: ' + t.name]),
@@ -684,13 +711,13 @@ export function AdminCalendar() {
   const patch = (e: CalendarEntry, body: CalendarBody) => api.patchCalendar(e.id, { trainingId: e.trainingId, facilityId: e.facilityId, ...body }).finally(refresh)
   return (
     <section>
-      <div className="row"><h2>Kalendereinträge</h2><button data-write className="btn" onClick={() => run(() => api.createCalendar({ from: today(), to: today(), label: 'Neuer Eintrag', kind: 'event', noTraining: false }).finally(refresh))}>+ Eintrag</button></div>
+      <div className="row"><WithHelp id="kalender"><h2>Kalendereinträge</h2></WithHelp><button data-write className="btn" onClick={() => run(() => api.createCalendar({ from: today(), to: today(), label: 'Neuer Eintrag', kind: 'event', noTraining: false }).finally(refresh))}>+ Eintrag</button></div>
       <p className="muted">Ferien, Feiertage, Hallensperrungen und Anlässe. «Kein Training» lässt die betroffenen Termine beim Generieren aus; «Nur Hinweis» zeigt den Eintrag im Trainingsplan, das Training findet statt.</p>
       <div className="filters">
         <Segmented label="Zeitraum" value={period} onChange={(v) => setPeriod(v as Period)} options={opts(PERIODS)} />
         <Select label="Art" value={kind} onChange={(v) => setKind(v as CalendarKind | '')} options={[{ value: '', label: 'Alle Arten' }, ...opts(KINDS)]} />
       </div>
-      <div className="cal-entries"><Table wide cards>
+      <div className="cal-entries"><Fade><Table wide cards>
         <thead><tr><th>Bezeichnung</th><th>Art</th><th>Von</th><th>Bis</th><th>Gilt für</th><th>Wirkung</th><th><span className="sr">Aktion</span></th></tr></thead>
         <tbody>
           {rows.map((e) => (
@@ -701,11 +728,11 @@ export function AdminCalendar() {
               <td><Auto bare label="Bis" type="date" value={e.to} save={(to) => patch(e, { to })} /></td>
               <td><Auto bare label="Gilt für" value={scopeValue(e)} options={scopesFor(e)} save={(v) => patch(e, scopeBody(v))} /></td>
               <td><Auto bare label="Wirkung" value={e.noTraining ? 'no' : 'note'} options={[['no', 'Kein Training'], ['note', 'Nur Hinweis']]} save={(v) => patch(e, { noTraining: v === 'no' })} /></td>
-              <td><button data-write className="link" onClick={() => run(() => api.deleteCalendar(e.id).finally(refresh), 'Entfernt.')}>Entfernen</button></td>
+              <td><button data-write className="link" onClick={() => confirm(`Eintrag «${e.label}» entfernen?`) && run(() => api.deleteCalendar(e.id).finally(refresh), 'Entfernt.')}>Entfernen</button></td>
             </tr>
           ))}
         </tbody>
-      </Table></div>
+      </Table></Fade></div>
       {rows.length === 0 && <p className="muted">Keine Einträge.</p>}
       {list.length > 0 && (
         <div className="card pad">

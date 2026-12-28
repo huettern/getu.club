@@ -174,3 +174,7 @@ export function buildSheet(p: AttendancePeriod, n: ExportNames, o: ExportOptions
 }
 /** Format of `apps/api/test/golden/sheet-2026-03-02.csv`: BOM, CRLF after every line including the last, a field quoted only when needed. */
 export const formatSheet = (rows: string[][]) => '\ufeff' + [SHEET_HEADER, ...rows].map((r) => r.map(field).join(';')).join('\r\n') + '\r\n'
+
+/** What the server did: it skips a person who got a number after the preview was made. */
+export const appliedText = ({ set, skipped }: { set: number; skipped: number }) =>
+  `${set === 1 ? '1 Nummer gesetzt' : `${set} Nummern gesetzt`}${skipped ? ` · ${skipped} übersprungen, inzwischen schon eingetragen` : ''}`

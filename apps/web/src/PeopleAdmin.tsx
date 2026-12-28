@@ -9,7 +9,7 @@ import { errText } from './act'
 import { useSwitchView } from './ActingSwitch'
 import { keyState } from './crypto/store'
 import { NameFields } from './NameFields'
-import { FUNCTION_LABEL, inviteLine, LOGIN_LABEL, loginState, nameBody, noLast, ROLE_LABEL, rolesFor, UiRole, uiRole } from './people'
+import { FUNCTION_LABEL, inviteLine, LOGIN_LABEL, loginState, nameBody, noLast, ROLE_LABEL, rolesFor, UiRole, uiRole, createOnce } from './people'
 import { Segmented } from './Segmented'
 import { WithHelp } from './Help'
 import { stamp } from './dates'
@@ -56,6 +56,7 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
   const [note, setNote] = useState('')
   const state = person ? loginState(person) : 'none'
   const busy = useRef(false)
+  const made = useRef<string>() // The new person, once created: a retry after a later step failed changes it instead of creating a second one.
   /** Runs an action; shows the API refusal inline and refreshes the list. */
   const go = async (fn: () => Promise<unknown>, done = false) => {
     if (busy.current) return // A double tap must not add the person twice.
@@ -81,7 +82,7 @@ function Editor({ person, link, sent, canSend, setLink, close }: { person: Perso
       const roles = rolesFor(role, { gymnast: !!person?.roles.includes('participant'), js: jsCoach })
       const p = person
         ? await api.patchPerson(person.id, { ...nameBody(first, last), roles, ...(u && u !== person.email ? { email: u } : {}), ...(canJs && js.trim() !== (person.jsNumber ?? '') ? { jsNumber: js.trim() || null } : {}), ...(fn !== person.coachFunction ? { coachFunction: fn } : {}) })
-        : await api.createPerson({ firstName: first.trim(), lastName: last.trim(), roles, ...(u ? { email: u } : {}) })
+        : await createOnce(made, () => api.createPerson({ firstName: first.trim(), lastName: last.trim(), roles, ...(u ? { email: u } : {}) }), (id) => api.patchPerson(id, { ...nameBody(first, last), roles, ...(u ? { email: u } : {}) }))
       if (group === had) return
       if (group) await (had ? api.patchParticipant(p.id, { groupIds: [group] }) : api.createParticipant({ personId: p.id, groupIds: [group] }))
       else await api.patchParticipant(p.id, { groupIds: [] })
@@ -197,7 +198,9 @@ export function AdminPeople() {
       <div className="row"><h2>Leiterinnen und Leiter</h2><button data-write className="btn" onClick={() => setOpen('new')} disabled={open === 'new'}>+ Person</button></div>
       <p className="muted">Nur Leiterinnen und Leiter erhalten ein Login. Eine Person ohne Login kann trotzdem als Stammleitung eingeteilt werden. Angemeldet wird mit der E-Mail-Adresse, sie muss eindeutig sein. Eine Person kann auch Turner:in sein: Wähle beim Bearbeiten eine Gruppe unter «Turner:in in Gruppe». «Rolle» bestimmt, was jemand in der App darf; «Funktion» (Leitung oder Hilfsleitung) zählt für J+S und die Entschädigung.</p>
       {err && <p role="alert" className="error">{err}</p>}
-      <div className="scroll">
+      {people.isError && <p role="alert" className="error">Die Personen konnten nicht geladen werden.</p>}
+      {people.isLoading && <p role="status" className="muted">Lädt …</p>}
+      <div className="scroll" tabIndex={0}>
         <table className="plan edit-table mid stack">
           <thead><tr>{['Name', 'E-Mail', 'Rolle (Zugriff)', 'Funktion (J+S, Lohn)', 'Login', 'Letzte Anmeldung', 'Aktion'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>
@@ -230,7 +233,7 @@ export function AdminPeople() {
       </div>
       <p className="muted">Mindestens ein Admin muss aktiv bleiben; das eigene Login lässt sich nicht sperren.</p>
       <WithHelp id="rollen"><h2>Rollen</h2></WithHelp>
-      <div className="scroll">
+      <div className="scroll" tabIndex={0}>
         <table className="plan">
           <thead><tr><th scope="col">Darf</th><th scope="col">Leitung</th><th scope="col">Hauptleitung</th><th scope="col">Admin</th><th scope="col">+ J+S-Coach</th></tr></thead>
           <tbody>{RIGHTS.map(([what, ...v]) => <tr key={what}><th scope="row">{what}</th>{v.map((x, i) => <td key={i}>{x}</td>)}</tr>)}</tbody>

@@ -4,12 +4,14 @@ const MONTHS = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 
 
 const toDate = (iso: string) => new Date(iso + 'T00:00:00Z')
 
-export const today = () => {
-  const d = new Date()
-  return new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())).toISOString().slice(0, 10)
-}
+/** The wall clock in Europe/Zurich as "YYYY-MM-DDTHH:mm", whatever zone the browser is in. Two of these compare as strings. */
+export const zurich = (now: string | Date = new Date()) => new Date(now).toLocaleString('sv-SE', { timeZone: 'Europe/Zurich' }).slice(0, 16).replace(' ', 'T')
 
+export const today = (now?: Date) => zurich(now).slice(0, 10)
+
+/** '' for '': a cleared date field must not throw while the page renders. */
 export const addDays = (iso: string, n: number) => {
+  if (!iso) return ''
   const d = toDate(iso)
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)
@@ -60,18 +62,17 @@ export const formatDate = (iso: string) => iso.split('-').reverse().join('.')
 /** Date with the year, e.g. "1. Aug. 2026". */
 export const formatShort = (iso: string) => `${+iso.slice(8)}. ${MONTHS[+iso.slice(5, 7) - 1]} ${iso.slice(0, 4)}`
 /** Date in a table, e.g. "01.08.2026"; `formatDate` does the same for a plain YYYY-MM-DD. */
-export const numericDate = (at: string | Date) => new Date(at).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric' })
+export const numericDate = (at: string | Date) => new Date(at).toLocaleDateString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Europe/Zurich' })
 /** Date and time in a table or a line, e.g. "01.08.2026, 14:05". */
-export const stamp = (at: string) => new Date(at).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
+export const stamp = (at: string) => new Date(at).toLocaleString('de-CH', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Zurich' })
 /** Date as a heading, e.g. "Samstag, 1. August". */
 export const formatHeading = (iso: string) => toDate(iso).toLocaleDateString('de-CH', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
 export const weekdayShort = (n: number) => DAYS[n % 7] // 1 is Monday and 7 is Sunday.
 
 /** The last moment to give a slot back, 48 hours before the session starts, e.g. "Mi, 11. Nov., 18:00". */
 export const releaseDeadline = (date: string, start: string) => `${formatDay(addDays(date, -2))}, ${start}`
-/** shortcut: browser time is taken as Europe/Zurich and daylight saving time is ignored, the API stays the authority, upgrade when a club or its coaches work outside the Europe/Zurich time zone. */
-export const canRelease = (date: string, start: string, now = new Date()) =>
-  +new Date(`${addDays(date, -2)}T${start}:00`) > +now
+/** 48 real hours, as the API counts them (`apps/api/src/board.ts`): a clock change in between moves the deadline by one hour on the wall clock. */
+export const canRelease = (date: string, start: string, now = new Date()) => `${date}T${start}` > zurich(new Date(+now + 48 * 3600_000))
 
 /** Groups the days for the Leiterplanung page: days 1 to 7 from `now` are open, days 8 to 14 fall under "Nächste Woche" (next week), and the rest come later. `dates` are YYYY-MM-DD. */
 export const foldDates = (dates: string[], now: string) => ({

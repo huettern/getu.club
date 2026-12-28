@@ -61,6 +61,34 @@ export function single(flying: Map<string, Promise<void>>, key: string | undefin
   return p
 }
 
+type Change = (v: unknown) => unknown
+const queues = new Map<string, { saved: unknown; pending: Change[]; tail: Promise<unknown> }>()
+/** The value of `key` as the saves still on their way will leave it, else `server`. */
+export const queued = <T,>(key: string, server: T) => {
+  const q = queues.get(key)
+  return q ? (q.pending.reduce((v, change) => change(v), q.saved) as T) : server
+}
+/**
+ * For a value that is saved whole (a list, a set of counts): the requests go out one after another, each one built from the last value the server accepted, so a refused change is not sent again.
+ * `send` must resolve only once `server` is up to date again.
+ */
+export function queueSave<T>(key: string, server: T, change: (v: T) => T, send: (v: T) => Promise<unknown>) {
+  const q = queues.get(key) ?? { saved: server as unknown, pending: [] as Change[], tail: Promise.resolve() as Promise<unknown> }
+  queues.set(key, q)
+  q.pending.push(change as Change)
+  const p = q.tail.then(async () => {
+    try {
+      const value = change(q.saved as T)
+      await send(value)
+      q.saved = value
+    } finally {
+      q.pending.shift() // Saves settle in order, so the first change is this one.
+    }
+  })
+  q.tail = p.catch(() => {})
+  return p.finally(() => q.pending.length || queues.delete(key))
+}
+
 /** Runs a mutation, turns API error codes into a message and refreshes all data afterwards. A `key` keeps a double tap from writing twice. */
 export function useAct() {
   const qc = useQueryClient()

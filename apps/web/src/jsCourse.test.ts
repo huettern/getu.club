@@ -1,21 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { errText } from './act'
 import { ApiError } from './api'
-import { toggleTimes, trainingNames, trainingTimeOptions, timeLabel, uncoveredText, countsLine, courseStatus, CoursePerson, dateList, exportBounds, exportRangeError, kindTiles, newCourseDefaults, numberError, peopleHead, seasonRange, seasonText, shownPeople, warningLink, warningText } from './jsCourse'
+import { toggleTimes, trainingNames, trainingTimeOptions, timeLabel, uncoveredText, countsLine, courseStatus, CoursePerson, dateList, exportBounds, exportRangeError, kindTiles, newCourseDefaults, numberError, peopleHead, shownPeople, warningLink, warningText } from './jsCourse'
 
 const AUG = { startMonth: 8, startDay: 1 }
 const person = (id: string, jsNumber: string | null): CoursePerson => ({ personId: id, name: id, inCourseAs: 'participant', groups: [], jsNumber })
 
 describe('J+S course logic', () => {
-  it('finds the season around a day, labelled 2026/27, or the year for a calendar-year season', () => {
-    expect(seasonRange(AUG, '2026-11-27')).toEqual({ start: '2026-08-01', end: '2027-07-31', label: '2026/27' })
-    expect(seasonRange(AUG, '2026-07-31')).toEqual({ start: '2025-08-01', end: '2026-07-31', label: '2025/26' })
-    expect(seasonRange(AUG, '2026-08-01').start).toBe('2026-08-01')
-    expect(seasonRange({ startMonth: 1, startDay: 1 }, '2026-11-27')).toEqual({ start: '2026-01-01', end: '2026-12-31', label: '2026' })
-    expect(seasonRange({ startMonth: 9, startDay: 15 }, '2026-03-01')).toEqual({ start: '2025-09-15', end: '2026-09-14', label: '2025/26' })
-  })
-  it('words the season line and the defaults of a new course', () => {
-    expect(seasonText(AUG, '2026-11-27')).toBe('Endet am Tag davor: 31. Juli. Aktuelle Saison 2026/27 · 1. Aug. 2026 – 31. Juli 2027.')
+  it('gives a new course the current season', () => {
     expect(newCourseDefaults(AUG, '2026-11-27')).toEqual({ from: '2026-08-01', to: '2027-07-31' })
   })
   it('words the counts and the tiles', () => {

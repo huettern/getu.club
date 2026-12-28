@@ -26,3 +26,11 @@ export const noLast = (p: { lastName?: string }) => p.lastName === ''
 
 /** Name part of an edit body. A PATCH cannot clear the last name, so an empty one is left out. */
 export const nameBody = (first: string, last: string) => ({ firstName: first.trim(), ...(last.trim() ? { lastName: last.trim() } : {}) })
+
+/** `create` only the first time: `made` keeps the id, and a retry `update`s that record. */
+export async function createOnce<T extends { id: string }>(made: { current?: string }, create: () => Promise<T>, update: (id: string) => Promise<T>) {
+  if (made.current) return update(made.current)
+  const r = await create()
+  made.current = r.id
+  return r
+}

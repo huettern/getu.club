@@ -74,7 +74,9 @@ type Sheets = 'g' | 'sw' | 'gr' | 'st'
 
 export function Elemente() {
   const phone = usePhone()
-  const canAdd = hasFeature(useOutletContext<Me>(), 'lists') && !keyState().support // The element picker needs the lists feature.
+  const me = useOutletContext<Me>()
+  const isAdmin = me.roles.includes('club_admin')
+  const canAdd = hasFeature(me, 'lists') && !keyState().support // The element picker needs the lists feature.
   const { add, ui } = useAddTo()
   const [params, setParams] = useSearchParams()
   const els = useQuery({ queryKey: ['elements'], queryFn: api.elements, staleTime: Infinity })
@@ -200,7 +202,12 @@ export function Elemente() {
               {filtered && <button type="button" className="link" onClick={reset}>Filter zurücksetzen</button>}
             </div>
             {canAdd && <p className="muted ehint2">{sel.size === 0 ? 'Auswählen, um zu Übung/Liste hinzuzufügen' : `${sel.size} ausgewählt`}</p>}
-            {list.length === 0 ? (
+            {els.data.length === 0 ? (
+              <div className="eempty">
+                <strong>Der Elementkatalog ist noch leer.</strong>
+                <p className="muted">{isAdmin ? <>Lade ihn unter <Link to="/admin/elemente">Admin › Elemente-Verwaltung</Link>.</> : 'Ein Admin lädt ihn unter Admin, Elemente-Verwaltung.'}</p>
+              </div>
+            ) : list.length === 0 ? (
               <div className="eempty">
                 <strong>Kein Element gefunden.</strong>
                 <p className="muted">Weniger Wörter versuchen oder Filter zurücksetzen. Gesucht wird im Titel und in der Elementgruppe.</p>

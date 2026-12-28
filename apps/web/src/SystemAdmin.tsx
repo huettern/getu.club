@@ -136,6 +136,7 @@ export function BackupTable() {
             </tr>
           ))}
           {list.data?.length === 0 && <tr><td colSpan={4} className="muted">Noch keine Sicherung.</td></tr>}
+          {!list.data && <tr><td colSpan={4} className="muted" role="status">{list.isError ? 'Die Sicherungen konnten nicht geladen werden.' : 'Lädt …'}</td></tr>}
         </tbody>
       </table>
     </div>
@@ -193,7 +194,7 @@ function AuditLog() {
           <thead><tr><th scope="col">Zeit</th><th scope="col">Person</th><th scope="col">Bereich</th><th scope="col">Was</th></tr></thead>
           <tbody>
             {ready && rows.map((r) => <tr key={r.id}><td style={{ whiteSpace: 'nowrap' }}>{stamp(r.at)}</td><td>{auditPerson(r, names)}</td><td>{AREAS.find(([k]) => k === r.area)?.[1]}</td><td>{auditSentence(r, names)}</td></tr>)}
-            {!log.isLoading && rows.length === 0 && <tr><td colSpan={4} className="muted">Keine Einträge.</td></tr>}
+            {log.isSuccess && rows.length === 0 && <tr><td colSpan={4} className="muted">Keine Einträge.</td></tr>}
           </tbody>
         </table>
       </div>
@@ -201,7 +202,7 @@ function AuditLog() {
         {log.hasNextPage ? <button className="link" onClick={() => log.fetchNextPage()} disabled={log.isFetchingNextPage}>Ältere Einträge laden</button> : <span />}
         <button type="button" className="link" onClick={download} disabled={!ready || busy}>Als CSV herunterladen</button>
       </div>
-      {(csvError || lists.some((q) => q.isError)) && <p role="alert" className="error">{csvError || 'Das Protokoll konnte nicht geladen werden.'}</p>}
+      {(csvError || log.isError || lists.some((q) => q.isError)) && <p role="alert" className="error">{csvError || 'Das Protokoll konnte nicht geladen werden.'}</p>}
     </section>
   )
 }

@@ -33,7 +33,7 @@ const PERSON = (
 
 // Label under the icon on desktop and phone. `ph` hides the link on the phone bar, `short` is the label used only in the phone bar, and `on` overrides the route match.
 export const RailLink = ({ to, label, icon, end, ph, short, on }: { to: string; label: string; icon: ReactNode; end?: boolean; ph?: boolean; short?: string; on?: boolean }) => (
-  <NavLink to={to} end={end} aria-label={label} data-tip={label} aria-current={on === undefined ? undefined : on ? 'page' : false} className={({ isActive }) => 'rail-link' + ((on ?? isActive) ? ' active' : '') + (ph ? ' ph-hide' : '')}>{icon}<span className="lbl">{short ? <><span className="dsk">{label}</span><span className="phn">{short}</span></> : label}</span></NavLink>
+  <NavLink to={to} end={end} aria-label={short ? `${label} (${short})` : label} data-tip={label} aria-current={on === undefined ? undefined : on ? 'page' : false} className={({ isActive }) => 'rail-link' + ((on ?? isActive) ? ' active' : '') + (ph ? ' ph-hide' : '')}>{icon}<span className="lbl">{short ? <><span className="dsk">{label}</span><span className="phn">{short}</span></> : label}</span></NavLink>
 )
 
 /** Page as it is when the dialog opens: route plus the page's own <h1>. */

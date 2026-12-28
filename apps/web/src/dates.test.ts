@@ -1,5 +1,5 @@
 import { expect, test, it } from 'vitest'
-import { addDays, formatDay, formatWeek, isoWeek, groupByDate, mondayOf, seasonEnd, trainingDates, releaseDeadline, canRelease, foldDates, formatHeading, numericDate, stamp } from './dates'
+import { addDays, formatDay, formatWeek, isoWeek, groupByDate, mondayOf, seasonEnd, trainingDates, releaseDeadline, canRelease, today, zurich, foldDates, formatHeading, numericDate, stamp } from './dates'
 
 test('date helpers', () => {
   expect(addDays('2026-10-25', 1)).toBe('2026-10-26') // Crosses the daylight saving time change without shifting the day.
@@ -34,8 +34,11 @@ test('iso week and range', () => {
 
 test('release deadline is 48 h before the start', () => {
   expect(releaseDeadline('2026-11-13', '18:00')).toBe('Mi, 11. Nov., 18:00')
-  expect(canRelease('2026-11-13', '18:00', new Date('2026-11-11T17:59:00'))).toBe(true)
-  expect(canRelease('2026-11-13', '18:00', new Date('2026-11-11T18:01:00'))).toBe(false)
+  expect(canRelease('2026-11-13', '18:00', new Date('2026-11-11T17:59:00+01:00'))).toBe(true)
+  expect(canRelease('2026-11-13', '18:00', new Date('2026-11-11T18:01:00+01:00'))).toBe(false)
+  // The clocks go forward on 28 March 2027, so 48 hours before Monday 18:00 is Saturday 17:00.
+  expect(canRelease('2027-03-29', '18:00', new Date('2027-03-27T16:59:00+01:00'))).toBe(true)
+  expect(canRelease('2027-03-29', '18:00', new Date('2027-03-27T17:01:00+01:00'))).toBe(false)
 })
 
 test('foldDates: 7 days open, 7 folded, rest later', () => {
@@ -54,8 +57,14 @@ test('seasonEnd is the next 31 July, within the API limit', () => {
 })
 
 it('writes table dates with two digits and headings in full', () => {
-  const at = new Date(2026, 7, 1, 14, 5).toISOString()
+  const at = '2026-08-01T12:05:00Z'
   expect(numericDate(at)).toBe('01.08.2026')
   expect(stamp(at)).toBe('01.08.2026, 14:05')
   expect(formatHeading('2026-08-01')).toBe('Samstag, 1. August')
+})
+
+test('the day and the clock are the ones in Zurich, and an empty date stays empty', () => {
+  expect(today(new Date('2026-12-31T23:30:00Z'))).toBe('2027-01-01')
+  expect(zurich('2026-07-01T12:05:00Z')).toBe('2026-07-01T14:05')
+  expect(addDays('', 365)).toBe('')
 })

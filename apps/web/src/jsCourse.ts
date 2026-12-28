@@ -1,7 +1,9 @@
 // Texts and checks for the J+S (Jugend und Sport) admin: courses, people in a course, season, NDS export.
+import type { Season } from './api'
 import { addDays, formatDay } from './dates'
+import { seasonOf } from './pay'
 
-export type Season = { startMonth: number; startDay: number }
+export type { Season }
 export type JsCourseTime = { trainingId: string; weekday: number; startTime: string }
 export type JsCourse = { id: string; name: string; ndsNumber: string | null; place?: string; from: string; to: string; times: JsCourseTime[]; archived: boolean; people: number; missingNumbers: number }
 export type CoursePerson = { personId: string; courseFunctionId?: string | null; name: string; inCourseAs: 'participant' | 'leiter' | 'hilfsleiter'; courseFunction?: 'leiter' | 'hilfsleiter'; groups: { id: string; name: string }[]; jsNumber: string | null }
@@ -12,28 +14,10 @@ export type ExportPreview = {
 }
 
 const MONTHS = ['Jan.', 'Feb.', 'März', 'Apr.', 'Mai', 'Juni', 'Juli', 'Aug.', 'Sep.', 'Okt.', 'Nov.', 'Dez.']
-const pad = (n: number) => String(n).padStart(2, '0')
 /** Short German date, e.g. "1. Aug.". */
 const dayMonth = (iso: string) => `${+iso.slice(8, 10)}. ${MONTHS[+iso.slice(5, 7) - 1]}`
 /** German date with the year, e.g. "1. Aug. 2026". */
 export const formatLong = (iso: string) => `${dayMonth(iso)} ${iso.slice(0, 4)}`
-
-/** The first and last day of the season that contains `on`, and its label: "2026/27", or "2026" when the season is a calendar year. */
-export function seasonRange(s: Season, on: string) {
-  const y = +on.slice(0, 4)
-  const first = (year: number) => `${year}-${pad(s.startMonth)}-${pad(s.startDay)}`
-  const startYear = on >= first(y) ? y : y - 1
-  const start = first(startYear)
-  const end = addDays(first(startYear + 1), -1)
-  const endYear = +end.slice(0, 4)
-  return { start, end, label: endYear === startYear ? `${startYear}` : `${startYear}/${String(endYear).slice(2)}` }
-}
-
-/** The summary line under the season card. */
-export const seasonText = (s: Season, on: string) => {
-  const r = seasonRange(s, on)
-  return `Endet am Tag davor: ${dayMonth(r.end)}. Aktuelle Saison ${r.label} · ${formatLong(r.start)} – ${formatLong(r.end)}.`
-}
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
@@ -117,6 +101,6 @@ export const shownPeople = (people: CoursePerson[], onlyGaps: boolean, keep: Rea
 
 /** The new course form starts with the current season. */
 export const newCourseDefaults = (s: Season, today: string) => {
-  const r = seasonRange(s, today)
-  return { from: r.start, to: r.end }
+  const { from, to } = seasonOf(s, today)
+  return { from, to }
 }

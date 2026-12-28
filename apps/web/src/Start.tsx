@@ -2,7 +2,7 @@ import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, GroupSession, Me, Session } from './api'
 import { useState } from 'react'
-import { addDays, formatDay, groupByDate, today, formatHeading } from './dates'
+import { addDays, formatDay, groupByDate, today, formatHeading, zurich } from './dates'
 import { hasFeature } from './club'
 import { myUpcoming, nextTrainingDay } from './planTable'
 import { canUndo, coachParts, groupGaps, groupLabel, nextLabel, phaseOf, slotGroups } from './startLogic'
@@ -65,7 +65,7 @@ export function Start() {
   const nMine = gaps.filter((t) => t.mine).length
   const mine = (view || (nMine ? 'mine' : 'all')) === 'mine'
   const shown = groupGaps(gaps, mine).flatMap(([, l]) => l)
-  const hhmm = new Date().toTimeString().slice(0, 5)
+  const hhmm = zurich().slice(11)
   const phase = next ? phaseOf(next.day.date, next.session.startTime, next.session.endTime, now, hhmm) : 'upcoming'
   return (
     <div className="start">

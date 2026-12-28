@@ -8,8 +8,9 @@ const SHOWN = 12
 
 /** The caller's own Einsätze for a period: counts and days, never money. */
 export function MeineEinsaetze() {
-  const season = useQuery({ queryKey: ['season'], queryFn: api.season }).data
-  return season ? <Body season={season} /> : null
+  const season = useQuery({ queryKey: ['season'], queryFn: api.season })
+  if (season.data) return <Body season={season.data} />
+  return season.isError ? <p role="alert" className="error">Die Einsätze konnten nicht geladen werden.</p> : <p role="status" className="muted">Lädt …</p>
 }
 
 function Body({ season }: { season: Season }) {
@@ -30,7 +31,7 @@ function Body({ season }: { season: Season }) {
           <div className="tiles">{tiles.map(([n, l]) => <div key={l} className="tile"><strong>{n}</strong><span>{l}</span></div>)}</div>
           <p className="muted">
             <button type="button" className="link" aria-expanded={help} onClick={() => setHelp(!help)}>Wie wird gezählt?</button>
-            {help && ' Tage, an denen du als Leitung erfasst bist, aus der Anwesenheit. Zwei Gruppen zur selben Zeit zählen einmal.'}
+            {help && ' Jede Trainingszeit, in der du mindestens eine Gruppe leitest, aus der Anwesenheit. Zwei Gruppen zur gleichen Zeit zählen einmal, zwei Trainingszeiten am gleichen Tag zweimal.'}
           </p>
           <EinsatzTable rows={all ? rows : rows.slice(0, SHOWN)} months />
           {rows.length > SHOWN && !all && <p><button type="button" className="btn" onClick={() => setAll(true)}>Ältere Einsätze zeigen</button></p>}

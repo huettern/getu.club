@@ -7,7 +7,7 @@ export function Fade({ className = '', children }: { className?: string; childre
     const wrap = ref.current
     const el = wrap?.firstElementChild as HTMLElement | null
     if (!wrap || !el) return
-    const update = () => wrap.classList.toggle('more', el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
+    const update = () => wrap.classList.toggle('fade-more', el.scrollLeft + el.clientWidth < el.scrollWidth - 1)
     update()
     el.addEventListener('scroll', update, { passive: true })
     const ro = new ResizeObserver(update)

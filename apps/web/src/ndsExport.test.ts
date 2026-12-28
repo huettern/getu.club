@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { errText } from './act'
 import { ApiError } from './api'
 import { readFileSync } from 'node:fs'
-import { AttendancePeriod, buildAwk, buildSheet, formatAwk, formatSheet, importSummary, matchImport, parseTeilnehmende, participantCount, ImportEntry, PeriodEntry } from './ndsExport'
+import { appliedText, AttendancePeriod, buildAwk, buildSheet, formatAwk, formatSheet, importSummary, matchImport, parseTeilnehmende, participantCount, ImportEntry, PeriodEntry } from './ndsExport'
 
 const e = (result: ImportEntry['result']): ImportEntry => ({ name: 'A B', jsNumber: '1234', personId: null, personName: null, current: null, result })
 
@@ -107,4 +107,9 @@ it('the preview counts distinct gymnasts on the course’s Training days, withou
   const e = (o: object) => ({ sessionId: 's', groupSessionId: 'g', dayKind: 'Training', cancelled: false, courseIds: ['c'], presentIds: ['a', 'b'], leaders: [], ...o }) as unknown as PeriodEntry
   const p = { entries: [e({}), e({ presentIds: ['a', 'l'], leaders: [{ personId: 'l' }] }), e({ dayKind: 'Wettkampf', presentIds: ['w'] }), e({ courseIds: [], presentIds: ['x'] }), e({ cancelled: true, presentIds: ['y'] })] } as AttendancePeriod
   expect(participantCount(p, 'c')).toBe(2)
+})
+
+it('appliedText reports what the server did', () => {
+  expect(appliedText({ set: 3, skipped: 0 })).toBe('3 Nummern gesetzt')
+  expect(appliedText({ set: 1, skipped: 2 })).toBe('1 Nummer gesetzt · 2 übersprungen, inzwischen schon eingetragen')
 })

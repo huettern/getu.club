@@ -1,3 +1,4 @@
+import { WithHelp } from './Help'
 import { useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
@@ -49,7 +50,7 @@ function DesktopPlan({ me }: { me: Me }) {
   return (
     <>
       <div className="row">
-        <h1>Trainingsplan</h1>
+        <WithHelp id="trainingsplan"><h1>Trainingsplan</h1></WithHelp>
         <div className="weeks">
           <button className="btn icon" aria-label="Vorherige Woche" onClick={() => setFrom(addDays(from, -7))}>‹</button>
           <strong>{tableRange(from)}</strong>
@@ -114,26 +115,28 @@ function DesktopPlan({ me }: { me: Me }) {
         </div></Fade>
       )}
 
-      <h2>Tage</h2>
-      {earlier.length > 0 && <button type="button" className="btn" aria-expanded={past} onClick={() => setPast(!past)}>{past ? 'Frühere Tage ausblenden' : `Frühere Tage anzeigen (${earlier.length})`}</button>}
-      {shownCards.map((d) => (
-        <section key={d.date} className="day">
-          <div className="dayhead">
-            <h2>{formatHeading(d.date)}</h2>
-            {(['A', 'E'] as const).map((k) => {
-              const names = d.absences.filter((a) => a.kind === k).map((a) => a.person.name)
-              return names.length > 0 && <span key={k} className="muted">{k === 'A' ? 'Abwesend' : 'Eventuell'}: {names.join(', ')}</span>
-            })}
-          </div>
-          {d.calendar.map((c) => <p key={c.label} className="note">{c.label}</p>)}
-          {d.clashes.map((c, i) => (
-            <p key={i} role="alert" className="clash">
-              Gerätekonflikt: {c.from}–{c.to} · {c.facility.name} · {dname.get(c.resource) ?? abbr(c.resource)}: {c.groups.map((g) => g.group).join(' und ')}, die Halle hat nur {c.capacity}
-            </p>
-          ))}
-          <div className="grid">{d.sessions.map((x) => <SessionCard key={x.id} s={x} me={me} run={run} />)}</div>
-        </section>
-      ))}
+      <div className="noprint">
+        <h2>Tage</h2>
+        {earlier.length > 0 && <button type="button" className="btn" aria-expanded={past} onClick={() => setPast(!past)}>{past ? 'Frühere Tage ausblenden' : `Frühere Tage anzeigen (${earlier.length})`}</button>}
+        {shownCards.map((d) => (
+          <section key={d.date} className="day">
+            <div className="dayhead">
+              <h2>{formatHeading(d.date)}</h2>
+              {(['A', 'E'] as const).map((k) => {
+                const names = d.absences.filter((a) => a.kind === k).map((a) => a.person.name)
+                return names.length > 0 && <span key={k} className="muted">{k === 'A' ? 'Abwesend' : 'Eventuell'}: {names.join(', ')}</span>
+              })}
+            </div>
+            {d.calendar.map((c) => <p key={c.label} className="note">{c.label}</p>)}
+            {d.clashes.map((c, i) => (
+              <p key={i} role="alert" className="clash">
+                Gerätekonflikt: {c.from}–{c.to} · {c.facility.name} · {dname.get(c.resource) ?? abbr(c.resource)}: {c.groups.map((g) => g.group).join(' und ')}, die Halle hat nur {c.capacity}
+              </p>
+            ))}
+            <div className="grid">{d.sessions.map((x) => <SessionCard key={x.id} s={x} me={me} run={run} />)}</div>
+          </section>
+        ))}
+      </div>
       <Live msg={msg} />
     </>
   )
@@ -179,8 +182,10 @@ export function Mine() {
   }
   return (
     <>
-      <h1>Meine Einsätze</h1>
+      <WithHelp id="meine-einsaetze"><h1>Meine Einsätze</h1></WithHelp>
       <h2>Meine nächsten Trainings</h2>
+      {plan.isError && <p role="alert" className="error">Der Plan konnte nicht geladen werden.</p>}
+      {plan.isLoading && <p role="status" className="muted">Lädt …</p>}
       {all && mine.length === 0 && <p>Du hast in den nächsten 60 Tagen keine Trainings.</p>}
       {groupByDate(mine, (x) => x.t.date).map(([date, items]) => (
         <section key={date} className="day">

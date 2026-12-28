@@ -103,7 +103,7 @@ function ImportCard() {
       <h2>Katalog aktualisieren</h2>
       <p className="muted">Nur Admins, selten, wenn der STV den Katalog ändert. Wähle die Datei elements.json: Die Vorschau zeigt, was sich ändern würde. Noch nichts ist gespeichert.</p>
       <label data-write>Datei<input type="file" accept="application/json,.json" onChange={(e) => { pick(e.target.files?.[0]); e.target.value = '' }} /></label>
-      {file && <p className="muted">{file.name} · {(file.size / 1024 / 1024).toFixed(1)} MB</p>}
+      {file && <p className="muted">{file.name} · {file.size < 100_000 ? `${Math.ceil(file.size / 1000)} kB` : `${(file.size / 1024 / 1024).toFixed(1)} MB`}</p>}
       {busy && <p role="status" className="muted">Einen Moment …</p>}
       {err && <p role="alert" className="error">{err}</p>}
       {done && <p role="status">{done}</p>}
@@ -161,7 +161,7 @@ function AbbrEditor({ initial }: { initial: ElementAbbreviation[] }) {
   }, 'Gespeichert.')
   return (
     <>
-      <div className="scroll">
+      <div className="scroll" tabIndex={0}>
         <table className="plan edit-table mid">
           <thead><tr><th scope="col">Kürzel</th><th scope="col">Bedeutung</th><th scope="col"><span className="sr">Aktion</span></th></tr></thead>
           <tbody>
@@ -204,7 +204,7 @@ function History() {
   return (
     <section className="card">
       <h2>Frühere Importe</h2>
-      <div className="scroll">
+      <div className="scroll" tabIndex={0}>
         <table className="plan edit-table">
           <thead><tr>{['Zeitpunkt', 'Person', 'Neu', 'Geändert', 'Zurückgezogen', 'Wieder da'].map((h) => <th key={h} scope="col">{h}</th>)}</tr></thead>
           <tbody>

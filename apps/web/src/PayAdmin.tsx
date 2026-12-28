@@ -18,7 +18,7 @@ const rateField = (name: keyof PayRates, label: string, value: number) => (
 
 function Rates() {
   const q = useQuery({ queryKey: ['payRates'], queryFn: api.payRates })
-  if (!q.data) return null
+  if (!q.data) return q.isError ? <p role="alert" className="error">Die Ansätze konnten nicht geladen werden.</p> : <p role="status" className="muted">Lädt …</p>
   if (keyState().support && (q.data as { unreadable?: boolean }).unreadable) return <section className="card"><WithHelp id="ansaetze"><h2>Ansätze</h2></WithHelp><p className="muted">nicht freigegeben</p></section>
   // An unreadable value goes to the server as -1, which comes back as «Diese Eingabe ist nicht erlaubt» (this input is not allowed).
   const get = (f: FormData, k: keyof PayRates) => parseRate(String(f.get(k))) ?? -1
@@ -74,7 +74,7 @@ function Abrechnung({ season }: { season: Season }) {
       <PeriodControl state={state} />
       <p className="muted">Stand: Anwesenheit bis {einsatzDay(today())}. Gezählt werden nur gespeicherte Tage.</p>
       {d && (
-        <div className="scroll">
+        <div className="scroll" tabIndex={0}>
           <table className="plan edit-table mid">
             <thead><tr><th scope="col">Name</th><th scope="col" className="num">Einsätze Leitung</th><th scope="col" className="num">Einsätze Hilfsleitung</th><th scope="col" className="num">Fahrten</th><th scope="col" className="num">Total CHF</th><th scope="col">Aktion</th></tr></thead>
             <tbody>
@@ -105,13 +105,14 @@ function Abrechnung({ season }: { season: Season }) {
 }
 
 export function AdminPay() {
-  const season = useQuery({ queryKey: ['season'], queryFn: api.season }).data
+  const { data: season, isError } = useQuery({ queryKey: ['season'], queryFn: api.season })
   return (
     <>
       <p className="muted">Nur für Admins. Leiterinnen und Leiter sehen unter «Meine Einsätze» ihre eigenen Tage und Fahrten, aber keine Beträge.</p>
       <Rates />
       <SeasonCard elsewhere="J+S" />
       {season && <Abrechnung key={JSON.stringify(season)} season={season} />}
+      {isError && !season && <p role="alert" className="error">Die Abrechnung konnte nicht geladen werden.</p>}
     </>
   )
 }

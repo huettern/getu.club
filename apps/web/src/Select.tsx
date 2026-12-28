@@ -105,7 +105,8 @@ export function Select({ label, value, options, onChange, placeholder = 'Wählen
       setTimeout(() => (hasSearch ? document.getElementById(id + 's')?.querySelector('input') : document.getElementById(id))?.focus())
       return
     }
-    ;(pop.current?.querySelector<HTMLElement>('input') ?? pop.current)?.focus({ preventScroll: true })
+    // Without a search field the list itself takes the focus, so that a screen reader follows its `aria-activedescendant`.
+    ;(pop.current?.querySelector<HTMLElement>('input') ?? document.getElementById(id))?.focus({ preventScroll: true })
     const t0 = Date.now()
     const away = (e: MouseEvent) => { if (!pop.current?.contains(e.target as Node) && !btn.current?.contains(e.target as Node)) close(false) }
     // Opening can scroll the page once (scrollIntoView of the selected option), and that scroll must not close the popup.
@@ -125,6 +126,7 @@ export function Select({ label, value, options, onChange, placeholder = 'Wählen
       if (at_ < flat.length) flat[at_] && pick(flat[at_])
       else if (create) location.assign(create.href)
     } else if (e.key === 'Escape') (e.preventDefault(), e.stopPropagation(), close())
+    else if (e.key === 'Tab' && !phone) close() // Focus is back on the field before the browser moves it on.
     else if (!hasSearch && e.key.length === 1 && !e.ctrlKey && !e.metaKey) {
       const b = buf.current
       b.s = Date.now() - b.t > 700 ? e.key : b.s + e.key

@@ -138,6 +138,7 @@ table.plan { border-collapse: collapse; width: 100%; min-width: 640px; font-size
 .more summary::-webkit-details-marker { display: none; }
 .more[open] > .link { position: absolute; right: 0; top: 100%; z-index: 10; background: var(--surface-raised); border: 1px solid var(--line); border-radius: var(--radius-md); padding: 0 var(--space-4); white-space: nowrap; }
 .link { min-height: 44px; padding: 0 var(--space-1); background: none; border: 0; color: var(--petrol); font: 500 14px/20px var(--font-sans); text-decoration: underline; cursor: pointer; }
+.edit-table td a.link { display: inline-flex; align-items: center; }
 .link:disabled { color: var(--ink-muted); cursor: default; text-decoration: none; }
 .block { display: block; }
 label.btn { position: relative; } /* anchors a visually hidden file input; unanchored it sits at the page edge and widens the page */
@@ -417,7 +418,6 @@ th.thead .sq { margin-right: var(--space-1); }
   .scroll:not(.ptab) > table:not(.stack) .wk th:first-child { box-shadow: none; background: var(--surface); }
   .fields > label, .fields > .sel, .fields > .btn, .edit-head label, .gen-inputs > label, .editor .row label, .edit .row label { flex-basis: 100%; }
   .gen-inputs { align-items: stretch; }
-  .savebar { bottom: calc(64px + env(safe-area-inset-bottom)); }
   .row.end { position: sticky; bottom: calc(64px + env(safe-area-inset-bottom)); z-index: 5; margin: var(--space-4) calc(var(--space-2) * -1) 0; padding: var(--space-2); background: var(--surface); border-top: 1px solid var(--line); }
   .it { padding-left: 12px; padding-right: 12px; }
   .card.abs { flex-direction: column; align-items: stretch; gap: 0; }
@@ -752,11 +752,18 @@ th.thead .sq { margin-right: var(--space-1); }
 .ph-box { flex: 0 0 22px; height: 22px; border: 1.5px solid #000; border-radius: 3px; }
 .ph-foot { font-size: 12px; line-height: 16px; color: #555; }
 @page { size: A4; margin: 15mm; }
+@page wide { size: A4 landscape; margin: 10mm; }
 @media print {
   .rail, .env, .toast, .ph-bar, .actbar, .actend { display: none !important; }
   body, .print-page { background: #fff; }
   .ph { max-width: none; padding: 0; }
   .ph:not(:last-of-type) { break-after: page; }
+  .email-banner, .filters, .noprint, .weeks .btn { display: none !important; }
+  .fadewrap::after { display: none; }
+  .tbl { page: wide; }
+  .tbl .scroll { overflow: visible; border: 0; }
+  .tplan { font-size: 10px; }
+  .tplan th, .tplan td { position: static !important; padding: 2px 4px; }
 }
 
 /* Styles the public pages (login, invite, password): a GeTu.club brand panel beside the form, never a club's branding. */
@@ -855,6 +862,8 @@ label.check.frow { align-items: flex-start; }
 .flist .soon { background: var(--surface); }
 .savebar { position: sticky; bottom: var(--space-2); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-4); background: var(--ink); color: #fff; border-radius: var(--radius-md); }
 .savebar span { margin-right: auto; font-weight: 500; }
+.savebar .error { color: #ffb4ab; } /* --absent is too dark on --ink */
+@media (max-width: 767px) { .savebar { bottom: calc(64px + env(safe-area-inset-bottom)); } }
 .copylink { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .copylink input { flex: 1 1 240px; min-width: 0; }
 a.club-card { text-decoration: none; box-sizing: border-box; }
@@ -917,14 +926,14 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
 @media (max-width: 767px) { .rail-link .lbl { font-size: 11px; letter-spacing: 0; max-width: 100%; overflow: hidden; text-overflow: clip; } .clubbar img { max-width: 120px; } }
 @media (min-width: 768px) {
   .clubbar { display: none; }
-  .rail:not(.plat) { width: 96px; }
-  .rail:not(.plat) .mark { margin: var(--space-1) 0; }
+  .rail { width: 96px; }
+  .rail .mark { margin: var(--space-1) 0; }
   .rail-club { display: flex; flex-direction: column; align-items: center; gap: var(--space-1); width: 88px; margin-bottom: var(--space-2); padding-bottom: var(--space-2); border-bottom: 1px solid var(--line); text-align: center; font: 600 12px/14px var(--font-sans); color: var(--ink); }
   .rail-club span { max-width: 100%; overflow: hidden; overflow-wrap: normal; word-break: normal; hyphens: none; font-size: 11px; line-height: 13px; } /* 11px: a 14-letter place name must fit the 88px rail whole; wraps between words only; a word wider than the rail is clipped, never split */
   .rail-club img { width: 72px; height: 48px; object-fit: contain; } /* fixed box: the nav does not jump when the logo loads */
-  .rail:not(.plat) .rail-link { width: 88px; height: auto; min-height: 52px; flex-direction: column; gap: 2px; padding: 6px 2px; }
-  .rail:not(.plat) .rail-link .lbl { display: block; font: 500 12px/14px var(--font-sans); text-align: center; overflow-wrap: normal; hyphens: auto; }
-  .rail:not(.plat) .rail-link::after { display: none !important; }
+  .rail .rail-link { width: 88px; height: auto; min-height: 52px; flex-direction: column; gap: 2px; padding: 6px 2px; }
+  .rail .rail-link .lbl { display: block; font: 500 12px/14px var(--font-sans); text-align: center; overflow-wrap: normal; hyphens: auto; }
+  .rail .rail-link::after { display: none !important; }
   .menu { left: 104px; }
 }
 
@@ -948,7 +957,7 @@ a.club-card { text-decoration: none; box-sizing: border-box; }
 /* Styles the fixes from the UX review of the Trainingsplan, Leiterplanung and Meine pages. */
 .fadewrap { position: relative; --fade: var(--surface); }
 .fadewrap.tbl { --fade: var(--surface-raised); }
-.fadewrap.more::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 28px; pointer-events: none; background: linear-gradient(to right, transparent, var(--fade)); }
+.fadewrap.fade-more::after { content: ''; position: absolute; top: 0; bottom: 0; right: 0; width: 28px; pointer-events: none; background: linear-gradient(to right, transparent, var(--fade)); }
 .tplan th[scope='row'] { max-width: 9rem; }
 .tplan th[scope='row'] small { white-space: normal; }
 .card.abs { display: grid; grid-template-columns: 9rem auto 1fr; align-items: center; gap: var(--space-2) var(--space-4); }

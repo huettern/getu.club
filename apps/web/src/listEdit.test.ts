@@ -22,9 +22,9 @@ describe('listEdit', () => {
     expect(validate({ kind: 'list', name: 'x', apparatus: null, items: [] })).toBeNull()
   })
   it('formats time', () => {
-    const now = new Date(2026, 10, 16, 20, 0)
-    expect(when(new Date(2026, 10, 16, 19, 12).toISOString(), now)).toMatch(/^heute /)
-    expect(when(new Date(2026, 10, 15, 8, 5).toISOString(), now)).toMatch(/^gestern /)
-    expect(when(new Date(2026, 7, 1, 8, 5).toISOString(), now)).toBe('01.08.2026 08:05')
+    const now = new Date('2026-11-16T20:00:00+01:00')
+    expect(when('2026-11-16T19:12:00+01:00', now)).toMatch(/^heute /)
+    expect(when('2026-11-15T08:05:00+01:00', now)).toMatch(/^gestern /)
+    expect(when('2026-08-01T08:05:00+02:00', now)).toBe('01.08.2026 08:05')
   })
 })

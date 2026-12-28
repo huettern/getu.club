@@ -1,3 +1,4 @@
+import { WithHelp } from './Help'
 import { useRef, useState } from 'react'
 import { Link, useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -16,7 +17,7 @@ const saveFilter = (v: string) => { try { localStorage.setItem(FILTER_KEY, v) } 
 
 const useGroups = () => {
   const trainings = useQuery({ queryKey: ['trainings'], queryFn: api.trainings })
-  return { trainings: trainings.data, groups: groupRefs(trainings.data ?? [], trainingTimes) }
+  return { trainings: trainings.data, trainingsFailed: trainings.isError, groups: groupRefs(trainings.data ?? [], trainingTimes) }
 }
 
 function Row({ g, groups, run, js: canJs }: { g: Participant; groups: ReturnType<typeof groupRefs>; run: (fn: () => Promise<unknown>, ok?: string) => void; js: boolean }) {
@@ -58,7 +59,7 @@ function Row({ g, groups, run, js: canJs }: { g: Participant; groups: ReturnType
 
 export function AdminGymnasts() {
   const qc = useQueryClient()
-  const { trainings, groups } = useGroups()
+  const { trainings, trainingsFailed, groups } = useGroups()
   const gymnasts = useQuery({ queryKey: ['gymnasts'], queryFn: api.participants })
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
   const canJs = useOutletContext<Me>().roles.includes('js_coach')
@@ -72,7 +73,7 @@ export function AdminGymnasts() {
   const [status, setStatus] = useState('')
   const [err, setErr] = useState('')
   const adding = useRef(false) // A double tap must not add the gymnast twice.
-  if (gymnasts.isError || people.isError || !trainings) return gymnasts.isError ? <p role="alert" className="error">Die Turner:innen konnten nicht geladen werden.</p> : null
+  if (gymnasts.isError || people.isError || !trainings) return gymnasts.isError || people.isError || trainingsFailed ? <p role="alert" className="error">Die Turner:innen konnten nicht geladen werden.</p> : <p role="status" className="muted">Lädt …</p>
   const all = gymnasts.data ?? []
   const gid = groupId || groups[0]?.id || ''
   const sel = initialFilter(filter, groups.map((g) => g.id))
@@ -109,7 +110,7 @@ export function AdminGymnasts() {
   return (
     <>
       <section className="card stack">
-        <h2>Turner:in hinzufügen</h2>
+        <WithHelp id="turnerinnen"><h2>Turner:in hinzufügen</h2></WithHelp>
         <p className="muted">Turner:innen haben kein Login; wer einer Gruppe zugeteilt ist, erscheint in der Anwesenheitsliste.</p>
         <details>
           <summary>Mehr erfahren</summary>
@@ -137,7 +138,7 @@ export function AdminGymnasts() {
             <thead><tr>{['Name', 'Gruppe', ...(canJs ? ['J+S'] : []), 'Status', 'Auch Leitung'].map((h) => <th key={h} scope="col">{h}</th>)}<th scope="col"><span className="sr">Aktion</span></th></tr></thead>
             <tbody>
               {list.map((g) => <Row key={g.id} g={g} groups={groups} run={run} js={canJs} />)}
-              {!list.length && <tr><td colSpan={canJs ? 6 : 5} className="muted">Keine Turner:innen in dieser Ansicht.</td></tr>}
+              {gymnasts.data && !list.length && <tr><td colSpan={canJs ? 6 : 5} className="muted">Keine Turner:innen in dieser Ansicht.</td></tr>}
             </tbody>
           </table>
         </div>
@@ -153,7 +154,7 @@ export function AdminGroups() {
   const rows = (trainings.data ?? []).filter((t: Training) => !t.archived).flatMap((t) => t.groups.filter((g) => !g.archived).map((g) => ({ t, g })))
   return (
     <section className="card stack">
-      <div className="row"><h2>Gruppen</h2><Link className="btn" to="/admin/trainingsplan">+ Gruppe</Link></div>
+      <div className="row"><WithHelp id="turnerinnen"><h2>Gruppen</h2></WithHelp><Link className="btn" to="/admin/trainingsplan">+ Gruppe</Link></div>
       <p className="muted">Das ist die einzige Gruppenliste: Der Trainingsplan, die Anwesenheit und die Zuteilung der Turner:innen verwenden genau diese Gruppen. Jede Gruppe gehört zu genau einem Training; Zeit und Halle kommen von dort und werden im Trainingsplan geändert.</p>
       <div className="scroll">
         <table className="plan edit-table mid">

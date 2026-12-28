@@ -1,3 +1,4 @@
+import { WithHelp } from './Help'
 import { keyState } from './crypto/store'
 import { MouseEvent, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -114,10 +115,7 @@ function GroupSheet({ d, s, g, me, run, dname, onClose, onEdit }: { d: Day; s: S
       {manager && !ended && !keyState().support && (
         <div className="stack mgr">
           <p className="lab">Nur für die Hauptleitung</p>
-          <div className="row2">
-            <button type="button" className="btn" onClick={onEdit}>Leitung einteilen</button>
-            <button type="button" className="btn" onClick={onEdit}>Termin bearbeiten</button>
-          </div>
+          <button type="button" className="btn" onClick={onEdit}>Termin bearbeiten</button>
         </div>
       )}
     </Sheet>
@@ -171,7 +169,7 @@ export function PhonePlan({ me }: { me: Me }) {
   return (
     <>
       <div className="phead">
-        <h1>Trainingsplan</h1>
+        <WithHelp id="trainingsplan"><h1>Trainingsplan</h1></WithHelp>
         <button type="button" className="link" onClick={() => setFrom(mondayOf(now))}>Heute</button>
       </div>
       <div className="pbar">

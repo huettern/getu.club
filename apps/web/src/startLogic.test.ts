@@ -48,7 +48,7 @@ test('slotGroups: one entry per consecutive time slot', () => {
 })
 
 test('canUndo: only more than 48 h before the start', () => {
-  const now = new Date('2026-11-10T18:00:00')
+  const now = new Date('2026-11-10T18:00:00+01:00')
   expect(canUndo('2026-11-12', '18:01', now)).toBe(true)
   expect(canUndo('2026-11-12', '18:00', now)).toBe(false)
   expect(canUndo('2026-11-11', '10:00', now)).toBe(false)

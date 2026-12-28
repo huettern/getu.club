@@ -2,7 +2,10 @@ import { PointerEvent, ReactNode, useId, useLayoutEffect, useReducer, useRef } f
 
 const t = (page: string, name: string, text: string) => ({ page, name, text })
 
-/** Every «?» topic: the key is the anchor on the help page `help/docs/<page>.md`. */
+/** A topic for a whole help page, without an anchor on it. */
+const whole = (page: string, name: string, text: string) => ({ page, name, text, whole: true })
+
+/** Every «?» topic: the key is the anchor on the help page `help/docs/<page>.md`, except for `whole` topics. */
 export const TOPICS = {
   entsperren: t('schluessel', 'Schlüssel entsperren', 'Dein Schlüssel öffnet die verschlüsselten Daten deines Vereins. Nach dem Neuladen ist er gesperrt: Entsperre ihn, damit neue Einträge verschlüsselt gespeichert werden.'),
   wiederherstellungsblatt: t('schluessel', 'Wiederherstellungsblatt', 'Mit diesem Blatt öffnest du deinen Schlüssel, wenn du dein Passwort vergessen hast. Druck es aus und bewahre es sicher auf.'),
@@ -33,11 +36,17 @@ export const TOPICS = {
   datenqualitaet: t('elemente', 'Datenqualität', 'Zählt, was im STV-Katalog fehlt, zum Beispiel das Gerät oder das Piktogramm eines Elements.'),
   abkuerzungen: t('elemente', 'Abkürzungen', 'Kürzel, die die Elementsuche versteht, zum Beispiel «rw» für rückwärts. Beim Suchen ersetzt sie sie durch ihre Bedeutung.'),
   jahresrangliste: t('wettkaempfe', 'Jahresrangliste', 'Zeigt pro Person den besten Wettkampf der Saison. Es zählen nur abgeschlossene Wettkämpfe.'),
+  anwesenheit: whole('anwesenheit', 'Anwesenheit', 'Hier erfasst du, wer im Training war und wer geleitet hat.'),
+  trainingsplan: whole('trainingsplan', 'Trainingsplan', 'Zeigt, welche Gruppe wann an welchem Gerät turnt und wer sie leitet.'),
+  leiterplanung: whole('leiterplanung', 'Leiterplanung', 'Hier übernimmst du offene Trainings und gibst deine ab.'),
+  'meine-einsaetze': whole('leiterplanung', 'Meine Einsätze', 'Deine nächsten Trainings, deine Verfügbarkeit und deine bisherigen Einsätze.'),
+  kalender: whole('admin-kalender', 'Kalender', 'Ferien, Feiertage, Hallensperrungen und Anlässe, die der Plan berücksichtigt.'),
+  turnerinnen: whole('admin-turnerinnen', 'Turner:innen und Gruppen', 'Turner:innen hinzufügen und ihren Gruppen zuteilen.'),
   'wieder-oeffnen': t('wettkaempfe', 'Wieder öffnen', 'Öffnet einen abgeschlossenen Wettkampf wieder. Er verschwindet aus der Jahresrangliste, bis du ihn erneut abschliesst.'),
 }
 export type TopicId = keyof typeof TOPICS
 
-export const helpHref = (id: TopicId) => `/hilfe/${TOPICS[id].page}/#${id}`
+export const helpHref = (id: TopicId) => `/hilfe/${TOPICS[id].page}/${'whole' in TOPICS[id] ? '' : `#${id}`}`
 
 /** A new tab, because the unlocked key and unsaved input live only in this one. */
 export const HelpLink = ({ id, children = 'Mehr dazu' }: { id: TopicId; children?: ReactNode }) => (
