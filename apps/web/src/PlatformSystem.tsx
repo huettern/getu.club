@@ -34,7 +34,7 @@ export function PlatformSystem() {
         {tab === 'status' && <StatusCard />}
         {s && (
           <>
-            <SettingsCard hidden={tab !== 'sicherung'} s={s} patch={api.patchPlatformSettings} title="Datensicherung" hint="Eine Sicherung enthält die ganze Datenbank, alle Vereine. Wiederherstellen geschieht bewusst nicht hier, sondern durch den Betreiber auf dem Server."
+            <SettingsCard hidden={tab !== 'sicherung'} s={s} patch={api.patchPlatformSettings} title="Datensicherung" hint="Eine Sicherung enthält die ganze Datenbank, alle Vereine. Wiederherstellen geschieht bewusst nicht hier, sondern durch den Betreiber auf dem Server. «Jetzt sichern» macht höchstens alle 5 Minuten eine neue Datei."
               parse={(f) => ({ backupEnabled: f.get('backupEnabled') === 'on', backupTime: txt(f, 'backupTime'), backupKeepDays: num(f, 'backupKeepDays') })}
               extra={<button type="button" className="btn" disabled={busy} onClick={async () => { setBusy(true); await run(api.createBackup, 'Sicherung erstellt.'); setBusy(false) }}>{busy ? 'Sichern …' : 'Jetzt sichern'}</button>}>
               {(s) => (

@@ -32,6 +32,8 @@ import { systemRoutes } from "./system.js";
 /** `dump` is the full `pg_dump` command (PostgreSQL's dump tool, custom format, to stdout); `backupDir` is where dumps are kept. */
 export type Config = {
   appEnv: string; publicUrl: string; version: string; buildDate: string; backupDir: string; dump: string[];
+  /** age public keys; with any, every dump is encrypted to them. */
+  backupRecipients?: string[];
   /** The one peer address whose X-Forwarded-For header is believed (the Caddy reverse proxy); empty trusts nobody. */
   trustProxy: string;
   /** Keys the salt of `POST /auth/prelogin` for an unknown e-mail (16 to 64 bytes). */

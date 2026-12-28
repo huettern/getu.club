@@ -117,13 +117,15 @@ A club that switched escrow on («Treuhand», off by default) can get its recove
 
 ## Backups
 
-The api writes `getu-<timestamp>-<6 hex digits>-<trigger>[-<person id>].dump` files (`pg_dump -Fc`) to `${BACKUP_DIR}` on the host (`/backups` in the container): on a schedule, before a plan generation (unless one from the last 5 minutes exists) and on "Jetzt sichern". Copy that folder off the machine regularly; a backup on the same disk does not survive the disk. If backups fail with a permission error, fix the owner (uid 1000, see above).
+The api writes `getu-<timestamp>-<6 hex digits>-<trigger>[-<person id>].dump[.age]` files (`pg_dump -Fc`) to `${BACKUP_DIR}` on the host (`/backups` in the container): on a schedule, before a plan generation (unless one from the last 5 minutes exists) and on "Jetzt sichern" (unless a manual one from the last 5 minutes exists). Copy that folder off the machine regularly; a backup on the same disk does not survive the disk. If backups fail with a permission error, fix the owner (uid 1000, see above).
 
-The backup files are not encrypted: they hold everything in the database, and a platform admin can download them. Protect the folder and encrypt the copies.
+The files hold everything in the database, and a platform admin can download them. Encrypt them: on another machine run `age-keygen -o getu-backup.key` ([age](https://github.com/FiloSottile/age)), keep that file offline and in two places (whoever loses it loses every backup), and put the printed public key into `.env.prod` as `BACKUP_AGE_RECIPIENT=age1...` (several keys separated by spaces; any one private half decrypts). Then recreate the api: `docker compose --env-file .env.prod up -d api`. From then on `pg_dump` is piped through `age` and only the `.dump.age` file is written. A malformed value stops the api at start.
+
+Without the variable the files are plain (the api says so in its log at start, the list on Plattform > System says «unverschlüsselt»): protect the folder and encrypt the copies. Plain files from before stay until the retention removes them.
 
 ## Restoring
 
-1. Pick the file; check it: `docker compose --env-file .env.prod exec -T db pg_restore --list < /srv/getu/backups/<file> | head`.
+1. Pick the file; check it: `docker compose --env-file .env.prod exec -T db pg_restore --list < /srv/getu/backups/<file> | head`. A `.dump.age` file is decrypted on the machine that holds the private key, so that the key never reaches the server: `ssh <host> cat /srv/getu/backups/<file> | age -d -i getu-backup.key | ssh <host> 'cd <checkout> && docker compose --env-file .env.prod exec -T db pg_restore --list' | head`. Step 4 takes the same pipe.
 2. Stop the app, keep the database: `docker compose --env-file .env.prod stop api proxy cloudflared`.
 3. Drop and recreate the schema (this deletes the current data; the dump holds the whole database, marker row included):
    `docker compose --env-file .env.prod exec db psql -U getu -d getu -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'`

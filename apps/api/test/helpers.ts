@@ -44,6 +44,13 @@ export function restoreList(dump: Buffer) {
   return cmd && spawnSync(cmd[0], cmd.slice(1), { input: dump, encoding: "utf8" });
 }
 
+/** Restores a dump file's bytes into the test database (into the schema the dump was taken of), or null like `restoreList`. */
+export function pgRestore(dump: Buffer) {
+  const db = new URL(URL_).pathname.slice(1);
+  const cmd = has("pg_restore") ? ["pg_restore", "--exit-on-error", "--dbname", URL_] : container() ? ["docker", "exec", "-i", container(), "pg_restore", "--exit-on-error", "-U", new URL(URL_).username, "-d", db] : null;
+  return cmd && spawnSync(cmd[0], cmd.slice(1), { input: dump, encoding: "utf8" });
+}
+
 /** The request path connects as getu_app, the role that row-level security binds (the owner of the test database is a superuser and would bypass it). */
 export const appUrl = () => {
   const u = new URL(URL_);

@@ -41,6 +41,8 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:8080}
       PORT: "3000"
       BACKUP_DIR: /backups
+      # age public keys (age1...); set, every backup is encrypted to them and only a holder of a private half can read it
+      BACKUP_AGE_RECIPIENT: ${BACKUP_AGE_RECIPIENT:-}
       MAIL_ENABLED: ${MAIL_ENABLED:-false}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}

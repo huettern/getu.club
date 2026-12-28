@@ -131,7 +131,7 @@ export function BackupTable() {
         <tbody>
           {(list.data ?? []).map((b) => (
             <tr key={b.name}>
-              <td>{stamp(b.at)}</td><td>{trigger(b)}</td><td>{size(b.size)}</td>
+              <td>{stamp(b.at)}</td><td>{trigger(b)}{b.encrypted ? ' · verschlüsselt' : ' · unverschlüsselt'}</td><td>{size(b.size)}</td>
               <td><a className="btn" href={`/api/v2/backups/${encodeURIComponent(b.name)}`} download={b.name}>Herunterladen</a></td>
             </tr>
           ))}

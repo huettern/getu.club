@@ -1,5 +1,5 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
-import { listBackups, openBackup, runBackup } from "./backup.js";
+import { listBackups, openBackup, recentDump, runBackup } from "./backup.js";
 import { audit, platformAudit } from "./audit.js";
 import { auth, COOKIE, platformAuth, registrationOpen } from "./auth.js";
 import { isV2 } from "./codes.js";
@@ -152,6 +152,8 @@ export function systemRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   api.get("/backups", platform, async () => listBackups(db, cfg));
 
   api.post("/backups", platform, async (req, reply) => {
+    const recent = await recentDump(db, cfg, "manual");
+    if (recent) return reply.status(201).send(recent);
     const b = await runBackup(db, cfg, "manual", req.user!.accountId);
     await platformAudit(db, { accountId: req.user!.accountId, name: req.user!.name }, "backup", "backup.create", `Datensicherung von Hand erstellt (${b.name})`, null, { name: b.name });
     return reply.status(201).send(b);

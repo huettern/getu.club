@@ -609,10 +609,10 @@ paths:
       operationId: createBackup
       tags: [system]
       summary: Back up now
-      description: Platform admin only (`Me.platformAdmin`; 403 otherwise). No club needs to be chosen. Runs `pg_dump -Fc` into the backup directory (trigger `manual`) and writes the audit log. 500 when the dump fails.
+      description: Platform admin only (`Me.platformAdmin`; 403 otherwise). No club needs to be chosen. Runs `pg_dump -Fc` into the backup directory (trigger `manual`), through `age` when the server has `BACKUP_AGE_RECIPIENT`, and writes the audit log. A `manual` backup from the last 5 minutes is returned as it is; nothing is written and nothing logged. 500 when the dump or its encryption fails.
       responses:
         '201':
-          description: The new backup.
+          description: The new backup, or the recent one.
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Backup' }
@@ -629,7 +629,7 @@ paths:
         - { name: name, in: path, required: true, schema: { type: string } }
       responses:
         '200':
-          description: The dump file (`pg_dump -Fc`).
+          description: The dump file (`pg_dump -Fc`), age-encrypted when `encrypted` is true.
           content:
             application/octet-stream:
               schema: { type: string, format: binary }
@@ -824,9 +824,10 @@ components:
         sessions: { type: integer, description: Unexpired login sessions. }
     Backup:
       type: object
-      required: [name, at, trigger, size]
+      required: [name, at, trigger, size, encrypted]
       properties:
-        name: { type: string, description: 'getu-<UTC timestamp>-<6 hex digits>-<trigger>[-<person id>].dump' }
+        name: { type: string, description: 'getu-<UTC timestamp>-<6 hex digits>-<trigger>[-<person id>].dump[.age]' }
+        encrypted: { type: boolean, description: 'The file is age-encrypted (name ends in `.age`).' }
         at: { type: string, format: date-time }
         trigger: { type: string, x-extensible-enum: [auto, before_generate, manual] }
         person: { type: [string, 'null'], description: 'E-mail address of the platform admin who started a `manual` backup (ADR 0012 decision 7), else null; null too when that account is gone.' }

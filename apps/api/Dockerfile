@@ -19,8 +19,8 @@ FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f
 ARG APP_VERSION=dev
 ARG APP_BUILD_DATE=
 ENV NODE_ENV=production APP_VERSION=$APP_VERSION APP_BUILD_DATE=$APP_BUILD_DATE
-# pg_dump for the backups: the major version must match the db image (postgres:17-alpine in compose.yaml)
-RUN apk add --no-cache postgresql17-client && corepack enable
+# pg_dump for the backups: the major version must match the db image (postgres:17-alpine in compose.yaml); age encrypts them
+RUN apk add --no-cache postgresql17-client age && corepack enable
 WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
 COPY apps/api/package.json apps/api/

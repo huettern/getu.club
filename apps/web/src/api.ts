@@ -59,7 +59,7 @@ export type Status = {
   lastBackup: { at: string; ok: boolean; error?: string } | null
   sessions: number
 }
-export type Backup = { name: string; at: string; trigger: 'auto' | 'before_generate' | 'manual'; person: string | null; size: number }
+export type Backup = { name: string; at: string; trigger: 'auto' | 'before_generate' | 'manual'; person: string | null; size: number; encrypted: boolean }
 export type AuditArea = 'plan' | 'calendar' | 'people' | 'system' | 'auth' | 'mail' | 'elements' | 'settings' | 'pay'
 export type AuditEntry = { id: string; at: string; personId: string | null; area: AuditArea; action: string; detail: Record<string, unknown> }
 export type AuditFilter = { area?: AuditArea; personId?: string; from?: string; to?: string }

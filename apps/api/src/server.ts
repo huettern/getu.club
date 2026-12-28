@@ -1,6 +1,6 @@
 import pg from "pg";
 import { buildApp, guardPool } from "./app.js";
-import { startBackupTimer } from "./backup.js";
+import { backupRecipients, startBackupTimer } from "./backup.js";
 import { purgePlatformAudit } from "./audit.js";
 import { purgeDeletedClubs } from "./clubs.js";
 import { purgeClosedAcceptances } from "./crypto.js";
@@ -49,6 +49,7 @@ const cfg = {
   feedbackPk,
   supportPk: (process.env.SUPPORT_PK ?? "").toLowerCase(),
   dump: ["pg_dump", "-Fc", "--dbname", process.env.DATABASE_URL ?? ""],
+  backupRecipients: [] as string[],
   mailEnabled: process.env.MAIL_ENABLED === "true",
   smtpHost: process.env.SMTP_HOST ?? "",
   smtpPort: Number(process.env.SMTP_PORT ?? 587),
@@ -57,6 +58,7 @@ const cfg = {
   mailFrom: process.env.MAIL_FROM ?? "",
 };
 try {
+  cfg.backupRecipients = backupRecipients(process.env.BACKUP_AGE_RECIPIENT);
   assertMailGuard(cfg);
   assertPreloginSecret(cfg);
 } catch (e) {
