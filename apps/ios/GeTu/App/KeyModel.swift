@@ -176,7 +176,9 @@ final class KeyModel {
         // An account without a key cannot be set up here (no password at hand), and a failed call is no reason to stay silent.
         let server = Api.baseURL
         do { _ = try await fetch(); if server == Api.baseURL { locked = true } }
-        catch { if server == Api.baseURL && (error as? ApiError)?.code != "privacy_acceptance_required" { warning = NOT_READY } }
+        // A clause per case: a cast of `error` in one `catch` crashes the optimiser of Swift 6.4 (CopyPropagation), which only optimised builds run.
+        catch let e as ApiError where e.code == "privacy_acceptance_required" {}
+        catch { if server == Api.baseURL { warning = NOT_READY } }
     }
 
     func unlock(password: String, me: Components.Schemas.Me?) async throws {
