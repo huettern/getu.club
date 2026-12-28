@@ -22,7 +22,7 @@ git clone <repo> /srv/getu/app && cd /srv/getu/app
 cp .env.prod.example .env.prod   # never commit it
 ```
 
-Set `DB_PASSWORD` and `DB_APP_PASSWORD` (both long random, URL-safe, different), `PUBLIC_URL` (`https://<hostname>`, used in invite links), `TUNNEL_TOKEN`, `BACKUP_DIR`. Create the backup folder writable by uid 1000 (the `node` user in the api container):
+Set `DB_PASSWORD` and `DB_APP_PASSWORD` (both long random, URL-safe, different), `PUBLIC_URL` (`https://<hostname>`, used in invite links), `PRELOGIN_SECRET` (`openssl rand -base64 32`; never change it later), `TUNNEL_TOKEN`, `BACKUP_DIR`. Create the backup folder writable by uid 1000 (the `node` user in the api container):
 
 ```sh
 sudo mkdir -p /srv/getu/backups && sudo chown 1000:1000 /srv/getu/backups
@@ -119,13 +119,15 @@ A club that switched escrow on («Treuhand», off by default) can get its recove
 
 The api writes `getu-<timestamp>-<trigger>.dump` files (`pg_dump -Fc`) to `${BACKUP_DIR}` on the host (`/backups` in the container): on a schedule, before every plan generation and on "Jetzt sichern". Copy that folder off the machine regularly; a backup on the same disk does not survive the disk. If backups fail with a permission error, fix the owner (uid 1000, see above).
 
+The backup files are not encrypted: they hold everything in the database, and a platform admin can download them. Protect the folder and encrypt the copies.
+
 ## Restoring
 
 1. Pick the file; check it: `docker compose --env-file .env.prod exec -T db pg_restore --list < /srv/getu/backups/<file> | head`.
 2. Stop the app, keep the database: `docker compose --env-file .env.prod stop api proxy cloudflared`.
 3. Drop and recreate the schema (this deletes the current data; the dump holds the whole database, marker row included):
    `docker compose --env-file .env.prod exec db psql -U getu -d getu -c 'DROP SCHEMA public CASCADE; CREATE SCHEMA public;'`
-4. Restore: `docker compose --env-file .env.prod exec -T db pg_restore -U getu -d getu --no-owner < /srv/getu/backups/<file>`.
+4. Restore: `docker compose --env-file .env.prod exec -T db pg_restore -U getu -d getu --no-owner --exit-on-error --single-transaction < /srv/getu/backups/<file>`.
 5. Start again: `docker compose --env-file .env.prod --profile tunnel up -d`. The marker row comes back with the data, so the api accepts the database only as `prod`.
 
 To rehearse, do the same on a throwaway project (`-p getu-restoretest`, an env file with `APP_ENV=test`) and never against the live volume.
