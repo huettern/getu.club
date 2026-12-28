@@ -58,6 +58,27 @@ export async function register(token: string, password: string, rest: Omit<Regis
 /** `auth_key` of the typed password, for requests that ask for it again. */
 export const currentAuthKey = async (login: string, password: string) => k.b64((await derivePassword(login, password)).authKey)
 
+/**
+ * «Passwort ändern» (crypto spec §4.4): the account key is opened with the old password and goes to `PUT /account/password` wrapped under the new one, in the request that
+ * carries the new verifier, so the server keeps the old pair or takes the new one. A wrong old password sends nothing.
+ */
+export async function changePassword(me: Me, oldPassword: string, newPassword: string) {
+  notInSupport()
+  const login = me.email ?? me.username
+  if (!login || !me.accountId) throw new Error('no_email')
+  const old = await derivePassword(login, oldPassword)
+  const row = (await api.accountKey()).unlocks.find((u) => u.method === 'password')
+  if (!row) throw new Error('recovery_needed')
+  let amk: Uint8Array
+  try {
+    amk = k.unwrapAmk(old.unlockKey, me.accountId, 'password', NO_ID, k.unb64(row.wrapped))
+  } catch {
+    throw new Error('wrong_password')
+  }
+  const { d, verifier } = newVerifier(newPassword)
+  await api.changePassword({ currentAuthKey: k.b64(old.authKey), password: verifier, wrapped: k.b64(k.wrapAmk(d.unlockKey, amk, me.accountId, 'password')) })
+}
+
 function open(accountId: string, key: Awaited<ReturnType<typeof api.accountKey>>, amk: Uint8Array) {
   const a = k.openAmk(amk, accountId, k.unb64(key.sealAmk))
   if (k.hex(a.xPk) !== k.hex(k.unb64(key.xPk)) || k.hex(a.sPk) !== k.hex(k.unb64(key.sPk)) || !k.selfSigOk(accountId, a.xPk, a.sPk, k.unb64(key.sig))) throw new Error('key_mismatch')

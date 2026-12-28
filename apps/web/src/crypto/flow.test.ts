@@ -23,6 +23,7 @@ const srv = vi.hoisted(() => ({
   authKey: '', // what the server accepts as the current password
   putKeyError: '',
   changes: [] as unknown[],
+  failChange: false,
   newKeys: [] as unknown[],
   mail: true,
   mails: 0,
@@ -36,7 +37,7 @@ vi.mock('../api', async (orig) => {
       accountKey: async () => (srv.key ?? Promise.reject(err(404, 'key_missing'))),
       putUnlock: async (u: unknown) => void srv.unlocks.push(u),
       prelogin: async () => ({ salt: 'AAAAAAAAAAAAAAAAAAAAAA', opsLimit: 3, memLimit: 67108864 }),
-      changePassword: async (b: { currentAuthKey: string }) => (b.currentAuthKey === srv.authKey ? void srv.changes.push(b) : Promise.reject(err(401, 'invalid_credentials'))),
+      changePassword: async (b: { currentAuthKey: string }) => (srv.failChange ? Promise.reject(err(500, 'internal')) : b.currentAuthKey === srv.authKey ? void srv.changes.push(b) : Promise.reject(err(401, 'invalid_credentials'))),
       putAccountKey: async (b: { currentAuthKey: string }) => (b.currentAuthKey !== srv.authKey ? Promise.reject(srv.putKeyError ? err(409, srv.putKeyError) : err(401, 'invalid_credentials')) : void srv.newKeys.push(b)),
       loginPage: async () => ({ passwordResetEnabled: srv.mail }),
       passwordReset: async () => void srv.mails++,
@@ -82,7 +83,7 @@ vi.mock('../api', async (orig) => {
   }
 })
 import * as k from './keys'
-import { approve, escrowOff, escrowOn, wrapCrk, loadClub, readFloor, renewKeys, recoverClubKeys, newKeyAfterReset, replaceRecoveryKey, rotate, settleKeys, setupClub, unlockWithSheet, newSheet } from './flow'
+import { approve, escrowOff, escrowOn, wrapCrk, loadClub, readFloor, renewKeys, recoverClubKeys, newKeyAfterReset, replaceRecoveryKey, rotate, settleKeys, setupClub, unlockWithSheet, newSheet, changePassword, unlockWithPassword } from './flow'
 import { resetKeys, keyState } from './store'
 import { makeEntry, NIL, rowsOf, verifyRoster } from './roster'
 import { parseSheet, sheetText } from './sheet'
@@ -101,7 +102,7 @@ const todoOf = (a: k.Account, action: RosterTodo['action'], roles: string[]) =>
 const wrapsOf = (account: string | null) => srv.wraps.filter((w) => w.accountId === account).map((w) => w.scope).sort((a, b) => a - b)
 
 beforeEach(() => {
-  Object.assign(srv, { key: null, rows: [], wraps: [], todo: [], puts: [], unlocks: [], authKey: '', putKeyError: '', changes: [], newKeys: [], mail: true, mails: 0, failAppend: 0, failPut: 0, failPutIn: 0, escrowAt: null, rotate: [], stale: [], afterCrk: null, escrows: 0 })
+  Object.assign(srv, { key: null, rows: [], wraps: [], todo: [], puts: [], unlocks: [], authKey: '', putKeyError: '', changes: [], failChange: false, newKeys: [], mail: true, mails: 0, failAppend: 0, failPut: 0, failPutIn: 0, escrowAt: null, rotate: [], stale: [], afterCrk: null, escrows: 0 })
   store.clear()
   resetKeys({ acct: k.newAccount(ADMIN) })
 })
@@ -384,6 +385,42 @@ describe('after a reset and a reload (no password in memory)', () => {
     await newKeyAfterReset(me, 'new password')
     expect(srv.newKeys).toHaveLength(1)
     expect(keyState().sheet?.club).toBe(false)
+  })
+})
+
+describe('changing the password', () => {
+  const salt = k.unb64('AAAAAAAAAAAAAAAAAAAAAA')
+  const oldKeys = k.derive('old password', { salt, ops: k.MIN_OPS, mem: k.MIN_MEM })
+  const a = k.newAccount(ADMIN)
+  const amk = k.random(32)
+  beforeEach(() => {
+    const wrapped = k.b64(k.wrapAmk(oldKeys.unlockKey, amk, ADMIN, 'password'))
+    srv.key = { suite: 1, xPk: k.b64(a.xPk), sPk: k.b64(a.sPk), sig: k.b64(selfSig(a)), sealAmk: k.b64(k.sealAmk(amk, a)), createdAt: '', unlocks: [{ id: 'u', method: 'password', methodId: '', wrapped, createdAt: '' }] } satisfies AccountKey
+    srv.authKey = k.b64(oldKeys.authKey)
+    resetKeys()
+  })
+
+  it('sends the new verifier and the same account key wrapped under the new password in one request, and no password', async () => {
+    await changePassword(me, 'old password', 'a new password')
+    expect(srv.changes).toHaveLength(1)
+    const sent = srv.changes[0] as { currentAuthKey: string; password: { salt: string; opsLimit: number; memLimit: number; authKey: string }; wrapped: string }
+    const d = k.derive('a new password', { salt: k.unb64(sent.password.salt), ops: sent.password.opsLimit, mem: sent.password.memLimit })
+    expect(sent.password.authKey).toBe(k.b64(d.authKey))
+    expect(k.hex(k.unwrapAmk(d.unlockKey, ADMIN, 'password', new Uint8Array(), k.unb64(sent.wrapped)))).toBe(k.hex(amk))
+    expect(JSON.stringify(sent)).not.toMatch(/old password|a new password/)
+    expect(srv.unlocks).toHaveLength(0)
+  })
+
+  it('a wrong old password sends nothing', async () => {
+    await expect(changePassword(me, 'a typo', 'a new password')).rejects.toThrow('wrong_password')
+    expect(srv.changes).toHaveLength(0)
+  })
+
+  it('a server error leaves the old password and key working', async () => {
+    srv.failChange = true
+    await expect(changePassword(me, 'old password', 'a new password')).rejects.toThrow('internal')
+    await unlockWithPassword(me, 'old password')
+    expect(k.hex(keyState().amk!)).toBe(k.hex(amk))
   })
 })
 

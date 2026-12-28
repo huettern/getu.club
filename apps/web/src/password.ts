@@ -1,5 +1,7 @@
 // The password rule (docs/adr/0016-walk-follow-ups.md, decision 2). The server never sees a password (ADR 0020), so this web rule is the reference: Android and iOS must match it.
 export const PASSWORD_MAX = 128
+/** shortcut: the default of the platform setting `passwordMinLength`, because a logged-in member cannot read it; use the server's value once an answer carries it. */
+export const PASSWORD_MIN = 10
 
 /** Length in Unicode code points of the password as typed. */
 export const pwLength = (pw: string) => [...pw].length

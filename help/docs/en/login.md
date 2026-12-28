@@ -44,4 +44,4 @@ Is «Passwort vergessen?» missing, or does no e-mail arrive? An admin of your c
 
 ## Changing your password
 
-The app has no page for this yet. The only way is «Passwort vergessen?». Afterwards you need your recovery sheet.
+In the web app, open «Konto» (account; on the phone «Mehr», more) and tap «Passwort ändern» (change password). More: [Changing your password](keys.md#passwort-aendern).

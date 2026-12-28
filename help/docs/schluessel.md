@@ -13,6 +13,18 @@ Du musst nichts abtippen oder speichern: Dein Login-Passwort öffnet den Schlüs
 !!! note "Stand heute"
     Der Server hält die meisten Daten noch zusätzlich im Klartext, bis die Umstellung fertig ist. Mehr dazu: [Verschlüsselung](verschluesselung.md).
 
+## Passwort ändern {#passwort-aendern}
+
+Das geht in der Web-App. Die Telefon-App hat dafür noch keine Seite.
+
+1. Öffne «Konto» (am Telefon «Mehr») und tippe auf «Passwort ändern».
+2. Gib dein altes Passwort ein und zweimal das neue.
+3. Tippe auf «Passwort ändern».
+
+Dein Schlüssel und deine Daten bleiben gleich, ab jetzt öffnet das neue Passwort den Schlüssel. Auch dein [Wiederherstellungsblatt](#wiederherstellungsblatt) bleibt gültig. Auf deinen anderen Geräten wirst du abgemeldet.
+
+Hast du dein altes Passwort vergessen, nimm den Weg über [«Passwort vergessen?»](anmelden.md). Dafür brauchst du dein Wiederherstellungsblatt.
+
 ## Entsperren {#entsperren}
 
 Entsperren heisst: Du öffnest deinen Schlüssel mit deinem Passwort. Das ist nötig, weil die Web-App den offenen Schlüssel nur im aktuellen Tab behält. Nach dem Neuladen oder in einem neuen Tab ist er wieder gesperrt. Das ist normal.

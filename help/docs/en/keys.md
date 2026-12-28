@@ -18,6 +18,18 @@ You do not have to type or save anything: your login password opens the key. The
 !!! note "As of today"
     The server still also holds most data in plain text until the changeover is finished. More under [Encryption](encryption.md).
 
+## Changing your password {#passwort-aendern}
+
+This works in the web app. The phone app has no page for it yet.
+
+1. Open «Konto» (account; on the phone «Mehr», more) and tap «Passwort ändern» (change password).
+2. Enter your old password, and the new one twice.
+3. Tap «Passwort ändern».
+
+Your key and your data stay the same; from now on the new password opens the key. Your [recovery sheet](#wiederherstellungsblatt) stays valid too. You are logged out on your other devices.
+
+If you forgot your old password, use «Passwort vergessen?» (forgotten password, see [Login and password](login.md)). For that you need your recovery sheet.
+
 ## Unlocking {#entsperren}
 
 Unlocking means opening your key with your password. It is needed because the web app keeps the open key only in the current tab. After a reload or in a new tab it is locked again. This is normal.

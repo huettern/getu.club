@@ -97,6 +97,7 @@ export function Account({ me, switchClub, logout, openSwitch }: { me: Me; switch
           {/* The Konto button takes the focus first, so the switcher returns it there: this menu is gone by then. */}
           {openSwitch && <button type="button" className="btn" aria-haspopup="dialog" onClick={() => (box.current?.querySelector<HTMLElement>('button.rail-link')?.focus(), setOpen(false), openSwitch())}>Ansicht wechseln</button>}
           {hasFeature(me, 'trainingsplan') && <Link data-write className="btn" to="/benachrichtigungen" onClick={() => setOpen(false)}>Benachrichtigungen</Link>}
+          {!me.actingBy && !keyState().support && <Link data-write className="btn" to="/passwort-aendern" onClick={() => setOpen(false)}>Passwort ändern</Link>}
           {switchClub && <Link className="btn" to="/verein" onClick={() => setOpen(false)}>Verein wechseln</Link>}
           {me.platformAdmin && !plat && <Link data-write className="btn" to="/plattform" onClick={() => setOpen(false)}>Plattform (alle Vereine)</Link>}
           <a className="btn" href="/hilfe/">Hilfe</a>

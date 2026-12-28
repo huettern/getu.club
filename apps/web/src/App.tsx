@@ -6,6 +6,7 @@ import { ACTING_ENDED, ActingEnded, api, ApiError, CLIENT_OUTDATED, endActing, F
 import { Register, RegisterForm } from './register'
 import { PrivacyGate } from './privacy'
 import { AccountDeleted, DeleteAccount } from './deleteAccount'
+import { ChangePassword } from './changePassword'
 import { Invite, Login } from './auth'
 import { ClubSelect } from './ClubSelect'
 import { ActingNotice, actingNotice, hasFeature, identity, logoUrl, needsClub, roleLabels, withOwnNames } from './club'
@@ -77,6 +78,7 @@ function More({ me, manager, switchClub, logout, feedback, openSwitch }: { me: M
           <section className="more-group" aria-labelledby="more-acc">
             <p className="lab" id="more-acc">Konto</p>
             {openSwitch && <button type="button" className="more-row" aria-haspopup="dialog" onClick={() => (close(), openSwitch())}><Icon name="eye" /><span>Ansicht wechseln</span><Icon name="chevron" size={18} /></button>}
+            {!me.actingBy && !keyState().support && <MoreItem to="/passwort-aendern" icon={<Icon name="eye" />} label="Passwort ändern" close={close} />}
             {switchClub && <MoreItem to="/verein" icon={<Icon name="verein" />} label="Verein wechseln" close={close} />}
             {me.platformAdmin && !keyState().support && <MoreItem to="/plattform" icon={<Icon name="verein" />} label="Plattform (alle Vereine)" close={close} />}
             <a className="more-row" href="/hilfe/"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 16.5v.01" /></svg><span>Hilfe</span><Icon name="chevron" size={18} /></a>
@@ -298,6 +300,7 @@ export function App() {
           <Route path="/email-hinterlegen" element={<EmailStep />} />
           <Route path="/wiederherstellungsblatt" element={<SheetPrint />} />
           <Route path="/konto-loeschen" element={<DeleteAccount />} />
+          <Route path="/passwort-aendern" element={<ChangePassword />} />
         </Route>
         <Route path="/einladung/:token" element={<Invite />} />
         <Route path="/registrieren" element={<Register />} />
