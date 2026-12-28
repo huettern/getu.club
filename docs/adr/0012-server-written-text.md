@@ -68,6 +68,7 @@ Keys marked + are new; the others are written today. `fields` is the list of cha
 | `season.update` | `from`, `to` (`startMonth`, `startDay`) | Saisonbeginn geändert: 1. August zu 1. September |
 | `pay.rates` | `fields`+ (`leiter`, `hilfsleiter`, `fahrt`), never the amounts | Ansätze geändert: Leitung, Fahrt |
 | `escrow.on`, `escrow.off` | – | Hinterlegung des Wiederherstellungsschlüssels bei der Plattform eingeschaltet / ausgeschaltet |
+| `roster.sheet_release` | – | Neuer Schlüssel mit dem Vereins-Wiederherstellungsblatt freigegeben |
 | `backup.auto` | `ok` | Automatische Sicherung: erfolgreich / fehlgeschlagen |
 | `sessions.logout_all` | `removed` | Alle anderen Sitzungen abgemeldet (4) |
 | `acting.start`, `acting.end` | `actingPersonId` | Handelt als «P» / Ansicht als «P» beendet |

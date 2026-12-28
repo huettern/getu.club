@@ -1,6 +1,6 @@
 # ADR 0021: Wraps signed by an admin who has left, escrow-off order, club recovery sheet
 
-Status: accepted · Date: 2026-12-22 · Deciders: the maintainers (approve crypto) · Source: the [security review of ADR 0020 pull request 3](../security/reviews/2026-12-22-keys-in-the-web.md) on the unmerged branch `work/keys`, restated in «Context»; adapted to `main` and [reviewed again](../security/reviews/2026-12-22-departing-admin.md) · Changes: [crypto spec](../security/crypto-spec.md) §6.2, §6.4, §7, §13 question 6; `api/v2/crypto.yaml` descriptions · Reviews needed: security · Superseded in part by [ADR 0023](0023-epoch-floor.md) (third and last residual risks)
+Status: accepted · Date: 2026-12-22 · Deciders: the maintainers (approve crypto) · Source: the [security review of ADR 0020 pull request 3](../security/reviews/2026-12-22-keys-in-the-web.md) on the unmerged branch `work/keys`, restated in «Context»; adapted to `main` and [reviewed again](../security/reviews/2026-12-22-departing-admin.md) · Changes: [crypto spec](../security/crypto-spec.md) §6.2, §6.4, §7, §13 question 6; `api/v2/crypto.yaml` descriptions · Reviews needed: security · Superseded in part by [ADR 0023](0023-epoch-floor.md) (third and last residual risks) · Extended by [ADR 0028](0028-club-sheet-release.md) (decisions 3 and 4: the club recovery sheet releases an admin's new key)
 
 ## Context
 

@@ -7212,8 +7212,10 @@ paths:
         the caller's `sPk` (not `member_removed`; 403 `forbidden` otherwise).
         Every entry has the same keys; a `recovery_key` entry carries the club
         recovery key's `crk.pk` as `x_pk` and its signing half `crk_s.pk` as
-        `s_pk` (400 without it). One entry may be signed with `crk_s` instead of
-        the caller's key (release with the club recovery sheet, ADR 0028, crypto
+        `s_pk` (400 without it). Entries stored before ADR 0028 have no `s_pk`
+        there and stay valid; while the latest one is of that form, the release
+        below answers 403. One entry may be signed with `crk_s` instead of the
+        caller's key (release with the club recovery sheet, ADR 0028, crypto
         spec §6.3): a `key_changed` for the caller's own account, with the
         caller's `xPk` and `sPk`, when the caller's latest entry is not
         `member_removed`, lists `club_admin` and has the same `roles`, and `sig`
