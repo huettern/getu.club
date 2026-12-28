@@ -34,6 +34,7 @@ import ch.getu.app.logic.TrainingStatus
 import ch.getu.app.logic.addDays
 import ch.getu.app.logic.canRelease
 import ch.getu.app.logic.formatDay
+import ch.getu.app.logic.formatHeading
 import ch.getu.app.logic.groupByDate
 import ch.getu.app.logic.hasEnded
 import ch.getu.app.logic.releaseDeadline
@@ -118,7 +119,7 @@ fun MeineScreen(me: Me, snack: SnackbarHostState, onBack: () -> Unit, vm: MeineV
                 if (st.days != null && mine.isEmpty()) Muted("Du hast in den nächsten 60 Tagen keine Trainings.")
                 groupByDate(mine) { it.second.date.toString() }.forEach { (date, items) ->
                     Column {
-                        Text(formatDay(date), Modifier.padding(bottom = Tok.space2), style = MaterialTheme.typography.titleMedium)
+                        Text(formatHeading(date), Modifier.padding(bottom = Tok.space2), style = MaterialTheme.typography.titleMedium)
                         GCard {
                             items.forEachIndexed { i, (s, t, g) ->
                                 if (i > 0) HorizontalDivider(color = Tok.line)

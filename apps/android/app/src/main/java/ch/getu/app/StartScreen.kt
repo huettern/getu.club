@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -62,7 +63,9 @@ import ch.getu.app.logic.groupByDate
 import ch.getu.app.logic.groupGaps
 import ch.getu.app.logic.nextLabel
 import ch.getu.app.logic.phaseOf
+import ch.getu.app.logic.conflictQuestion
 import ch.getu.app.logic.formatDay
+import ch.getu.app.logic.formatHeading
 import ch.getu.app.logic.myUpcoming
 import ch.getu.app.logic.nextTrainingDay
 import ch.getu.app.logic.today
@@ -75,8 +78,6 @@ import androidx.compose.ui.text.withStyle
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Plan of the next 14 days, open slots of the next 60 (the two queries of `apps/web/src/Start.tsx`). */
 class StartViewModel : ViewModel() {
@@ -122,6 +123,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
     var allTasks by rememberSaveable { mutableStateOf(false) }
     var allGroups by rememberSaveable { mutableStateOf(false) }
     var view by rememberSaveable { mutableStateOf("") }
+    var confirm by rememberSaveable { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val now = today()
     val days = st.days.orEmpty()
@@ -133,7 +135,14 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
     val mine = (view.ifEmpty { if (nMine > 0) "mine" else "all" }) == "mine"
     val shown = groupGaps(st.gaps, mine).flatMap { it.second }
     val phase = next?.let { (day, s) -> phaseOf(day.date.toString(), s.startTime, s.endTime, now, LocalTime.now(ZoneId.of("Europe/Zurich")).toString().take(5)) } ?: Phase.Upcoming
-    val longDate = LocalDate.now(ZoneId.of("Europe/Zurich")).format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN))
+
+    fun take(e: BoardEntry) = scope.launch {
+        val label = "${formatDay(e.session.date.toString())} · ${startGroupLabel(e.groupSession.group.name, e.groupSession.group.level)}"
+        act(snack, vm::reload, undo = if (canUndo(e.session.date.toString(), e.session.startTime)) { { GetuApp.api.call { GetuApp.api.board.releaseSlot(e.slot.id) } } } else null) {
+            GetuApp.api.call { GetuApp.api.board.claimSlot(e.slot.id) }
+            "Übernommen: $label"
+        }
+    }
 
     PullToRefreshBox(st.refreshing, { scope.launch { if (plan) vm.reload(); if (contests) vm.loadLive() } }, Modifier.fillMaxSize()) {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Tok.space4), Arrangement.spacedBy(Tok.space4)) {
@@ -141,7 +150,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text(hoi(me.name), style = MaterialTheme.typography.displayLarge)
-                    Muted(longDate)
+                    Muted(formatHeading(now))
                 }
                 Box(Modifier.size(48.dp).background(Tok.petrolSoft, CircleShape).clickable(role = Role.Button, onClickLabel = "Mehr öffnen") { onMore() }.semantics { contentDescription = if (me.name.isEmpty()) "Mehr" else "Mehr, ${me.name}" }, Alignment.Center) {
                     if (me.name.isEmpty()) Icon(Icons.person, null) else Text(me.name.take(1), style = MaterialTheme.typography.headlineMedium)
@@ -154,7 +163,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                 Text("Offene Anwesenheiten", Modifier.padding(bottom = Tok.space2), color = Tok.amber, style = MaterialTheme.typography.titleMedium)
                 if (nMine > 0) GSegmented(listOf("Meine ($nMine)", "Alle (${st.gaps.size})"), if (mine) 0 else 1, { view = if (it == 0) "mine" else "all" }, Modifier.padding(bottom = Tok.space2))
                 groupByDate(if (allTasks) shown else shown.take(5)) { it.date.toString() }.forEach { (d, list) ->
-                    Text(formatDay(d), Modifier.padding(top = Tok.space2, bottom = Tok.space1), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge)
+                    Text(formatHeading(d), Modifier.padding(top = Tok.space2, bottom = Tok.space1), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge)
                     GCard(Modifier.border(2.dp, Tok.amber, MaterialTheme.shapes.large)) {
                         list.forEachIndexed { i, t ->
                             if (i > 0) HorizontalDivider(color = Tok.line)
@@ -180,7 +189,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                         Text(nextLabel(phase, next?.day?.date.toString() == now, attendance).uppercase(), color = Color.White, style = MaterialTheme.typography.labelSmall)
                         if (next != null) {
                             val (day, s, g) = next
-                            WithDisc(g, Color.White) { Text("${formatDay(day.date.toString())} · ${startGroupLabel(g.group.name, g.group.level)}", color = Color.White, style = MaterialTheme.typography.titleMedium) }
+                            WithDisc(g, Color.White) { Text("${formatHeading(day.date.toString())} · ${startGroupLabel(g.group.name, g.group.level)}", color = Color.White, style = MaterialTheme.typography.titleMedium) }
                             Text("${s.startTime}–${s.endTime} · ${s.facility.name} · ${coachNames(g, me.id)}", color = Color.White, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal))
                             // Not primary: a petrol button would vanish on the blue tile.
                             if (attendance && day.date.toString() <= now) GButton("Anwesenheit erfassen", { go("anwesend") })
@@ -207,7 +216,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
 
             if (plan) {
                 if (nday != null && allGroups) Column {
-                    Text("Nächster Trainingstag · ${formatDay(nday.day.date.toString())}" + if (nday.day.date.toString() == now) " (heute)" else "", Modifier.padding(bottom = Tok.space2), style = MaterialTheme.typography.titleMedium)
+                    Text("Nächster Trainingstag · ${formatHeading(nday.day.date.toString())}" + if (nday.day.date.toString() == now) " (heute)" else "", Modifier.padding(bottom = Tok.space2), style = MaterialTheme.typography.titleMedium)
                     GCard {
                         slotGroups(nday.rows) { "${it.session.startTime}–${it.session.endTime}" }.forEachIndexed { si, (time, rows) ->
                             if (si > 0) HorizontalDivider(color = Tok.line)
@@ -247,14 +256,7 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                                     Muted("${e.session.startTime}–${e.session.endTime} · ${e.session.training.name}")
                                     if (e.myConflict != null) Text("Du leitest dann schon ${e.myConflict.group.name}", color = Tok.amber, style = MaterialTheme.typography.labelLarge)
                                 }
-                                GButton("Übernehmen", {
-                                    scope.launch {
-                                        act(snack, vm::reload, undo = if (canUndo(e.session.date.toString(), e.session.startTime)) { { GetuApp.api.call { GetuApp.api.board.releaseSlot(e.slot.id) } } } else null) {
-                                            GetuApp.api.call { GetuApp.api.board.claimSlot(e.slot.id) }
-                                            "Übernommen: $date · ${startGroupLabel(g.group.name, g.group.level)}"
-                                        }
-                                    }
-                                }, enabled = e.myConflict == null, modifier = Modifier.semantics { contentDescription = "Übernehmen, ${startGroupLabel(g.group.name, g.group.level)}, $date" }.width(132.dp))
+                                GButton("Übernehmen", { if (e.myConflict == null) take(e) else confirm = e.slot.id.toString() }, modifier = Modifier.semantics { contentDescription = "Übernehmen, ${startGroupLabel(g.group.name, g.group.level)}, $date" }.width(132.dp))
                             }
                         }
                     }
@@ -288,6 +290,17 @@ fun StartScreen(me: Me, snack: SnackbarHostState, onMore: () -> Unit, go: (Strin
                     }
                 }
             }
+        }
+    }
+    // A reload under the question can lift the conflict; then there is nothing left to ask.
+    open.find { it.slot.id.toString() == confirm }?.let { e ->
+        e.myConflict?.let { c ->
+            AlertDialog(
+                { confirm = null },
+                confirmButton = { GTextButton("Übernehmen", { confirm = null; take(e) }) },
+                dismissButton = { GTextButton("Abbrechen", { confirm = null }) },
+                text = { Text(conflictQuestion(c.group.name)) },
+            )
         }
     }
 }

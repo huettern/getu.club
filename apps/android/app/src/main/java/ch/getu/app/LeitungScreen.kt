@@ -50,6 +50,7 @@ import ch.getu.app.logic.isOpen
 import ch.getu.app.logic.startGroupLabel
 import ch.getu.app.logic.foldDates
 import ch.getu.app.logic.formatDay
+import ch.getu.app.logic.formatHeading
 import ch.getu.app.logic.groupByDate
 import ch.getu.app.logic.today
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,7 +144,7 @@ fun LeitungScreen(snack: SnackbarHostState, onMine: () -> Unit = {}, vm: Leitung
                 .semantics { contentDescription = "${formatDay(d)}, ${by.getValue(d).size} offen, ${if (on) "einklappen" else "ausklappen"}" },
             Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically,
         ) {
-            Text(formatDay(d), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+            Text(formatHeading(d), Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
             Text("${by.getValue(d).size} offen", color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
             Icon(if (on) Icons.collapse else Icons.expand, null, tint = Tok.inkMuted)
         }
@@ -170,7 +171,7 @@ fun LeitungScreen(snack: SnackbarHostState, onMine: () -> Unit = {}, vm: Leitung
                 }
                 fold.open.forEach { d ->
                     Row(Modifier.padding(start = Tok.space4, end = Tok.space4, top = Tok.space4, bottom = Tok.space2), verticalAlignment = Alignment.Bottom) {
-                        Text(formatDay(d), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                        Text(formatHeading(d), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         Text("${by.getValue(d).size} offen", color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
                     }
                     list(by.getValue(d))
@@ -187,13 +188,16 @@ fun LeitungScreen(snack: SnackbarHostState, onMine: () -> Unit = {}, vm: Leitung
             }
         }
     }
+    // A reload under the question can lift the conflict; then there is nothing left to ask.
     all.find { it.slot.id.toString() == confirm }?.let { e ->
-        AlertDialog(
-            { confirm = null },
-            confirmButton = { GTextButton("Übernehmen", { confirm = null; take(e) }) },
-            dismissButton = { GTextButton("Abbrechen", { confirm = null }) },
-            text = { Text(conflictQuestion(e.myConflict!!.group.name)) },
-        )
+        e.myConflict?.let { c ->
+            AlertDialog(
+                { confirm = null },
+                confirmButton = { GTextButton("Übernehmen", { confirm = null; take(e) }) },
+                dismissButton = { GTextButton("Abbrechen", { confirm = null }) },
+                text = { Text(conflictQuestion(c.group.name)) },
+            )
+        }
     }
     if (pick) PickerSheet("Training", listOf(Opt("", "Alle Trainings")) + trainings.map { Opt(it.id.toString(), it.name, dot = true) }, training, { training = it; pick = false }, { pick = false })
 }

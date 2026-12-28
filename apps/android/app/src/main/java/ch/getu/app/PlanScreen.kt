@@ -53,6 +53,7 @@ import ch.getu.app.logic.untilWarning
 import ch.getu.app.logic.hasEnded
 import ch.getu.app.logic.filterDays
 import ch.getu.app.logic.formatDay
+import ch.getu.app.logic.formatHeading
 import ch.getu.app.logic.mondayOf
 import ch.getu.app.logic.nextTraining
 import ch.getu.app.logic.releaseDeadline
@@ -211,7 +212,7 @@ private fun DaySection(d: Day, me: Me, pick: (String, UUID) -> Unit, claim: (Coa
     val date = d.date.toString()
     Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(formatDay(date), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Text(formatHeading(date), Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
             Column(horizontalAlignment = Alignment.End) {
                 for ((k, label) in listOf(AbsenceKind.A to "Abwesend", AbsenceKind.E to "Eventuell")) {
                     val who = d.absences.filter { it.kind == k }.map { it.person.name }
@@ -388,7 +389,7 @@ private fun GroupSheet(
             }
             if (holdsToday && !ended) GTextButton("Ich bin an diesem Tag abwesend", { confirmAbsent = true })
             if (manager && !ended) Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
-                Text("NUR FÜR HAUPTLEITER", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
+                Text("NUR FÜR HAUPTLEITUNG", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
                 GButton("Leitung einteilen", onEdit)
                 GButton("Termin bearbeiten", onEdit)
             }

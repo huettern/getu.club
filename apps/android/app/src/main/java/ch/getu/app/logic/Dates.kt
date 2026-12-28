@@ -5,6 +5,8 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.time.temporal.IsoFields
 import java.time.temporal.TemporalAdjusters
 
@@ -21,6 +23,9 @@ fun mondayOf(iso: String): String = LocalDate.parse(iso).with(TemporalAdjusters.
 
 /** "Fr, 13. Nov." */
 fun formatDay(iso: String): String = LocalDate.parse(iso).let { "${DAYS[it.dayOfWeek.value % 7]}, ${it.dayOfMonth}. ${MONTHS[it.monthValue - 1]}" }
+
+/** Date as a heading: "Samstag, 1. August". */
+fun formatHeading(iso: String): String = LocalDate.parse(iso).format(DateTimeFormatter.ofPattern("EEEE, d. MMMM", Locale.GERMAN))
 
 /** The first `count` dates of the plan with at least one planned session. */
 fun trainingDates(days: List<Day>, count: Int): List<String> =

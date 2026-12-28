@@ -22,6 +22,7 @@ class DatesTest {
         assertEquals("2026-11-09", mondayOf("2026-11-15")) // Sunday
         assertEquals("2026-11-09", mondayOf("2026-11-09"))
         assertEquals("Fr, 13. Nov.", formatDay("2026-11-13"))
+        assertEquals("Samstag, 1. August", formatHeading("2026-08-01"))
     }
 
     @Test fun trainingDatesKeepsPlannedDaysOnlyCapped() {

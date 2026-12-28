@@ -37,9 +37,9 @@ fun validate(kind: String, name: String, apparatus: String?, itemCount: Int): St
 
 private val ZURICH = ZoneId.of("Europe/Zurich")
 private val HM = DateTimeFormatter.ofPattern("HH:mm")
-private val DMY = DateTimeFormatter.ofPattern("d.M.yyyy")
+private val DMY = DateTimeFormatter.ofPattern("dd.MM.yyyy")
 
-/** «heute 19:12», «gestern 08:05» or «3.11.2026 19:12». */
+/** «heute 19:12», «gestern 08:05» or «03.11.2026 19:12». */
 fun whenText(t: OffsetDateTime, now: ZonedDateTime = ZonedDateTime.now(ZURICH)): String {
     val z = t.atZoneSameInstant(ZURICH)
     val hm = z.format(HM)

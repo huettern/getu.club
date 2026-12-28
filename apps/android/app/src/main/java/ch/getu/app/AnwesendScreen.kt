@@ -108,6 +108,7 @@ import ch.getu.app.logic.presentIds
 import ch.getu.app.logic.today
 import ch.getu.app.logic.saveGroups
 import ch.getu.app.logic.formatDay
+import ch.getu.app.logic.formatHeading
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.ensureActive
@@ -338,7 +339,7 @@ private fun OpenList(modifier: Modifier, onPick: (String, UUID) -> Unit) {
             val days = groupGaps(all, onlyMine)
             if (days.isEmpty()) Text("Alles erfasst.", style = MaterialTheme.typography.bodyLarge)
             days.forEach { (d, list) ->
-                Text(formatDay(d), Modifier.padding(top = Tok.space2), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge)
+                Text(formatHeading(d), Modifier.padding(top = Tok.space2), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge)
                 GCard(Modifier.border(2.dp, Tok.amber, MaterialTheme.shapes.large)) {
                     list.forEachIndexed { i, t ->
                         if (i > 0) HorizontalDivider(color = Tok.line)

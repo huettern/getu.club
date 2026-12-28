@@ -65,7 +65,7 @@ import ch.getu.app.crypto.Fields
 import ch.getu.app.crypto.READ_ONLY_TEXT
 
 private const val MAX = 4000
-private val WHEN = DateTimeFormatter.ofPattern("d.M.yyyy, HH:mm")
+private val WHEN = DateTimeFormatter.ofPattern("dd.MM.yyyy, HH:mm")
 private fun whenText(t: java.time.OffsetDateTime) = t.atZoneSameInstant(ZoneId.of("Europe/Zurich")).format(WHEN)
 
 class ElementViewModel : ViewModel() {

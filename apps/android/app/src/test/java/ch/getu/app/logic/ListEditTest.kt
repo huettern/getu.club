@@ -36,6 +36,7 @@ class ListEditTest {
         val now = ZonedDateTime.of(2026, 11, 16, 20, 0, 0, 0, zone)
         assertEquals("heute 19:12", whenText(at(16, 19, 12), now))
         assertEquals("gestern 08:05", whenText(at(15, 8, 5), now))
-        assertEquals("3.11.2026 19:12", whenText(at(3, 19, 12), now))
+        assertEquals("03.11.2026 19:12", whenText(at(3, 19, 12), now))
+        assertEquals("01.08.2026 08:05", whenText(ZonedDateTime.of(2026, 8, 1, 8, 5, 0, 0, zone).toOffsetDateTime(), now))
     }
 }

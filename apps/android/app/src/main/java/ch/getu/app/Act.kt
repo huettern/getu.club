@@ -8,7 +8,7 @@ import androidx.compose.material3.SnackbarResult
 private val TEXT = mapOf(
     "slot_taken" to "Schon vergeben",
     "already_coaching" to "Du leitest an diesem Tag schon eine Gruppe",
-    "too_late" to "Dafür ist es zu spät: Nur ein Cheftrainer kann das jetzt noch ändern.",
+    "too_late" to "Dafür ist es zu spät: Nur die Hauptleitung kann das jetzt noch ändern.",
     "training_cancelled" to "Dieses Training fällt aus.",
     "forbidden" to "Dafür fehlt dir die Berechtigung.",
     "list_stale" to "Jemand anderes hat diese Übung inzwischen geändert. Neu laden?",
