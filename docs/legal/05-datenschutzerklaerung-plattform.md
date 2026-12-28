@@ -56,7 +56,7 @@ Admins eines Vereins können im Namen eines Mitglieds mit Leitungsrolle handeln;
 |---|---|---|
 | Eigene Server des Betreibers | Server und Datenbank | Schweiz |
 | Cloudflare, Inc. (Tunnel und TLS-Terminierung) | Weiterleitung des gesamten Datenverkehrs zwischen Ihrem Gerät und unseren Servern | USA und weltweit (Datenverkehr; USA: Swiss–US Data Privacy Framework, ersatzweise Standardvertragsklauseln, siehe unten) |
-| Brevo (Sendinblue SAS) | Versand von System-E-Mails | Frankreich/EU |
+| Mailjet (Mailjet SAS) | Versand von System-E-Mails | Frankreich, Server in Deutschland und Belgien (EU) |
 | Apple Inc. (APNs) | Push-Mitteilungen auf iPhones | USA (nur Gerätekennung, kein Inhalt) |
 | Google LLC (Firebase Cloud Messaging) | Push-Mitteilungen auf Android | USA (nur Gerätekennung, kein Inhalt) |
 

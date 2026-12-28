@@ -54,7 +54,7 @@ Personen, die bei der Plattform Zugang zu Systemen haben, sind zur Verschwiegenh
 
 ## 7. Unterauftragsbearbeiter
 
-7.1 Die Plattform setzt die in **Anhang 3** genannten Unterauftragsbearbeiter ein (Hosting in der Schweiz, Cloudflare als Weiterleitung des gesamten Datenverkehrs, E-Mail-Versand über Brevo in der EU, Apple und Google für inhaltslose Push-Mitteilungen).
+7.1 Die Plattform setzt die in **Anhang 3** genannten Unterauftragsbearbeiter ein (Hosting in der Schweiz, Cloudflare als Weiterleitung des gesamten Datenverkehrs, E-Mail-Versand über Mailjet (Frankreich, Server in Deutschland und Belgien, EU), Apple und Google für inhaltslose Push-Mitteilungen).
 
 7.2 Neue oder geänderte Unterauftragsbearbeiter kündigt die Plattform mindestens 30 Tage im Voraus an. Der Verein kann aus wichtigem Grund widersprechen und den Vertrag auf den Wechsel hin kündigen.
 
@@ -96,4 +96,4 @@ Der Verein kann sich über die Einhaltung dieses Vertrags informieren: durch die
 
 **Anhang 1** – Datenkategorien, Zweck, Schutzklasse (aus der Dateninventur)
 **Anhang 2** – Technische und organisatorische Massnahmen (Verschlüsselung, Zugriffskonzept, Zeilen-Isolation pro Verein, verschlüsselte Sicherungen in der Schweiz mit Wiederherstellungstests, Protokollierung, Schwachstellenmeldung, Release-Prüfsummen)
-**Anhang 3** – Unterauftragsbearbeiter (Hosting: Eigene Server des Betreibers, Schweiz; Datenverkehr: Cloudflare, Inc. – Tunnel und TLS-Terminierung, USA und weltweit, sieht den gesamten Verkehr im Klartext, bei der Anmeldung den Anmeldeschlüssel `authKey` statt des Passworts (ausser bei älteren App-Versionen, siehe Ziffer 7.3); Garantie für die USA: Swiss–US Data Privacy Framework, ersatzweise Standardvertragsklauseln; E-Mail: Brevo (Sendinblue SAS), Frankreich/EU – Empfängeradresse und Mailtext ohne Personennamen; Push: Apple Inc., Google LLC – nur Gerätekennung, kein Inhalt)
+**Anhang 3** – Unterauftragsbearbeiter (Hosting: Eigene Server des Betreibers, Schweiz; Datenverkehr: Cloudflare, Inc. – Tunnel und TLS-Terminierung, USA und weltweit, sieht den gesamten Verkehr im Klartext, bei der Anmeldung den Anmeldeschlüssel `authKey` statt des Passworts (ausser bei älteren App-Versionen, siehe Ziffer 7.3); Garantie für die USA: Swiss–US Data Privacy Framework, ersatzweise Standardvertragsklauseln; E-Mail: Mailjet (Mailjet SAS), Frankreich, Server in Deutschland und Belgien (EU) – Empfängeradresse und Mailtext ohne Personennamen; Push: Apple Inc., Google LLC – nur Gerätekennung, kein Inhalt)

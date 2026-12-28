@@ -10,7 +10,7 @@ From the [privacy policy, section 4](legal/05-datenschutzerklaerung-plattform.md
 |---|---|---|
 | Hosting (server and database) | Runs the platform's server and database | Server and database: Switzerland |
 | Cloudflare, Inc. (tunnel and TLS termination) | Passes all traffic between your device and our servers | USA and worldwide (traffic). USA: Swiss–US Data Privacy Framework, otherwise standard contractual clauses |
-| Brevo (Sendinblue SAS) | Sends system e-mails | France/EU |
+| Mailjet (Mailjet SAS) | Sends system e-mails | France; servers in Germany and Belgium (EU) |
 | Apple Inc. (APNs) | Push notifications on iPhones | USA (device identifier only, no content) |
 | Google LLC (Firebase Cloud Messaging) | Push notifications on Android | USA (device identifier only, no content) |
 
