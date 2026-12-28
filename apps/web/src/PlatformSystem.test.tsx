@@ -1,8 +1,10 @@
+import { readFileSync } from 'node:fs'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { describe, expect, it } from 'vitest'
 import { openShot, PlatformSystem } from './PlatformSystem'
+import { loadSodium, unhex } from './crypto/keys'
 
 const settings = { backupEnabled: true, backupTime: '02:00', backupKeepDays: 14, sessionDays: 30, maxFailedLogins: 5, lockMinutes: 15, passwordMinLength: 10, inviteDays: 7, webmasterEmail: '', resetMinutes: 60, passwordResetEnabled: true, privacyUrl: '' }
 
@@ -43,5 +45,12 @@ describe('platform feedback', () => {
     const png = new Blob(['x'], { type: 'image/png' })
     expect(await openShot(png, null)).toBe(png)
     expect(await openShot(new Blob(['x'], { type: 'application/octet-stream' }), null)).toBeNull()
+  })
+
+  it('opens a sealed screenshot with the feedback key', async () => {
+    await loadSodium()
+    const c = JSON.parse(readFileSync(new URL('../../../crypto/vectors/v1/support.json', import.meta.url), 'utf8')).feedback[1]
+    const img = await openShot(new Blob([unhex(c.sealed) as BlobPart], { type: 'application/octet-stream' }), unhex(c.feedback_x_sk))
+    expect(Buffer.from(await img!.arrayBuffer()).toString('hex')).toBe(c.plaintext)
   })
 })

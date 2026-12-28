@@ -68,7 +68,7 @@ export function AdminKeys() {
       <section>
         <WithHelp id="wiederherstellungsblatt"><h2>Dein Wiederherstellungsblatt</h2></WithHelp>
         <p>Es öffnet deine Schlüssel, wenn du dein Passwort vergisst. Ein neues Blatt macht das alte wertlos.</p>
-        <button type="button" className="btn" disabled={busy} onClick={() => run(() => newSheet(me))}>Neues Blatt erstellen</button>
+        <button data-write type="button" className="btn" disabled={busy} onClick={() => run(() => newSheet(me))}>Neues Blatt erstellen</button>
       </section>
 
       <section>
@@ -157,7 +157,7 @@ export function AdminKeys() {
         <section>
           <h2>Vereinsblatt verloren?</h2>
           <p>Mit einem neuen Vereinsblatt funktioniert das alte nicht mehr. Bricht es ab, klicke nochmals: Es gilt nur das zuletzt angezeigte Blatt.</p>
-          <button type="button" className="btn" disabled={busy} onClick={() => confirm('Neues Vereinsblatt erstellen? Das alte Blatt funktioniert danach nicht mehr.') && run(() => replaceRecoveryKey(me))}>Neues Vereinsblatt drucken</button>
+          <button data-write type="button" className="btn" disabled={busy} onClick={() => confirm('Neues Vereinsblatt erstellen? Das alte Blatt funktioniert danach nicht mehr.') && run(() => replaceRecoveryKey(me))}>Neues Vereinsblatt drucken</button>
         </section>
       )}
 

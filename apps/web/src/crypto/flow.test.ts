@@ -82,7 +82,7 @@ vi.mock('../api', async (orig) => {
   }
 })
 import * as k from './keys'
-import { approve, escrowOff, escrowOn, wrapCrk, loadClub, readFloor, renewKeys, recoverClubKeys, newKeyAfterReset, replaceRecoveryKey, rotate, settleKeys, setupClub, unlockWithSheet } from './flow'
+import { approve, escrowOff, escrowOn, wrapCrk, loadClub, readFloor, renewKeys, recoverClubKeys, newKeyAfterReset, replaceRecoveryKey, rotate, settleKeys, setupClub, unlockWithSheet, newSheet } from './flow'
 import { resetKeys, keyState } from './store'
 import { makeEntry, NIL, rowsOf, verifyRoster } from './roster'
 import { parseSheet, sheetText } from './sheet'
@@ -501,5 +501,20 @@ describe('the club sheet for an admin with a new key (ADR 0028)', () => {
       await expect(recoverClubKeys(me, sheet)).rejects.toThrow('not_listed')
     }
     expect(srv.rows).toHaveLength(3)
+  })
+})
+
+describe('recovery sheets', () => {
+  it('a member who is no admin gets a new one of their own', async () => {
+    resetKeys({ acct: k.newAccount(ADMIN), amk: k.random(32) })
+    await newSheet({ ...me, roles: ['coach'] })
+    expect(srv.unlocks).toMatchObject([{ method: 'recovery' }])
+    expect(keyState().sheet?.club).toBe(false)
+  })
+  it('none is made in a support session', async () => {
+    resetKeys({ acct: k.newAccount(ADMIN), amk: k.random(32), support: { clubName: 'TV Musterdorf', until: '2027-01-01T00:00:00Z' } })
+    for (const f of [newSheet, newKeyAfterReset, replaceRecoveryKey]) await expect(f(me)).rejects.toThrow('support_session')
+    expect(srv.unlocks).toEqual([])
+    expect(keyState().sheet).toBeUndefined()
   })
 })

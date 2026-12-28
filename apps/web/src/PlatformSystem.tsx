@@ -242,7 +242,7 @@ function Screenshot({ clubId, id, sk }: { clubId: string; id: string; sk: Uint8A
     openShot(shot, sk).then((img) => {
       if (gone) return
       if (img) setSrc(url = URL.createObjectURL(img))
-      setError(img ? '' : 'Gib zuerst den geheimen Feedback-Schlüssel ein.')
+      setError(img ? '' : FEEDBACK_PK ? 'Gib zuerst den geheimen Feedback-Schlüssel ein.' : 'Diese Version hat keinen Feedback-Schlüssel und kann das Bildschirmfoto nicht öffnen.')
     }, () => { if (!gone) setError('Bildschirmfoto nicht lesbar.') })
     return () => { gone = true; if (url) URL.revokeObjectURL(url); setSrc('') }
   }, [shot, sk])

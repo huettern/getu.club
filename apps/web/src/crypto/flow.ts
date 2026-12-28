@@ -135,6 +135,7 @@ export async function unlockWithSheet(me: Me, text: string, password?: string) {
 
 /** After a reset without the sheet: a new key pair; a club admin has to share the club keys again. */
 export async function newKeyAfterReset(me: Me, password?: string) {
+  notInSupport()
   // After a reload the typed password is derived again; `PUT /account/key` refuses a wrong one.
   const pending = keyState().pending ?? (me.email && password ? await derivePassword(me.email, password) : null)
   if (!pending || !me.accountId) throw new Error('password_needed')
@@ -143,6 +144,7 @@ export async function newKeyAfterReset(me: Me, password?: string) {
 
 /** A new account recovery sheet; the old one stops working. */
 export async function newSheet(me: Me) {
+  notInSupport()
   const { amk } = keyState()
   if (!amk || !me.accountId) throw new Error('locked')
   const rec = k.random(32)
@@ -404,6 +406,7 @@ async function replaceCrk(me: Me, resume: boolean) {
 
 /** Replaces the club recovery key for another reason (a lost or exposed sheet), only while escrow is off; with escrow on the switch-off below does it. */
 export async function replaceRecoveryKey(me: Me) {
+  notInSupport()
   const { escrowAt } = await api.clubKeys()
   if (escrowAt) throw new Error('escrow_on')
   await replaceCrk(me, false)
