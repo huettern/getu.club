@@ -36,7 +36,7 @@ import { Live } from './act'
 import { ActingBar } from './ActingBar'
 import { ActingSwitch, Target, useSwitchView } from './ActingSwitch'
 import { Sheet } from './Sheet'
-import { KeyBar, OwnFingerprint, SheetPrint } from './KeyBar'
+import { KeyBar, OwnKey, SheetPrint } from './KeyBar'
 import { AdminKeys } from './Schluessel'
 import { keyState, resetKeys, useKeyState } from './crypto/store'
 import { AdminSupport, PlatformSupport, SupportBar, SupportEnded, SupportGate, useBinding } from './Support'
@@ -80,7 +80,7 @@ function More({ me, manager, switchClub, logout, feedback, openSwitch }: { me: M
             <button type="button" data-write className="more-row" onClick={() => (close(), feedback())}>{ICONS.fb}<span>Feedback senden</span><Icon name="chevron" size={18} /></button>
           </section>
           <button type="button" className="btn more-out" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
-          {!me.actingBy && <OwnFingerprint />}
+          {!me.actingBy && <OwnKey me={me} />}
           <VersionLine />
         </Sheet>
       )}

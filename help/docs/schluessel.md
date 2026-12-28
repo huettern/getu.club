@@ -26,7 +26,7 @@ Neu anmelden geht auch.
 
 ## Altes Passwort {#altes-passwort}
 
-Dein Passwort stammt aus der Zeit vor der Verschlüsselung. Damit lässt sich kein Schlüssel einrichten. Darum schickt dir die App eine E-Mail mit einem Link, über den du ein neues Passwort setzt.
+Dein Passwort stammt aus der Zeit vor der Verschlüsselung. Damit lässt sich kein Schlüssel einrichten. Wenn der Server E-Mails verschicken kann, schickt dir die App eine mit einem Link, über den du ein neues Passwort setzt. Sonst sagt sie dir, dass ein Admin dir den Link geben muss.
 
 1. Öffne den Link in der E-Mail. Schau auch im Spam-Ordner nach.
 2. Setze ein neues Passwort und tippe auf «Passwort setzen und anmelden». Die App richtet jetzt deinen Schlüssel ein.
@@ -47,11 +47,11 @@ Die App zeigt das Blatt einmal, wenn dein Schlüssel eingerichtet wird. Drucke e
 
 1. Setze ein neues Passwort über [«Passwort vergessen?»](anmelden.md).
 2. Tippe auf «Mit dem Blatt entsperren».
-3. Tippe alle Zeichen ab. Gross- und Kleinschreibung, Leerzeichen und Striche spielen keine Rolle.
+3. Tippe alle Zeichen ab. Gross- und Kleinschreibung, Leerzeichen und Striche spielen keine Rolle. Hast du die Seite inzwischen neu geladen, gib auch dein neues Passwort ein.
 
-**Blatt verloren?** Solange du dein Passwort kennst, funktioniert alles weiter. Hast du auch das Passwort neu gesetzt, wähle «Ich habe das Blatt nicht mehr». Du bekommst einen neuen Schlüssel und ein neues Blatt. Danach muss dich ein Admin neu [freigeben](#freigabe). Klappt es nicht, melde dich ab, melde dich neu an und versuche es nochmals.
+**Blatt verloren?** Solange du dein Passwort kennst, funktioniert alles weiter. Hast du auch das Passwort neu gesetzt, wähle «Ich habe das Blatt nicht mehr». Du bekommst einen neuen Schlüssel und ein neues Blatt. Danach muss dich ein Admin neu [freigeben](#freigabe).
 
-Admins können unter «Admin», «Schlüssel» mit «Neues Blatt erstellen» ein neues eigenes Blatt drucken. Das alte ist danach wertlos. Andere Mitglieder können das noch nicht.
+Ein neues eigenes Blatt erstellst du unter «Konto» (am Telefon «Mehr») mit «Neues Blatt erstellen». Dein Schlüssel muss dafür offen sein. Das alte Blatt ist danach wertlos.
 
 ## Vereinsschlüssel {#vereinsschluessel}
 
@@ -76,7 +76,7 @@ In der Liste stehen Personen mit neuem Schlüssel, mit geänderter Rolle oder so
 1. Prüfe Name und Rolle.
 2. Vergleiche bei Admins und J+S-Coaches persönlich die Prüfsumme: Bei dir steht «Prüfsumme des Schlüssels», bei der Person unter «Konto» (am Telefon «Mehr») «Prüfsumme deines Schlüssels». Ihr Schlüssel muss dafür offen sein.
 3. Vergleicht unter Admins auch die Prüfsumme der Mitgliederliste, die unter «Vereinsschlüssel» steht.
-4. Stimmt alles, klicke auf «Freigeben».
+4. Stimmt alles, klicke auf «Freigeben». Steht bei einer Person «Ist kein Mitglied mehr», klicke auf «Entfernen».
 
 Stimmt eine Prüfsumme nicht, gib die Person nicht frei und melde dich bei der Plattform.
 
@@ -96,7 +96,7 @@ Ein Verein braucht mindestens zwei Admins mit Schlüssel. Verliert einer seinen 
 
 Verlässt jemand den Verein, kennt diese Person den alten Vereinsschlüssel noch. Neue Schlüssel sorgen dafür, dass sie damit nichts lesen kann, was ihr danach verschlüsselt. Dasselbe gilt, wenn jemand eine Rolle verliert oder ein [Supportzugriff](admin-verein.md#supportzugriff) endet.
 
-1. Gib zuerst alle unter «Wartet auf Freigabe» frei, auch den Eintrag «Ist kein Mitglied mehr». Die App erstellt dabei meist gleich die neuen Schlüssel.
+1. Gib zuerst alle unter «Wartet auf Freigabe» frei und klicke bei «Ist kein Mitglied mehr» auf «Entfernen». Die App erstellt dabei meist gleich die neuen Schlüssel.
 2. Steht «Neue Schlüssel erstellen» danach noch da, klicke darauf.
 3. Klicke bei [«Daten verschlüsseln»](#daten-verschluesseln) auf «Jetzt verschlüsseln», falls noch etwas offen ist.
 
@@ -123,7 +123,7 @@ Klicke auf «Fertigstellen». Das Blatt bleibt dasselbe.
 
 Dieses Blatt ist der Notfallschlüssel des ganzen Vereins. Ihr braucht es, wenn Admins ihre Schlüssel verlieren. Es ist nicht dasselbe wie dein eigenes Blatt.
 
-Es wird einmal angezeigt, wenn du die Vereinsschlüssel einrichtest. Drucke es aus und bewahre es getrennt vom Computer auf, am besten bei einer Person, der der Vorstand vertraut. Wer es hat, kann alle Daten des Vereins öffnen. Ein verlorenes Blatt kannst du nicht nochmals anzeigen. Ein neues entsteht nur, wenn ihr eine eingeschaltete Treuhand ausschaltet.
+Es wird einmal angezeigt, wenn du die Vereinsschlüssel einrichtest. Drucke es aus und bewahre es getrennt vom Computer auf, am besten bei einer Person, der der Vorstand vertraut. Wer es hat, kann alle Daten des Vereins öffnen. Ein verlorenes Blatt kannst du nicht nochmals anzeigen. Ein Admin mit offenen Vereinsschlüsseln erstellt aber mit «Neues Vereinsblatt drucken» ein neues. Das alte funktioniert dann nicht mehr. Ist die Treuhand eingeschaltet, entsteht das neue Blatt beim Ausschalten.
 
 So benutzt du es:
 

@@ -31,7 +31,7 @@ Logging in again works too.
 
 ## Old password {#altes-passwort}
 
-Your password is from the time before encryption. It cannot be used to set up a key. That is why the app sends you an e-mail with a link for setting a new password.
+Your password is from the time before encryption. It cannot be used to set up a key. If the server can send e-mail, the app sends you one with a link for setting a new password. Otherwise it tells you to get the link from an admin.
 
 1. Open the link in the e-mail. Check your spam folder too.
 2. Set a new password and tap «Passwort setzen und anmelden» (set password and log in). The app now sets up your key.
@@ -52,11 +52,11 @@ The app shows the sheet once, when your key is set up. Print it and keep it safe
 
 1. Set a new password through [«Passwort vergessen?»](login.md) (forgotten password).
 2. Tap «Mit dem Blatt entsperren» (unlock with the sheet).
-3. Type all the characters. Upper and lower case, spaces and dashes do not matter.
+3. Type all the characters. Upper and lower case, spaces and dashes do not matter. If you have reloaded the page in the meantime, enter your new password too.
 
-**Lost the sheet?** As long as you know your password, everything keeps working. If you have also reset the password, choose «Ich habe das Blatt nicht mehr» (I no longer have the sheet). You get a new key and a new sheet. An admin must then [release](#freigabe) you again. If it does not work, log out, log in again and retry.
+**Lost the sheet?** As long as you know your password, everything keeps working. If you have also reset the password, choose «Ich habe das Blatt nicht mehr» (I no longer have the sheet). You get a new key and a new sheet. An admin must then [release](#freigabe) you again.
 
-Admins can print a new sheet of their own under «Admin», «Schlüssel» (keys) with «Neues Blatt erstellen» (create new sheet). The old one is then worthless. Other members cannot do this yet.
+You create a new sheet of your own under «Konto» (account; on the phone «Mehr», more) with «Neues Blatt erstellen» (create new sheet). Your key must be open for this. The old sheet is then worthless.
 
 ## Club key {#vereinsschluessel}
 
@@ -81,7 +81,7 @@ The list «Wartet auf Freigabe» shows people with a new key, with a changed rol
 1. Check the name and role.
 2. For admins and J+S coaches, compare the checksum in person: you see «Prüfsumme des Schlüssels» (checksum of the key), they see «Prüfsumme deines Schlüssels» (checksum of your key) under «Konto» (account; on the phone «Mehr», more). Their key must be open for this.
 3. Among admins, also compare the checksum of the member list, shown under «Vereinsschlüssel» (club keys).
-4. If everything matches, click «Freigeben» (release).
+4. If everything matches, click «Freigeben» (release). For a person marked «Ist kein Mitglied mehr» (is no longer a member), click «Entfernen» (remove).
 
 If a checksum does not match, do not release the person, and contact the platform.
 
@@ -101,7 +101,7 @@ A club needs at least two admins with a key. If one loses their key, the other c
 
 Someone who leaves the club still knows the old club key. New keys make sure they cannot use it to read what you encrypt afterwards. The same applies when someone loses a role or a [support access](admin-club.md#supportzugriff) ends.
 
-1. First release everyone under «Wartet auf Freigabe», including the entry «Ist kein Mitglied mehr» (is no longer a member). The app usually creates the new keys at the same time.
+1. First release everyone under «Wartet auf Freigabe», and click «Entfernen» (remove) for «Ist kein Mitglied mehr» (is no longer a member). The app usually creates the new keys at the same time.
 2. If «Neue Schlüssel erstellen» (create new keys) is still there, click it.
 3. Under [«Daten verschlüsseln»](#daten-verschluesseln) (encrypt data), click «Jetzt verschlüsseln» (encrypt now) if something is still open.
 
@@ -128,7 +128,7 @@ Click «Fertigstellen» (finish). The sheet stays the same.
 
 This sheet is the emergency key of the whole club. You need it if admins lose their keys. It is not the same as your own sheet.
 
-It is shown once, when you set up the club keys. Print it and keep it away from the computer, ideally with someone the committee trusts. Whoever has it can open all of the club's data. A lost sheet cannot be shown again. A new one is created only when you turn off escrow that was on.
+It is shown once, when you set up the club keys. Print it and keep it away from the computer, ideally with someone the committee trusts. Whoever has it can open all of the club's data. A lost sheet cannot be shown again. But an admin whose club keys are open can create a new one with «Neues Vereinsblatt drucken» (print new club sheet). The old one then stops working. With escrow on, the new sheet is created when you turn escrow off.
 
 How to use it:
 

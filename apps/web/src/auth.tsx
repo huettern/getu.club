@@ -88,7 +88,7 @@ export function Login() {
           (err instanceof KdfRefused
             ? 'Anmelden abgebrochen: Der Server verlangt zu schwache Einstellungen für dein Passwort. Gib es hier nicht ein und melde dich bei uns.'
             : err instanceof ApiError && err.code === 'invalid_credentials'
-              ? 'Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmt nicht. Falls dein Konto noch das alte Passwortverfahren nutzt, bekommst du eine E-Mail mit einem Link.'
+              ? 'Anmeldung fehlgeschlagen. E-Mail oder Passwort stimmt nicht.' + (club.passwordResetEnabled ? ' Falls dein Konto noch das alte Passwortverfahren nutzt, bekommst du eine E-Mail mit einem Link.' : '')
               : 'Anmelden hat nicht geklappt. Versuche es nochmals.'),
       )
     }

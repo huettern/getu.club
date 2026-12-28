@@ -370,6 +370,7 @@ export const api = {
   accountKey: () => req<AccountKey>('GET', '/account/key'),
   putAccountKey: (body: AccountKeyInput) => req<AccountKey>('PUT', '/account/key', body),
   putUnlock: (body: UnlockInput) => req<Unlock>('PUT', '/account/unlocks', body),
+  changePassword: (body: { currentAuthKey: string; password: Verifier; wrapped: string }) => req<void>('PUT', '/account/password', body),
   clubKeys: () => req<ClubKeys>('GET', '/club/keys'),
   putClubKeys: (wraps: ClubKeyWrapInput[]) => req<void>('PUT', '/club/keys', { wraps }),
   roster: () => req<{ entries: RosterRow[]; todo: RosterTodo[] }>('GET', '/club/roster'),

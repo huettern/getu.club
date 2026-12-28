@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, Me } from './api'
 import { RosterError } from './crypto/roster'
-import { loadClub, newKeyAfterReset, ownKeyWarning, settleKeys, unlockWithPassword, unlockWithSheet } from './crypto/flow'
+import { loadClub, newKeyAfterReset, newSheet, ownKeyWarning, settleKeys, unlockWithPassword, unlockWithSheet } from './crypto/flow'
 import { fingerprint } from './crypto/keys'
 import { setKeyState, useKeyState } from './crypto/store'
 import { Sheet } from './Sheet'
@@ -33,17 +33,22 @@ function Qr({ text }: { text: string }) {
   return <div className="sheet-qr" role="img" aria-label="QR-Code des Blatts" dangerouslySetInnerHTML={{ __html: svg }} />
 }
 
-const UPGRADE = 'Dein Konto hat noch ein altes Passwort. Wir haben dir eine E-Mail mit einem Link geschickt, über den du ein neues setzt.'
+const UPGRADE: Record<string, string> = {
+  upgrade: 'Dein Konto hat noch ein altes Passwort. Wir haben dir eine E-Mail mit einem Link geschickt, über den du ein neues setzt.',
+  upgrade_no_mail: 'Dein Konto hat noch ein altes Passwort. Bitte einen Admin, dir unter «Personen und Logins» mit «Passwort zurücksetzen» einen Link zu geben.',
+}
+const isUpgrade = (text: string) => Object.values(UPGRADE).includes(text)
 
 export const unlockError = (e: unknown) =>
   e instanceof ApiError && (e.code === 'login_locked' || e.code === 'rate_limited') ? 'Zu viele Versuche. Warte kurz und versuche es nochmals.'
     : e instanceof Error && e.message === 'bad_sheet' ? 'Das Blatt stimmt nicht. Prüfe die Zeichen und die letzten zwei.'
-      : e instanceof Error && e.message === 'upgrade' ? UPGRADE
+      : e instanceof Error && UPGRADE[e.message] ? UPGRADE[e.message]
         : 'Das hat nicht geklappt. Prüfe dein Passwort oder dein Blatt.'
 
 /** Opens the key again after a reload, with the password or the recovery sheet; after a password reset only the sheet works. */
 export function UnlockForm({ me }: { me: Me }) {
-  const { recoveryNeeded } = useKeyState()
+  const { recoveryNeeded, pending } = useKeyState()
+  const askPassword = recoveryNeeded && !pending
   const [bySheet, setBySheet] = useState(false)
   const byPassword = !(recoveryNeeded || bySheet)
   const [err, setErr] = useState('')
@@ -60,18 +65,25 @@ export function UnlockForm({ me }: { me: Me }) {
   }
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    const v = String(new FormData(e.currentTarget).get('v'))
-    return run(() => (byPassword ? unlockWithPassword(me, v) : unlockWithSheet(me, v)))
+    const f = new FormData(e.currentTarget)
+    const v = String(f.get('v'))
+    return run(() => (byPassword ? unlockWithPassword(me, v) : unlockWithSheet(me, v, String(f.get('pw') ?? ''))))
+  }
+  const newKey = (form: HTMLFormElement) => {
+    const password = String(new FormData(form).get('pw') ?? '')
+    if (askPassword && !password) return setErr('Gib zuerst dein neues Passwort ein.')
+    if (confirm('Ohne das Blatt bekommst du neue Schlüssel. Ein Admin muss dir danach die Vereinsschlüssel neu freigeben. Fortfahren?')) run(() => newKeyAfterReset(me, password))
   }
   return (
     <form className="auth-form" onSubmit={submit}>
       {recoveryNeeded && <p>Du hast ein neues Passwort gesetzt. Um deine Schlüssel zu öffnen, brauchst du dein Wiederherstellungsblatt.</p>}
       <label>{byPassword ? 'Passwort' : 'Wiederherstellungsblatt (alle Zeichen)'}<input name="v" type={byPassword ? 'password' : 'text'} autoComplete={byPassword ? 'current-password' : 'off'} autoCapitalize="none" spellCheck={false} required aria-describedby="unlock-err" /></label>
-      <p id="unlock-err" role="alert" className="error">{err}{err === UPGRADE && <> <HelpLink id="altes-passwort" /></>}</p>
+      {askPassword && <label>Dein neues Passwort<input name="pw" type="password" autoComplete="current-password" required /></label>}
+      <p id="unlock-err" role="alert" className="error">{err}{isUpgrade(err) && <> <HelpLink id="altes-passwort" /></>}</p>
       <button className="btn primary" disabled={busy}>{busy ? 'Einen Moment …' : 'Entsperren'}</button>
       {!recoveryNeeded && <button type="button" className="btn" onClick={() => setBySheet(byPassword)}>{byPassword ? 'Mit dem Blatt entsperren' : 'Mit dem Passwort entsperren'}</button>}
       {recoveryNeeded && (
-        <button type="button" className="btn" disabled={busy} onClick={() => confirm('Ohne das Blatt bekommst du neue Schlüssel. Ein Admin muss dir danach die Vereinsschlüssel neu freigeben. Fortfahren?') && run(() => newKeyAfterReset(me))}>
+        <button type="button" className="btn" disabled={busy} onClick={(e) => newKey(e.currentTarget.form!)}>
           Ich habe das Blatt nicht mehr
         </button>
       )}
@@ -79,10 +91,33 @@ export function UnlockForm({ me }: { me: Me }) {
   )
 }
 
-/** The fingerprint of this account's own signing key, from the unlocked key and not from the server, so an admin can compare it in person before approving. */
-export function OwnFingerprint() {
+/**
+ * The account's own key in the «Konto» menu, for every role: the fingerprint of the signing key (from the unlocked key and not from the server, so an admin can compare it
+ * in person before approving) and a new recovery sheet.
+ */
+export function OwnKey({ me }: { me: Me }) {
   const { acct } = useKeyState()
-  return acct ? <p className="muted sm">Prüfsumme deines Schlüssels: <code>{fingerprint(acct.sPk)}</code></p> : null
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  if (!acct) return null
+  const sheet = async () => {
+    if (!confirm('Neues Wiederherstellungsblatt erstellen? Das alte Blatt funktioniert danach nicht mehr.')) return
+    setBusy(true)
+    setErr('')
+    try {
+      await newSheet(me)
+    } catch {
+      setErr('Das hat nicht geklappt. Versuche es nochmals.')
+    }
+    setBusy(false)
+  }
+  return (
+    <>
+      <p className="muted sm">Prüfsumme deines Schlüssels: <code>{fingerprint(acct.sPk)}</code></p>
+      <button type="button" className="btn" disabled={busy} onClick={sheet}>Neues Blatt erstellen</button>
+      {err && <p role="alert" className="error">{err}</p>}
+    </>
+  )
 }
 
 const WARN = {
@@ -97,7 +132,7 @@ export function KeyBar({ me }: { me: Me }) {
   const club = useClub(me)
   const [unlock, setUnlock] = useState(false)
   useEffect(() => {
-    if (st.pending && !st.acct && !st.recoveryNeeded) settleKeys(me).catch((e) => setKeyState({ error: e instanceof Error && e.message === 'upgrade' ? UPGRADE : 'Dein Schlüssel konnte nicht eingerichtet oder geöffnet werden. Melde dich neu an.' }))
+    if (st.pending && !st.acct && !st.recoveryNeeded) settleKeys(me).catch((e) => setKeyState({ error: (e instanceof Error && UPGRADE[e.message]) || 'Dein Schlüssel konnte nicht eingerichtet oder geöffnet werden. Melde dich neu an.' }))
   }, [st.pending, st.acct, st.recoveryNeeded]) // `me` stays out: a changed object must not run the setup (and its `currentAuthKey` check) twice
   const admin = me.roles.includes('club_admin')
   const warn = club.error instanceof RosterError ? (club.error.code === 'fork' ? WARN.fork : WARN.bad) : club.data && ownKeyWarning(club.data) ? WARN.own : ''
@@ -106,7 +141,7 @@ export function KeyBar({ me }: { me: Me }) {
   const close = () => confirm('Hast du das Blatt gesichert? Es wird nicht noch einmal angezeigt.') && setKeyState({ sheet: undefined })
   return (
     <>
-      {st.error && <div className="email-banner" role="alert"><p>{st.error}{st.error === UPGRADE && <> <HelpLink id="altes-passwort" /></>}</p></div>}
+      {st.error && <div className="email-banner" role="alert"><p>{st.error}{isUpgrade(st.error) && <> <HelpLink id="altes-passwort" /></>}</p></div>}
       {c && c.readOnly.length > 0 && <div className="email-banner" role="alert"><p>Der Server bietet für deinen Verein einen älteren Schlüssel an, als dieses Gerät schon kannte. Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das in der Web-App mit «Schlüssel erneuern» beheben.</p>{admin && <Link className="btn" to="/admin/schluessel">Schlüssel erneuern</Link>}</div>}
       {warn && <div className="email-banner" role="alert"><p><strong>Warnung.</strong> {warn} Gib vorerst keine Daten ein und sprich mit deinem Admin.</p></div>}
       {/* shortcut: a locked key is assumed to mean an account key exists (the server is not asked), so a member who never set one up sees this too; ask `GET /account/key` if that matters */}
@@ -152,7 +187,7 @@ export function SheetPrint() {
             <p>Beim Abtippen sind Gross- und Kleinschreibung, Leerzeichen und Striche egal. Die letzten zwei Zeichen sind die Prüfsumme.</p>
           </>
         ) : (
-          <p role="status">Das Blatt wird nur einmal angezeigt. Erstelle bei Bedarf ein neues unter «Schlüssel» im Admin-Bereich.</p>
+          <p role="status">Das Blatt wird nur einmal angezeigt. Ein neues eigenes Blatt erstellst du unter «Konto» (am Telefon «Mehr»). Admins drucken ein neues Vereinsblatt unter «Schlüssel».</p>
         )}
       </article>
     </div>

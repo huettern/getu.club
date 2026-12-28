@@ -3,7 +3,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, APP_VERSION, Me } from './api'
 import { hasFeature } from './club'
-import { OwnFingerprint } from './KeyBar'
+import { OwnKey } from './KeyBar'
 import { Icon } from './icons'
 import { Live } from './act'
 import { Sheet } from './Sheet'
@@ -100,7 +100,7 @@ export function Account({ me, switchClub, logout, openSwitch }: { me: Me; switch
           {me.platformAdmin && !plat && <Link data-write className="btn" to="/plattform" onClick={() => setOpen(false)}>Plattform (alle Vereine)</Link>}
           <a className="btn" href="/hilfe/">Hilfe</a>
           <button className="btn" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
-          {!me.actingBy && <OwnFingerprint />}
+          {!me.actingBy && <OwnKey me={me} />}
           <VersionLine />
         </div>
       )}

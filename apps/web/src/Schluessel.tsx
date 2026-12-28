@@ -3,7 +3,7 @@ import { useOutletContext } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, Me, RosterTodo } from './api'
 import { errText } from './act'
-import { approve, crkIncomplete, recoverClubKeys, escrowOff, escrowOn, newSheet, renewKeys, wrapCrk, rotate, setupClub } from './crypto/flow'
+import { approve, crkIncomplete, recoverClubKeys, escrowOff, escrowOn, newSheet, renewKeys, wrapCrk, replaceRecoveryKey, rotate, setupClub } from './crypto/flow'
 import { ESCROW_PK, fingerprint, unb64 } from './crypto/keys'
 import { reseal, type ResealResult } from './crypto/reseal'
 import { RosterError } from './crypto/roster'
@@ -22,7 +22,7 @@ const ACTION: Record<RosterTodo['action'], string> = {
 /** Admin page «Schlüssel»: the account's recovery sheet, the club's keys and roster, what waits for release, rotation and the escrow switch. */
 export function AdminKeys() {
   const me = useOutletContext<Me>()
-  const { acct, support } = useKeyState()
+  const { acct, support, fields } = useKeyState()
   const qc = useQueryClient()
   const club = useClub(me)
   const people = useQuery({ queryKey: ['people'], queryFn: api.people, enabled: !!acct })
@@ -51,6 +51,8 @@ export function AdminKeys() {
   const rotating = c?.keys.scopes.filter((s) => s.rotate).map((s) => s.scope) ?? []
   const setUp = !!c?.roster.head
   const escrowOnNow = !!c?.keys.escrowAt
+  // A new club sheet opens only what this admin holds, so every current key has to be open here.
+  const clubOpen = !!c && !c.readOnly.length && !!fields?.bk && [1, 2, 3].every((s) => fields.current.has(s))
   const escrowSubmit = (e: FormEvent<HTMLFormElement>) => (e.preventDefault(), run(() => escrowOn(me, String(new FormData(e.currentTarget).get('sheet')))))
   return (
     <>
@@ -96,7 +98,7 @@ export function AdminKeys() {
             {c.todo.map((t) => (
               <li key={t.accountId + t.action}>
                 <strong>{name(t.personId)}</strong>: {ACTION[t.action]}. {t.action !== 'remove' && <>Du gibst frei als: {roleLabels(t.roles) || 'keine Rolle'}. </>}{t.sPk && t.action !== 'role' && <>Prüfsumme des Schlüssels: <code>{fingerprint(unb64(t.sPk))}</code>. </>}
-                <button type="button" className="btn" disabled={busy} aria-label={`${name(t.personId)} freigeben`} onClick={() => run(() => approve(me, t))}>Freigeben</button>
+                <button type="button" className="btn" disabled={busy} aria-label={`${name(t.personId)} ${t.action === 'remove' ? 'entfernen' : 'freigeben'}`} onClick={() => run(() => approve(me, t))}>{t.action === 'remove' ? 'Entfernen' : 'Freigeben'}</button>
               </li>
             ))}
           </ul>
@@ -130,6 +132,14 @@ export function AdminKeys() {
             <label>Wiederherstellungsblatt des Vereins<input name="club-sheet" autoComplete="off" autoCapitalize="none" spellCheck={false} required /></label>
             <button className="btn" disabled={busy}>Öffnen</button>
           </form>
+        </section>
+      )}
+
+      {c && setUp && clubOpen && !escrowOnNow && (
+        <section>
+          <h2>Vereinsblatt verloren?</h2>
+          <p>Mit einem neuen Vereinsblatt funktioniert das alte nicht mehr. Bricht es ab, klicke nochmals: Es gilt nur das zuletzt angezeigte Blatt.</p>
+          <button type="button" className="btn" disabled={busy} onClick={() => confirm('Neues Vereinsblatt erstellen? Das alte Blatt funktioniert danach nicht mehr.') && run(() => replaceRecoveryKey(me))}>Neues Vereinsblatt drucken</button>
         </section>
       )}
 

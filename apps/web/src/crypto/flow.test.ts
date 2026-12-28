@@ -19,6 +19,12 @@ const srv = vi.hoisted(() => ({
   rotate: [] as number[],
   afterCrk: null as null | (() => void), // runs once after the next replaced recovery_key entry
   stale: [] as (() => void)[], // one entry per next put: runs, then the put answers 409 `roster_stale`
+  authKey: '', // what the server accepts as the current password
+  putKeyError: '',
+  changes: [] as unknown[],
+  newKeys: [] as unknown[],
+  mail: true,
+  mails: 0,
 }))
 vi.mock('../api', async (orig) => {
   const m = await orig<typeof import('../api')>()
@@ -28,6 +34,11 @@ vi.mock('../api', async (orig) => {
     api: {
       accountKey: async () => (srv.key ?? Promise.reject(err(404, 'key_missing'))),
       putUnlock: async (u: unknown) => void srv.unlocks.push(u),
+      prelogin: async () => ({ salt: 'AAAAAAAAAAAAAAAAAAAAAA', opsLimit: 3, memLimit: 67108864 }),
+      changePassword: async (b: { currentAuthKey: string }) => (b.currentAuthKey === srv.authKey ? void srv.changes.push(b) : Promise.reject(err(401, 'invalid_credentials'))),
+      putAccountKey: async (b: { currentAuthKey: string }) => (b.currentAuthKey !== srv.authKey ? Promise.reject(srv.putKeyError ? err(409, srv.putKeyError) : err(401, 'invalid_credentials')) : void srv.newKeys.push(b)),
+      loginPage: async () => ({ passwordResetEnabled: srv.mail }),
+      passwordReset: async () => void srv.mails++,
       roster: async () => ({ entries: srv.rows, todo: srv.todo }),
       appendRoster: async (entry: string, sig: string) => {
         if (srv.failAppend && --srv.failAppend === 0) throw err(500, 'internal')
@@ -63,7 +74,7 @@ vi.mock('../api', async (orig) => {
   }
 })
 import * as k from './keys'
-import { approve, escrowOff, escrowOn, wrapCrk, loadClub, readFloor, renewKeys, recoverClubKeys, replaceRecoveryKey, rotate, settleKeys, setupClub, unlockWithSheet } from './flow'
+import { approve, escrowOff, escrowOn, wrapCrk, loadClub, readFloor, renewKeys, recoverClubKeys, newKeyAfterReset, replaceRecoveryKey, rotate, settleKeys, setupClub, unlockWithSheet } from './flow'
 import { resetKeys, keyState } from './store'
 import { makeEntry, NIL, rowsOf, verifyRoster } from './roster'
 import { parseSheet, sheetText } from './sheet'
@@ -82,7 +93,7 @@ const todoOf = (a: k.Account, action: RosterTodo['action'], roles: string[]) =>
 const wrapsOf = (account: string | null) => srv.wraps.filter((w) => w.accountId === account).map((w) => w.scope).sort((a, b) => a - b)
 
 beforeEach(() => {
-  Object.assign(srv, { key: null, rows: [], wraps: [], todo: [], puts: [], unlocks: [], failAppend: 0, failPut: 0, escrowAt: null, rotate: [], stale: [], afterCrk: null, escrows: 0 })
+  Object.assign(srv, { key: null, rows: [], wraps: [], todo: [], puts: [], unlocks: [], authKey: '', putKeyError: '', changes: [], newKeys: [], mail: true, mails: 0, failAppend: 0, failPut: 0, escrowAt: null, rotate: [], stale: [], afterCrk: null, escrows: 0 })
   store.clear()
   resetKeys({ acct: k.newAccount(ADMIN) })
 })
@@ -335,12 +346,63 @@ describe('409 on wraps (ADR 0023 decision 2)', () => {
   })
 })
 
+describe('after a reset and a reload (no password in memory)', () => {
+  const salt = k.unb64('AAAAAAAAAAAAAAAAAAAAAA')
+  const authKeyOf = (password: string) => k.b64(k.derive(password, { salt, ops: k.MIN_OPS, mem: k.MIN_MEM }).authKey)
+
+  it('the sheet opens the key and links the typed password, which the server has to accept', async () => {
+    const a = k.newAccount(ADMIN)
+    const amk = k.random(32)
+    const rec = k.random(32)
+    const row = (method: 'recovery', wrapKey: Uint8Array) => ({ id: 'u', method, methodId: '', wrapped: k.b64(k.wrapAmk(wrapKey, amk, ADMIN, method)), createdAt: '' })
+    srv.key = { suite: 1, xPk: k.b64(a.xPk), sPk: k.b64(a.sPk), sig: k.b64(selfSig(a)), sealAmk: k.b64(k.sealAmk(amk, a)), createdAt: '', unlocks: [row('recovery', k.recoveryWrapKey(rec))] } satisfies AccountKey
+    srv.authKey = authKeyOf('new password')
+    resetKeys({ recoveryNeeded: true })
+    await expect(unlockWithSheet(me, sheetText(rec))).rejects.toThrow('password_needed')
+    await expect(unlockWithSheet(me, sheetText(rec), 'a typo')).rejects.toThrow('invalid_credentials')
+    expect(keyState().acct).toBeUndefined()
+    await unlockWithSheet(me, sheetText(rec), 'new password')
+    expect(keyState().acct).toBeDefined()
+    const sent = srv.changes[0] as { password: { salt: string; opsLimit: number; memLimit: number }; wrapped: string }
+    const { unlockKey } = k.derive('new password', { salt: k.unb64(sent.password.salt), ops: sent.password.opsLimit, mem: sent.password.memLimit })
+    expect(k.hex(k.unwrapAmk(unlockKey, ADMIN, 'password', new Uint8Array(), k.unb64(sent.wrapped)))).toBe(k.hex(amk))
+  })
+
+  it('a new key without the sheet takes the typed password', async () => {
+    srv.authKey = authKeyOf('new password')
+    resetKeys({ recoveryNeeded: true })
+    await expect(newKeyAfterReset(me)).rejects.toThrow('password_needed')
+    await expect(newKeyAfterReset(me, 'a typo')).rejects.toThrow('invalid_credentials')
+    await newKeyAfterReset(me, 'new password')
+    expect(srv.newKeys).toHaveLength(1)
+    expect(keyState().sheet?.club).toBe(false)
+  })
+})
+
+describe('an old password', () => {
+  it.each([[true, 'upgrade', 1], [false, 'upgrade_no_mail', 0]])('mail possible %s: rejects with %s', async (mail, error, mails) => {
+    Object.assign(srv, { mail, putKeyError: 'password_upgrade_required' })
+    resetKeys({ pending: { authKey: k.random(32), unlockKey: k.random(32) } })
+    await expect(settleKeys(me)).rejects.toThrow(new RegExp(`^${error}$`))
+    expect(srv.mails).toBe(mails)
+  })
+})
+
 describe('read-only scopes and the club sheet', () => {
   it('rotate refuses a scope below the floor; wrapping is refused too', async () => {
     await setupClub(me)
     store.set(`getu.epochFloor.${me.club!.id}`, JSON.stringify({ 1: 5 }))
     await expect(rotate(me, [1])).rejects.toThrow('read_only')
     await expect(wrapCrk(me)).rejects.toThrow('read_only')
+  })
+
+  it('a new club sheet stops the old one and opens the club keys', async () => {
+    await setupClub(me)
+    const old = keyState().sheet!.text
+    await replaceRecoveryKey(me)
+    const fresh = keyState().sheet!.text
+    await expect(recoverClubKeys(me, old)).rejects.toThrow('bad_sheet')
+    expect(await recoverClubKeys(me, fresh)).toBeGreaterThan(0)
   })
 
   it('opens the club keys with the club sheet only, and refuses another sheet', async () => {

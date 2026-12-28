@@ -32,11 +32,16 @@ export async function login(email: string, password: string) {
 }
 
 /** A new password: a fresh salt and the default parameters, sent as a verifier (`PasswordVerifier`). */
-export async function acceptInvite(token: string, password: string) {
-  await k.loadSodium()
+function newVerifier(password: string) {
   const kdf = { salt: k.random(16), ops: k.MIN_OPS, mem: k.MIN_MEM }
   const d = k.derive(password, kdf)
-  const me = await api.acceptInvite(token, { password: { salt: k.b64(kdf.salt), opsLimit: kdf.ops, memLimit: kdf.mem, authKey: k.b64(d.authKey) } })
+  return { d, verifier: { salt: k.b64(kdf.salt), opsLimit: kdf.ops, memLimit: kdf.mem, authKey: k.b64(d.authKey) } }
+}
+
+export async function acceptInvite(token: string, password: string) {
+  await k.loadSodium()
+  const { d, verifier } = newVerifier(password)
+  const me = await api.acceptInvite(token, { password: verifier })
   resetKeys({ pending: d })
   return me
 }
@@ -82,8 +87,10 @@ async function run(me: Me, pending: k.Derived, verified = false) {
       return await setup(me.accountId, pending)
     } catch (e) {
       if (e instanceof ApiError && e.code === 'password_upgrade_required') {
-        if (me.email) await api.passwordReset(me.email).catch(() => {}) // The mail is the way forward: the client never sends the password.
-        throw new Error('upgrade')
+        // The mail is the way forward: the client never sends the password. `passwordResetEnabled` is false while the server cannot send it.
+        const mails = !!me.email && !!(await api.loginPage().catch(() => null))?.passwordResetEnabled
+        const sent = mails && (await api.passwordReset(me.email!).then(() => true, () => false))
+        throw new Error(sent ? 'upgrade' : 'upgrade_no_mail')
       }
       if (!(e instanceof ApiError && e.code === 'key_exists')) throw e
       key = await api.accountKey() // A parallel setup won: open its key.
@@ -100,8 +107,12 @@ export async function unlockWithPassword(me: Me, password: string) {
   await run(me, await derivePassword(me.email, password))
 }
 
-/** The recovery sheet opens the key; with a password just chosen (after a reset) the password row comes back. Rejects on a sheet that does not match. */
-export async function unlockWithSheet(me: Me, text: string) {
+/**
+ * The recovery sheet opens the key; after a reset the password row is written again, so the new password opens it from now on. After a reload no password is in memory:
+ * `password` is then needed, and only the server can judge it (`PUT /account/password`, a change to the same password). Rejects on a sheet or password that does not match.
+ */
+export async function unlockWithSheet(me: Me, text: string, password?: string) {
+  notInSupport()
   await k.loadSodium()
   const secret = parseSheet(text)
   const key = await api.accountKey()
@@ -109,14 +120,24 @@ export async function unlockWithSheet(me: Me, text: string) {
   if (!secret || !row || !me.accountId) throw new Error('bad_sheet')
   const amk = k.unwrapAmk(k.recoveryWrapKey(secret), me.accountId, 'recovery', NO_ID, k.unb64(row.wrapped))
   const { pending } = keyState()
-  if (pending) await api.putUnlock({ method: 'password', methodId: '', wrapped: k.b64(k.wrapAmk(pending.unlockKey, amk, me.accountId, 'password')) })
+  if (!key.unlocks.some((u) => u.method === 'password')) {
+    const wrapped = (unlockKey: Uint8Array) => k.b64(k.wrapAmk(unlockKey, amk, me.accountId!, 'password'))
+    if (pending) await api.putUnlock({ method: 'password', methodId: '', wrapped: wrapped(pending.unlockKey) })
+    else {
+      if (!me.email || !password) throw new Error('password_needed')
+      const typed = await derivePassword(me.email, password)
+      const { d, verifier } = newVerifier(password)
+      await api.changePassword({ currentAuthKey: k.b64(typed.authKey), password: verifier, wrapped: wrapped(d.unlockKey) })
+    }
+  }
   open(me.accountId, key, amk)
 }
 
 /** After a reset without the sheet: a new key pair; a club admin has to share the club keys again. */
-export async function newKeyAfterReset(me: Me) {
-  const { pending } = keyState()
-  if (!pending || !me.accountId) throw new Error('locked')
+export async function newKeyAfterReset(me: Me, password?: string) {
+  // After a reload the typed password is derived again; `PUT /account/key` refuses a wrong one.
+  const pending = keyState().pending ?? (me.email && password ? await derivePassword(me.email, password) : null)
+  if (!pending || !me.accountId) throw new Error('password_needed')
   await setup(me.accountId, pending)
 }
 
