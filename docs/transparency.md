@@ -26,6 +26,8 @@ Metadata that stays in plaintext after encryption. Sources: [threat model, secti
 - Login times and IP addresses in the logs, kept 14 days.
 - Platform admins' list of all accounts: e-mail, login state, and per club the person id and highest coach role, without names. Every opening is written to the platform audit log.
 - Push tokens and device platform.
+- Registering a club: the e-mail address and a hash of the link, kept 24 hours (at most one hour longer). The first admin's name is in plaintext until their keys exist. Which version of the processing agreement and club terms was accepted, when and by which account, is kept with the club.
+- Deleting one's account takes effect at once and removes login, address, keys, sessions and devices; the address in the platform log is replaced. The person entry and past records stay with the club. A club deleted by its last admin is suspended for 60 days, then deleted.
 - Privacy acceptance: account id, policy version, time and channel, kept 3 years after the account closes.
 
 **Clubs and roles**
@@ -58,10 +60,12 @@ Metadata that stays in plaintext after encryption. Sources: [threat model, secti
 **Logs**
 
 - Request counts per day, route pattern and app version, with no person or address.
-- Platform audit log: actor, time, e-mail addresses and club names, never a person's name.
+- Platform audit log: actor, time, e-mail addresses and club names, never a person's name. The address of a deleted account is replaced.
+- Server logs: IP address, method, route pattern, status and ids; no names and no link tokens.
+- A club admin can act as a member with a coach role (not another admin), for at most 12 hours. The change log records both member ids.
 - Change log of each club: ids, codes, counts, dates, field names and role codes, no names or amounts.
 - Push send log (90 days) and outgoing mail (deleted 7 days after its last attempt).
-- Support grants and their access logs, once support access is in use (see below).
+- Support grants and their access logs (see below).
 
 ## What the platform cannot read once a club has set up its keys
 
@@ -69,9 +73,13 @@ Once a club has set up its keys, the values in its sealed (`_ct`) columns are en
 
 Today the plaintext columns still stay beside the sealed ones, so the platform can still read these values today. A later release (R3 in [ADR 0020](adr/0020-encryption-schema.md)) drops them. The platform then sees the sealed values and the metadata listed above.
 
+## Export and end of contract
+
+There is no full export of a club's data yet. In the web app a club can download the J+S files per course (NDS file and table), the pay statement and the change log (CSV), and print routines and the recovery sheet. After the contract ends the club is suspended and its data kept 60 days; during that time the platform reactivates it on request so that an admin can take the data from the web app ([ADR 0027](adr/0027-account-deletion.md), decision 7).
+
 ## Support access
 
-[ADR 0024](adr/0024-support-grants.md) sets the design; the steps listed there build it.
+[ADR 0024](adr/0024-support-grants.md) describes the design.
 
 - Support works only with a grant that a club admin creates. The grant names scopes, an end time between 1 hour and 7 days, and a reason written for the platform team, which is stored in plaintext.
 - Support sessions are read-only: the only writes that pass end the session. Requests for club data are refused once the grant has ended.

@@ -8,7 +8,7 @@ Version [1.0] · gültig ab [Datum]
 
 ## 1. Geltung
 
-Diese Bedingungen gelten zwischen [Betreiber] («Plattform») und dem Verein, für den eine Person mit Admin-Rolle getu.club einrichtet. Die Person bestätigt, dass sie den Verein dafür vertreten darf.
+Diese Bedingungen gelten zwischen [Betreiber] («Plattform») und dem Verein, für den eine Person mit Admin-Rolle getu.club einrichtet. Die Person bestätigt, dass sie den Verein dafür vertreten darf. Registriert sie den Verein selbst, nimmt sie diese Bedingungen und den Auftragsbearbeitungsvertrag dabei an; die Plattform speichert Version, Zeitpunkt und Kontonummer beim Verein.
 
 ## 2. Leistungen
 
@@ -44,7 +44,9 @@ Die Plattform bemüht sich um hohe Verfügbarkeit, garantiert aber keine bestimm
 
 ## 7. Daten bei Vertragsende
 
-Der Verein kann jederzeit kündigen. Nach Kündigung oder Sperrung kann der Verein seine Daten während 60 Tagen exportieren; danach werden sie gelöscht (Einzelheiten im Auftragsbearbeitungsvertrag).
+Der Verein kann jederzeit durch Mitteilung an die Plattform kündigen. Löscht der einzige Admin sein Konto und wählt dabei «Verein mitlöschen», gilt das als Kündigung.
+
+Einen Gesamtexport gibt es derzeit nicht; was der Verein selbst herunterladen kann, steht in Ziffer 11.2 des Auftragsbearbeitungsvertrags. Nach der Kündigung ist der Verein gesperrt, und seine Daten bleiben 60 Tage erhalten. In dieser Frist kann er bei der Plattform verlangen, wieder freigeschaltet zu werden, um Daten in der Web-App anzusehen und herunterzuladen. Danach werden sie gelöscht.
 
 ## 8. Sperrung
 

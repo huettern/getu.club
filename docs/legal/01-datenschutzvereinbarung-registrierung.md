@@ -20,6 +20,7 @@ getu.club ist eine Plattform, auf der Sportvereine ihre Trainings, Leitungen, An
 | Daten | Wozu | Wer sieht sie im Klartext |
 |---|---|---|
 | E-Mail-Adresse, Zeitpunkt der Anmeldungen, IP-Adresse (14 Tage in Protokollen) | Login, Sicherheit, Missbrauchsschutz | Plattform |
+| Bei der Registrierung eines neuen Vereins: E-Mail-Adresse und ein Prüfwert des Registrierungs-Links (24 Stunden, höchstens eine Stunde länger) | Link zustellen, Missbrauchsschutz | Plattform |
 | Vereinszugehörigkeit und Rolle (z. B. Leitung, Hauptleitung, Admin) | Zugriffsrechte | Plattform und dein Verein |
 | Dein Vorname, Nachname und der daraus gebildete Anzeigename (z. B. «Lea Z.»), Kontaktangaben, Geburtsjahr | Vereinsorganisation | **nur Mitglieder deines Vereins** mit passender Rolle (verschlüsselt, siehe Ziffer 4) |
 | Wann du welche Leitung übernimmst, Abwesenheiten (Art, Datum) | Trainingsplanung | Plattform als Zeitpunkt und Kennnummer, dein Verein vollständig |
@@ -27,11 +28,11 @@ getu.club ist eine Plattform, auf der Sportvereine ihre Trainings, Leitungen, An
 | Gerätekennung für Mitteilungen (Push-Token) | Erinnerungen aufs Handy | Plattform, Apple oder Google (ohne Inhalt) |
 | Rückmeldungen, die du freiwillig sendest, auf Wunsch mit Bildschirmfoto | Fehler beheben | Plattform-Team (verschlüsselt an das Support-Team) |
 
-Wir speichern **keine** AHV-Nummern, Gesundheitsdaten, Fotos von Teilnehmenden, Zahlungsdaten und **keine** Daten zu Werbezwecken. Es gibt kein Tracking und keine Analyse-Dienste Dritter.
+Wir speichern **keine** AHV-Nummern, Gesundheitsdaten, Fotos von Teilnehmenden, Zahlungsdaten und **keine** Daten zu Werbezwecken. Es gibt kein Tracking und keine Analyse-Dienste Dritter. In den Protokollen der Server und im Änderungsprotokoll deines Vereins stehen Kennnummern, Codes und Anzahlen, keine Namen; das Protokoll der Plattform nennt Konten mit ihrer E-Mail-Adresse.
 
 ## 3. Wo die Daten liegen
 
-Die Plattform läuft auf Servern in der Schweiz. Der gesamte Datenverkehr läuft über Cloudflare (Cloudflare, Inc., USA und weltweit), also im Ausland: Cloudflare beendet die Verbindung und leitet sie weiter, sieht dabei also IP-Adresse, Webadressen (URLs), Sitzungsdaten, bei der Anmeldung einen aus deinem Passwort abgeleiteten Anmeldeschlüssel (nicht das Passwort selbst; er erlaubt die Anmeldung, öffnet aber keine verschlüsselten Inhalte) und alle nicht Ende-zu-Ende verschlüsselten Inhalte im Klartext. Nur ältere App-Versionen senden bei der Anmeldung noch das Passwort selbst, bis wir ihren Zugang abschalten; Cloudflare sieht es dann. Für die USA gilt: Cloudflare, Inc. ist nach dem Datenschutzrahmen Schweiz–USA (Swiss–US Data Privacy Framework) zertifiziert, damit gilt der Datenschutz dort als angemessen. Fällt das weg, gelten die Standardvertragsklauseln in [Cloudflares Datenbearbeitungsvereinbarung](https://www.cloudflare.com/cloudflare-customer-dpa/). Auswertungen zum Verkehr (darin auch IP-Adressen) können wir bei Cloudflare mindestens 30 Tage lang einsehen. Wie lange Cloudflare seine eigenen Netzwerkprotokolle aufbewahrt, legt Cloudflare [nach eigenen Regeln](https://www.cloudflare.com/privacypolicy/) fest. E-Mails versendet der Dienst Brevo (Sendinblue SAS, Frankreich, Server in der EU); die E-Mails enthalten ausser deiner Adresse und deinem Vornamen keine Personendaten. Für Mitteilungen auf das Handy nutzen wir Apple (APNs) und Google (Firebase Cloud Messaging); diese erhalten nur eine Gerätekennung und keinen Inhalt mit Namen. Die Liste aller Unterauftragsbearbeiter findest du unter [URL].
+Die Plattform läuft auf Servern in der Schweiz. Der gesamte Datenverkehr läuft über Cloudflare (Cloudflare, Inc., USA und weltweit), also im Ausland: Cloudflare beendet die Verbindung und leitet sie weiter, sieht dabei also IP-Adresse, Webadressen (URLs), Sitzungsdaten, bei der Anmeldung einen aus deinem Passwort abgeleiteten Anmeldeschlüssel (nicht das Passwort selbst; er erlaubt die Anmeldung, öffnet aber keine verschlüsselten Inhalte) und alle nicht Ende-zu-Ende verschlüsselten Inhalte im Klartext. Nur ältere App-Versionen senden bei der Anmeldung noch das Passwort selbst, bis wir ihren Zugang abschalten; Cloudflare sieht es dann. Für die USA gilt: Cloudflare, Inc. ist nach dem Datenschutzrahmen Schweiz–USA (Swiss–US Data Privacy Framework) zertifiziert, damit gilt der Datenschutz dort als angemessen. Fällt das weg, gelten die Standardvertragsklauseln in [Cloudflares Datenbearbeitungsvereinbarung](https://www.cloudflare.com/cloudflare-customer-dpa/). Auswertungen zum Verkehr (darin auch IP-Adressen) können wir bei Cloudflare mindestens 30 Tage lang einsehen. Wie lange Cloudflare seine eigenen Netzwerkprotokolle aufbewahrt, legt Cloudflare [nach eigenen Regeln](https://www.cloudflare.com/privacypolicy/) fest. E-Mails versendet der Dienst Brevo (Sendinblue SAS, Frankreich, Server in der EU); die E-Mails enthalten keine Namen, sondern nur deine Adresse und den Text (mit Link und allenfalls dem Vereinsnamen). Für Mitteilungen auf das Handy nutzen wir Apple (APNs) und Google (Firebase Cloud Messaging); diese erhalten nur eine Gerätekennung und keinen Inhalt mit Namen. Die Liste aller Unterauftragsbearbeiter findest du unter [URL].
 
 ## 4. Verschlüsselung und ihre Grenzen
 
@@ -43,15 +44,19 @@ Die Web-App wird von der Plattform ausgeliefert. Wir veröffentlichen jede Versi
 
 **Wichtig:** Vergisst du dein Passwort, kannst du es zurücksetzen, aber die verschlüsselten Daten siehst du erst wieder mit deinem **Wiederherstellungsblatt** oder wenn dir ein Admin deines Vereins den Zugang neu freigibt. Bewahre das Wiederherstellungsblatt sicher auf.
 
+**Admins deines Vereins können als du handeln.** Eine Person mit Admin-Rolle deines Vereins kann die App so sehen und bedienen wie du, zum Beispiel um eine telefonisch gemeldete Abwesenheit einzutragen. Das geht, wenn du ein Login und eine Leitungsrolle hast und selbst nicht Admin bist. Sie sieht dabei, was du siehst (auch deine Abwesenheiten, Aufgaben und deine Entschädigung), aber sie kann weder deine E-Mail-Adresse noch dein Passwort oder deine Schlüssel ändern. Jedes solche Handeln steht im Protokoll deines Vereins als «Admin als du»; es endet spätestens nach 12 Stunden. Du wirst nicht benachrichtigt.
+
 ## 5. Wie lange
 
-- Dein Konto bleibt, bis du es schliesst. Konten, die 24 Monate nicht genutzt werden, erinnern wir per E-Mail und schliessen sie nach weiteren 3 Monaten.
+- Dein Konto bleibt, bis du es löschst (Ziffer 6). Konten, die 24 Monate nicht genutzt werden, erinnern wir per E-Mail und schliessen sie nach weiteren 3 Monaten.
 - Vereinsdaten bewahrt dein Verein so lange auf, wie es für J+S und den Verein nötig ist, und löscht sie danach.
 - Sicherungskopien werden nach spätestens 12 Monaten überschrieben; sie enthalten die Vereinsdaten nur verschlüsselt.
 
 ## 6. Deine Rechte
 
-Du kannst jederzeit Auskunft verlangen, falsche Daten berichtigen lassen, eine Kopie deiner Daten in einem gängigen Format erhalten und dein Konto schliessen. Vieles davon geht direkt in deinem Profil. Für Vereinsdaten wende dich an deinen Verein; die Plattform hilft dem Verein dabei. Du kannst dich beim Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten (EDÖB) beschweren.
+Du kannst jederzeit Auskunft verlangen, falsche Daten berichtigen lassen, auf Anfrage eine Kopie deiner Daten in einem gängigen Format erhalten und dein Konto löschen. Für Vereinsdaten wende dich an deinen Verein; die Plattform hilft dem Verein dabei. Du kannst dich beim Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten (EDÖB) beschweren.
+
+**Konto löschen.** Du kannst dein Konto in der Web-App und in den Apps selbst löschen («Konto löschen», mit Passwort). Die Löschung wirkt sofort: Login, E-Mail-Adresse, Passwort-Prüfwert, Schlüssel, Sitzungen und Gerätekennungen werden gelöscht, deine künftigen Leitungseinsätze werden frei, und du erhältst eine Bestätigung per E-Mail. Beim Verein bleiben dein Eintrag als Person (mit Name, ohne Konto), vergangene Anwesenheiten und Einsätze, Abwesenheiten, Hinweise, Listen, Wettkampfresultate und Protokolleinträge; der Verein kann deinen Namen danach entfernen. Im Mitgliederprotokoll des Vereins bleibt deine Kontonummer, solange der Verein besteht. Der Nachweis deiner Zustimmung bleibt 3 Jahre. Sicherungskopien werden nach spätestens 12 Monaten überschrieben. Bist du der einzige Admin eines Vereins, machst du zuerst ein anderes Mitglied zum Admin, oder du löschst den Verein mit: Er wird dann sofort gesperrt und nach 60 Tagen mit allen Daten gelöscht.
 
 ## 7. Jugendliche
 
@@ -59,7 +64,7 @@ Bist du jünger als [16] Jahre, brauchst du für ein eigenes Konto das Einverst�
 
 ## 8. Änderungen
 
-Ändert sich diese Vereinbarung, zeigen wir dir die neue Version beim nächsten Login. Du kannst sie annehmen oder dein Konto schliessen. Die Version, der du zugestimmt hast, kannst du jederzeit in deinem Profil lesen.
+Ändert sich diese Vereinbarung, zeigen wir dir die neue Version beim nächsten Login. Du kannst sie annehmen oder dein Konto löschen. Die Version, der du zugestimmt hast, kannst du jederzeit in deinem Profil lesen.
 
 ## 9. Kontakt
 

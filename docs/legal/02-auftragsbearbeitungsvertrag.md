@@ -36,9 +36,13 @@ und
 
 4.2 Unverschlüsselt bearbeitet die Plattform: Vereinsname und Kurzname, Login-E-Mails, Rollen, aktivierte Pakete sowie den Ablauf (Kennnummern, Daten, Zeiten, Ressourcen, Status von Leitungsplätzen, Art von Abwesenheiten, pro Gruppe und Datum ob die Anwesenheit erfasst wurde, die Kennzeichnung «kein Training / niemand da» und die Kennzeichnung «nicht erfasst», wer Leitung hatte und wer fuhr (je als Mitglieds-Nummer, ohne Namen), die Anzahl Anwesender je Gruppe und Datum sowie ein Prüfwert je J+S-Nummer, der nur zeigt, ob zwei Nummern im selben Verein gleich sind; wer anwesend war, bleibt verschlüsselt). Diese Daten braucht die Plattform, um Anmeldung, Berechtigungen, Planerzeugung und Erinnerungen zu betreiben.
 
-4.3 **Support-Zugriff**: Die Plattform erhält Einblick in verschlüsselte Inhalte nur, wenn eine Person mit Admin-Rolle ihn in der Software freigibt, mit Umfang, Dauer (Standard 24 Stunden, höchstens 7 Tage) und Grund. Jede Freigabe und ihr Ende sowie jede Anfrage der Support-Person unter einer Freigabe (Zeit, Konto, Methode, Route, betroffene Objekt-Nummern, Zeilenzahl; nie Inhalte) werden in für alle Admins sichtbaren, manipulationsgeschützten Protokollen festgehalten. Support-Sitzungen sind nur lesend; Schreibversuche werden abgewiesen und protokolliert. Die Protokolleinträge werden 2 Jahre nach dem Eintrag gelöscht, bei Vereinsauflösung früher, und sind Teil des Vereinsexports. Nicht erfasst wird, was die Support-Person danach aus den geladenen Daten entschlüsselt oder ansieht. Nach Ablauf werden die betroffenen Schlüssel erneuert.
+4.3 **Support-Zugriff**: Die Plattform erhält Einblick in verschlüsselte Inhalte nur, wenn eine Person mit Admin-Rolle ihn in der Software freigibt, mit Umfang, Dauer (Standard 24 Stunden, höchstens 7 Tage) und Grund. Jede Freigabe und ihr Ende sowie jede Anfrage der Support-Person unter einer Freigabe (Zeit, Konto, Methode, Route, betroffene Objekt-Nummern, Zeilenzahl; nie Inhalte) werden in für alle Admins sichtbaren, manipulationsgeschützten Protokollen festgehalten. Support-Sitzungen sind nur lesend; Schreibversuche werden abgewiesen und protokolliert. Die Protokolleinträge werden 2 Jahre nach dem Eintrag gelöscht, bei Vereinsauflösung früher. Nicht erfasst wird, was die Support-Person danach aus den geladenen Daten entschlüsselt oder ansieht. Nach Ablauf werden die betroffenen Schlüssel erneuert.
 
-4.4 **Wiederherstellung**: Der Verein sorgt dafür, dass mindestens zwei Personen mit Admin-Rolle ihre Schlüssel eingerichtet haben, und bewahrt die Wiederherstellungsblätter sicher auf. Gehen alle Schlüssel und Wiederherstellungsmittel verloren, kann die Plattform die verschlüsselten Inhalte nicht wiederherstellen. Eine Hinterlegung des Wiederherstellungsschlüssels bei der Plattform ist nur auf ausdrücklichen, protokollierten Entscheid des Vereins möglich.
+4.4 **Wiederherstellung**: Der Verein sorgt dafür, dass mindestens zwei Personen mit Admin-Rolle ihre Schlüssel eingerichtet haben, und bewahrt die Wiederherstellungsblätter sicher auf. Gehen alle Schlüssel und Wiederherstellungsmittel verloren, kann die Plattform die verschlüsselten Inhalte nicht wiederherstellen. Eine Hinterlegung des Wiederherstellungsschlüssels bei der Plattform ist nur auf ausdrücklichen, protokollierten Entscheid des Vereins möglich. Mit dem Wiederherstellungsblatt des Vereins kann eine Person mit Admin-Rolle, die ihre Schlüssel verloren hat, ihren neuen Schlüssel selbst freigeben; das steht im Änderungsprotokoll. Der Verein ersetzt das Blatt, wenn eine Person, die eine Kopie haben könnte, die Admin-Rolle abgibt.
+
+4.5 **Mitgliederprotokoll**: Die Plattform führt je Verein ein signiertes, nur anfügbares Verzeichnis der Zugänge (Kontonummer, Rolle, öffentliche Schlüssel, öffentlicher Teil des Wiederherstellungsblatts; keine Namen oder E-Mail-Adressen). Es besteht, solange der Verein besteht.
+
+4.6 **Handeln als Mitglied**: Personen mit Admin-Rolle können die Software im Namen eines Mitglieds mit Leitungsrolle (nicht eines anderen Admins) ansehen und bedienen. Das wird im Änderungsprotokoll des Vereins mit beiden Mitglieds-Nummern festgehalten und endet spätestens nach 12 Stunden. Der Verein informiert seine Mitglieder darüber.
 
 ## 5. Datensicherheit
 
@@ -58,7 +62,7 @@ Personen, die bei der Plattform Zugang zu Systemen haben, sind zur Verschwiegenh
 
 ## 8. Unterstützung des Vereins
 
-8.1 Die Software ermöglicht dem Verein, Auskunft zu erteilen, Daten zu berichtigen, zu exportieren und zu löschen. Darüber hinaus unterstützt die Plattform den Verein im zumutbaren Rahmen bei Anfragen betroffener Personen und bei einer Datenschutz-Folgenabschätzung.
+8.1 Die Software ermöglicht dem Verein, Daten anzusehen, zu berichtigen und zu löschen und die in Ziffer 11.2 genannten Dateien herunterzuladen. Darüber hinaus unterstützt die Plattform den Verein im zumutbaren Rahmen bei Anfragen betroffener Personen und bei einer Datenschutz-Folgenabschätzung.
 
 8.2 Der Verein informiert seine Mitglieder und die Eltern minderjähriger Teilnehmender über die Bearbeitung (Vorlage: Datenschutzhinweis für Vereine) und holt, wo nötig, deren Einwilligung ein.
 
@@ -76,7 +80,9 @@ Der Verein kann sich über die Einhaltung dieses Vertrags informieren: durch die
 
 11.1 Der Vertrag gilt, solange der Verein die Plattform nutzt.
 
-11.2 Bei Vertragsende kann der Verein seine Daten während 60 Tagen selbst exportieren (entschlüsselt, über die Web-App). Danach löscht die Plattform die Vereinsdaten; Sicherungskopien werden im Rahmen der Aufbewahrung (höchstens 12 Monate) überschrieben und enthalten Inhalte nur verschlüsselt.
+11.2 Einen Gesamtexport aller Vereinsdaten gibt es derzeit nicht. In der Web-App kann der Verein selbst herunterladen (entschlüsselt): je J+S-Kurs die NDS-Datei und die Tabelle, die Entschädigungsabrechnung und das Änderungsprotokoll (CSV). Übungen und das Wiederherstellungsblatt kann er drucken oder als PDF speichern. Alles Übrige sieht er am Bildschirm. Der Verein holt sich die Daten, die er behalten will, vor dem Vertragsende.
+
+11.3 Bei Vertragsende wird der Verein gesperrt, und die Plattform bewahrt die Vereinsdaten 60 Tage auf. Verlangt der Verein es innert dieser Frist, schaltet die Plattform ihn wieder frei, damit eine Person mit Admin-Rolle und eingerichteten Schlüsseln die Daten ansehen und herunterladen kann. Danach löscht die Plattform die Vereinsdaten und die Konten, die zu keinem anderen Verein gehören; Sicherungskopien werden im Rahmen der Aufbewahrung (höchstens 12 Monate) überschrieben und enthalten Inhalte nur verschlüsselt.
 
 ## 12. Haftung und Schlussbestimmungen
 
@@ -90,4 +96,4 @@ Der Verein kann sich über die Einhaltung dieses Vertrags informieren: durch die
 
 **Anhang 1** – Datenkategorien, Zweck, Schutzklasse (aus der Dateninventur)
 **Anhang 2** – Technische und organisatorische Massnahmen (Verschlüsselung, Zugriffskonzept, Zeilen-Isolation pro Verein, verschlüsselte Sicherungen in der Schweiz mit Wiederherstellungstests, Protokollierung, Schwachstellenmeldung, Release-Prüfsummen)
-**Anhang 3** – Unterauftragsbearbeiter (Hosting: [Anbieter/eigene Infrastruktur, Ort]; Datenverkehr: Cloudflare, Inc. – Tunnel und TLS-Terminierung, USA und weltweit, sieht den gesamten Verkehr im Klartext, bei der Anmeldung den Anmeldeschlüssel `authKey` statt des Passworts (ausser bei älteren App-Versionen, siehe Ziffer 7.3); Garantie für die USA: Swiss–US Data Privacy Framework, ersatzweise Standardvertragsklauseln; E-Mail: Brevo (Sendinblue SAS), Frankreich/EU – nur Empfängeradresse und Vorname; Push: Apple Inc., Google LLC – nur Gerätekennung, kein Inhalt)
+**Anhang 3** – Unterauftragsbearbeiter (Hosting: [Anbieter/eigene Infrastruktur, Ort]; Datenverkehr: Cloudflare, Inc. – Tunnel und TLS-Terminierung, USA und weltweit, sieht den gesamten Verkehr im Klartext, bei der Anmeldung den Anmeldeschlüssel `authKey` statt des Passworts (ausser bei älteren App-Versionen, siehe Ziffer 7.3); Garantie für die USA: Swiss–US Data Privacy Framework, ersatzweise Standardvertragsklauseln; E-Mail: Brevo (Sendinblue SAS), Frankreich/EU – Empfängeradresse und Mailtext ohne Personennamen; Push: Apple Inc., Google LLC – nur Gerätekennung, kein Inhalt)

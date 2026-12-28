@@ -14,24 +14,41 @@ Stand [Datum]
 
 | Daten | Zweck | Grundlage | Aufbewahrung |
 |---|---|---|---|
+| Registrierung eines Vereins: E-Mail-Adresse, Prüfwert des Links, Zeitpunkt | Link zustellen, Missbrauchsschutz | Vertrag, berechtigtes Interesse | 24 Stunden, höchstens eine Stunde länger |
+| Zustimmung zu Auftragsbearbeitungsvertrag und Nutzungsbedingungen (Version, Zeitpunkt, Kontonummer) | Nachweis | Vertrag | solange der Verein besteht |
 | Login-E-Mail, Passwort-Prüfwert (kein Passwort), Passkeys (öffentlicher Teil) | Anmeldung | Vertrag | bis Kontoschliessung |
 | Öffentliche Schlüssel Ihres Kontos, deren Signatur und Ihre verschlüsselten Entsperr-Schlüssel (Passwort, Passkey, Wiederherstellungsblatt); wir können sie nicht lesen | Ende-zu-Ende-Verschlüsselung | Vertrag | bis Kontoschliessung |
 | Schlüsselbund des Vereins: für jedes Mitglied mit Zugriff der verschlüsselte Vereinsschlüssel, mit Kontonummer | Ende-zu-Ende-Verschlüsselung | Vertrag | bis Kontoschliessung des Mitglieds, spätestens mit dem Verein |
-| Mitgliederprotokoll des Vereins (signiert, nur anfügbar): Kontonummer, Rolle und öffentlicher Schlüssel je Änderung, ohne Name und E-Mail | Prüfbarkeit der Zugriffe | berechtigtes Interesse, Vertrag | solange der Verein besteht, mit dem Verein gelöscht (60 Tage nach Vertragsende); die Kontonummer ist nach Kontoschliessung keiner E-Mail-Adresse mehr zuzuordnen |
+| Mitgliederprotokoll des Vereins (signiert, nur anfügbar): Kontonummer, Rolle und öffentlicher Schlüssel je Änderung, dazu der öffentliche Teil des Wiederherstellungsblatts des Vereins, ohne Name und E-Mail | Prüfbarkeit der Zugriffe | berechtigtes Interesse, Vertrag | solange der Verein besteht, mit dem Verein gelöscht (60 Tage nach Vertragsende); die Kontonummer ist nach Kontoschliessung keiner E-Mail-Adresse mehr zuzuordnen |
 | Hinterlegung des Wiederherstellungsschlüssels (nur wenn der Verein sie ausdrücklich einschaltet) | Wiederherstellung durch die Plattform | Einwilligung des Vereins | bis der Verein sie ausschaltet, spätestens mit dem Verein |
 | Zustimmung zur Datenschutzvereinbarung (Version, Zeitpunkt) | Nachweis | rechtliche Pflicht, Vertrag | bis 3 Jahre nach Kontoschliessung (dann ohne Verbindung zu Ihrer E-Mail-Adresse, nur Kontonummer) |
 | Sitzungen, Anmeldezeitpunkte, Fehlversuche | Sicherheit | berechtigtes Interesse | Sitzungen bis Ablauf, Fehlversuche 1 Tag |
-| Server-Protokolle mit IP-Adresse | Sicherheit, Fehlersuche | berechtigtes Interesse | 14 Tage |
+| Server-Protokolle mit IP-Adresse, Art und Ziel der Anfrage (ohne Namen und ohne die Codes aus Einladungs- und Registrierungs-Links) | Sicherheit, Fehlersuche | berechtigtes Interesse | 14 Tage |
 | Anzahl Anfragen pro Tag, Route und App-Version (ohne Person, Verein oder IP-Adresse) | Betrieb, Kapazitätsplanung, Ablösung alter App-Versionen | berechtigtes Interesse | unbefristet, da nicht personenbezogen |
 | Push-Token und Geräteart | Mitteilungen aufs Handy | Vertrag | bis Abmeldung des Geräts |
-| E-Mails (Einladung, Passwort, Bestätigung) | Kontoverwaltung | Vertrag | Inhalt 7 Tage, Versandstatus 90 Tage |
+| E-Mails (Registrierung, Einladung, Passwort, Bestätigung, Kontolöschung) | Kontoverwaltung | Vertrag | 7 Tage nach dem letzten Versandversuch |
 | Rückmeldungen und freiwillige Bildschirmfotos | Fehlerbehebung | Einwilligung | bis erledigt, höchstens 12 Monate |
+
+**Konto löschen.** Sie können Ihr Konto in der Web-App und in den Apps selbst löschen; das wirkt sofort. Gelöscht werden Login, E-Mail-Adresse, Passwort-Prüfwert, Schlüssel, Sitzungen und Geräte; im Protokoll der Plattform wird Ihre Adresse durch «Gelöschtes Konto» ersetzt. Beim Verein bleiben Ihre Einträge zu Trainings und Anlässen (siehe Vereinsdaten), im Mitgliederprotokoll Ihre Kontonummer. Sicherungskopien werden nach spätestens 12 Monaten überschrieben.
 
 Keine Cookies ausser dem Sitzungs-Cookie. Kein Tracking, keine Analyse- oder Werbedienste.
 
 ## 3. Verschlüsselung und was wir trotzdem sehen
 
-Vereinsinhalte werden Ende-zu-Ende verschlüsselt, sobald die Verschlüsselung eingeführt ist; bis dahin sehen wir diese Daten, und Cloudflare sieht sie bei der Übertragung. Wir sehen: E-Mail-Adressen, öffentliche Schlüssel und verschlüsselte Schlüssel (nicht lesbar), das Mitgliederprotokoll eines Vereins (Kontonummer und Rolle je Mitglied, ohne Namen), Vereinszugehörigkeiten und Rollen, Anmeldezeitpunkte, Vereinsnamen und aktivierte Sportarten, den zeitlichen Ablauf der Trainings, welche Kennnummer welche Leitung übernimmt oder abwesend ist, wer bei einer Gruppe Leitung hatte und wer fuhr (je als Kennnummer), die Anzahl Anwesender je Gruppe und Datum sowie einen Prüfwert je J+S-Nummer (zeigt nur, ob zwei Nummern im selben Verein gleich sind). Plattform-Administratoren sehen eine Liste aller Konten mit E-Mail-Adresse, Vereinen mit Leitungsrolle samt der höchsten Rolle je Verein und Anmeldestatus (gesperrt, aktiv, eingeladen, nie angemeldet), aber ohne Namen; jedes Öffnen dieser Liste wird im Plattform-Audit-Log festgehalten. Schaltet ein Verein die Hinterlegung des Wiederherstellungsschlüssels ein, halten wir eine versiegelte Kopie; mit unserem Hinterlegungsschlüssel (nicht auf dem Server) könnten wir dann die Inhalte dieses Vereins öffnen, nur auf Entscheid des Vereins und protokolliert. Die vollständige Liste und das Sicherheitskonzept sind öffentlich: [Link zum Bedrohungsmodell und zur Krypto-Spezifikation]. Jede Version der Web-App veröffentlichen wir mit Prüfsumme: [Link].
+Vereinsinhalte werden Ende-zu-Ende verschlüsselt, sobald die Verschlüsselung eingeführt ist; bis dahin sehen wir diese Daten, und Cloudflare sieht sie bei der Übertragung. Wir sehen: E-Mail-Adressen, öffentliche Schlüssel und verschlüsselte Schlüssel (nicht lesbar), das Mitgliederprotokoll eines Vereins (Kontonummer und Rolle je Mitglied, ohne Namen), Vereinszugehörigkeiten und Rollen, Anmeldezeitpunkte, Vereinsnamen und aktivierte Sportarten, den zeitlichen Ablauf der Trainings, welche Kennnummer welche Leitung übernimmt oder abwesend ist, wer bei einer Gruppe Leitung hatte und wer fuhr (je als Kennnummer), die Anzahl Anwesender je Gruppe und Datum sowie einen Prüfwert je J+S-Nummer (zeigt nur, ob zwei Nummern im selben Verein gleich sind). Plattform-Administratoren sehen eine Liste aller Konten mit E-Mail-Adresse, Vereinen mit Leitungsrolle samt der höchsten Rolle je Verein und Anmeldestatus (gesperrt, aktiv, eingeladen, nie angemeldet), aber ohne Namen; jedes Öffnen dieser Liste wird im Plattform-Audit-Log festgehalten. Schaltet ein Verein die Hinterlegung des Wiederherstellungsschlüssels ein, halten wir eine versiegelte Kopie; mit unserem Hinterlegungsschlüssel (nicht auf dem Server) könnten wir dann die Inhalte dieses Vereins öffnen, nur auf Entscheid des Vereins und protokolliert. Mit dieser Kopie könnten wir auch den Schlüssel eines Vereins-Admins ersetzen. Die vollständige Liste und das Sicherheitskonzept sind öffentlich: [Link zum Bedrohungsmodell und zur Krypto-Spezifikation]. Jede Version der Web-App veröffentlichen wir mit Prüfsumme: [Link].
+
+### Support-Zugriff
+
+Die Verschlüsselung der Vereinsinhalte öffnen wir nur, wenn eine Person mit Admin-Rolle Ihres Vereins uns das in der Software erlaubt.
+
+- **Freigabe:** Der Admin wählt den Umfang (Vereinstexte und Pläne, Personen und Kontaktangaben, J+S-Angaben), die Dauer (1 Stunde bis 7 Tage, vorgeschlagen sind 24 Stunden) und schreibt einen Grund. Der Grund ist für das Plattform-Team lesbar und soll keine Namen enthalten. Die Admins können die Freigabe jederzeit beenden.
+- **Zugriff:** Nur Plattform-Administratoren, nur lesend. Nach dem Ende der Freigabe werden Anfragen abgewiesen und die betroffenen Schlüssel vom nächsten Admin erneuert.
+- **Protokoll:** Jede Anfrage wird festgehalten: Zeit, E-Mail-Adresse der Support-Person, Art und Ziel der Anfrage, Objekt-Nummern, Namen der Suchparameter (nie deren Werte), Ergebnis und Zeilenzahl, nie Inhalte. Die Admins Ihres Vereins sehen Freigaben und Protokoll. Einträge werden 2 Jahre aufbewahrt, mit dem Verein früher gelöscht.
+- **Grenzen:** Eine Freigabe lässt uns auch alle unverschlüsselten Daten lesen, die ein Vereins-Admin sieht, unabhängig vom gewählten Umfang. Der Umfang begrenzt die verschlüsselten Inhalte erst, wenn die bisherigen Klartext-Kopien entfernt sind. Was die Support-Person nach dem Laden entschlüsselt oder ansieht, steht nicht im Protokoll.
+
+### Handeln als Mitglied und Protokolle
+
+Admins eines Vereins können im Namen eines Mitglieds mit Leitungsrolle handeln; das steht im Änderungsprotokoll des Vereins. Änderungs- und Anwesenheitsprotokoll enthalten Kennnummern, Codes und Anzahlen, keine Namen.
 
 ## 4. Unterauftragsbearbeiter
 
@@ -51,7 +68,7 @@ Cloudflare steht im Datenweg: Die Verbindung zur Plattform wird bei Cloudflare e
 
 ## 5. Ihre Rechte
 
-Auskunft, Berichtigung, Datenherausgabe, Löschung und Widerspruch: im Profil oder per E-Mail an [Adresse]. Beschwerde beim EDÖB, Feldeggweg 1, 3003 Bern.
+Auskunft, Berichtigung, Datenherausgabe, Löschung und Widerspruch: per E-Mail an [Adresse]; Ihr Konto löschen Sie selbst in der App. Beschwerde beim EDÖB, Feldeggweg 1, 3003 Bern.
 
 ## 6. Sicherheitslücken melden
 
