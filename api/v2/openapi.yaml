@@ -446,10 +446,11 @@ paths:
       description: >-
         Role club_admin, or a platform admin without a chosen club. Queues a
         test mail to the caller's verified e-mail (400 `validation` when there
-        is none or mail is off).
+        is none or mail is off). Without a chosen club the mail is sent at once
+        instead; 502 `mail_failed` when the mail server refuses it.
       responses:
         '202':
-          description: Queued.
+          description: Queued, or sent when no club is chosen.
         '400':
           $ref: '#/components/responses/Validation'
         '401':
@@ -458,6 +459,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '426':
           $ref: '#/components/responses/ClientOutdated'
+        '502':
+          description: '`mail_failed`.'
       security:
         - cookieAuth: []
   /feedback:
@@ -2281,7 +2284,9 @@ paths:
             format: date
         - name: to
           in: query
-          description: Defaults to `from` + 61 days.
+          description: >-
+            Defaults to `from` + 61 days. With `to`, the range is at most 366
+            days and not reversed, else 400 `validation`.
           schema:
             type: string
             format: date
@@ -2594,7 +2599,8 @@ paths:
       description: >-
         Role head_coach or club_admin. A time applies to every date in a
         generated range; to end it, delete it. An unknown `facilityId` gives
-        `validation`.
+        `validation`. 409 `time_exists` when the training already has a time
+        with the same weekday and start.
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -2636,6 +2642,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -2715,7 +2723,10 @@ paths:
       tags:
         - rules
       summary: Change a training time
-      description: Role head_coach or club_admin. All fields optional.
+      description: >-
+        Role head_coach or club_admin. All fields optional. 409 `time_exists`
+        when the training already has another time with the same weekday and
+        start.
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -2752,6 +2763,8 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
         '426':
           $ref: '#/components/responses/ClientOutdated'
       security:
@@ -2762,8 +2775,10 @@ paths:
         - rules
       summary: Delete a training time
       description: >-
-        Role head_coach or club_admin. Existing sessions stay; their training
-        time becomes null. Regular coaches of that time are removed.
+        Role head_coach or club_admin. Future sessions of this time that nobody
+        changed (no edit, cancellation, claim, assignment or attendance) are
+        deleted. All other sessions stay; their training time becomes null.
+        Regular coaches of that time are removed.
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -3148,7 +3163,9 @@ paths:
       description: >-
         Role coach. 409 codes: `slot_taken` (already filled), `already_coaching`
         (holds a slot in a group session whose session overlaps in time on that
-        date), `training_cancelled` (session or group session cancelled).
+        date), `training_cancelled` (session or group session cancelled),
+        `too_late` (the session has ended; head_coach and club_admin may still
+        claim). A cancelled session does not count for `already_coaching`.
       parameters:
         - $ref: '#/components/parameters/Id'
       responses:
@@ -3211,7 +3228,8 @@ paths:
       summary: Assign or unassign a slot
       description: >-
         Role head_coach or club_admin. Sets `edited` on the group session.
-        `personId` null makes the slot open. 409 `already_coaching` when the
+        `personId` null makes the slot open. 400 `validation` when the person is
+        not a coach, head_coach or club_admin. 409 `already_coaching` when the
         person holds a slot in an overlapping session on that date.
       parameters:
         - $ref: '#/components/parameters/Id'
@@ -3455,8 +3473,8 @@ paths:
         - attendance
       summary: Register a push token
       description: >-
-        Role coach. Idempotent per token; a token held by another person of the
-        club moves to the caller. The server sends the reminders to these
+        Role coach. Idempotent per token; a token held by another account, in
+        any club, moves to the caller. The server sends the reminders to these
         tokens, through FCM for `android` and APNs for `ios` (the token is the
         hex APNs device token), and deletes tokens the provider reports as
         unregistered.
@@ -3505,7 +3523,10 @@ paths:
       tags:
         - attendance
       summary: Remove a push token (logout)
-      description: Role coach. Removes the caller's own token; an unknown token is ignored.
+      description: >-
+        Any signed-in account, also with no club chosen or a suspended one.
+        Removes the token from the caller's own persons in all clubs; an unknown
+        token is ignored.
       responses:
         '204':
           description: Removed.
@@ -3576,7 +3597,8 @@ paths:
         Role coach. Sets `kind` for every date from `from` to `to` (inclusive,
         at most 366 days, `to` not before `from`, else 400 `validation`),
         replacing earlier answers on those dates. Kind `A` releases all own
-        slots in the range (no 48 hour limit).
+        slots in the range (no 48 hour limit). Slots on past days are never
+        released.
       requestBody:
         required: true
         content:
@@ -3639,8 +3661,8 @@ paths:
       summary: Set my absence for a date
       description: >-
         Role coach. Kind `A` releases all own slots on that date (no 48 hour
-        limit). Kind `P` records «Anwesend» explicitly; `DELETE` returns the
-        date to «keine Angabe».
+        limit). Slots on past days are never released. Kind `P` records
+        «Anwesend» explicitly; `DELETE` returns the date to «keine Angabe».
       requestBody:
         required: true
         content:
@@ -9133,8 +9155,8 @@ components:
         Conflict (`slot_taken`, `already_coaching`, `too_late`,
         `training_cancelled`, `preview_stale`, `mass_withdrawal`, `list_stale`,
         `discipline_clash`, `email_taken`, `js_number_taken`, `last_admin`,
-        `cannot_lock_self`, `person_in_use`, `club_required`, `slug_taken`,
-        `already_member`, `last_platform_admin`, `club_suspended`,
+        `cannot_lock_self`, `person_in_use`, `time_exists`, `club_required`,
+        `slug_taken`, `already_member`, `last_platform_admin`, `club_suspended`,
         `js_place_missing`, `id_taken`, `key_epoch_stale`, `key_setup_required`,
         `account_shared`, `contest_not_live`, `privacy_version_stale`,
         `password_upgrade_required` or `acting_ended`, as described on the
@@ -11540,6 +11562,8 @@ components:
             - invalid_credentials
             - slot_taken
             - already_coaching
+            - time_exists
+            - mail_failed
             - too_late
             - training_cancelled
             - invite_invalid
@@ -14038,6 +14062,7 @@ components:
           description: >-
             `people` and `groups` as the canonical JSON
             `{"groups":[…],"people":[…]}` of sorted ids (crypto spec §5).
+            Ignored when both are empty.
           x-data-class: personal
     ElementList:
       type: object

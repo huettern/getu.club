@@ -1,4 +1,4 @@
-import { zurichToday } from "./clock.js";
+import { now, zurichToday } from "./clock.js";
 import type { FastifyInstance } from "fastify";
 import { auth } from "./auth.js";
 import { audit, fields } from "./audit.js";
@@ -82,6 +82,16 @@ const exists = async (q: Q, table: string, id: string) => {
   if (!(await q.query(`SELECT 1 FROM ${table} WHERE id = $1`, [id])).rowCount) throw new HttpError(404, "not_found");
 };
 
+/** A training has one session per date and start time, so a second time with the same weekday and start would make plan generation fail. `old` is the time before a change: an unchanged one stays editable. */
+const refuseSameStart = async (q: Q, timeId: string, old?: { weekday: number; start_time: string }) => {
+  if ((await q.query(
+    `SELECT 1 FROM training_time a JOIN training_time b ON b.training_id = a.training_id AND b.weekday = a.weekday AND b.start_time = a.start_time AND b.id <> a.id
+     WHERE a.id = $1 AND (a.weekday, a.start_time) IS DISTINCT FROM ($2::int, $3::time)`, [timeId, old?.weekday ?? null, old?.start_time ?? null])).rowCount)
+    throw new HttpError(409, "time_exists");
+};
+/** Serialises the writes of one training's times, so two at once cannot both pass `refuseSameStart`. */
+const lockTraining = (q: Q, id: string) => q.query("SELECT 1 FROM training WHERE id = $1 FOR NO KEY UPDATE", [id]);
+
 export function rulesRoutes(api: FastifyInstance, db: Db) {
   const head = { preValidation: auth(db, "head_coach") };
   const coach = { preValidation: auth(db, "coach") }; // Reads only: coaches resolve the names of the plan from these lists (ADR 0020).
@@ -150,7 +160,9 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     const b = req.body as { weekday: number; startTime: string; endTime: string; hallId: string };
     const tid = await tx(db, async (c) => {
       await exists(c, "training", id);
+      await lockTraining(c, id);
       const tid = (await c.query("INSERT INTO training_time (training_id, weekday, start_time, end_time, facility_id) VALUES ($1, $2, $3, $4, $5) RETURNING id", [id, b.weekday, b.startTime, b.endTime, b.hallId])).rows[0].id;
+      await refuseSameStart(c, tid);
       await audit(c, req.user!, "plan", "training_time.create", { trainingId: id, weekday: b.weekday, startTime: b.startTime, endTime: b.endTime });
       return tid;
     });
@@ -162,7 +174,9 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     const { id } = req.params as { id: string };
     await tx(db, async (c) => {
       const old = (await c.query("SELECT training_id, weekday, start_time FROM training_time WHERE id = $1", [id])).rows[0];
+      if (old) await lockTraining(c, old.training_id);
       await patchRow(c, "training_time", id, req.body as object, timeCols);
+      await refuseSameStart(c, id, old);
       // A J+S course holds the time as values: it follows a change of weekday or start, unless another time of the training still has the old values.
       const moved = old && await c.query(
         `WITH moved AS (DELETE FROM js_course_time ct WHERE ct.training_id = $1 AND ct.weekday = $2 AND ct.start_time = $3
@@ -178,8 +192,18 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
 
   api.delete("/training-times/:id", head, async (req, reply) => {
     const { id } = req.params as { id: string };
-    // Sessions stay (the foreign key sets their training_time_id to NULL); the regular coaches of the time go with it.
+    // Past and touched sessions stay (the foreign key sets their training_time_id to NULL); the regular coaches of the time go with it.
     await tx(db, async (c) => {
+      // Future sessions of this time that nobody touched go with it: without the time no rebuild would ever remove them.
+      // "Touched" is what a rebuild keeps (apps/api/src/plan.ts), plus a cancellation.
+      await c.query(
+        `DELETE FROM session x WHERE x.training_time_id = $1 AND (x.date + x.start_time) AT TIME ZONE 'Europe/Zurich' > $2::timestamptz AND NOT x.edited AND x.status = 'planned'
+         AND NOT EXISTS (SELECT 1 FROM group_session gs WHERE gs.session_id = x.id AND (gs.edited OR gs.status <> 'planned'
+           OR EXISTS (SELECT 1 FROM coach_slot s WHERE s.group_session_id = gs.id AND s.origin IN ('claimed', 'assigned'))
+           OR EXISTS (SELECT 1 FROM attendance_group r WHERE r.session_id = x.id AND r.group_id = gs.group_id)
+           OR EXISTS (SELECT 1 FROM attendance r WHERE r.session_id = x.id AND r.group_id = gs.group_id)
+           OR EXISTS (SELECT 1 FROM attendance_leader r WHERE r.session_id = x.id AND r.group_id = gs.group_id)))`,
+        [id, now().toISOString()]);
       const gone = (await c.query("DELETE FROM training_time WHERE id = $1 RETURNING training_id", [id])).rows[0];
       if (!gone) throw new HttpError(404, "not_found");
       await audit(c, req.user!, "plan", "training_time.delete", { timeId: id, trainingId: gone.training_id });

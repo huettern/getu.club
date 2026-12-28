@@ -160,15 +160,15 @@ describe("rules", () => {
     await lea("PUT", `/groups/${group.id}/regular-coaches`, [{ timeId: training.times[0].id, personId: marco }]);
   });
 
-  it("rejects a duplicate name and perSession above the rotation, archives instead of deleting, deletes a time without losing sessions", async () => {
+  it("rejects a duplicate name and perSession above the rotation, archives instead of deleting, deletes a time", async () => {
     expect((await lea("POST", "/trainings", { name: "Plan Test" })).json().code).toBe("validation");
     expect((await lea("PATCH", `/groups/${group.id}`, { perSession: 9 })).json().code).toBe("validation");
     expect((await lea("PATCH", `/trainings/${training.id}`, { archived: true })).json().archived).toBe(true);
     expect((await lea("PATCH", `/trainings/${training.id}`, { archived: false })).json().archived).toBe(false);
     const before = await count("session");
     expect((await lea("DELETE", `/training-times/${training.times[0].id}`)).statusCode).toBe(204);
-    expect(await count("session")).toBe(before);
-    expect((await s.db.query("SELECT count(*)::int AS n FROM session WHERE training_time_id IS NULL AND training_id = $1", [training.id])).rows[0].n).toBeGreaterThan(0);
+    expect(await count("session")).toBeLessThan(before); // untouched future sessions go with their time
+    expect((await s.db.query("SELECT count(*)::int AS n FROM session WHERE training_time_id = $1", [training.times[0].id])).rows[0].n).toBe(0);
     expect((await lea("DELETE", `/training-times/${training.times[0].id}`)).statusCode).toBe(404);
   });
 
@@ -234,7 +234,9 @@ describe("halls and colours", () => {
 
 describe("calendar kind, hall and affected sessions", () => {
   it("validates kind and the one-scope rule, and lists affected sessions", async () => {
-    const day = ymd(10); // same weekday as the Plan Test time, a session earlier tests left alone
+    const day = ymd(10); // same weekday as the Plan Test time, which an earlier test deleted
+    const { id: hallId } = (await s.db.query("SELECT id FROM facility LIMIT 1")).rows[0];
+    expect((await lea("POST", `/trainings/${training.id}/times`, { weekday: isoWeekday(day), startTime: "18:00", endTime: "19:00", hallId })).statusCode).toBe(201);
     expect((await lea("POST", "/plan/generate", { ...range(), token: (await lea("POST", "/plan/preview", range())).json().token })).statusCode).toBe(200);
     const hall = { id: (await s.db.query("SELECT facility_id AS id FROM session WHERE training_id = $1 AND date = $2", [training.id, day])).rows[0].id };
     const base = { from: day, to: day, label: "Halle zu", noTraining: true };

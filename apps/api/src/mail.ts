@@ -34,6 +34,7 @@ export const ACCOUNT_FOOTER = "Gesendet von GeTu.club";
 // It is read at import, so a missing file stops the start and not the first mail.
 const HEADER = { filename: "email-header.png", content: readFileSync(new URL("../../web/public/email-header.png", import.meta.url)), cid: "email-header", contentDisposition: "inline" as const };
 /** Brand header image above the content, footer line below it. */
+const images = (html: string) => (html.includes(`src="cid:${HEADER.cid}"`) ? [HEADER] : undefined);
 export const wrapHtml = (body: string, footer = ACCOUNT_FOOTER) => `<div style="font-family:system-ui,-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"><img src="cid:${HEADER.cid}" width="600" height="120" alt="GeTu.club">${body}<p>${esc(footer)}</p></div>`;
 /** The one mail shape of the app: greeting (never with a name, ADR 0012 decision 3), intro, one button-link, outro (plain text and minimal HTML with the same words). */
 export const linkMail = (m: { kind: string; to: string; subject: string; intro: string; button: string; link: string; outro: string }): Mail => {
@@ -54,6 +55,13 @@ export async function queueMail(db: Q, m: Mail): Promise<boolean> {
   return true;
 }
 
+const address = (mailFrom: string) => mailFrom.match(/<([^>]+)>/)?.[1] ?? mailFrom;
+
+/** Sends at once, without the outbox: its rows belong to a club, and a platform admin may have none chosen. Throws when the mail server refuses. */
+export async function sendNow(mailFrom: string, m: Mail) {
+  await transport?.sendMail({ from: `"GeTu.club" <${address(mailFrom)}>`, to: m.to, subject: m.subject, text: m.text, html: m.html, attachments: images(m.html) });
+}
+
 const RETRY_MINUTES = [1, 5, 30];
 // A link is a URL with a long token as a path segment; the stored body keeps the words, never a usable link.
 const LINK = /https?:\/\/[^\s"'<>]*(?<!\/)\/[\w-]{20,}[^\s"'<>]*/g;
@@ -63,22 +71,23 @@ export const redact = (s: string) => s.replace(LINK, "[Link entfernt]");
 export async function processOutbox(db: Db, cfg: Pick<Config, "mailFrom">) {
   if (!transport) return;
   // Mails of a suspended club wait.
-  for (const c of (await db.query("SELECT id FROM club WHERE status = 'active'")).rows) await processClub(db, cfg, c.id);
-  await processClub(db, cfg, null);
+  const clubs: (string | null)[] = (await db.query("SELECT id FROM club WHERE status = 'active'")).rows.map((r) => r.id);
+  // One club's failure, such as a database error, must not stop the mail of the others.
+  for (const id of [...clubs, null]) await processClub(db, cfg, id).catch((e) => console.error(logErr(e)));
 }
 
 /** `clubId` null: the mails without a club (registration, deleted account), which only a transaction without a club sees. */
 async function processClub(db: Db, cfg: Pick<Config, "mailFrom">, clubId: string | null) {
   const inClub = <T>(fn: (c: PoolClient) => Promise<T>) => tx(db, fn, clubId ? { clubId } : {});
   // Account mails carry no club; the feedback mail goes to the club's webmaster, so it names the club.
-  const addr = cfg.mailFrom.match(/<([^>]+)>/)?.[1] ?? cfg.mailFrom;
+  const addr = address(cfg.mailFrom);
   const from = (kind: string, club: string) => `"GeTu.club${kind === "feedback" ? ` · ${club.replace(/["\\]/g, "")}` : ""}" <${addr}>`;
   const due = (await inClub((c) => c.query("SELECT id, kind, to_addr, reply_to, subject, text_body, html_body, attempts FROM mail_outbox WHERE status = 'pending' AND next_at <= now() AND club_id IS NOT DISTINCT FROM $1 ORDER BY id LIMIT 50", [clubId]))).rows;
   if (!due.length) return;
   const club = (await inClub((c) => getSettings(c))).clubName;
   for (const m of due) {
     try {
-      await transport!.sendMail({ from: from(m.kind, club), to: m.to_addr, replyTo: m.reply_to ?? undefined, subject: m.subject, text: m.text_body, html: m.html_body, attachments: m.html_body.includes(`src="cid:${HEADER.cid}"`) ? [HEADER] : undefined });
+      await transport!.sendMail({ from: from(m.kind, club), to: m.to_addr, replyTo: m.reply_to ?? undefined, subject: m.subject, text: m.text_body, html: m.html_body, attachments: images(m.html_body) });
       await inClub((c) => c.query("UPDATE mail_outbox SET status = 'sent', sent_at = now(), last_attempt_at = now(), last_error = NULL, text_body = $2, html_body = $3 WHERE id = $1", [m.id, redact(m.text_body), redact(m.html_body)]));
     } catch (e) {
       const n = m.attempts + 1;

@@ -164,6 +164,29 @@ describe("SMTP transport", () => {
   });
 });
 
+describe("without a club", () => {
+  it("sends the test mail at once for a platform admin without a club, and 502 when it is refused", async () => {
+    await s.db.query("UPDATE account SET platform_admin = true WHERE username = 'lea'");
+    const lea = await as(on, "lea");
+    await s.db.query("UPDATE login_session SET club_id = NULL");
+    setTransport({ sendMail: async (m) => { if (fail) throw new Error("connect ECONNREFUSED"); sent.push(m); } });
+    expect((await lea("POST", "/system/mail/test")).statusCode).toBe(202);
+    expect(sent.at(-1)).toMatchObject({ to: "lea@getu.test", subject: "Test-E-Mail von GeTu.club" });
+    fail = true;
+    expect((await lea("POST", "/system/mail/test")).json().code).toBe("mail_failed");
+    fail = false;
+  });
+
+  it("goes on with the other mails when one club's run fails", async () => {
+    await queueMail(s.db, mail("kaputt"));
+    await s.db.query("INSERT INTO mail_outbox (club_id, kind, to_addr, subject, text_body, html_body) VALUES (NULL, 'invite', 'x@getu.test', 'ohne Verein', 't', 'h')");
+    await s.db.query("CREATE FUNCTION boom() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN RAISE EXCEPTION 'boom'; END $$");
+    await s.db.query("CREATE TRIGGER boom BEFORE UPDATE ON mail_outbox FOR EACH ROW WHEN (OLD.subject = 'kaputt') EXECUTE FUNCTION boom()");
+    await processOutbox(s.appDb, cfg);
+    expect(sent.at(-1)).toMatchObject({ subject: "ohne Verein" });
+  });
+});
+
 describe("startup guard", () => {
   it("dev and test refuse an external SMTP host; mailpit, localhost and a disabled mail pass", () => {
     for (const appEnv of ["dev", "test"]) {

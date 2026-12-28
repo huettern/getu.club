@@ -6,7 +6,7 @@ import { isV2 } from "./codes.js";
 import { HttpError } from "./errors.js";
 import type { Config } from "./app.js";
 import { tx, type Db } from "./db.js";
-import { queueMail, wrapHtml } from "./mail.js";
+import { queueMail, sendNow, wrapHtml } from "./mail.js";
 import { sha256 } from "./password.js";
 import { getSettings, PLATFORM_KEYS, SETTING_PROPS, storePlatform, type Settings } from "./settings.js";
 
@@ -124,7 +124,9 @@ export function systemRoutes(api: FastifyInstance, db: Db, cfg: Config) {
     const to = (await db.query("SELECT email FROM account WHERE id = $1 AND email_verified_at IS NOT NULL", [req.user!.accountId])).rows[0]?.email;
     if (!cfg.mailEnabled || !to) throw new HttpError(400, "validation");
     const text = "Diese Test-E-Mail zeigt, dass der Mailversand von GeTu.club funktioniert.";
-    await queueMail(db, { kind: "test", to, subject: "Test-E-Mail von GeTu.club", text, html: wrapHtml(`<p>${text}</p>`) });
+    const mail = { kind: "test", to, subject: "Test-E-Mail von GeTu.club", text, html: wrapHtml(`<p>${text}</p>`) };
+    if (req.user!.clubId) await queueMail(db, mail);
+    else await sendNow(cfg.mailFrom, mail).catch((e) => { req.log.error({ errClass: e?.constructor?.name }); throw new HttpError(502, "mail_failed"); });
     return reply.status(202).send();
   });
 

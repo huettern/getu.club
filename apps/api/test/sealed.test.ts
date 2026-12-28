@@ -243,8 +243,8 @@ describe.skipIf(!haveCatalogue)("packet lists and hints", () => {
     expect(r.statusCode).toBe(201);
     expect(r.json()).toMatchObject({ id, nameCt, assigneesCt });
     expect(r.json().items[0]).toMatchObject({ noteCt: expect.any(String), id: expect.any(String) });
-    // an assignee Ct needs somebody assigned, and its own scope
-    expect((await adm("POST", `${P}/element-lists`, { ...body({ people: [] }), id: randomUUID(), assigneesCt })).statusCode).toBe(400);
+    // an assignee Ct is dropped when nobody is assigned, and needs its own scope otherwise
+    expect((await adm("POST", `${P}/element-lists`, { ...body({ people: [] }), id: randomUUID(), assigneesCt })).json()).toMatchObject({ assigneesCt: null });
     expect((await adm("POST", `${P}/element-lists`, { ...body(), id: randomUUID(), assigneesCt: ct(1, 2) })).statusCode).toBe(400);
     // another list's item id
     expect((await adm("POST", `${P}/element-lists`, { ...body({ items: [{ elementId: 2, note: null, id: r.json().items[0].id }] }), id: randomUUID() })).json()).toMatchObject({ status: 409, code: "id_taken" });

@@ -639,7 +639,7 @@ components:
               noteCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/Sealed', description: 'With a `note` that is not null.', x-data-class: club_words }
         people: { type: array, maxItems: 50, items: { type: string, format: uuid }, description: Participants. }
         groups: { type: array, maxItems: 20, items: { type: string, format: uuid } }
-        assigneesCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/Sealed', description: '`people` and `groups` as the canonical JSON `{"groups":[…],"people":[…]}` of sorted ids (crypto spec §5).', x-data-class: personal }
+        assigneesCt: { $ref: '../../api/v2/crypto.yaml#/components/schemas/Sealed', description: '`people` and `groups` as the canonical JSON `{"groups":[…],"people":[…]}` of sorted ids (crypto spec §5). Ignored when both are empty.', x-data-class: personal }
     ElementList:
       type: object
       required: [id, kind, name, items, people, groups, updatedAt, updatedBy]

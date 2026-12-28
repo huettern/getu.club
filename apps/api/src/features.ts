@@ -28,7 +28,7 @@ export const FEATURE_OF: Record<string, Feature | "core"> = Object.fromEntries([
     "GET /coach-slots", "DELETE /coach-slots/{id}", "POST /coach-slots/{id}/claim", "POST /coach-slots/{id}/release", "PUT /coach-slots/{id}/assignee", "PUT /coach-slots/{id}/until", "PUT /me/absences",
     "GET /calendar", "POST /calendar", "GET /calendar/affected", "PATCH /calendar/{id}", "DELETE /calendar/{id}",
     "GET /me/absences", "PUT /me/absences/{date}", "DELETE /me/absences/{date}",
-    "GET /me/preferences", "PUT /me/preferences", "POST /me/devices", "DELETE /me/devices/{token}"),
+    "GET /me/preferences", "PUT /me/preferences", "POST /me/devices"),
   ...on("attendance", "GET /attendance", "GET /attendance/calendar", "PUT /attendance/{date}", "GET /attendance/export", "GET /attendance/export/check", "POST /people/js-numbers/import",
     "GET /js/courses", "POST /js/courses", "PATCH /js/courses/{id}", "GET /js/courses/{id}/people", "GET /js/courses/{id}/export", "GET /js/courses/{id}/export.csv", "GET /js/missing-numbers", "PUT /js/people/{id}/number",
     "GET /me/tasks", "GET /pay/rates", "PUT /pay/rates", "GET /pay", "GET /pay.csv", "GET /pay/{personId}", "GET /me/einsaetze"),
@@ -37,7 +37,7 @@ export const FEATURE_OF: Record<string, Feature | "core"> = Object.fromEntries([
     "POST /elements/{id}/hints", "PATCH /element-hints/{id}", "DELETE /element-hints/{id}", "GET /element-abbreviations", "PUT /element-abbreviations"),
   ...on("lists", "GET /element-lists", "POST /element-lists", "GET /element-lists/{id}", "PUT /element-lists/{id}", "DELETE /element-lists/{id}", "POST /element-lists/{id}/items"),
   ...[
-    "GET /healthz", "POST /auth/session", "DELETE /auth/session", "GET /me", "GET /auth/invites/{token}", "POST /auth/invites/{token}", "POST /auth/password-reset", "POST /me/email",
+    "GET /healthz", "POST /auth/session", "DELETE /auth/session", "DELETE /me/devices/{token}", "GET /me", "GET /auth/invites/{token}", "POST /auth/invites/{token}", "POST /auth/password-reset", "POST /me/email",
     "DELETE /auth/sessions", "GET /public/login-page", "GET /me/clubs", "PUT /me/club", "GET /club/logo", "PUT /club/logo", "DELETE /club/logo",
     "GET /settings", "PATCH /settings", "GET /settings/season", "PUT /settings/season", "GET /system/mail", "POST /system/mail/test", "POST /feedback", "GET /feedback", "PATCH /feedback/{id}", "GET /feedback/{id}/screenshot",
     "GET /audit", "GET /audit.csv", "GET /admin/status", "GET /backups", "POST /backups", "GET /backups/{name}",

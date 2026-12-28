@@ -4,22 +4,26 @@ import { auth } from "./auth.js";
 import { audit, slotOf } from "./audit.js";
 import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
+import { LEADER_ROLES } from "./people.js";
 import { loadGroupSessions, loadSessionBases, markEdited, slotById } from "./schedule.js";
 
 const date = { type: "string", format: "date" };
 const idParam = { params: { type: "object", properties: { id: { type: "string" } } } };
 
-/** The one overlap rule: held session `x` overlaps target session `t` in time. Shared by the already_coaching check and the board's myConflict. */
-const OVERLAPS = "x.date = t.date AND x.start_time < t.end_time AND x.end_time > t.start_time";
+/** The one overlap rule: held, not cancelled session `x` (the queries also check the held group session) overlaps target session `t` in time. Shared by the already_coaching check and the board's myConflict. */
+const OVERLAPS = "x.status = 'planned' AND x.date = t.date AND x.start_time < t.end_time AND x.end_time > t.start_time";
 
 /** Person holds another slot in a session that overlaps in time with the session of `slotId`. Callers hold a lock on the person row. */
 const coachesAtThatTime = async (c: import("pg").PoolClient, personId: string, slotId: string) =>
   !!(await c.query(
     `SELECT 1 FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id,
        (SELECT x2.date, x2.start_time, x2.end_time FROM coach_slot s2 JOIN group_session g2 ON g2.id = s2.group_session_id JOIN session x2 ON x2.id = g2.session_id WHERE s2.id = $2) t
-     WHERE s.person_id = $1 AND s.id <> $2 AND ${OVERLAPS}`,
+     WHERE s.person_id = $1 AND s.id <> $2 AND gs.status = 'planned' AND ${OVERLAPS}`,
     [personId, slotId],
   )).rowCount;
+
+/** Opens the slots of person `$1` in the sessions the added condition picks; callers add the `WHERE` and the closing bracket, and exclude past days, whose slots are the record of who led. */
+const RELEASE = "UPDATE coach_slot SET person_id = NULL, origin = NULL, until_time = NULL WHERE person_id = $1 AND group_session_id IN (SELECT gs.id FROM group_session gs JOIN session x ON x.id = gs.session_id";
 
 const lockPerson = (c: import("pg").PoolClient, id: string) => c.query("SELECT 1 FROM person WHERE id = $1 FOR UPDATE", [id]);
 
@@ -33,13 +37,14 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
       "SELECT f::text AS from, COALESCE($2::date, f + 61)::text AS to FROM (SELECT COALESCE($1::date, $3::date) AS f) x",
       [q.from ?? null, q.to ?? null, zurichToday()],
     );
+    if (q.to) await inRange(db, r.from, r.to);
     const { rows } = await db.query(
       `SELECT s.id AS slot_id, gs.id AS gs_id, t.id AS session_id, c.gs_id AS conflict_gs_id, c.group_id AS conflict_group_id, c.group_name AS conflict_group_name
        FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session t ON t.id = gs.session_id JOIN training_group g ON g.id = gs.group_id
        LEFT JOIN LATERAL (
          SELECT h.group_session_id AS gs_id, hg.group_id, tg.name AS group_name
          FROM coach_slot h JOIN group_session hg ON hg.id = h.group_session_id JOIN session x ON x.id = hg.session_id JOIN training_group tg ON tg.id = hg.group_id
-         WHERE h.person_id = $3 AND ${OVERLAPS} ORDER BY x.start_time LIMIT 1) c ON true
+         WHERE h.person_id = $3 AND hg.status = 'planned' AND ${OVERLAPS} ORDER BY x.start_time LIMIT 1) c ON true
        WHERE ${mine ? "s.person_id = $3" : "s.person_id IS NULL"} AND t.status = 'planned' AND gs.status = 'planned' AND t.date BETWEEN $1 AND $2
        ORDER BY t.date, t.start_time, g.name, s.seq`,
       [r.from, r.to, req.user!.id],
@@ -55,11 +60,14 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
   api.post("/coach-slots/:id/claim", { ...coach, schema: idParam }, async (req) => {
     const { id } = req.params as { id: string };
     const meId = req.user!.id;
+    const head = req.user!.roles.includes("head_coach") || req.user!.roles.includes("club_admin");
     return tx(db, async (c) => {
       await lockPerson(c, meId); // Serialises this person's concurrent claims, so the overlap check is safe.
-      const s = (await c.query("SELECT s.group_session_id, x.status AS xs, gs.status AS gs FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id WHERE s.id = $1", [id])).rows[0];
+      const s = (await c.query("SELECT s.group_session_id, x.status AS xs, gs.status AS gs, ($2::timestamptz > (x.date + x.end_time) AT TIME ZONE 'Europe/Zurich') AS ended FROM coach_slot s JOIN group_session gs ON gs.id = s.group_session_id JOIN session x ON x.id = gs.session_id WHERE s.id = $1", [id, now().toISOString()])).rows[0];
       if (!s) throw new HttpError(404, "not_found");
       if (s.xs === "cancelled" || s.gs === "cancelled") throw new HttpError(409, "training_cancelled");
+      // A claimed slot prefills the Leitung that counts for pay, so only the head coach may fill a past one.
+      if (s.ended && !head) throw new HttpError(409, "too_late");
       if (await coachesAtThatTime(c, meId, id)) throw new HttpError(409, "already_coaching");
       // This UPDATE decides the race between concurrent claimers.
       const n = (await c.query("UPDATE coach_slot SET person_id = $2, origin = 'claimed', until_time = NULL WHERE id = $1 AND person_id IS NULL", [id, meId])).rowCount;
@@ -100,6 +108,7 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
       if (personId && !(await lockPerson(c, personId)).rowCount) throw new HttpError(404, "not_found");
       const s = (await c.query("SELECT group_session_id, person_id FROM coach_slot WHERE id = $1 FOR UPDATE", [id])).rows[0];
       if (!s) throw new HttpError(404, "not_found");
+      if (personId && !(await c.query("SELECT 1 FROM person WHERE id = $1 AND roles && $2", [personId, LEADER_ROLES])).rowCount) throw new HttpError(400, "validation");
       if (personId && (await coachesAtThatTime(c, personId, id))) throw new HttpError(409, "already_coaching");
       await c.query("UPDATE coach_slot SET person_id = $2, origin = $3, until_time = NULL WHERE id = $1", [id, personId, personId && "assigned"]);
       await markEdited(c, s.group_session_id);
@@ -153,7 +162,7 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
     return tx(db, async (c) => {
       const days = (await c.query("INSERT INTO absence (person_id, date, kind) SELECT $1, d::date, $4 FROM generate_series($2::date, $3::date, interval '1 day') d ON CONFLICT (person_id, date) DO UPDATE SET kind = EXCLUDED.kind", [me, b.from, b.to, b.kind])).rowCount!;
       const released = b.kind === "A"
-        ? (await c.query("UPDATE coach_slot SET person_id = NULL, origin = NULL, until_time = NULL WHERE person_id = $1 AND group_session_id IN (SELECT gs.id FROM group_session gs JOIN session x ON x.id = gs.session_id WHERE x.date BETWEEN $2 AND $3)", [me, b.from, b.to])).rowCount
+        ? (await c.query(`${RELEASE} WHERE x.date BETWEEN $2 AND $3 AND x.date >= $4)`, [me, b.from, b.to, zurichToday()])).rowCount
         : 0;
       return { days, releasedSlots: released };
     });
@@ -167,7 +176,7 @@ export function boardRoutes(api: FastifyInstance, db: Db) {
     return tx(db, async (c) => {
       await c.query("INSERT INTO absence (person_id, date, kind) VALUES ($1, $2, $3) ON CONFLICT (person_id, date) DO UPDATE SET kind = EXCLUDED.kind", [me, d, kind]);
       const released = kind === "A"
-        ? (await c.query("UPDATE coach_slot SET person_id = NULL, origin = NULL, until_time = NULL WHERE person_id = $1 AND group_session_id IN (SELECT gs.id FROM group_session gs JOIN session x ON x.id = gs.session_id WHERE x.date = $2)", [me, d])).rowCount
+        ? (await c.query(`${RELEASE} WHERE x.date = $2 AND x.date >= $3)`, [me, d, zurichToday()])).rowCount
         : 0;
       return { date: d, kind, releasedSlots: released };
     });

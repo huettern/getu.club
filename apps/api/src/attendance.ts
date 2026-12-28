@@ -330,7 +330,7 @@ export function attendanceRoutes(api: FastifyInstance, db: Db) {
       // Leaders are the saved ones plus the plan's filled slots of groups with no saved Leitung, as the day shows them prefilled.
       const lead = new Set((await c.query(
         `SELECT person_id FROM attendance_leader WHERE date = $1
-         UNION SELECT s.person_id FROM coach_slot s JOIN (${PLANNED}) pl ON pl.gsid = s.group_session_id
+         UNION SELECT s.person_id FROM coach_slot s JOIN (${V1("$1", "$1", per)}) pl ON pl.gsid = s.group_session_id
            WHERE s.person_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM attendance_leader l WHERE l.date = $1 AND l.group_id = pl.group_id AND l.session_id = pl.session_id)`, [d])).rows.map((r) => r.person_id as string));
       if (drivers.some((p) => !lead.has(p))) throw new HttpError(400, "validation");
       const drove = (await c.query("SELECT person_id FROM attendance_driver WHERE date = $1", [d])).rows.map((r) => r.person_id as string);

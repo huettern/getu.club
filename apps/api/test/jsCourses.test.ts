@@ -230,12 +230,13 @@ describe("J+S course times (ADR 0015 decisions 2, 3, 5)", () => {
     const patch = (id: string, startTime: string) => lea("PATCH", `/training-times/${id}`, { startTime });
     expect((await patch(m.tt, "19:00")).statusCode).toBe(200);
     expect(await times(c.id)).toEqual(["1 19:00"]);
-    // a second time with the same values: moving one leaves the course alone
-    const second = (await lea("POST", `/trainings/${m.training}/times`, { weekday: 1, startTime: "19:00", endTime: "21:00", hallId: m.hall })).json().id as string;
+    // a second time with the same values (older data; the API now refuses one): moving one leaves the course alone
+    const second = (await s.db.query("INSERT INTO training_time (training_id, weekday, start_time, end_time, facility_id) VALUES ($1, 1, '19:00', '21:00', $2) RETURNING id", [m.training, m.hall])).rows[0].id as string;
     expect((await patch(m.tt, "20:00")).statusCode).toBe(200);
     expect(await times(c.id)).toEqual(["1 19:00"]);
     // the other time moves from 19:00 to 20:00, which the course has as well: the 19:00 row goes and no second 20:00 row appears
     await s.db.query("INSERT INTO js_course_time (course_id, training_id, weekday, start_time) VALUES ($1, $2, 1, '20:00')", [c.id, m.training]);
+    await s.db.query("UPDATE training_time SET start_time = '18:00' WHERE id = $1", [m.tt]);
     expect((await patch(second, "20:00")).statusCode).toBe(200);
     expect(await times(c.id)).toEqual(["1 20:00"]);
   });

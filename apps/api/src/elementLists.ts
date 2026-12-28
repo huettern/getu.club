@@ -60,12 +60,13 @@ const writeChildren = async (c: Q, id: string, b: Input, a: { people: string[]; 
   if (b.assigneesCt) await c.query("UPDATE packet_getu_element_list SET assignees_ct = $2 WHERE id = $1", [id, b.assigneesCt]);
 };
 
-/** The `Ct` of a list write, checked and turned into bytes in `b`; a `Ct` needs its plaintext (400), and `assigneesCt` somebody assigned. */
+/** The `Ct` of a list write, checked and turned into bytes in `b`; a `Ct` needs its plaintext (400). */
 async function sealList(c: Q, b: Input, create: boolean) {
   await sealedBody(c, b, [["name", "nameCt", "packet_getu_element_list.name"]], create);
   for (const i of b.items) await sealedBody(c, i, [["note", "noteCt", "packet_getu_element_list_item.note"]], true);
-  if (b.assigneesCt !== undefined) {
-    if (!b.people.length && !b.groups.length) throw bad();
+  // Released apps also seal an empty selection, so with nobody assigned the value is dropped, not refused.
+  if (!b.people.length && !b.groups.length) delete b.assigneesCt;
+  else if (b.assigneesCt !== undefined) {
     b.assigneesCt = await checkCt(c, "packet_getu_element_list.assignees", b.assigneesCt);
   }
 }
