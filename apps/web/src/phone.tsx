@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api, Day, GroupSession, Me, Session } from './api'
 import { addDays, canRelease, formatDay, formatWeek, isoWeek, mondayOf, releaseDeadline, today, formatHeading } from './dates'
 import { Live, Run, useAct } from './act'
-import { EditForm, LeaderUntil } from './TrainingCard'
+import { DayToggle, EditForm, LeaderUntil, SessionToggle } from './TrainingCard'
 import { Sheet } from './Sheet'
 import { Gdot } from './Gdot'
 import { abbr, DNAME, buildRotated, buildTable, canTake, filterDays, nextTraining, tableRange } from './planTable'
@@ -214,6 +214,7 @@ export function PhonePlan({ me }: { me: Me }) {
             <section key={d.date} className="pday">
               <div className="dayhead">
                 <h2>{formatHeading(d.date)}</h2>
+                <DayToggle date={d.date} sessions={week?.find((x) => x.date === d.date)?.sessions ?? []} me={me} run={run} />
                 {(['A', 'E'] as const).map((k) => {
                   const names = d.absences.filter((a) => a.kind === k).map((a) => a.person.name)
                   return names.length > 0 && <span key={k} className="muted">{k === 'A' ? 'Abwesend' : 'Eventuell'}: {names.join(', ')}</span>
@@ -231,6 +232,8 @@ export function PhonePlan({ me }: { me: Me }) {
                     <span className="sq" aria-hidden="true" />
                     <b className={s.status === 'cancelled' ? 'struck' : ''}>{s.training.name}</b>
                     <span className="muted">{s.startTime}–{s.endTime} · {s.facility.name}</span>
+                    {s.status === 'cancelled' && <span className="tag">Fällt aus</span>}
+                    <SessionToggle s={s} me={me} run={run} />
                   </header>
                   {s.groups.map((g) => <Row key={g.id} d={d} s={s} g={g} me={me} run={run} pick={pick(d.date, g.id)} />)}
                 </div>

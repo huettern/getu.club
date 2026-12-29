@@ -9,6 +9,14 @@ export const weekLabel = (date: string, now: string) => {
 
 export const hasEnded = (date: string, end: string, now = new Date()) => `${date}T${end}` <= zurich(now)
 
+/** What the «whole day» button does: the status it sets and the sessions that still need it. Null below two sessions that are not over. */
+export const dayToggle = (sessions: { id: string; date: string; endTime: string; status: 'planned' | 'cancelled' }[], now = new Date()) => {
+  const open = sessions.filter((s) => !hasEnded(s.date, s.endTime, now))
+  if (open.length < 2) return null
+  const status = open.every((s) => s.status === 'cancelled') ? ('planned' as const) : ('cancelled' as const)
+  return { status, ids: open.filter((s) => s.status !== status).map((s) => s.id) }
+}
+
 export const conflictQuestion = (group: string) => `Du leitest gleichzeitig ${group} – trotzdem übernehmen?`
 
 /** Who else leads the group session an open slot belongs to. */

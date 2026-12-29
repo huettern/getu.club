@@ -11,7 +11,7 @@ import { hasEnded } from './leiterplanung'
 import { addDays, canRelease, releaseDeadline, formatDay, groupByDate, mondayOf, today, trainingDates, formatHeading } from './dates'
 import { Fade } from './Fade'
 import { Live, useAct } from './act'
-import { LeaderUntil, SessionCard } from './TrainingCard'
+import { DayToggle, LeaderUntil, SessionCard } from './TrainingCard'
 import { PhonePlan, usePhone } from './phone'
 import { Gdot } from './Gdot'
 import { abbr, DNAME, buildTable, filterDays, tableRange } from './planTable'
@@ -122,6 +122,7 @@ function DesktopPlan({ me }: { me: Me }) {
           <section key={d.date} className="day">
             <div className="dayhead">
               <h2>{formatHeading(d.date)}</h2>
+              <DayToggle date={d.date} sessions={table.data?.find((x) => x.date === d.date)?.sessions ?? []} me={me} run={run} />
               {(['A', 'E'] as const).map((k) => {
                 const names = d.absences.filter((a) => a.kind === k).map((a) => a.person.name)
                 return names.length > 0 && <span key={k} className="muted">{k === 'A' ? 'Abwesend' : 'Eventuell'}: {names.join(', ')}</span>

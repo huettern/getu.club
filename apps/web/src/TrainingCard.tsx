@@ -3,8 +3,9 @@ import { useQuery } from '@tanstack/react-query'
 import { api, CoachSlot, ResourceCode, GroupSession, Me, Session, SessionBase } from './api'
 import { untilError, untilWarning } from './availability'
 import { formatDay, canRelease } from './dates'
-import { hasEnded } from './leiterplanung'
+import { dayToggle, hasEnded } from './leiterplanung'
 import { Run, Frozen } from './act'
+import { isManager } from './contestUi'
 import { abbr, DNAME, RESOURCE_CODES } from './planTable'
 import { Gdot } from './Gdot'
 import { Select } from './Select'
@@ -40,6 +41,35 @@ export function LeaderUntil({ x, s, me, run, ended }: { x: CoachSlot; s: Session
   )
 }
 
+/** Head coach or club admin: cancel or restore a whole training. */
+export function SessionToggle({ s, me, run }: { s: Session; me: Me; run: Run }) {
+  if (!isManager(me) || hasEnded(s.date, s.endTime)) return null
+  const cancelled = s.status === 'cancelled'
+  const label = cancelled ? 'Findet statt' : 'Training absagen'
+  return (
+    <button data-write type="button" className="btn" aria-label={`${label}, ${s.training.name}, ${formatDay(s.date)}`}
+      onClick={() => (cancelled || window.confirm(`${s.training.name} am ${formatDay(s.date)} fällt dann aus.`)) && run(() => api.patchSession(s.id, { status: cancelled ? 'planned' : 'cancelled' }), 'Gespeichert.', `session ${s.id}`)}>
+      {label}
+    </button>
+  )
+}
+
+/** Head coach or club admin: the same for all trainings of a day; `sessions` is the unfiltered day. */
+export function DayToggle({ date, sessions, me, run }: { date: string; sessions: Session[]; me: Me; run: Run }) {
+  const t = isManager(me) ? dayToggle(sessions) : null
+  if (!t) return null
+  const cancel = t.status === 'cancelled'
+  const label = cancel ? 'Ganzen Tag absagen' : 'Tag findet statt'
+  // One after another: a failure stops here, and the reload after `run` shows what was done.
+  const patch = async () => { for (const id of t.ids) await api.patchSession(id, { status: t.status }) }
+  return (
+    <button data-write type="button" className="btn" aria-label={`${label}, ${formatDay(date)}`}
+      onClick={() => (!cancel || window.confirm(`Alle Trainings am ${formatDay(date)} fallen dann aus.`)) && run(patch, 'Gespeichert.', `day ${date}`)}>
+      {label}
+    </button>
+  )
+}
+
 /** One session (training on a date) with a block per group underneath. */
 export function SessionCard({ s, me, run }: { s: Session; me: Me; run: Run }) {
   const cancelled = s.status === 'cancelled'
@@ -52,6 +82,7 @@ export function SessionCard({ s, me, run }: { s: Session; me: Me; run: Run }) {
           {cancelled && <span className="tag">Fällt aus</span>}
         </h3>
         <p className={cancelled ? 'struck' : ''}>{s.startTime}–{s.endTime} · {s.facility.name}</p>
+        <SessionToggle s={s} me={me} run={run} />
       </header>
       {s.groups.map((g) => <GroupCard key={g.id} s={s} g={g} me={me} run={run} />)}
     </article>
@@ -87,7 +118,7 @@ function GroupCard({ s, g, me, run }: { s: Session; g: GroupSession; me: Me; run
           </li>
         ))}
       </ul>
-      {me.roles.includes('head_coach') && !ended && <Edit g={g} run={run} />}
+      {me.roles.some((r) => r === 'head_coach' || r === 'club_admin') && !ended && <Edit g={g} run={run} />}
     </section>
   )
 }
