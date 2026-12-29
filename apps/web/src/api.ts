@@ -284,7 +284,7 @@ export function endActing(wrote = false, since = switches) {
 }
 
 /** `raw`: send the body as is; a string value is its content type. */
-async function req<T>(method: string, path: string, body?: unknown, raw?: boolean | string): Promise<T> {
+async function req<T>(method: string, path: string, body?: unknown, raw?: boolean | string, signal?: AbortSignal): Promise<T> {
   // A support session is read-only (ADR 0024): nothing but leaving it is ever sent, not even in the background. The server refuses too.
   const support = keyState().support
   if (support && method !== 'GET' && !(method === 'DELETE' && ['/support/session', '/auth/session'].includes(path))) throw new ApiError(403, 'forbidden')
@@ -297,6 +297,7 @@ async function req<T>(method: string, path: string, body?: unknown, raw?: boolea
   const res = await fetch('/api/v2' + path, {
     method,
     credentials: 'same-origin',
+    signal,
     headers: { 'X-Client': CLIENT, ...(body === undefined ? {} : { 'Content-Type': typeof raw === 'string' ? raw : 'application/json' }) },
     body: body === undefined ? undefined : raw ? (body as BodyInit) : JSON.stringify(body),
   })
@@ -519,7 +520,7 @@ export const api = {
   sendTestMail: () => req<void>('POST', '/system/mail/test'),
   platformFeedback: (f: { clubId?: string; status?: string }) => req<PlatformFeedback[]>('GET', `/platform/feedback?${platformFeedbackQuery(f)}`),
   platformFeedbackScreenshot: (clubId: string, id: string) => req<Blob>('GET', `/platform/feedback/${id}/screenshot?clubId=${clubId}`),
-  sendFeedback: (body: unknown) => req<Feedback>('POST', '/feedback', body),
+  sendFeedback: (body: unknown) => req<Feedback>('POST', '/feedback', body, false, AbortSignal.timeout(60_000)),
   feedback: () => planNamed(req<Feedback[]>('GET', '/feedback'), (d, k, r) => d.openFeedback(k, r)),
   patchFeedback: (id: string, status: 'new' | 'done') => req<Feedback>('PATCH', `/feedback/${id}`, { status }),
   revokeInvite: (id: string) => req<void>('DELETE', `/people/${id}/invite`),

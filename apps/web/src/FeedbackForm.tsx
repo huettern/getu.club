@@ -32,7 +32,9 @@ export function FeedbackForm({ me, page, draft, setDraft, onSent, onCancel }: { 
     setBusy(true)
     setError('')
     try {
-      const body = buildBody(draft, page, { version: await getVersion(), userAgent: navigator.userAgent, viewportWidth: window.innerWidth })
+      // The version is not worth blocking the button for.
+      const version = await Promise.race([getVersion(), new Promise<string>((r) => setTimeout(r, 5000, 'unbekannt'))])
+      const body = buildBody(draft, page, { version, userAgent: navigator.userAgent, viewportWidth: window.innerWidth })
       await api.sendFeedback(await feedbackWire(body, shot?.data ?? null))
       onSent()
     } catch (err) {
@@ -74,7 +76,7 @@ export function FeedbackForm({ me, page, draft, setDraft, onSent, onCancel }: { 
       {me.emailVerified && me.email && <p className="muted">Antworten kommen an {me.email}.</p>}
       <div className="row2">
         <button type="button" className="btn" onClick={onCancel}>Abbrechen</button>
-        <button className="btn primary" disabled={busy}>Feedback senden</button>
+        <button className="btn primary" disabled={busy}>{busy ? 'Wird gesendet …' : 'Feedback senden'}</button>
       </div>
     </form>
   )
