@@ -77,7 +77,7 @@ class DeleteAccountScreenTest : ScreenTest() {
     }
 
     private fun open() {
-        more("Konto löschen")
+        option("Konto löschen")
         waitFor("Das bleibt beim Verein")
     }
 
@@ -129,8 +129,8 @@ class DeleteAccountScreenTest : ScreenTest() {
     }
 
     @Test fun hiddenWhileActingAsAPerson() {
-        tab("Mehr")
-        waitFor("Abmelden")
+        more("Optionen")
+        waitFor("App ${ch.getu.app.BuildConfig.VERSION_NAME}", substring = true)
         compose.onNode(hasText("Konto löschen")).assertDoesNotExist()
     }
 }

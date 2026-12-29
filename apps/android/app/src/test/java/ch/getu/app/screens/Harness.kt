@@ -168,6 +168,9 @@ abstract class ScreenTest {
     /** «Mehr» sheet, then one of its rows. */
     fun more(row: String) { tab("Mehr"); waitFor(row); tap(row) }
 
+    /** A row of «Optionen», which the «Mehr» sheet opens. */
+    fun option(row: String) { more("Optionen"); tap(row) }
+
     /** A text field by its content description (the label), e.g. `type("Name", "Neu")`. */
     fun type(desc: String, value: String) {
         val m = hasContentDescription(desc) and hasSetTextAction()

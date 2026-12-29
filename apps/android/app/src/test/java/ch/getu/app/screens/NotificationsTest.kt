@@ -20,7 +20,7 @@ class NotificationsTest : ScreenTest() {
     }
 
     @Test fun savesTheReminderSetting() {
-        more("Benachrichtigungen")
+        option("Benachrichtigungen")
         waitFor("Erinnerung an offene Anwesenheiten")
         shot("benachrichtigungen")
         click("Erinnerung an offene Anwesenheiten")
@@ -35,7 +35,7 @@ class NotificationsTest : ScreenTest() {
     }
 
     @Test fun openSlotNoticeCanBeSwitchedOff() {
-        more("Benachrichtigungen")
+        option("Benachrichtigungen")
         waitFor("Wenn eine Gruppe keine Leitung hat")
         click("Wenn eine Gruppe keine Leitung hat")
         awaitSent("PUT", "/me/preferences")
@@ -43,7 +43,7 @@ class NotificationsTest : ScreenTest() {
     }
 
     @Test fun aFailedSaveShowsTheOldValueAgain() {
-        more("Benachrichtigungen")
+        option("Benachrichtigungen")
         waitFor("Wenn eine Gruppe keine Leitung hat")
         val on = compose.onNode(isToggleable() and hasContentDescription("Wenn eine Gruppe keine Leitung hat", substring = true))
         on.assertIsOn()
@@ -54,7 +54,7 @@ class NotificationsTest : ScreenTest() {
 
     @Test fun aFailedLoadCanBeTriedAgain() {
         server.problem("GET", "/me/preferences", 500, "internal")
-        more("Benachrichtigungen")
+        option("Benachrichtigungen")
         waitFor("Die Einstellungen konnten nicht geladen werden.")
         server.onFixture("GET", "/me/preferences", "GET_me_preferences")
         tap("Nochmals versuchen")

@@ -122,7 +122,7 @@ fun PrivacyScreen(app: AppViewModel, vm: PrivacyViewModel = viewModel()) {
         if (s.version == null && s.error.isNotEmpty()) GButton("Nochmals versuchen", { vm.load() })
         GButton("Einverstanden", { vm.accept(app::privacyAccepted) }, primary = true, enabled = agreed && s.version != null && !s.busy)
         GButton("Abmelden", app::logout)
-        if (me.actingBy == null) GTextButton("Konto löschen", { app.openDelete(true) }, danger = true)
+        if (me.actingBy == null) GTextButton("Konto löschen", { app.openDelete(true) })
     }
 }
 
@@ -181,8 +181,8 @@ fun DeleteAccountScreen(app: AppViewModel, me: Me, vm: DeleteAccountViewModel = 
         Text("Das lässt sich nicht rückgängig machen.", style = MaterialTheme.typography.titleMedium)
         if (s.clubs.isNotEmpty()) {
             ErrorText("Du bist der einzige Admin. Wähle unten, was mit dem Verein passieren soll.")
-            Text("Entweder du übergibst den Verein: Mach unter «Admin › Personen» jemand anderen zum Admin und komm dann wieder. Oder du löschst ihn mit: Er ist sofort gesperrt und wird nach 60 Tagen mit allen Daten gelöscht.")
-            if (s.clubs.any { it.id == me.club?.id }) GTextButton("Zu Admin › Personen", { GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/admin/personen") })
+            Text("Entweder du übergibst den Verein: Mach unter «Optionen › Personen und Logins» jemand anderen zum Admin und komm dann wieder. Oder du löschst ihn mit: Er ist sofort gesperrt und wird nach 60 Tagen mit allen Daten gelöscht.")
+            if (s.clubs.any { it.id == me.club?.id }) GTextButton("Zu «Optionen › Personen und Logins»", { GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/admin/personen") })
             s.clubs.forEach { c ->
                 val id = c.id.toString()
                 Tick("«${c.name}» mitlöschen", id in chosen) { chosen = if (it) chosen + id else chosen - id }

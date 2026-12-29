@@ -24,6 +24,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -79,12 +81,12 @@ private val TABS = listOf(
     Tab("plan", "Plan", Icons.plan, Feature.trainingsplan),
     Tab("leitung", "Leitung", Icons.board, Feature.trainingsplan),
 )
-private val MORE_ROUTES = listOf("benachrichtigungen", "elemente", "elemente/{id}", "uebungen", "uebungen/{id}", "uebungen/{id}/drucken", "meine", "wettkaempfe", "wettkampf/{id}?tab={tab}", "turnerin/{id}")
+private val MORE_ROUTES = listOf("benachrichtigungen", "elemente", "elemente/{id}", "uebungen", "uebungen/{id}", "uebungen/{id}/drucken", "meine", "wettkaempfe", "wettkampf/{id}?tab={tab}", "turnerin/{id}", "optionen")
 
 private val TITLES = mapOf(
     "start" to "Start", "plan" to "Trainingsplan", "anwesend" to "Anwesenheit", "leitung" to "Leiterplanung", "elemente" to "Elemente", "elemente/{id}" to "Element",
     "uebungen" to "Übungen und Listen", "uebungen/{id}" to "Übung", "uebungen/{id}/drucken" to "Drucken", "meine" to "Meine Einsätze", "benachrichtigungen" to "Benachrichtigungen",
-    "wettkaempfe" to "Wettkämpfe", "wettkampf/{id}?tab={tab}" to "Wettkampf", "turnerin/{id}" to "Turner:in",
+    "wettkaempfe" to "Wettkämpfe", "wettkampf/{id}?tab={tab}" to "Wettkampf", "turnerin/{id}" to "Turner:in", "optionen" to "Optionen",
 )
 
 /** The screen under the sheet as an app path, e.g. `/uebungen/<uuid>`; the title comes from the route, not from the screen. */
@@ -109,8 +111,6 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
     val me = st.me ?: return
     var clubs by remember { mutableStateOf(emptyList<Membership>()) }
     LaunchedEffect(me.club?.id) { runCatching { GetuApp.api.call { GetuApp.api.clubs.listMyClubs() } }.onSuccess { clubs = it } }
-    // «Ansicht wechseln» goes by the roles one holds here, not by those of the current view.
-    val maySwitch = clubs.firstOrNull { it.club.id == me.club?.id }?.roles.orEmpty().any { it == Role.club_admin || it == Role.head_coach }
     val nav = rememberNavController()
     val route = nav.currentBackStackEntryAsState().value?.destination?.route
     var more by rememberSaveable { mutableStateOf(false) }
@@ -154,8 +154,6 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
     var fbPage by remember { mutableStateOf<FeedbackPage?>(null) }
     var fbDraft by rememberFeedbackDraft()
     KeepDraft(fbDraft.text.isNotBlank())
-    val deviceOn by GetuApp.keys.deviceOn.collectAsStateWithLifecycle()
-    val activity = androidx.compose.ui.platform.LocalContext.current
     var fbShot by remember { mutableStateOf<android.graphics.Bitmap?>(null) }
     val view = androidx.compose.ui.platform.LocalView.current
     // Design wireframes (`docs/wireframes`): petrol icon on a petrol-soft pill, ink label.
@@ -190,6 +188,11 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
                 AnwesendScreen(me, snack, it.arguments?.getString("date"), it.arguments?.getString("group")?.let(UUID::fromString))
             }
             composable("benachrichtigungen") { NotificationsScreen(snack, manager, onBack = { nav.popBackStack() }, actingAs = me.name.takeIf { me.actingBy != null }) }
+            composable("optionen") {
+                // «Ansicht wechseln» goes by the roles one holds here, not by those of the current view.
+                val maySwitch = clubs.firstOrNull { it.club.id == me.club?.id }?.roles.orEmpty().any { it == Role.club_admin || it == Role.head_coach }
+                OptionenScreen(app, me, on(Feature.trainingsplan), maySwitch, manager || Role.js_coach in me.roles, onNotifications = { askingFirst { nav.navigate("benachrichtigungen") } }, onBack = { nav.popBackStack() })
+            }
             composable("leitung") { LeitungScreen(snack, onMine = { nav.navigate("meine") }) }
             composable("elemente") { ElementeScreen(snack, on(Feature.lists), onBack = { nav.popBackStack() }, onOpen = { nav.navigate("elemente/$it") }, onLists = { nav.navigate("uebungen") { popUpTo("elemente") { inclusive = true } } }) }
             composable("elemente/{id}", listOf(navArgument("id") { type = NavType.IntType })) { ElementScreen(it.arguments!!.getInt("id"), me, snack, onBack = { nav.popBackStack() }, onOpenList = { l -> nav.navigate("uebungen/$l") }) }
@@ -229,23 +232,42 @@ private fun Shell(app: AppViewModel, onSetEmail: () -> Unit) {
             if (on(Feature.contests)) MoreRow(Icons.trophy, "Wettkämpfe", "Rangliste, Noten, Jahresrangliste") { go("wettkaempfe") }
             if (on(Feature.elements)) MoreRow(Icons.gymnast, "Elemente") { go("elemente") }
             if (on(Feature.trainingsplan)) MoreRow(Icons.person, "Meine Einsätze", "Deine Tage als Leitung und deine Fahrten") { go("meine") }
-            if (on(Feature.trainingsplan)) MoreRow(Icons.chat, "Benachrichtigungen", "Leitung gesucht und Anwesenheit") { go("benachrichtigungen") }
-            if (manager || Role.js_coach in me.roles) MoreRow(Icons.admin, "Admin", "Im Browser öffnen") { more = false; GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/admin") }
-            MoreGroup("Konto")
-            if (maySwitch) MoreRow(Icons.eye, "Ansicht wechseln") { more = false; app.openView(true) }
-            if (me.actingBy == null) MoreRow(Icons.eye, "Passwort ändern") { askingFirst { more = false; app.openPassword(true) } }
-            if (me.actingBy == null && (deviceOn || GetuApp.keys.canEnableDevice)) MoreRow(Icons.person, "Mit diesem Gerät entsperren", if (deviceOn) "Eingeschaltet" else "Ausgeschaltet", chevron = false) {
-                if (deviceOn) GetuApp.keys.disableDevice() else scope.launch { GetuApp.keys.enableDevice(activity) }
-            }
-            if (clubs.size > 1) MoreRow(Icons.board, "Verein wechseln", me.club?.name) { askingFirst { more = false; app.leaveClub() } }
+            MoreRow(Icons.admin, "Optionen") { go("optionen") }
             MoreRow(Icons.chat, "Feedback senden") { fbShot = captureScreen(view); more = false; fbPage = capturePage(nav.currentBackStackEntry); feedback = true }
-            HorizontalDivider(Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2), color = Tok.line)
+            MoreGroup("Konto")
             MoreRow(Icons.help, "Hilfe", "Im Browser öffnen") { more = false; GetuApp.openUrl(ctx, GetuApp.api.baseUrl + "/hilfe/") }
+            if (clubs.size > 1) MoreRow(Icons.board, "Verein wechseln", me.club?.name) { askingFirst { more = false; app.leaveClub() } }
             MoreRow(Icons.logout, "Abmelden", chevron = false) { askingFirst { more = false; app.logout() } }
-            if (me.actingBy == null) MoreRow(Icons.person, "Konto löschen") { askingFirst { more = false; app.openDelete(true) } }
-            Text("App ${BuildConfig.VERSION_NAME} · Server ${st.version ?: "–"} · API v2", Modifier.fillMaxWidth().padding(start = Tok.space4, end = Tok.space4, top = Tok.space4), color = Tok.inkMuted, style = MaterialTheme.typography.labelMedium)
         }
     }
+    }
+}
+
+/** «Optionen» under «Mehr»: one's own account tasks, the way to the web admin, and at the very end deleting the account. */
+@Composable
+private fun OptionenScreen(app: AppViewModel, me: Me, plan: Boolean, maySwitch: Boolean, admin: Boolean, onNotifications: () -> Unit, onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {
+    val version = app.state.collectAsStateWithLifecycle().value.version
+    val deviceOn by GetuApp.keys.deviceOn.collectAsStateWithLifecycle()
+    val activity = androidx.compose.ui.platform.LocalContext.current
+    val scope = rememberCoroutineScope()
+    val own = me.actingBy == null
+    AppBar("Optionen", onBack)
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(top = Tok.space2, bottom = Tok.space6)) {
+        // While acting as a person there may be nothing of one's own to change.
+        if (plan || own || maySwitch) MoreGroup("Mein Konto")
+        if (plan) MoreRow(Icons.chat, "Benachrichtigungen", "Leitung gesucht und Anwesenheit", onClick = onNotifications)
+        if (own) MoreRow(Icons.eye, "Passwort ändern") { askingFirst { app.openPassword(true) } }
+        if (own && (deviceOn || GetuApp.keys.canEnableDevice)) MoreRow(Icons.person, "Mit diesem Gerät entsperren", if (deviceOn) "Eingeschaltet" else "Ausgeschaltet", chevron = false) {
+            if (deviceOn) GetuApp.keys.disableDevice() else scope.launch { GetuApp.keys.enableDevice(activity) }
+        }
+        if (maySwitch) MoreRow(Icons.eye, "Ansicht wechseln") { app.openView(true) }
+        if (admin) {
+            MoreGroup("Admin")
+            MoreRow(Icons.admin, "Vereinsverwaltung", "Im Browser öffnen") { GetuApp.openUrl(activity.applicationContext, GetuApp.api.baseUrl + "/admin") }
+        }
+        HorizontalDivider(Modifier.padding(horizontal = Tok.space4).padding(top = Tok.space6), color = Tok.line)
+        if (own) Text("Konto löschen", Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) { askingFirst { app.openDelete(true) } }.heightIn(min = 48.dp).wrapContentHeight().padding(horizontal = Tok.space4), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Normal))
+        Text("App ${BuildConfig.VERSION_NAME} · Server ${version ?: "–"} · API v2", Modifier.fillMaxWidth().padding(start = Tok.space4, end = Tok.space4, top = Tok.space4), color = Tok.inkMuted, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -255,7 +277,7 @@ private fun BarLabel(text: String) = Text(text, maxLines = 1, softWrap = false, 
 @Composable
 private fun MoreGroup(title: String) = Text(title.uppercase(), Modifier.padding(start = Tok.space4, top = Tok.space2, bottom = Tok.space1), color = Tok.inkMuted, style = MaterialTheme.typography.labelMedium)
 
-/** One 56 dp row of the «Mehr» sheet: round icon, label (+ optional muted line), chevron. */
+/** One 56 dp row of the «Mehr» sheet and of «Optionen»: round icon, label (+ optional muted line), chevron. */
 @Composable
 private fun MoreRow(icon: ImageVector, label: String, sub: String? = null, chevron: Boolean = true, onClick: () -> Unit) =
     Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).clickable(role = androidx.compose.ui.semantics.Role.Button, onClick = onClick).padding(start = Tok.space4, end = Tok.space2, top = Tok.space2, bottom = Tok.space2), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {

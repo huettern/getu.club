@@ -32,7 +32,7 @@ import kotlinx.coroutines.launch
 
 private val EVERY = listOf(1 to "Täglich", 2 to "Alle 2 Tage", 7 to "Wöchentlich")
 
-/** The Benachrichtigungen (notifications) screen of `apps/web/src/Benachrichtigungen.tsx` under Mehr (more), plus the permission prompt and the token registration (only this app receives the push). */
+/** The Benachrichtigungen (notifications) screen of `apps/web/src/Benachrichtigungen.tsx` under «Optionen», plus the permission prompt and the token registration (only this app receives the push). */
 @Composable
 fun NotificationsScreen(snack: SnackbarHostState, manager: Boolean, onBack: () -> Unit, actingAs: String? = null) {
     val api = GetuApp.api

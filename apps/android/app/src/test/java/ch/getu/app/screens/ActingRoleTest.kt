@@ -72,7 +72,7 @@ class ActingRoleTest : ScreenTest() {
     private fun gone(t: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(t)).fetchSemanticsNodes().isEmpty() }
 
     @Test fun rowSwitchesTheRoleAndBeendenReturns() {
-        more("Ansicht wechseln")
+        option("Ansicht wechseln")
         tap("Hauptleitung")
         waitFor("Du handelst als")
         assertEquals("""{"role":"head_coach"}""", server.sent("PUT", "/me/acting-role").single().body!!.utf8())
@@ -82,7 +82,7 @@ class ActingRoleTest : ScreenTest() {
     }
 
     @Test fun searchFindsAPersonByGroupAndSwitches() {
-        more("Ansicht wechseln")
+        option("Ansicht wechseln")
         // The field needs the options, the people and the groups; on a busy machine that has taken over the default 10 s.
         waitFor("Person suchen")
         type("Person suchen", "Gruppe")
@@ -100,7 +100,7 @@ class ActingRoleTest : ScreenTest() {
     @Test fun aLateAnswerIsHandledOnTheMainThread() {
         server.on("GET", "/groups", "[]", delayMs = 1_000)
         val offMain = java.util.concurrent.CopyOnWriteArrayList<String>()
-        more("Ansicht wechseln")
+        option("Ansicht wechseln")
         awaitSent("GET", "/me/acting-options")
         val observer = Snapshot.registerGlobalWriteObserver { if (!Looper.getMainLooper().isCurrentThread) offMain += Thread.currentThread().name }
         try { waitFor("Person suchen") } finally { observer.dispose() }
@@ -111,7 +111,7 @@ class ActingRoleTest : ScreenTest() {
         waitFor("Du handelst als")
         waitFor("Marcel Beispiel")
         shot("acting-person")
-        more("Benachrichtigungen")
+        option("Benachrichtigungen")
         waitFor("Nur Marcel kann das ändern")
         assertEquals(0, server.sent("GET", "/me/preferences").size)
     }

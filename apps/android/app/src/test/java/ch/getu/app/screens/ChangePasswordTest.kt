@@ -36,7 +36,7 @@ class ChangePasswordTest : ScreenTest() {
     private fun raw(name: String) = javaClass.classLoader!!.getResource("api/$name.json")!!.readText()
 
     private fun submit(old: String) {
-        more("Passwort ändern")
+        option("Passwort ändern")
         type("Altes Passwort", old)
         type("Neues Passwort", NEW)
         type("Neues Passwort wiederholen", NEW)

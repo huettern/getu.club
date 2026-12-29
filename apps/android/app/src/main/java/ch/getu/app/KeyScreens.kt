@@ -151,7 +151,7 @@ fun KeyDialogs(app: AppViewModel, vm: KeyFormViewModel = viewModel(key = "unlock
         confirmButton = { GTextButton("Einschalten", { scope.launch { keys.enableDevice(ctx) } }) },
         dismissButton = { GTextButton("Nicht jetzt", keys::declineDevice) },
         title = { Text("Mit diesem Gerät entsperren?") },
-        text = { Text("Statt dem Passwort genügt dann dein Fingerabdruck, dein Gesicht oder die Geräte-PIN. Du kannst das unter «Mehr» wieder ausschalten.") },
+        text = { Text("Statt dem Passwort genügt dann dein Fingerabdruck, dein Gesicht oder die Geräte-PIN. Du kannst das unter «Mehr» in den «Optionen» wieder ausschalten.") },
         containerColor = Tok.surfaceRaised,
     )
     val asking = keys.asking.collectAsStateWithLifecycle().value ?: return
