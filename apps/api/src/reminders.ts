@@ -14,6 +14,13 @@ const DEFAULTS = { notify_attendance: false, notify_hour: 20, notify_every: 1, n
 const row = (r: typeof DEFAULTS) => ({ notifyAttendance: r.notify_attendance, notifyHour: r.notify_hour, notifyEvery: r.notify_every, notifyOpenSlots: r.notify_open_slots, notifyOpenHour: r.notify_open_hour });
 const COLS = "notify_attendance, notify_hour, notify_every, notify_open_slots, notify_open_hour";
 
+/** Deletes send-log rows more than 90 days old (Zurich dates; the period is promised in `docs/transparency.md`), club by club on the owner connection like `purgeFeedback`; the longest cadence (`notify_every`, 7 days) never looks that far back. */
+export async function purgePushSent(owner: Db, at: Date) {
+  // The owner may be a superuser, which row-level security does not bind, so the statement names the club.
+  for (const { id } of (await owner.query("SELECT id FROM club")).rows)
+    await withClub(owner, id, (c) => c.query("DELETE FROM push_sent WHERE club_id = $1 AND sent_on < ($2::timestamptz AT TIME ZONE 'Europe/Zurich')::date - 90", [id, at]));
+}
+
 export function reminderRoutes(api: FastifyInstance, db: Db) {
   const head = { preValidation: auth(db, "head_coach") };
   const coach = { preValidation: auth(db, "coach") };

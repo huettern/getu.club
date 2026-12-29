@@ -3,7 +3,7 @@ import { gaps } from "../src/attendance.js";
 import { withClub } from "../src/db.js";
 import { fcmTransport } from "../src/fcm.js";
 import { apnsTransport, routePush } from "../src/apns.js";
-import { processReminders, setPushTransport } from "../src/reminders.js";
+import { processReminders, purgePushSent, setPushTransport } from "../src/reminders.js";
 import { as, makeTraining, setup, ymd } from "./helpers.js";
 import { createVerify, generateKeyPairSync } from "node:crypto";
 import { writeFileSync } from "node:fs";
@@ -371,5 +371,17 @@ describe("open-slot notice", () => {
     await s.db.query("DELETE FROM absence");
     await run("2020-05-12T08:00:00+02:00");
     expect(sent).toHaveLength(1); // nothing was marked sent by the silent runs
+  });
+});
+
+describe("send log retention", () => {
+  it("deletes rows more than 90 Zurich days old in every club", async () => {
+    await s.db.query("DELETE FROM push_sent");
+    const other = (await s.db.query("INSERT INTO club (slug, name) VALUES ('purge-b', 'B') RETURNING id")).rows[0].id;
+    const person = (await s.db.query("INSERT INTO person (club_id, name, roles, section) VALUES ($1, 'B', '{coach}', 'Tu') RETURNING id", [other])).rows[0].id;
+    for (const [club, id] of [[s.clubId, await leaId()], [other, person]])
+      await s.db.query("INSERT INTO push_sent (club_id, person_id, sent_on) VALUES ($1, $2, '2020-03-16'), ($1, $2, '2020-03-17')", [club, id]);
+    await purgePushSent(s.db, at("2020-06-15T00:30:00+02:00")); // still 14 June in UTC
+    expect((await s.db.query("SELECT sent_on::text AS d FROM push_sent")).rows.map((r) => r.d)).toEqual(["2020-03-17", "2020-03-17"]);
   });
 });
