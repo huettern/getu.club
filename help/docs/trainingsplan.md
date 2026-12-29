@@ -22,7 +22,9 @@ Beim einzelnen Training findest du «Übernehmen», «Abgeben» und «Früher ge
 ## Ein einzelnes Training ändern (Hauptleitung und Admin)
 
 1. Tippe beim Training auf «Bearbeiten». Am Telefon tippst du auf die Gruppe und dann auf «Termin bearbeiten».
-2. Ändere die Leitung oder die Geräte (höchstens drei). Mit «Fällt aus» sagst du das Training ab, mit «Findet statt» holst du es zurück.
+2. Ändere die Leitung oder die Geräte (höchstens drei). Mit «Fällt aus» sagst du das Training dieser Gruppe ab, mit «Findet statt» holst du es zurück.
+
+Fällt mehr aus? «Training absagen» neben einem Training gilt für alle seine Gruppen, «Ganzen Tag absagen» neben dem Datum für alle Trainings des Tages. Die App benachrichtigt niemanden: Sag den Leiter:innen selbst Bescheid.
 
 Brauchst du an diesem Tag mehr Leute? Mit «Offene Stelle hinzufügen» entsteht ein weiterer Platz, den jemand übernehmen kann.
 

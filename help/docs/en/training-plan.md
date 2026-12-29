@@ -27,7 +27,9 @@ Each training offers «Übernehmen» (take over), «Abgeben» (give up) and «Fr
 ## Changing a single training (head coaches and admins)
 
 1. Tap «Bearbeiten» (edit) next to the training. On the phone, tap the group, then «Termin bearbeiten» (edit session).
-2. Change the coaches or the apparatus (three at most). «Fällt aus» (cancelled) cancels the training, «Findet statt» (takes place) brings it back.
+2. Change the coaches or the apparatus (three at most). «Fällt aus» (cancelled) cancels the training for this group, «Findet statt» (takes place) brings it back.
+
+More than one group cancelled? «Training absagen» (cancel training) next to a training covers all its groups, «Ganzen Tag absagen» (cancel the whole day) next to the date covers all trainings of that day. The app notifies nobody: tell the coaches yourself.
 
 Do you need more people that day? «Offene Stelle hinzufügen» (add open slot) creates another slot that someone can take.
 
