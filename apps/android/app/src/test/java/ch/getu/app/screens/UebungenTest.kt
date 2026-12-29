@@ -38,7 +38,9 @@ class UebungenTest : ScreenTest() {
         open()
         type("Name", "x")
         tap("Speichern")
-        compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(androidx.compose.ui.test.hasText("Jemand anderes", substring = true))
+        // The message exists only once the save has answered, and below the fold only once scrolled to: retry the scroll.
+        val message = androidx.compose.ui.test.hasText("Jemand anderes", substring = true)
+        compose.waitUntil(10_000) { runCatching { compose.onAllNodes(androidx.compose.ui.test.hasScrollAction()).onFirst().performScrollToNode(message) }.isSuccess }
         waitFor("Jemand anderes hat diese Übung inzwischen geändert. Neu laden?", substring = true)
     }
 
