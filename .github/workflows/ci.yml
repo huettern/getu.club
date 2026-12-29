@@ -121,7 +121,7 @@ jobs:
             --build-arg APP_ENV=prod --build-arg "APP_VERSION=$GITHUB_REF_NAME" --build-arg "PUBLIC_URL=$PUBLIC_URL" --build-arg "ESCROW_PK=$ESCROW_PK" --build-arg "SUPPORT_PK=$SUPPORT_PK" --build-arg "FEEDBACK_PK=$FEEDBACK_PK" .
           docker create --name web-build web-build
           docker cp web-build:/repo/apps/web/dist/build.json build.json
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: build-json, path: build.json }
 
   release:
