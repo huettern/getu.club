@@ -308,7 +308,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
 
       <p className="muted">
         Fehlt jemand?{' '}
-        {manager ? <Link to="/admin/turnerinnen">Turner:innen unter Admin anlegen und einer Gruppe zuteilen.</Link> : 'Frag die Hauptleitung, ob sie die Turner:in anlegt.'}
+        {manager ? <Link to="/admin/turnerinnen">Turner:innen unter «Optionen › Turner:innen» anlegen und einer Gruppe zuteilen.</Link> : 'Frag die Hauptleitung, ob sie die Turner:in anlegt.'}
       </p>
 
       <section aria-label="Verlauf" className="card">

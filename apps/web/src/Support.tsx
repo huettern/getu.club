@@ -13,7 +13,7 @@ import { Sheet } from './Sheet'
 import { WithHelp } from './Help'
 import { stamp } from './dates'
 
-// Admin › Supportzugriff and support mode (ADR 0024 «Web screens»).
+// «Optionen › Supportzugriff» and support mode (ADR 0024 «Web screens»).
 
 const scopeText = (scopes: number[]) => scopes.map((s) => SCOPE_LABEL[s]).join(', ')
 

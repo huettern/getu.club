@@ -201,7 +201,7 @@ export function WettkampfForm() {
       </fieldset>
       </section>
       <h2>Wer startet?</h2>
-      {people.isSuccess && active.length === 0 && <p className="muted">Es gibt noch keine Turner:innen. Lege sie unter Admin, Turner:innen an.</p>}
+      {people.isSuccess && active.length === 0 && <p className="muted">Es gibt noch keine Turner:innen. Lege sie unter «Optionen › Turner:innen» an.</p>}
       {people.isSuccess && active.length > 0 && cols.length === 0 && <p className="muted">Füge die Gruppen hinzu, die starten.</p>}
       {cols.map((col) => {
         const k = col.people.filter((p) => starts[p.id]).length

@@ -172,8 +172,8 @@ export const nextDown = (avail: boolean[][], r: number, c: number): [number, num
 export function keyProblem(keys: ClubKeys | undefined, unlocked: boolean): string {
   if (!keys) return ''
   const has = (n: number) => keys.scopes.some((s) => s.scope === n)
-  if (!has(1)) return 'Der Verein hat die Schlüssel noch nicht eingerichtet. Ein Vereinsadmin richtet sie unter Admin, Schlüssel ein. Erst dann lassen sich Wettkämpfe speichern.'
-  if (!has(2) || keys.keyedAdmins < 2) return 'Für Noten und Kategorien braucht der Verein mindestens zwei Admins mit Schlüssel. Ein Vereinsadmin richtet das unter Admin, Schlüssel ein.'
+  if (!has(1)) return 'Der Verein hat die Schlüssel noch nicht eingerichtet. Ein Vereinsadmin richtet sie unter «Optionen › Schlüssel» ein. Erst dann lassen sich Wettkämpfe speichern.'
+  if (!has(2) || keys.keyedAdmins < 2) return 'Für Noten und Kategorien braucht der Verein mindestens zwei Admins mit Schlüssel. Ein Vereinsadmin richtet das unter «Optionen › Schlüssel» ein.'
   return unlocked ? '' : 'locked'
 }
 

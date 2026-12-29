@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { createContext, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ActingRole, api, Me } from './api'
@@ -10,6 +10,9 @@ import { usePhone } from './phone'
 import { highlight, search } from './search'
 import { recentsOf, remember } from './Select'
 import { Sheet } from './Sheet'
+
+/** Opens the switcher from a page inside the shell; unset for who may not switch. */
+export const OpenSwitch = createContext<(() => void) | undefined>(undefined)
 
 /** A role, a person, or `null` to stop acting. */
 export type Target = { role: ActingRole } | { personId: string } | null
@@ -68,8 +71,8 @@ export function useActingOptions(enabled = true) {
   }
 }
 
-/** The one place for roles, search and persons: a popover on desktop, a sheet on phones. */
-export function ActingSwitch({ me, from, onPick, onClose }: { me: Me; from: 'konto' | 'bar'; onPick: (to: Target) => void; onClose: () => void }) {
+/** The one place for roles, search and persons: a sheet on phones; on desktop a popover under the bar, or a dialog from «Optionen». */
+export function ActingSwitch({ me, from, onPick, onClose }: { me: Me; from: 'page' | 'bar'; onPick: (to: Target) => void; onClose: () => void }) {
   const phone = usePhone()
   const o = useActingOptions()
   const [q, setQ] = useState('')
@@ -80,8 +83,8 @@ export function ActingSwitch({ me, from, onPick, onClose }: { me: Me; from: 'kon
     : recentsOf(recentKey(me)).flatMap((id) => o.people.filter((p) => p.id === id))
   const person = (id: string) => (me.actingBy && me.id === id ? onClose() : onPick({ personId: id }))
   return (
-    <div className={'sw-' + from}>
-      <Sheet label="Ansicht wechseln" modal={!phone} anchor={phone ? null : document.body} onClose={onClose} head={<h2>Ansicht wechseln</h2>}>
+    <div className={from === 'bar' ? 'sw-bar' : undefined}>
+      <Sheet label="Ansicht wechseln" modal={!phone} anchor={phone || from === 'page' ? null : document.body} onClose={onClose} head={<h2>Ansicht wechseln</h2>}>
         {o.isLoading && <p className="muted" role="status">Lädt …</p>}
         {o.isError && <p className="error" role="alert">{errText(o.error)}</p>}
         {o.roles.length > 0 && (

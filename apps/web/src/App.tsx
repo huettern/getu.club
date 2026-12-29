@@ -35,15 +35,16 @@ import { Elemente } from './Elemente'
 import { ElementeLists, ElementListEditor } from './ElementLists'
 import { ElementPrint } from './ElementPrint'
 import { ElementPage } from './Element'
-import { Account, FeedbackLink, ICONS, RailLink, useFeedback, VersionLine } from './shell'
+import { Account, FeedbackLink, ICONS, RailLink, useFeedback } from './shell'
+import { Options } from './Optionen'
 import { Live } from './act'
 import { ActingBar } from './ActingBar'
-import { ActingSwitch, Target, useSwitchView } from './ActingSwitch'
+import { ActingSwitch, OpenSwitch, Target, useSwitchView } from './ActingSwitch'
 import { Sheet } from './Sheet'
-import { KeyBar, KeyNotice, OwnKey, SheetPrint } from './KeyBar'
+import { KeyBar, KeyNotice, SheetPrint } from './KeyBar'
 import { logout, NoSession } from './session'
 import { AdminKeys } from './Schluessel'
-import { keyState, resetKeys, setKeyState, useKeyState } from './crypto/store'
+import { resetKeys, setKeyState, useKeyState } from './crypto/store'
 import { AdminSupport, PlatformSupport, SupportBar, SupportEnded, SupportGate, useBinding } from './Support'
 import { PlatformShell } from './PlatformShell'
 import { PlatformClubs, PlatformNewClub } from './PlatformClubs'
@@ -51,19 +52,22 @@ import { PlatformClubPage, PlatformFeatures, PlatformMembers, PlatformSettingsTa
 import { PlatformSystem } from './PlatformSystem'
 import { PlatformUsers } from './PlatformUsers'
 
+/** The pages under «Optionen», which share one shell (`Admin` in admin.tsx). */
+const inOptions = (path: string) => /^\/(optionen|benachrichtigungen|admin)(\/|$)/.test(path)
+
 const MoreItem = ({ to, icon, label, sub, close }: { to: string; icon: ReactNode; label: string; sub?: string; close: () => void }) => (
   <Link className="more-row" to={to} onClick={close}>{icon}<span>{label}{sub && <small className="muted block">{sub}</small>}</span><Icon name="chevron" size={18} /></Link>
 )
 
 /** Phone only: a grouped list (Navigation, Konto = account), with Abmelden (log out) apart at the bottom. */
-function More({ me, manager, switchClub, logout, feedback, openSwitch }: { me: Me; manager: boolean; switchClub: boolean; logout: () => void; feedback: () => void; openSwitch?: () => void }) {
+function More({ me, switchClub, logout, feedback }: { me: Me; switchClub: boolean; logout: () => void; feedback: () => void }) {
   const [open, setOpen] = useState(false)
   const has = (f: Feature) => hasFeature(me, f)
   const path = useLocation().pathname
   const close = () => setOpen(false)
   return (
     <>
-      <button type="button" className={'rail-link more' + ((path.startsWith('/admin') || path.startsWith('/meine') || path.startsWith('/benachrichtigungen') || path.startsWith('/elemente') || path.startsWith('/wettkaempfe')) ? ' active' : '')} aria-haspopup="dialog" onClick={() => setOpen(true)}>
+      <button type="button" className={'rail-link more' + ((inOptions(path) || path.startsWith('/meine') || path.startsWith('/elemente') || path.startsWith('/wettkaempfe')) ? ' active' : '')} aria-haspopup="dialog" onClick={() => setOpen(true)}>
         <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M4 7h16M4 12h16M4 17h16" /></svg><span className="lbl">Mehr</span>
       </button>
       {open && (
@@ -73,22 +77,15 @@ function More({ me, manager, switchClub, logout, feedback, openSwitch }: { me: M
             {has('contests') && <MoreItem to="/wettkaempfe" icon={ICONS.contest} label="Wettkämpfe" sub="Rangliste, Noten, Jahresrangliste" close={close} />}
             {has('elements') && <MoreItem to="/elemente" icon={ICONS.el} label="Elemente" close={close} />}
             {has('trainingsplan') && <MoreItem to="/meine" icon={ICONS.mine} label="Meine Einsätze" close={close} />}
-            {has('trainingsplan') && !keyState().support && <MoreItem to="/benachrichtigungen" icon={<Icon name="bell" />} label="Benachrichtigungen" close={close} />}
-            {(manager || me.roles.includes('js_coach')) && <MoreItem to="/admin" icon={ICONS.admin} label="Admin" close={close} />}
+            <MoreItem to="/optionen" icon={ICONS.admin} label="Optionen" close={close} />
+            <button type="button" data-write className="more-row" onClick={() => (close(), feedback())}>{ICONS.fb}<span>Feedback senden</span><Icon name="chevron" size={18} /></button>
           </section>
           <section className="more-group" aria-labelledby="more-acc">
             <p className="lab" id="more-acc">Konto</p>
-            {openSwitch && <button type="button" className="more-row" aria-haspopup="dialog" onClick={() => (close(), openSwitch())}><Icon name="eye" /><span>Ansicht wechseln</span><Icon name="chevron" size={18} /></button>}
-            {!me.actingBy && !keyState().support && <MoreItem to="/passwort-aendern" icon={<Icon name="eye" />} label="Passwort ändern" close={close} />}
-            {switchClub && <MoreItem to="/verein" icon={<Icon name="verein" />} label="Verein wechseln" close={close} />}
-            {me.platformAdmin && !keyState().support && <MoreItem to="/plattform" icon={<Icon name="verein" />} label="Plattform (alle Vereine)" close={close} />}
             <a className="more-row" href="/hilfe/"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5M12 16.5v.01" /></svg><span>Hilfe</span><Icon name="chevron" size={18} /></a>
-            <button type="button" data-write className="more-row" onClick={() => (close(), feedback())}>{ICONS.fb}<span>Feedback senden</span><Icon name="chevron" size={18} /></button>
+            {switchClub && <MoreItem to="/verein" icon={<Icon name="verein" />} label="Verein wechseln" close={close} />}
           </section>
           <button type="button" className="btn more-out" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
-          {!me.actingBy && <OwnKey me={me} />}
-          {!me.actingBy && !keyState().support && <Link data-write className="link danger" to="/konto-loeschen" onClick={close}>Konto löschen</Link>}
-          <VersionLine />
         </Sheet>
       )}
     </>
@@ -108,7 +105,7 @@ function Layout() {
   const clubs = useQuery({ queryKey: ['clubs'], queryFn: api.clubs, enabled: !!me.data?.club && !binding.isLoading && !binding.data && !sup })
   const feedback = useFeedback(me.data)
   const [actErr, setActErr] = useState('')
-  const [picker, setPicker] = useState<'konto' | 'bar'>()
+  const [picker, setPicker] = useState<'page' | 'bar'>()
   const [toast, setToast] = useState('')
   useEffect(() => {
     if (!toast) return
@@ -158,12 +155,11 @@ function Layout() {
   if (!sup && !me.data.actingBy && needsEmailStep(me.data, readDismissal(), today())) return <Navigate to="/email-hinterlegen" replace />
   const several = (clubs.data?.length ?? 0) > 1
   const has = (f: Feature) => hasFeature(me.data, f)
-  const manager = me.data.roles.some((r) => r === 'head_coach' || r === 'club_admin')
   // The switcher shows for the held roles of this club, so it stays while acting with fewer.
   const canAct = !sup && !!clubs.data?.find((c) => c.club.id === me.data!.club?.id)?.roles.some((r) => r === 'club_admin' || r === 'head_coach')
   // Account and key pages stay reachable without the club keys.
-  const locked = !sup && me.data.name === '' && !!me.data.club && !held && !['/email-hinterlegen', '/wiederherstellungsblatt', '/benachrichtigungen', '/admin/schluessel', '/admin/support'].includes(path)
-  const openSwitch = canAct ? () => setPicker('konto') : undefined
+  const locked = !sup && me.data.name === '' && !!me.data.club && !held && !['/email-hinterlegen', '/wiederherstellungsblatt', '/optionen', '/benachrichtigungen', '/admin/schluessel', '/admin/support'].includes(path)
+  const openSwitch = canAct ? () => setPicker('page') : undefined
   const pick = (to: Target) => (setPicker(undefined), switchView(to))
   return (
     <>
@@ -181,9 +177,9 @@ function Layout() {
         {has('trainingsplan') && <RailLink to="/meine" label="Meine Einsätze" icon={ICONS.mine} ph />}
         {has('elements') && <RailLink to="/elemente" label="Elemente" icon={ICONS.el} ph />}
         {!sup && <FeedbackLink open={feedback.open} ph />}
-        {(manager || me.data.roles.includes('js_coach')) && <RailLink to="/admin" label="Admin" icon={ICONS.admin} ph />}
-        <Account me={who} logout={logout} switchClub={several} openSwitch={openSwitch} />
-        <More me={who} manager={manager} switchClub={several} logout={logout} feedback={feedback.open} openSwitch={openSwitch} />
+        <RailLink to="/optionen" label="Optionen" icon={ICONS.admin} on={inOptions(path)} ph />
+        <Account me={who} logout={logout} switchClub={several} />
+        <More me={who} switchClub={several} logout={logout} feedback={feedback.open} />
       </nav>
       {feedback.dialog}
       <main>
@@ -192,7 +188,7 @@ function Layout() {
         {me.data.club && <p className="clubbar" title={me.data.club.name}>{me.data.club.hasLogo && <img src={logoUrl()} alt="" />}{me.data.club.name}</p>}
         {!sup && !me.data.actingBy && !me.data.emailVerified && <EmailBanner me={who} />}
         {!sup && <KeyBar me={who} />}
-        {locked ? <KeyNotice me={who} /> : <Outlet context={who} />}
+        {locked ? <KeyNotice me={who} /> : <OpenSwitch.Provider value={openSwitch}><Outlet context={who} /></OpenSwitch.Provider>}
       </main>
     </div>
     {/* Outside the keyed shell, so the status region stays and «Du bist wieder …» is announced. */}
@@ -331,7 +327,6 @@ export function App() {
           </Route>
           <Route element={<Gate f="attendance" />}>
             <Route path="/anwesenheit" element={<Attendance />} />
-            <Route path="/benachrichtigungen" element={<Notifications />} />
           </Route>
           <Route element={<Gate f="contests" />}>
             <Route path="/wettkaempfe" element={<Wettkaempfe />} />
@@ -349,19 +344,23 @@ export function App() {
               <Route path="/elemente/uebungen/:id" element={<ElementListEditor />} />
             </Route>
           </Route>
-          <Route path="/admin" element={<Admin />}>
-            <Route index element={<Navigate to="trainingsplan" replace />} />
-            <Route path="trainingsplan" element={<AdminPlan />} />
-            <Route path="kalender" element={<AdminCalendar />} />
-            <Route path="turnerinnen" element={<AdminGymnasts />} />
-            <Route path="gruppen" element={<AdminGroups />} />
-            <Route path="personen" element={<AdminPeople />} />
-            <Route path="js" element={<AdminJs />} />
-            <Route element={<Gate f="attendance" />}><Route path="entschaedigung" element={<AdminPay />} /></Route>
-            <Route path="elemente" element={<AdminElements />} />
-            <Route path="verein" element={<AdminSystem />} />
-            <Route path="schluessel" element={<AdminKeys />} />
-            <Route path="support" element={<AdminSupport />} />
+          <Route element={<Admin />}>
+            <Route path="/optionen" element={<Options />} />
+            <Route element={<Gate f="trainingsplan" />}><Route path="/benachrichtigungen" element={<Notifications />} /></Route>
+            <Route path="/admin">
+              <Route index element={<Navigate to="trainingsplan" replace />} />
+              <Route path="trainingsplan" element={<AdminPlan />} />
+              <Route path="kalender" element={<AdminCalendar />} />
+              <Route path="turnerinnen" element={<AdminGymnasts />} />
+              <Route path="gruppen" element={<AdminGroups />} />
+              <Route path="personen" element={<AdminPeople />} />
+              <Route path="js" element={<AdminJs />} />
+              <Route element={<Gate f="attendance" />}><Route path="entschaedigung" element={<AdminPay />} /></Route>
+              <Route path="elemente" element={<AdminElements />} />
+              <Route path="verein" element={<AdminSystem />} />
+              <Route path="schluessel" element={<AdminKeys />} />
+              <Route path="support" element={<AdminSupport />} />
+            </Route>
           </Route>
         </Route>
         <Route path="/plattform" element={<PlatformShell />}>

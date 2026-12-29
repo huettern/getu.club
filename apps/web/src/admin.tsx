@@ -26,7 +26,7 @@ const CODES = RESOURCE_CODES
 const Abbr = ({ c }: { c: string }) => <abbr title={DNAME.get(c as ResourceCode) ?? c}>{abbr(c as ResourceCode)}</abbr>
 const dayOptions: [string, string][] = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'].map((n, i) => [String(i + 1), n])
 
-// Title and tabs of the admin pages, which depend on the role.
+// The shell of «Optionen»: one's own account tabs for everyone, and below them the admin tabs, which depend on the role.
 
 type Tab = { to: string; label: string; admin: boolean; feature?: Feature; js?: boolean }
 const GROUPS: { label: string; tabs: Tab[] }[] = [
@@ -58,21 +58,26 @@ export function Admin() {
   const isAdmin = me.roles.includes('club_admin')
   const manager = isAdmin || me.roles.includes('head_coach')
   const js = me.roles.includes('js_coach') // A J+S coach (Jugend und Sport) without an admin role sees only the J+S tab.
-  if (!manager && !js) return <Navigate to="/" replace />
   const groups = GROUPS.map((g) => ({ label: g.label, tabs: g.tabs.filter((t) => (t.js ? js : manager && (isAdmin || !t.admin)) && (!t.feature || hasFeature(me, t.feature)) && !(t.to === 'schluessel' && keyState().support) && !(t.to === 'support' && !SUPPORT_PK)) })).filter((g) => g.tabs.length)
   const tabs = groups.flatMap((g) => g.tabs)
-  const current = pathname.split('/')[2]
+  const [, section, current] = pathname.split('/')
   // An admin without the role may still open /admin/js, which then shows «Nur für J+S-Coaches» (only for J+S coaches).
-  if (!tabs.length || (current && !tabs.some((t) => t.to === current) && !(current === 'js' && isAdmin))) return <Navigate to={tabs.length ? `/admin/${tabs[0].to}` : '/'} replace />
+  if (section === 'admin' && (!tabs.length || (current && !tabs.some((t) => t.to === current) && !(current === 'js' && isAdmin)))) return <Navigate to={tabs.length ? `/admin/${tabs[0].to}` : '/optionen'} replace />
   return (
     <>
-      <h1>Admin</h1>
+      <h1>Optionen</h1>
       <div className="admin-shell">
-        <nav ref={nav} className="tabs" aria-label="Admin">
+        <nav ref={nav} className="tabs" aria-label="Optionen">
+          <div className="tgroup" role="group" aria-label="Mein Konto">
+            <span className="tglabel" aria-hidden="true">Mein Konto</span>
+            <NavLink to="/optionen" className="tab">Allgemein</NavLink>
+            {hasFeature(me, 'trainingsplan') && !keyState().support && <NavLink to="/benachrichtigungen" className="tab">Benachrichtigungen</NavLink>}
+          </div>
+          {groups.length > 0 && <h2 className="tsection">Admin</h2>}
           {groups.map((g) => (
             <div key={g.label} className="tgroup" role="group" aria-label={g.label}>
               <span className="tglabel" aria-hidden="true">{g.label}</span>
-              {g.tabs.map((t) => <NavLink key={t.to} to={t.to} className="tab">{t.label}</NavLink>)}
+              {g.tabs.map((t) => <NavLink key={t.to} to={`/admin/${t.to}`} className="tab">{t.label}</NavLink>)}
             </div>
           ))}
         </nav>

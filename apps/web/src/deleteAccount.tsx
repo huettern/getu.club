@@ -49,14 +49,14 @@ export function DeleteForm({ me, onCancel }: { me: Me; onCancel: () => void }) {
       {clubs.length > 0 && (
         <fieldset className="auth-form">
           <legend>Du bist der einzige Admin</legend>
-          <p>Entweder du übergibst den Verein: Mach unter «Admin › Personen» jemand anderen zum Admin und komm dann wieder. Oder du löschst ihn mit: Er ist sofort gesperrt und wird nach 60 Tagen mit allen Daten gelöscht.</p>
+          <p>Entweder du übergibst den Verein: Mach unter «Optionen › Personen und Logins» jemand anderen zum Admin und komm dann wieder. Oder du löschst ihn mit: Er ist sofort gesperrt und wird nach 60 Tagen mit allen Daten gelöscht.</p>
           {clubs.map((c) => (
             <label key={c.id} className="check">
               <input type="checkbox" checked={chosen.includes(c.id)} onChange={(e) => setChosen(e.target.checked ? [...chosen, c.id] : chosen.filter((x) => x !== c.id))} />
               «{c.name}» mitlöschen
             </label>
           ))}
-          {clubs.some((c) => c.id === me.club?.id) && <Link to="/admin/personen">Zu Admin › Personen</Link>}
+          {clubs.some((c) => c.id === me.club?.id) && <Link to="/admin/personen">Zu «Optionen › Personen und Logins»</Link>}
         </fieldset>
       )}
       <label>Passwort<PasswordInput name="password" autoComplete="current-password" aria-describedby={error ? 'del-err' : undefined} /></label>

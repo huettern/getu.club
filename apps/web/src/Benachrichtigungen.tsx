@@ -15,8 +15,8 @@ export function Notifications() {
   const q = useQuery({ queryKey: ['preferences'], queryFn: api.preferences, staleTime: Infinity, gcTime: 0, enabled: !me.actingBy })
   return (
     <div className="att">
-      <h1>Benachrichtigungen</h1>
-      {me.actingBy && <div className="card"><h2>Nur {me.name.split(' ')[0] || 'die Person selbst'} kann das ändern</h2><p>Benachrichtigungen, Passwort, E-Mail und Schlüssel gehören zum Konto von {me.name.split(' ')[0] || 'dieser Person'}.</p></div>}
+      <h2>Benachrichtigungen</h2>
+      {me.actingBy && <div className="card"><h3>Nur {me.name.split(' ')[0] || 'die Person selbst'} kann das ändern</h3><p>Benachrichtigungen, Passwort, E-Mail und Schlüssel gehören zum Konto von {me.name.split(' ')[0] || 'dieser Person'}.</p></div>}
       {q.isLoading && <p className="muted" role="status">Lädt …</p>}
       {q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
       {q.data && <Frozen><Form first={q.data} manager={me.roles.includes('head_coach') || me.roles.includes('club_admin')} /></Frozen>}

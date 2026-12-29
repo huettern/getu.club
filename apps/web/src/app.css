@@ -132,6 +132,10 @@ table.plan { border-collapse: collapse; width: 100%; min-width: 640px; font-size
 .tglabel { font: 600 12px/16px var(--font-sans); text-transform: uppercase; letter-spacing: .04em; color: var(--ink-muted); padding: 0 var(--space-2) var(--space-1); }
 .tab { min-height: 44px; display: flex; align-items: center; padding: 0 var(--space-2); color: var(--ink-muted); text-decoration: none; font-weight: 500; border-left: 3px solid transparent; }
 .tab.active { color: var(--ink); border-left-color: var(--ink); }
+.tsection { flex: none; align-self: flex-start; margin: 0; padding: 0 var(--space-2); }
+.options { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.options > * { margin: 0; }
+.options > .quit { align-self: stretch; margin-top: var(--space-6); padding-top: var(--space-2); border-top: 1px solid var(--line); }
 .saved { color: var(--ink-muted); }
 .more { display: inline-block; position: relative; }
 .more summary { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; cursor: pointer; list-style: none; color: var(--petrol); font-weight: 600; }
@@ -399,6 +403,7 @@ th.thead .sq { margin-right: var(--space-1); }
   .tabs:not(.htabs) { flex-direction: row; gap: var(--space-4); overflow-x: auto; border-bottom: 1px solid var(--line); margin: 0 0 var(--space-4); }
   .tgroup { flex: none; flex-direction: row; align-items: center; gap: var(--space-2); }
   .tglabel { display: none; }
+  .tsection { align-self: center; }
   .tgroup + .tgroup { padding-left: var(--space-4); border-left: 1px solid var(--line); }
   .tabs:not(.htabs) .tab { flex: none; border-left: 0; border-bottom: 3px solid transparent; white-space: nowrap; }
   .tabs:not(.htabs) .tab.active { border-bottom-color: var(--ink); }
@@ -412,6 +417,7 @@ th.thead .sq { margin-right: var(--space-1); }
   .tabs { flex-direction: row; gap: var(--space-4); overflow-x: auto; border-bottom: 1px solid var(--line); margin: 0 calc(var(--space-2) * -1) var(--space-4); padding: 0 var(--space-2); }
   .tgroup { flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; }
   .tglabel { flex: 1 1 100%; padding-top: var(--space-1); }
+  .tsection { align-self: center; }
   .tab { flex: none; padding: 0 var(--space-2); border-left: 0; border-bottom: 3px solid transparent; }
   .tab.active { border-bottom-color: var(--ink); }
   .scroll:not(.ptab) > table:not(.stack) th:first-child, .scroll:not(.ptab) > table td:first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-raised); box-shadow: inset -1px 0 0 var(--line); }
@@ -617,6 +623,7 @@ th.thead .sq { margin-right: var(--space-1); }
 .htabs .tab { padding: 0 var(--space-2); border-left: 0; border-bottom: 3px solid transparent; }
 .htabs .tab.active { border-bottom-color: var(--ink); }
 .link.danger { color: var(--absent); }
+.link.quiet { display: inline-flex; align-items: center; justify-content: center; color: var(--ink-muted); font-weight: 400; }
 .hint .row2 { align-items: center; }
 .hint .row2 .btn { flex: 0 0 auto; }
 .eempty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-6) var(--space-4); }
@@ -1175,11 +1182,10 @@ fieldset.bare { display: contents; }
 .actend p { margin: 0; flex: 1 1 260px; }
 @media (max-width: 767px) { .actbar p strong { display: block; } }
 @media (min-width: 768px) {
-  /* The popover takes the place of the Konto menu, or hangs under the bar. */
-  .sw-konto .sheet.anchored { top: auto !important; left: 104px !important; bottom: var(--space-2); }
+  /* The popover hangs under the bar. */
   .sw-bar .sheet.anchored { top: calc(var(--actbar-h, 64px) + var(--space-2)) !important; left: auto !important; right: var(--space-6); bottom: auto; }
   .env ~ .sw-bar .sheet.anchored { top: calc(var(--actbar-h, 64px) + var(--space-2) + 24px) !important; }
-  .sw-konto .sheet.anchored, .sw-bar .sheet.anchored { width: 368px; }
+  .sw-bar .sheet.anchored { width: 368px; }
   .actbar + .shell .rail { top: var(--actbar-h, 64px); height: calc(100vh - var(--actbar-h, 64px)); overflow-y: auto; }
   .env + .actbar + .shell .rail { height: calc(100vh - var(--actbar-h, 64px) - 24px); }
   .actbar + .shell :is(.epanel, .ct-side) { top: calc(var(--actbar-h, 64px) + var(--space-4)); }

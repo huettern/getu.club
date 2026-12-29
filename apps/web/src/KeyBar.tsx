@@ -96,7 +96,7 @@ export function UnlockForm({ me }: { me: Me }) {
 }
 
 /**
- * The account's own key in the «Konto» menu, for every role: the fingerprint of the signing key (from the unlocked key and not from the server, so an admin can compare it
+ * The account's own key on «Optionen» (and in the platform area's «Konto» menu), for every role: the fingerprint of the signing key (from the unlocked key and not from the server, so an admin can compare it
  * in person before approving) and a new recovery sheet.
  */
 export function OwnKey({ me }: { me: Me }) {
@@ -212,7 +212,7 @@ export function SheetPrint() {
             <p>Beim Abtippen sind Gross- und Kleinschreibung, Leerzeichen und Striche egal. Die letzten zwei Zeichen sind die Prüfsumme.</p>
           </>
         ) : (
-          <p role="status">Das Blatt wird nur einmal angezeigt. Ein neues eigenes Blatt erstellst du unter «Konto» (am Telefon «Mehr»). Admins drucken ein neues Vereinsblatt unter «Schlüssel».</p>
+          <p role="status">Das Blatt wird nur einmal angezeigt. Ein neues eigenes Blatt erstellst du unter «Optionen › Allgemein». Admins drucken ein neues Vereinsblatt unter «Optionen › Schlüssel».</p>
         )}
       </article>
     </div>

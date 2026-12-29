@@ -265,7 +265,7 @@ function RemoveDialog({ club, m, onClose }: { club: PlatformClub; m: PlatformMem
         <li>Das Konto bleibt, solange die Person in einem anderen Verein Mitglied ist; sonst wird es gelöscht.</li>
         <li>Was die Person im Verein erfasst hat (Anwesenheit, Hinweise, Protokoll), bleibt mit dem Namen stehen.</li>
         <li>Ist die Person Turner:in einer Gruppe, bleibt dieser Eintrag; nur das Login geht weg.</li>
-        <li>Hält die Person noch Einsätze im Trainingsplan, geht das nicht: Zuerst abgeben oder umteilen (der Verein sieht sie unter Admin › Trainingsplan).</li>
+        <li>Hält die Person noch Einsätze im Trainingsplan, geht das nicht: Zuerst abgeben oder umteilen (der Verein sieht sie unter «Optionen › Trainingsplan»).</li>
       </ul>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="seg"><button type="button" className="btn" onClick={onClose}>Abbrechen</button><button type="button" className="btn danger" onClick={remove}>Entfernen</button></div>
@@ -288,7 +288,7 @@ function FeaturesForm({ club }: { club: PlatformClub }) {
   return (
     <>
       <h2>Funktionen von {club.name}</h2>
-      <p className="muted">Ausgeschaltet verschwindet eine Funktion für alle Mitglieder des Vereins, im Web und in der App: aus dem Menü, von der Startseite und aus dem Admin. Die Daten bleiben erhalten und sind nach dem Einschalten wieder da.</p>
+      <p className="muted">Ausgeschaltet verschwindet eine Funktion für alle Mitglieder des Vereins, im Web und in der App: aus dem Menü, von der Startseite und aus den Optionen. Die Daten bleiben erhalten und sind nach dem Einschalten wieder da.</p>
       <ul className="flist">
         {FEATURES.map((f) => (
           <li key={f} className="card">
@@ -343,7 +343,7 @@ export function PlatformSettingsTab() {
     <div className="cards">
       <form className="card" onSubmit={rename}>
         <h2>Name und Logo</h2>
-        <p className="muted">Die Vereinsadmins können beides auch selbst ändern (Admin › Verein).</p>
+        <p className="muted">Die Vereinsadmins können beides auch selbst ändern («Optionen › Verein»).</p>
         <div className="fields">
           <label>Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required /></label>
           <label>Kürzel<input value={club.slug} disabled /></label>

@@ -5,9 +5,9 @@ import { FEATURE_LABEL, NEEDS } from './features'
 
 
 export const FEATURE_TEXT: Record<Feature, string> = {
-  trainingsplan: 'Trainingsplan, Leiterplanung, Meine Einsätze; im Admin Trainingsplan und Kalender.',
-  attendance: 'Anwesenheit erfassen, Anwesenheitsliste auf der Startseite und Erinnerungen an die Leitung (Push, standardmässig an); im Admin J+S mit Export für NDS und Entschädigung.',
-  elements: 'Elemente-Katalog mit Hinweisen; im Admin der Katalog-Import.',
+  trainingsplan: 'Trainingsplan, Leiterplanung, Meine Einsätze; unter «Optionen» Trainingsplan und Kalender.',
+  attendance: 'Anwesenheit erfassen, Anwesenheitsliste auf der Startseite und Erinnerungen an die Leitung (Push, standardmässig an); unter «Optionen» J+S mit Export für NDS und Entschädigung.',
+  elements: 'Elemente-Katalog mit Hinweisen; unter «Optionen › Elemente-Verwaltung» der Katalog-Import.',
   lists: 'Übungen und Listen zusammenstellen, prüfen, zuweisen und als A4 drucken.',
   contests: 'Wettkämpfe anlegen, Noten erfassen, Live-Rangliste und Jahresrangliste. Braucht eingerichtete Vereinsschlüssel.',
 }

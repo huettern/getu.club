@@ -15,8 +15,8 @@ export const isManager = (me: Me) => !keyState().support && me.roles.some((r) =>
 const TEXT: Record<string, string> = {
   grade_unreadable: 'Hier ist schon eine Note gespeichert, die du nicht lesen kannst.',
   keys_locked: 'Dein Schlüssel ist gesperrt. Entsperre ihn und versuche es nochmals.',
-  no_key: 'Der Verein kann das noch nicht speichern. Prüfe die Schlüssel unter Admin, Schlüssel.',
-  read_only: 'Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das unter Admin, Schlüssel lösen.',
+  no_key: 'Der Verein kann das noch nicht speichern. Prüfe die Schlüssel unter «Optionen › Schlüssel».',
+  read_only: 'Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das unter «Optionen › Schlüssel» lösen.',
   bad_value: 'Diese Eingabe ist nicht erlaubt.',
   contest_not_live: 'Der Wettkampf ist nicht live. Jetzt erfasst nur die Hauptleitung Noten.',
   key_setup_required: 'Für Noten und Kategorien braucht der Verein mindestens zwei Admins mit Schlüssel.',

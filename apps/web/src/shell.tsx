@@ -2,7 +2,6 @@ import { ReactNode, useEffect, useRef, useState } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, APP_VERSION, Me } from './api'
-import { hasFeature } from './club'
 import { OwnKey } from './KeyBar'
 import { Icon } from './icons'
 import { Live } from './act'
@@ -75,7 +74,7 @@ export function VersionLine() {
   return <p className="muted">App {APP_VERSION} · Server {server} · API v2 · <a href="/build-pruefen">Prüfsumme prüfen</a></p>
 }
 
-export function Account({ me, switchClub, logout, openSwitch }: { me: Me; switchClub: boolean; logout: () => void; openSwitch?: () => void }) {
+export function Account({ me, switchClub, logout }: { me: Me; switchClub: boolean; logout: () => void }) {
   const [open, setOpen] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const plat = useLocation().pathname.startsWith('/plattform')
@@ -91,22 +90,22 @@ export function Account({ me, switchClub, logout, openSwitch }: { me: Me; switch
   return (
     <div className="account" ref={box}>
       <button type="button" className="rail-link" aria-label={`Konto: ${me.name || me.email || 'Ohne Namen'}`} data-tip="Konto" aria-expanded={open} aria-haspopup="true" onClick={() => setOpen(!open)}>{PERSON}<span className="lbl">Konto</span></button>
-      {open && (
-        <div className="menu">
-          <strong>{me.name || me.email || 'Ohne Namen'}</strong>
-          {/* The Konto button takes the focus first, so the switcher returns it there: this menu is gone by then. */}
-          {openSwitch && <button type="button" className="btn" aria-haspopup="dialog" onClick={() => (box.current?.querySelector<HTMLElement>('button.rail-link')?.focus(), setOpen(false), openSwitch())}>Ansicht wechseln</button>}
-          {hasFeature(me, 'trainingsplan') && <Link data-write className="btn" to="/benachrichtigungen" onClick={() => setOpen(false)}>Benachrichtigungen</Link>}
-          {!me.actingBy && !keyState().support && <Link data-write className="btn" to="/passwort-aendern" onClick={() => setOpen(false)}>Passwort ändern</Link>}
-          {switchClub && <Link className="btn" to="/verein" onClick={() => setOpen(false)}>Verein wechseln</Link>}
-          {me.platformAdmin && !plat && <Link data-write className="btn" to="/plattform" onClick={() => setOpen(false)}>Plattform (alle Vereine)</Link>}
-          <a className="btn" href="/hilfe/">Hilfe</a>
-          <button className="btn" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
-          {!me.actingBy && <OwnKey me={me} />}
-          {!me.actingBy && !keyState().support && <Link data-write className="link danger" to="/konto-loeschen" onClick={() => setOpen(false)}>Konto löschen</Link>}
-          <VersionLine />
-        </div>
-      )}
+      {open && <AccountMenu me={me} plat={plat} switchClub={switchClub} logout={logout} close={() => setOpen(false)} />}
+    </div>
+  )
+}
+
+/** `plat` marks the platform area, which has no «Optionen» page, so the own password and key stay in this menu. */
+export function AccountMenu({ me, plat, switchClub, logout, close }: { me: Me; plat: boolean; switchClub: boolean; logout: () => void; close: () => void }) {
+  return (
+    <div className="menu">
+      <strong>{me.name || me.email || 'Ohne Namen'}</strong>
+      {plat && !me.actingBy && !keyState().support && <Link data-write className="btn" to="/passwort-aendern" onClick={close}>Passwort ändern</Link>}
+      <a className="btn" href="/hilfe/">Hilfe</a>
+      {switchClub && <Link className="btn" to="/verein" onClick={close}>Verein wechseln</Link>}
+      <button type="button" className="btn" onClick={logout}><Icon name="abmelden" size={18} /> Abmelden</button>
+      {plat && !me.actingBy && <OwnKey me={me} />}
+      {plat && <VersionLine />}
     </div>
   )
 }

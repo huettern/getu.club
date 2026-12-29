@@ -205,7 +205,7 @@ export function Elemente() {
             {els.data.length === 0 ? (
               <div className="eempty">
                 <strong>Der Elementkatalog ist noch leer.</strong>
-                <p className="muted">{isAdmin ? <>Lade ihn unter <Link to="/admin/elemente">Admin › Elemente-Verwaltung</Link>.</> : 'Ein Admin lädt ihn unter Admin, Elemente-Verwaltung.'}</p>
+                <p className="muted">{isAdmin ? <>Lade ihn unter <Link to="/admin/elemente">Optionen › Elemente-Verwaltung</Link>.</> : 'Ein Admin lädt ihn unter «Optionen › Elemente-Verwaltung».'}</p>
               </div>
             ) : list.length === 0 ? (
               <div className="eempty">

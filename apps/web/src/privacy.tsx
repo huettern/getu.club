@@ -40,7 +40,7 @@ export function PrivacyGate({ onDone }: { onDone: () => void }) {
           {(error || privacy.isError) && <p role="alert" className="error">{error || 'Das hat nicht geklappt. Lade die Seite neu.'}</p>}
           <button data-write type="button" className="btn primary" disabled={!current} onClick={accept}>Einverstanden</button>
           <button type="button" className="btn" onClick={logout}>Abmelden</button>
-          {!me.data?.actingBy && <button data-write type="button" className="link danger" onClick={() => setDeleting(true)}>Konto löschen</button>}
+          {!me.data?.actingBy && <button data-write type="button" className="link quiet" onClick={() => setDeleting(true)}>Konto löschen</button>}
         </div>
       )}
     </Shell>
