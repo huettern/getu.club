@@ -2,13 +2,13 @@
 
 *[English](en/admin-people.md)*
 
-Nur Admins sehen «Admin», «Personen und Logins». Hier verwaltest du alle, die ein Login brauchen. Turner:innen brauchen kein Login. Du legst sie unter [Turner:innen und Gruppen](admin-turnerinnen.md) an.
+Nur Admins sehen «Optionen», «Personen und Logins». Hier verwaltest du alle, die ein Login brauchen. Turner:innen brauchen kein Login. Du legst sie unter [Turner:innen und Gruppen](admin-turnerinnen.md) an.
 
 Eine Person kann beides sein: Wähle bei ihr unter «Turner:in in Gruppe» eine Gruppe. Eine Person ohne Login kannst du trotzdem als [Stammleitung](admin-trainingsplan.md#stammleitung) einteilen.
 
 ## Jemanden einladen
 
-1. Öffne «Admin», dann «Personen und Logins».
+1. Öffne «Optionen», dann «Personen und Logins».
 2. Klicke auf «+ Person».
 3. Gib Vorname, Name und «E-Mail (Login)» ein.
 4. Wähle die «Rolle»: Leitung, Hauptleitung oder Admin.
@@ -54,7 +54,7 @@ Ein Verein braucht immer mindestens einen aktiven Admin. Dein eigenes Login kann
 
 1. Nimm die Person im [Trainingsplan](admin-trainingsplan.md#stammleitung) aus der Stammleitung.
 2. Wähle bei ihren kommenden Trainings eine andere Leitung oder «Offen».
-3. Öffne «Admin», «Personen und Logins» und klicke bei der Person auf «Bearbeiten», dann auf «Person entfernen».
+3. Öffne «Optionen», «Personen und Logins» und klicke bei der Person auf «Bearbeiten», dann auf «Person entfernen».
 4. Erstelle [neue Schlüssel](schluessel.md#neue-schluessel).
 
 Vergangene Trainings, erfasste Anwesenheiten und die Abrechnung bleiben erhalten. Das Entfernen kannst du nicht rückgängig machen.

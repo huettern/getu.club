@@ -48,7 +48,7 @@ The catalogue («Katalog») is the list of all STV elements. Search, routines an
 
 In a new club the catalogue is empty, and nobody finds an element. An admin has to import it once. After that you rarely need to update it, only when the STV changes something.
 
-1. Open «Admin», «Elemente-Verwaltung» (element management).
+1. Open «Optionen» (options), «Elemente-Verwaltung» (element management).
 2. Under «Katalog aktualisieren» (update catalogue), choose the file «elements.json».
 3. In the preview, check what is new, changed or withdrawn.
 4. Click «Importieren» (import).
@@ -69,7 +69,7 @@ You do not have to do anything, the numbers are only a hint. Only a new catalogu
 
 Abbreviations («Abkürzungen») help you find elements faster: the search replaces a short form with its meaning, for example «sw» with «seitwärts» (sideways). If a digit follows «sw», it means the difficulty.
 
-1. Open «Admin», «Elemente-Verwaltung».
+1. Open «Optionen», «Elemente-Verwaltung».
 2. Under «Abkürzungen», click «Zeile hinzufügen» (add row) and enter «Kürzel» (short form) and «Bedeutung» (meaning). A short form has at most 10 characters, only a–z and 0–9.
 3. Click «Speichern» (save).
 

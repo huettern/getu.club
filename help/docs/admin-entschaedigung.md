@@ -2,7 +2,7 @@
 
 *[English](en/admin-pay.md)*
 
-Nur Admins sehen «Admin», «Entschädigung». Die App rechnet aus der Anwesenheit aus, wie viel der Verein den Leitenden schuldet. Sie zahlt nichts aus.
+Nur Admins sehen «Optionen», «Entschädigung». Die App rechnet aus der Anwesenheit aus, wie viel der Verein den Leitenden schuldet. Sie zahlt nichts aus.
 
 ## Ansätze {#ansaetze}
 

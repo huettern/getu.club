@@ -2,7 +2,7 @@
 
 *[English](en/admin-training-plan.md)*
 
-Das können Hauptleitung und Admins, unter «Admin», «Trainingsplan». Du legst Hallen, Trainingszeiten und Gruppen fest. Daraus erzeugt die App die einzelnen Termine. Felder speichern, sobald du sie verlässt.
+Das können Hauptleitung und Admins, unter «Optionen», «Trainingsplan». Du legst Hallen, Trainingszeiten und Gruppen fest. Daraus erzeugt die App die einzelnen Termine. Felder speichern, sobald du sie verlässt.
 
 ## 1. Halle anlegen
 
@@ -71,7 +71,7 @@ Auch hier gilt: Bestehende Termine ändern sich nicht von selbst.
 
 Die Saison ist das Vereinsjahr, zum Beispiel vom 1. August bis zum 31. Juli. Die App braucht den Beginn, damit Entschädigung, «Meine Einsätze» und die Jahresrangliste den richtigen Zeitraum zählen.
 
-Du stellst sie nicht beim Trainingsplan ein, sondern unter «Admin», «Entschädigung» (Admins) oder «J+S» (J+S-Coaches). Es ist dieselbe Einstellung.
+Du stellst sie nicht beim Trainingsplan ein, sondern unter «Optionen», «Entschädigung» (Admins) oder «J+S» (J+S-Coaches). Es ist dieselbe Einstellung.
 
 1. Gib bei «Saison» den Tag und den Monat ein, an dem sie beginnt. Sie endet am Tag davor.
 2. Klicke auf «Speichern».

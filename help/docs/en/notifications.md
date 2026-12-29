@@ -9,7 +9,7 @@ hide:
 
 Notifications arrive in the [phone app](apps.md). In the browser you only set them up. The setting applies to both.
 
-1. Open «Konto» (account; on the phone «Mehr», more), then «Benachrichtigungen» (notifications).
+1. Open «Optionen» (options; on the phone under «Mehr», more), then «Benachrichtigungen» (notifications).
 2. Choose «Ein» (on) or «Aus» (off) and the time. Every change is saved at once.
 
 | Setting | For whom | What it does |

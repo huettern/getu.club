@@ -7,7 +7,7 @@ hide:
 
 *[Deutsch](../admin-trainingsplan.md) · [All pages](index.md)*
 
-Head coaches and admins can do this under «Admin», «Trainingsplan» (training plan). You define halls, training times and groups. The app creates the single sessions from them. Fields save as soon as you leave them.
+Head coaches and admins can do this under «Optionen» (options), «Trainingsplan» (training plan). You define halls, training times and groups. The app creates the single sessions from them. Fields save as soon as you leave them.
 
 ## 1. Create a hall
 
@@ -76,7 +76,7 @@ Here too, existing sessions do not change by themselves.
 
 The season («Saison») is the club year, for example from 1 August to 31 July. The app needs its start so that pay, «Meine Einsätze» (my sessions) and the season ranking count the right period.
 
-You do not set it with the training plan but under «Admin», «Entschädigung» (pay, for admins) or «J+S» (for J+S coaches). It is the same setting.
+You do not set it with the training plan but under «Optionen», «Entschädigung» (pay, for admins) or «J+S» (for J+S coaches). It is the same setting.
 
 1. Under «Saison», enter the day and month on which it starts. It ends the day before.
 2. Click «Speichern» (save).

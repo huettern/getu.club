@@ -43,7 +43,7 @@ Der Katalog ist die Liste aller Elemente des STV. Suche, Übungen und Listen gre
 
 In einem neuen Verein ist der Katalog leer, und niemand findet ein Element. Ein Admin muss ihn einmal importieren. Danach aktualisierst du ihn nur selten, wenn der STV etwas ändert.
 
-1. Öffne «Admin», «Elemente-Verwaltung».
+1. Öffne «Optionen», «Elemente-Verwaltung».
 2. Wähle bei «Katalog aktualisieren» die Datei «elements.json».
 3. Prüfe in der Vorschau, was neu, geändert oder zurückgezogen ist.
 4. Klicke auf «Importieren».
@@ -64,7 +64,7 @@ Du musst nichts tun, die Zahlen sind nur ein Hinweis. Ändern lassen sie sich nu
 
 Mit Abkürzungen findet ihr Elemente schneller: Die Suche ersetzt ein Kürzel durch seine Bedeutung, zum Beispiel «sw» durch «seitwärts». Steht nach «sw» eine Ziffer, ist die Schwierigkeit gemeint.
 
-1. Öffne «Admin», «Elemente-Verwaltung».
+1. Öffne «Optionen», «Elemente-Verwaltung».
 2. Klicke bei «Abkürzungen» auf «Zeile hinzufügen» und gib «Kürzel» und «Bedeutung» ein. Ein Kürzel hat höchstens 10 Zeichen, nur a–z und 0–9.
 3. Klicke auf «Speichern».
 

@@ -2,7 +2,7 @@
 
 *[English](en/admin-js.md)*
 
-«Admin», «J+S» ist nur für Personen mit der Rolle J+S-Coach. Ein Admin vergibt sie unter [Personen und Logins](admin-personen.md).
+«Optionen», «J+S» ist nur für Personen mit der Rolle J+S-Coach. Ein Admin vergibt sie unter [Personen und Logins](admin-personen.md).
 
 ## J+S-Kurs {#js-kurs}
 

@@ -17,7 +17,7 @@ Du musst nichts abtippen oder speichern: Dein Login-Passwort öffnet den Schlüs
 
 Das geht im Browser und in den Telefon-Apps.
 
-1. Öffne «Konto» (am Telefon «Mehr») und tippe auf «Passwort ändern».
+1. Öffne «Optionen» (am Telefon unter «Mehr») und tippe auf «Passwort ändern».
 2. Gib dein altes Passwort ein und zweimal das neue.
 3. Tippe auf «Passwort ändern».
 
@@ -61,7 +61,7 @@ Hast du das Passwort neu gesetzt und das Blatt nicht mehr? Öffne GeTu.club im B
 
 Dafür braucht dein Telefon eine Bildschirmsperre.
 
-- **Android (ab Version 11):** Nach dem Entsperren mit dem Passwort fragt die App «Mit diesem Gerät entsperren?». Tippe auf «Einschalten». Unter «Mehr» schaltest du «Mit diesem Gerät entsperren» später ein oder aus.
+- **Android (ab Version 11):** Nach dem Entsperren mit dem Passwort fragt die App «Mit diesem Gerät entsperren?». Tippe auf «Einschalten». Unter «Mehr», «Optionen» schaltest du «Mit diesem Gerät entsperren» später ein oder aus.
 - **iPhone und iPad:** Die App richtet es selbst ein, wenn du deinen Schlüssel mit dem Passwort öffnest.
 
 Meldest du dich in der App ab, ist es wieder weg. Wer den Code deines Telefons kennt, kann damit auch deinen Schlüssel öffnen.
@@ -95,7 +95,7 @@ Tippe erst auf «Ich habe das Blatt gesichert», wenn du es wirklich hast. Schli
 
 **Blatt verloren?** Solange du dein Passwort kennst, funktioniert alles weiter. Hast du auch das Passwort neu gesetzt, wähle «Ich habe das Blatt nicht mehr». Du bekommst einen neuen Schlüssel und ein neues Blatt. Danach muss dich ein Admin neu [freigeben](#freigabe). Bist du selbst Admin, geht es auch mit dem [Vereinsblatt](#vereinsblatt-benutzen).
 
-Ein neues eigenes Blatt erstellst du unter «Konto» (am Telefon «Mehr») mit «Neues Blatt erstellen». Dein Schlüssel muss dafür offen sein. Das alte Blatt ist danach wertlos.
+Ein neues eigenes Blatt erstellst du im Browser unter «Optionen» (am Telefon unter «Mehr») mit «Neues Blatt erstellen». Dein Schlüssel muss dafür offen sein. Das alte Blatt ist danach wertlos.
 
 ## Vereinsschlüssel {#vereinsschluessel}
 
@@ -109,7 +109,7 @@ Der Server kann die Schlüssel nicht selbst verteilen, denn er kennt sie nicht. 
 
 ---
 
-Ab hier geht es um die Seite «Admin», «Schlüssel». Sie ist nur für Admins. Dein eigener Schlüssel muss offen sein.
+Ab hier geht es um die Seite «Optionen», «Schlüssel». Sie ist nur für Admins. Dein eigener Schlüssel muss offen sein.
 
 ## Wartet auf Freigabe {#freigabe}
 
@@ -118,7 +118,7 @@ Mit der Freigabe gibst du jemandem die Vereinsschlüssel, die zu seiner Rolle ge
 In der Liste stehen Personen mit neuem Schlüssel, mit geänderter Rolle oder solche, die nicht mehr im Verein sind.
 
 1. Prüfe Name und Rolle.
-2. Vergleiche bei Admins und J+S-Coaches persönlich die Prüfsumme. Das ist eine kurze Zeichenfolge, die bei euch beiden gleich sein muss. Bei dir steht «Prüfsumme des Schlüssels». Die Person öffnet GeTu.club im Browser und findet unter «Konto» (am Telefon «Mehr») «Prüfsumme deines Schlüssels». Ihr Schlüssel muss dafür offen sein. In den Telefon-Apps steht die Prüfsumme noch nicht.
+2. Vergleiche bei Admins und J+S-Coaches persönlich die Prüfsumme. Das ist eine kurze Zeichenfolge, die bei euch beiden gleich sein muss. Bei dir steht «Prüfsumme des Schlüssels». Die Person öffnet GeTu.club im Browser und findet unter «Optionen» (am Telefon unter «Mehr») «Prüfsumme deines Schlüssels». Ihr Schlüssel muss dafür offen sein. In den Telefon-Apps steht die Prüfsumme noch nicht.
 3. Vergleicht unter Admins auch die Prüfsumme der Mitgliederliste, die unter «Vereinsschlüssel» steht.
 4. Stimmt alles, klicke auf «Freigeben». Steht bei einer Person «Ist kein Mitglied mehr», klicke auf «Entfernen».
 
@@ -183,7 +183,7 @@ Das geht nur in der Web-App. Du musst Admin sein und als Admin in der Mitglieder
 1. Setze ein neues Passwort über [«Passwort vergessen?»](anmelden.md) und melde dich an.
 2. Tippe auf «Mit dem Blatt entsperren». Hast du dein eigenes Blatt noch, gib es ein. Dann ist alles wieder offen, und du bist fertig.
 3. Sonst wähle «Ich habe das Blatt nicht mehr». Du bekommst einen neuen Schlüssel und ein neues eigenes Blatt. Drucke es aus.
-4. Öffne «Admin», «Schlüssel». Gib das Vereinsblatt bei «Mit dem Vereinsblatt öffnen» ein und klicke auf «Öffnen».
+4. Öffne «Optionen», «Schlüssel». Gib das Vereinsblatt bei «Mit dem Vereinsblatt öffnen» ein und klicke auf «Öffnen».
 5. Gib danach alle frei, die unter [«Wartet auf Freigabe»](#freigabe) stehen.
 
 Das Vereinsblatt bleibt gültig. Im [Protokoll](admin-verein.md#protokoll) sehen die anderen Admins, dass es benutzt wurde.
@@ -201,7 +201,7 @@ Drucke ein neues Blatt, wenn:
 So geht es:
 
 1. Ist euer Blatt von der alten Art, warte, bis alle Admins und alle anderen Mitglieder die neuste Version der Telefon-App haben. Ältere Versionen melden nach dem Wechsel, die Mitgliederliste sei ungültig, und öffnen keine Vereinsschlüssel. Aktualisieren behebt das.
-2. Öffne «Admin», «Schlüssel». Deine Vereinsschlüssel müssen offen sein.
+2. Öffne «Optionen», «Schlüssel». Deine Vereinsschlüssel müssen offen sein.
 3. Klicke auf «Neues Vereinsblatt drucken» und bestätige.
 4. Drucke das neue Blatt aus und vernichte das alte. Das alte funktioniert nicht mehr.
 

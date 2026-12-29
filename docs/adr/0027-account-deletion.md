@@ -76,7 +76,7 @@ The confirmation mail is a `mail_outbox` row without a club (`054`, [ADR 0026](0
 
 ### 6. Clients
 
-«Konto löschen» is the last entry of the account menu (web) and of «Mehr» (apps), and also on the club selection and the agreement screen, where people without an open club end up. One screen: what goes, what stays with the club, password, red button. While acting as a person or in a support session it is hidden. After 204 the client clears its keys and local data as on logout and shows «Dein Konto ist gelöscht».
+«Konto löschen» is the last entry of «Optionen» (web: tab «Konto»; apps: «Mehr» › «Optionen»), and also on the club selection and the agreement screen, where people without an open club end up. One screen: what goes, what stays with the club, password, red button. While acting as a person or in a support session it is hidden. After 204 the client clears its keys and local data as on logout and shows «Dein Konto ist gelöscht».
 
 ### 7. Club export
 

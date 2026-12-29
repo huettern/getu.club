@@ -22,7 +22,7 @@ You do not have to type or save anything: your login password opens the key. The
 
 This works in the browser and in the phone apps.
 
-1. Open «Konto» (account; on the phone «Mehr», more) and tap «Passwort ändern» (change password).
+1. Open «Optionen» (options; on the phone under «Mehr», more) and tap «Passwort ändern» (change password).
 2. Enter your old password, and the new one twice.
 3. Tap «Passwort ändern».
 
@@ -66,7 +66,7 @@ Have you set a new password and no longer have the sheet? Open GeTu.club in the 
 
 Your phone needs a screen lock for this.
 
-- **Android (version 11 or newer):** after you unlock with the password, the app asks «Mit diesem Gerät entsperren?» (unlock with this device?). Tap «Einschalten» (switch on). Under «Mehr» (more) you can switch «Mit diesem Gerät entsperren» on or off later.
+- **Android (version 11 or newer):** after you unlock with the password, the app asks «Mit diesem Gerät entsperren?» (unlock with this device?). Tap «Einschalten» (switch on). Under «Mehr» (more), «Optionen» (options) you can switch «Mit diesem Gerät entsperren» on or off later.
 - **iPhone and iPad:** the app sets it up by itself when you open your key with the password.
 
 If you log out in the app, it is gone again. Anyone who knows your phone's passcode can also open your key with it.
@@ -100,7 +100,7 @@ Tap «Ich habe das Blatt gesichert» (I have saved the sheet) only when you real
 
 **Lost the sheet?** As long as you know your password, everything keeps working. If you have also reset the password, choose «Ich habe das Blatt nicht mehr» (I no longer have the sheet). You get a new key and a new sheet. An admin must then [release](#freigabe) you again. If you are an admin yourself, the [club sheet](#vereinsblatt-benutzen) works too.
 
-You create a new sheet of your own under «Konto» (account; on the phone «Mehr», more) with «Neues Blatt erstellen» (create new sheet). Your key must be open for this. The old sheet is then worthless.
+You create a new sheet of your own in the browser under «Optionen» (options; on the phone under «Mehr», more) with «Neues Blatt erstellen» (create new sheet). Your key must be open for this. The old sheet is then worthless.
 
 ## Club key {#vereinsschluessel}
 
@@ -114,7 +114,7 @@ The server cannot hand out the keys itself, because it does not know them. That 
 
 ---
 
-From here on, this is about the page «Admin», «Schlüssel» (keys). It is only for admins. Your own key must be open.
+From here on, this is about the page «Optionen», «Schlüssel» (keys). It is only for admins. Your own key must be open.
 
 ## Waiting for release {#freigabe}
 
@@ -123,7 +123,7 @@ By releasing someone, you give them the club keys that belong to their role. A p
 The list «Wartet auf Freigabe» shows people with a new key, with a changed role, or who are no longer in the club.
 
 1. Check the name and role.
-2. For admins and J+S coaches, compare the checksum in person. It is a short string of characters that must be the same for both of you. You see «Prüfsumme des Schlüssels» (checksum of the key). They open GeTu.club in the browser and find «Prüfsumme deines Schlüssels» (checksum of your key) under «Konto» (account; on the phone «Mehr», more). Their key must be open for this. The phone apps do not show the checksum yet.
+2. For admins and J+S coaches, compare the checksum in person. It is a short string of characters that must be the same for both of you. You see «Prüfsumme des Schlüssels» (checksum of the key). They open GeTu.club in the browser and find «Prüfsumme deines Schlüssels» (checksum of your key) under «Optionen» (options; on the phone under «Mehr», more). Their key must be open for this. The phone apps do not show the checksum yet.
 3. Among admins, also compare the checksum of the member list, shown under «Vereinsschlüssel» (club keys).
 4. If everything matches, click «Freigeben» (release). For a person marked «Ist kein Mitglied mehr» (is no longer a member), click «Entfernen» (remove).
 
@@ -188,7 +188,7 @@ This works only in the web app. You must be an admin and be listed as an admin i
 1. Set a new password through [«Passwort vergessen?»](login.md) (forgotten password) and log in.
 2. Tap «Mit dem Blatt entsperren» (unlock with the sheet). If you still have your own sheet, enter it. Everything is then open again and you are done.
 3. Otherwise choose «Ich habe das Blatt nicht mehr» (I no longer have the sheet). You get a new key and a new sheet of your own. Print it.
-4. Open «Admin», «Schlüssel» (keys). Enter the club sheet under «Mit dem Vereinsblatt öffnen» (open with the club sheet) and click «Öffnen» (open).
+4. Open «Optionen», «Schlüssel» (keys). Enter the club sheet under «Mit dem Vereinsblatt öffnen» (open with the club sheet) and click «Öffnen» (open).
 5. Then release everyone listed under [«Wartet auf Freigabe»](#freigabe) (waiting for release).
 
 The club sheet stays valid. In the [log](admin-club.md#protokoll) the other admins see that it was used.
@@ -206,7 +206,7 @@ Print a new sheet when:
 How to do it:
 
 1. If your sheet is of the old kind, wait until all admins and all other members have the newest version of the phone app. After the change, older versions say that the member list is invalid and open no club keys. Updating fixes this.
-2. Open «Admin», «Schlüssel». Your club keys must be open.
+2. Open «Optionen», «Schlüssel». Your club keys must be open.
 3. Click «Neues Vereinsblatt drucken» (print new club sheet) and confirm.
 4. Print the new sheet and destroy the old one. The old one no longer works.
 

@@ -87,7 +87,7 @@ Die **Treuhand** ist eine freiwillige Absicherung für Vereine, die fürchten, i
 - **Wer sie öffnen kann:** Nur wer den privaten Treuhandschlüssel der Plattform hat. Die Betreiber bewahren ihn offline auf, nie auf einem Server oder in einem Repository. Die Web-App bringt den öffentlichen Schlüssel fest eingebaut mit und nimmt ihn nie aus einer Antwort des Servers. Solange die Web-App selbst unverändert ist, kann ein manipulierter Server also keinen eigenen Schlüssel unterschieben (siehe «Grenzen»).
 - **Der Preis:** Mit eingeschalteter Treuhand **können die Betreiber im Notfall alle Daten des Vereins öffnen**. Die Treuhand tauscht also ein Stück Vertraulichkeit gegen die Sicherheit, die Daten nicht zu verlieren. Ohne Treuhand liegt die Verantwortung ganz beim Verein.
 - **Ausschalten:** Die Plattform könnte die Box behalten haben. Darum erstellt die App beim Ausschalten zuerst einen neuen Vereins-Wiederherstellungsschlüssel (mit neuem Blatt) und neue Bereichsschlüssel und löscht die Box erst danach. Was danach geschrieben wird, kann der alte Treuhandschlüssel nicht mehr öffnen. Was vorher geschrieben wurde, bleibt für ihn lesbar. Das gilt auch für den Suchschlüssel der J+S-Nummern, der nie erneuert wird: Mit ihm lassen sich J+S-Nummern durch Ausprobieren herausfinden.
-- **Wo:** Ein Admin schaltet sie unter «Admin», «Schlüssel» mit «Treuhand einschalten» ein.
+- **Wo:** Ein Admin schaltet sie unter «Optionen», «Schlüssel» mit «Treuhand einschalten» ein.
 
 ### Support-Zugriff
 

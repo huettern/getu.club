@@ -2,7 +2,7 @@
 
 *[English](en/admin-calendar.md)*
 
-Hauptleitung und Admins tragen hier Ferien, Feiertage und gesperrte Hallen ein, unter «Admin», «Kalender».
+Hauptleitung und Admins tragen hier Ferien, Feiertage und gesperrte Hallen ein, unter «Optionen», «Kalender».
 
 1. Klicke auf «+ Eintrag».
 2. Gib die Bezeichnung ein und wähle die Art: Schulferien, Feiertag, Halle gesperrt, Wettkampf oder Anlass.

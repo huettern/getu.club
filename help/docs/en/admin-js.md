@@ -9,7 +9,7 @@ hide:
 
 *J+S* is Jugend+Sport, the Swiss federal youth sport programme. The *NDS* is its database for courses.
 
-«Admin», «J+S» is only for people with the role J+S-Coach. An admin gives this role under [People and logins](admin-people.md).
+«Optionen» (options), «J+S» is only for people with the role J+S-Coach. An admin gives this role under [People and logins](admin-people.md).
 
 ## J+S course {#js-kurs}
 

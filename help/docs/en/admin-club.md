@@ -11,13 +11,13 @@ Only admins see these pages.
 
 ## Name and logo
 
-Under «Admin», «Verein» (club), you change the club name and upload the logo (PNG or SVG, 1 MB at most).
+Under «Optionen» (options), «Verein» (club), you change the club name and upload the logo (PNG or SVG, 1 MB at most).
 
 ## Sessions {#sitzungen}
 
 A session is a running login in a browser or an app. «Alle Sitzungen abmelden» (end all sessions) ends all of them except your own. This helps, for example, when someone has lost their phone or stayed logged in on someone else's computer.
 
-Under «Admin», «Verein», click «Alle Sitzungen abmelden» and confirm. Everyone must then log in again, also on your own other devices.
+Under «Optionen», «Verein», click «Alle Sitzungen abmelden» and confirm. Everyone must then log in again, also on your own other devices.
 
 **Without this step** a lost device stays logged in for the time being.
 
@@ -25,7 +25,7 @@ Under «Admin», «Verein», click «Alle Sitzungen abmelden» and confirm. Ever
 
 If it is only about one person, you do not have to log everyone out:
 
-1. Open «Admin», «Personen und Logins» (people and logins) and click «Bearbeiten» (edit) next to the person.
+1. Open «Optionen», «Personen und Logins» (people and logins) and click «Bearbeiten» (edit) next to the person.
 2. Click «Login sperren» (block login). This logs them out on all devices at once, including the lost one.
 3. Click «Login entsperren» (unblock) so that they can log in again on another device.
 4. Could someone know their password? Then also click «Passwort zurücksetzen» (reset password). They then need their [recovery sheet](keys.md#wiederherstellungsblatt).
@@ -36,7 +36,7 @@ Is it your own device? You cannot block your own login. Log in on another device
 
 The log («Protokoll») shows who changed what and when. You need it when something is suddenly different and you want to know why.
 
-1. Open «Admin», «Verein» and narrow the list with «Bereich» (area), «Person», «Von» (from) and «Bis» (to).
+1. Open «Optionen», «Verein» and narrow the list with «Bereich» (area), «Person», «Von» (from) and «Bis» (to).
 2. «Als CSV herunterladen» (download as CSV) gives you the entries as a table, for example for Excel.
 
 If an admin [acted as another person](start.md#handeln-als), both names are shown: the admin «als» (as) the person.
@@ -47,7 +47,7 @@ Nobody can change or delete entries in the app. You can only look changes up her
 
 Why the club needs keys is explained under [Club key](keys.md#vereinsschluessel). Without them, contests for example do not work.
 
-1. Open «Admin», «Schlüssel» (keys) and unlock your own key.
+1. Open «Optionen», «Schlüssel» (keys) and unlock your own key.
 2. Click «Vereinsschlüssel einrichten» (set up club keys).
 3. Print the [club recovery sheet](keys.md#vereinsblatt). It is shown only once. Check the printout before you go on.
 4. Bring in a [second admin](keys.md#zwei-admins) and [release](keys.md#freigabe) them.
@@ -59,7 +59,7 @@ Later you release new members on the same page under [«Wartet auf Freigabe»](k
 
 With support access («Supportzugriff»), the GeTu.club support team may read encrypted data of your club for a limited time. You need it only if you want help and the team has to see your data for it. It cannot change anything.
 
-You find it under «Admin», «Supportzugriff». If this page is missing, the platform has not set up support access yet.
+You find it under «Optionen», «Supportzugriff». If this page is missing, the platform has not set up support access yet.
 
 1. Unlock your [key](keys.md#entsperren).
 2. Click «Supportzugriff erlauben» (allow support access).

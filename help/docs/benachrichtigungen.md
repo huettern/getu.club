@@ -4,7 +4,7 @@
 
 Benachrichtigungen kommen in der [Telefon-App](apps.md). Im Browser stellst du sie nur ein. Die Einstellung gilt für beide.
 
-1. Öffne «Konto» (am Telefon «Mehr») und dann «Benachrichtigungen».
+1. Öffne «Optionen» (am Telefon unter «Mehr») und dann «Benachrichtigungen».
 2. Wähle «Ein» oder «Aus» und die Uhrzeit. Jede Änderung wird sofort gespeichert.
 
 | Einstellung | Für wen | Was sie tut |

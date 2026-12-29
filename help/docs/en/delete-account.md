@@ -9,7 +9,7 @@ hide:
 
 You can delete your account yourself. This takes effect at once, for all your clubs, and cannot be undone.
 
-1. Open «Konto» (account; on the phone «Mehr», more) and tap «Konto löschen» (delete account).
+1. Open «Optionen» (options; on the phone under «Mehr», more) and tap «Konto löschen» (delete account) at the very bottom.
 2. Read what is deleted and what stays with the club.
 3. Enter your password.
 4. Tap «Konto endgültig löschen» (delete account for good).

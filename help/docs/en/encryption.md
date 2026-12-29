@@ -92,7 +92,7 @@ Every club has a **club recovery key**. All area keys are also encrypted to it. 
 - **Who can open it:** Only whoever holds the platform's private escrow key. The operators keep it offline, never on a server or in a repository. The web app carries the public key built in and never takes it from a server response. As long as the web app itself is unmodified, a tampered server therefore cannot slip in a key of its own (see «Limits»).
 - **The price:** With escrow on, **the operators can open all of the club's data in an emergency**. Escrow trades some confidentiality for the assurance of not losing the data. Without escrow, the responsibility lies entirely with the club.
 - **Turning it off:** The platform may have kept the box. So when escrow is turned off, the app first creates a new club recovery key (with a new sheet) and new area keys, and only then deletes the box. Whatever is written afterwards, the old escrow key can no longer open. Whatever was written before stays readable to it. That includes the search key for J+S numbers, which is never replaced: with it, J+S numbers can be found by trial.
-- **Where:** An admin turns it on under «Admin», «Schlüssel» (keys) with «Treuhand einschalten» (turn on escrow).
+- **Where:** An admin turns it on under «Optionen» (options), «Schlüssel» (keys) with «Treuhand einschalten» (turn on escrow).
 
 ### Support access
 

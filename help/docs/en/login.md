@@ -62,4 +62,4 @@ Is «Passwort vergessen?» missing, or does no e-mail arrive? An admin of your c
 
 ## Changing your password
 
-Open «Konto» (account; on the phone «Mehr», more) and tap «Passwort ändern» (change password). More: [Changing your password](keys.md#passwort-aendern).
+Open «Optionen» (options; on the phone under «Mehr», more) and tap «Passwort ändern» (change password). More: [Changing your password](keys.md#passwort-aendern).

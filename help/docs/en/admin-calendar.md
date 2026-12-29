@@ -7,7 +7,7 @@ hide:
 
 *[Deutsch](../admin-kalender.md) · [All pages](index.md)*
 
-Head coaches and admins enter holidays and closed halls here, under «Admin», «Kalender» (calendar).
+Head coaches and admins enter holidays and closed halls here, under «Optionen» (options), «Kalender» (calendar).
 
 1. Click «+ Eintrag» (add entry).
 2. Enter the name and choose the type: Schulferien (school holidays), Feiertag (public holiday), Halle gesperrt (hall closed), Wettkampf (contest) or Anlass (event).

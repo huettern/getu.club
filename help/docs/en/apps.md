@@ -17,7 +17,7 @@ After a restart the app may ask for your password. Your fingerprint, your face o
 
 These tasks work only in the browser:
 
-- Everything under «Admin». The apps open the browser for it.
+- Everything in the section «Admin». The apps open the browser for it: «Mehr» (more), «Optionen» (options), «Vereinsverwaltung» (club administration).
 - Creating a contest and choosing who competes. Use a computer for this.
 - Seeing the checksum of your key, which an admin compares before the [release](keys.md#freigabe).
 

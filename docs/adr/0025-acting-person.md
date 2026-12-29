@@ -17,7 +17,7 @@ Status: accepted (2026-12-27: Noah's decisions, and his standing approval in the
 
 ### 1. Behaviour
 
-- **Entry:** one row «Ansicht wechseln» in Konto (web) and in «Mehr», group Konto, first row (phones). It opens one popover or sheet with roles, search and persons. Admin › Personen has «Handeln als» in the row. The row shows when the held roles of the current club in `GET /me/clubs` contain `club_admin` or `head_coach`.
+- **Entry:** one row «Ansicht wechseln» in «Optionen», group «Mein Konto» (on phones «Optionen» is under «Mehr»). It opens one popover or sheet with roles, search and persons. Admin › Personen has «Handeln als» in the row. The row shows when the held roles of the current club in `GET /me/clubs` contain `club_admin` or `head_coach`.
 - **Roles:** Leitung (`coach`), Hauptleitung (`head_coach`), J+S-Coach (`coach` and `js_coach`). A club admin gets all three, a head coach only Leitung, others nothing. «Turner:in» is not offered: it has no login.
 - **Persons:** for club admins only: everyone in the club with an account and a coach role, except club admins and oneself, invited and locked logins included.
 - **List:** «Zuletzt gewählt» (up to 3) until one types; the search covers name and group, not the role.

@@ -12,7 +12,7 @@ Nach einem Neustart verlangt die App vielleicht dein Passwort. Mit Fingerabdruck
 
 Diese Aufgaben gehen nur im Browser:
 
-- Alles unter «Admin». Die Apps öffnen dafür den Browser.
+- Alles im Abschnitt «Admin». Die Apps öffnen dafür den Browser: «Mehr», «Optionen», «Vereinsverwaltung».
 - Einen Wettkampf anlegen und Turner:innen einteilen. Nimm dafür einen Computer.
 - Die Prüfsumme deines Schlüssels ansehen, die ein Admin vor der [Freigabe](schluessel.md#freigabe) vergleicht.
 

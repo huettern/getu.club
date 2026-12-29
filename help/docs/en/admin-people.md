@@ -7,13 +7,13 @@ hide:
 
 *[Deutsch](../admin-personen.md) · [All pages](index.md)*
 
-Only admins see «Admin», «Personen und Logins» (people and logins). Here you manage everyone who needs a login. Gymnasts do not need a login; you add them under [Gymnasts and groups](admin-gymnasts.md).
+Only admins see «Optionen» (options), «Personen und Logins» (people and logins). Here you manage everyone who needs a login. Gymnasts do not need a login; you add them under [Gymnasts and groups](admin-gymnasts.md).
 
 A person can be both: choose a group for them under «Turner:in in Gruppe» (gymnast in group). You can also make a person without a login a [regular coach](admin-training-plan.md#stammleitung).
 
 ## Inviting someone
 
-1. Open «Admin», then «Personen und Logins».
+1. Open «Optionen», then «Personen und Logins».
 2. Click «+ Person».
 3. Enter the first name, last name and «E-Mail (Login)».
 4. Choose the «Rolle» (role): Leitung (coach), Hauptleitung (head coach) or Admin.
@@ -59,7 +59,7 @@ A club always needs at least one active admin. You cannot block your own login.
 
 1. In the [training plan setup](admin-training-plan.md#stammleitung), take the person out of the regular coaches.
 2. For their upcoming trainings, choose another coach or «Offen» (open).
-3. Open «Admin», «Personen und Logins» and click «Bearbeiten» (edit) next to the person, then «Person entfernen» (remove person).
+3. Open «Optionen», «Personen und Logins» and click «Bearbeiten» (edit) next to the person, then «Person entfernen» (remove person).
 4. Create [new keys](keys.md#neue-schluessel).
 
 Past trainings, recorded attendance and the pay statement are kept. You cannot undo the removal.
