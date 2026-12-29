@@ -1,5 +1,5 @@
 # Build context is the repo root (see compose.yaml).
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400 AS build
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33 AS build
 RUN corepack enable
 WORKDIR /repo
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml ./
@@ -14,7 +14,7 @@ COPY apps/api/src apps/api/src
 # the packet builds first: the api imports its dist
 RUN pnpm --filter @getu/api... build
 
-FROM node:22-alpine@sha256:83d923b3c7447fd998cbada9d918d67f64efc7375a104f4ce681f0e8cd496400
+FROM node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
 # build info shown in Plattform > System (compose passes them from the env file or the shell)
 ARG APP_VERSION=dev
 ARG APP_BUILD_DATE=
