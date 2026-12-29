@@ -3,6 +3,7 @@ package ch.getu.app.logic
 import ch.getu.api.models.Day
 import ch.getu.api.models.GroupSession
 import ch.getu.api.models.Session
+import java.time.LocalDateTime
 import java.util.UUID
 
 // Port of apps/web/src/planTable.ts. Dates are the plan's `Day.date` as YYYY-MM-DD strings.
@@ -20,6 +21,14 @@ fun tableRange(now: String): String {
     val m = mondayOf(now)
     val end = addDays(m, 13)
     return "KW ${isoWeek(m)}–${isoWeek(end)} · ${formatDay(m).drop(4)}–${formatDay(end).drop(4)}"
+}
+
+/** «Ganzen Tag absagen» / «Tag findet statt»: the wanted status and the sessions still to patch; null with fewer than two sessions not over. */
+fun dayToggle(sessions: List<Session>, now: LocalDateTime = LocalDateTime.now(clock)): Pair<String, List<Session>>? {
+    val open = sessions.filterNot { hasEnded(it.date.toString(), it.endTime, now) }
+    if (open.size < 2) return null
+    val status = if (open.all { it.status == TrainingStatus.cancelled }) TrainingStatus.planned else TrainingStatus.cancelled
+    return status to open.filter { it.status != status }
 }
 
 private val Day.iso get() = date.toString()

@@ -51,6 +51,7 @@ import ch.getu.app.logic.buildTable
 import ch.getu.app.logic.canRelease
 import ch.getu.app.logic.canTake
 import ch.getu.app.logic.canSetUntil
+import ch.getu.app.logic.dayToggle
 import ch.getu.app.logic.untilInitial
 import ch.getu.app.logic.untilError
 import ch.getu.app.logic.untilWarning
@@ -140,6 +141,15 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
     fun claim(slot: CoachSlot, g: GroupSession, date: String) =
         run(undo = { api.call { api.board.releaseSlot(slot.id) } }) { api.call { api.board.claimSlot(slot.id) }; "${g.group.name} am ${formatDay(date)} übernommen" }
 
+    var busy by remember { mutableStateOf(false) }
+    var ask by remember { mutableStateOf<StatusChange?>(null) }
+    // One after another; `act` stops at the first failure, shows it and reloads.
+    fun apply(c: StatusChange) {
+        if (busy) return
+        busy = true
+        scope.launch { act(snack, { vm.reload(); busy = false }) { for (s in c.sessions) api.call { api.schedule.patchSession(s.id, PatchSessionRequest(status = c.status)) }; "" } }
+    }
+
     Column(Modifier.fillMaxSize()) {
         AppBar("Trainingsplan", actions = {
             IconButton({ vm.setFrom(mondayOf(now)) }) { Icon(Icons.today, "Heute") }
@@ -195,7 +205,9 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
                 }
                 if (st.all != null && cards.isEmpty()) item { Text("In diesen zwei Wochen gibt es keine Trainings.", side) }
                 if (earlier.isNotEmpty()) item { Box(side) { GButton(if (past) "Frühere Tage ausblenden" else "Frühere Tage anzeigen (${earlier.size})", { past = !past }) } }
-                items(shownCards, key = { it.date.toString() }) { d -> Box(side) { DaySection(d, me, ::pick, ::claim) } }
+                items(shownCards, key = { it.date.toString() }) { d ->
+                    Box(side) { DaySection(d, all.first { it.date == d.date }, me, manager, busy, ::pick, ::claim) { if (it.question == null) apply(it) else ask = it } }
+                }
             }
         } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             if (short) weekHeader()
@@ -208,12 +220,25 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
         }
     }
 
+    ask?.let { c ->
+        AlertDialog(
+            { ask = null },
+            confirmButton = { GTextButton("Absagen", { ask = null; apply(c) }) },
+            dismissButton = { GTextButton("Abbrechen", { ask = null }) },
+            title = { Text(c.label) },
+            text = { Text(c.question.orEmpty()) },
+            containerColor = Tok.surfaceRaised,
+        )
+    }
     if (pickTraining) PickerSheet("Training", listOf(Opt("all", "Alle Trainings")) + trainings.map { Opt(it.id.toString(), it.name, dot = true) }, tid, { tid = it; pickTraining = false }, { pickTraining = false })
     if (day != null && session != null && group != null) {
         GroupSheet(day, session, group, me, manager, ::close, { editing = true }, ::claim, ::run)
         if (editing && manager) EditSheet(session, group, st.people, { editing = false }, { h, b, done -> scope.launch { act(h, { vm.reload(); done() }, null, b) } }) { vm.loadPeople() }
     }
 }
+
+/** A cancel or restore of whole sessions; `question` is null when nothing is asked first. */
+private class StatusChange(val label: String, val question: String?, val sessions: List<Session>, val status: String)
 
 @Composable
 fun GChip(label: String, selected: Boolean, onClick: () -> Unit, dropdown: Boolean = false) =
@@ -229,7 +254,10 @@ fun GChip(label: String, selected: Boolean, onClick: () -> Unit, dropdown: Boole
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DaySection(d: Day, me: Me, pick: (String, UUID) -> Unit, claim: (CoachSlot, GroupSession, String) -> Unit) {
+private fun DaySection(
+    d: Day, whole: Day, me: Me, manager: Boolean, busy: Boolean,
+    pick: (String, UUID) -> Unit, claim: (CoachSlot, GroupSession, String) -> Unit, change: (StatusChange) -> Unit,
+) {
     val date = d.date.toString()
     Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
         Row(verticalAlignment = Alignment.Bottom) {
@@ -241,6 +269,12 @@ private fun DaySection(d: Day, me: Me, pick: (String, UUID) -> Unit, claim: (Coa
                 }
             }
         }
+        // The whole day, not the filtered one.
+        if (manager) dayToggle(whole.sessions)?.let { (status, sessions) ->
+            val off = status == TrainingStatus.cancelled
+            val label = if (off) "Ganzen Tag absagen" else "Tag findet statt"
+            GTextButton(label, { change(StatusChange(label, if (off) "Alle Trainings am ${formatDay(date)} fallen dann aus." else null, sessions, status)) }, Modifier.align(Alignment.End), enabled = !busy)
+        }
         d.calendar.forEach { Muted(it.label) }
         val groupNames = d.sessions.flatMap { it.groups }.associate { it.group.id to it.group.name }
         d.clashes.forEach { c ->
@@ -248,10 +282,21 @@ private fun DaySection(d: Day, me: Me, pick: (String, UUID) -> Unit, claim: (Coa
         }
         d.sessions.forEach { s ->
             Column(Modifier.fillMaxWidth().background(Tok.surfaceRaised, MaterialTheme.shapes.medium).border(1.dp, Tok.line, MaterialTheme.shapes.medium)) {
-                Row(Modifier.fillMaxWidth().background(Tok.sportGetuSoft).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
-                    ColorSquare()
-                    Text(s.training.name, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, textDecoration = if (s.status == TrainingStatus.cancelled) TextDecoration.LineThrough else null))
-                    Muted("${s.startTime}–${s.endTime} · ${s.facility.name}")
+                val off = s.status == TrainingStatus.cancelled
+                Column(Modifier.fillMaxWidth().background(Tok.sportGetuSoft)) {
+                    Row(Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(Tok.space2), Alignment.CenterVertically) {
+                        ColorSquare()
+                        Text(s.training.name, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold, textDecoration = if (off) TextDecoration.LineThrough else null))
+                        Muted("${s.startTime}–${s.endTime} · ${s.facility.name}")
+                    }
+                    if (manager && !hasEnded(date, s.endTime)) {
+                        val label = if (off) "Findet statt" else "Training absagen"
+                        val status = if (off) TrainingStatus.planned else TrainingStatus.cancelled
+                        GTextButton(
+                            label, { change(StatusChange(label, if (off) null else "${s.training.name} am ${formatDay(date)} fällt dann aus.", listOf(s), status)) },
+                            Modifier.align(Alignment.End).semantics { contentDescription = "$label, ${s.training.name}, ${formatDay(date)}" }, enabled = !busy,
+                        )
+                    }
                 }
                 HorizontalDivider(color = Tok.sportGetu, thickness = 2.dp)
                 s.groups.forEachIndexed { i, g ->

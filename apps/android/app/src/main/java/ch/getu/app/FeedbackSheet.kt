@@ -145,7 +145,7 @@ fun FeedbackSheet(me: Me, page: FeedbackPage?, screen: Bitmap?, draft: FeedbackD
             if (me.emailVerified && !me.email.isNullOrEmpty()) Muted("Antworten kommen an ${me.email}.")
             Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(Tok.space2)) {
                 Column(Modifier.weight(1f)) { GButton("Abbrechen", onDismiss) }
-                Column(Modifier.weight(1f)) { GButton("Feedback senden", { submit() }, primary = true, enabled = !busy) }
+                Column(Modifier.weight(1f)) { GButton(if (busy) "Wird gesendet …" else "Feedback senden", { submit() }, primary = true, enabled = !busy) }
             }
         }
     }

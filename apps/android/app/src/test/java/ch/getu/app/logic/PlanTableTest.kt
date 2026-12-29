@@ -40,6 +40,16 @@ class PlanTableTest {
         day("2026-11-16", listOf(sess(1, listOf(g(1, listOf("SR"))), cancelled))),
     )
 
+    @Test fun dayToggleTakesEverySessionNotOver() {
+        val now = java.time.LocalDateTime.parse("2026-11-09T12:00")
+        val on = sess(1, emptyList())
+        val off = sess(2, emptyList(), cancelled)
+        val over = sess(3, emptyList()).copy(endTime = "11:00")
+        assertEquals(cancelled to listOf(on), dayToggle(listOf(over, on, off), now))
+        assertEquals(planned to listOf(off, off), dayToggle(listOf(over, off, off), now))
+        assertNull(dayToggle(listOf(over, on), now))
+    }
+
     @Test fun buildTableColumnsCellsClosedDaysWeeks() {
         val t = buildTable(days, "2026-11-12")
         assertEquals(listOf("T1" to listOf("Tu 1", "Tu 2"), "T2" to listOf("Tu 3")), t.trainings.map { it.name to it.groups.map { g -> g.name } })
