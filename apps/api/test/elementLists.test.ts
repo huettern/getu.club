@@ -59,7 +59,7 @@ describe.skipIf(!haveCatalogue)("element detail and hints", () => {
     expect((await karin("DELETE", `/element-hints/${h.id}`)).statusCode).toBe(403);
     expect(await audits("hint.delete")).toHaveLength(0);
     expect((await lea("DELETE", `/element-hints/${h.id}`)).statusCode).toBe(204);
-    expect((await audits("hint.delete"))[0].text).toContain("Marco");
+    expect((await audits("hint.delete"))[0].detail).toEqual({ hintId: h.id, elementId: 125, authorId: h.author.id });
     expect((await lea("DELETE", `/element-hints/${h.id}`)).statusCode).toBe(404);
 
     const own = (await marco("POST", "/elements/125/hints", { body: "eigen" })).json();
@@ -113,7 +113,7 @@ describe.skipIf(!haveCatalogue)("lists and routines", () => {
     expect((await marco("DELETE", `/element-lists/${l.id}`)).statusCode).toBe(204);
     expect((await marco("GET", `/element-lists/${l.id}`)).statusCode).toBe(404);
     expect([await count("packet_getu_element_hint"), await count("packet_getu_element")]).toEqual([hints, els]);
-    expect((await audits("list.delete"))[0].text).toContain("Neu");
+    expect((await audits("list.delete"))[0].detail).toEqual({ listId: l.id, kind: "routine" });
   });
 
   it("an old updatedAt is 409 list_stale and writes nothing", async () => {
