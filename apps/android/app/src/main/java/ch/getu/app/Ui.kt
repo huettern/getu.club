@@ -10,7 +10,6 @@ import androidx.compose.foundation.border
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.snap
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -172,7 +171,8 @@ fun AppBar(title: String, onBack: (() -> Unit)? = null, actions: @Composable Row
 @Composable
 fun GSnackbarHost(state: SnackbarHostState, modifier: Modifier = Modifier) = SnackbarHost(state, modifier.fillMaxWidth().padding(horizontal = 12.dp), snackbar = {
     Box(Modifier.fillMaxWidth(), Alignment.Center) {
-        Snackbar(it, Modifier.shadow(6.dp, CircleShape), shape = CircleShape, containerColor = Tok.surfaceRaised, contentColor = Tok.ink, actionColor = Tok.petrol)
+        // No `Modifier.shadow`: `Snackbar` casts its own, and it pads the modifier by 12 dp, so ours drew a ring around the pill.
+        Snackbar(it, shape = CircleShape, containerColor = Tok.surfaceRaised, contentColor = Tok.ink, actionColor = Tok.petrol)
     }
 })
 
