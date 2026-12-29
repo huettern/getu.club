@@ -32,6 +32,9 @@ private struct UntilSheet: View {
     }
 }
 
+/// Who may edit and cancel trainings in the plan.
+func managesPlan(_ me: Components.Schemas.Me) -> Bool { me.roles.contains { $0 == V.head_coach || $0 == V.club_admin } }
+
 /// The sheet of a group session: Geräte, Leitung with claim / release / «früher gehen», absence, head-coach actions.
 struct GroupSheetView: View {
     let app: AppModel
@@ -52,11 +55,9 @@ struct GroupSheetView: View {
                 .sheet(item: $untilFor) { x in
                     UntilSheet(initial: untilInitial(x.until, s.endTime), onSave: { v in untilFor = nil; setUntil(x, v, s) }, onClose: { untilFor = nil })
                 }
-                .sheet(isPresented: Binding(get: { m.editing && manager(me) }, set: { m.editing = $0 })) { EditSheetView(app: app, model: model, sessionId: s.id, groupId: g.id) }
+                .sheet(isPresented: Binding(get: { m.editing && managesPlan(me) }, set: { m.editing = $0 })) { EditSheetView(app: app, model: model, sessionId: s.id, groupId: g.id) }
         }
     }
-
-    private func manager(_ me: Components.Schemas.Me) -> Bool { me.roles.contains { $0 == V.head_coach || $0 == V.club_admin } }
 
     private func run(undo: (() async throws -> Void)? = nil, _ block: @escaping () async throws -> String) {
         let m = model
@@ -96,7 +97,7 @@ struct GroupSheetView: View {
                     ForEach(g.slots, id: \.id) { x in slotRow(x, me, d, s, g, cancelled: cancelled, ended: ended, take: take) }
                 }
                 if holdsToday && !ended { GTextButton("Ich bin an diesem Tag abwesend") { confirmAbsent = true } }
-                if manager(me) && !ended {
+                if managesPlan(me) && !ended {
                     VStack(alignment: .leading, spacing: Tok.space2) {
                         sectionLabel("NUR FÜR HAUPTLEITUNG")
                         GButton("Termin bearbeiten") { model.editing = true }

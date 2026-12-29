@@ -114,7 +114,7 @@ struct FeedbackSheet: View {
                     let buttons = dts.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: Tok.space2)) : AnyLayout(HStackLayout(spacing: Tok.space2))
                     buttons {
                         GButton("Abbrechen", action: onClose)
-                        GButton("Feedback senden", primary: true) { send() }.disabled(m.busy).accessibilityIdentifier("feedback.send")
+                        GButton(m.busy ? "Wird gesendet …" : "Feedback senden", primary: true) { send() }.disabled(m.busy).accessibilityIdentifier("feedback.send")
                     }
                 }
                 .padding(Tok.space4).frame(maxWidth: 560, alignment: .leading).frame(maxWidth: .infinity)

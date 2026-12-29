@@ -60,6 +60,10 @@ final class PlanModel {
 struct PlanView: View {
     let app: AppModel
     @State private var model: PlanModel
+    @State private var cancelAsk: CancelAsk?
+    /// A cancel or restore is running; its buttons wait, so a second tap cannot start another.
+    @State private var busy = false
+    private struct CancelAsk { let sessions: [Session]; let message: String }
     @Environment(\.verticalSizeClass) private var heightClass
     @Environment(\.dynamicTypeSize) private var dts
     /// In landscape and at accessibility sizes a fixed header leaves no room for the plan, so it scrolls with it.
@@ -85,6 +89,10 @@ struct PlanView: View {
                     ToolbarItem(placement: .topBarTrailing) { Button { m.setFrom(mondayOf(now)) } label: { Label("Heute", systemImage: "calendar") }.tint(Tok.petrol) }
                 }
             }
+            .alert("Fällt aus?", isPresented: Binding(get: { cancelAsk != nil }, set: { if !$0 { cancelAsk = nil } }), presenting: cancelAsk) { a in
+                Button("Fällt aus", role: .destructive) { setStatus(a.sessions, V.cancelled) }
+                Button("Abbrechen", role: .cancel) {}
+            } message: { Text($0.message) }
             .task { if m.all == nil && !m.error { await m.reload() } }
             .onChange(of: app.tab) { _, t in if t == .plan { Task { await m.reload() } } } // the Start's claims change the plan
             .onChange(of: app.day) { _, d in m.setFrom(mondayOf(d)) }
@@ -173,15 +181,21 @@ struct PlanView: View {
                 VStack(alignment: .leading, spacing: 2) {
                     HStack(spacing: Tok.space2) {
                         ColorSquare()
-                        Text(s.training.name).tok("label").fontWeight(.semibold).foregroundStyle(Tok.ink).strikethrough(s.status == V.cancelled)
+                        Text(s.training.name).tok("label").fontWeight(.semibold).foregroundStyle(Tok.ink).strikethrough(s.status == V.cancelled).accessibilityAddTraits(.isHeader)
                     }
                     Muted("\(s.startTime)–\(s.endTime) · \(s.facility.name)")
+                    if managesPlan(me) && !hasEnded(s.date, s.endTime) {
+                        let off = s.status == V.cancelled
+                        statusButton(off ? "Findet statt" : "Training absagen", of: "\(s.training.name), \(formatDay(d.date))") {
+                            if off { setStatus([s], V.planned) }
+                            else { cancelAsk = CancelAsk(sessions: [s], message: "\(s.training.name) am \(formatDay(d.date)) fällt dann aus.") }
+                        }
+                    }
                 }
                 .padding(.bottom, 2)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .listRowBackground(Tok.color("sport-getu-soft"))
                 .overlay(alignment: .bottom) { Rectangle().fill(Tok.color("sport-getu")).frame(height: 2).padding(.horizontal, -Tok.space4).offset(y: 10) }
-                .accessibilityAddTraits(.isHeader)
                 ForEach(s.groups, id: \.id) { g in groupRow(d, s, g, me) }
             }
         } header: {
@@ -196,6 +210,14 @@ struct PlanView: View {
                         }
                     }
                 }
+                // The whole day, not only what the training filter or «Nur meine» leaves of it.
+                if managesPlan(me), let all = model.all?.first(where: { $0.date == d.date }), let t = dayToggle(all) {
+                    let off = t.status == V.planned
+                    statusButton(off ? "Tag findet statt" : "Ganzen Tag absagen", of: formatDay(d.date)) {
+                        if off { setStatus(t.sessions, t.status) }
+                        else { cancelAsk = CancelAsk(sessions: t.sessions, message: "Alle Trainings am \(formatDay(d.date)) fallen dann aus.") }
+                    }
+                }
                 ForEach(d.calendar, id: \.label) { Muted($0.label) }
                 ForEach(Array(d.clashes.enumerated()), id: \.offset) { _, c in
                     Text("Gerätekonflikt: \(c.from)–\(c.to) · \(c.facility.name) · \(resourceName(c.resource) ?? c.resource): \(c.groups.map(\.group).joined(separator: " und ")), die Halle hat nur \(c.capacity)")
@@ -203,6 +225,25 @@ struct PlanView: View {
                 }
             }
             .textCase(nil)
+        }
+    }
+
+    private func statusButton(_ title: String, of what: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Text(title).tok("label").fontWeight(.semibold).frame(minHeight: 44).contentShape(Rectangle()) }
+            .buttonStyle(.borderless).foregroundStyle(Tok.petrol).disabled(busy)
+            .accessibilityLabel("\(title), \(what)")
+    }
+
+    /// One request per session; the first failure stops, and the plan reloads either way.
+    private func setStatus(_ sessions: [Session], _ status: TrainingStatus) {
+        let m = model
+        busy = true
+        Task {
+            await app.act(reload: { await m.reload() }) {
+                for s in sessions { _ = try await Api.call { try await Api.client.patchSession(path: .init(id: s.id), body: .json(.init(status: status))).ok } }
+                return "Gespeichert."
+            }
+            busy = false
         }
     }
 

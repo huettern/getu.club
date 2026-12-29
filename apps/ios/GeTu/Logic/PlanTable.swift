@@ -204,6 +204,15 @@ func nextTrainingDay(_ days: [Day], _ now: String) -> NextDay? {
     return nil
 }
 
+/// «Ganzen Tag absagen» (or «Tag findet statt» when all are cancelled): the wanted status and the sessions still to change.
+/// Nil unless at least two sessions of the unfiltered day are not over.
+func dayToggle(_ day: Day, now: String = nowLocal()) -> (status: TrainingStatus, sessions: [Session])? {
+    let open = day.sessions.filter { !hasEnded($0.date, $0.endTime, now: now) }
+    if open.count < 2 { return nil }
+    let status = open.allSatisfy { $0.status == V.cancelled } ? V.planned : V.cancelled
+    return (status, open.filter { $0.status != status })
+}
+
 /// Mirrors the API's `already_coaching`: an open slot, and you hold no slot in any session of that day that overlaps in time (the same session included).
 func canTake(_ day: Day, _ s: Session, _ g: GroupSession, _ meId: String) -> Bool {
     s.planned && g.status == V.planned && g.slots.contains { $0.person == nil }

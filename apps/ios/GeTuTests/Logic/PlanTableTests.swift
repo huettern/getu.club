@@ -39,6 +39,18 @@ final class PlanTableTests: XCTestCase {
         XCTAssertEqual(1, mine[0].sessions.count)
     }
 
+    func testDayToggleTakesTheSessionsNotOverAndNeedsTwo() {
+        let day = mkDay("2026-11-09", [sess(1, [], end: "12:00"), sess(2, [], status: V.cancelled), sess(3, [])])
+        let t = dayToggle(day, now: "2026-11-09T13:00:00")
+        XCTAssertEqual(V.cancelled, t?.status)
+        XCTAssertEqual([u(303)], t?.sessions.map(\.id))
+        let off = dayToggle(mkDay("2026-11-09", [sess(1, [], status: V.cancelled), sess(2, [], status: V.cancelled)]), now: "2026-11-09T13:00:00")
+        XCTAssertEqual(V.planned, off?.status)
+        XCTAssertEqual(2, off?.sessions.count)
+        XCTAssertNil(dayToggle(day, now: "2026-11-09T20:00:00"))
+        XCTAssertNil(dayToggle(mkDay("2026-11-09", [sess(1, [])]), now: "2026-11-09T13:00:00"))
+    }
+
     func testBuildTableOrdersTrainingsByStartTimeThenName() {
         let late = sess(2, [g(3, ["SR"])])
         let early = sess(1, [g(1, ["BO"])], start: "17:15")
