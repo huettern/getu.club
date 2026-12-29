@@ -2172,9 +2172,7 @@ paths:
               properties:
                 id: { type: string, format: uuid, x-data-class: structure }
                 valueCt: { $ref: 'crypto.yaml#/components/schemas/Sealed', x-data-class: personal }
-                expectedValueCt:
-                  oneOf: [{ $ref: 'crypto.yaml#/components/schemas/Sealed' }, { type: 'null' }]
-                  x-data-class: personal
+                expectedValueCt: { $ref: 'crypto.yaml#/components/schemas/NullableSealed', x-data-class: personal }
       responses:
         '200':
           description: The stored grade.
@@ -3182,8 +3180,8 @@ components:
             - registration_closed
             - grades_exist
         current:
-          description: 'Only with `list_stale` of `putContestScore` or `clearContestScore` with `expectedValueCt`: the stored grade, or null.'
-          oneOf: [{ $ref: '#/components/schemas/ContestScore' }, { type: 'null' }]
+          description: 'Only with `list_stale` of `putContestScore` or `clearContestScore` with `expectedValueCt`: the stored grade, null when there is none.'
+          $ref: '#/components/schemas/ContestScore'
         path:
           type: string
           x-data-class: structure

@@ -4212,9 +4212,7 @@ paths:
                   $ref: '#/components/schemas/Sealed'
                   x-data-class: personal
                 expectedValueCt:
-                  oneOf:
-                    - $ref: '#/components/schemas/Sealed'
-                    - type: 'null'
+                  $ref: '#/components/schemas/NullableSealed'
                   x-data-class: personal
       responses:
         '200':
@@ -11790,10 +11788,8 @@ components:
         current:
           description: >-
             Only with `list_stale` of `putContestScore` or `clearContestScore`
-            with `expectedValueCt`: the stored grade, or null.
-          oneOf:
-            - $ref: '#/components/schemas/ContestScore'
-            - type: 'null'
+            with `expectedValueCt`: the stored grade, null when there is none.
+          $ref: '#/components/schemas/ContestScore'
         path:
           type: string
           x-data-class: structure
