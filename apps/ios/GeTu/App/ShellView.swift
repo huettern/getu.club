@@ -151,7 +151,7 @@ struct ShellView: View {
     }
 }
 
-/// The Admin row of «Mehr» shows for managers (head_coach, club_admin) and J+S (Jugend+Sport) coaches, as in apps/web/src/App.tsx.
+/// The section «Admin» of «Optionen» shows for managers (head_coach, club_admin) and J+S (Jugend+Sport) coaches, as in apps/web/src/App.tsx.
 func showsAdmin(_ roles: [String]) -> Bool { roles.contains(V.head_coach) || roles.contains(V.club_admin) || roles.contains(V.js_coach) }
 /// The admin page (apps/web/src/admin.tsx) lives under the API server's base URL.
 func adminURL(_ base: URL) -> URL { base.appendingPathComponent("admin") }
@@ -170,18 +170,12 @@ struct MoreView: View {
     @State private var elemente = false
     @State private var contestsOpen = false
     @State private var clubs = 0
-    /// The roles held in this club, which decide the row «Ansicht wechseln».
-    @State private var held: [String] = []
-    @State private var switching = false
-    @State private var choice: ActingChoice?
     @State private var feedback = false
-    @State private var changing = false
     @State private var fbDraft = FeedbackDraft()
     @State private var fbPage: Components.Schemas.FeedbackPage?
     @State private var fbShot: UIImage?
     var body: some View {
         let me = app.me
-        let manager = me?.roles.contains { $0 == V.head_coach || $0 == V.club_admin } == true
         NavigationStack {
             List {
                 if let me {
@@ -212,32 +206,21 @@ struct MoreView: View {
                     }
                     if app.on(V.trainingsplan) {
                         NavigationLink { MeineView(app: app) } label: { rowLabel("Meine Einsätze", "person", sub: "Deine Tage als Leitung und deine Verfügbarkeit") }
-                        NavigationLink { NotificationsView(app: app, manager: manager) } label: { rowLabel("Benachrichtigungen", "bell", sub: "Leitung gesucht und Anwesenheit") }
                     }
-                    if let me, showsAdmin(me.roles) {
-                        Button { openURL(adminURL(Api.baseURL)) } label: { rowLabel("Admin", "slider.horizontal.3", sub: "Im Browser öffnen") }.buttonStyle(.plain)
-                            .accessibilityIdentifier("more.admin")
-                    }
-                }
-                Section {
-                    if showsSwitcher(held) {
-                        Button { switching = true } label: { rowLabel("Ansicht wechseln", "eye") }.buttonStyle(.plain).accessibilityIdentifier("more.acting")
-                    }
-                    if me?.actingBy == nil { Button { changing = true } label: { rowLabel("Passwort ändern", "key") }.buttonStyle(.plain).accessibilityIdentifier("more.password") }
-                    if clubs > 1 { Button { app.leave(.club) } label: { rowLabel("Verein wechseln", "building.2", sub: app.club?.name) }.buttonStyle(.plain) }
+                    NavigationLink { OptionsView(app: app) } label: { rowLabel("Optionen", "slider.horizontal.3") }
+                        .accessibilityIdentifier("more.options")
                     Button {
                         let path = app.feedbackFrom?.path ?? "/mehr"
                         fbShot = app.feedbackFrom.map(\.shot) ?? captureScreen(); fbPage = capturePage(path, "", PAGE_TITLES[path]); feedback = true
                     } label: { rowLabel("Feedback senden", "bubble.left") }
                         .buttonStyle(.plain).accessibilityIdentifier("more.feedback")
+                }
+                Section("Konto") {
+                    if clubs > 1 { Button { app.leave(.club) } label: { rowLabel("Verein wechseln", "building.2", sub: app.club?.name) }.buttonStyle(.plain) }
                     Button { openURL(helpURL(Api.baseURL)) } label: { rowLabel("Hilfe", "questionmark.circle", sub: "Im Browser öffnen") }.buttonStyle(.plain)
                         .accessibilityIdentifier("more.help")
                     Button { app.leave(.logout) } label: { Label("Abmelden", systemImage: "rectangle.portrait.and.arrow.right") }
                         .foregroundStyle(Tok.ink).accessibilityIdentifier("more.logout")
-                    if me?.actingBy == nil { Button(role: .destructive) { app.leave(.delete) } label: { Label("Konto löschen", systemImage: "trash") }.accessibilityIdentifier("more.delete") }
-                } header: { Text("Konto") } footer: {
-                    Text(versionLine(app: Api.appVersion, server: app.serverVersion)).tok("label").fontWeight(.regular).foregroundStyle(Tok.inkMuted)
-                        .accessibilityElement(children: .ignore).accessibilityLabel(versionLine(app: Api.appVersion, server: app.serverVersion))
                 }
             }
             .scrollContentBackground(.hidden).background(Tok.surface)
@@ -246,16 +229,64 @@ struct MoreView: View {
             .onChange(of: app.contestWish) { _, w in if w != nil { contestsOpen = true } }
             .onAppear { if app.contestWish != nil { contestsOpen = true } }
             .fullScreenCover(isPresented: $elemente) { VStack(spacing: 0) { ActingBar(app: app).zIndex(1); ActingEndedNotice(app: app); Banners(app: app); ElementeView(app: app) }.blockedWhileSwitching(app).toastOverlay(app) }
-            .sheet(isPresented: $changing) { ChangePasswordView(app: app) { changing = false } }
             .sheet(isPresented: $feedback) {
                 if let me { FeedbackSheet(me: me, page: fbPage, screen: fbShot, draft: $fbDraft, onSent: { feedback = false; fbDraft = FeedbackDraft(); app.show(THANKS) }, onClose: { feedback = false }) }
             }
-            .task(id: app.club?.id) { if let m = try? await Api.call({ try await Api.client.listMyClubs().ok.body.json }) { clubs = m.count; held = m.first { $0.club.id == app.club?.id }?.roles ?? [] } }
+            .task(id: app.club?.id) { if let m = try? await Api.call({ try await Api.client.listMyClubs().ok.body.json }) { clubs = m.count } }
         }
-        .actingFlow(app, open: $switching, choice: $choice)
     }
+}
 
-    private func rowLabel(_ title: String, _ icon: String, sub: String? = nil) -> some View {
-        Label { VStack(alignment: .leading) { Text(title); if let sub { Text(sub).tok("caption").foregroundStyle(Tok.inkMuted) } } } icon: { Image(systemName: icon) }
+@MainActor private func rowLabel(_ title: String, _ icon: String, sub: String? = nil) -> some View {
+    Label { VStack(alignment: .leading) { Text(title); if let sub { Text(sub).tok("caption").foregroundStyle(Tok.inkMuted) } } } icon: { Image(systemName: icon) }
+}
+
+/// «Mehr › Optionen»: the upkeep of one's own account, the way to the admin page and, set apart, «Konto löschen».
+struct OptionsView: View {
+    let app: AppModel
+    @Environment(\.openURL) private var openURL
+    /// The roles held in this club, which decide the row «Ansicht wechseln».
+    @State private var held: [String] = []
+    @State private var switching = false
+    @State private var choice: ActingChoice?
+    @State private var changing = false
+
+    var body: some View {
+        let me = app.me
+        let own = me?.actingBy == nil
+        let manager = me?.roles.contains { $0 == V.head_coach || $0 == V.club_admin } == true
+        List {
+            if app.on(V.trainingsplan) || showsSwitcher(held) || own {
+                Section("Mein Konto") {
+                    if app.on(V.trainingsplan) {
+                        NavigationLink { NotificationsView(app: app, manager: manager) } label: { rowLabel("Benachrichtigungen", "bell", sub: "Leitung gesucht und Anwesenheit") }
+                    }
+                    if own { Button { changing = true } label: { rowLabel("Passwort ändern", "key") }.buttonStyle(.plain).accessibilityIdentifier("more.password") }
+                    if showsSwitcher(held) {
+                        Button { switching = true } label: { rowLabel("Ansicht wechseln", "eye") }.buttonStyle(.plain).accessibilityIdentifier("more.acting")
+                    }
+                }
+            }
+            if let me, showsAdmin(me.roles) {
+                Section("Admin") {
+                    Button { openURL(adminURL(Api.baseURL)) } label: { rowLabel("Vereinsverwaltung", "slider.horizontal.3", sub: "Im Browser öffnen") }.buttonStyle(.plain)
+                        .accessibilityIdentifier("more.admin")
+                }
+            }
+            Section {
+                if own {
+                    Button { app.leave(.delete) } label: { Text("Konto löschen").foregroundStyle(Tok.inkMuted).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle()) }
+                        .buttonStyle(.plain).accessibilityIdentifier("more.delete")
+                }
+            } footer: {
+                Text(versionLine(app: Api.appVersion, server: app.serverVersion)).tok("label").fontWeight(.regular).foregroundStyle(Tok.inkMuted)
+                    .accessibilityElement(children: .ignore).accessibilityLabel(versionLine(app: Api.appVersion, server: app.serverVersion))
+            }
+        }
+        .scrollContentBackground(.hidden).background(Tok.surface)
+        .navigationTitle("Optionen").lightBar()
+        .sheet(isPresented: $changing) { ChangePasswordView(app: app) { changing = false } }
+        .task(id: app.club?.id) { if let m = try? await Api.call({ try await Api.client.listMyClubs().ok.body.json }) { held = m.first { $0.club.id == app.club?.id }?.roles ?? [] } }
+        .actingFlow(app, open: $switching, choice: $choice)
     }
 }

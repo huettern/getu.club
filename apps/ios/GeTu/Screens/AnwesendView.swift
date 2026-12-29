@@ -442,7 +442,7 @@ struct AnwesendView: View {
             .padding(Tok.space4)
         }
         if !m.notice.isEmpty { GCard { Text(m.notice).tok("label").fontWeight(.regular).foregroundStyle(Tok.ink).padding(Tok.space4) } }
-        Muted("Fehlt jemand? " + (manager ? "Turner:innen in der Web-App unter Admin anlegen und einer Gruppe zuteilen." : "Frag die Hauptleitung, ob sie die Turner:in anlegt."))
+        Muted("Fehlt jemand? " + (manager ? "Turner:innen in der Web-App unter «Optionen › Turner:innen» anlegen und einer Gruppe zuteilen." : "Frag die Hauptleitung, ob sie die Turner:in anlegt."))
     }
 
     /// «Offen»: the open groups of the whole club since the course or season start, newest day first; a tap opens that day.

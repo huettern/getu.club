@@ -1,6 +1,6 @@
 import XCTest
 
-/// Login → Start → Trainingsplan (Tage, Tabelle) → Leitung → Anwesenheit → Mehr › Meine Einsätze → Mehr › Elemente › Übungen und Listen → Mehr › Benachrichtigungen, Feedback (one write: «Smoke-Test iOS») → Abmelden → login against `pnpm stack:dev`. Runs only with GETU_SMOKE=1.
+/// Login → Start → Trainingsplan (Tage, Tabelle) → Leitung → Anwesenheit → Mehr › Meine Einsätze → Mehr › Elemente › Übungen und Listen → Mehr › Optionen › Benachrichtigungen, Feedback (one write: «Smoke-Test iOS») → Abmelden → login against `pnpm stack:dev`. Runs only with GETU_SMOKE=1.
 final class SmokeTests: XCTestCase {
     func testSmoke() throws {
         try XCTSkipUnless(ProcessInfo.processInfo.environment["GETU_SMOKE"] == "1", "set GETU_SMOKE=1")
@@ -75,9 +75,11 @@ final class SmokeTests: XCTestCase {
 
         // Benachrichtigungen and Feedback from Mehr; the one write of this test is the feedback below.
         tab(app, "Mehr").tap()
+        app.buttons["more.options"].tap()
         app.staticTexts["Benachrichtigungen"].tap()
         XCTAssertTrue(app.staticTexts["Wenn eine Gruppe keine Leitung hat"].waitForExistence(timeout: 15))
         XCTAssertTrue(app.staticTexts["Die Benachrichtigungen kommen in dieser App. Die Einstellung gilt auch für die Webseite."].exists)
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         app.navigationBars.buttons.element(boundBy: 0).tap()
         app.buttons["more.feedback"].tap()
         XCTAssertTrue(app.staticTexts["Worum geht es?"].waitForExistence(timeout: 10))

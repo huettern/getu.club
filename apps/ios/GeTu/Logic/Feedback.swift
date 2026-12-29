@@ -31,7 +31,7 @@ func capturePage(_ pathname: String, _ search: String, _ h1: String?) -> Compone
 /// Titles of the screens a feedback can come from, keyed by app path (as `TITLES` in apps/android/app/src/main/java/ch/getu/app/Layout.kt).
 let PAGE_TITLES = [
     "/start": "Start", "/plan": "Trainingsplan", "/anwesend": "Anwesenheit", "/leitung": "Leiterplanung", "/mehr": "Mehr",
-    "/elemente": "Elemente", "/uebungen": "Übungen und Listen", "/meine": "Meine Einsätze", "/benachrichtigungen": "Benachrichtigungen",
+    "/elemente": "Elemente", "/uebungen": "Übungen und Listen", "/meine": "Meine Einsätze", "/benachrichtigungen": "Benachrichtigungen", "/optionen": "Optionen",
 ]
 
 /// Error text for the text field, "" when fine.

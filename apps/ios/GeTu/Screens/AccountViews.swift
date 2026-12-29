@@ -46,7 +46,7 @@ struct AgreementView: View {
 struct DeleteAccountButton: View {
     let app: AppModel
     var body: some View {
-        GTextButton("Konto löschen", danger: true) { app.leave(.delete) }.accessibilityIdentifier("account.delete")
+        GTextButton("Konto löschen") { app.leave(.delete) }.accessibilityIdentifier("account.delete")
     }
 }
 
@@ -92,8 +92,8 @@ struct DeleteAccountView: View {
                 Text("Das lässt sich nicht rückgängig machen.").tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
                 if !m.clubs.isEmpty {
                     Text("Du bist der einzige Admin").tok("heading").foregroundStyle(Tok.ink).accessibilityAddTraits(.isHeader)
-                    Muted("Entweder du übergibst den Verein: Mach unter «Admin › Personen» jemand anderen zum Admin und komm dann wieder. Oder du löschst ihn mit: Er ist sofort gesperrt und wird nach 60 Tagen mit allen Daten gelöscht.")
-                    GTextButton("Im Browser öffnen") { openURL(adminURL(Api.baseURL).appendingPathComponent("personen")) }
+                    Muted("Entweder du übergibst den Verein: Mach unter «Optionen › Personen und Logins» jemand anderen zum Admin und komm dann wieder. Oder du löschst ihn mit: Er ist sofort gesperrt und wird nach 60 Tagen mit allen Daten gelöscht.")
+                    GTextButton("Zu «Optionen › Personen und Logins»") { openURL(adminURL(Api.baseURL).appendingPathComponent("personen")) }
                     ForEach(m.clubs, id: \.id) { c in
                         Toggle(isOn: Binding(get: { m.chosen.contains(c.id) }, set: { if $0 { m.chosen.insert(c.id) } else { m.chosen.remove(c.id) } })) {
                             Text("«\(c.name)» mitlöschen").tok("body").foregroundStyle(Tok.ink)

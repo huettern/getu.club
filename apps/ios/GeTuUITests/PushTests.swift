@@ -24,6 +24,7 @@ final class PushTests: XCTestCase {
 
         // Turning a setting on asks for the permission.
         tab(app, "Mehr").tap()
+        app.buttons["more.options"].tap()
         app.staticTexts["Benachrichtigungen"].tap()
         let toggle = app.switches["Wenn eine Gruppe keine Leitung hat"]
         XCTAssertTrue(toggle.waitForExistence(timeout: 15))
