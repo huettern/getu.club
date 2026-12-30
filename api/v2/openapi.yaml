@@ -1292,6 +1292,106 @@ paths:
           $ref: '#/components/responses/ClientOutdated'
       security:
         - cookieAuth: []
+  /participants/{id}/absences:
+    put:
+      operationId: setParticipantAbsences
+      tags:
+        - participants
+      summary: Plan a participant's absence for a date range
+      description: >-
+        Role coach. Sets `kind` for every date from `from` to `to` (inclusive,
+        at most 366 days, `to` not before `from`, else 400 `validation`),
+        replacing earlier entries on those dates. 404 when the person is not an
+        active participant. Shown in `GET /plan` and `GET /attendance`; it never
+        counts as attendance (ADR 0029). Rows are deleted 90 days after their
+        date.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required:
+                - from
+                - to
+                - kind
+              properties:
+                from:
+                  type: string
+                  format: date
+                  x-data-class: structure
+                to:
+                  type: string
+                  format: date
+                  x-data-class: structure
+                kind:
+                  $ref: '#/components/schemas/ParticipantAbsenceKind'
+                  x-data-class: structure
+      responses:
+        '200':
+          description: How many dates were set.
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                  - days
+                properties:
+                  days:
+                    type: integer
+                    minimum: 1
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
+    delete:
+      operationId: clearParticipantAbsences
+      tags:
+        - participants
+      summary: Clear a participant's planned absences in a date range
+      description: >-
+        Role coach. Same range rule and 404 as `PUT`. Dates without an entry are
+        ignored.
+      parameters:
+        - $ref: '#/components/parameters/Id'
+        - name: from
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+        - name: to
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date
+      responses:
+        '204':
+          description: Cleared.
+        '400':
+          $ref: '#/components/responses/Validation'
+        '401':
+          $ref: '#/components/responses/Unauthenticated'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '426':
+          $ref: '#/components/responses/ClientOutdated'
+      security:
+        - cookieAuth: []
   /attendance:
     get:
       operationId: getAttendance
@@ -1976,9 +2076,9 @@ paths:
       summary: Trainingsplan by day
       description: >-
         Any logged-in person (today only coaches have logins). Returns only days
-        that have a session, a calendar entry or an absence. Sessions are sorted
-        by start time, then training position; groups by position; slots with a
-        person first.
+        that have a session, a calendar entry or an absence (of a coach, or for
+        coaches also of a participant). Sessions are sorted by start time, then
+        training position; groups by position; slots with a person first.
       parameters:
         - name: from
           in: query
@@ -2905,7 +3005,13 @@ paths:
       description: >-
         Role head_coach or club_admin. Replaces the whole list. Every `timeId`
         must belong to the group's training and every person must have the role
-        `coach`, otherwise `validation`.
+        `coach`, otherwise `validation`. Each item may carry a recurrence (ADR
+        0029): the coach is planned on the time's dates from `startsOn` to
+        `endsOn` (inclusive) whose calendar week is a multiple of `everyWeeks`
+        weeks after the week of `startsOn`. An item without `everyWeeks` keeps
+        the recurrence stored for that time and person, or is weekly when it is
+        new. 400 `validation`: `everyWeeks` above 1 without `startsOn`, `endsOn`
+        before `startsOn`, or `startsOn` or `endsOn` without `everyWeeks`.
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -2927,6 +3033,23 @@ paths:
                   personId:
                     type: string
                     format: uuid
+                  everyWeeks:
+                    type: integer
+                    minimum: 1
+                    maximum: 52
+                    x-data-class: structure
+                  startsOn:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+                    x-data-class: structure
+                  endsOn:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+                    x-data-class: structure
       responses:
         '200':
           description: The updated group.
@@ -2993,7 +3116,10 @@ paths:
       tags:
         - rules
       summary: Create a calendar entry
-      description: Role head_coach or club_admin. `to` must not be before `from`.
+      description: >-
+        Role head_coach or club_admin. `to` must not be before `from`. At most
+        one of `trainingId`, `facilityId` and a non-empty `groupIds` may be set
+        (400 `validation` otherwise, as for an unknown group).
       requestBody:
         required: true
         content:
@@ -3040,6 +3166,14 @@ paths:
                   description: >-
                     At most one of trainingId and facilityId may be set (400
                     otherwise).
+                groupIds:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    type: string
+                    format: uuid
+                  description: Limits the entry to single groups.
+                  x-data-class: structure
                 kind:
                   $ref: '#/components/schemas/CalendarKind'
       responses:
@@ -3070,7 +3204,8 @@ paths:
       description: >-
         Role head_coach or club_admin. Planned, non-edited sessions from today
         on that lie inside a `noTraining` calendar entry (by training, facility,
-        or unscoped). Sorted by date, then start time.
+        groups, or unscoped). For an entry limited to groups, `groups` names
+        those of the session it covers. Sorted by date, then start time.
       responses:
         '200':
           description: The sessions.
@@ -3101,6 +3236,14 @@ paths:
                           format: uuid
                         label:
                           type: string
+                    groups:
+                      type: array
+                      items:
+                        $ref: '#/components/schemas/NamedRef'
+                      description: >-
+                        Optional, always sent by the server. The affected groups
+                        of an entry limited to groups; empty for the whole
+                        training.
         '401':
           $ref: '#/components/responses/Unauthenticated'
         '403':
@@ -3118,7 +3261,9 @@ paths:
       description: >-
         Role head_coach or club_admin. `trainingId` and `facilityId` are always
         replaced: absent or null clears the scope. At most one of them may be
-        set (400 otherwise). The other fields are optional.
+        set (400 otherwise). `groupIds` replaces the groups; absent, they stay,
+        unless `trainingId` or `facilityId` is set, which clears them. The other
+        fields are optional.
       parameters:
         - $ref: '#/components/parameters/Id'
       requestBody:
@@ -3147,6 +3292,16 @@ paths:
                   $ref: '#/components/schemas/NullableUuid'
                 facilityId:
                   $ref: '#/components/schemas/NullableUuid'
+                groupIds:
+                  type: array
+                  uniqueItems: true
+                  items:
+                    type: string
+                    format: uuid
+                  description: >-
+                    Limits the entry to single groups; an empty list removes the
+                    limit.
+                  x-data-class: structure
                 kind:
                   $ref: '#/components/schemas/CalendarKind'
       responses:
@@ -9871,6 +10026,14 @@ components:
       x-extensible-enum:
         - planned
         - cancelled
+    ParticipantAbsenceKind:
+      type: string
+      x-extensible-enum:
+        - A
+        - E
+      description: >-
+        A absent, E maybe. No entry for a date means the participant is
+        expected.
     AbsenceKind:
       type: string
       x-extensible-enum:
@@ -10854,6 +11017,13 @@ components:
                     moved:
                       type: boolean
                       description: Archived or moved since; shown greyed.
+                    absence:
+                      $ref: '#/components/schemas/ParticipantAbsenceKind'
+                      description: >-
+                        Present only with a planned absence on this date. A hint
+                        for whoever records; it is never counted, saved or
+                        exported as attendance.
+                      x-data-class: structure
         log:
           type: array
           description: Newest first.
@@ -11032,6 +11202,34 @@ components:
                     format: uuid
                   person:
                     $ref: '#/components/schemas/PersonRef'
+                  everyWeeks:
+                    type: integer
+                    minimum: 1
+                    maximum: 52
+                    description: >-
+                      Optional, always sent by the server. 1 is every week.
+                      Weeks are counted from the calendar week of `startsOn`,
+                      never by week number, so neither holidays nor a year with
+                      53 weeks shift them.
+                    x-data-class: structure
+                  startsOn:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+                    description: >-
+                      Optional, always sent by the server. First day the rule
+                      applies; null: no start.
+                    x-data-class: structure
+                  endsOn:
+                    type:
+                      - string
+                      - 'null'
+                    format: date
+                    description: >-
+                      Optional, always sent by the server. Last day the rule
+                      applies; null: no end.
+                    x-data-class: structure
     TrainingTime:
       type: object
       description: A weekly rule of a training.
@@ -11149,6 +11347,20 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Group'
+    NamedRef:
+      type: object
+      description: >-
+        Id and name of a row; clients resolve a sealed name against the owning
+        list.
+      required:
+        - id
+        - name
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     CalendarEntry:
       type: object
       required:
@@ -11191,6 +11403,16 @@ components:
           description: >-
             A `noTraining` entry with a facility suppresses every expected
             session in that facility.
+        groupIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          description: >-
+            Optional, always sent by the server. The groups the entry is limited
+            to; empty: no limit to groups. A `noTraining` entry with groups
+            skips only their group sessions.
+          x-data-class: structure
         kind:
           $ref: '#/components/schemas/CalendarKind'
     CalendarKind:
@@ -11345,6 +11567,14 @@ components:
                   - string
                   - 'null'
                 format: uuid
+              groups:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NamedRef'
+                description: >-
+                  Optional, always sent by the server. The groups the entry is
+                  limited to; empty: no limit to groups. Clients name them
+                  beside the label.
         absences:
           type: array
           items:
@@ -11357,6 +11587,27 @@ components:
                 $ref: '#/components/schemas/PersonRef'
               kind:
                 $ref: '#/components/schemas/AbsenceKind'
+        participantAbsences:
+          type: array
+          description: >-
+            Planned absences of active participants with a group (ADR 0029),
+            sorted by name. Sent to callers with the role coach, head_coach or
+            club_admin only. Never attendance.
+          items:
+            type: object
+            required:
+              - person
+              - groupId
+              - kind
+            properties:
+              person:
+                $ref: '#/components/schemas/PersonRef'
+              groupId:
+                type: string
+                format: uuid
+                x-data-class: structure
+              kind:
+                $ref: '#/components/schemas/ParticipantAbsenceKind'
         sessions:
           type: array
           items:
@@ -11698,7 +11949,10 @@ components:
             Dates in the range suppressed by a `no_training` calendar entry, for
             a day with a training time covered by the entry (its training, its
             facility, or any when unscoped). For a facility entry, one item per
-            suppressed training, `training` being its name.
+            suppressed training, `training` being its name. For an entry limited
+            to groups, one item per training with a skipped group, `groups`
+            naming them; the training itself is still generated for its other
+            groups.
           items:
             type: object
             required:
@@ -11726,6 +11980,14 @@ components:
                   entry limited to nothing. Resolve the name against `GET
                   /trainings`.
                 x-data-class: structure
+              groups:
+                type: array
+                items:
+                  $ref: '#/components/schemas/NamedRef'
+                description: >-
+                  Optional, always sent by the server. The skipped groups of an
+                  entry limited to groups; empty when the whole training is
+                  skipped.
               training:
                 type:
                   - string

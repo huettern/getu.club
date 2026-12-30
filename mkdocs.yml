@@ -43,6 +43,7 @@ nav:
       - Self-registration and club onboarding: adr/0026-registration.md
       - Deleting one's own account: adr/0027-account-deletion.md
       - The club recovery sheet releases an admin's new key: adr/0028-club-sheet-release.md
+      - Recurring coaches, group closures and planned absences: adr/0029-planning-absences.md
       - Writing a sport packet: packets.md
   - Data model:
       - Data inventory: privacy/data-inventory.md

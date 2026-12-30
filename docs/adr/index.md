@@ -32,3 +32,4 @@ One record per component or cross-cutting decision. A record is proposed, accept
 | [0026](0026-registration.md) | Self-registration and club onboarding (accepted) |
 | [0027](0027-account-deletion.md) | Deleting one's own account (accepted) |
 | [0028](0028-club-sheet-release.md) | The club recovery sheet releases an admin's new key (accepted) |
+| [0029](0029-planning-absences.md) | Recurring regular coaches, closures for single groups, planned participant absences (accepted) |
