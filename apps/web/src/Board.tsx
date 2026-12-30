@@ -1,8 +1,8 @@
 import { WithHelp } from './Help'
 import { ReactNode, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { api, BoardEntry } from './api'
+import { api, BoardEntry, Me } from './api'
 import { addDays, foldDates, formatDay, groupByDate, mondayOf, today, formatHeading } from './dates'
 import { conflictQuestion, coLeadersLine, hasEnded, isOpen, weekLabel } from './leiterplanung'
 import { Live, useAct } from './act'
@@ -11,6 +11,9 @@ import { Gdot } from './Gdot'
 import { groupLabel } from './startLogic'
 import { ApparatusLegend } from './icons'
 import { Select } from './Select'
+import { Segmented } from './Segmented'
+import { isManager } from './contestUi'
+import { CoachOverview } from './CoachOverview'
 
 /** One list row: a colour square and a bold title, grey meta lines, and one action on the right. */
 export function Item({ title, color, lines, action }: { title: string; color?: string | null; lines: ReactNode[]; action: ReactNode }) {
@@ -26,7 +29,22 @@ export function Item({ title, color, lines, action }: { title: string; color?: s
   )
 }
 
+/** «Leiterplanung»: the open places, and for the head coach also the overview of who leads when. */
 export function Board() {
+  const me = useOutletContext<Me>()
+  const [params, setParams] = useSearchParams()
+  const manager = isManager(me)
+  const over = manager && params.get('ansicht') === 'uebersicht'
+  return (
+    <>
+      <WithHelp id="leiterplanung"><h1>Leiterplanung</h1></WithHelp>
+      {manager && <Segmented hideLabel label="Ansicht" value={over ? 'uebersicht' : 'offen'} onChange={(v) => setParams(v === 'uebersicht' ? { ansicht: v } : {}, { replace: true })} options={[{ value: 'offen', label: 'Offene Plätze' }, { value: 'uebersicht', label: 'Übersicht' }]} />}
+      {over ? <CoachOverview /> : <OpenPlaces />}
+    </>
+  )
+}
+
+function OpenPlaces() {
   const { msg, run } = useAct()
   const from = today()
   const board = useQuery({ queryKey: ['board', from], queryFn: () => api.board(from, addDays(from, 60)) })
@@ -73,7 +91,6 @@ export function Board() {
 
   return (
     <>
-      <WithHelp id="leiterplanung"><h1>Leiterplanung</h1></WithHelp>
       {board.isError && <p role="alert" className="error">Die Leiterplanung konnte nicht geladen werden.</p>}
       {all.length === 0 && board.data && <p>Im Moment gibt es keine offenen Trainings.</p>}
       {all.length > 0 && (

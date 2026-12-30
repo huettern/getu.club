@@ -14,7 +14,7 @@ import { Live, useAct } from './act'
 import { DayToggle, LeaderUntil, SessionCard } from './TrainingCard'
 import { PhonePlan, usePhone } from './phone'
 import { Gdot } from './Gdot'
-import { abbr, DNAME, buildTable, filterDays, tableRange } from './planTable'
+import { abbr, DNAME, buildTable, calendarText, filterDays, tableRange } from './planTable'
 import { Apparatus, ApparatusLegend } from './icons'
 
 const useMe = () => useOutletContext<Me>()
@@ -128,13 +128,13 @@ function DesktopPlan({ me }: { me: Me }) {
                 return names.length > 0 && <span key={k} className="muted">{k === 'A' ? 'Abwesend' : 'Eventuell'}: {names.join(', ')}</span>
               })}
             </div>
-            {d.calendar.map((c) => <p key={c.label} className="note">{c.label}</p>)}
+            {d.calendar.map((c) => <p key={c.id ?? c.label} className="note">{calendarText(c)}</p>)}
             {d.clashes.map((c, i) => (
               <p key={i} role="alert" className="clash">
                 Gerätekonflikt: {c.from}–{c.to} · {c.facility.name} · {dname.get(c.resource) ?? abbr(c.resource)}: {c.groups.map((g) => g.group).join(' und ')}, die Halle hat nur {c.capacity}
               </p>
             ))}
-            <div className="grid">{d.sessions.map((x) => <SessionCard key={x.id} s={x} me={me} run={run} />)}</div>
+            <div className="grid">{d.sessions.map((x) => <SessionCard key={x.id} s={x} me={me} run={run} absences={d.participantAbsences} />)}</div>
           </section>
         ))}
       </div>
@@ -224,7 +224,7 @@ export function Mine() {
         const leads = leadsOn(day, me.id)
         return (
           <div key={date} className="card abs">
-            <strong>{formatDay(date)}{day?.calendar.map((c) => <small key={c.label} className="muted block">{c.label}</small>)}</strong>
+            <strong>{formatDay(date)}{day?.calendar.map((c) => <small key={c.id ?? c.label} className="muted block">{calendarText(c)}</small>)}</strong>
             <div className="seg" role="group" aria-label={`Verfügbarkeit ${formatDay(date)}`}>
               {(['A', 'E', 'P'] as const).map((x) => <button data-write key={x} className="btn" aria-pressed={k === x} onClick={() => set(date, nextAnswer(k, x))}>{LABELS[x]}</button>)}
             </div>

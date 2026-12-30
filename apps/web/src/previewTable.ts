@@ -1,6 +1,6 @@
 import type { ResourceCode, GroupAction, PlanPreview } from './api'
 import { addDays } from './dates'
-import { byStart } from './planTable'
+import { byStart, calendarText } from './planTable'
 
 export type PCell = { action: GroupAction; now: ResourceCode[]; before: ResourceCode[] | null }
 export type PRow = { date: string; cells: Map<string, PCell>; labels: string[]; closed: boolean }
@@ -36,7 +36,7 @@ export function buildPreview(p: PlanPreview, from: string, to: string) {
     const skipped = p.skipped.filter((s) => s.date === d)
     const own = cells.get(d) ?? new Map<string, PCell>()
     if (own.size === 0 && skipped.length === 0) continue
-    rows.push({ date: d, cells: own, labels: skipped.map((s) => s.label), closed: own.size === 0 && skipped.some((s) => s.training === null) })
+    rows.push({ date: d, cells: own, labels: skipped.map((s) => calendarText({ ...s, noTraining: true })), closed: own.size === 0 && skipped.some((s) => s.training === null && !s.groups?.length) })
   }
   return { columns: [...cols.values()].sort(byStart), rows }
 }

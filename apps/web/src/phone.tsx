@@ -1,6 +1,6 @@
 import { WithHelp } from './Help'
 import { keyState } from './crypto/store'
-import { MouseEvent, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { Fragment, MouseEvent, ReactNode, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, Day, GroupSession, Me, Session } from './api'
 import { addDays, canRelease, formatDay, formatWeek, isoWeek, mondayOf, releaseDeadline, today, formatHeading } from './dates'
@@ -8,10 +8,11 @@ import { Live, Run, useAct } from './act'
 import { DayToggle, EditForm, LeaderUntil, SessionToggle } from './TrainingCard'
 import { Sheet } from './Sheet'
 import { Gdot } from './Gdot'
-import { abbr, DNAME, buildRotated, buildTable, canTake, filterDays, nextTraining, tableRange } from './planTable'
+import { abbr, DNAME, buildRotated, buildTable, calendarText, canTake, filterDays, nextTraining, tableRange } from './planTable'
 import { Select } from './Select'
 import { Apparatus, ApparatusLegend } from './icons'
 import { hasEnded } from './leiterplanung'
+import { Absences } from './ParticipantAbsences'
 
 const PHONE = '(max-width: 767px)'
 /** Below 768 px; the same breakpoint as the stylesheet. */
@@ -102,6 +103,7 @@ function GroupSheet({ d, s, g, me, run, dname, onClose, onEdit }: { d: Day; s: S
           )
         })}
       </div>
+      <Absences s={s} g={g} me={me} absences={d.participantAbsences} />
       {holdsToday && !ended && (
         <button
           data-write
@@ -220,7 +222,7 @@ export function PhonePlan({ me }: { me: Me }) {
                   return names.length > 0 && <span key={k} className="muted">{k === 'A' ? 'Abwesend' : 'Eventuell'}: {names.join(', ')}</span>
                 })}
               </div>
-              {d.calendar.map((c) => <p key={c.label} className="note">{c.label}</p>)}
+              {d.calendar.map((c) => <p key={c.id ?? c.label} className="note">{calendarText(c)}</p>)}
               {d.clashes.map((c, i) => (
                 <p key={i} role="alert" className="clash">
                   Gerätekonflikt: {c.from}–{c.to} · {c.facility.name} · {dname.get(c.resource) ?? abbr(c.resource)}: {c.groups.map((g) => g.group).join(' und ')}, die Halle hat nur {c.capacity}
@@ -235,7 +237,12 @@ export function PhonePlan({ me }: { me: Me }) {
                     {s.status === 'cancelled' && <span className="tag">Fällt aus</span>}
                     <SessionToggle s={s} me={me} run={run} />
                   </header>
-                  {s.groups.map((g) => <Row key={g.id} d={d} s={s} g={g} me={me} run={run} pick={pick(d.date, g.id)} />)}
+                  {s.groups.map((g) => (
+                    <Fragment key={g.id}>
+                      <Row d={d} s={s} g={g} me={me} run={run} pick={pick(d.date, g.id)} />
+                      <Absences s={s} g={g} me={me} absences={d.participantAbsences} />
+                    </Fragment>
+                  ))}
                 </div>
               ))}
             </section>

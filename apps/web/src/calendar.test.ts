@@ -4,8 +4,14 @@ import { defaultNoTraining, filterEntries, scopeBody, scopeValue } from './calen
 
 test('scope encoding round-trips and clears the other id', () => {
   for (const v of ['all', 't:1', 'h:2']) expect(scopeValue(scopeBody(v))).toBe(v)
-  expect(scopeBody('h:2')).toEqual({ trainingId: null, facilityId: '2' })
-  expect(scopeBody('all')).toEqual({ trainingId: null, facilityId: null })
+  expect(scopeBody('h:2')).toEqual({ trainingId: null, facilityId: '2', groupIds: [] })
+  expect(scopeBody('all')).toEqual({ trainingId: null, facilityId: null, groupIds: [] })
+})
+
+test('single groups: scope carries the ids, another scope sends an empty list', () => {
+  expect(scopeValue(scopeBody('groups', ['a', 'b']))).toBe('groups')
+  expect(scopeBody('groups', ['a'])).toEqual({ trainingId: null, facilityId: null, groupIds: ['a'] })
+  expect(scopeBody('t:1', ['a']).groupIds).toEqual([])
 })
 
 test('period and kind filters', () => {

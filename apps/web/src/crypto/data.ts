@@ -132,7 +132,7 @@ const coachNames = (l: O[]) => l.map((c) => ({ ...c, name: c.personId === null ?
 export const openPreview = <T extends O>(_k: FieldKeys, p: T): T => ({
   ...p,
   items: p.items.map((i: O) => ({ ...i, training: nm(trainingNames, i.trainingId, i.training), groups: i.groups.map((g: O) => ({ ...g, group: nm(groupNames, g.groupId, g.group), coaches: coachNames(g.coaches), before: g.before && { ...g.before, coaches: coachNames(g.before.coaches) } })) })),
-  skipped: p.skipped.map((s: O) => ({ ...s, training: s.trainingId === null ? null : nm(trainingNames, s.trainingId, s.training), label: nm(calendarLabels, s.calendarEntryId, s.label) })),
+  skipped: p.skipped.map((s: O) => ({ ...s, training: s.trainingId === null ? null : nm(trainingNames, s.trainingId, s.training), label: nm(calendarLabels, s.calendarEntryId, s.label), ...(s.groups && { groups: s.groups.map(gr) }) })),
   clashes: clashNames(p.clashes),
 }) as T
 const pr = (o: O | null | undefined) => o && { ...o, name: nm(names, o.id, o.name) }
@@ -145,7 +145,8 @@ const session = (s: O) => ({ ...s, training: tr(s.training), facility: fr(s.faci
 export const openPlan = <T extends O>(_k: FieldKeys, days: T[]): T[] => days.map((d) => ({
   ...d,
   absences: d.absences.map((a: O) => ({ ...a, person: pr(a.person)! })).sort((a: O, b: O) => byName(a.person.name, b.person.name)),
-  calendar: d.calendar.map((c: O) => ({ ...c, label: nm(calendarLabels, c.id, c.label) }))
+  ...(d.participantAbsences && { participantAbsences: d.participantAbsences.map((a: O) => ({ ...a, person: pr(a.person)! })).sort((a: O, b: O) => byName(a.person.name, b.person.name)) }),
+  calendar: d.calendar.map((c: O) => ({ ...c, label: nm(calendarLabels, c.id, c.label), ...(c.groups && { groups: c.groups.map(gr) }) }))
     .sort((a: O, b: O) => (calendarFrom.get(a.id) ?? '').localeCompare(calendarFrom.get(b.id) ?? '') || byName(a.label, b.label)),
   clashes: clashNames(d.clashes),
   sessions: d.sessions.map((s: O) => ({ ...session(s), groups: s.groups.map(groupSession) })),
@@ -178,7 +179,7 @@ export const openPeriod = <T extends O>(k: FieldKeys, p: T): T => ({
   }),
 })
 export const openFeedback = <T extends O>(_k: FieldKeys, l: T[]): T[] => l.map((f) => ({ ...f, person: pr(f.person) }))
-export const openAffected = <T extends O>(_k: FieldKeys, l: T[]): T[] => l.map((a) => ({ ...a, training: tr(a.training), entry: { ...a.entry, label: nm(calendarLabels, a.entry.id, a.entry.label) } }))
+export const openAffected = <T extends O>(_k: FieldKeys, l: T[]): T[] => l.map((a) => ({ ...a, training: tr(a.training), entry: { ...a.entry, label: nm(calendarLabels, a.entry.id, a.entry.label) }, ...(a.groups && { groups: a.groups.map(gr) }) }))
 export const openCalendars = <T extends O>(k: FieldKeys, l: T[]): T[] => ((calendarRead = true), l.map((c) => openCalendar(k, c)).sort((a: O, b: O) => String(a.from).localeCompare(String(b.from)) || byName(a.label, b.label)))
 export const calendarKnown = () => calendarRead
 export const peopleKnown = () => peopleRead

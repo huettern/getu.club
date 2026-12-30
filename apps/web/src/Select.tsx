@@ -27,7 +27,7 @@ type Row = { head: string } | { o: Opt } | { create: string }
  * A dropdown: a popover under the field on desktop, a `Sheet` on phones. The search field appears above 10 options, and always for lists with `recent` (people).
  * `recent` is the localStorage key of a person list, which shows «Zuletzt gewählt» (recently chosen) above «Alle Personen (n)» (all people). `create` adds a last row that links away.
  */
-export function Select({ label, value, options, onChange, placeholder = 'Wählen …', hideLabel, search, recent, create }: {
+export function Select({ label, value, options, onChange, placeholder = 'Wählen …', hideLabel, search, recent, create, again }: {
   label: string
   value: string
   options: Opt[]
@@ -37,6 +37,8 @@ export function Select({ label, value, options, onChange, placeholder = 'Wählen
   search?: boolean
   recent?: string
   create?: { label: (q: string) => string; href: string }
+  /** A value that calls `onChange` even when it is already chosen, for an option that opens a dialog. */
+  again?: string
 }) {
   const phone = usePhone()
   const id = useId()
@@ -95,7 +97,7 @@ export function Select({ label, value, options, onChange, placeholder = 'Wählen
   const pick = (o: Opt) => {
     if (recent && o.value) remember(recent, o.value)
     close()
-    if (o.value !== value) onChange(o.value)
+    if (o.value !== value || o.value === again) onChange(o.value)
   }
 
   useEffect(() => {

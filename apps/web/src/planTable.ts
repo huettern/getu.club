@@ -36,6 +36,12 @@ export const filterDays = (days: Day[], f: Filter, meId: string): Day[] =>
 export const byStart = (a: { start: string; name: string }, b: { start: string; name: string }) =>
   a.start.localeCompare(b.start) || a.name.localeCompare(b.name, 'de', { numeric: true })
 
+/** A calendar entry as the plan names it, with the groups it is limited to (ADR 0029). */
+export const calendarText = (c: { label: string; noTraining: boolean; groups?: { name: string }[] }) => {
+  const g = c.groups?.map((x) => x.name).join(', ')
+  return !g ? c.label : c.noTraining ? `${c.label}: kein Training für ${g}` : `${c.label} (${g})`
+}
+
 export type Cell = { kind: 'none' } | { kind: 'cancelled' } | { kind: 'ok'; resources: ResourceCode[] }
 export type Row = { date: string; notes: string[]; closed: string | null; cells: Map<string, Cell> }
 export type TableTrainings = { id: string; start: string; name: string; time: string; groups: { id: string; name: string; level: string; color?: string | null }[] }[]
@@ -54,13 +60,16 @@ export function buildTable(days: Day[], now: string) {
       trainings.set(t.id, t)
     }
   const rowOf = (d: Day): Row | null => {
-    const closed = d.sessions.length === 0 ? (d.calendar.find((c) => c.noTraining)?.label ?? null) : null
+    const off = d.sessions.length === 0 ? (d.calendar.find((c) => c.noTraining && !c.groups?.length) ?? d.calendar.find((c) => c.noTraining)) : undefined
+    const closed = off ? calendarText(off) : null
     if (d.sessions.length === 0 && !closed) return null
     const cells = new Map<string, Cell>()
     for (const s of d.sessions)
       for (const g of s.groups)
         cells.set(g.group.id, s.status === 'cancelled' || g.status === 'cancelled' ? { kind: 'cancelled' } : { kind: 'ok', resources: g.resources })
-    return { date: d.date, notes: d.calendar.filter((c) => !c.noTraining).map((c) => c.label), closed, cells }
+    // An entry without training is a note only when it leaves some groups of a training day out.
+    const notes = d.calendar.filter((c) => !c.noTraining || (d.sessions.length > 0 && !!c.groups?.length)).map(calendarText)
+    return { date: d.date, notes, closed, cells }
   }
   const monday = mondayOf(now)
   const weeks = [monday, addDays(monday, 7)].map((m) => ({

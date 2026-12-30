@@ -1190,3 +1190,19 @@ fieldset.bare { display: contents; }
   .env + .actbar + .shell .rail { height: calc(100vh - var(--actbar-h, 64px) - 24px); }
   .actbar + .shell :is(.epanel, .ct-side) { top: calc(var(--actbar-h, 64px) + var(--space-4)); }
 }
+
+/* Regular coach rhythm, planned absences and the coach overview (ADR 0029). */
+.coachbtn .who { text-align: left; }
+.row.start { justify-content: flex-start; }
+.rhythm { align-items: flex-start; padding: var(--space-2) 0 var(--space-4) var(--space-6); }
+.pabs { margin-top: var(--space-2); }
+.pabs button.chip { min-height: 44px; font: inherit; color: var(--ink); cursor: pointer; }
+.psess > .pabs { padding: 0 var(--space-4) var(--space-2); }
+.covtab { max-height: 70vh; overflow: auto; }
+.covtab table.plan { min-width: max-content; }
+.covtab thead th { position: sticky; top: 0; z-index: 2; background: var(--surface-raised); }
+.covtab tr > :first-child { position: sticky; left: 0; z-index: 1; background: var(--surface-raised); white-space: nowrap; }
+.covtab thead th:first-child { z-index: 3; }
+.covtab tr.gap > * { background: var(--surface); }
+.covtab small.amber { display: block; color: var(--amber); font-weight: 700; }
+.covtab .cellbtn { min-width: 64px; min-height: 44px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }

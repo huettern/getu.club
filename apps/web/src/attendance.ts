@@ -196,3 +196,23 @@ export const saveBar = (s: { edited: boolean; busy: boolean; saved: boolean; err
   !(s.edited || s.busy || s.saved || s.error)
     ? null
     : { kind: s.error ? ('error' as const) : ('status' as const), text: s.error ? `${s.error} Deine Änderungen sind noch da.` : s.busy ? 'Wird gespeichert …' : s.saved && !s.edited ? '✓ Gespeichert' : summary, button: s.edited ? (s.error ? 'Erneut versuchen' : 'Speichern') : '' }
+
+type Member = AttendanceGroup['members'][number]
+
+/** «Alle» marks everybody who is not announced as absent and turns into «Keine» once all of them are there (ADR 0029). `ids` are the members the button changes. */
+export const allButton = (members: Member[], present: (id: string) => boolean) => {
+  const here = members.filter((m) => !m.moved)
+  const expected = here.filter((m) => m.absence !== 'A')
+  const all = expected.length ? expected.every((m) => present(m.id)) : here.some((m) => present(m.id))
+  return { all, ids: (all ? here : expected).map((m) => m.id) }
+}
+
+/** The word on a name tile for a planned absence. */
+export const ABSENCE_WORD = { A: 'abgemeldet', E: 'eventuell' } as const
+
+/** «1 abgemeldet, 1 eventuell. «Alle» lässt Abgemeldete aus.», or '' without planned absences. */
+export const absenceNote = (members: Member[]) => {
+  const n = (k: 'A' | 'E') => members.filter((m) => !m.moved && m.absence === k).length
+  const parts = (['A', 'E'] as const).flatMap((k) => (n(k) ? [`${n(k)} ${ABSENCE_WORD[k]}`] : []))
+  return parts.length ? `${parts.join(', ')}.${n('A') ? ' «Alle» lässt Abgemeldete aus.' : ''}` : ''
+}

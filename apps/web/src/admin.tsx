@@ -1,7 +1,7 @@
 import { ReactNode, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query'
-import { Affected, api, Day, Feature, ApiError, CalendarBody, CalendarEntry, CalendarKind, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Training } from './api'
+import { Affected, api, Day, Feature, ApiError, CalendarBody, CalendarEntry, CalendarKind, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Recurrence, RegularRule, Training, TrainingTime } from './api'
 import { defaultNoTraining, filterEntries, KINDS, Period, scopeBody, scopeValue } from './calendar'
 import { errText, Frozen, Live, queued, queueSave, Run, useAct } from './act'
 import { Fade } from './Fade'
@@ -10,7 +10,7 @@ import { keyState } from './crypto/store'
 import { addDays, formatDate, formatDay, mondayOf, seasonEnd, today, weekdayShort } from './dates'
 import { abbr, DNAME, hallSummary, lastHeld, nextClashes, nextSet, previewOccurrences, RESOURCE_CODES } from './planTable'
 import { buildPreview, STATUS, subCells } from './previewTable'
-import { trainingSummary } from './rules'
+import { nextDates, rhythmLabel, rhythmSummary, ruleError, trainingSummary } from './rules'
 import { neighbourId, selectedTraining, tabTarget } from './trainingTabs'
 import { opts, Select } from './Select'
 import { Segmented } from './Segmented'
@@ -212,35 +212,87 @@ function RotationCell({ g, times, plans, last }: { g: Group; times: Training['ti
   )
 }
 
-function CoachCell({ g, timeId, people }: { g: Group; timeId: string; people: { id: string; name: string }[] }) {
+/** The rhythm of one ticked regular coach (ADR 0029). A rule the server would refuse stays in the fields with its reason and is not sent. */
+function Rhythm({ rule, weekday, save }: { rule: Recurrence; weekday: number; save: (r: Recurrence) => void }) {
+  const [draft, setDraft] = useState<Recurrence | null>(null)
+  const r = draft ?? rule
+  const every = r.everyWeeks ?? 1
+  const error = ruleError(r)
+  const change = (patch: Recurrence) => {
+    const next = { everyWeeks: every, startsOn: r.startsOn ?? null, endsOn: r.endsOn ?? null, ...patch }
+    setDraft(ruleError(next) ? next : null)
+    if (!ruleError(next)) save(next)
+  }
+  const nextTime = () => nextDates({}, weekday, today(), 1)[0]
+  // A date field reports years like 0002 while the year is still being typed: the field keeps them, nothing is sent.
+  const date = (v: string, key: 'startsOn' | 'endsOn') => (v && v < '2000' ? setDraft({ ...r, [key]: v }) : change({ [key]: v || null }))
+  const weeks = (n: number) => n >= 1 && n <= 52 && change({ everyWeeks: n, ...(n > 1 && !r.startsOn && { startsOn: nextTime() }) })
+  const next = error ? [] : nextDates(r, weekday, today())
+  return (
+    <Frozen><div className="stack rhythm">
+      <div className="row start">
+        <span>Alle</span>
+        <div className="stepper" role="group" aria-label="Rhythmus in Wochen">
+          <button type="button" aria-label="Weniger Wochen" aria-disabled={every <= 1} onClick={() => weeks(every - 1)}>{'\u2212'}</button>
+          <output aria-live="polite">{every}</output>
+          <button type="button" aria-label="Mehr Wochen" aria-disabled={every >= 52} onClick={() => weeks(every + 1)}>+</button>
+        </div>
+        <span>{every === 1 ? 'Woche' : 'Wochen'}</span>
+      </div>
+      <label>Ab<input type="date" value={r.startsOn ?? ''} aria-invalid={!!error || undefined} onChange={(e) => date(e.target.value, 'startsOn')} /></label>
+      <Segmented label="Bis" value={r.endsOn == null ? 'never' : 'date'} options={[{ value: 'never', label: 'ohne Ende' }, { value: 'date', label: 'Datum' }]}
+        onChange={(v) => change({ endsOn: v === 'never' ? null : seasonEnd(today(), r.startsOn ?? today()) })} />
+      {r.endsOn != null && <label><input type="date" aria-label="Bis, Datum" value={r.endsOn} aria-invalid={!!error || undefined} onChange={(e) => e.target.value && date(e.target.value, 'endsOn')} /></label>}
+      {error ? <small role="alert" className="error">{error}</small> : <p role="status">Nächste Einsätze: {next.map((d) => `${weekdayShort(weekday)} ${formatDate(d).slice(0, 6)}`).join(', ') || 'keine'}</p>}
+      <small className="muted">Gezählt werden Kalenderwochen ab dem Startdatum. Ferien verschieben den Rhythmus nicht.</small>
+    </div></Frozen>
+  )
+}
+
+function CoachCell({ g, time, people }: { g: Group; time: TrainingTime; people: { id: string; name: string }[] }) {
   const { err, go } = useGuard()
   const [open, setOpen] = useState(false)
+  const [editing, setEditing] = useState<string | null>(null)
   const qc = useQueryClient()
   const [, redraw] = useReducer((n: number) => n + 1, 0)
+  const timeId = time.id
   const own = g.regularCoaches.filter((r) => r.timeId === timeId)
   const key = 'coaches:' + g.id // The server replaces the whole list of the group, over all training times.
-  const all = g.regularCoaches.map((r) => ({ timeId: r.timeId, personId: r.person.id }))
+  const all: RegularRule[] = g.regularCoaches.map((r) => ({ timeId: r.timeId, personId: r.person.id, everyWeeks: r.everyWeeks ?? 1, startsOn: r.startsOn ?? null, endsOn: r.endsOn ?? null }))
   const ticked = queued(key, all).filter((r) => r.timeId === timeId)
-  const toggle = (id: string, on: boolean) =>
+  const write = (change: (list: RegularRule[]) => RegularRule[]) =>
     go(() => {
-      const saving = queueSave(key, all, (list) => [...list.filter((r) => r.timeId !== timeId || r.personId !== id), ...(on ? [{ timeId, personId: id }] : [])], async (list) => {
+      const saving = queueSave(key, all, change, async (list) => {
         await api.setRegularCoaches(g.id, list)
         await qc.invalidateQueries()
       })
       redraw()
-      return saving.finally(redraw) // A refused save takes its tick back.
+      return saving.finally(redraw) // A refused save takes its change back.
     })
+  const mine = (r: RegularRule, id: string) => r.timeId === timeId && r.personId === id
+  const toggle = (id: string, on: boolean) => write((list) => [...list.filter((r) => !mine(r, id)), ...(on ? [{ timeId, personId: id, everyWeeks: 1, startsOn: null, endsOn: null }] : [])])
+  const summary = rhythmSummary(own.map((r) => ({ ...r, name: r.person.name })))
+  const names = own.map((r) => r.person.name).join(', ')
   return (
     <div>
-      <button disabled={!!keyState().support} className="coachbtn" aria-haspopup="dialog" aria-label={`Stammleitung von ${g.name}: ${own.map((r) => r.person.name).join(', ') || 'keine'}, ändern`} onClick={() => setOpen(true)}>
+      <button disabled={!!keyState().support} className="coachbtn" aria-haspopup="dialog" aria-label={`Stammleitung von ${g.name}: ${names || 'keine'}${summary ? `, ${summary}` : ''}, ändern`} onClick={() => (setEditing(null), setOpen(true))}>
         {own.length > 0 && <span className="ava" aria-hidden="true">{own[0].person.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase()}</span>}
-        <span className="cn">{own.map((r) => r.person.name).join(', ') || '–'}</span><span className="muted" aria-hidden="true">{'\u25be'}</span>
+        <span className="who"><span className="cn block">{names || '–'}</span>{summary && <small className="muted block">{summary}</small>}</span><span className="muted" aria-hidden="true">{'\u25be'}</span>
       </button>
       {open && (
-        <Sheet modal label={`Stammleitung, ${g.name}`} head={<WithHelp id="stammleitung"><h2>Stammleitung, {g.name}</h2></WithHelp>} onClose={() => setOpen(false)}>
-          {people.map((p) => (
-            <label key={p.id} className="check"><input type="checkbox" checked={ticked.some((r) => r.personId === p.id)} onChange={(e) => toggle(p.id, e.target.checked)} />{p.name}</label>
-          ))}
+        <Sheet modal label={`Stammleitung, ${g.name}`} head={<><WithHelp id="stammleitung"><h2>Stammleitung, {g.name}</h2></WithHelp><p className="muted">{dayOptions[time.weekday - 1][1]} {time.startTime}–{time.endTime}. Änderungen speichern sofort.</p></>} onClose={() => setOpen(false)}>
+          {people.map((p) => {
+            const rule = ticked.find((r) => r.personId === p.id)
+            return (
+              <div key={p.id}>
+                <div className="row">
+                  <label className="check"><input type="checkbox" checked={!!rule} onChange={(e) => toggle(p.id, e.target.checked)} />{p.name}</label>
+                  {rule && <button type="button" className="link" aria-expanded={editing === p.id} aria-label={`Rhythmus von ${p.name}: ${rhythmLabel(rule)}, ändern`} onClick={() => setEditing(editing === p.id ? null : p.id)}>{rhythmLabel(rule)}</button>}
+                </div>
+                {rule && editing === p.id && <Rhythm rule={rule} weekday={time.weekday} save={(next) => write((list) => list.map((r) => (mine(r, p.id) ? { ...r, ...next } : r)))} />}
+              </div>
+            )
+          })}
           <Err err={err} />
         </Sheet>
       )}
@@ -419,7 +471,7 @@ function TrainingEditor({ t, halls, people, plans, days, planFailed, run }: { t:
                 <td><Auto bare label={`Stufe von ${g.name}`} value={g.level} save={(level) => api.patchGroup(g.id, { level })} /></td>
                 <td><Stepper g={g} run={run} /></td>
                 <td><RotationCell g={g} times={times} plans={plans} last={held.get(g.id)} /></td>
-                {times.map((x) => <td key={x.id}><CoachCell g={g} timeId={x.id} people={people} /></td>)}
+                {times.map((x) => <td key={x.id}><CoachCell g={g} time={x} people={people} /></td>)}
                 <td><RowMenu g={g} run={run} onArchive={async (req) => {
                   lost.current = { gone: g.id, to: neighbourId(groups.map((y) => y.id), g.id) ?? null }
                   try { await req() } catch (e) { lost.current = null; throw e }
@@ -696,6 +748,36 @@ export function AdminPlan() {
 
 const PERIODS: [Period, string][] = [['upcoming', 'Ab heute'], ['past', 'Vergangene'], ['all', 'Alle']]
 
+/** «Gilt für» of one entry; «Einzelne Gruppen …» opens a dialog with the groups of every training. */
+function ScopeCell({ e, scopes, trainings, save }: { e: CalendarEntry; scopes: [string, string][]; trainings: Training[]; save: (body: CalendarBody) => Promise<unknown> }) {
+  const { err, go } = useGuard()
+  const [pick, setPick] = useState<Set<string> | null>(null) // Set while the dialog is open.
+  const live = trainings.filter((t) => !t.archived).map((t) => ({ ...t, groups: t.groups.filter((g) => !g.archived) })).filter((t) => t.groups.length)
+  const all = trainings.flatMap((t) => t.groups)
+  const value = scopeValue(e)
+  const names = all.filter((g) => e.groupIds?.includes(g.id)).map((g) => g.name).join(', ')
+  const options = [...opts(scopes), { value: 'groups', label: value === 'groups' ? `Gruppen: ${names}` : 'Einzelne Gruppen …' }]
+  const chosen = live.flatMap((t) => t.groups).filter((g) => pick?.has(g.id)).map((g) => g.id)
+  const flip = (id: string) => setPick((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
+  return (
+    <div className="auto">
+      <Frozen><Select label="Gilt für" hideLabel again="groups" value={value} options={options} onChange={(v) => (v === 'groups' ? setPick(new Set(e.groupIds ?? [])) : go(() => save(scopeBody(v))))} /></Frozen>
+      <Err err={err} />
+      {pick && (
+        <Sheet modal label="Gilt für einzelne Gruppen" head={<><h2>Gilt für einzelne Gruppen</h2><p className="muted">{e.label}, {formatDate(e.from)}–{formatDate(e.to)}. Die übrigen Gruppen trainieren normal.</p></>} onClose={() => setPick(null)}>
+          {live.map((t) => (
+            <fieldset key={t.id}>
+              <legend>{t.name}</legend>
+              {t.groups.map((g) => <label key={g.id} className="check"><input type="checkbox" checked={pick.has(g.id)} onChange={() => flip(g.id)} /><Gdot color={g.color} />{g.name}</label>)}
+            </fieldset>
+          ))}
+          <div className="row end"><button type="button" className="btn" onClick={() => setPick(null)}>Abbrechen</button><button type="button" className="btn primary" disabled={!chosen.length} onClick={() => (setPick(null), go(() => save(scopeBody('groups', chosen))))}>Übernehmen</button></div>
+        </Sheet>
+      )}
+    </div>
+  )
+}
+
 export function AdminCalendar() {
   const { msg, run } = useAct()
   const [period, setPeriod] = useState<Period>('upcoming')
@@ -711,7 +793,7 @@ export function AdminCalendar() {
     ...trainings.data.filter((t) => !t.archived).map((t): [string, string] => ['t:' + t.id, 'Training: ' + t.name]),
     ...halls.data.filter((h) => !h.archived).map((h): [string, string] => ['h:' + h.id, 'Halle: ' + h.name]),
   ]
-  const scopesFor = (e: CalendarEntry) => (scopes.some(([k]) => k === scopeValue(e)) ? scopes : [...scopes, [scopeValue(e), 'Archiviert'] as [string, string]])
+  const scopesFor = (e: CalendarEntry) => (scopeValue(e) === 'groups' || scopes.some(([k]) => k === scopeValue(e)) ? scopes : [...scopes, [scopeValue(e), 'Archiviert'] as [string, string]])
   const rows = filterEntries(entries.data, period, kind, today())
   const list: Affected[] = affected.data ?? []
   const refresh = () => affected.refetch()
@@ -734,7 +816,7 @@ export function AdminCalendar() {
               <td><Auto bare label="Art" value={e.kind} options={KINDS} save={(v) => patch(e, { kind: v as CalendarKind, ...(defaultNoTraining(v as CalendarKind) ? { noTraining: true } : {}) })} /></td>
               <td><Auto bare label="Von" type="date" value={e.from} save={(from) => patch(e, { from })} /></td>
               <td><Auto bare label="Bis" type="date" value={e.to} save={(to) => patch(e, { to })} /></td>
-              <td><Auto bare label="Gilt für" value={scopeValue(e)} options={scopesFor(e)} save={(v) => patch(e, scopeBody(v))} /></td>
+              <td><ScopeCell e={e} scopes={scopesFor(e)} trainings={trainings.data!} save={(body) => patch(e, body)} /></td>
               <td><Auto bare label="Wirkung" value={e.noTraining ? 'no' : 'note'} options={[['no', 'Kein Training'], ['note', 'Nur Hinweis']]} save={(v) => patch(e, { noTraining: v === 'no' })} /></td>
               <td><button data-write className="link" onClick={() => confirm(`Eintrag «${e.label}» entfernen?`) && run(() => api.deleteCalendar(e.id).finally(refresh), 'Entfernt.')}>Entfernen</button></td>
             </tr>
@@ -746,7 +828,7 @@ export function AdminCalendar() {
         <div className="card pad">
           <h3>Auswirkung auf den Plan</h3>
           <p className="muted">Der Kalender ändert bestehende Termine nie. Diese geplanten Termine liegen in einem Eintrag mit «Kein Training»:</p>
-          <ul>{list.map((a) => <li key={a.date + a.training.id + a.entry.id}>{formatDay(a.date)} · {a.training.name} · {a.entry.label}</li>)}</ul>
+          <ul>{list.map((a, i) => <li key={i}>{formatDay(a.date)} · {a.training.name}{!!a.groups?.length && `, nur ${a.groups.map((g) => g.name).join(', ')}`} · {a.entry.label}</li>)}</ul>
           <Link className="btn" to="/admin/trainingsplan?modus=rebuild">Zur Vorschau</Link>
         </div>
       )}

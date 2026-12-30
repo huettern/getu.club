@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { AttendanceGroup } from './api'
-import { dayEdits, entryKey, saveBar, dayFor, hasEdits, openLabel, saveSummary, groupStatus, relTime, logSentence, addMonths, attendanceDiff, changeCount, dayState, monthGrid, monthLabel, needsRecording, durationFor, durationLabel, fahrtRows, leaderStatus, presentIds, defaultDate, nearestTraining, openDays } from './attendance'
+import { absenceNote, allButton, dayEdits, entryKey, saveBar, dayFor, hasEdits, openLabel, saveSummary, groupStatus, relTime, logSentence, addMonths, attendanceDiff, changeCount, dayState, monthGrid, monthLabel, needsRecording, durationFor, durationLabel, fahrtRows, leaderStatus, presentIds, defaultDate, nearestTraining, openDays } from './attendance'
 
 const grp = (id: string, ms: [string, boolean, boolean?][], empty = false, leaders: string[] = [], prefilled = false, openSlots = 0, startTime: string | null = '18:00') =>
   ({ group: { id, name: id }, empty, startTime, leaders: leaders.map((l) => ({ id: l, name: l, function: 'leiter' })), leadersPrefilled: prefilled, openSlots, members: ms.map(([id, present, moved]) => ({ id, name: id, present, moved })) }) as AttendanceGroup
@@ -223,4 +223,19 @@ test('a save sends only the day fields that differ from the day as loaded', () =
   expect(dayEdits(day, 'Wettkampf', 120, ['a'])).toEqual({ drivers: ['a'] }) // Also a driver whose Leitung was removed.
   expect(dayEdits(day, 'Training', null, ['a', 'b'])).toEqual({ kind: 'Training', durationMin: null, drivers: [] })
   expect(dayEdits({ kind: 'Training', durationMin: null, drivers: [] }, 'Lagertag', null, [])).toEqual({ kind: 'Lagertag', durationMin: null })
+})
+
+const announced = [{ id: 'a', name: 'a', present: false }, { id: 'b', name: 'b', present: false, absence: 'A' as const }, { id: 'c', name: 'c', present: false, absence: 'E' as const }, { id: 'd', name: 'd', present: false, moved: true, absence: 'A' as const }]
+
+test('allButton: «Alle» leaves out announced absences and turns into «Keine» once all others are there', () => {
+  expect(allButton(announced, () => false)).toEqual({ all: false, ids: ['a', 'c'] })
+  expect(allButton(announced, (id) => id !== 'b')).toEqual({ all: true, ids: ['a', 'b', 'c'] })
+  expect(allButton([announced[1]], () => false)).toEqual({ all: false, ids: [] })
+  expect(allButton([announced[1]], () => true)).toEqual({ all: true, ids: ['b'] })
+})
+
+test('absenceNote: counts per answer, the hint about «Alle» only with somebody absent', () => {
+  expect(absenceNote(announced)).toBe('1 abgemeldet, 1 eventuell. «Alle» lässt Abgemeldete aus.')
+  expect(absenceNote([announced[2]])).toBe('1 eventuell.')
+  expect(absenceNote([announced[0]])).toBe('')
 })

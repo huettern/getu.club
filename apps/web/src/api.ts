@@ -120,8 +120,10 @@ export type Clash = {
 }
 export type Day = {
   date: string
-  calendar: { id?: string; label: string; noTraining: boolean; trainingId: string | null; facilityId: string | null }[]
+  calendar: { id?: string; label: string; noTraining: boolean; trainingId: string | null; facilityId: string | null; groups?: PersonRef[] }[]
   absences: { person: { id: string; name: string }; kind: 'A' | 'E' }[]
+  /** Planned absences of participants (ADR 0029), sent to coaches only. */
+  participantAbsences?: { person: PersonRef; groupId: string; kind: ParticipantAbsenceKind }[]
   sessions: Session[]
   clashes: Clash[]
 }
@@ -129,12 +131,16 @@ export type BoardEntry = { slot: CoachSlot; session: SessionBase; groupSession: 
 export type Absence = { date: string; kind: 'A' | 'E' | 'P' }
 export type HeadCoach = { id: string; name: string; email: string | null }
 export type CalendarKind = 'school_holidays' | 'public_holiday' | 'facility_closed' | 'competition' | 'event'
-export type CalendarEntry = { id: string; from: string; to: string; label: string; noTraining: boolean; trainingId: string | null; facilityId: string | null; kind: CalendarKind }
+export type CalendarEntry = { id: string; from: string; to: string; label: string; noTraining: boolean; trainingId: string | null; facilityId: string | null; groupIds?: string[]; kind: CalendarKind }
 export type CalendarBody = Partial<Omit<CalendarEntry, 'id'>>
-export type Affected = { date: string; training: { id: string; name: string }; entry: { id: string; label: string } }
+export type Affected = { date: string; training: { id: string; name: string }; entry: { id: string; label: string }; groups?: PersonRef[] }
 
 export type FacilityRef = { id: string; name: string }
 export type TrainingTime = { id: string; trainingId: string; weekday: number; startTime: string; endTime: string; facility: FacilityRef }
+/** When a regular coach is planned (ADR 0029). Absent `everyWeeks` is 1, that is every week. */
+export type Recurrence = { everyWeeks?: number; startsOn?: string | null; endsOn?: string | null }
+export type RegularRule = Recurrence & { timeId: string; personId: string }
+export type ParticipantAbsenceKind = 'A' | 'E'
 export type Group = {
   id: string
   trainingId: string
@@ -145,7 +151,7 @@ export type Group = {
   pos: number
   archived: boolean
   participantCount: number
-  regularCoaches: { timeId: string; person: { id: string; name: string } }[]
+  regularCoaches: (Recurrence & { timeId: string; person: { id: string; name: string } })[]
 }
 export type Training = { id: string; name: string; pos: number; archived: boolean; times: TrainingTime[]; groups: Group[] }
 export type Facility = { id: string; name: string; resources: Record<ResourceCode, number>; archived: boolean }
@@ -170,7 +176,7 @@ export type PlanPreview = {
   token: string
   summary: PlanSummary
   items: PlanItem[]
-  skipped: { date: string; calendarEntryId?: string; trainingId?: string | null; training: string | null; label: string }[]
+  skipped: { date: string; calendarEntryId?: string; trainingId?: string | null; training: string | null; label: string; groups?: PersonRef[] }[]
   clashes: Clash[]
 }
 
@@ -182,7 +188,7 @@ export type AttendanceGroup = {
   recordedBy: PersonRef | null; recordedAt: string | null; empty: boolean; skipped?: boolean
   leaders: { id: string; name: string; function: CoachFunction; until?: string | null }[]; leadersPrefilled: boolean; openSlots: number
   courseFunctions?: { personId: string; rowId: string; function: CoachFunction; functionCt?: string | null }[]
-  members: { id: string; name: string; present: boolean; moved?: boolean }[]
+  members: { id: string; name: string; present: boolean; moved?: boolean; absence?: ParticipantAbsenceKind }[]
 }
 export type CalendarDay = { date: string; planned: number; open: number; recorded: number; openMine?: number; plannedMine?: number }
 /** `actingPersonId` is there only when `by` saved as somebody else; `present`, `leaderIds` and `driverIds` only when the save changed them (docs/adr/0012-server-written-text.md). */
@@ -494,6 +500,8 @@ export const api = {
   participants: async () => (await peopleFirst(), read(req<Participant[]>('GET', '/participants?archived=true'), (d, k, r) => d.openParticipants(k, r))),
   createParticipant: async (body: { firstName: string; lastName: string; groupIds: string[] } | { personId: string; groupIds: string[] }) => read(req<Participant>('POST', '/participants', 'personId' in body ? body : await seal(body, (d, k, b) => d.createPerson(k, b))), (d, k, r) => d.openParticipants(k, [r])[0]),
   patchParticipant: async (id: string, body: Partial<{ firstName: string; lastName: string; archived: boolean; jsNumber: string | null; groupIds: string[] }>) => read(req<Participant>('PATCH', `/participants/${id}`, await seal(body, (d, k, b) => d.sealPerson(k, id, b))), (d, k, r) => d.openParticipants(k, [r])[0]),
+  setParticipantAbsences: (id: string, body: { from: string; to: string; kind: ParticipantAbsenceKind }) => req<{ days: number }>('PUT', `/participants/${id}/absences`, body),
+  clearParticipantAbsences: (id: string, from: string, to: string) => req<void>('DELETE', `/participants/${id}/absences?from=${from}&to=${to}`),
   platformClubs: () => req<PlatformClub[]>('GET', '/platform/clubs'),
   createPlatformClub: (body: NewClub) => req<CreatedClub>('POST', '/platform/clubs', body),
   patchPlatformClub: (id: string, body: Partial<{ name: string; features: Feature[]; status: ClubStatus; statusReason: string | null }>) => req<PlatformClub>('PATCH', `/platform/clubs/${id}`, body),
@@ -621,7 +629,7 @@ export const api = {
   patchGroup: async (id: string, body: Partial<Pick<Group, 'name' | 'level' | 'coachesNeeded' | 'color' | 'archived'>>) => read(req<Group>('PATCH', `/groups/${id}`, await seal(body, (d, k, b) => d.sealGroup(k, id, b))), (d, k, r) => d.openGroup(k, r)),
   groupPlans: () => req<GroupPlan[]>('GET', '/packets/getu/groups'),
   setGroupPlan: (id: string, body: Pick<GroupPlan, 'rotation' | 'perSession'>) => req<GroupPlan>('PUT', `/packets/getu/groups/${id}`, body),
-  setRegularCoaches: (id: string, list: { timeId: string; personId: string }[]) => req<Group>('PUT', `/groups/${id}/regular-coaches`, list),
+  setRegularCoaches: (id: string, list: RegularRule[]) => req<Group>('PUT', `/groups/${id}/regular-coaches`, list),
   facilities: () => read(req<Facility[]>('GET', '/facilities'), (d, k, r) => d.openFacilities(k, r)),
   createFacility: async (body: { name: string }) => read(req<Facility>('POST', '/facilities', await seal(body, (d, k, b) => d.createFacility(k, b))), (d, k, r) => d.openFacility(k, r)),
   patchFacility: async (id: string, body: Partial<Pick<Facility, 'name' | 'resources'>>) => read(req<Facility>('PATCH', `/facilities/${id}`, await seal(body, (d, k, b) => d.sealFacility(k, id, b))), (d, k, r) => d.openFacility(k, r)),

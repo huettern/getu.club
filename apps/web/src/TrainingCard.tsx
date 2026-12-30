@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { api, CoachSlot, ResourceCode, GroupSession, Me, Session, SessionBase } from './api'
+import { api, CoachSlot, Day, ResourceCode, GroupSession, Me, Session, SessionBase } from './api'
 import { untilError, untilWarning } from './availability'
 import { formatDay, canRelease } from './dates'
 import { dayToggle, hasEnded } from './leiterplanung'
@@ -9,6 +9,7 @@ import { isManager } from './contestUi'
 import { abbr, DNAME, RESOURCE_CODES } from './planTable'
 import { Gdot } from './Gdot'
 import { Select } from './Select'
+import { Absences } from './ParticipantAbsences'
 
 /**
  * The early leave of a leader: the warning «Leitung nur bis 19:15» (with «Ersatz suchen» (find a replacement) for the holder) and the field to set or clear it.
@@ -71,7 +72,7 @@ export function DayToggle({ date, sessions, me, run }: { date: string; sessions:
 }
 
 /** One session (training on a date) with a block per group underneath. */
-export function SessionCard({ s, me, run }: { s: Session; me: Me; run: Run }) {
+export function SessionCard({ s, me, run, absences }: { s: Session; me: Me; run: Run; absences: Day['participantAbsences'] }) {
   const cancelled = s.status === 'cancelled'
   return (
     <article className="card training">
@@ -84,12 +85,12 @@ export function SessionCard({ s, me, run }: { s: Session; me: Me; run: Run }) {
         <p className={cancelled ? 'struck' : ''}>{s.startTime}–{s.endTime} · {s.facility.name}</p>
         <SessionToggle s={s} me={me} run={run} />
       </header>
-      {s.groups.map((g) => <GroupCard key={g.id} s={s} g={g} me={me} run={run} />)}
+      {s.groups.map((g) => <GroupCard key={g.id} s={s} g={g} me={me} run={run} absences={absences} />)}
     </article>
   )
 }
 
-function GroupCard({ s, g, me, run }: { s: Session; g: GroupSession; me: Me; run: Run }) {
+function GroupCard({ s, g, me, run, absences }: { s: Session; g: GroupSession; me: Me; run: Run; absences: Day['participantAbsences'] }) {
   const cancelled = s.status === 'cancelled' || g.status === 'cancelled'
   const ended = hasEnded(s.date, s.endTime) // No actions once the session has taken place.
   const what = `${g.group.name}, ${formatDay(s.date)}`
@@ -118,6 +119,7 @@ function GroupCard({ s, g, me, run }: { s: Session; g: GroupSession; me: Me; run
           </li>
         ))}
       </ul>
+      <Absences s={s} g={g} me={me} absences={absences} />
       {me.roles.some((r) => r === 'head_coach' || r === 'club_admin') && !ended && <Edit g={g} run={run} />}
     </section>
   )

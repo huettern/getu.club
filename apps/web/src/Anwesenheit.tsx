@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, AttendanceDay, AttendanceKind, Me } from './api'
-import { addMonths, attendanceDiff, dayEdits, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, entryKey, presentKey, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveBar, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
+import { ABSENCE_WORD, absenceNote, addMonths, allButton, attendanceDiff, dayEdits, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, entryKey, presentKey, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveBar, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
 import { errText, Frozen } from './act'
 import { useLeaveGuard } from './useLeaveGuard'
 import { untilWarning } from './availability'
@@ -105,10 +105,10 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
     n.has(id) ? n.delete(id) : n.add(id)
     setPresent(n)
   }
-  const setAll = (g: AttendanceDay['groups'][number], on: boolean) => {
+  const setAll = (g: AttendanceDay['groups'][number], ids: string[], on: boolean) => {
     edit()
     const n = new Set(present)
-    g.members.filter((m) => !m.moved).forEach((m) => (on ? n.add(presentKey(g, m.id)) : n.delete(presentKey(g, m.id))))
+    ids.forEach((id) => (on ? n.add(presentKey(g, id)) : n.delete(presentKey(g, id))))
     setPresent(n)
   }
   const setLead = (g: AttendanceDay['groups'][number], ids: string[]) => (edit(), setLeaders({ ...leaders, [entryKey(g)]: ids }))
@@ -173,7 +173,8 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
         {list.map((g) => {
           const ms = g.members.filter((m) => !m.moved)
           const there = ms.filter((m) => present.has(presentKey(g, m.id))).length
-          const all = there === ms.length
+          const { all, ids: targets } = allButton(g.members, (id) => present.has(presentKey(g, id)))
+          const note = absenceNote(g.members)
           const key = entryKey(g)
           const ro = !!g.readOnly || !!keyState().support
           const d = diff.find((x) => x.groupId === g.group.id && x.sessionId === (g.sessionId ?? undefined))
@@ -189,7 +190,7 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
                   <h3><Gdot color={g.group.color} />{groupLabel(g.group)}</h3>
                   <p className="muted">{g.startTime ? `${slot(g)} · ` : g.sessionId === null && loaded.groups.some((x) => x !== g && x.group.id === g.group.id) ? 'Ohne Trainingszeit · ' : ''}{ms.length} Turner:innen</p>
                 </div>
-                <button type="button" className="btn" disabled={ro} onClick={() => setAll(g, !all)} aria-label={`${all ? 'Keine' : 'Alle'}, ${g.group.name}`}>{all ? 'Keine' : 'Alle'}</button>
+                <button type="button" className="btn" disabled={ro} onClick={() => setAll(g, targets, !all)} aria-label={`${all ? 'Keine' : 'Alle'}, ${g.group.name}`}>{all ? 'Keine' : 'Alle'}</button>
               </div>
               {gs.text && (
                 <p className={`gstat ${gs.tone}`} role="status">
@@ -198,11 +199,12 @@ function Day({ first, max, jump, onDate }: { first: AttendanceDay; max: string; 
               )}
               <div className="names">
                 {g.members.map((m) => (
-                  <button key={m.id} type="button" className={'tog' + (m.moved ? ' moved' : '')} aria-label={m.name + (m.moved ? ', nicht mehr in der Gruppe' : '')} aria-pressed={present.has(presentKey(g, m.id))} disabled={m.moved || ro} onClick={() => toggle(g, m.id)}>
-                    <span className="tn">{m.name}</span>{m.moved && <small> · nicht mehr in der Gruppe</small>}
+                  <button key={m.id} type="button" className={'tog' + (m.moved ? ' moved' : '')} aria-label={m.name + (m.moved ? ', nicht mehr in der Gruppe' : '') + (m.absence ? `, ${ABSENCE_WORD[m.absence]}` : '')} aria-pressed={present.has(presentKey(g, m.id))} disabled={m.moved || ro} onClick={() => toggle(g, m.id)}>
+                    <span className="tn">{m.name}</span>{m.moved && <small> · nicht mehr in der Gruppe</small>}{m.absence && <small>&nbsp;· {ABSENCE_WORD[m.absence]}</small>}
                   </button>
                 ))}
               </div>
+              {note && <p className="muted">{note}</p>}
               {ro && <p className="muted">Nur lesbar, hier lässt sich nichts ändern.</p>}
               <div className="nt" style={{ gap: 'var(--space-4)' }}>
                 {gs.action && !ro && <button type="button" className="link" aria-pressed={empties.has(key)} onClick={() => markEmpty(key)}>{gs.tone === 'need' && <Warn />}{empties.has(key) ? '✓ ' : ''}Kein Training / niemand da</button>}

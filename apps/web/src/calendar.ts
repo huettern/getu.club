@@ -7,10 +7,10 @@ export const KINDS: [CalendarKind, string][] = [
 export const defaultNoTraining = (k: CalendarKind) => k === 'school_holidays' || k === 'public_holiday'
 export type Period = 'upcoming' | 'past' | 'all'
 
-/** The «Gilt für» (applies to) select value: `all`, `t:<trainingId>` for one training, or `h:<facilityId>` for one facility. */
-export const scopeValue = (e: Pick<CalendarEntry, 'trainingId' | 'facilityId'>) => (e.trainingId ? 't:' + e.trainingId : e.facilityId ? 'h:' + e.facilityId : 'all')
-/** The inverse of scopeValue. It always sends both ids, so switching the scope clears the other one. */
-export const scopeBody = (v: string) => ({ trainingId: v.startsWith('t:') ? v.slice(2) : null, facilityId: v.startsWith('h:') ? v.slice(2) : null })
+/** The «Gilt für» (applies to) select value: `all`, `t:<trainingId>` for one training, `h:<facilityId>` for one facility, or `groups` for single groups. */
+export const scopeValue = (e: Pick<CalendarEntry, 'trainingId' | 'facilityId' | 'groupIds'>) => (e.groupIds?.length ? 'groups' : e.trainingId ? 't:' + e.trainingId : e.facilityId ? 'h:' + e.facilityId : 'all')
+/** The inverse of scopeValue. It always sends all three, so switching the scope clears the others; `groupIds` counts only for `groups`. */
+export const scopeBody = (v: string, groupIds: string[] = []) => ({ trainingId: v.startsWith('t:') ? v.slice(2) : null, facilityId: v.startsWith('h:') ? v.slice(2) : null, groupIds: v === 'groups' ? groupIds : [] })
 
 export const filterEntries = (list: CalendarEntry[], period: Period, kind: CalendarKind | '', today: string) =>
   list.filter((e) => (period === 'all' || (period === 'past' ? e.to < today : e.to >= today)) && (!kind || e.kind === kind))

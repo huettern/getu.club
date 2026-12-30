@@ -1,6 +1,6 @@
 import { describe, expect, it, test } from 'vitest'
 import type { Day, Session } from './api'
-import { apparatusName, buildRotated, buildTable, canTake, filterDays, hallSummary, myUpcoming, nextSet, lastHeld, nextClashes, nextTraining, previewOccurrences, nextTrainingDay, tableRange } from './planTable'
+import { calendarText, apparatusName, buildRotated, buildTable, canTake, filterDays, hallSummary, myUpcoming, nextSet, lastHeld, nextClashes, nextTraining, previewOccurrences, nextTrainingDay, tableRange } from './planTable'
 
 const g = (id: string, resources: ('BO' | 'SR')[], slotPerson?: string, status: 'planned' | 'cancelled' = 'planned') =>
   ({ id: 'gs' + id, group: { id, name: 'Tu ' + id, level: 'L' }, resources, status, slots: [{ id: 's' + id, groupSessionId: 'gs' + id, person: slotPerson ? { id: slotPerson, name: slotPerson } : null, origin: null }] })
@@ -165,4 +165,25 @@ describe('hallSummary', () => {
     expect(hallSummary({ ba: 1, re: 2, bo: 2, ssb: 0 }, codes, name).text).toBe('2× Reck, Boden · 1× Barren · kein SSB'))
   it('says so when there is no apparatus', () =>
     expect(hallSummary({ ba: 0, re: 0, bo: 0, ssb: 0 }, codes, name).text).toBe('Keine Geräte'))
+})
+
+test('calendarText: the label alone, the skipped groups, or the groups of a note', () => {
+  const groups = [{ name: 'A' }, { name: 'B' }]
+  expect(calendarText({ label: 'Ferien', noTraining: true, groups: [] })).toBe('Ferien')
+  expect(calendarText({ label: 'Ferien', noTraining: true, groups })).toBe('Ferien: kein Training für A, B')
+  expect(calendarText({ label: 'Besuch', noTraining: false, groups })).toBe('Besuch (A, B)')
+})
+
+test('buildTable: an entry for single groups is a note on a day with training, and names the groups on a day without', () => {
+  const c = { label: 'Ferien', noTraining: true, trainingId: null, facilityId: null, groups: [{ id: '2', name: 'Tu 2' }] }
+  const rows = buildTable([day('2026-11-09', [sess('1', [g('1', ['BO'])])], [c]), day('2026-11-10', [], [c])], '2026-11-12').weeks[0].rows
+  expect(rows[0]).toMatchObject({ notes: ['Ferien: kein Training für Tu 2'], closed: null })
+  expect(rows[1].closed).toBe('Ferien: kein Training für Tu 2')
+})
+
+test('closed day prefers the whole-day entry', () => {
+  const c = { label: 'Lager', noTraining: true, trainingId: null, facilityId: null, groups: [{ id: '1', name: 'A1' }] }
+  const all = { label: 'Schulferien', noTraining: true, trainingId: null, facilityId: null, groups: [] }
+  const rows = buildTable([day('2026-11-10', [], [c, all])], '2026-11-12').weeks[0].rows
+  expect(rows[0].closed).toBe('Schulferien')
 })

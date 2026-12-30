@@ -29,3 +29,8 @@ test('subCells: changed discipline carries the old one, remove shows old only', 
   expect(subCells({ action: 'remove', now: [], before: ['BO'] })).toEqual([{ text: '', old: 'BO' }])
   expect(subCells({ action: 'create', now: ['BO'], before: null })).toEqual([{ text: 'BO' }])
 })
+
+test('an entry for single groups names them and does not close the day', () => {
+  const t = buildPreview({ ...p, items: [], skipped: [{ date: '2026-11-17', training: null, label: 'Ferien', groups: [{ id: '1', name: 'A1' }] }] }, '2026-11-16', '2026-11-18')
+  expect(t.rows[0]).toMatchObject({ closed: false, labels: ['Ferien: kein Training für A1'] })
+})
