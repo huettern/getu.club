@@ -23,7 +23,7 @@ Beim einzelnen Training findest du «Übernehmen», «Abgeben» und «Früher ge
 
 Fehlt jemand an einem kommenden Training? Alle Leiterinnen und Leiter können das eintragen:
 
-1. Öffne den Tag und tippe bei der Gruppe auf «Turner:in abmelden». Am Telefon tippst du zuerst auf die Gruppe.
+1. Öffne den Tag und tippe bei der Gruppe auf «Turner:in abmelden».
 2. Wähle die Person und «Abwesend» oder «Eventuell».
 3. Wähle Von und Bis und tippe auf «Speichern».
 

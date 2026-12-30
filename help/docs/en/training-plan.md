@@ -28,7 +28,7 @@ Each training offers «Übernehmen» (take over), «Abgeben» (give up) and «Fr
 
 Will someone miss a coming training? Every coach can enter it:
 
-1. Open the day and tap «Turner:in abmelden» (sign off gymnast) in the group. On the phone, tap the group first.
+1. Open the day and tap «Turner:in abmelden» (sign off gymnast) in the group.
 2. Choose the person and «Abwesend» (absent) or «Eventuell» (maybe).
 3. Choose «Von» (from) and «Bis» (to) and tap «Speichern» (save).
 
