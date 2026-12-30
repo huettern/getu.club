@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeDiff, type Existing, type ExistingSession, type Rules } from "../src/plan.js";
+import { computeDiff, isDue, type Existing, type ExistingSession, type Rules } from "../src/plan.js";
 
 // 2030-01-07 is a Monday. All rules below are made up for the tests.
 const TODAY = "2030-01-07";
@@ -254,5 +254,101 @@ describe("computeDiff: clashes", () => {
     expect(d.token).not.toBe(run(two, none, "2030-01-07", "2030-01-07").token);
     const cancelled: Existing = { sessions: [existing("2030-01-07", { trainingId: "T2", timeId: "M2", status: "cancelled" })], lastDisciplines: {} };
     expect(run(two, cancelled, "2030-01-07", "2030-01-07").summary.clashes).toBe(0);
+  });
+});
+
+describe("recurring regular coaches (ADR 0029)", () => {
+  const due = (dates: string[], rule: Parameters<typeof isDue>[0]) => dates.filter((d) => isDue(rule, d));
+
+  it("counts weeks from the week of startsOn, also over the 53 weeks of 2026", () => {
+    const mondaysOf = ["2026-12-21", "2026-12-28", "2027-01-04", "2027-01-11"];
+    expect(due(mondaysOf, { everyWeeks: 2, startsOn: "2026-12-21" })).toEqual(["2026-12-21", "2027-01-04"]);
+    expect(due(mondaysOf, { everyWeeks: 2, startsOn: "2026-12-28" })).toEqual(["2026-12-28", "2027-01-11"]);
+    expect(isDue({ everyWeeks: 2, startsOn: "2026-12-23" }, "2027-01-08")).toBe(true); // a Friday two weeks after that Wednesday's week
+  });
+
+  it("keeps a rule between startsOn and endsOn, both included", () => {
+    expect(due(mondays(5), { everyWeeks: 1, startsOn: "2030-01-14", endsOn: "2030-01-28" })).toEqual(["2030-01-14", "2030-01-21", "2030-01-28"]);
+    expect(due(mondays(3), {})).toEqual(mondays(3));
+  });
+
+  it("alternates two pairs beside a weekly coach, unshifted by a closed week, and leaves an open slot when nobody is due", () => {
+    const rule = (personId: string, over: object = {}) => ({ groupId: "G1", timeId: "M1", personId, ...over });
+    const r = rules({
+      groups: [{ ...rules().groups[0], coachesNeeded: 2 }],
+      regular: [rule("P1", { everyWeeks: 2, startsOn: "2030-01-07" }), rule("P2", { everyWeeks: 2, startsOn: "2030-01-14" }), rule("P3", { endsOn: "2030-01-21" })],
+      calendar: [{ from: "2030-01-14", to: "2030-01-14", label: "Ferien", noTraining: true, trainingId: null, hallId: null }],
+    });
+    const d = run(r, none, "2030-01-07", "2030-01-28");
+    expect(d.items.map((i) => i.groups[0].coaches.map((c) => c.name))).toEqual([["Anna", "P3"], ["Anna", "P3"], ["Berta", null]]);
+  });
+
+  it("rebuild follows the rule and keeps claimed and assigned slots", () => {
+    const r = rules({ regular: [{ groupId: "G1", timeId: "M1", personId: "P1", everyWeeks: 2, startsOn: "2030-01-14" }] });
+    const slot = (personId: string, origin: string) => ({ slots: [{ id: "s" + origin, personId, origin }] });
+    const turn = [["Ba", "Re", "Bo"], ["SR", "Sp", "Ba"], ["Re", "Bo", "SR"]]; // as the rotation would have them
+    const e: Existing = { sessions: [["2030-01-07", "P1", "regular"], ["2030-01-14", "P2", "claimed"], ["2030-01-21", "P2", "assigned"]].map(([date, p, origin], i) => existing(date, {}, { disciplines: turn[i], ...slot(p, origin) })), lastDisciplines: {} };
+    const d = run(r, e, "2030-01-07", "2030-01-21", "rebuild");
+    expect(d.ops).toMatchObject([{ op: "updateGroupSession", id: "S2030-01-07", slots: { deleteIds: ["sregular"], add: [null] } }, { op: "updateGroupSession", id: "S2030-01-14", slots: { add: ["P1"] } }]);
+    expect(d.items.map((i) => i.action)).toEqual(["update", "update", "kept"]);
+    expect(run(r, e, "2030-01-07", "2030-01-21").ops).toEqual([]);
+  });
+});
+
+describe("calendar entries for single groups (ADR 0029)", () => {
+  const G2 = { id: "G2", trainingId: "T1", name: "Tu 2", coachesNeeded: 1, rotation: ROT, perSession: 3, pos: 1, archived: false };
+  const two = (groupIds: string[], over: Partial<Rules> = {}) => rules({
+    groups: [...rules().groups, G2],
+    calendar: [{ from: "2030-01-14", to: "2030-01-14", label: "Kurs", noTraining: true, trainingId: null, hallId: null, groupIds }],
+    ...over,
+  });
+  const withG2 = (date: string, gs: Partial<ExistingSession["groups"][number]> = {}) => {
+    const x = existing(date);
+    x.groups.push({ ...x.groups[0], id: "S2" + date, groupId: "G2", ...gs });
+    return x;
+  };
+
+  it("skips only the named group: no row, no slot, no rotation advance, in both modes", () => {
+    for (const mode of ["fill", "rebuild"] as const) {
+      const d = run(two(["G2"]), none, "2030-01-07", "2030-01-21", mode);
+      expect(d.items.map((i) => i.groups.map((g) => g.group))).toEqual([["Tu 1", "Tu 2"], ["Tu 1"], ["Tu 1", "Tu 2"]]);
+      expect(d.items[2].groups[1].disciplines).toEqual(["SR", "Sp", "Ba"]); // the second turn of Tu 2, not the third
+      expect(d.ops[1]).toMatchObject({ op: "createSession", groups: [{ groupId: "G1" }] });
+      expect(d.skipped).toEqual([{ date: "2030-01-14", training: "Tu", label: "Kurs" }]);
+    }
+  });
+
+  it("closes the training when all its active groups are skipped, as a closure does", () => {
+    const d = run(two(["G1", "G2"]), none, "2030-01-14", "2030-01-14");
+    expect([d.items, d.ops, d.skipped.length]).toEqual([[], [], 1]);
+    const e: Existing = { sessions: [withG2("2030-01-14")], lastDisciplines: {} };
+    expect(run(two(["G1", "G2"]), e, "2030-01-14", "2030-01-14", "rebuild").ops).toEqual([{ op: "removeSession", id: "X2030-01-14" }]);
+    expect(run(two(["G1", "G2"]), e, "2030-01-14", "2030-01-14").ops).toEqual([]);
+  });
+
+  it("rebuild removes an untouched group session and keeps a touched one; fill changes nothing", () => {
+    const e: Existing = { sessions: [withG2("2030-01-14")], lastDisciplines: {} };
+    const d = run(two(["G2"]), e, "2030-01-14", "2030-01-21", "rebuild");
+    expect(d.ops[0]).toEqual({ op: "removeGroupSession", id: "S22030-01-14" });
+    expect(d.items[0]).toMatchObject({ action: "update", groups: [{ group: "Tu 1" }, { group: "Tu 2", action: "remove", before: { disciplines: ["Ba", "Re", "Bo"] } }] });
+    expect(d.summary).toMatchObject({ remove: 1 });
+    expect(d.items[1].groups[1].disciplines).toEqual(["Ba", "Re", "Bo"]); // the skipped row did not advance the rotation
+
+    const fill = run(two(["G2"]), e, "2030-01-14", "2030-01-21");
+    expect(fill.items[0].groups.map((g) => g.action)).toEqual(["unchanged", "unchanged"]);
+    expect(fill.items[1].groups[1].disciplines).toEqual(["Ba", "Re", "Bo"]);
+
+    for (const gs of [{ edited: true }, { slots: [{ id: "c", personId: "P1", origin: "claimed" }] }, { slots: [{ id: "a", personId: "P1", origin: "assigned" }] }]) {
+      const held = run(two(["G2"]), { sessions: [withG2("2030-01-14", gs)], lastDisciplines: {} }, "2030-01-14", "2030-01-14", "rebuild");
+      expect(held.ops.some((o) => o.op === "removeGroupSession")).toBe(false);
+      expect(held.items[0].groups[1].action).toBe("kept");
+    }
+  });
+
+  it("has no clash for a skipped or removed group", () => {
+    const d = run(two(["G2"]), none, "2030-01-14", "2030-01-14");
+    expect(d.clashes).toEqual([]);
+    expect(run(two(["G2"]), { sessions: [withG2("2030-01-14")], lastDisciplines: {} }, "2030-01-14", "2030-01-14", "rebuild").clashes).toEqual([]);
+    expect(run(two([]), none, "2030-01-14", "2030-01-14").items).toEqual([]); // without groups the entry is unscoped
   });
 });

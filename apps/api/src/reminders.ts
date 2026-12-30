@@ -22,6 +22,12 @@ export async function purgePushSent(owner: Db, at: Date) {
     await withClub(owner, id, (c) => c.query("DELETE FROM push_sent WHERE club_id = $1 AND sent_on < ($2::timestamptz AT TIME ZONE 'Europe/Zurich')::date - 90", [id, at]));
 }
 
+/** Deletes planned absences more than 90 days after their date (ADR 0029), in the same way as `purgePushSent`. */
+export async function purgeParticipantAbsences(owner: Db, at: Date) {
+  for (const { id } of (await owner.query("SELECT id FROM club")).rows)
+    await withClub(owner, id, (c) => c.query("DELETE FROM participant_absence WHERE club_id = $1 AND date < ($2::timestamptz AT TIME ZONE 'Europe/Zurich')::date - 90", [id, at]));
+}
+
 export function reminderRoutes(api: FastifyInstance, db: Db) {
   const head = { preValidation: auth(db, "head_coach") };
   const coach = { preValidation: auth(db, "coach") };

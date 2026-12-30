@@ -3190,7 +3190,7 @@ components:
               date: { type: string, format: date }
               calendarEntryId: { type: string, format: uuid, description: 'Optional, always sent by the server. The `no_training` calendar entry; resolve its label against `GET /calendar`.', x-data-class: structure }
               trainingId: { type: [string, 'null'], format: uuid, description: 'Optional, always sent by the server. The suppressed training (for a facility entry, one item per training); null for an entry limited to nothing. Resolve the name against `GET /trainings`.', x-data-class: structure }
-              groups: { type: array, items: { $ref: '#/components/schemas/NamedRef' }, description: 'Optional, always sent by the server. The skipped groups of an entry limited to groups; empty when the whole training is skipped.' }
+              groups: { type: array, items: { $ref: '#/components/schemas/NamedRef' }, description: 'Optional, always sent by the server. The skipped groups of an entry limited to groups; empty for every other entry.' }
               training: { type: [string, 'null'], deprecated: true, description: 'Name of the training the entry is limited to; null for all. Deprecated: the contract release (ADR 0020 pull request 11) removes it; clients show the name of `trainingId`.' }
               label: { type: string, deprecated: true, description: 'Deprecated: the contract release (ADR 0020 pull request 11) removes it; clients show the label of `calendarEntryId`.' }
         clashes:

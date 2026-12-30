@@ -11,7 +11,7 @@ import { logErr, prepareDatabase } from "./db.js";
 import { assertMailGuard, purgeMail, setTransport, smtpTransport, startMailWorker } from "./mail.js";
 import { fcmTransport } from "./fcm.js";
 import { apnsTransport, routePush } from "./apns.js";
-import { purgePushSent, setPushTransport, startReminderWorker } from "./reminders.js";
+import { purgeParticipantAbsences, purgePushSent, setPushTransport, startReminderWorker } from "./reminders.js";
 import { seed } from "./seed.js";
 
 const appEnv = process.env.APP_ENV ?? "";
@@ -77,6 +77,7 @@ setInterval(() => purgeRegistrations(pool, new Date()).catch((e) => console.erro
 setInterval(() => purgeDeletedClubs(pool, new Date()).catch((e) => console.error("club deletion:", logErr(e))), 3600_000).unref();
 setInterval(() => purgeFeedback(pool, new Date()).catch((e) => console.error("feedback purge:", logErr(e))), 3600_000).unref();
 setInterval(() => purgePushSent(pool, new Date()).catch((e) => console.error("push log purge:", logErr(e))), 3600_000).unref();
+setInterval(() => purgeParticipantAbsences(pool, new Date()).catch((e) => console.error("planned absence purge:", logErr(e))), 3600_000).unref();
 setInterval(() => purgePlatformAudit(pool, new Date()).catch((e) => console.error("platform log purge:", logErr(e))), 3600_000).unref();
 // The support logs keep 2 years (spec §9), also on the owner connection; the end of an expired grant is written on the app connection every minute.
 setInterval(() => pruneLogs(pool, new Date()).catch((e) => console.error("support log prune:", logErr(e))), 3600_000).unref();

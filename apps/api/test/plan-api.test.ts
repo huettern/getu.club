@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { addDays, isoWeekday } from "../src/plan.js";
-import { as, setup, ymd, keepData } from "./helpers.js";
+import { purgeParticipantAbsences } from "../src/reminders.js";
+import { as, NOW, setup, ymd, keepData } from "./helpers.js";
 
 let s: Awaited<ReturnType<typeof setup>>;
 let lea: Awaited<ReturnType<typeof as>>;
@@ -345,7 +346,7 @@ describe("ids on v2 (ADR 0020 decision 6), none on v1", () => {
     const ce = (await s.db.query("INSERT INTO calendar_entry (from_date, to_date, label, no_training, training_id) VALUES ($1, $1, 'Ferien', true, $2) RETURNING id", [day, t.id])).rows[0].id;
     const r = { from: day, to: addDays(day, 7) };
     const p = (await v2("POST", "/plan/preview", r)).json();
-    expect(p.skipped).toEqual([{ date: day, calendarEntryId: ce, trainingId: t.id, training: "Ids Test", label: "Ferien" }]);
+    expect(p.skipped).toEqual([{ date: day, calendarEntryId: ce, trainingId: t.id, training: "Ids Test", label: "Ferien", groups: [] }]);
     const item = p.items.find((i: any) => i.trainingId === t.id);
     expect(item.groups[0]).toMatchObject({ groupId: g.id, coaches: [{ personId: null, name: null }] });
     const old = (await lea("POST", "/plan/preview", r)).json();
@@ -366,5 +367,114 @@ describe("ids on v2 (ADR 0020 decision 6), none on v1", () => {
     expect(patched.clashes[0].groups).toEqual([{ trainingId: training.id, groupId: group.id, training: "Plan Test", group: "PT 1" }]);
     const patchedV1 = (await lea("PATCH", `/sessions/${x.id}`, { hallId: h.id })).json();
     expect(patchedV1.clashes[0].groups).toEqual([{ training: "Plan Test", group: "PT 1" }]);
+  });
+});
+
+describe("recurrence, group entries and planned absences (ADR 0029)", () => {
+  const one = async (sql: string, args: unknown[] = []) => (await s.db.query(sql, args)).rows[0];
+  const marcoId = async () => (await one("SELECT p.id FROM person p JOIN account a ON a.id = p.account_id WHERE a.username = 'marco'")).id as string;
+  const second = async () => (await lea("POST", `/trainings/${training.id}/groups`, { name: "PT 2", level: "x", coachesNeeded: 1 })).json().id as string;
+
+  it("stores the recurrence, keeps it for items without everyWeeks (also from v1) and refuses bad ones", async () => {
+    const v2 = await as(s.app, "lea", "v2");
+    const url = `/groups/${group.id}/regular-coaches`;
+    const item = { timeId: training.times[0].id, personId: await marcoId() };
+    const rule = { everyWeeks: 2, startsOn: ymd(3), endsOn: ymd(60) };
+    const put = await v2("PUT", url, [{ ...item, ...rule }]);
+    expect(put.json().regularCoaches[0]).toMatchObject(rule);
+    for (const call of [() => v2("PUT", url, [item]), () => lea("PUT", url, [item])]) {
+      expect((await call()).statusCode).toBe(200);
+      expect((await v2("GET", "/trainings")).json().flatMap((t: any) => t.groups).find((g: any) => g.id === group.id).regularCoaches[0]).toMatchObject(rule);
+    }
+    expect((await lea("GET", "/trainings")).json().flatMap((t: any) => t.groups).find((g: any) => g.id === group.id).regularCoaches[0]).toEqual({ timeId: item.timeId, person: { id: item.personId, name: "Marco" } });
+    for (const bad of [{ everyWeeks: 2 }, { everyWeeks: 53, startsOn: ymd(3) }, { everyWeeks: 1, startsOn: ymd(3), endsOn: ymd(2) }, { startsOn: ymd(3) }, { endsOn: null }]) {
+      expect((await v2("PUT", url, [{ ...item, ...bad }])).statusCode, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await lea("PUT", url, [{ ...item, everyWeeks: 2 }])).statusCode).toBe(400); // v1 has no such field
+    // every second week from the first date: the others are open
+    const p = (await v2("POST", "/plan/preview", range())).json();
+    expect(p.items.map((i: any) => i.groups[0].coaches[0].name)).toEqual(["Marco", null, "Marco", null]);
+    expect((await v2("PUT", url, [{ ...item, everyWeeks: 1 }])).json().regularCoaches[0]).toMatchObject({ everyWeeks: 1, startsOn: null, endsOn: null });
+  });
+
+  it("validates the scope of an entry and shows groups on v2 only", async () => {
+    const v2 = await as(s.app, "lea", "v2");
+    const g2 = await second();
+    const day = ymd(3);
+    const base = { from: day, to: day, label: "Kurs", noTraining: true };
+    for (const bad of [{ groupIds: [g2], trainingId: training.id }, { groupIds: [g2], facilityId: hall.id }, { groupIds: ["00000000-0000-0000-0000-000000000000"] }]) {
+      expect((await v2("POST", "/calendar", { ...base, ...bad })).statusCode, JSON.stringify(bad)).toBe(400);
+    }
+    const made = (await v2("POST", "/calendar", { ...base, groupIds: [g2] })).json();
+    expect(made.groupIds).toEqual([g2]);
+    expect((await lea("GET", `/calendar?from=${day}&to=${day}`)).json()[0]).not.toHaveProperty("groupIds");
+    // absent groupIds stay, also through v1, which always sends the other scopes as null
+    expect((await v2("PATCH", `/calendar/${made.id}`, { label: "Kurs 2" })).json().groupIds).toEqual([g2]);
+    expect((await lea("PATCH", `/calendar/${made.id}`, { trainingId: null, hallId: null })).statusCode).toBe(200);
+    expect((await v2("PATCH", `/calendar/${made.id}`, {})).json().groupIds).toEqual([g2]);
+    expect((await v2("PATCH", `/calendar/${made.id}`, { groupIds: [g2], trainingId: training.id })).statusCode).toBe(400);
+    expect((await v2("PATCH", `/calendar/${made.id}`, { trainingId: training.id })).json()).toMatchObject({ trainingId: training.id, groupIds: [] });
+    expect((await v2("PATCH", `/calendar/${made.id}`, { groupIds: [g2, group.id] })).json().groupIds.sort()).toEqual([g2, group.id].sort());
+    expect((await v2("PATCH", `/calendar/${made.id}`, { groupIds: [] })).json().groupIds).toEqual([]);
+    await v2("PATCH", `/calendar/${made.id}`, { groupIds: [g2] });
+
+    const d2 = (await v2("GET", `/plan?from=${day}&to=${day}`)).json()[0];
+    expect(d2.calendar[0]).toMatchObject({ noTraining: true, groups: [{ id: g2, name: "PT 2" }] });
+    const d1 = (await lea("GET", `/plan?from=${day}&to=${day}`)).json()[0];
+    expect(d1.calendar[0]).toEqual({ label: "Kurs 2", noTraining: false, trainingId: null, hallId: null });
+    expect(d1).not.toHaveProperty("participantAbsences");
+  });
+
+  it("affected and rebuild take only the group session of the entry", async () => {
+    const v2 = await as(s.app, "lea", "v2");
+    const g2 = await second();
+    await generate();
+    const day = ymd(3);
+    await v2("POST", "/calendar", { from: day, to: day, label: "Kurs", noTraining: true, groupIds: [g2] });
+    expect((await v2("GET", "/calendar/affected")).json()).toMatchObject([{ date: day, groups: [{ id: g2, name: "PT 2" }] }]);
+    expect((await lea("GET", "/calendar/affected")).json()[0]).not.toHaveProperty("groups");
+    const p = (await v2("POST", "/plan/preview", { ...range(), mode: "rebuild" })).json();
+    expect(p.skipped).toMatchObject([{ date: day, groups: [{ id: g2, name: "PT 2" }] }]);
+    expect((await v2("POST", "/plan/generate", { ...range(), mode: "rebuild", token: p.token })).statusCode).toBe(200);
+    const sessions = (await v2("GET", `/plan?from=${day}&to=${day}`)).json()[0].sessions;
+    expect(sessions[0].groups.map((g: any) => g.group.name)).toEqual(["PT 1"]);
+    expect((await v2("GET", "/calendar/affected")).json()).toEqual([]);
+  });
+
+  it("plans a participant's absence: a hint in plan and attendance, never in counts or exports", async () => {
+    const v2 = await as(s.app, "marco", "v2");
+    const head = await as(s.app, "lea", "v2");
+    const day = ymd(-7);
+    const p = await one("SELECT p.id, p.name, x.group_id AS gid FROM person p JOIN participation x ON x.person_id = p.id WHERE 'participant' = ANY(p.roles) AND NOT p.participant_archived ORDER BY p.name LIMIT 1");
+    const reports = async () => [
+      (await head("GET", `/attendance/calendar?from=${day}&to=${day}`)).json(),
+      ...(await Promise.all(["awk", "nds", "sheet"].map(async (f) => (await lea("GET", `/attendance/export?format=${f}&from=${day}&to=${day}`)).body))),
+    ];
+    const before = await reports();
+    const url = `/participants/${p.id}/absences`;
+    expect((await v2("PUT", url, { from: day, to: addDays(day, 1), kind: "E" })).json()).toEqual({ days: 2 });
+    expect((await v2("PUT", url, { from: day, to: day, kind: "A" })).json()).toEqual({ days: 1 });
+    for (const bad of [{ from: day, to: addDays(day, -1), kind: "A" }, { from: day, to: addDays(day, 366), kind: "A" }, { from: day, to: day, kind: "P" }]) {
+      expect((await v2("PUT", url, bad)).statusCode, JSON.stringify(bad)).toBe(400);
+    }
+    expect((await v2("PUT", `/participants/${await marcoId()}/absences`, { from: day, to: day, kind: "A" })).statusCode).toBe(404);
+    expect((await lea("PUT", url, { from: day, to: day, kind: "A" })).statusCode).toBe(404); // v2 only
+    expect(await reports()).toEqual(before);
+
+    const plan = (await v2("GET", `/plan?from=${day}&to=${addDays(day, 1)}`)).json();
+    expect(plan.map((d: any) => d.participantAbsences)).toEqual([[{ person: { id: p.id, name: p.name }, groupId: p.gid, kind: "A" }], [{ person: { id: p.id, name: p.name }, groupId: p.gid, kind: "E" }]]);
+    expect((await lea("GET", `/plan?from=${day}&to=${addDays(day, 1)}`)).json().some((d: any) => "participantAbsences" in d)).toBe(false);
+    const members = async (call: typeof v2) => (await call("GET", `/attendance?date=${day}`)).json().groups.flatMap((g: any) => g.members).filter((m: any) => m.id === p.id);
+    expect((await members(v2))[0]).toMatchObject({ present: false, absence: "A" });
+    expect((await members(lea))[0]).not.toHaveProperty("absence");
+
+    expect((await v2("DELETE", `${url}?from=${day}&to=${day}`)).statusCode).toBe(204);
+    expect((await members(v2))[0]).not.toHaveProperty("absence");
+
+    const n = async () => (await one("SELECT count(*)::int AS n FROM participant_absence")).n;
+    await v2("PUT", url, { from: ymd(-91), to: ymd(-90), kind: "A" });
+    const left = await n();
+    await purgeParticipantAbsences(s.db, NOW);
+    expect(await n()).toBe(left - 1);
   });
 });

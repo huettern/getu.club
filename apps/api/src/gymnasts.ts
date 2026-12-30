@@ -49,6 +49,32 @@ export function gymnastRoutes(api: FastifyInstance, db: Db) {
     return isJs(req.user!) ? rows : rows.map(noJs);
   });
 
+  // Planned absences of participants (ADR 0029): a hint for coaches, never attendance.
+  if (v2) {
+    const range = { from: { type: "string", format: "date" }, to: { type: "string", format: "date" } };
+    const check = async (id: string, from: string, to: string) => {
+      const n = (Date.parse(to) - Date.parse(from)) / 86400_000;
+      if (n < 0 || n >= 366) throw new HttpError(400, "validation");
+      if (!(await db.query(`SELECT 1 FROM person p${G} AND NOT p.participant_archived AND p.id = $1`, [id])).rowCount) throw new HttpError(404, "not_found");
+    };
+
+    api.put(`${base}/:id/absences`, { ...coach, schema: { body: { type: "object", additionalProperties: false, required: ["from", "to", "kind"], properties: { ...range, kind: { type: "string", enum: ["A", "E"] } } } } }, async (req) => {
+      const { id } = req.params as { id: string };
+      const b = req.body as { from: string; to: string; kind: string };
+      await check(id, b.from, b.to);
+      const days = (await db.query("INSERT INTO participant_absence (person_id, date, kind) SELECT $1, d::date, $4 FROM generate_series($2::date, $3::date, interval '1 day') d ON CONFLICT (club_id, person_id, date) DO UPDATE SET kind = EXCLUDED.kind", [id, b.from, b.to, b.kind])).rowCount;
+      return { days };
+    });
+
+    api.delete(`${base}/:id/absences`, { ...coach, schema: { querystring: { type: "object", required: ["from", "to"], properties: range } } }, async (req, reply) => {
+      const { id } = req.params as { id: string };
+      const q = req.query as { from: string; to: string };
+      await check(id, q.from, q.to);
+      await db.query("DELETE FROM participant_absence WHERE person_id = $1 AND date BETWEEN $2 AND $3", [id, q.from, q.to]);
+      return reply.status(204).send();
+    });
+  }
+
   api.post(base, { ...head, schema: { body: { type: "object", additionalProperties: false, ...(v2 ? { required: ["groupIds"], properties: { firstName: part, lastName: part, firstNameCt: ctProp, lastNameCt: ctProp, id: uuid, personId: uuid, groupIds: { ...one, minItems: 1 } } } : { required: ["groupId"], properties: { name, personId: uuid, groupId: uuid } }) } } }, async (req, reply) => {
     const b = single(req.body as { name?: string; firstName?: string; lastName?: string; personId?: string }) as { id?: string; firstNameCt?: Buffer; lastNameCt?: Buffer; name?: string; firstName?: string; lastName?: string; personId?: string; groupId: string };
     // v2 sends both name parts; v1 sends one name, which a database trigger splits.

@@ -7,6 +7,7 @@ import { HttpError } from "./errors.js";
 import { courseClash } from "./jsScope.js";
 import { patchRow } from "./schedule.js";
 import { isV2Api } from "./edge.js";
+import type { Recurrence } from "./plan.js";
 import { fromV1, groupToWire, isV2, mapKeys, RESOURCES, toV1 } from "./codes.js";
 import { ctCols, ctProp, idTaken, sealedBody } from "./sealed.js";
 
@@ -29,11 +30,11 @@ async function loadGroups(q: Q, where: string, params: unknown[]) {
     params,
   )).rows;
   const regular = (await q.query(
-    `SELECT r.group_id, r.training_time_id AS "timeId", json_build_object('id', p.id, 'name', p.name) AS person
+    `SELECT r.group_id, r.training_time_id AS "timeId", json_build_object('id', p.id, 'name', p.name) AS person${isV2() ? `, r.every_weeks AS "everyWeeks", r.starts_on::text AS "startsOn", r.ends_on::text AS "endsOn"` : ""}
      FROM regular_coach r JOIN person p ON p.id = r.person_id WHERE r.group_id = ANY($1) ORDER BY p.name`,
     [groups.map((g) => g.id)],
   )).rows;
-  return groups.map((g) => ({ ...groupToWire(g), regularCoaches: regular.filter((r) => r.group_id === g.id).map(({ timeId, person }) => ({ timeId, person })) }));
+  return groups.map((g) => ({ ...groupToWire(g), regularCoaches: regular.filter((r) => r.group_id === g.id).map(({ group_id, ...r }) => r) }));
 }
 
 const groupById = async (q: Q, id: string) => {
@@ -75,8 +76,7 @@ const hallById = async (q: Q, id: string) => {
   return hallV1(h);
 };
 
-const calSql = () => `SELECT id, from_date::text AS "from", to_date::text AS "to", label${ctCols("label_ct")}, no_training AS "noTraining", training_id AS "trainingId", facility_id AS "hallId", kind FROM calendar_entry`;
-
+const calSql = () => `SELECT id, from_date::text AS "from", to_date::text AS "to", label${ctCols("label_ct")}, no_training AS "noTraining", training_id AS "trainingId", facility_id AS "hallId", kind${isV2() ? `, ARRAY(SELECT g.group_id FROM calendar_entry_group g WHERE g.club_id = calendar_entry.club_id AND g.entry_id = calendar_entry.id ORDER BY g.group_id) AS "groupIds"` : ""} FROM calendar_entry`;
 
 const exists = async (q: Q, table: string, id: string) => {
   if (!(await q.query(`SELECT 1 FROM ${table} WHERE id = $1`, [id])).rowCount) throw new HttpError(404, "not_found");
@@ -260,10 +260,12 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
 
   api.put("/groups/:id/regular-coaches", {
     ...head,
-    schema: { body: { type: "array", items: { type: "object", additionalProperties: false, required: ["timeId", "personId"], properties: { timeId: uuid, personId: uuid } } } },
+    schema: { body: { type: "array", items: { type: "object", additionalProperties: false, required: ["timeId", "personId"], properties: { timeId: uuid, personId: uuid, ...(v2 && { everyWeeks: { type: "integer", minimum: 1, maximum: 52 }, startsOn: { type: ["string", "null"], format: "date" }, endsOn: { type: ["string", "null"], format: "date" } }) } } } },
   }, async (req) => {
     const { id } = req.params as { id: string };
-    const list = req.body as { timeId: string; personId: string }[];
+    const list = req.body as ({ timeId: string; personId: string } & Recurrence)[];
+    // A rule that starts or ends needs its `everyWeeks`, else the dates would be silently replaced by the stored ones.
+    if (list.some((x) => x.everyWeeks === undefined && (x.startsOn !== undefined || x.endsOn !== undefined))) throw new HttpError(400, "validation");
     await tx(db, async (c) => {
       const g = (await c.query("SELECT training_id FROM training_group WHERE id = $1 FOR UPDATE", [id])).rows[0];
       if (!g) throw new HttpError(404, "not_found");
@@ -272,14 +274,19 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
       const okTimes = (await c.query("SELECT count(*)::int AS n FROM training_time WHERE id = ANY($1) AND training_id = $2", [timeIds, g.training_id])).rows[0].n;
       const okPeople = (await c.query("SELECT count(*)::int AS n FROM person WHERE id = ANY($1) AND 'coach' = ANY(roles)", [personIds])).rows[0].n;
       if (okTimes !== timeIds.length || okPeople !== personIds.length) throw new HttpError(400, "validation");
-      await c.query("DELETE FROM regular_coach WHERE group_id = $1", [id]);
-      await c.query("INSERT INTO regular_coach (group_id, training_time_id, person_id) SELECT $1, t, p FROM unnest($2::uuid[], $3::uuid[]) AS x(t, p)", [id, list.map((x) => x.timeId), list.map((x) => x.personId)]);
+      const old = (await c.query(`DELETE FROM regular_coach WHERE group_id = $1 RETURNING training_time_id AS "timeId", person_id AS "personId", every_weeks AS "everyWeeks", starts_on::text AS "startsOn", ends_on::text AS "endsOn"`, [id])).rows;
+      // An item without `everyWeeks` comes from a client that does not know the recurrence, so it keeps what was stored.
+      const rows: typeof list = list.map((x) => (x.everyWeeks !== undefined ? x : { ...x, ...old.find((o) => o.timeId === x.timeId && o.personId === x.personId) }));
+      // `everyWeeks` above 1 without `startsOn`, or `endsOn` before `startsOn`, breaks a CHECK constraint, which answers 400 validation.
+      await c.query(
+        "INSERT INTO regular_coach (group_id, training_time_id, person_id, every_weeks, starts_on, ends_on) SELECT $1, t, p, w, s, e FROM unnest($2::uuid[], $3::uuid[], $4::int[], $5::date[], $6::date[]) AS x(t, p, w, s, e)",
+        [id, rows.map((x) => x.timeId), rows.map((x) => x.personId), rows.map((x) => x.everyWeeks ?? 1), rows.map((x) => x.startsOn ?? null), rows.map((x) => x.endsOn ?? null)]);
       await audit(c, req.user!, "plan", "group.regular_coaches", { groupId: id, count: list.length });
     });
     return groupById(db, id);
   });
 
-  const calProps = { from: date, to: date, label: str, ...(v2 && { labelCt: ctProp }), noTraining: { type: "boolean" }, trainingId: { type: ["string", "null"], format: "uuid" }, hallId: { type: ["string", "null"], format: "uuid" }, kind: { type: "string", enum: ["school_holidays", "public_holiday", "hall_closed", "competition", "event"] } };
+  const calProps = { from: date, to: date, label: str, ...(v2 && { labelCt: ctProp }), noTraining: { type: "boolean" }, trainingId: { type: ["string", "null"], format: "uuid" }, hallId: { type: ["string", "null"], format: "uuid" }, kind: { type: "string", enum: ["school_holidays", "public_holiday", "hall_closed", "competition", "event"] }, ...(v2 && { groupIds: { type: "array", uniqueItems: true, items: uuid } }) };
   const calCols = { from: "from_date", to: "to_date", label: "label", labelCt: "label_ct", noTraining: "no_training", trainingId: "training_id", hallId: "facility_id", kind: "kind" };
   const calById = async (id: string) => (await db.query(`${calSql()} WHERE id = $1`, [id])).rows[0];
 
@@ -288,22 +295,38 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     return (await db.query(`${calSql()} WHERE from_date <= $2 AND to_date >= $1 ORDER BY from_date, label`, [q.from, q.to])).rows;
   });
 
+  /** Replaces the groups an entry is limited to; refuses an unknown group and a second kind of scope. */
+  const setGroups = async (c: Q, id: string, groupIds: string[]) => {
+    await c.query("DELETE FROM calendar_entry_group WHERE entry_id = $1", [id]);
+    if (!groupIds.length) return;
+    const e = (await c.query("SELECT training_id, facility_id FROM calendar_entry WHERE id = $1", [id])).rows[0];
+    if (e.training_id || e.facility_id) throw new HttpError(400, "validation");
+    const n = (await c.query("INSERT INTO calendar_entry_group (entry_id, group_id) SELECT $1, id FROM training_group WHERE id = ANY($2)", [id, groupIds])).rowCount;
+    if (n !== groupIds.length) throw new HttpError(400, "validation");
+  };
+
   api.get("/calendar/affected", head, async () =>
     (await db.query(
-      `SELECT x.date::text AS date, json_build_object('id', t.id, 'name', t.name) AS training, json_build_object('id', c.id, 'label', c.label) AS entry
+      // An entry limited to groups affects a session only through a planned, unedited group session of those groups.
+      `SELECT x.date::text AS date, json_build_object('id', t.id, 'name', t.name) AS training, json_build_object('id', c.id, 'label', c.label) AS entry${isV2() ? `, COALESCE(a.groups, '[]') AS groups` : ""}
        FROM session x JOIN training t ON t.id = x.training_id
        JOIN calendar_entry c ON c.no_training AND x.date BETWEEN c.from_date AND c.to_date
-         AND (c.training_id = x.training_id OR c.facility_id = x.facility_id OR (c.training_id IS NULL AND c.facility_id IS NULL))
+       LEFT JOIN LATERAL (SELECT json_agg(json_build_object('id', g.id, 'name', g.name) ORDER BY g.pos, g.name) AS groups FROM group_session gs
+         JOIN calendar_entry_group cg ON cg.group_id = gs.group_id AND cg.entry_id = c.id JOIN training_group g ON g.id = gs.group_id
+         WHERE gs.session_id = x.id AND gs.status = 'planned' AND NOT gs.edited) a ON true
        WHERE x.status = 'planned' AND NOT x.edited AND x.date >= $1::date
+         AND CASE WHEN EXISTS (SELECT 1 FROM calendar_entry_group cg WHERE cg.entry_id = c.id) THEN a.groups IS NOT NULL
+           ELSE c.training_id = x.training_id OR c.facility_id = x.facility_id OR (c.training_id IS NULL AND c.facility_id IS NULL) END
        ORDER BY x.date, x.start_time, t.pos, c.label`,
       [zurichToday()],
     )).rows);
 
   api.post("/calendar", { ...head, schema: body({ ...calProps, ...(v2 && { id: uuid }) }, ["from", "to", "label"]) }, async (req, reply) => {
-    const b = req.body as { id?: string; labelCt?: Buffer; from: string; to: string; label: string; noTraining?: boolean; trainingId?: string | null; hallId?: string | null; kind?: string };
+    const b = req.body as { id?: string; labelCt?: Buffer; from: string; to: string; label: string; noTraining?: boolean; trainingId?: string | null; hallId?: string | null; kind?: string; groupIds?: string[] };
     const id = await tx(db, async (c) => {
       await sealedBody(c, b, [["label", "labelCt", "calendar_entry.label"]], true);
       const id = (await idTaken(() => c.query("INSERT INTO calendar_entry (id, from_date, to_date, label, label_ct, no_training, training_id, facility_id, kind) VALUES (COALESCE($8::uuid, gen_random_uuid()), $1, $2, $3, $9, $4, $5, $6, COALESCE($7, 'event')) RETURNING id", [b.from, b.to, b.label, b.noTraining ?? false, b.trainingId ?? null, b.hallId ?? null, b.kind ?? null, b.id ?? null, b.labelCt ?? null]))).rows[0].id;
+      if (b.groupIds) await setGroups(c, id, b.groupIds);
       await audit(c, req.user!, "calendar", "calendar.create", { entryId: id, from: b.from, to: b.to });
       return id;
     });
@@ -315,7 +338,10 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     const { id } = req.params as { id: string };
     await tx(db, async (c) => {
       await sealedBody(c, req.body as object, [["label", "labelCt", "calendar_entry.label"]]);
-      await patchRow(c, "calendar_entry", id, req.body as object, calCols);
+      const { groupIds, ...b } = req.body as { groupIds?: string[]; trainingId?: string | null; hallId?: string | null };
+      await patchRow(c, "calendar_entry", id, b, calCols);
+      // Without `groupIds` the groups stay, unless the entry gets another scope.
+      if (groupIds || b.trainingId || b.hallId) await setGroups(c, id, groupIds ?? []);
       const after = (await c.query('SELECT from_date::text AS "from", to_date::text AS "to" FROM calendar_entry WHERE id = $1', [id])).rows[0];
       await audit(c, req.user!, "calendar", "calendar.update", { entryId: id, ...after, fields: fields(req.body as object) });
     });

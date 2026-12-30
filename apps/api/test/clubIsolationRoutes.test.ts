@@ -130,6 +130,7 @@ const V2_BODY: Record<string, (i: Record<string, string | number>) => unknown> =
   "PUT /js/courses/{id}/functions/{personId}": () => ({ function: "leiter" }),
   "PUT /packets/getu/groups/{id}": () => ({ rotation: ["SP"], perSession: 1 }),
   "PATCH /contests/{id}": () => ({ status: "closed" }),
+  "PUT /participants/{id}/absences": () => ({ from: "2026-11-13", to: "2026-11-13", kind: "A" }),
   "PUT /contests/{id}/entries": () => [],
   "PATCH /contests/{id}/entries": () => ({ upsert: [], remove: [] }),
   "PUT /contests/{id}/entries/{personId}/scores/{discipline}": () => ({ id: randomUUID(), valueCt: Buffer.alloc(90, 1).toString("base64url") }),
@@ -155,12 +156,14 @@ beforeAll(async () => {
   await ins("participation", { person_id: ids.gymnastPerson, group_id: ids.group }, "person_id");
   ids.gymnast = ids.gymnastPerson;
   ids.time = await ins("training_time", { training_id: ids.training, weekday: 3, start_time: "17:00", end_time: "18:00", facility_id: ids.hall });
+  await ins("participant_absence", { person_id: ids.gymnastPerson, date: "2026-11-13", kind: "A" }, "person_id");
   await ins("regular_coach", { group_id: ids.group, training_time_id: ids.time, person_id: ids.person }, "group_id");
   ids.session = await ins("session", { training_id: ids.training, training_time_id: ids.time, date: "2026-11-13", start_time: "17:00", end_time: "18:00", facility_id: ids.hall });
   ids.groupSession = await ins("group_session", { session_id: ids.session, group_id: ids.group });
   ids.slot = await ins("coach_slot", { group_session_id: ids.groupSession, person_id: ids.person, origin: "regular" });
   await ins("absence", { person_id: ids.person, date: "2026-11-13", kind: "A" }, "date");
   ids.calendar = await ins("calendar_entry", { from_date: "2026-11-13", to_date: "2026-11-13", label: `${MARK} Termin` });
+  await ins("calendar_entry_group", { entry_id: ids.calendar, group_id: ids.group }, "group_id");
   await ins("attendance_day", { date: "2026-11-13", kind: "Training", saved_by: ids.person }, "date");
   await ins("attendance_leader", { date: "2026-11-13", group_id: ids.group, person_id: ids.person }, "date");
   ids.course = await ins("js_course", { name: `${MARK} Kurs`, date_from: "2026-08-01", date_to: "2027-07-31" });
@@ -258,7 +261,7 @@ describe.each(VERSIONS)("club isolation over every route of the %s contract", (v
         withB = true;
         return String(ids[r]);
       });
-      const query = /^GET \/(pay|me\/einsaetze)/.test(key) && key !== "GET /pay/rates" ? "?from=2026-11-01&to=2026-11-13" : ["GET /plan", "GET /attendance/calendar"].includes(key) ? "?from=2026-11-13&to=2026-11-13" : key.includes("/calendar/affected") ? "" : /^GET \/attendance\/export/.test(key) ? "?format=nds&from=2026-11-13&to=2026-11-13" : key.startsWith("GET /attendance/export") ? "?format=nds&from=2026-11-13&to=2026-11-13" : /^(GET \/attendance|GET \/coach-slots)$/.test(key) ? (path === "/attendance" ? "?date=2026-11-13" : "?state=open") : "";
+      const query = key === "DELETE /participants/{id}/absences" ? "?from=2026-11-13&to=2026-11-13" : /^GET \/(pay|me\/einsaetze)/.test(key) && key !== "GET /pay/rates" ? "?from=2026-11-01&to=2026-11-13" : ["GET /plan", "GET /attendance/calendar"].includes(key) ? "?from=2026-11-13&to=2026-11-13" : key.includes("/calendar/affected") ? "" : /^GET \/attendance\/export/.test(key) ? "?format=nds&from=2026-11-13&to=2026-11-13" : key.startsWith("GET /attendance/export") ? "?format=nds&from=2026-11-13&to=2026-11-13" : /^(GET \/attendance|GET \/coach-slots)$/.test(key) ? (path === "/attendance" ? "?date=2026-11-13" : "?state=open") : "";
       const body = bodyOf(key)?.(ids);
       const res = await lea(method as any, url + query, method === "GET" || method === "DELETE" ? undefined : (body ?? {}));
       const text = res.body;
@@ -293,6 +296,8 @@ describe("a row cannot reference another club's row", () => {
     await crossFk("js_course_function_club_id_person_id_fkey", "INSERT INTO js_course_function (club_id, course_id, person_id, function) VALUES ($1, $2, $3, 'leiter')", B, ids.course, aPerson);
     await cross("INSERT INTO coach_slot (club_id, group_session_id, person_id, origin) VALUES ($1, $2, $3, 'regular')", B, ids.groupSession, aPerson);
     await cross("INSERT INTO participation (club_id, person_id, group_id) VALUES ($1, $2, (SELECT id FROM training_group WHERE club_id = $3 LIMIT 1))", B, ids.person, s.clubId);
+    await crossFk("calendar_entry_group_club_id_group_id_fkey", "INSERT INTO calendar_entry_group (club_id, entry_id, group_id) VALUES ($1, $2, (SELECT id FROM training_group WHERE club_id = $3 LIMIT 1))", B, ids.calendar, s.clubId);
+    await crossFk("participant_absence_club_id_person_id_fkey", "INSERT INTO participant_absence (club_id, person_id, date, kind) VALUES ($1, $2, '2026-12-24', 'A')", B, aPerson);
     await cross("INSERT INTO packet_getu_group (club_id, group_id, rotation, per_session) VALUES ($1, (SELECT id FROM training_group WHERE club_id = $2 LIMIT 1), '{}', 0)", B, s.clubId);
     await cross("INSERT INTO packet_getu_element_list (club_id, kind, name, apparatus, updated_by) VALUES ($1, 'list', 'x', 'BO', $2)", B, aPerson);
   });

@@ -11986,8 +11986,7 @@ components:
                   $ref: '#/components/schemas/NamedRef'
                 description: >-
                   Optional, always sent by the server. The skipped groups of an
-                  entry limited to groups; empty when the whole training is
-                  skipped.
+                  entry limited to groups; empty for every other entry.
               training:
                 type:
                   - string

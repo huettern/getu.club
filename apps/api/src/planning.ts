@@ -20,8 +20,8 @@ async function loadState(q: Q, from: string, to: string): Promise<{ rules: Rules
     trainings: await rows("SELECT id, name, color, pos, archived, packet FROM training"),
     times: await rows(`SELECT t.id, t.training_id AS "trainingId", t.weekday, ${T("t.start_time")} AS start, ${T("t.end_time")} AS "end", json_build_object('id', h.id, 'name', h.name) AS hall FROM training_time t JOIN facility h ON h.id = t.facility_id`),
     groups: await rows(`SELECT g.id, g.training_id AS "trainingId", g.name, g.coaches_needed AS "coachesNeeded", COALESCE(p.rotation, '{}') AS rotation, COALESCE(p.per_session, 0) AS "perSession", g.pos, g.archived FROM training_group g LEFT JOIN packet_getu_group p ON p.club_id = g.club_id AND p.group_id = g.id`),
-    regular: await rows(`SELECT group_id AS "groupId", training_time_id AS "timeId", person_id AS "personId" FROM regular_coach`),
-    calendar: await rows(`SELECT id, from_date::text AS "from", to_date::text AS "to", label, no_training AS "noTraining", training_id AS "trainingId", facility_id AS "hallId" FROM calendar_entry WHERE from_date <= $2 AND to_date >= $1`, [from, to]),
+    regular: await rows(`SELECT group_id AS "groupId", training_time_id AS "timeId", person_id AS "personId", every_weeks AS "everyWeeks", starts_on::text AS "startsOn", ends_on::text AS "endsOn" FROM regular_coach`),
+    calendar: await rows(`SELECT id, from_date::text AS "from", to_date::text AS "to", label, no_training AS "noTraining", training_id AS "trainingId", facility_id AS "hallId", ARRAY(SELECT group_id FROM calendar_entry_group g WHERE g.club_id = c.club_id AND g.entry_id = c.id ORDER BY group_id) AS "groupIds" FROM calendar_entry c WHERE from_date <= $2 AND to_date >= $1`, [from, to]),
     absencesA: await rows(`SELECT person_id AS "personId", date::text AS date FROM absence WHERE kind = 'A' AND date BETWEEN $1 AND $2`, [from, to]),
     resources: await hallResources(q),
     people,
@@ -67,7 +67,7 @@ async function apply(c: Q, ops: Op[]) {
         await c.query("DELETE FROM coach_slot WHERE id = ANY($1)", [o.slots.deleteIds]);
         await addSlots(o.id, o.slots.add);
       }
-    } else await c.query("DELETE FROM session WHERE id = $1", [o.id]);
+    } else await c.query(`DELETE FROM ${o.op === "removeSession" ? "session" : "group_session"} WHERE id = $1`, [o.id]);
   }
 }
 

@@ -6,6 +6,7 @@ import { HttpError } from "./errors.js";
 import { findClashes, type Resources } from "./plan.js";
 import { isV2Api } from "./edge.js";
 import type { PacketId } from "./packets.js";
+import { LEADER_ROLES } from "./people.js";
 import { fromV1, groupToWire, isV2, toV1, v1Disciplines } from "./codes.js";
 import { ctCols, idTaken } from "./sealed.js";
 
@@ -109,18 +110,29 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
     if (span < 0 || span > 62) throw new HttpError(400, "validation");
     const sessions = await loadSessions(db, "x.date BETWEEN $1 AND $2", [from, to]);
     const calendar = (await db.query(
-      `SELECT d::date::text AS date, c.id, c.label, c.no_training AS "noTraining", c.training_id AS "trainingId", c.facility_id AS "hallId" FROM calendar_entry c, generate_series(greatest(c.from_date, $1::date), least(c.to_date, $2::date), interval '1 day') d
+      `SELECT d::date::text AS date, c.id, c.label, c.no_training AS "noTraining", c.training_id AS "trainingId", c.facility_id AS "hallId",
+         (SELECT COALESCE(json_agg(json_build_object('id', g.id, 'name', g.name) ORDER BY g.pos, g.name), '[]') FROM calendar_entry_group cg JOIN training_group g ON g.id = cg.group_id WHERE cg.entry_id = c.id) AS groups
+       FROM calendar_entry c, generate_series(greatest(c.from_date, $1::date), least(c.to_date, $2::date), interval '1 day') d
        WHERE c.from_date <= $2 AND c.to_date >= $1 ORDER BY d, c.from_date, c.label`,
       [from, to],
     )).rows;
     const absences = (await db.query(`SELECT a.date::text AS date, a.kind, json_build_object('id', p.id, 'name', p.name) AS person FROM absence a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2 AND a.kind <> 'P' ORDER BY p.name`, [from, to])).rows;
+    // Participants' planned absences are for those who record attendance.
+    const hints = isV2Api(api) && req.user!.roles.some((r) => LEADER_ROLES.includes(r))
+      ? (await db.query(
+          `SELECT a.date::text AS date, a.kind, x.group_id AS "groupId", json_build_object('id', p.id, 'name', p.name) AS person
+           FROM participant_absence a JOIN person p ON p.id = a.person_id JOIN participation x ON x.person_id = p.id
+           WHERE a.date BETWEEN $1 AND $2 AND 'participant' = ANY(p.roles) AND NOT p.participant_archived ORDER BY p.name`, [from, to])).rows
+      : null;
     const resources = await hallResources(db);
     const packetOf = await trainingPackets(db);
-    const dates = [...new Set([...sessions, ...calendar, ...absences].map((x) => x.date))].sort();
+    const dates = [...new Set([...sessions, ...calendar, ...absences, ...(hints ?? [])].map((x) => x.date))].sort();
     return dates.map((d) => ({
       date: d,
-      calendar: calendar.filter((c) => c.date === d).map((c) => ({ ...(isV2Api(api) && { id: c.id }), label: c.label, noTraining: c.noTraining, trainingId: c.trainingId, hallId: c.hallId })),
+      // v1 cannot name groups, so it shows an entry limited to groups as a note, not as a closed day.
+      calendar: calendar.filter((c) => c.date === d).map((c) => ({ ...(isV2Api(api) && { id: c.id, groups: c.groups }), label: c.label, noTraining: c.noTraining && (isV2Api(api) || !c.groups.length), trainingId: c.trainingId, hallId: c.hallId })),
       absences: absences.filter((a) => a.date === d).map((a) => ({ person: a.person, kind: a.kind })),
+      ...(hints && { participantAbsences: hints.filter((h) => h.date === d).map(({ person, groupId, kind }) => ({ person, groupId, kind })) }),
       sessions: sessions.filter((s) => s.date === d),
       clashes: clashesOf(sessions.filter((s) => s.date === d), resources, packetOf),
     }));

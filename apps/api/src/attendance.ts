@@ -78,6 +78,8 @@ async function loadDay(q: Q, d: string, meId: string, per: boolean) {
   const people = (await q.query(
     `SELECT p.id, p.name, x.group_id AS home FROM person p JOIN participation x ON x.person_id = p.id WHERE NOT p.participant_archived AND 'participant' = ANY(p.roles)`,
   )).rows;
+  // Planned absences (ADR 0029) are shown beside a member and never counted or saved.
+  const planned = isV2() ? new Map((await q.query("SELECT person_id, kind FROM participant_absence WHERE date = $1", [d])).rows.map((r) => [r.person_id as string, r.kind as string])) : new Map<string, string>();
   const rows = (await q.query("SELECT a.person_id AS id, p.name, a.group_id AS gid, a.session_id AS sid FROM attendance a JOIN person p ON p.id = a.person_id WHERE a.date = $1", [d])).rows;
   const log = (await q.query(
     `SELECT l.at, p.id AS pid, p.name AS pname, g.id AS gid, g.name AS gname, l.detail FROM attendance_log l JOIN person p ON p.id = l.person_id LEFT JOIN training_group g ON g.id = l.group_id WHERE l.date = $1 ORDER BY l.at DESC, l.id`,
@@ -108,7 +110,7 @@ async function loadDay(q: Q, d: string, meId: string, per: boolean) {
         ...(isV2() && { sessionId: g.sid ?? null, readOnly: g.ro }), startTime: g.startTime, endTime: g.endTime, mine: g.mine,
         recordedBy: g.rid ? { id: g.rid, name: g.rname } : null, recordedAt: g.recordedAt, ...(isV2() && { rowId: g.rowId ?? null, presentCt: g.presentCt ?? null, presentCount: g.presentCount }), empty: g.empty, ...(isV2() && { skipped: g.skipped }),
         leaders, ...(isV2() && { courseFunctions: cf.map((r) => ({ personId: r.pid, rowId: r.rid, function: r.function, functionCt: r.fct })) }), leadersPrefilled: !own.length && leaders.length > 0, openSlots: plan.filter((s) => !s.id).length,
-        members: members.sort(byName),
+        members: members.sort(byName).map((m) => (planned.has(m.id) ? { ...m, absence: planned.get(m.id) } : m)),
       };
     }),
     log: log.map((l) => {
