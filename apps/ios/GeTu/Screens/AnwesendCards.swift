@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Wrapping button of the Leitung rows: the secondary button from AuthKit.swift at its text width.
-private struct FlowButton: View {
+/// Wrapping button of the Leitung rows and the plan's planned absences: the secondary button from AuthKit.swift at its text width.
+struct FlowButton: View {
     let title: String
     var primary = false
     let action: () -> Void
@@ -49,6 +49,7 @@ private struct NameToggle: View {
     let name: String
     let on: Bool
     let moved: Bool
+    let absence: String?
     let onChange: () -> Void
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 20)
@@ -58,6 +59,7 @@ private struct NameToggle: View {
                 VStack(spacing: 0) {
                     Text(name).tok("body").fontWeight(on ? .semibold : .regular).foregroundStyle(on ? .white : Tok.ink).lineLimit(1).truncationMode(.tail)
                     if moved { Text("nicht mehr in der Gruppe").tok("caption").foregroundStyle(Tok.inkMuted).multilineTextAlignment(.center) }
+                    else if let absence { Text(absence).tok("caption").foregroundStyle(on ? .white : Tok.inkMuted) }
                 }
             }
             .padding(.horizontal, Tok.space2).padding(.vertical, Tok.space1).frame(maxWidth: .infinity, minHeight: 48)
@@ -66,7 +68,7 @@ private struct NameToggle: View {
             .opacity(moved ? 0.5 : 1)
         }
         .buttonStyle(.plain).disabled(moved)
-        .accessibilityLabel(name + (moved ? ", nicht mehr in der Gruppe" : "")).accessibilityAddTraits(on ? [.isSelected] : []).accessibilityValue(on ? "anwesend" : "abwesend")
+        .accessibilityLabel(name + (moved ? ", nicht mehr in der Gruppe" : absence.map { ", \($0)" } ?? "")).accessibilityAddTraits(on ? [.isSelected] : []).accessibilityValue(on ? "anwesend" : "abwesend")
     }
 }
 
@@ -101,7 +103,7 @@ struct GroupCard: View {
         let m = model
         let ms = g.members.filter { $0.moved != true }
         let here = ms.filter { m.present.contains(presentKey(g, $0.id)) }.count
-        let all = here == ms.count
+        let all = allMarked(g.members) { m.present.contains(presentKey(g, $0)) }
         let ids = m.leadersOf(g)
         let plan = g.leadersPrefilled ? Set(g.leaders.map(\.id)) : []
         let status = leaderStatus(g)
@@ -129,8 +131,10 @@ struct GroupCard: View {
                 }
                 if presentUnreadable(g) { Muted(UNREADABLE) } else {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: column), spacing: Tok.space2)], spacing: Tok.space2) {
-                        ForEach(g.members, id: \.id) { mem in NameToggle(name: mem.name, on: m.present.contains(presentKey(g, mem.id)), moved: mem.moved == true) { m.toggle(g, mem.id) } }
+                        ForEach(g.members, id: \.id) { mem in NameToggle(name: mem.name, on: m.present.contains(presentKey(g, mem.id)), moved: mem.moved == true, absence: absenceWord(mem.absence)) { m.toggle(g, mem.id) } }
                     }
+                    let line = absenceLine(g.members)
+                    if !line.isEmpty { Muted(line) }
                 }
                 if gs.action {
                     FlowLayout(hSpacing: Tok.space4, vSpacing: 0) {

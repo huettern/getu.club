@@ -37,6 +37,14 @@ func groupLabel(_ name: String, _ level: String) -> String { level.isEmpty ? nam
 func apparatusName(_ c: String) -> String? { resourceName(c) }
 let LEGEND = "Geräte: " + RESOURCE_TYPES.map { "\($0.code) \($0.name)" }.joined(separator: " · ") + ". – = kein Training, frei = Training ohne Geräteplan."
 
+/// A calendar entry as shown: an entry limited to groups names them (docs/adr/0029-planning-absences.md).
+func calendarText(_ label: String, _ noTraining: Bool, _ groups: [String]) -> String {
+    if groups.isEmpty { return label }
+    let names = groups.joined(separator: ", ")
+    return noTraining ? "\(label): kein Training für \(names)" : "\(label) (\(names))"
+}
+func calendarText(_ c: Day.calendarPayloadPayload) -> String { calendarText(c.label, c.noTraining, c.groups?.map(\.name) ?? []) }
+
 /// Range of the two-week table and its navigator: "KW 48–49 · 23. Nov.–6. Dez.".
 func tableRange(_ now: String) -> String {
     let m = mondayOf(now), end = addDays(m, 13)
@@ -113,13 +121,17 @@ func buildTable(_ days: [Day], _ now: String) -> PlanTable {
         }
     } }
     func rowOf(_ d: Day) -> PlanRow? {
-        let closed = d.sessions.isEmpty ? d.calendar.first { $0.noTraining }?.label : nil
+        // A closure of everybody names the day better than one of single groups.
+        let closing = d.calendar.filter(\.noTraining)
+        let closed = d.sessions.isEmpty ? (closing.first { $0.groups?.isEmpty != false } ?? closing.first).map(calendarText) : nil
         if d.sessions.isEmpty && closed == nil { return nil }
         var cells: [String: PlanCell] = [:]
         for s in d.sessions { for g in s.groups {
             cells[g.group.id] = s.status == V.cancelled || g.status == V.cancelled ? .cancelled : .ok(g.resources)
         } }
-        return PlanRow(date: d.date, notes: d.calendar.filter { !$0.noTraining }.map(\.label), closed: closed, cells: cells)
+        // With sessions on the day, a closure of single groups is a note: the other groups still train.
+        let notes = d.calendar.filter { !$0.noTraining || (!d.sessions.isEmpty && $0.groups?.isEmpty == false) }.map(calendarText)
+        return PlanRow(date: d.date, notes: notes, closed: closed, cells: cells)
     }
     let monday = mondayOf(now)
     let weeks = [monday, addDays(monday, 7)].map { m in

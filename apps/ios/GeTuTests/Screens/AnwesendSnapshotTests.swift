@@ -79,6 +79,16 @@ final class AnwesendSnapshotTests: XCTestCase {
         shoot(AnwesendView(app: app(), model: m), "anwesend-erfasst", tall: 2500)
     }
 
+    func testPlannedAbsences() {
+        var g = group(1, "Gruppe A", "K3", "18:30", "20:30", mine: true, ["Anna", "Ben", "Carla", "David"], present: 0)
+        g.members[2].absence = V.A; g.members[3].absence = V.E
+        let m = AnwesendModel(loaded: AttendanceDay(date: day, kind: V.Training, recorded: false, drivers: [], groups: [g], log: []))
+        m.fetchCalendar = false; m.coaches = []
+        m.setAll(m.loaded!.groups[0], true)
+        XCTAssertEqual(3, m.present.count) // «Alle» leaves out who is announced as absent
+        shoot(AnwesendView(app: app(), model: m), "anwesend-abgemeldet", tall: 900)
+    }
+
     func testEmptyDay() {
         let m = AnwesendModel(loaded: AttendanceDay(date: "2026-11-25", kind: V.Training, recorded: false, drivers: [], groups: [], log: []))
         m.fetchCalendar = false

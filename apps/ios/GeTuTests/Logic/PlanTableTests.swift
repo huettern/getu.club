@@ -32,6 +32,32 @@ final class PlanTableTests: XCTestCase {
         XCTAssertEqual(PlanCell.cancelled, t.weeks[1].rows[0].cells[u(1)])
     }
 
+    func testCalendarTextNoGroups() {
+        XCTAssertEqual("Ferien", calendarText("Ferien", true, []))
+        XCTAssertEqual("Hinweis", calendarText("Hinweis", false, []))
+    }
+
+    func testCalendarTextClosureWithGroups() { XCTAssertEqual("Ferien: kein Training für A, B", calendarText("Ferien", true, ["A", "B"])) }
+
+    func testCalendarTextHintWithGroups() { XCTAssertEqual("Test (A, B)", calendarText("Test", false, ["A", "B"])) }
+
+    func testNotesOnADayWithSessionsListClosuresOfSingleGroups() {
+        var closure = mkNote("Lager", true)
+        closure.groups = [.init(id: u(2), name: "Tu 2")]
+        let day = mkDay("2026-11-09", [sess(1, [g(1, ["BO"])])], calendar: [closure, mkNote("Ferien", true), mkNote("Hinweis", false)])
+        XCTAssertEqual(["Lager: kein Training für Tu 2", "Hinweis"], buildTable([day], "2026-11-12").weeks[0].rows[0].notes)
+        let closed = buildTable([mkDay("2026-11-10", [], calendar: [closure])], "2026-11-12").weeks[0].rows[0]
+        XCTAssertEqual("Lager: kein Training für Tu 2", closed.closed)
+        XCTAssertEqual([], closed.notes)
+    }
+
+    func testClosedDayPrefersTheWholeDayEntry() {
+        var group = mkNote("Lager", true)
+        group.groups = [.init(id: u(2), name: "Tu 2")]
+        let day = mkDay("2026-11-10", [], calendar: [group, mkNote("Schulferien", true)])
+        XCTAssertEqual("Schulferien", buildTable([day], "2026-11-12").weeks[0].rows[0].closed)
+    }
+
     func testFilterDaysByTrainingAndByOwnSlot() {
         XCTAssertEqual([u(2)], filterDays(days, u(2), me)[0].sessions.map(\.training.id))
         let mine = filterDays(days, "mine", me)

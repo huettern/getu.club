@@ -122,6 +122,17 @@ final class PlanSnapshotTests: XCTestCase {
         shoot(GroupSheetView(app: app(), model: m), "plan-gruppe-hauptleitung", tall: 900)
     }
 
+    func testPlanAbsences() {
+        var d = days
+        d[2].participantAbsences = [.init(person: person(7, "Lina"), groupId: u(4), kind: V.A), .init(person: person(8, "Zoe"), groupId: u(4), kind: V.E)]
+        shoot(PlanView(app: app(), model: PlanModel(from: "2026-11-23", all: d)), "plan-abmeldungen", tall: 1800)
+    }
+
+    func testPlanAbsenceSheet() {
+        let target = AbsenceTarget(date: "2026-11-26", groupId: u(4), groupName: "Gruppe D", personId: u(7), personName: "Lina")
+        shoot(AbsenceSheet(app: app(), target: target, members: [], onClose: {}, reload: {}), "plan-abmelden")
+    }
+
     func testPlanEditSheet() {
         let people: [Schemas.Person] = []
         let m = plan { $0.selDate = "2026-11-30"; $0.selGs = u(102); $0.editing = true; $0.people = people }

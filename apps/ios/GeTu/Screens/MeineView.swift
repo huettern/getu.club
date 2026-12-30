@@ -40,11 +40,12 @@ final class MeineModel {
     }
 }
 
-private struct DateField: View {
+struct DateField: View {
     let title: String
     @Binding var date: String
+    var min: String? = nil
     var body: some View {
-        DatePicker(title, selection: Binding(get: { dateOf(date) }, set: { date = isoOf($0) }), displayedComponents: .date)
+        DatePicker(title, selection: Binding(get: { dateOf(date) }, set: { date = isoOf($0) }), in: (min.map(dateOf) ?? .distantPast)..., displayedComponents: .date)
             .environment(\.timeZone, TimeZone(identifier: "UTC")!).environment(\.locale, Locale(identifier: "de_CH")).tok("body").foregroundStyle(Tok.ink)
     }
 }
@@ -136,7 +137,7 @@ struct MeineView: View {
         return GCard {
             VStack(alignment: .leading, spacing: Tok.space2) {
                 Text(formatDay(date)).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
-                ForEach(day?.calendar ?? [], id: \.label) { Muted($0.label) }
+                ForEach(day?.calendar ?? [], id: \.id) { Muted(calendarText($0)) }
                 // Side by side the words break at accessibility sizes.
                 let segments = dts.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 1)) : AnyLayout(HStackLayout(spacing: 0))
                 segments {

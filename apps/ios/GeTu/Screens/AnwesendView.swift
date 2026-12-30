@@ -1,6 +1,6 @@
 import SwiftUI
 
-private let COACH_ROLES: Set<Components.Schemas.Role> = [V.coach, V.head_coach, V.club_admin]
+let COACH_ROLES: Set<Components.Schemas.Role> = [V.coach, V.head_coach, V.club_admin]
 private func logKey(_ e: AttLog) -> String { "\(e.at.timeIntervalSince1970)|\(e.by.id)|\(e.group?.id ?? "")|\(e.entryKind ?? "")" }
 func slotLabel(_ g: AttGroup) -> String { g.startTime.map { "\($0)–\(g.endTime ?? "")" } ?? "Ohne Zeit" }
 
@@ -183,7 +183,7 @@ final class AnwesendModel {
     private func edit(_ f: () -> Void) { f(); if !stale { error = "" } }
     func toggle(_ g: AttGroup, _ id: String) { let k = presentKey(g, id); edit { if present.contains(k) { present.remove(k) } else { present.insert(k) } } }
     func setAll(_ g: AttGroup, _ on: Bool) {
-        let ids = g.members.filter { $0.moved != true }.map { presentKey(g, $0.id) }
+        let ids = (on ? allTargets(g.members) : g.members.filter { $0.moved != true }).map { presentKey(g, $0.id) }
         edit { if on { present.formUnion(ids) } else { present.subtract(ids) } }
     }
     func markEmpty(_ id: String) { edit { if empties.contains(id) { empties.remove(id) } else { empties.insert(id); skips.remove(id) } } }

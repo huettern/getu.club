@@ -16,6 +16,21 @@ final class AttendanceTests: XCTestCase {
 
     private lazy var loaded = [grp("g1", [m("a", true), m("b", false), m("c", false)]), grp("g2", [m("d", true), m("e", false), m("m", true, true)])]
 
+    func testAlleWithoutA() {
+        var out = m("a", false), maybe = m("b", false), moved = m("d", false, true)
+        out.absence = V.A; maybe.absence = V.E; moved.absence = V.A
+        let ms = [out, maybe, m("c", false), moved]
+        XCTAssertEqual(["b", "c"], allTargets(ms).map(\.id))
+        XCTAssertEqual("1 abgemeldet, 1 eventuell. «Alle» lässt Abgemeldete aus.", absenceLine(ms))
+        XCTAssertEqual("1 eventuell.", absenceLine([maybe]))
+        XCTAssertEqual("", absenceLine([m("c", false)]))
+        XCTAssertNil(absenceWord("X"))
+        XCTAssertFalse(allMarked([out]) { _ in false }) // everybody announced absent, nobody there: «Alle»
+        XCTAssertTrue(allMarked([out]) { _ in true })
+        XCTAssertTrue(allMarked(ms) { ["b", "c"].contains($0) })
+        XCTAssertFalse(allMarked(ms) { $0 == "b" })
+    }
+
     func testDiffPerGroupUnchangedGroupsOmitted() {
         var p = presentIds(loaded)
         XCTAssertEqual([], attendanceDiff(loaded, p))

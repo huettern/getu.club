@@ -16,6 +16,7 @@ final class PlanModel {
     var editing = false
     var pickTraining = false
     var past = false
+    var absenceFor: AbsenceTarget?
 
     init(from: String? = nil, all: [Day]? = nil, people: [Components.Schemas.Person]? = nil, error: Bool = false) {
         if let from { self.from = from }
@@ -96,6 +97,7 @@ struct PlanView: View {
             .task { if m.all == nil && !m.error { await m.reload() } }
             .onChange(of: app.tab) { _, t in if t == .plan { Task { await m.reload() } } } // the Start's claims change the plan
             .onChange(of: app.day) { _, d in m.setFrom(mondayOf(d)) }
+            .sheet(item: $m.absenceFor) { AbsenceSheet(app: app, target: $0, onClose: { m.absenceFor = nil }, reload: { await m.reload() }) }
             .sheet(isPresented: $m.pickTraining) {
                 PickerSheet(title: "Training", options: [Opt(id: "all", label: "Alle Trainings")] + trainings.map { Opt(id: $0.id, label: $0.name, square: true) }, selected: m.tid, onPick: { m.tid = $0; m.pickTraining = false }, onClose: { m.pickTraining = false })
             }
@@ -218,7 +220,7 @@ struct PlanView: View {
                         else { cancelAsk = CancelAsk(sessions: t.sessions, message: "Alle Trainings am \(formatDay(d.date)) fallen dann aus.") }
                     }
                 }
-                ForEach(d.calendar, id: \.label) { Muted($0.label) }
+                ForEach(d.calendar, id: \.id) { Muted(calendarText($0)) }
                 ForEach(Array(d.clashes.enumerated()), id: \.offset) { _, c in
                     Text("Gerätekonflikt: \(c.from)–\(c.to) · \(c.facility.name) · \(resourceName(c.resource) ?? c.resource): \(c.groups.map(\.group).joined(separator: " und ")), die Halle hat nur \(c.capacity)")
                         .tok("label").foregroundStyle(Tok.absent)
@@ -251,7 +253,9 @@ struct PlanView: View {
         let cancelled = s.status == V.cancelled || g.status == V.cancelled
         let take = canTake(d, s, g, me.id) && !hasEnded(s.date, s.endTime)
         let open = g.slots.first { $0.person == nil }
-        return HStack(spacing: Tok.space2) {
+        let coach = me.roles.contains { COACH_ROLES.contains($0) }, ended = hasEnded(s.date, s.endTime)
+        let away = (d.participantAbsences ?? []).filter { $0.groupId == g.group.id }
+        let row = HStack(spacing: Tok.space2) {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: Tok.space2) {
                     HStack(spacing: Tok.space1) { GroupDot(color: g.group.color); Text(g.group.name).tok("body").fontWeight(.bold).foregroundStyle(Tok.ink).strikethrough(cancelled) }
@@ -271,6 +275,12 @@ struct PlanView: View {
             }
         }
         .frame(minHeight: 56)
+        return VStack(alignment: .leading, spacing: 0) {
+            row
+            GroupAbsences(group: g.group.name, away: away, editable: coach && !ended) { a in
+                model.absenceFor = AbsenceTarget(date: d.date, groupId: g.group.id, groupName: g.group.name, personId: a?.person.id, personName: a?.person.name, kind: a?.kind ?? V.A)
+            }
+        }
         .contentShape(Rectangle()).onTapGesture { model.pick(d.date, g.id) }
         .listRowBackground(g.holds(me.id) ? Tok.petrolSoft : Tok.surfaceRaised)
         .accessibilityElement(children: .contain).accessibilityAddTraits(.isButton).accessibilityHint("Details").accessibilityIdentifier("plan.group")

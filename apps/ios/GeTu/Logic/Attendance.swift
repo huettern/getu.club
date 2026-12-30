@@ -17,6 +17,29 @@ struct GroupDiff: Equatable {
     var skipped = false
 }
 
+typealias AttMember = Components.Schemas.AttendanceDay.groupsPayloadPayload.membersPayloadPayload
+
+/// The word under a member's name for a planned absence (docs/adr/0029-planning-absences.md); nil for none or an unknown kind.
+func absenceWord(_ kind: String?) -> String? { kind == V.A ? "abgemeldet" : kind == V.E ? "eventuell" : nil }
+
+/// Whom «Alle» marks: the members of the group except those announced as absent.
+func allTargets(_ members: [AttMember]) -> [AttMember] { members.filter { $0.moved != true && $0.absence != V.A } }
+
+/// True when the button reads «Keine»: all of `allTargets` are there, or, with everybody announced absent, somebody is (same rule as `allButton` in apps/web/src/attendance.ts).
+func allMarked(_ members: [AttMember], _ present: (String) -> Bool) -> Bool {
+    let targets = allTargets(members)
+    return targets.isEmpty ? members.contains { $0.moved != true && present($0.id) } : targets.allSatisfy { present($0.id) }
+}
+
+/// «1 abgemeldet, 1 eventuell. «Alle» lässt Abgemeldete aus.», only the parts that apply; empty without planned absences.
+func absenceLine(_ members: [AttMember]) -> String {
+    let here = members.filter { $0.moved != true }
+    let out = here.filter { $0.absence == V.A }.count, maybe = here.filter { $0.absence == V.E }.count
+    let counts = [out > 0 ? "\(out) abgemeldet" : nil, maybe > 0 ? "\(maybe) eventuell" : nil].compactMap { $0 }
+    if counts.isEmpty { return "" }
+    return counts.joined(separator: ", ") + "." + (out > 0 ? " «Alle» lässt Abgemeldete aus." : "")
+}
+
 /// The day's Tätigkeit (its kind, such as Training or Wettkampf), with the line each option carries in the list.
 let ATTENDANCE_KINDS: [(AttendanceKind, String)] = [
     (V.Training, "Dauer je Gruppe aus dem Trainingsplan"),

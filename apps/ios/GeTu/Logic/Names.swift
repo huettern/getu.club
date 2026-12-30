@@ -135,7 +135,13 @@ func owners() async -> Owners {
 /// A plan day with the opened names; `labels` are those of the calendar entries by id.
 func named(_ d: Day, _ o: Owners, labels: [String: String] = [:]) -> Day {
     var d = d
-    for i in d.calendar.indices { d.calendar[i].label = labels[d.calendar[i].id] ?? d.calendar[i].label }
+    for i in d.calendar.indices {
+        d.calendar[i].label = labels[d.calendar[i].id] ?? d.calendar[i].label
+        d.calendar[i].groups = d.calendar[i].groups?.map { var g = $0; g.name = o.groups[g.id]?.name ?? g.name; return g }
+    }
+    d.participantAbsences = d.participantAbsences?.map { var a = $0; a.person = o.ref(a.person); return a }
+    // The server sorted by the names it holds; without opened names its order stays.
+    if !o.people.isEmpty { d.participantAbsences?.sort { byName($0.person.name, $1.person.name) } }
     for i in d.absences.indices { d.absences[i].person = o.ref(d.absences[i].person) }
     for i in d.sessions.indices {
         d.sessions[i].value1.training = o.training(d.sessions[i].training)

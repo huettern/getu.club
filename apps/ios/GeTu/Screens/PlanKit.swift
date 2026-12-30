@@ -14,6 +14,35 @@ struct GroupDot: View {
     }
 }
 
+/// The planned absences of a group on a training day (docs/adr/0029-planning-absences.md): one chip per person; `editable` adds «Turner:in abmelden», which `open` gets as nil.
+struct GroupAbsences: View {
+    let group: String
+    let away: [Day.participantAbsencesPayloadPayload]
+    let editable: Bool
+    let open: (Day.participantAbsencesPayloadPayload?) -> Void
+    var body: some View {
+        // A kind this build does not know is left out, as with the coaches' absences.
+        let known = away.compactMap { a in (a.kind == V.A ? "Abwesend" : a.kind == V.E ? "Eventuell" : nil).map { (a: a, text: "\(a.person.name) · \($0)") } }
+        if !known.isEmpty || editable {
+            VStack(alignment: .leading, spacing: Tok.space1) {
+                if !known.isEmpty { Text("Abmeldungen").tok("label").fontWeight(.semibold).foregroundStyle(Tok.ink) }
+                FlowLayout(hSpacing: Tok.space2, vSpacing: Tok.space2) {
+                    ForEach(known, id: \.a.person.id) { x in
+                        if editable { FlowButton(title: x.text) { open(x.a) }.accessibilityLabel("\(x.text), \(group)") }
+                        else { Text(x.text).tok("label").foregroundStyle(Tok.ink) }
+                    }
+                    if editable {
+                        Button { open(nil) } label: { Text("Turner:in abmelden").tok("label").fontWeight(.semibold).underline().foregroundStyle(Tok.petrol).frame(minHeight: 44).contentShape(Rectangle()) }
+                            .accessibilityLabel("Turner:in abmelden, \(group)")
+                    }
+                }
+                .buttonStyle(.borderless)
+            }
+            .padding(.bottom, Tok.space2)
+        }
+    }
+}
+
 /// White card with a hairline border, as the design's `.card`.
 struct GCard<Content: View>: View {
     var fill: Color = Tok.surfaceRaised
