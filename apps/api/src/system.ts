@@ -8,7 +8,8 @@ import type { Config } from "./app.js";
 import { tx, type Db } from "./db.js";
 import { queueMail, sendNow, wrapHtml } from "./mail.js";
 import { sha256 } from "./password.js";
-import { getSettings, PLATFORM_KEYS, SETTING_PROPS, storePlatform, type Settings } from "./settings.js";
+import { isV2Api } from "./edge.js";
+import { getClientMinimums, getSettings, PLATFORM_KEYS, SETTING_PROPS, storePlatform, type Settings } from "./settings.js";
 
 const MAX_LOGO = 1024 * 1024;
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
@@ -54,6 +55,12 @@ export function systemRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   api.get("/public/login-page", async () => {
     const s = await getSettings(db);
     return { privacyUrl: s.privacyUrl, env: cfg.appEnv, passwordResetEnabled: s.passwordResetEnabled && cfg.mailEnabled, usernameLoginUntil: s.usernameLoginUntil, ...(isV2() && { passwordMinLength: s.passwordMinLength, registrationEnabled: !!(await registrationOpen(db)) }) };
+  });
+
+  // Behind a login, unlike the login page: a link can name a club.
+  if (isV2Api(api)) api.get("/app-links", { preValidation: auth(db, undefined, false) }, async () => {
+    const { androidTestGroupUrl, androidTestUrl, iosTestUrl } = await getClientMinimums(db);
+    return { androidTestGroupUrl, androidTestUrl, iosTestUrl };
   });
 
   // Own scope: raw image bodies. Auth runs first (onRequest), so nobody anonymous makes the server read a body.

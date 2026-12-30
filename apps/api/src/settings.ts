@@ -74,15 +74,16 @@ export const getSettings = async (q: Q): Promise<Settings> => {
   return { ...DEFAULTS, ...Object.fromEntries(rows.filter((r) => r.key in DEFAULTS).map((r) => [r.key, r.value])) };
 };
 
-/** Platform settings that only version 2 shows, stored in `platform_setting`: the lowest client build per platform ("0" lets every build in) and `privacyVersion` (null = privacy gate off, ADR 0008 decision 4), and self-registration with the version of the club's contracts (ADR 0026). */
-export const CLIENT_MINIMUMS = { minAndroidVersion: "0", minIosVersion: "0", privacyVersion: null as string | null, registrationEnabled: false, clubTermsVersion: null as string | null };
+/** Platform settings that only version 2 shows, stored in `platform_setting`: the lowest client build per platform ("0" lets every build in) and `privacyVersion` (null = privacy gate off, ADR 0008 decision 4), self-registration with the version of the club's contracts (ADR 0026), and the links to the test versions of the apps. */
+export const CLIENT_MINIMUMS = { minAndroidVersion: "0", minIosVersion: "0", privacyVersion: null as string | null, registrationEnabled: false, clubTermsVersion: null as string | null, androidTestGroupUrl: "", androidTestUrl: "", iosTestUrl: "" };
 export const CLIENT_MINIMUM_PROPS = {
   ...Object.fromEntries(["minAndroidVersion", "minIosVersion"].map((k) => [k, { type: "string", pattern: "^\\d+(\\.\\d+){0,3}$" }])),
   privacyVersion: { type: ["string", "null"], minLength: 1, maxLength: 40 },
   registrationEnabled: { type: "boolean" },
   clubTermsVersion: { type: ["string", "null"], minLength: 1, maxLength: 40 },
+  ...Object.fromEntries(["androidTestGroupUrl", "androidTestUrl", "iosTestUrl"].map((k) => [k, { type: "string", maxLength: 500, pattern: "^(https://\\S+)?$" }])), // https only, so the link cannot be a javascript: URL.
 };
-export const CLIENT_MINIMUM_LABELS = { minAndroidVersion: "Mindestversion Android", minIosVersion: "Mindestversion iOS", privacyVersion: "Version der Datenschutzerklärung", registrationEnabled: "Neue Vereine können sich registrieren", clubTermsVersion: "Version der Vereinsverträge" };
+export const CLIENT_MINIMUM_LABELS = { minAndroidVersion: "Mindestversion Android", minIosVersion: "Mindestversion iOS", privacyVersion: "Version der Datenschutzerklärung", registrationEnabled: "Neue Vereine können sich registrieren", clubTermsVersion: "Version der Vereinsverträge", androidTestGroupUrl: "Google-Gruppe der Testpersonen", androidTestUrl: "Play Store: Link zum geschlossenen Test", iosTestUrl: "TestFlight: öffentlicher Link" };
 
 export const getClientMinimums = async (q: Q): Promise<typeof CLIENT_MINIMUMS> => ({
   ...CLIENT_MINIMUMS,

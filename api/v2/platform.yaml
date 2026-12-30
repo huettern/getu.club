@@ -776,6 +776,9 @@ components:
         privacyVersion: { type: [string, 'null'], minLength: 1, maxLength: 40, description: 'The version of the privacy policy every account must accept (`GET /me/privacy`); null (the default) switches the gate off. Set it only once every client at the minimum version shows the agreement screen.' }
         registrationEnabled: { type: boolean, description: 'Lets a new club register itself on the web (ADR 0026); false by default. It opens only with `privacyVersion` and `clubTermsVersion` set and mail enabled.', x-data-class: meta }
         clubTermsVersion: { type: [string, 'null'], minLength: 1, maxLength: 40, description: 'The version of the processing agreement and the club terms a new club accepts; null (the default) keeps registration closed.', x-data-class: meta }
+        androidTestGroupUrl: { type: string, maxLength: 500, pattern: '^(https://\S+)?$', description: 'The Google group Android testers join (`GET /app-links`). Empty (the default) means none.', x-data-class: meta }
+        androidTestUrl: { type: string, maxLength: 500, pattern: '^(https://\S+)?$', description: 'The Play Store page of the closed test. Empty (the default) means none.', x-data-class: meta }
+        iosTestUrl: { type: string, maxLength: 500, pattern: '^(https://\S+)?$', description: 'The public TestFlight link. Empty (the default) means none.', x-data-class: meta }
     PlatformSettingsPatch:
       type: object
       additionalProperties: false
@@ -799,6 +802,9 @@ components:
         privacyVersion: { type: [string, 'null'], minLength: 1, maxLength: 40, description: 'The version of the privacy policy every account must accept (`GET /me/privacy`); null (the default) switches the gate off. Set it only once every client at the minimum version shows the agreement screen.' }
         registrationEnabled: { type: boolean, description: 'Lets a new club register itself on the web (ADR 0026); false by default. It opens only with `privacyVersion` and `clubTermsVersion` set and mail enabled.', x-data-class: meta }
         clubTermsVersion: { type: [string, 'null'], minLength: 1, maxLength: 40, description: 'The version of the processing agreement and the club terms a new club accepts; null (the default) keeps registration closed.', x-data-class: meta }
+        androidTestGroupUrl: { type: string, maxLength: 500, pattern: '^(https://\S+)?$', description: 'The Google group Android testers join (`GET /app-links`). Empty (the default) means none.', x-data-class: meta }
+        androidTestUrl: { type: string, maxLength: 500, pattern: '^(https://\S+)?$', description: 'The Play Store page of the closed test. Empty (the default) means none.', x-data-class: meta }
+        iosTestUrl: { type: string, maxLength: 500, pattern: '^(https://\S+)?$', description: 'The public TestFlight link. Empty (the default) means none.', x-data-class: meta }
     Status:
       type: object
       required: [env, version, buildDate, publicUrl, database, sessions]

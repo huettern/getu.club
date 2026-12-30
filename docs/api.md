@@ -26,7 +26,7 @@ Everything not listed here keeps its v1 path, operationId, shape and problem cod
 | Calendar | `CalendarKind` value `hall_closed`; `PATCH /calendar/{id}` requires `trainingId` and `hallId` | `facility_closed`; `trainingId` and `facilityId` are optional and always replaced (absent clears the scope) |
 | Element catalogue | `/elements*`, `/element-imports`, `/element-hints/{id}`, `/element-abbreviations`, `/element-lists*` | the same paths and operations under `/packets/getu/` |
 | `ElementAbbreviation.abbr` | `not` pattern | the rule is in the description (the server still answers 400) |
-| Platform settings | — | `minAndroidVersion`, `minIosVersion` (dotted version, `0` lets every build in) |
+| Platform settings | — | `minAndroidVersion`, `minIosVersion` (dotted version, `0` lets every build in), `androidTestGroupUrl`, `androidTestUrl`, `iosTestUrl` (https links to the app tests, read with `GET /app-links`) |
 | Problem codes | — | adds `client_outdated` |
 
 ## Version 2 additions (ADR 0016)

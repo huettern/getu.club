@@ -324,6 +324,27 @@ paths:
                   privacyUrl: { type: string, description: 'Platform setting `privacyUrl`; empty when not set.' }
                   env: { type: string, x-extensible-enum: [dev, test, prod] }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /app-links:
+    get:
+      operationId: getAppLinks
+      tags: [system]
+      summary: Links to the test versions of the phone apps
+      description: Any logged-in user; no club needed. The three platform settings of the same names, empty when not set. Not part of `/public/login-page`, because a link can name a club and nothing before login may reveal which clubs exist.
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [androidTestGroupUrl, androidTestUrl, iosTestUrl]
+                properties:
+                  androidTestGroupUrl: { type: string, description: 'The Google group to join first.', x-data-class: meta }
+                  androidTestUrl: { type: string, description: 'The Play Store page of the closed test.', x-data-class: meta }
+                  iosTestUrl: { type: string, description: 'The public TestFlight link.', x-data-class: meta }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /me/clubs:
     get:
       operationId: listMyClubs

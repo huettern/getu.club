@@ -97,6 +97,29 @@ describe("minimum versions and who may set them", () => {
   });
 });
 
+describe("links to the test versions of the apps", () => {
+  const empty = { androidTestGroupUrl: "", androidTestUrl: "", iosTestUrl: "" };
+  const set = { androidTestGroupUrl: "https://example.org/group", androidTestUrl: "https://example.org/play", iosTestUrl: "https://example.org/flight" };
+
+  it("are empty by default, set by the platform admin, read by any login, v2 only", async () => {
+    const lea = await as(s.app, "lea", "v2");
+    const marco = await as(s.app, "marco", "v2");
+    expect((await marco("GET", "/app-links")).json()).toEqual(empty);
+    expect((await lea("PATCH", "/platform/settings", set)).json()).toMatchObject(set);
+    expect((await marco("GET", "/app-links")).json()).toEqual(set);
+    expect((await marco("PATCH", "/platform/settings", empty)).statusCode).toBe(403);
+    expect((await s.app.inject({ method: "GET", url: "/api/v2/app-links" })).statusCode).toBe(401);
+    expect((await (await as(s.app, "marco"))("GET", "/app-links")).statusCode).toBe(404);
+    expect((await s.app.inject({ method: "GET", url: "/api/v2/public/login-page" })).body).not.toContain("example.org");
+  });
+
+  it("take https only", async () => {
+    const lea = await as(s.app, "lea", "v2");
+    for (const k of Object.keys(empty)) for (const v of ["http://example.org", "javascript:alert(1)", `https://example.org/${"a".repeat(500)}`])
+      expect((await lea("PATCH", "/platform/settings", { [k]: v })).statusCode, `${k} ${v.slice(0, 30)}`).toBe(400);
+  });
+});
+
 describe("v2 shapes", () => {
   it("me and people have no section, people list groupIds, the role is participant", async () => {
     const lea = await as(s.app, "lea", "v2");
