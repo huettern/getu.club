@@ -18,6 +18,7 @@ import { Sheet } from './Sheet'
 import { Gdot } from './Gdot'
 import { contrastRatio, GROUP_KEYS, groupColor } from './groupColor'
 import { hasFeature } from './club'
+import { hasAppTest, useAppLinks } from './AppTest'
 import { generateLabel } from './gymnasts'
 import { WithHelp } from './Help'
 
@@ -53,6 +54,7 @@ export function Admin() {
   const me = useOutletContext<Me>()
   const { pathname } = useLocation()
   const nav = useRef<HTMLElement>(null)
+  const appLinks = useAppLinks()
   // On a phone the tab row scrolls sideways, so the active tab is kept in view.
   useEffect(() => { nav.current?.querySelector('.active')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [pathname])
   const isAdmin = me.roles.includes('club_admin')
@@ -70,7 +72,8 @@ export function Admin() {
         <nav ref={nav} className="tabs" aria-label="Optionen">
           <div className="tgroup" role="group" aria-label="Mein Konto">
             <span className="tglabel" aria-hidden="true">Mein Konto</span>
-            <NavLink to="/optionen" className="tab">Allgemein</NavLink>
+            <NavLink to="/optionen" end className="tab">Allgemein</NavLink>
+            {hasAppTest(appLinks.data) && !keyState().support && <NavLink to="/optionen/app" className="tab">App</NavLink>}
             {hasFeature(me, 'trainingsplan') && !keyState().support && <NavLink to="/benachrichtigungen" className="tab">Benachrichtigungen</NavLink>}
           </div>
           {groups.length > 0 && <h2 className="tsection">Admin</h2>}

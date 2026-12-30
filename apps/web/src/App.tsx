@@ -37,6 +37,7 @@ import { ElementPrint } from './ElementPrint'
 import { ElementPage } from './Element'
 import { Account, FeedbackLink, ICONS, RailLink, useFeedback } from './shell'
 import { Options } from './Optionen'
+import { AppTest } from './AppTest'
 import { Live } from './act'
 import { ActingBar } from './ActingBar'
 import { ActingSwitch, OpenSwitch, Target, useSwitchView } from './ActingSwitch'
@@ -158,7 +159,7 @@ function Layout() {
   // The switcher shows for the held roles of this club, so it stays while acting with fewer.
   const canAct = !sup && !!clubs.data?.find((c) => c.club.id === me.data!.club?.id)?.roles.some((r) => r === 'club_admin' || r === 'head_coach')
   // Account and key pages stay reachable without the club keys.
-  const locked = !sup && me.data.name === '' && !!me.data.club && !held && !['/email-hinterlegen', '/wiederherstellungsblatt', '/optionen', '/benachrichtigungen', '/admin/schluessel', '/admin/support'].includes(path)
+  const locked = !sup && me.data.name === '' && !!me.data.club && !held && !['/email-hinterlegen', '/wiederherstellungsblatt', '/optionen', '/optionen/app', '/benachrichtigungen', '/admin/schluessel', '/admin/support'].includes(path)
   const openSwitch = canAct ? () => setPicker('page') : undefined
   const pick = (to: Target) => (setPicker(undefined), switchView(to))
   return (
@@ -346,6 +347,7 @@ export function App() {
           </Route>
           <Route element={<Admin />}>
             <Route path="/optionen" element={<Options />} />
+            <Route path="/optionen/app" element={<AppTest />} />
             <Route element={<Gate f="trainingsplan" />}><Route path="/benachrichtigungen" element={<Notifications />} /></Route>
             <Route path="/admin">
               <Route index element={<Navigate to="trainingsplan" replace />} />

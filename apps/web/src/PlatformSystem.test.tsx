@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { openShot, PlatformSystem } from './PlatformSystem'
 import { loadSodium, unhex } from './crypto/keys'
 
-const settings = { backupEnabled: true, backupTime: '02:00', backupKeepDays: 14, sessionDays: 30, maxFailedLogins: 5, lockMinutes: 15, passwordMinLength: 10, inviteDays: 7, webmasterEmail: '', resetMinutes: 60, passwordResetEnabled: true, privacyUrl: '', privacyVersion: null, clubTermsVersion: null, registrationEnabled: false }
+const settings = { backupEnabled: true, backupTime: '02:00', backupKeepDays: 14, sessionDays: 30, maxFailedLogins: 5, lockMinutes: 15, passwordMinLength: 10, inviteDays: 7, webmasterEmail: '', resetMinutes: 60, passwordResetEnabled: true, privacyUrl: '', privacyVersion: null, clubTermsVersion: null, registrationEnabled: false, androidTestGroupUrl: '', androidTestUrl: '', iosTestUrl: '' }
 
 const html = (tab: string, feedback?: object[], patch?: object) => {
   const qc = new QueryClient()

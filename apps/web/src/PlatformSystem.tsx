@@ -62,7 +62,7 @@ export function PlatformSystem() {
               )}
             </SettingsCard>
             <SettingsCard hidden={tab !== 'sicherheit'} s={s} patch={api.patchPlatformSettings} title="Datenschutz und Registrierung" hint="Versionen der Texte unter «Rechtliches» in der Hilfe. Leer heisst: noch keine."
-              parse={(f) => ({ privacyVersion: txt(f, 'privacyVersion') || null, clubTermsVersion: txt(f, 'clubTermsVersion') || null, registrationEnabled: f.get('registrationEnabled') === 'on' })}>
+              parse={(f) => ({ privacyVersion: txt(f, 'privacyVersion') || null, clubTermsVersion: txt(f, 'clubTermsVersion') || null, registrationEnabled: f.get('registrationEnabled') === 'on', androidTestGroupUrl: txt(f, 'androidTestGroupUrl'), androidTestUrl: txt(f, 'androidTestUrl'), iosTestUrl: txt(f, 'iosTestUrl') })}>
               {(s) => <Registration s={s} />}
             </SettingsCard>
             <SettingsCard hidden={tab !== 'email'} s={s} patch={api.patchPlatformSettings} title="E-Mail-Versand" hint={MAIL_HINT}
@@ -104,6 +104,9 @@ function Registration({ s }: { s: PlatformSettings }) {
         <small className="muted">Auftragsbearbeitungsvertrag und Nutzungsbedingungen, die ein neuer Verein annimmt.</small></label>
       <label className="check"><input name="registrationEnabled" type="checkbox" defaultChecked={s.registrationEnabled} /> Neue Vereine können sich registrieren</label>
       {missing.length > 0 && <p className="muted">Damit die Registrierung offen ist, fehlt noch: {missing.join(', ')}.</p>}
+      <label>Google-Gruppe der Testpersonen<input name="androidTestGroupUrl" type="url" pattern="https://.*" defaultValue={s.androidTestGroupUrl} maxLength={500} placeholder="https://…" /></label>
+      <label>Play Store: Link zum geschlossenen Test<input name="androidTestUrl" type="url" pattern="https://.*" defaultValue={s.androidTestUrl} maxLength={500} placeholder="https://…" /></label>
+      <label>TestFlight: öffentlicher Link<input name="iosTestUrl" type="url" pattern="https://.*" defaultValue={s.iosTestUrl} maxLength={500} placeholder="https://…" /></label>
     </div>
   )
 }

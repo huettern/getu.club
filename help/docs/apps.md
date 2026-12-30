@@ -4,6 +4,8 @@
 
 GeTu.club läuft im Browser am Computer und am Telefon. Dazu gibt es eine App für Android. Eine App fürs iPhone ist in Arbeit. Du meldest dich überall mit demselben Konto an.
 
+Die Apps sind noch im Test, und du kannst mitmachen: Öffne im Browser «Optionen», dann «App», und folge den Schritten für dein Telefon. Du meldest dich mit deinem gewohnten Login an. Siehst du «App» dort nicht, gibt es zurzeit keinen offenen Test.
+
 Die Apps sind für den Alltag im Training gemacht: Start, Anwesenheit, Trainingsplan, Leiterplanung, Meine Einsätze, Elemente, Wettkämpfe, Benachrichtigungen und Feedback.
 
 Diese Hilfe öffnest du in den Apps unter «Mehr» mit «Hilfe». Sie erscheint im Browser.
