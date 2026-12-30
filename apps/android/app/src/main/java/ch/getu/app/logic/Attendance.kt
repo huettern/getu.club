@@ -1,6 +1,7 @@
 package ch.getu.app.logic
 
 import ch.getu.api.models.AttendanceDayGroupsInner
+import ch.getu.api.models.AttendanceDayGroupsInnerMembersInner
 import ch.getu.api.models.AttendanceDayLogInner
 import ch.getu.api.models.AttendanceCalendarDaysInner
 import ch.getu.api.models.AttendanceDay
@@ -271,3 +272,22 @@ fun saveRequest(loaded: AttendanceDay, kind: String, duration: Int?, driving: Li
     )
 }
 
+
+/** «Alle» leaves out whoever is announced as absent (ADR 0029); it is «Keine» once everybody else is there. The ids are those the button sets. */
+fun allButton(members: List<AttendanceDayGroupsInnerMembersInner>, present: (UUID) -> Boolean): Pair<Boolean, List<UUID>> {
+    val here = members.filter { it.moved != true }
+    val expected = here.filter { it.absence != AbsenceKind.A }
+    val all = if (expected.isEmpty()) here.any { present(it.id) } else expected.all { present(it.id) }
+    return all to (if (all) here else expected).map { it.id }
+}
+
+/** The word on a name tile for a planned absence. */
+fun absenceWord(kind: String?) = when (kind) { AbsenceKind.A -> "abgemeldet"; AbsenceKind.E -> "eventuell"; else -> null }
+
+/** «1 abgemeldet, 1 eventuell. «Alle» lässt Abgemeldete aus.», or "" without planned absences. */
+fun absenceNote(members: List<AttendanceDayGroupsInnerMembersInner>): String {
+    fun count(k: String) = members.count { it.moved != true && it.absence == k }
+    val parts = listOf(AbsenceKind.A, AbsenceKind.E).mapNotNull { k -> count(k).takeIf { it > 0 }?.let { "$it ${absenceWord(k)}" } }
+    if (parts.isEmpty()) return ""
+    return parts.joinToString(", ") + "." + if (count(AbsenceKind.A) > 0) " «Alle» lässt Abgemeldete aus." else ""
+}

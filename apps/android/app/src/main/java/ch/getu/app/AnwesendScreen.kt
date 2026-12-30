@@ -1,5 +1,9 @@
 package ch.getu.app
 
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import ch.getu.app.logic.allButton
+import ch.getu.app.logic.absenceWord
+import ch.getu.app.logic.absenceNote
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.ui.semantics.selected
@@ -204,7 +208,7 @@ class AnwesendViewModel : ViewModel() {
     private fun edit(f: (State) -> State) = state.update { if (it.busy) it else f(it).copy(error = if (it.stale) it.error else "") }
     fun toggle(g: AttendanceDayGroupsInner, id: UUID) = edit { val k = presentKey(g, id); it.copy(present = if (k in it.present) it.present - k else it.present + k) }
     fun setAll(g: AttendanceDayGroupsInner, on: Boolean) = edit { s ->
-        val ids = g.members.filter { it.moved != true }.map { presentKey(g, it.id) }
+        val ids = allButton(g.members) { presentKey(g, it) in s.present }.second.map { presentKey(g, it) }
         s.copy(present = if (on) s.present + ids else s.present - ids.toSet())
     }
     // «Kein Training» and «Nicht erfasst» exclude each other (the server refuses both together).
@@ -604,7 +608,7 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
     val ro = g.readOnly == true
     val off = ro || st.busy
     val key = entryKey(g)
-    val all = here == ms.size
+    val all = allButton(g.members) { presentKey(g, it) in st.present }.first
     val bring = remember { BringIntoViewRequester() }
     LaunchedEffect(wanted) { if (wanted) bring.bringIntoView() }
     val ids = st.leadersOf(g)
@@ -640,12 +644,13 @@ private fun GroupCard(g: AttendanceDayGroupsInner, st: AnwesendViewModel.State, 
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     g.members.chunked(cols).forEach { row ->
                         Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(gap)) {
-                            row.forEach { m -> Box(Modifier.weight(1f)) { NameToggle(m.name, presentKey(g, m.id) in st.present, m.moved == true || off) { vm.toggle(g, m.id) } } }
+                            row.forEach { m -> Box(Modifier.weight(1f)) { NameToggle(m.name, presentKey(g, m.id) in st.present, m.moved == true || off, absenceWord(m.absence).takeIf { m.moved != true }) { vm.toggle(g, m.id) } } }
                             repeat(cols - row.size) { Box(Modifier.weight(1f)) }
                         }
                     }
                 }
             }
+            absenceNote(g.members).let { if (it.isNotEmpty()) Muted(it) }
             if (ro) Muted("Nur lesbar, hier lässt sich nichts ändern.")
             if (gs.action && !ro) Box(Modifier.fillMaxWidth().heightIn(min = 48.dp), Alignment.CenterStart) {
                 Row(horizontalArrangement = Arrangement.spacedBy(Tok.space1), verticalAlignment = Alignment.CenterVertically) {
@@ -705,7 +710,7 @@ private fun OpenChip() =
 
 /** Selected = sport-colour fill, white text and a white check (the check and the checkbox state also say it without colour); a moved member is greyed and cannot be changed. */
 @Composable
-private fun NameToggle(name: String, on: Boolean, moved: Boolean, onChange: () -> Unit) {
+private fun NameToggle(name: String, on: Boolean, moved: Boolean, absence: String?, onChange: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 48.dp).alpha(if (moved) 0.5f else 1f)
             .background(if (on) Tok.sportGetu else Tok.surfaceRaised, RoundedCornerShape(20.dp))
@@ -715,7 +720,9 @@ private fun NameToggle(name: String, on: Boolean, moved: Boolean, onChange: () -
     ) {
         if (on) Icon(Icons.check, null, Modifier.size(18.dp), tint = Color.White)
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Text(name, Modifier.semantics { contentDescription = name }, color = if (on) Color.White else Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal))
+            Text(name, Modifier.semantics { contentDescription = listOfNotNull(name, absence).joinToString(", ") }, color = if (on) Color.White else Color.Unspecified, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Normal))
+            // Spoken with the name above, so not a second time.
+            if (absence != null) Text(absence, Modifier.clearAndSetSemantics { }, color = if (on) Color.White else Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
             if (moved) Text("nicht mehr in der Gruppe", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
         }
     }

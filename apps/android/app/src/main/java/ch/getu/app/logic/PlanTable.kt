@@ -1,6 +1,7 @@
 package ch.getu.app.logic
 
 import ch.getu.api.models.Day
+import ch.getu.api.models.DayCalendarInner
 import ch.getu.api.models.GroupSession
 import ch.getu.api.models.Session
 import java.time.LocalDateTime
@@ -30,6 +31,15 @@ fun dayToggle(sessions: List<Session>, now: LocalDateTime = LocalDateTime.now(cl
     val status = if (open.all { it.status == TrainingStatus.cancelled }) TrainingStatus.planned else TrainingStatus.cancelled
     return status to open.filter { it.status != status }
 }
+
+/** A calendar entry as the plan names it, with the groups it is limited to (ADR 0029). Mirrors `calendarText` of apps/web/src/planTable.ts. */
+fun calendarText(label: String, noTraining: Boolean, groups: List<String>) = when {
+    groups.isEmpty() -> label
+    noTraining -> "$label: kein Training für ${groups.joinToString(", ")}"
+    else -> "$label (${groups.joinToString(", ")})"
+}
+
+val DayCalendarInner.text get() = calendarText(label, noTraining, groups.orEmpty().map { it.name })
 
 private val Day.iso get() = date.toString()
 private fun GroupSession.holds(meId: UUID) = slots.any { it.person?.id == meId }
@@ -81,12 +91,15 @@ fun buildTable(days: List<Day>, now: String): Table {
         }
     }
     fun rowOf(d: Day): Row? {
-        val closed = if (d.sessions.isEmpty()) d.calendar.firstOrNull { it.noTraining }?.label else null
+        // An entry for single groups does not say why the whole day is closed, so a whole-day one wins.
+        val closed = if (d.sessions.isEmpty()) d.calendar.filter { it.noTraining }.let { off -> off.find { it.groups.isNullOrEmpty() } ?: off.firstOrNull() }?.text else null
         if (d.sessions.isEmpty() && closed == null) return null
         val cells = HashMap<UUID, Cell>()
         for (s in d.sessions) for (g in s.groups)
             cells[g.group.id] = if (s.status == TrainingStatus.cancelled || g.status == TrainingStatus.cancelled) Cell.Cancelled else Cell.Ok(g.resources)
-        return Row(d.iso, d.calendar.filter { !it.noTraining }.map { it.label }, closed, cells)
+        // An entry without training is a note only when it leaves some groups of a training day out.
+        val notes = d.calendar.filter { !it.noTraining || (d.sessions.isNotEmpty() && !it.groups.isNullOrEmpty()) }.map { it.text }
+        return Row(d.iso, notes, closed, cells)
     }
     val monday = mondayOf(now)
     val weeks = listOf(monday, addDays(monday, 7)).map { m ->

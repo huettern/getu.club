@@ -5,6 +5,7 @@ import ch.getu.api.models.Day
 import ch.getu.api.models.DayCalendarInner
 import ch.getu.api.models.GroupSession
 import ch.getu.api.models.GroupSessionGroup
+import ch.getu.api.models.NamedRef
 import ch.getu.api.models.FacilityRef
 import ch.getu.api.models.PersonRef
 import ch.getu.api.models.Session
@@ -139,5 +140,26 @@ class PlanTableTest {
     @Test fun apparatusNameKnowsTheSixCodesInAnyCaseAndNothingElse() {
         assertEquals(listOf("Barren", "Reck", "Boden", "Schaukelringe", "Sprung", "Schulstufenbarren"), listOf("Ba", "RE", "bo", "SR", "Sp", "SSB").map { apparatusName(it) })
         assertEquals(null, apparatusName("K1-P"))
+    }
+
+    @Test fun calendarTextTheLabelAloneTheSkippedGroupsOrTheGroupsOfANote() {
+        val groups = listOf("A", "B")
+        assertEquals("Ferien", calendarText("Ferien", true, emptyList()))
+        assertEquals("Ferien: kein Training für A, B", calendarText("Ferien", true, groups))
+        assertEquals("Besuch (A, B)", calendarText("Besuch", false, groups))
+    }
+
+    @Test fun buildTableAnEntryForSingleGroupsIsANoteOnADayWithTrainingAndNamesTheGroupsOnADayWithout() {
+        val c = note("Ferien", true).copy(groups = listOf(NamedRef(u(2), "Tu 2")))
+        val rows = buildTable(listOf(day("2026-11-09", listOf(sess(1, listOf(g(1, listOf("BO"))))), listOf(c)), day("2026-11-10", emptyList(), listOf(c))), "2026-11-12").weeks[0].rows
+        assertEquals(listOf("Ferien: kein Training für Tu 2"), rows[0].notes)
+        assertNull(rows[0].closed)
+        assertEquals("Ferien: kein Training für Tu 2", rows[1].closed)
+    }
+
+    @Test fun closedDayPrefersTheWholeDayEntry() {
+        val group = note("Lager", true).copy(groups = listOf(NamedRef(u(2), "Tu 2")))
+        val rows = buildTable(listOf(day("2026-11-10", emptyList(), listOf(group, note("Schulferien", true)))), "2026-11-12").weeks[0].rows
+        assertEquals("Schulferien", rows[0].closed)
     }
 }

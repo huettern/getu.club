@@ -105,7 +105,9 @@ suspend fun planDays(api: Api, keys: KeyFlow, from: LocalDate, to: LocalDate, o:
     val labels = list(api) { api.rules.listCalendar(from, to) }.filter { it.labelCt != null }.associate { it.id to keys.shown(Fields.CALENDAR_LABEL, it.id, it.labelCt, it.label) }
     return days.map { d ->
         d.copy(
-            calendar = d.calendar.labelled(labels),
+            calendar = d.calendar.labelled(labels).map { c -> c.copy(groups = c.groups?.map { g -> g.copy(name = names.groups[g.id]?.name ?: g.name) }) },
+            // By the opened names; the server sorted by what it holds.
+            participantAbsences = d.participantAbsences?.map { a -> a.copy(person = names.ref(a.person)) }?.let { l -> if (names.people.isEmpty()) l else l.sortedWith { a, b -> byName(a.person.name, b.person.name) } },
             absences = d.absences.map { a -> a.copy(person = names.ref(a.person)) },
             sessions = d.sessions.map { s -> s.copy(training = names.training(s.training), facility = names.facility(s.facility), groups = s.groups.map(names::groupSession)) },
             clashes = d.clashes.map { c -> c.copy(facility = names.facility(c.facility), groups = c.groups.map { g -> g.copy(group = names.groups[g.groupId]?.name ?: g.group) }) },

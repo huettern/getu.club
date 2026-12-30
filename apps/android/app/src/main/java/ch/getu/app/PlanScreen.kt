@@ -63,6 +63,7 @@ import ch.getu.app.logic.mondayOf
 import ch.getu.app.logic.nextTraining
 import ch.getu.app.logic.releaseDeadline
 import ch.getu.app.logic.tableRange
+import ch.getu.app.logic.text
 import ch.getu.app.logic.today
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
@@ -119,6 +120,7 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
     var selGs by rememberSaveable { mutableStateOf<String?>(null) }
     var editing by rememberSaveable { mutableStateOf(false) }
     var pickTraining by rememberSaveable { mutableStateOf(false) }
+    var report by rememberSaveable { mutableStateOf<ArrayList<String>?>(null) } // [date, group id, participant id or "", answer]
     var past by rememberSaveable { mutableStateOf(false) }
 
     val from = st.from
@@ -206,7 +208,7 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
                 if (st.all != null && cards.isEmpty()) item { Text("In diesen zwei Wochen gibt es keine Trainings.", side) }
                 if (earlier.isNotEmpty()) item { Box(side) { GButton(if (past) "Frühere Tage ausblenden" else "Frühere Tage anzeigen (${earlier.size})", { past = !past }) } }
                 items(shownCards, key = { it.date.toString() }) { d ->
-                    Box(side) { DaySection(d, all.first { it.date == d.date }, me, manager, busy, ::pick, ::claim) { if (it.question == null) apply(it) else ask = it } }
+                    Box(side) { DaySection(d, all.first { it.date == d.date }, me, manager, busy, ::pick, ::claim, { report = it }) { if (it.question == null) apply(it) else ask = it } }
                 }
             }
         } else Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -232,8 +234,13 @@ fun PlanScreen(me: Me, snack: SnackbarHostState, vm: PlanViewModel = viewModel()
     }
     if (pickTraining) PickerSheet("Training", listOf(Opt("all", "Alle Trainings")) + trainings.map { Opt(it.id.toString(), it.name, dot = true) }, tid, { tid = it; pickTraining = false }, { pickTraining = false })
     if (day != null && session != null && group != null) {
-        GroupSheet(day, session, group, me, manager, ::close, { editing = true }, ::claim, ::run)
+        GroupSheet(day, session, group, me, manager, ::close, { editing = true }, ::claim, ::run, { report = it })
         if (editing && manager) EditSheet(session, group, st.people, { editing = false }, { h, b, done -> scope.launch { act(h, { vm.reload(); done() }, null, b) } }) { vm.loadPeople() }
+    }
+    report?.let { (date, groupId, personId, kind) ->
+        val d = all.find { it.date.toString() == date }
+        val g = d?.sessions?.flatMap { it.groups }?.find { it.group.id.toString() == groupId }?.group
+        if (g != null) AbsenceSheet(date, g.id, g.name, personId, kind, d.participantAbsences.orEmpty(), { report = null }) { h, b, done -> scope.launch { act(h, { vm.reload(); done() }, null, b) } }
     }
 }
 
@@ -256,7 +263,7 @@ fun GChip(label: String, selected: Boolean, onClick: () -> Unit, dropdown: Boole
 @Composable
 private fun DaySection(
     d: Day, whole: Day, me: Me, manager: Boolean, busy: Boolean,
-    pick: (String, UUID) -> Unit, claim: (CoachSlot, GroupSession, String) -> Unit, change: (StatusChange) -> Unit,
+    pick: (String, UUID) -> Unit, claim: (CoachSlot, GroupSession, String) -> Unit, report: (ArrayList<String>) -> Unit, change: (StatusChange) -> Unit,
 ) {
     val date = d.date.toString()
     Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
@@ -275,7 +282,7 @@ private fun DaySection(
             val label = if (off) "Ganzen Tag absagen" else "Tag findet statt"
             GTextButton(label, { change(StatusChange(label, if (off) "Alle Trainings am ${formatDay(date)} fallen dann aus." else null, sessions, status)) }, Modifier.align(Alignment.End), enabled = !busy)
         }
-        d.calendar.forEach { Muted(it.label) }
+        d.calendar.forEach { Muted(it.text) }
         val groupNames = d.sessions.flatMap { it.groups }.associate { it.group.id to it.group.name }
         d.clashes.forEach { c ->
             Text("Gerätekonflikt: ${c.from}–${c.to} · ${c.facility.name} · ${Packet.name(c.resource)}: ${c.groups.joinToString(" und ") { groupNames[it.groupId] ?: it.group }}, die Halle hat nur ${c.capacity}", color = Tok.absent, style = MaterialTheme.typography.labelLarge)
@@ -302,6 +309,7 @@ private fun DaySection(
                 s.groups.forEachIndexed { i, g ->
                     if (i > 0) HorizontalDivider(color = Tok.line)
                     GroupRow(d, s, g, me, { pick(date, g.id) }, claim)
+                    Absences(d, s, g, me, Modifier.fillMaxWidth().background(if (g.slots.any { it.person?.id == me.id }) Tok.petrolSoft else Tok.surfaceRaised).padding(horizontal = Tok.space4), report)
                 }
             }
         }
@@ -405,7 +413,7 @@ private fun PlanTableView(rot: Rotated, nextCol: Int, pick: (String, UUID) -> Un
 @Composable
 private fun GroupSheet(
     d: Day, s: Session, g: GroupSession, me: Me, manager: Boolean, onClose: () -> Unit, onEdit: () -> Unit,
-    claim: (CoachSlot, GroupSession, String) -> Unit, run: ((suspend () -> Any?)?, suspend () -> String) -> Unit,
+    claim: (CoachSlot, GroupSession, String) -> Unit, run: ((suspend () -> Any?)?, suspend () -> String) -> Unit, report: (ArrayList<String>) -> Unit,
 ) {
     val date = s.date.toString()
     val cancelled = s.status == TrainingStatus.cancelled || g.status == TrainingStatus.cancelled
@@ -455,6 +463,7 @@ private fun GroupSheet(
                     }
                 }
             }
+            Absences(d, s, g, me, Modifier.fillMaxWidth(), report)
             if (holdsToday && !ended) GTextButton("Ich bin an diesem Tag abwesend", { confirmAbsent = true })
             if (manager && !ended) Column(verticalArrangement = Arrangement.spacedBy(Tok.space2)) {
                 Text("NUR FÜR HAUPTLEITUNG", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)

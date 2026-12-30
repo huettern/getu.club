@@ -298,4 +298,21 @@ class AttendanceTest {
         // Loaded: a and b present. Here: b off, c on. The other coach's day: a off, b and d present.
         assertEquals(setOf("c", "d"), reapply(setOf("b", "d"), setOf("a", "b"), setOf("a", "c")))
     }
+
+    private fun announced(n: String, absence: String? = null, moved: Boolean = false) = AttendanceDayGroupsInnerMembersInner(u(n), n, false, moved, absence)
+    private val announced = listOf(announced("a"), announced("b", "A"), announced("c", "E"), announced("d", "A", moved = true))
+
+    @Test fun allButtonAlleLeavesOutAnnouncedAbsencesAndTurnsIntoKeineOnceAllOthersAreThere() {
+        fun ids(vararg n: String) = n.map { u(it) }
+        assertEquals(false to ids("a", "c"), allButton(announced) { false })
+        assertEquals(true to ids("a", "b", "c"), allButton(announced) { it != u("b") })
+        assertEquals(false to emptyList<UUID>(), allButton(listOf(announced[1])) { false })
+        assertEquals(true to ids("b"), allButton(listOf(announced[1])) { true })
+    }
+
+    @Test fun absenceNoteCountsPerAnswerTheHintAboutAlleOnlyWithSomebodyAbsent() {
+        assertEquals("1 abgemeldet, 1 eventuell. «Alle» lässt Abgemeldete aus.", absenceNote(announced))
+        assertEquals("1 eventuell.", absenceNote(listOf(announced[2])))
+        assertEquals("", absenceNote(listOf(announced[0])))
+    }
 }

@@ -25,6 +25,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import ch.getu.api.models.Absence
 import ch.getu.app.logic.AbsenceKind
+import ch.getu.app.logic.text
 import ch.getu.api.models.Day
 import ch.getu.api.models.ListHeadCoaches200ResponseInner
 import ch.getu.api.models.SetMyAbsencesRequest
@@ -153,7 +154,7 @@ fun MeineScreen(me: Me, snack: SnackbarHostState, onBack: () -> Unit, vm: MeineV
                     GCard {
                         Column(Modifier.padding(Tok.space4).semantics { contentDescription = "Verfügbarkeit ${formatDay(date)}" }, Arrangement.spacedBy(Tok.space2)) {
                             Text(formatDay(date), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
-                            day?.calendar?.forEach { Muted(it.label) }
+                            day?.calendar?.forEach { Muted(it.text) }
                             GSegmented(listOf("Abwesend", "Eventuell", "Anwesend"), listOf(AbsenceKind.A, AbsenceKind.E, AbsenceKind.P).indexOf(kind), { set(date, nextAnswer(kind, listOf(AbsenceKind.A, AbsenceKind.E, AbsenceKind.P)[it])) })
                             if (leads) Pill("eingeteilt", fg = Tok.petrol)
                             if (kind == null && !leads) Muted("keine Angabe")
