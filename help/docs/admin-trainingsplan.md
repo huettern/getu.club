@@ -63,6 +63,18 @@ Die Stammleitung leitet eine Gruppe normalerweise. Du brauchst sie, damit die Ap
 
 Klicke in der Spalte «Stamm» auf das Feld und wähle die Personen. Pro Trainingszeit gibt es eine Spalte. Wer für einen Tag «Abwesend» eingetragen hat, wird an diesem Tag nicht eingeteilt.
 
+### Leute wechseln sich ab {#rhythmus}
+
+Neben jeder gewählten Person steht der Rhythmus, zuerst «jede Woche». Klicke darauf, um ihn zu ändern:
+
+1. Wähle bei «Alle … Wochen» die Zahl der Wochen, zum Beispiel 2.
+2. Wähle bei «Ab» den ersten Einsatz.
+3. Wähle bei «Bis» «ohne Ende» oder ein Datum.
+
+«Nächste Einsätze» zeigt gleich, welche Tage das sind. Wechseln sich zwei Personen ab, gib beiden «alle 2 Wochen» und der zweiten ein «Ab» eine Woche später. In derselben Gruppe können andere weiterhin jede Woche leiten.
+
+Die App zählt Kalenderwochen ab dem Startdatum. Ferien und der Jahreswechsel verschieben den Rhythmus nicht. Ist an einem Tag niemand an der Reihe, bleibt der Platz offen.
+
 Auch hier gilt: Bestehende Termine ändern sich nicht von selbst.
 
 **Ohne Stammleitung** sind neue Termine unbesetzt, und jemand muss sie [übernehmen](leiterplanung.md).

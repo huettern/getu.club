@@ -37,6 +37,12 @@ Unter «Meine Einsätze» findest du «Meine Verfügbarkeit».
 
 **Heute krank?** Trage dich als «Abwesend» ein und melde dich direkt bei der Hauptleitung. Die App tut das nicht für dich.
 
+## Übersicht (Hauptleitung und Admin) {#uebersicht}
+
+Im Web zeigt «Leiterplanung», «Übersicht» einen Monat als Tabelle: Tage in den Zeilen, Leiterinnen und Leiter in den Spalten. In jedem Feld steht die Gruppe, «Abwesend», «Eventuell» oder nichts. Tage mit offenen Plätzen sind hervorgehoben.
+
+Klicke an einem solchen Tag auf das Feld einer Person und dann bei der Gruppe auf «Zuteilen». Leitet die Person zur gleichen Zeit schon eine Gruppe, lehnt die App ab.
+
 ## Meine Einsätze zählen
 
 «Statistik und Verlauf» zeigt deine Einsätze und Fahrten in einem Zeitraum. Gezählt werden Trainingszeiten, in denen du in der Anwesenheit als Leitung erfasst bist. Zwei Gruppen zur gleichen Zeit zählen einmal. Zwei Trainingszeiten am gleichen Tag zählen zweimal. Wettkampf, Trainingstag und Lagertag zählen einmal pro Tag. Die [Entschädigung](admin-entschaedigung.md) zählt gleich. Beträge siehst du hier nicht.

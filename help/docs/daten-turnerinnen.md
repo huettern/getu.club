@@ -8,6 +8,7 @@ Diese Seite ist für Eltern, für Turner:innen und für alle, die danach gefragt
 
 - Name und Gruppe
 - Anwesenheit: an welchen Tagen die Person im Training, am Wettkampf oder im Lager war
+- Abmeldungen: für welche Tage die Person als «Abwesend» oder «Eventuell» gemeldet ist, ohne Grund
 - J+S-Nummer, wenn der Verein sie einträgt. *J+S* ist Jugend+Sport, das Förderprogramm des Bundes.
 - Wettkämpfe: Kategorie, Geräte und Noten
 - Übungen und Listen, die der Person zugewiesen sind
@@ -16,7 +17,7 @@ Für Geburtsdatum, Adresse, Fotos oder Gesundheitsdaten gibt es keine Felder. In
 
 ## Wer sieht die Daten?
 
-- **Alle Leiterinnen und Leiter des Vereins** sehen Name, Gruppe, Anwesenheit, zugewiesene Übungen und Wettkampfresultate.
+- **Alle Leiterinnen und Leiter des Vereins** sehen Name, Gruppe, Anwesenheit, Abmeldungen, zugewiesene Übungen und Wettkampfresultate.
 - **Die J+S-Nummer** sieht man nur in der Rolle J+S-Coach.
 - **Eltern und Turner:innen** brauchen kein Login und sehen die Daten nicht in der App.
 - **Jugend+Sport** bekommt Daten nur, wenn der Verein selbst eine Datei in der NDS hochlädt, der Datenbank von J+S. In der Datei stehen J+S-Nummer, Funktion, Datum, Zeit, Dauer und Ort der Trainings, keine Namen.
@@ -24,7 +25,7 @@ Für Geburtsdatum, Adresse, Fotos oder Gesundheitsdaten gibt es keine Felder. In
 
 ## Wie lange bleiben sie?
 
-Die App löscht diese Daten nicht nach einer festen Frist. Hört jemand auf, kann der Verein die Person [archivieren](admin-turnerinnen.md). Sie verschwindet dann aus der Anwesenheitsliste. Die bisherigen Anwesenheiten bleiben gespeichert.
+Abmeldungen löscht die App 90 Tage nach dem Tag, für den sie gelten. Die anderen Daten löscht sie nicht nach einer festen Frist. Hört jemand auf, kann der Verein die Person [archivieren](admin-turnerinnen.md). Sie verschwindet dann aus der Anwesenheitsliste. Die bisherigen Anwesenheiten bleiben gespeichert.
 
 ## Wie werden sie berichtigt oder gelöscht?
 

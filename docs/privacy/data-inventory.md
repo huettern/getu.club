@@ -74,8 +74,10 @@ The club keys the person holds (`clubKeys`, Android; `KeyModel`, iOS) stay in me
 | training_time, session, group_session (times, dates, weekdays, status, edited, resources) | schedule | structure | keep |
 | facility.resources | apparatus counts | structure | keep |
 | packet_getu_group.rotation, per_session; group.coaches_needed | plan settings | structure | keep (GeTu packet settings) |
-| regular_coach, coach_slot (person_id, origin, until_time) | who coaches when | structure | keep (linkable to coach e-mail, see threat model §7) |
+| regular_coach (with `every_weeks`, `starts_on`, `ends_on`, `058`), coach_slot (person_id, origin, until_time) | who coaches when | structure | keep (linkable to coach e-mail, see threat model §7) |
 | absence (person_id, date, kind) | coach availability | structure | keep (same caveat) |
+| participant_absence (person_id, date, kind) (`058`) | a participant announced as absent or maybe absent on a date, by member id, no reason; a hint, never attendance (ADR 0029) **(M)** | structure | keep 90 days after the date; listed in the threat model §7 |
+| calendar_entry_group (entry_id, group_id) (`058`) | groups a calendar entry is limited to | structure | keep |
 | attendance_day.kind, duration_min, saved_by/at | day type | structure | kind moves to activity; keep |
 | attendance_group (date, group, session_id, recorded_by/at, empty) | recorded or not; `empty` = no training / nobody there | structure | keep (server needs it for reminders) |
 | attendance_group.skipped (`040`) | «nicht erfasst»: training took place, who was present not recorded; set only while the group has no attendance rows, cleared by `empty` | structure | keep (flag on date and group, like `empty`) |

@@ -42,6 +42,12 @@ Under «Meine Einsätze» you find «Meine Verfügbarkeit» (my availability).
 
 **Ill today?** Enter yourself as «Abwesend» and contact your head coach directly. The app does not do this for you.
 
+## Overview (head coaches and admins) {#uebersicht}
+
+On the web, «Leiterplanung», «Übersicht» (overview) shows a month as a table: days in the rows, coaches in the columns. Each cell shows the group, «Abwesend» (absent), «Eventuell» (maybe) or nothing. Days with open slots stand out.
+
+On such a day, click a person's cell and then «Zuteilen» (assign) next to the group. If the person already leads a group at that time, the app refuses.
+
 ## Counting your sessions
 
 «Statistik und Verlauf» (statistics and history) shows your sessions and rides in a period. It counts the training times for which attendance lists you as a coach. Two groups at the same time count once. Two training times on the same day count twice. A contest, training day or camp day counts once per day. [Pay](admin-pay.md) counts the same way. Amounts are not shown here.

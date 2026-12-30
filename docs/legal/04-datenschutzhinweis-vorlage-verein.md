@@ -14,7 +14,7 @@ Stand [Datum]
 
 Wir organisieren Trainings, Leitungen, Anwesenheiten und unsere Jugend+Sport-Kurse (J+S) mit der Plattform getu.club. Dafür bearbeiten wir:
 
-- **von Teilnehmenden**: Name, Geburtsjahr, Gruppe, Anwesenheit in Trainings und Anlässen, J+S-Personennummer;
+- **von Teilnehmenden**: Name, Geburtsjahr, Gruppe, Anwesenheit in Trainings und Anlässen, im Voraus gemeldete Abwesenheiten (Datum, «Abwesend» oder «Eventuell», ohne Grund), J+S-Personennummer;
 - **von Eltern**: Name und Kontakt für Rückfragen [falls erfasst];
 - **von Leiterinnen und Leitern**: Name, Kontakt, Rolle, Einsätze, Abwesenheiten, J+S-Personennummer und -Anerkennung, Entschädigung.
 
@@ -23,7 +23,7 @@ Die Anwesenheiten melden wir für J+S an die Nationale Datenbank Sport (NDS) des
 ## Wer die Daten sieht
 
 - Leiterinnen und Leiter sowie Admins unseres Vereins, soweit sie die Daten für ihre Aufgabe brauchen. J+S-Nummern und Entschädigungen sehen nur J+S-Coach und Admins.
-- Der Betreiber von getu.club bearbeitet die Daten in unserem Auftrag. Namen, Anwesenheiten und J+S-Angaben werden mit der Einführung der Verschlüsselung **Ende-zu-Ende verschlüsselt**; danach kann der Betreiber sie nicht lesen, ausser wir geben einen zeitlich begrenzten Support-Zugriff frei. Nicht verschlüsselt sind die Gruppenzugehörigkeit, wer Leitung hatte, wer fuhr (Mitglieds-Nummer) sowie die Anzahl Anwesende je Gruppe und Datum: Der Betreiber sieht das nur über eine ID, ohne Namen. Bis die Verschlüsselung eingeführt ist, sieht der Betreiber diese Daten, und Cloudflare sieht sie bei der Übertragung.
+- Der Betreiber von getu.club bearbeitet die Daten in unserem Auftrag. Namen, Anwesenheiten und J+S-Angaben werden mit der Einführung der Verschlüsselung **Ende-zu-Ende verschlüsselt**; danach kann der Betreiber sie nicht lesen, ausser wir geben einen zeitlich begrenzten Support-Zugriff frei. Nicht verschlüsselt sind die Gruppenzugehörigkeit, im Voraus gemeldete Abwesenheiten, wer Leitung hatte, wer fuhr (Mitglieds-Nummer) sowie die Anzahl Anwesende je Gruppe und Datum: Der Betreiber sieht das nur über eine ID, ohne Namen. Bis die Verschlüsselung eingeführt ist, sieht der Betreiber diese Daten, und Cloudflare sieht sie bei der Übertragung.
 - Admins unseres Vereins können die Plattform im Namen einer Leiterin oder eines Leiters sehen und bedienen (zum Beispiel, um eine telefonisch gemeldete Abwesenheit einzutragen). Das wird mit beiden Namen im Protokoll festgehalten; die betroffene Person wird nicht benachrichtigt.
 - Jeder Zugriff im Rahmen einer Support-Freigabe ist nur lesend, zeitlich begrenzt und wird ohne Inhalte protokolliert.
 - Das BASPO über den NDS-Export (nur J+S-Nummer, Funktion, Datum, Dauer, Ort).

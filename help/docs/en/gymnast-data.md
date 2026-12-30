@@ -13,6 +13,7 @@ This page is for parents, for gymnasts and for anyone they ask.
 
 - Name and group
 - Attendance: on which days the person was at training, at a contest or at a camp
+- Planned absences: the days for which the person is entered as absent or maybe, without a reason
 - The J+S number, if the club enters it. *J+S* is Jugend+Sport, the Swiss federal youth sport programme.
 - Contests: category, apparatus and scores
 - Routines and lists assigned to the person
@@ -21,7 +22,7 @@ There are no fields for date of birth, address, photos or health data. Such deta
 
 ## Who sees the data?
 
-- **All coaches of the club** see the name, group, attendance, assigned routines and contest results.
+- **All coaches of the club** see the name, group, attendance, planned absences, assigned routines and contest results.
 - **The J+S number** is visible only in the role J+S-Coach.
 - **Parents and gymnasts** do not need a login and do not see the data in the app.
 - **Jugend+Sport** gets data only if the club itself uploads a file to the NDS, the database of J+S. The file holds the J+S number, function, date, time, duration and place of the trainings, no names.
@@ -29,7 +30,7 @@ There are no fields for date of birth, address, photos or health data. Such deta
 
 ## How long is it kept?
 
-The app does not delete this data after a fixed period. When someone stops, the club can [archive](admin-gymnasts.md) the person. They then disappear from the attendance list. Past attendance stays stored.
+The app deletes planned absences 90 days after the day they apply to. It does not delete the other data after a fixed period. When someone stops, the club can [archive](admin-gymnasts.md) the person. They then disappear from the attendance list. Past attendance stays stored.
 
 ## How is it corrected or deleted?
 

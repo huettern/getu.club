@@ -68,6 +68,18 @@ The regular coaches («Stammleitung») normally lead a group. You need them so t
 
 Click the field in the column «Stamm» and choose the people. There is one column per training time. Anyone marked «Abwesend» (absent) for a day is not scheduled on that day.
 
+### Coaches who take turns {#rhythmus}
+
+Next to each chosen person you see the rhythm, at first «jede Woche» (every week). Click it to change it:
+
+1. Under «Alle … Wochen» (every … weeks), choose the number of weeks, for example 2.
+2. Under «Ab» (from), choose the first session.
+3. Under «Bis» (until), choose «ohne Ende» (no end) or a date.
+
+«Nächste Einsätze» (next sessions) shows at once which days these are. If two people take turns, give both «alle 2 Wochen» (every 2 weeks) and let the second start one week later. Others in the same group can still lead every week.
+
+The app counts calendar weeks from the start date. Holidays and the turn of the year do not shift the rhythm. If it is nobody's turn on a day, the slot stays open.
+
 Here too, existing sessions do not change by themselves.
 
 **Without regular coaches** new sessions have no coach, and someone has to [take them on](coach-planning.md).

@@ -39,6 +39,7 @@ Metadata that stays in plaintext after encryption. Sources: [threat model, secti
 
 - Number and timing of trainings, groups and slots, and which member id holds which slot.
 - Coach slots and absences by member id, with the absence kind.
+- Planned absences of participants by member id: date and «absent» or «maybe», no reason. Deleted 90 days after the date.
 - Who led and who drove each group activity, by member id.
 - Group membership by member id (`participation`).
 - Colour keys, facility resources and plan settings.

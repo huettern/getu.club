@@ -8,7 +8,7 @@ Hier hältst du fest, wer im Training war und wer geleitet hat. Alle Leiterinnen
 
 1. Öffne «Anwesenheit». Die App zeigt das heutige Training oder das letzte, das noch offen ist. Steht oben «Mit Passwort entsperren», [entsperre](schluessel.md#entsperren) zuerst.
 2. Anderer Tag? Tippe auf «‹» oder «›», oder tippe auf das Datum für den Monatskalender. Zukünftige Tage gehen nicht.
-3. Tippe bei der Gruppe alle Namen an, die da sind. «Alle» und «Keine» wählen alles auf einmal.
+3. Tippe bei der Gruppe alle Namen an, die da sind. «Alle» und «Keine» wählen alles auf einmal. Bei Namen mit «abgemeldet» oder «eventuell» hat jemand eine [Abmeldung](trainingsplan.md#abmelden) eingetragen; «Alle» lässt Abgemeldete aus.
 4. Prüfe die «Leitung». Die Namen kommen aus dem Trainingsplan. Stimmen sie, tippe auf «Leitung bestätigen». Sonst nimmst du mit «×» jemanden weg oder fügst mit «+ Leitung» jemanden hinzu.
 5. Tippe auf «Speichern».
 

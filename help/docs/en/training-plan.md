@@ -24,6 +24,18 @@ Below the table you find each day with its coaches, absences and notes from the 
 
 Each training offers «Übernehmen» (take over), «Abgeben» (give up) and «Früher gehen…» (leave early). On the phone, tap the group first. There you also find «Ich bin an diesem Tag abwesend» (I am absent on this day): it gives up all your trainings on that day. The rules are under [Coach planning](coach-planning.md).
 
+## Signing off gymnasts {#abmelden}
+
+Will someone miss a coming training? Every coach can enter it:
+
+1. Open the day and tap «Turner:in abmelden» (sign off gymnast) in the group. On the phone, tap the group first.
+2. Choose the person and «Abwesend» (absent) or «Eventuell» (maybe).
+3. Choose «Von» (from) and «Bis» (to) and tap «Speichern» (save).
+
+The entry is then shown with the training and in [Attendance](attendance.md). It is only a note and never counts as recorded attendance. If the person does come, tap their name and choose «Kommt» (comes).
+
+You cannot enter a reason. The app deletes the entry 90 days after the training.
+
 ## Changing a single training (head coaches and admins)
 
 1. Tap «Bearbeiten» (edit) next to the training. On the phone, tap the group, then «Termin bearbeiten» (edit session).

@@ -19,6 +19,18 @@ Unter der Tabelle stehen die einzelnen Tage mit der Leitung, Abwesenheiten und H
 
 Beim einzelnen Training findest du «Übernehmen», «Abgeben» und «Früher gehen…». Am Telefon tippst du zuerst auf die Gruppe. Dort findest du auch «Ich bin an diesem Tag abwesend»: Damit gibst du alle deine Trainings an diesem Tag ab. Die Regeln stehen unter [Leiterplanung](leiterplanung.md).
 
+## Turner:innen abmelden {#abmelden}
+
+Fehlt jemand an einem kommenden Training? Alle Leiterinnen und Leiter können das eintragen:
+
+1. Öffne den Tag und tippe bei der Gruppe auf «Turner:in abmelden». Am Telefon tippst du zuerst auf die Gruppe.
+2. Wähle die Person und «Abwesend» oder «Eventuell».
+3. Wähle Von und Bis und tippe auf «Speichern».
+
+Die Abmeldung steht dann beim Training und in der [Anwesenheit](anwesenheit.md). Sie ist nur ein Hinweis und zählt nie als erfasste Anwesenheit. Kommt die Person doch, tippe auf ihren Namen und wähle «Kommt».
+
+Einen Grund kannst du nicht eintragen. 90 Tage nach dem Training löscht die App die Abmeldung.
+
 ## Ein einzelnes Training ändern (Hauptleitung und Admin)
 
 1. Tippe beim Training auf «Bearbeiten». Am Telefon tippst du auf die Gruppe und dann auf «Termin bearbeiten».
