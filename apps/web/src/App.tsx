@@ -190,7 +190,7 @@ function Layout() {
         {actErr && <p className="error" role="alert">{actErr}</p>}
         {me.data.club && <p className="clubbar" title={me.data.club.name}>{me.data.club.hasLogo && <img src={logoUrl()} alt="" />}{me.data.club.name}</p>}
         {!sup && !me.data.actingBy && !me.data.emailVerified && <EmailBanner me={who} />}
-        {!sup && <KeyBar me={who} />}
+        {!sup && <KeyBar me={who} locked={locked} />}
         {locked ? <KeyNotice me={who} /> : <OpenSwitch.Provider value={openSwitch}><Outlet context={who} /></OpenSwitch.Provider>}
       </main>
     </div>

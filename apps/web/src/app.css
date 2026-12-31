@@ -1206,3 +1206,11 @@ fieldset.bare { display: contents; }
 .covtab tr.gap > * { background: var(--surface); }
 .covtab small.amber { display: block; color: var(--amber); font-weight: 700; }
 .covtab .cellbtn { min-width: 64px; min-height: 44px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+
+/* New pages: the locked key, «Optionen» and «Schlüssel». */
+.key-line { flex-wrap: wrap; }
+.key-line p { flex-basis: 200px; }
+.key-line .link { min-width: 44px; }
+.unlock-alt { margin: 0; border-top: 1px solid var(--line); padding-top: var(--space-2); }
+.unlock-card { display: flex; flex-direction: column; gap: var(--space-4); max-width: 480px; margin: var(--space-6) auto; padding: var(--space-6); }
+.unlock-card > h2, .unlock-card > p { margin: 0; }

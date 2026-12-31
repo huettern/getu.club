@@ -6,7 +6,6 @@ import { fmt, keyProblem, nextDown } from './contest'
 import { keyState, useKeyState } from './crypto/store'
 import { errText, FAILURES, toastText } from './act'
 import { gradeSaver, GradeSaver } from './gradeSave'
-import { Sheet } from './Sheet'
 import { UnlockForm } from './KeyBar'
 
 /** Creating, editing, going live and closing are for the head coach (ADR 0019 §4). */
@@ -56,14 +55,13 @@ export function useKeyProblem() {
 }
 
 export function KeyNotice({ problem, me }: { problem: string; me: Me }) {
-  const [open, setOpen] = useState(false)
   if (problem !== 'locked') return <p role="alert" className="card ct-notice error">{problem}</p>
   return (
-    <div className="card ct-notice" role="alert">
-      <p>Dein Schlüssel ist gesperrt. Entsperre ihn, damit du die Wettkämpfe lesen kannst.</p>
-      <button type="button" className="btn primary" onClick={() => setOpen(true)}>Entsperren</button>
-      {open && <Sheet label="Entsperren" modal head={<h2>Schlüssel entsperren</h2>} onClose={() => setOpen(false)}><UnlockForm me={me} /></Sheet>}
-    </div>
+    <section className="card unlock-card" aria-labelledby="unlock-h">
+      <h2 id="unlock-h">Entsperre die Wettkämpfe</h2>
+      <p className="muted">Noten und Ranglisten sind verschlüsselt. Nach dem Neuladen braucht dein Schlüssel nochmals dein Passwort.</p>
+      <UnlockForm me={me} />
+    </section>
   )
 }
 

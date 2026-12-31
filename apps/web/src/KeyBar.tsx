@@ -1,6 +1,6 @@
-import { FormEvent, useEffect, useState } from 'react'
+import { FormEvent, useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Link } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ApiError, Me } from './api'
 import { RosterError } from './crypto/roster'
@@ -47,7 +47,8 @@ export const unlockError = (e: unknown) =>
         : 'Das hat nicht geklappt. Prüfe dein Passwort oder dein Blatt.'
 
 /** Opens the key again after a reload, with the password or the recovery sheet; after a password reset only the sheet works. */
-export function UnlockForm({ me }: { me: Me }) {
+export function UnlockForm({ me, submitLabel = 'Entsperren' }: { me: Me; submitLabel?: string }) {
+  const errId = useId()
   const { recoveryNeeded, pending } = useKeyState()
   const askPassword = recoveryNeeded && !pending
   const [bySheet, setBySheet] = useState(false)
@@ -81,11 +82,13 @@ export function UnlockForm({ me }: { me: Me }) {
   return (
     <form className="auth-form" onSubmit={submit}>
       {recoveryNeeded && <p>Du hast ein neues Passwort gesetzt. Um deine Schlüssel zu öffnen, brauchst du dein Wiederherstellungsblatt.</p>}
-      <label>{byPassword ? 'Passwort' : 'Wiederherstellungsblatt (alle Zeichen)'}<input data-autofocus name="v" type={byPassword ? 'password' : 'text'} autoComplete={byPassword ? 'current-password' : 'off'} autoCapitalize="none" spellCheck={false} required aria-describedby="unlock-err" /></label>
+      <label>{byPassword ? 'Login-Passwort' : 'Wiederherstellungsblatt (alle Zeichen)'}<input data-autofocus name="v" type={byPassword ? 'password' : 'text'} autoComplete={byPassword ? 'current-password' : 'off'} autoCapitalize="none" spellCheck={false} required aria-describedby={errId} /></label>
       {askPassword && <label>Dein neues Passwort<input name="pw" type="password" autoComplete="current-password" required /></label>}
-      <p id="unlock-err" role="alert" className="error">{err}{isUpgrade(err) && <> <HelpLink id="altes-passwort" /></>}</p>
-      <button className="btn primary" disabled={busy}>{busy ? 'Einen Moment …' : 'Entsperren'}</button>
-      {!recoveryNeeded && <button type="button" className="btn" onClick={() => setBySheet(byPassword)}>{byPassword ? 'Mit dem Blatt entsperren' : 'Mit dem Passwort entsperren'}</button>}
+      <p id={errId} role="alert" className="error">{err}{isUpgrade(err) && <> <HelpLink id="altes-passwort" /></>}</p>
+      <button className="btn primary" disabled={busy}>{busy ? 'Einen Moment …' : submitLabel}</button>
+      {!recoveryNeeded && (
+        <p className="unlock-alt muted">{byPassword && 'Passwort neu gesetzt? '}<button type="button" className="link" onClick={() => setBySheet(byPassword)}>{byPassword ? 'Mit dem Wiederherstellungsblatt entsperren' : 'Mit dem Passwort entsperren'}</button></p>
+      )}
       {recoveryNeeded && (
         <button type="button" className="btn" disabled={busy} onClick={(e) => newKey(e.currentTarget.form!)}>
           Ich habe das Blatt nicht mehr
@@ -130,21 +133,44 @@ const WARN = {
   own: 'Der Schlüssel, den dein Verein für dich verwahrt, ist nicht dein Schlüssel.',
 }
 
-/** In place of the club pages while this device holds none of the club's keys and the server sends no names (ADR 0020); KeyBar above has the buttons. */
+const LOCK = <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+
+// Hiding the «locked» line lasts for this tab; a browser that refuses storage shows the line again.
+const hideKey = (me: Me) => 'key-line-hidden:' + me.accountId
+const lineHidden = (me: Me) => {
+  try {
+    return !!sessionStorage.getItem(hideKey(me))
+  } catch {
+    return false
+  }
+}
+
+/** In place of the club pages while this device holds none of the club's keys and the server sends no names (ADR 0020). */
 export function KeyNotice({ me }: { me: Me }) {
   const { acct, pending } = useKeyState()
   return (
     <div className="card" role="status">
       <h2>Vereinsdaten sind verschlüsselt</h2>
       <p>{acct ? 'Dieses Gerät hat noch keinen Schlüssel deines Vereins. Warte, bis ein Admin ihn dir freigibt, und lade die Seite dann neu.' : pending ? 'Dein Schlüssel wird geöffnet …' : 'Entsperre oder richte zuerst deinen Schlüssel ein.'}</p>
+      {!acct && !pending && <button type="button" className="btn" onClick={() => setKeyState({ unlock: 'open' })}>Entsperren</button>}
       {me.roles.includes('club_admin') && <Link className="btn" to="/admin/schluessel">Schlüssel verwalten</Link>}
     </div>
   )
 }
 
 /** Key state in the shell: set up or open the key after a login, show a recovery sheet once, warn about a bad roster, and point the admin to what waits. */
-export function KeyBar({ me }: { me: Me }) {
+export function KeyBar({ me, locked }: { me: Me; locked?: boolean }) {
   const st = useKeyState()
+  const path = useLocation().pathname
+  const [hidden, setHidden] = useState(() => lineHidden(me))
+  const hide = () => {
+    try {
+      sessionStorage.setItem(hideKey(me), '1')
+    } catch { /* The line stays hidden until the next reload. */ }
+    setHidden(true)
+  }
+  // These pages ask for the password in the page itself; `locked` means `KeyNotice` stands in for the page, so «Lesen geht» would be wrong.
+  const asks = locked || path === '/admin/schluessel' || path.startsWith('/wettkaempfe')
   const club = useClub(me)
   useEffect(() => {
     if (!st.pending || st.acct || st.recoveryNeeded) return
@@ -162,11 +188,13 @@ export function KeyBar({ me }: { me: Me }) {
       {c && c.readOnly.length > 0 && <div className="email-banner" role="alert"><p>Der Server bietet für deinen Verein einen älteren Schlüssel an, als dieses Gerät schon kannte. Du kannst lesen, aber nichts Verschlüsseltes speichern. Ein Admin kann das in der Web-App mit «Schlüssel erneuern» beheben.</p>{admin && <Link className="btn" to="/admin/schluessel">Schlüssel erneuern</Link>}</div>}
       {warn && <div className="email-banner" role="alert"><p><strong>Warnung.</strong> {warn} Gib vorerst keine Daten ein und sprich mit deinem Admin.</p></div>}
       {/* shortcut: a locked key is assumed to mean an account key exists (the server is not asked), so a member who never set one up sees this too; ask `GET /account/key` if that matters */}
-      {!st.acct && !st.pending && !st.recoveryNeeded && (
-        <div className="email-banner" role="region" aria-label="Schlüssel">
-          {/* Until the contract release a locked tab reads plaintext and writes without ciphertext (api.ts `read`/`seal`); after it the club pages give way to `KeyNotice`. */}
-          <p>Dein Schlüssel ist gesperrt, zum Beispiel nach dem Neuladen. Entsperre ihn mit deinem Login-Passwort, damit neue Einträge verschlüsselt gespeichert werden. <HelpLink id="entsperren">Was ist das?</HelpLink></p>
-          <button type="button" className="btn" onClick={() => setKeyState({ unlock: 'open' })}>Mit Passwort entsperren</button>
+      {!st.acct && !st.pending && !st.recoveryNeeded && !asks && !hidden && (
+        <div className="email-banner key-line" role="region" aria-label="Schlüssel">
+          {LOCK}
+          {/* Until the contract release a locked tab reads plaintext and writes without ciphertext (api.ts `read`/`seal`). */}
+          <p>Dein Schlüssel ist gesperrt. Lesen geht, beim Speichern fragen wir nach dem Passwort.</p>
+          <button type="button" className="btn" onClick={() => setKeyState({ unlock: 'open' })}>Entsperren</button>
+          <button type="button" className="link quiet" aria-label="Hinweis ausblenden" onClick={hide}>✕</button>
         </div>
       )}
       {st.acct && c?.roster.head && st.fields && !st.fields.held.size && me.name !== '' && (
@@ -176,9 +204,9 @@ export function KeyBar({ me }: { me: Me }) {
       {todo && <div className="email-banner" role="region" aria-label="Schlüssel"><p>Bei den Vereinsschlüsseln wartet etwas auf dich.</p><Link className="btn" to="/admin/schluessel">Schlüssel verwalten</Link></div>}
       {/* At the end of the body, so it lies over a form's own sheet whose save waits for it. */}
       {st.unlock && !st.acct && createPortal(
-        <Sheet label="Entsperren" modal head={<WithHelp id="entsperren"><h2>Schlüssel entsperren</h2></WithHelp>} onClose={() => setKeyState({ unlock: undefined })}>
-          {st.unlock === 'save' && <p>Entsperre deinen Schlüssel, dann wird gespeichert. Deine Eingaben bleiben erhalten.</p>}
-          <UnlockForm me={me} />
+        <Sheet label="Entsperren" modal head={<WithHelp id="entsperren"><h2>{st.unlock === 'save' ? 'Entsperren und speichern' : 'Schlüssel entsperren'}</h2></WithHelp>} onClose={() => setKeyState({ unlock: undefined })}>
+          {st.unlock === 'save' && <p>Namen speichern wir nur verschlüsselt. Deine Eingaben bleiben erhalten.</p>}
+          <UnlockForm me={me} submitLabel={st.unlock === 'save' ? 'Entsperren und speichern' : undefined} />
         </Sheet>, document.body)}
       {st.sheet && createPortal(
         <Sheet label="Wiederherstellungsblatt" modal head={<h2>{st.sheet.club ? 'Wiederherstellungsblatt des Vereins' : 'Dein Wiederherstellungsblatt'}</h2>} onClose={close}>

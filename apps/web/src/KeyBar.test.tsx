@@ -12,13 +12,20 @@ vi.mock('./crypto/store', async (orig) => ({ ...(await orig<object>()), useKeySt
 vi.mock('./crypto/flow', async (orig) => ({ ...(await orig<object>()), ownKeyWarning: () => false }))
 
 const me = (roles: Me['roles']) => ({ id: 'p', accountId: 'a', name: 'Test', roles, club: { id: 'c' } }) as unknown as Me
-const html = (roles: Me['roles'], qc = new QueryClient()) => renderToStaticMarkup(<MemoryRouter><QueryClientProvider client={qc}><KeyBar me={me(roles)} /></QueryClientProvider></MemoryRouter>)
+const html = (roles: Me['roles'], qc = new QueryClient(), path = '/', locked = false) => renderToStaticMarkup(<MemoryRouter initialEntries={[path]}><QueryClientProvider client={qc}><KeyBar me={me(roles)} locked={locked} /></QueryClientProvider></MemoryRouter>)
 
 describe('locked key banner', () => {
   it.each([['coach'], ['club_admin']] as const)('shows to a non-admin (%s) and an admin', (role) => {
     const h = html([role])
-    expect(h).toContain('Mit Passwort entsperren')
-    expect(h).toContain('/hilfe/schluessel/')
+    expect(h).toContain('Lesen geht, beim Speichern fragen wir nach dem Passwort.')
+    expect(h).toContain('aria-label="Hinweis ausblenden"')
+  })
+  it.each(['/admin/schluessel', '/wettkaempfe', '/wettkaempfe/x'])('is not on %s, which asks in the page', (path) => expect(html(['club_admin'], undefined, path)).toBe(''))
+  it('is not there when the key notice stands in for the page', () => expect(html(['coach'], undefined, '/', true)).toBe(''))
+  it('stays hidden in a tab that closed it', () => {
+    vi.stubGlobal('sessionStorage', { getItem: (k: string) => (k === 'key-line-hidden:a' ? '1' : null) })
+    expect(html(['coach'])).toBe('')
+    vi.unstubAllGlobals()
   })
 })
 
