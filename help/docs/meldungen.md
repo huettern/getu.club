@@ -8,7 +8,7 @@
 | --- | --- | --- |
 | «Zu viele Fehlversuche …» | Die Anmeldung ist kurz gesperrt. | Warte so lange, wie dort steht. |
 | «… Falls dein Konto noch das alte Passwortverfahren nutzt, bekommst du eine E-Mail mit einem Link.» | E-Mail oder Passwort stimmt nicht, oder dein Passwort ist noch von früher. | Prüfe beides. Schau auch in dein Postfach: [Altes Passwort](schluessel.md#altes-passwort). |
-| «Dieser Link ist nicht mehr gültig» | Der Link ist benutzt, abgelaufen oder widerrufen. | Siehe [Zum ersten Mal anmelden](anmelden.md#zum-ersten-mal-anmelden). |
+| «Dieser Link ist nicht mehr gültig» | Der Link ist benutzt, abgelaufen oder widerrufen. | Siehe [Zum ersten Mal anmelden](anmelden.md#zum-ersten-mal-anmelden) oder, bei einem Beitrittslink, [Beitreten](anmelden.md#beitreten). |
 | «Neu meldest du dich mit E-Mail an» | Deine E-Mail-Adresse ist noch nicht bestätigt. | Gib sie ein und [bestätige sie](anmelden.md#email-bestaetigen). Dabei setzt du ein neues Passwort. «Später, weiter zu GeTu» geht nur bis zum angezeigten Datum. |
 | «Dein letztes Blatt hast du nicht bestätigt. …» | Du bekommst ein neues Wiederherstellungsblatt. Das alte gilt nicht mehr. | Sichere das neue: [Mein Wiederherstellungsblatt](schluessel.md#wiederherstellungsblatt). |
 | «Gesperrt» bei einem Verein | Dieser Verein ist zurzeit für alle gesperrt. | Frag bei deinem Verein nach. |

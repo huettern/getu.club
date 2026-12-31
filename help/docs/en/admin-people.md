@@ -24,6 +24,45 @@ If the e-mail does not arrive, click «Link kopieren» (copy link) and pass the 
 
 Once the person has set a password, they may still need you to release the club keys. See [Waiting for release](keys.md#freigabe).
 
+## A join link for several people {#beitrittslinks}
+
+With a join link («Beitrittslink»), coaches add themselves. For example, you post one link in the coaches' chat. This works only on the website, not in the phone apps.
+
+If someone is already in the list, use [«Einladen»](#inviting-someone) (invite) for them. Otherwise the join link creates a second person.
+
+### Creating a link
+
+1. Open «Optionen», «Personen und Logins» and go down to «Beitrittslinks» (join links).
+2. Choose «Rolle für den Link» (role for the link): Leitung (coach) or Hauptleitung (head coach). You have to invite admins one by one.
+3. In «Gültig (Tage, 1 bis 30)» (valid, days, 1 to 30), enter how long the link works.
+4. Tick «Nur einmal verwendbar» (can be used only once) if the link is for one person only.
+5. Leave «Ein Admin muss jede Person freigeben» (an admin must approve each person) ticked if you want to check each person first.
+6. Click «Beitrittslink erstellen» (create join link), then «Link kopieren» (copy link). The link is shown only once.
+
+!!! warning "Without approval, everyone with the link gets in"
+    If you untick «Ein Admin muss jede Person freigeben», everyone who has the link gets into the club and then sees its data. This is also true if someone forwards the link.
+
+What people do with the link is explained under [Joining with a join link](login.md#beitreten).
+
+Does it say «Beitrittslinks brauchen den E-Mail-Versand, und der ist auf diesem Server ausgeschaltet.» (join links need e-mail delivery, which is switched off on this server)? Then you cannot create join links. Add people with «+ Person».
+
+### Deleting a link
+
+The list under «Beitrittslinks» shows all links that still work. You cannot change a link. Click «Löschen» (delete) and create a new one. The deleted link stops working at once, also for people who have not confirmed their e-mail yet. Open requests stay.
+
+### Open requests {#offene-anfragen}
+
+If the link needs approval, the people are listed above the list of people under «Offene Anfragen» (open requests). You do not get an e-mail about it, so check the page yourself.
+
+1. Check the name, e-mail and role. If the person is already in the list, refuse and use «Einladen».
+2. Click «Annehmen» (accept) or «Ablehnen» (refuse).
+
+- **Accept:** the person is in the club and gets an e-mail. If they have no password yet, they set it through the link in it.
+- **Refuse:** the request is deleted. The person gets **no** e-mail. Tell them yourself. If the link could be used only once, it is used up.
+- **Do nothing:** the request is deleted after 30 days.
+
+«Annehmen» does not hand over any club keys yet. Once the person has set a password, they may be listed under [«Wartet auf Freigabe»](keys.md#freigabe) (waiting for release). This also applies to people who joined without approval. Their name is stored unencrypted at first, until you [encrypt the data](keys.md#daten-verschluesseln) under «Schlüssel» (keys).
+
 ## Roles {#rollen}
 
 The role («Rolle») decides what someone may see and change in the app. That way not every coach sees the pay, for example. Give each person only the role they need for their task.

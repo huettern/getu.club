@@ -2,7 +2,7 @@
 
 *[English](en/login.md)*
 
-Einem bestehenden Verein kannst du nicht selbst beitreten. Ein Admin deines Vereins lädt dich ein. Benutzt dein Verein GeTu.club noch nicht? Siehe [Verein registrieren](verein-registrieren.md).
+In einen bestehenden Verein kommst du über einen Admin: Er lädt dich ein oder gibt dir einen [Beitrittslink](#beitreten). Benutzt dein Verein GeTu.club noch nicht? Siehe [Verein registrieren](verein-registrieren.md).
 
 ## Zum ersten Mal anmelden
 
@@ -16,6 +16,24 @@ Am Schluss zeigt die App meist ein Blatt, das nur einmal erscheint. Halte einen 
 6. Verschlüsselt dein Verein seine Daten, muss dich ein Admin noch [freigeben](schluessel.md#freigabe). Sag einem Admin, dass du dich angemeldet hast. Bis dahin steht statt der Namen «(nicht lesbar)», und du siehst keine Wettkämpfe. Es ist nichts verloren.
 
 Steht dort «Dieser Link ist nicht mehr gültig»? Hast du noch nie ein Passwort gesetzt, bitte einen Admin deines Vereins um einen neuen Link. Hattest du schon eines, tippe auf «Neuen Link anfordern».
+
+## Mit einem Beitrittslink beitreten {#beitreten}
+
+Hast du von deinem Verein einen Beitrittslink bekommen, zum Beispiel im Leiter-Chat? Dann trägst du dich selbst ein. Das geht auf der Website, nicht in den Telefon-Apps.
+
+1. Öffne den Link. Du siehst den Verein, deine Rolle und ob dich ein Admin freigeben muss.
+2. Gib deine «E-Mail» ein und tippe auf «Weiter».
+3. Öffne den Link in der E-Mail. Er gilt höchstens 24 Stunden. Schau auch im Spam-Ordner nach.
+4. Gib «Vorname» und «Nachname» ein und tippe auf «Beitreten».
+
+So geht es weiter:
+
+- **Ohne Freigabe:** Du setzt gleich dein Passwort. Folge ab Schritt 2 [Zum ersten Mal anmelden](#zum-ersten-mal-anmelden). Hast du schon ein Passwort bei GeTu.club, melde dich damit an.
+- **Mit Freigabe:** Es steht «Anfrage gesendet». Nimmt dich ein Admin an, bekommst du eine E-Mail. Bei einer Absage kommt keine. Hörst du 30 Tage nichts, frag im Verein nach.
+
+Steht dort «Du bist schon dabei»? Dann gehört deine Adresse schon zum Verein. Melde dich an. Hast du noch kein Passwort, bitte einen Admin um eine Einladung.
+
+Steht dort «Dieser Link ist nicht mehr gültig»? Tippe auf «Neue E-Mail anfordern». Fehlt der Knopf, frag im Verein nach einem neuen Link.
 
 ## Anmelden
 

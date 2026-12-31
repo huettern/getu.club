@@ -21,6 +21,7 @@ These tasks work only in the browser:
 
 - Everything in the section «Admin». The apps open the browser for it: «Mehr» (more), «Optionen» (options), «Vereinsverwaltung» (club administration).
 - Creating a contest and choosing who competes. Use a computer for this.
+- Creating [API keys](api-keys.md) and joining with a [join link](login.md#beitreten).
 - Seeing the checksum of your key, which an admin compares before the [release](keys.md#freigabe).
 
 If the app says it is too old, install the new version. If the browser says «Diese Version von GeTu.club ist veraltet» (this version is out of date), tap «Neu laden» (reload).

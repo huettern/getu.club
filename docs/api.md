@@ -38,3 +38,43 @@ Everything not listed here keeps its v1 path, operationId, shape and problem cod
 | Names | Person and participant bodies and responses carry `firstName` and `lastName`. `name` is the display name, derived per club: the first name, or the first name and a short last-name prefix with a dot when first names collide («Lea Z.»). `name` is read-only |
 | Me tasks | `GET /me/tasks` opens to role coach. With `catchUp=true` it lists open attendance groups from the start of the current J+S course (or the season) instead of the last 14 days |
 | Attendance | A group may be saved as `skipped` («nicht erfasst»): the training took place, but nobody is recorded. It is not a gap and not an open group. Names, `empty: true` or `skipped: false` clear it. Version 1 shows it as recorded with nobody present |
+
+## Calling the API with a key (ADR 0031)
+
+A person makes an API key for themselves in the web app, under «Optionen». The token starts with `gtk_` and is shown once. Each key has a name, scopes and an expiry of 1 to 365 days. It acts as its owner, with the roles the owner holds now, in the club it was made in.
+
+Send it in the `Authorization` header:
+
+```sh
+curl -H "Authorization: Bearer gtk_PLACEHOLDER" http://localhost:8080/api/v2/people
+```
+
+- Only `/api/v2` accepts a key. `/api/v1` answers 403.
+- A `Bearer` header makes the request a key request, and the session cookie is ignored. Other schemes change nothing.
+- **401**: the key is unknown, malformed or expired. The server never falls back to the cookie.
+- **403**: the scope is missing, the route is not open to keys (see below), or the privacy agreement is not accepted.
+- **409**: the club is suspended.
+
+A key ends with every login of its owner: a password reset or change, a lock, a changed address, removal from the club, the loss of the last coach role, «Alle Sitzungen abmelden». «Alle Sitzungen abmelden» of a club ends the club's keys.
+
+### Scopes
+
+`<area>:read` allows `GET`. `<area>:write` allows every method, reading too.
+
+| Area | Covers |
+|---|---|
+| `people` | people, participants and head coaches |
+| `structure` | trainings, training times, groups, facilities and the group settings of the GeTu packet |
+| `trainingsplan` | the training plan |
+| `attendance` | attendance, without the J+S and pay routes |
+| `pay` | pay settlement (`/pay*`) |
+| `js` | J+S routes, the J+S number import, the attendance period and the attendance exports |
+| `elements`, `lists` | the element catalogue; exercise lists |
+
+Routes outside these areas are closed to keys: login, the own account and its keys, invites, join links, the logo, settings, the log, backups, feedback, support and the platform. So are all paths under `/me`.
+
+A key cannot give, take or lock a login. It cannot change roles or e-mail addresses, delete a person or send an invite. It can create a person with an address; an admin sends the invite.
+
+### Encryption
+
+A key holds no club keys and reads no sealed value. Until the plaintext columns are removed (R3 of ADR 0020), a read still shows names, labels, attendance lists and pay rates in clear. After that, they are empty or ciphertext. A write stores what it sends unencrypted until an admin seals it under «Schlüssel». A create or change that needs a sealed value, such as a training, a group or attendance, is 400 after that point. Contests cannot be reached with a key.

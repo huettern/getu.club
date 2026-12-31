@@ -16,6 +16,7 @@ Diese Aufgaben gehen nur im Browser:
 
 - Alles im Abschnitt «Admin». Die Apps öffnen dafür den Browser: «Mehr», «Optionen», «Vereinsverwaltung».
 - Einen Wettkampf anlegen und Turner:innen einteilen. Nimm dafür einen Computer.
+- [API-Schlüssel](api-schluessel.md) erstellen und mit einem [Beitrittslink](anmelden.md#beitreten) beitreten.
 - Die Prüfsumme deines Schlüssels ansehen, die ein Admin vor der [Freigabe](schluessel.md#freigabe) vergleicht.
 
 Meldet die App, sie sei zu alt, installiere die neue Version. Meldet der Browser «Diese Version von GeTu.club ist veraltet», tippe auf «Neu laden».

@@ -20,6 +20,7 @@ Diese Seiten erklären GeTu.club für Leiterinnen, Leiter und Admins. Du brauchs
 - [Feedback senden](feedback.md): einen Fehler melden oder etwas vorschlagen.
 - [Meldungen und was du tun kannst](meldungen.md): was Hinweise und Fehlermeldungen bedeuten.
 - [Telefon-Apps](apps.md): was in der App geht und was nur im Browser.
+- [API-Schlüssel](api-schluessel.md): eigene Skripte auf GeTu.club zugreifen lassen.
 - [Konto löschen](konto-loeschen.md): was gelöscht wird und was beim Verein bleibt.
 
 ## Für Admins und Hauptleitung
@@ -64,7 +65,9 @@ Nimm dafür einen Computer und melde dich als Admin an.
 - Abrechnung: [Entschädigung](admin-entschaedigung.md#abrechnung)
 - Abwesend: [Verfügbarkeit](leiterplanung.md#verfugbarkeit-eintragen)
 - Ansätze: [Entschädigung](admin-entschaedigung.md#ansaetze)
+- API-Schlüssel: [API-Schlüssel](api-schluessel.md)
 - Archivieren: [Turner:innen](admin-turnerinnen.md#jemand-hort-auf), [Gruppen](admin-trainingsplan.md#3-gruppen-anlegen)
+- Beitrittslink: [Personen](admin-personen.md#beitrittslinks), [Anmelden](anmelden.md#beitreten)
 - Daten verschlüsseln: [Schlüssel](schluessel.md#daten-verschluesseln)
 - E-Mail-Adresse bestätigen: [Anmelden](anmelden.md#email-bestaetigen)
 - Einladung: [Personen](admin-personen.md#jemanden-einladen)
@@ -93,6 +96,7 @@ Nimm dafür einen Computer und melde dich als Admin an.
 - Neue Schlüssel: [Schlüssel](schluessel.md#neue-schluessel)
 - Noten: [Wettkämpfe](wettkaempfe.md#noten-erfassen)
 - Offene Anwesenheiten: [Anwesenheit](anwesenheit.md#was-ist-noch-offen)
+- Offene Anfragen: [Personen](admin-personen.md#offene-anfragen)
 - Passwort ändern: [Schlüssel](schluessel.md#passwort-aendern)
 - Passwort vergessen: [Anmelden](anmelden.md#passwort-vergessen)
 - Person entfernen: [Personen](admin-personen.md#austritt)

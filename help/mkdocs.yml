@@ -36,6 +36,7 @@ nav:
       - Feedback senden: feedback.md
       - Meldungen: meldungen.md
       - Telefon-Apps: apps.md
+      - API-Schlüssel: api-schluessel.md
       - Konto löschen: konto-loeschen.md
   - Für Admins und Hauptleitung:
       - Personen, Rollen und Logins: admin-personen.md

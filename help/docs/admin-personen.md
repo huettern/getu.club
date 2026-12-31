@@ -19,6 +19,45 @@ Kommt die E-Mail nicht an, klicke auf «Link kopieren» und gib den Link selbst 
 
 Hat die Person ihr Passwort gesetzt, braucht sie vielleicht noch deine Freigabe für die Vereinsschlüssel. Siehe [Wartet auf Freigabe](schluessel.md#freigabe).
 
+## Beitrittslink für mehrere Leute {#beitrittslinks}
+
+Mit einem Beitrittslink tragen sich Leiterinnen und Leiter selbst ein. Du schickst zum Beispiel einen Link in den Leiter-Chat. Das geht nur auf der Website, nicht in den Telefon-Apps.
+
+Steht jemand schon in der Liste, nimm für diese Person [«Einladen»](#jemanden-einladen). Mit dem Beitrittslink entsteht sonst eine zweite Person.
+
+### Link erstellen
+
+1. Öffne «Optionen», «Personen und Logins» und gehe nach unten zu «Beitrittslinks».
+2. Wähle «Rolle für den Link»: Leitung oder Hauptleitung. Admins musst du einzeln einladen.
+3. Gib bei «Gültig (Tage, 1 bis 30)» ein, wie lange der Link gilt.
+4. Kreuze «Nur einmal verwendbar» an, wenn der Link nur für eine Person ist.
+5. Lass «Ein Admin muss jede Person freigeben» angekreuzt, wenn du jede Person zuerst prüfen willst.
+6. Klicke auf «Beitrittslink erstellen», dann auf «Link kopieren». Der Link wird nur einmal angezeigt.
+
+!!! warning "Ohne Freigabe kommen alle mit dem Link hinein"
+    Nimmst du das Häkchen bei «Ein Admin muss jede Person freigeben» weg, kommt jede Person mit dem Link in den Verein und sieht danach seine Daten. Das gilt auch, wenn jemand den Link weiterschickt.
+
+Was die Leute mit dem Link machen, steht unter [Mit einem Beitrittslink beitreten](anmelden.md#beitreten).
+
+Steht dort «Beitrittslinks brauchen den E-Mail-Versand, und der ist auf diesem Server ausgeschaltet.»? Dann kannst du keine Beitrittslinks erstellen. Füge die Leute mit «+ Person» hinzu.
+
+### Link löschen
+
+Die Liste unter «Beitrittslinks» zeigt alle Links, die noch gelten. Ändern kannst du einen Link nicht. Klicke auf «Löschen» und erstelle einen neuen. Der gelöschte Link gilt sofort nicht mehr, auch nicht für Leute, die ihre E-Mail noch nicht bestätigt haben. Offene Anfragen bleiben.
+
+### Offene Anfragen {#offene-anfragen}
+
+Braucht der Link eine Freigabe, stehen die Leute über der Liste der Personen unter «Offene Anfragen». Du bekommst dazu keine E-Mail. Schau also selbst nach.
+
+1. Prüfe Name, E-Mail und Rolle. Steht die Person schon in der Liste, lehne ab und nimm «Einladen».
+2. Klicke auf «Annehmen» oder «Ablehnen».
+
+- **Annehmen:** Die Person ist im Verein und bekommt eine E-Mail. Hat sie noch kein Passwort, setzt sie es über den Link darin.
+- **Ablehnen:** Die Anfrage wird gelöscht. Die Person bekommt **keine** E-Mail. Sag es ihr selbst. War der Link nur einmal verwendbar, ist er verbraucht.
+- **Nichts tun:** Nach 30 Tagen wird die Anfrage gelöscht.
+
+Mit «Annehmen» gibst du noch keine Vereinsschlüssel weiter. Hat die Person ihr Passwort gesetzt, steht sie vielleicht unter [«Wartet auf Freigabe»](schluessel.md#freigabe). Das gilt auch für Leute, die ohne Freigabe beigetreten sind. Ihr Name ist zuerst unverschlüsselt gespeichert, bis du unter «Schlüssel» [die Daten verschlüsselst](schluessel.md#daten-verschluesseln).
+
 ## Rollen {#rollen}
 
 Die Rolle bestimmt, was jemand in der App sehen und ändern darf. So sieht zum Beispiel nicht jede Leitung die Löhne. Gib jeder Person nur die Rolle, die sie für ihre Aufgabe braucht.

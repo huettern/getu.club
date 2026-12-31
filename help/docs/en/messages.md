@@ -13,7 +13,7 @@ hide:
 | --- | --- | --- |
 | «Zu viele Fehlversuche …» (too many failed attempts) | Login is blocked for a short time. | Wait as long as the message says. |
 | «… Falls dein Konto noch das alte Passwortverfahren nutzt, bekommst du eine E-Mail mit einem Link.» (if your account still uses the old password method, you get an e-mail with a link) | The e-mail or password is wrong, or your password is still from before. | Check both. Look in your mailbox too: [Old password](keys.md#altes-passwort). |
-| «Dieser Link ist nicht mehr gültig» (this link is no longer valid) | The link was used, has expired or was withdrawn. | See [Logging in for the first time](login.md#logging-in-for-the-first-time). |
+| «Dieser Link ist nicht mehr gültig» (this link is no longer valid) | The link was used, has expired or was withdrawn. | See [Logging in for the first time](login.md#logging-in-for-the-first-time) or, for a join link, [Joining](login.md#beitreten). |
 | «Neu meldest du dich mit E-Mail an» (you now log in with e-mail) | Your e-mail address is not confirmed yet. | Enter it and [confirm it](login.md#email-bestaetigen). You set a new password when you do. «Später, weiter zu GeTu» (later) works only until the date shown. |
 | «Dein letztes Blatt hast du nicht bestätigt. …» (you did not confirm your last sheet) | You get a new recovery sheet. The old one no longer works. | Save the new one: [My recovery sheet](keys.md#wiederherstellungsblatt). |
 | «Gesperrt» (blocked) next to a club | This club is currently blocked for everyone. | Ask your club. |

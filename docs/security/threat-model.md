@@ -1,6 +1,6 @@
 # getu.club threat model, draft 0.1
 
-Status: draft · Date: 2026-12-23 (first 2026-12-03) · Method: assets, actors, trust boundaries, then threats per boundary (STRIDE-style), each with mitigation and residual risk. Companion to `crypto-spec.md`.
+Status: draft · Date: 2026-12-31 (first 2026-12-03) · Method: assets, actors, trust boundaries, then threats per boundary (STRIDE-style), each with mitigation and residual risk. Companion to `crypto-spec.md`.
 
 ## 1. System
 
@@ -106,3 +106,15 @@ The threat model is updated in the same PR as any change to crypto, auth, permis
 - `reason` and `account_name` are plaintext `meta`; an admin may type a name into the reason.
 - Until the feedback contract (ADR 0024 pull request 8), old builds send feedback in clear and the server seals it; plaintext feedback stored or mailed before the server sealed it stays in backups and in the mail relay's and mailboxes' copies until they expire.
 - `feedback_sk` (the feedback sealing key) sits on a maintainer's machine and is typed into the web's platform feedback page (T1): its holder reads all feedback ever sealed. A sealed feedback box carries no context, so whoever can write the table can move a box to another sender's row; the sender, page and time are plaintext.
+
+## 11. Residual risks of join links (ADR 0030)
+
+- A link without approval lets in everybody who gets hold of it, until somebody deletes it. Each join is in the log.
+- A link holder can make the server send up to 60 mails an hour with the club's name to addresses of their choice. The mail has no text of theirs.
+- Somebody who deletes their account keeps a request that waits in another club, for at most 30 days.
+
+## 12. Residual risks of API keys (ADR 0031)
+
+- A key works for whoever has it until it expires or is deleted. Its last use is in the list, but not from where.
+- Somebody at an unlocked computer can make a key that works longer than the session. It is in the log and in the list, and the next password change ends it.
+- A script that writes names takes them out of the encryption until the next «Verschlüsseln».

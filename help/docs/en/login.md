@@ -7,7 +7,7 @@ hide:
 
 *[Deutsch](../anmelden.md) · [All pages](index.md)*
 
-You cannot join an existing club yourself. An admin of your club invites you. Does your club not use GeTu.club yet? See [Registering a club](register-club.md).
+You get into an existing club through an admin: they invite you or give you a [join link](#beitreten). Does your club not use GeTu.club yet? See [Registering a club](register-club.md).
 
 ## Logging in for the first time
 
@@ -21,6 +21,24 @@ At the end the app usually shows a sheet that appears only once. Have a printer 
 6. If your club encrypts its data, an admin still has to [release](keys.md#freigabe) you. Tell an admin that you have logged in. Until then you see «(nicht lesbar)» (not readable) instead of names, and no contests. Nothing is lost.
 
 Does it say «Dieser Link ist nicht mehr gültig» (this link is no longer valid)? If you have never set a password, ask an admin of your club for a new link. If you already had one, tap «Neuen Link anfordern» (request a new link).
+
+## Joining with a join link {#beitreten}
+
+Did you get a join link from your club, for example in the coaches' chat? Then you add yourself. This works on the website, not in the phone apps.
+
+1. Open the link. You see the club, your role and whether an admin has to approve you.
+2. Enter your «E-Mail» and tap «Weiter» (continue).
+3. Open the link in the e-mail. It is valid for 24 hours at most. Check your spam folder too.
+4. Enter «Vorname» (first name) and «Nachname» (last name) and tap «Beitreten» (join).
+
+What happens next:
+
+- **Without approval:** you set your password right away. Follow [Logging in for the first time](#logging-in-for-the-first-time) from step 2. If you already have a GeTu.club password, log in with it.
+- **With approval:** you see «Anfrage gesendet» (request sent). If an admin accepts you, you get an e-mail. If they refuse, you get none. If you hear nothing for 30 days, ask your club.
+
+Does it say «Du bist schon dabei» (you are already in)? Then your address already belongs to the club. Log in. If you have no password yet, ask an admin for an invitation.
+
+Does it say «Dieser Link ist nicht mehr gültig» (this link is no longer valid)? Tap «Neue E-Mail anfordern» (request a new e-mail). If the button is missing, ask your club for a new link.
 
 ## Logging in
 

@@ -25,6 +25,7 @@ These pages explain GeTu.club for coaches and admins. You do not need a login to
 - [Sending feedback](feedback.md): report an error or suggest something.
 - [Messages and what you can do](messages.md): what notes and error messages mean.
 - [Phone apps](apps.md): what works in the app and what only in the browser.
+- [API keys](api-keys.md): let your own scripts use GeTu.club.
 - [Deleting your account](delete-account.md): what is deleted and what stays with the club.
 
 ## For admins and head coaches
@@ -69,7 +70,9 @@ Use a computer and log in as an admin.
 - Abrechnung (statement): [Pay](admin-pay.md#abrechnung)
 - Abwesend (absent): [Availability](coach-planning.md#entering-your-availability)
 - Ansätze (rates): [Pay](admin-pay.md#ansaetze)
+- API-Schlüssel (API key): [API keys](api-keys.md)
 - Archivieren (archive): [Gymnasts](admin-gymnasts.md#someone-stops), [Groups](admin-training-plan.md#3-create-groups)
+- Beitrittslink (join link): [People](admin-people.md#beitrittslinks), [Login](login.md#beitreten)
 - Daten verschlüsseln (encrypt data): [Keys](keys.md#daten-verschluesseln)
 - E-Mail-Adresse bestätigen (confirm e-mail address): [Login](login.md#email-bestaetigen)
 - Einladung (invitation): [People](admin-people.md#inviting-someone)
@@ -98,6 +101,7 @@ Use a computer and log in as an admin.
 - Neue Schlüssel (new keys): [Keys](keys.md#neue-schluessel)
 - Noten (scores): [Contests](contests.md#recording-scores)
 - Offene Anwesenheiten (open attendance): [Attendance](attendance.md#what-is-still-open)
+- Offene Anfragen (open requests): [People](admin-people.md#offene-anfragen)
 - Passwort ändern (change password): [Keys](keys.md#passwort-aendern)
 - Passwort vergessen (forgotten password): [Login](login.md#forgotten-password)
 - Person entfernen (remove person): [People](admin-people.md#austritt)
