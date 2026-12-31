@@ -1,0 +1,15 @@
+/* The brand colours of brand/tokens.json (surface, ink, petrol and its soft tint), copied because this site is built without the web app. */
+[data-md-color-scheme='default'] {
+  --md-default-bg-color: #f2ede3;
+  --md-default-fg-color: #22201c;
+  --md-typeset-a-color: #0d5557;
+  --md-typeset-color: #22201c;
+}
+:root {
+  --md-primary-fg-color: #0d5557;
+  --md-primary-fg-color--light: #d7e6e4;
+  --md-primary-fg-color--dark: #093f41;
+  --md-primary-bg-color: #ffffff;
+  --md-accent-fg-color: #0d5557;
+  --md-accent-fg-color--transparent: #d7e6e4;
+}

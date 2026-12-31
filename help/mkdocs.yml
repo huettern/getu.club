@@ -6,6 +6,13 @@ theme:
   name: material
   language: de
   font: false
+  logo: assets/logo.svg
+  favicon: assets/favicon.svg
+  palette:
+    primary: custom
+    accent: custom
+extra_css:
+  - stylesheets/brand.css
 extra:
   # CSS-only language menu (the site is served without scripts); links go to each language's start page.
   alternate:
