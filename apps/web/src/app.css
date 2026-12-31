@@ -1232,3 +1232,17 @@ fieldset.bare { display: contents; }
 .olab { margin: var(--space-4) 0 var(--space-1); font: 600 14px/20px var(--font-sans); color: var(--ink-muted); }
 .orows > .more-row { border: 0; }
 .orows > .more-row + .more-row { border-top: 1px solid var(--line); }
+.kbadge { display: inline-flex; align-items: center; justify-content: center; min-width: 22px; height: 22px; margin-left: auto; border-radius: 11px; background: var(--absent); color: #fff; font: 700 12px/22px var(--font-sans); }
+.more-row > .kbadge { flex: none; margin: 0; }
+.keys { display: flex; flex-direction: column; gap: var(--space-4); max-width: 880px; }
+.keys :is(header > *, h2) { margin: 0 0 var(--space-1); }
+.keys > * { margin-bottom: 0; }
+.orows > h2 { font-size: 17px; line-height: 24px; }
+.kholders > summary, .orows > details > summary { min-height: 44px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; font-weight: 600; }
+.ktable { width: 100%; min-width: 560px; border-collapse: collapse; }
+.ktable :is(th, td) { padding: var(--space-2) var(--space-2) var(--space-2) 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; font-weight: 400; }
+.ktable thead th { font-weight: 600; color: var(--ink-muted); }
+.ktable code { white-space: nowrap; }
+.ksum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-4); }
+.kok { color: var(--present); font-weight: 600; }
+.kwait { color: var(--amber); font-weight: 600; }

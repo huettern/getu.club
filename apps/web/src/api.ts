@@ -39,6 +39,7 @@ export type Person = {
   id: string; name: string; firstName?: string; lastName?: string; roles: Role[]; hasLogin: boolean; groupIds: string[]
   jsNumber: string | null // Null for everyone without the js_coach role.
   coachFunction: CoachFunction
+  accountId?: string | null // Only for a club admin: links the person to a key in the member list.
   // Only admin callers receive these fields.
   email?: string | null; emailState?: 'verified' | 'suggested' | 'missing'; loginState?: LoginState; inviteExpiresAt?: string | null; lastLoginAt?: string | null
 }

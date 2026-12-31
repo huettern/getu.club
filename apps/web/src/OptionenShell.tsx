@@ -6,6 +6,7 @@ import { Back } from './contestUi'
 import { keyState } from './crypto/store'
 import { SUPPORT_PK } from './crypto/keys'
 import { Icon } from './icons'
+import { useKeyTasks } from './KeyBar'
 import { usePhone } from './phone'
 
 // The shell of «Optionen»: «Mein Konto» for everyone, below it the club pages, which depend on the role.
@@ -31,8 +32,10 @@ const GROUPS: { label: string; tabs: Tab[] }[] = [
   ] },
 ]
 
-const Row = ({ to, label, sub }: { to: string; label: string; sub: ReactNode }) => (
-  <Link className="more-row" to={to}><span>{label}<small className="muted block">{sub}</small></span><Icon name="chevron" size={18} /></Link>
+const Badge = ({ n }: { n: number }) => (n ? <b className="kbadge" aria-label={`${n} offen`}>{n}</b> : null)
+
+const Row = ({ to, label, sub, badge = 0 }: { to: string; label: string; sub: ReactNode; badge?: number }) => (
+  <Link className="more-row" to={to}><span>{label}<small className="muted block">{sub}</small></span><Badge n={badge} /><Icon name="chevron" size={18} /></Link>
 )
 
 export function OptionenShell() {
@@ -40,6 +43,7 @@ export function OptionenShell() {
   const { pathname, hash } = useLocation()
   const phone = usePhone()
   const nav = useRef<HTMLElement>(null)
+  const { tasks: keyTasks } = useKeyTasks(me)
   // On a narrow screen the tab row scrolls sideways, so the active tab is kept in view.
   useEffect(() => { nav.current?.querySelector('.active')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [pathname])
   const isAdmin = me.roles.includes('club_admin')
@@ -60,7 +64,7 @@ export function OptionenShell() {
       <>
         <h1>Optionen</h1>
         {[{ label: 'Ich', rows: [{ to: '/optionen/konto', label: 'Mein Konto', sub: hasFeature(me, 'trainingsplan') && !keyState().support ? 'Passwort, Schlüssel, Benachrichtigungen' : 'Passwort und Schlüssel' }] },
-          ...groups.map((g) => ({ label: g.label, rows: g.tabs.map((t) => ({ to: `/admin/${t.to}`, label: t.label, sub: t.sub })) }))].map((g) => (
+          ...groups.map((g) => ({ label: g.label, rows: g.tabs.map((t) => ({ to: `/admin/${t.to}`, label: t.label, sub: t.to === 'schluessel' && keyTasks.some((k) => k.kind === 'sheet') ? 'Neues Vereinsblatt nötig' : t.sub, badge: t.to === 'schluessel' ? keyTasks.length : 0 })) }))].map((g) => (
           <section key={g.label} aria-label={g.label}>
             <h2 className="olab">{g.label}</h2>
             <div className="card orows">{g.rows.map((r) => <Row key={r.to} {...r} />)}</div>
@@ -86,7 +90,7 @@ export function OptionenShell() {
           {groups.map((g) => (
             <div key={g.label} className="tgroup" role="group" aria-label={g.label}>
               <span className="tglabel" aria-hidden="true">{g.label}</span>
-              {g.tabs.map((t) => <Link key={t.to} to={`/admin/${t.to}`} className={'tab' + (current === t.to ? ' active' : '')} aria-current={current === t.to ? 'page' : undefined}>{t.label}</Link>)}
+              {g.tabs.map((t) => <Link key={t.to} to={`/admin/${t.to}`} className={'tab' + (current === t.to ? ' active' : '')} aria-current={current === t.to ? 'page' : undefined}>{t.label}{t.to === 'schluessel' && <Badge n={keyTasks.length} />}</Link>)}
             </div>
           ))}
         </nav>

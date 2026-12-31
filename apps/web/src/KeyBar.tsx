@@ -2,13 +2,14 @@ import { FormEvent, useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, Me } from './api'
+import { api, ApiError, Me } from './api'
 import { RosterError } from './crypto/roster'
-import { loadClub, newKeyAfterReset, newSheet, ownKeyWarning, settleKeys, sheetSaved, unlockWithPassword, unlockWithSheet } from './crypto/flow'
+import { type ClubCtx, loadClub, newKeyAfterReset, newSheet, ownKeyWarning, settleKeys, sheetSaved, unlockWithPassword, unlockWithSheet } from './crypto/flow'
 import { fingerprint } from './crypto/keys'
 import { keySession, setKeyState, useKeyState } from './crypto/store'
 import { Sheet } from './Sheet'
 import { HelpLink, WithHelp } from './Help'
+import { keyTasks } from './keyTasks'
 
 /** The club's verified roster, keys and the admin's todo; only while this tab has the account key open. Fails with a RosterError for a fork or a bad chain. */
 export function useClub(me: Me) {
@@ -18,6 +19,19 @@ export function useClub(me: Me) {
   const opened = fields && [...fields.held.keys(), ...fields.readOnly].sort().join()
   useEffect(() => void (opened !== undefined && qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== 'club-keys' })), [opened, qc])
   return useQuery({ queryKey: ['club-keys', me.club?.id, acct?.accountId], queryFn: () => loadClub(me), enabled: !!acct && !!me.club && me.roles.length > 0, retry: false })
+}
+
+/** The club admin's open tasks (keyTasks.ts); none while the key is locked, since the client cannot know them then. */
+export function useKeyTasks(me: Me) {
+  const { acct, fields } = useKeyState()
+  // Read from the cache only: `useClub` loads the club, and each further caller of it reads every other query again.
+  const q = useQuery<ClubCtx>({ queryKey: ['club-keys', me.club?.id, acct?.accountId], queryFn: () => loadClub(me), enabled: false })
+  const club = acct && me.roles.includes('club_admin') && !(q.error instanceof RosterError) ? q.data : undefined
+  const reseal = useQuery({ queryKey: ['reseal', me.club?.id], queryFn: () => api.reseal(1), enabled: !!club?.roster.head, retry: false })
+  // A new club sheet opens only what this admin holds, so every current key has to be open here.
+  const clubOpen = !!club && !club.readOnly.length && !!fields?.bk && [1, 2, 3].every((s) => fields.current.has(s))
+  const remaining = reseal.data && reseal.data.remaining + reseal.data.items.length
+  return { tasks: club ? keyTasks({ ...club, clubOpen }, remaining) : [], clubOpen, reseal }
 }
 
 /** The sheet text as a QR code; the generator is a lazy chunk. Trusted SVG from our own encoder, not from input markup. */
@@ -182,7 +196,7 @@ export function KeyBar({ me, locked }: { me: Me; locked?: boolean }) {
   const admin = me.roles.includes('club_admin')
   const warn = club.error instanceof RosterError ? (club.error.code === 'fork' ? WARN.fork : WARN.bad) : club.data && ownKeyWarning(club.data) ? WARN.own : ''
   const c = club.data
-  const todo = !!c && admin && (!c.roster.head || c.todo.length > 0 || c.keys.scopes.some((s) => s.rotate))
+  const todo = useKeyTasks(me).tasks.length > 0 && path !== '/admin/schluessel'
   const close = () => confirm('Hast du das Blatt gesichert? Es wird nicht noch einmal angezeigt.') && sheetSaved(me.accountId)
   return (
     <>
