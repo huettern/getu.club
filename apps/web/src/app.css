@@ -395,7 +395,6 @@ th.thead .sq { margin-right: var(--space-1); }
 .cards2 h2, .cards2 p { margin: 0; }
 .hallrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; }
 .hallnums { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-2); }
-.cal-entries .edit-table td:first-child { min-width: 220px; }
 .add-g > .sel:not(:first-child) { flex: 1 1 240px; }
 .add-g .sel-t > :first-child { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1023px) {
@@ -1246,3 +1245,18 @@ fieldset.bare { display: contents; }
 .ksum { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-1) var(--space-4); }
 .kok { color: var(--present); font-weight: 600; }
 .kwait { color: var(--amber); font-weight: 600; }
+/* Calendar list and form, and the overview of the Leiterplanung. */
+table.plan.cal-list { min-width: 0; }
+.cal-list th[scope='row'] { white-space: normal; }
+.cal-list th button { min-height: 44px; text-align: left; }
+.cal-list th small { display: block; }
+.cal-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--space-3); margin-bottom: var(--space-3); }
+.cal-ask { margin-bottom: var(--space-3); }
+.cal-del { margin-left: auto; }
+.cov-split { display: flex; align-items: flex-start; gap: var(--space-4); }
+.cov-main { flex: 1; min-width: 0; }
+.cov-side { flex: 0 0 300px; position: sticky; top: var(--space-4); }
+.cov-cell { display: flex; flex-direction: column; align-items: flex-start; }
+.cov-open { min-height: 44px; padding: 0 var(--space-2); border: 1.5px dashed var(--amber); border-radius: var(--radius-md); background: none; color: var(--amber); font: inherit; font-weight: 700; cursor: pointer; }
+.cov-open[aria-expanded='true'] { border-style: solid; }
+@media (max-width: 1023px) { .cov-split { flex-wrap: wrap; } .cov-main, .cov-side { flex: 1 1 100%; position: static; } }

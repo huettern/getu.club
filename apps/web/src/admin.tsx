@@ -1,8 +1,7 @@
 import { ReactNode, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query'
-import { Affected, api, Day, Feature, ApiError, CalendarBody, CalendarEntry, CalendarKind, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Recurrence, RegularRule, Training, TrainingTime } from './api'
-import { defaultNoTraining, filterEntries, KINDS, Period, scopeBody, scopeValue } from './calendar'
+import { api, Day, Feature, ApiError, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Recurrence, RegularRule, Training, TrainingTime } from './api'
 import { errText, Frozen, Live, queued, queueSave, Run, useAct } from './act'
 import { Fade } from './Fade'
 import { SUPPORT_PK } from './crypto/keys'
@@ -748,93 +747,4 @@ export function AdminPlan() {
 
 // Shows the calendar.
 
-const PERIODS: [Period, string][] = [['upcoming', 'Ab heute'], ['past', 'Vergangene'], ['all', 'Alle']]
-
-/** «Gilt für» of one entry; «Einzelne Gruppen …» opens a dialog with the groups of every training. */
-function ScopeCell({ e, scopes, trainings, save }: { e: CalendarEntry; scopes: [string, string][]; trainings: Training[]; save: (body: CalendarBody) => Promise<unknown> }) {
-  const { err, go } = useGuard()
-  const [pick, setPick] = useState<Set<string> | null>(null) // Set while the dialog is open.
-  const live = trainings.filter((t) => !t.archived).map((t) => ({ ...t, groups: t.groups.filter((g) => !g.archived) })).filter((t) => t.groups.length)
-  const all = trainings.flatMap((t) => t.groups)
-  const value = scopeValue(e)
-  const names = all.filter((g) => e.groupIds?.includes(g.id)).map((g) => g.name).join(', ')
-  const options = [...opts(scopes), { value: 'groups', label: value === 'groups' ? `Gruppen: ${names}` : 'Einzelne Gruppen …' }]
-  const chosen = live.flatMap((t) => t.groups).filter((g) => pick?.has(g.id)).map((g) => g.id)
-  const flip = (id: string) => setPick((p) => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n })
-  return (
-    <div className="auto">
-      <Frozen><Select label="Gilt für" hideLabel again="groups" value={value} options={options} onChange={(v) => (v === 'groups' ? setPick(new Set(e.groupIds ?? [])) : go(() => save(scopeBody(v))))} /></Frozen>
-      <Err err={err} />
-      {pick && (
-        <Sheet modal label="Gilt für einzelne Gruppen" head={<><h2>Gilt für einzelne Gruppen</h2><p className="muted">{e.label}, {formatDate(e.from)}–{formatDate(e.to)}. Die übrigen Gruppen trainieren normal.</p></>} onClose={() => setPick(null)}>
-          {live.map((t) => (
-            <fieldset key={t.id}>
-              <legend>{t.name}</legend>
-              {t.groups.map((g) => <label key={g.id} className="check"><input type="checkbox" checked={pick.has(g.id)} onChange={() => flip(g.id)} /><Gdot color={g.color} />{g.name}</label>)}
-            </fieldset>
-          ))}
-          <div className="row end"><button type="button" className="btn" onClick={() => setPick(null)}>Abbrechen</button><button type="button" className="btn primary" disabled={!chosen.length} onClick={() => (setPick(null), go(() => save(scopeBody('groups', chosen))))}>Übernehmen</button></div>
-        </Sheet>
-      )}
-    </div>
-  )
-}
-
-export function AdminCalendar() {
-  const { msg, run } = useAct()
-  const [period, setPeriod] = useState<Period>('upcoming')
-  const [kind, setKind] = useState<CalendarKind | ''>('')
-  const entries = useQuery({ queryKey: ['calendar'], queryFn: api.calendar })
-  const affected = useQuery({ queryKey: ['calendar-affected'], queryFn: api.affected })
-  const trainings = useQuery({ queryKey: ['trainings'], queryFn: api.trainings })
-  const halls = useQuery({ queryKey: ['halls'], queryFn: api.facilities })
-  if (entries.isError || trainings.isError || halls.isError) return <p role="alert" className="error">Der Kalender konnte nicht geladen werden.</p>
-  if (!entries.data || !trainings.data || !halls.data) return <p role="status" className="muted">Lädt …</p>
-  const scopes: [string, string][] = [
-    ['all', 'Alle Trainings'],
-    ...trainings.data.filter((t) => !t.archived).map((t): [string, string] => ['t:' + t.id, 'Training: ' + t.name]),
-    ...halls.data.filter((h) => !h.archived).map((h): [string, string] => ['h:' + h.id, 'Halle: ' + h.name]),
-  ]
-  const scopesFor = (e: CalendarEntry) => (scopeValue(e) === 'groups' || scopes.some(([k]) => k === scopeValue(e)) ? scopes : [...scopes, [scopeValue(e), 'Archiviert'] as [string, string]])
-  const rows = filterEntries(entries.data, period, kind, today())
-  const list: Affected[] = affected.data ?? []
-  const refresh = () => affected.refetch()
-  // Every PATCH states its scope, so an unchanged field resends the current value.
-  const patch = (e: CalendarEntry, body: CalendarBody) => api.patchCalendar(e.id, { trainingId: e.trainingId, facilityId: e.facilityId, ...body }).finally(refresh)
-  return (
-    <section>
-      <div className="row"><WithHelp id="kalender"><h2>Kalendereinträge</h2></WithHelp><button data-write className="btn" onClick={() => run(() => api.createCalendar({ from: today(), to: today(), label: 'Neuer Eintrag', kind: 'event', noTraining: false }).finally(refresh))}>+ Eintrag</button></div>
-      <p className="muted">Ferien, Feiertage, Hallensperrungen und Anlässe. «Kein Training» lässt die betroffenen Termine beim Generieren aus; «Nur Hinweis» zeigt den Eintrag im Trainingsplan, das Training findet statt.</p>
-      <div className="filters">
-        <Segmented label="Zeitraum" value={period} onChange={(v) => setPeriod(v as Period)} options={opts(PERIODS)} />
-        <Select label="Art" value={kind} onChange={(v) => setKind(v as CalendarKind | '')} options={[{ value: '', label: 'Alle Arten' }, ...opts(KINDS)]} />
-      </div>
-      <div className="cal-entries"><Fade><Table wide cards>
-        <thead><tr><th>Bezeichnung</th><th>Art</th><th>Von</th><th>Bis</th><th>Gilt für</th><th>Wirkung</th><th><span className="sr">Aktion</span></th></tr></thead>
-        <tbody>
-          {rows.map((e) => (
-            <tr key={e.id}>
-              <td><Auto bare label="Bezeichnung" value={e.label} save={(label) => patch(e, { label })} /></td>
-              <td><Auto bare label="Art" value={e.kind} options={KINDS} save={(v) => patch(e, { kind: v as CalendarKind, ...(defaultNoTraining(v as CalendarKind) ? { noTraining: true } : {}) })} /></td>
-              <td><Auto bare label="Von" type="date" value={e.from} save={(from) => patch(e, { from })} /></td>
-              <td><Auto bare label="Bis" type="date" value={e.to} save={(to) => patch(e, { to })} /></td>
-              <td><ScopeCell e={e} scopes={scopesFor(e)} trainings={trainings.data!} save={(body) => patch(e, body)} /></td>
-              <td><Auto bare label="Wirkung" value={e.noTraining ? 'no' : 'note'} options={[['no', 'Kein Training'], ['note', 'Nur Hinweis']]} save={(v) => patch(e, { noTraining: v === 'no' })} /></td>
-              <td><button data-write className="link" onClick={() => confirm(`Eintrag «${e.label}» entfernen?`) && run(() => api.deleteCalendar(e.id).finally(refresh), 'Entfernt.')}>Entfernen</button></td>
-            </tr>
-          ))}
-        </tbody>
-      </Table></Fade></div>
-      {rows.length === 0 && <p className="muted">Keine Einträge.</p>}
-      {list.length > 0 && (
-        <div className="card pad">
-          <h3>Auswirkung auf den Plan</h3>
-          <p className="muted">Der Kalender ändert bestehende Termine nie. Diese geplanten Termine liegen in einem Eintrag mit «Kein Training»:</p>
-          <ul>{list.map((a, i) => <li key={i}>{formatDay(a.date)} · {a.training.name}{!!a.groups?.length && `, nur ${a.groups.map((g) => g.name).join(', ')}`} · {a.entry.label}</li>)}</ul>
-          <Link className="btn" to="/admin/trainingsplan?modus=rebuild">Zur Vorschau</Link>
-        </div>
-      )}
-      <Live msg={msg} />
-    </section>
-  )
-}
+export { AdminCalendar } from './AdminCalendar'

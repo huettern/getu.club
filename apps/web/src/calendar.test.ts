@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import type { CalendarEntry } from './api'
-import { defaultNoTraining, filterEntries, scopeBody, scopeValue } from './calendar'
+import type { CalendarEntry, Day } from './api'
+import { defaultNoTraining, filterEntries, planChunks, rangeLabel, scopeBody, scopeValue, targets } from './calendar'
 
 test('scope encoding round-trips and clears the other id', () => {
   for (const v of ['all', 't:1', 'h:2']) expect(scopeValue(scopeBody(v))).toBe(v)
@@ -26,4 +26,34 @@ test('holidays default to no training, other kinds keep their effect', () => {
   expect(defaultNoTraining('school_holidays')).toBe(true)
   expect(defaultNoTraining('public_holiday')).toBe(true)
   expect(defaultNoTraining('event')).toBe(false)
+})
+
+const now = new Date('2027-02-09T12:00:00Z')
+
+test('a range of days leaves out what both ends share', () => {
+  expect(rangeLabel('2027-01-29', '2027-01-29')).toBe('29. Jan. 2027')
+  expect(rangeLabel('2027-02-08', '2027-02-19')).toBe('8. bis 19. Feb. 2027')
+  expect(rangeLabel('2027-07-05', '2027-08-06')).toBe('5. Juli bis 6. Aug. 2027')
+  expect(rangeLabel('2026-12-21', '2027-01-02')).toBe('21. Dez. 2026 bis 2. Jan. 2027')
+})
+
+test('plan calls start today at the earliest and span at most 31 days', () => {
+  expect(planChunks('2027-01-01', '2027-03-20', now)).toEqual([['2027-02-09', '2027-03-11'], ['2027-03-12', '2027-03-20']])
+  expect(planChunks('2027-01-01', '2027-02-01', now)).toEqual([])
+})
+
+test('targets: planned and not ended sessions in scope, only the groups of a group entry', () => {
+  const g = (id: string, person: boolean, status = 'planned') => ({ id: 'gs' + id, group: { id }, status, slots: [{ person: person ? {} : null }] })
+  const s = (id: string, status = 'planned', endTime = '20:00') => ({ id, status, endTime, training: { id: 't' }, facility: { id: 'h' }, groups: [g('1', false), g('2', true), g('3', true, 'cancelled')] })
+  const days = [
+    { date: '2027-02-09', sessions: [s('ended', 'planned', '10:00')] },
+    { date: '2027-02-12', sessions: [s('a'), s('off', 'cancelled')] },
+    { date: '2027-03-01', sessions: [s('outside')] },
+  ] as unknown as Day[]
+  const run = (scope: Parameters<typeof targets>[1]) => targets(days, scope, '2027-02-01', '2027-02-28', now)
+  const all = { trainingId: null, facilityId: null, groupIds: [] }
+  expect(run(all)).toEqual([{ id: 'a', group: false, date: '2027-02-12', led: true }])
+  expect(run({ ...all, trainingId: 'other' })).toEqual([])
+  expect(run({ ...all, facilityId: 'other' })).toEqual([])
+  expect(run({ ...all, groupIds: ['1', '3'] })).toEqual([{ id: 'gs1', group: true, date: '2027-02-12', led: false }])
 })
