@@ -791,7 +791,7 @@ paths:
         - people
       summary: List people
       description: >-
-        Role coach. Sorted by name. Admin callers also get `email`,
+        Role coach. Sorted by name. Admin callers also get `accountId`, `email`,
         `emailState`, `loginState`, `inviteExpiresAt` and `lastLoginAt` on every
         person.
       responses:
@@ -5267,7 +5267,8 @@ paths:
         without a confirmed login gets `inviteUrl`, the one-time link to set a
         password (`acceptInvite`; also sent by mail), an account with a password
         gets a notice mail and logs in as usual. With approval the request waits
-        for a club_admin (`listJoinRequests`), at most 30 days.
+        for a club_admin (`listJoinRequests`), at most 30 days, and the
+        club_admins get a mail without the person's name or address.
 
         409 `already_member` when the address belongs to someone in the club
         already; nothing is used up. 404 `invite_invalid` for a code that is
@@ -10699,6 +10700,16 @@ components:
         coachFunctionCt:
           $ref: '#/components/schemas/NullableSealed'
           x-data-class: personal
+        accountId:
+          type:
+            - string
+            - 'null'
+          format: uuid
+          description: >-
+            club_admin callers only. The account of the person, null without
+            one. It only links the person to a roster entry; key state and
+            fingerprint come from the verified roster (ADR 0020 decision 1).
+          x-data-class: meta
         email:
           type:
             - string

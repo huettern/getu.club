@@ -110,7 +110,7 @@ The threat model is updated in the same PR as any change to crypto, auth, permis
 ## 11. Residual risks of join links (ADR 0030)
 
 - A link without approval lets in everybody who gets hold of it, until somebody deletes it. Each join is in the log.
-- A link holder can make the server send up to 60 mails an hour with the club's name to addresses of their choice. The mail has no text of theirs.
+- A link holder can make the server send up to 60 mails an hour with the club's name to addresses of their choice. The mail has no text of theirs. With mailboxes of their own they can also cause one mail per waiting request to every admin.
 - Somebody who deletes their account keeps a request that waits in another club, for at most 30 days.
 
 ## 12. Residual risks of API keys (ADR 0031)

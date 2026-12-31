@@ -1,6 +1,6 @@
 # ADR 0030: Join links for coaches
 
-Status: accepted (2026-12-31, stealth phase: Noah's standing approval of 2026-12-23) · Date: 2026-12-31 · Deciders: the maintainers · Builds on: [ADR 0026](0026-registration.md) (link first, then the form), [ADR 0020](0020-encryption-schema.md) (people without a name) · Reviews needed: security, privacy (in the final v1 review)
+Status: accepted (2026-12-31, amended the same day: mail to the admins, decision 4; stealth phase: Noah's standing approval of 2026-12-23) · Date: 2026-12-31 · Deciders: the maintainers · Builds on: [ADR 0026](0026-registration.md) (link first, then the form), [ADR 0020](0020-encryption-schema.md) (people without a name) · Reviews needed: security, privacy (in the final v1 review)
 
 ## Context
 
@@ -44,6 +44,7 @@ So everything `addMember` does to an account is done for the person who reads it
 
 «Personen» shows the open requests with name, address and role above the list, and the links with their state below.
 
+- **Mail to the admins** when a request starts to wait, so in the confirming transaction, never when the address is typed. Every `club_admin` of the club who can log in (password set, address verified, login not locked) gets one mail of kind `join`: the club's name and a link to `/admin/personen`, never the applicant's name or address, which the admin reads after the login. Confirming again while a request of the same address waits replaces that request and sends nothing.
 - **Approve** runs `addMember`, so the approval mail is one that exists: the invite, or «neuer Verein» for an account with a password. The account is looked up at that moment, not at the request.
 - **Refuse** deletes the request and sends **no mail**. A rejection by a machine helps nobody, and the page has said: «Hörst du 30 Tage nichts, frag im Verein nach.»
 
@@ -54,6 +55,8 @@ So everything `addMember` does to an account is done for the person who reads it
 - Per club: 60 requests per hour, then 429.
 
 The last two count rows of `join_request` under an advisory lock, as for the registration.
+
+The mails to the admins need no limit of their own: each one stands for another confirmed mailbox whose request waits, and the 60 requests per hour bound those. Codes live for 24 hours, so a link holder with many mailboxes can save them up and confirm them together; deleting the link stops all that are not confirmed.
 
 - **Mail off:** no link works (404), because nothing can prove a mailbox. The admin sees «Beitrittslinks brauchen den E-Mail-Versand, und der ist auf diesem Server ausgeschaltet.» in place of the button.
 - **Suspended club:** 404. The admin's routes answer 409 `club_suspended` as always.
@@ -134,7 +137,7 @@ COMMENT ON COLUMN join_request.confirmed_at IS 'class: meta';
 
 **Lookup without a club.** `invite` and `login_session` are global tables without row-level security. These two hold names, so they stay under it. `Scope` in `db.ts` gets `tokenHash`, which `setScope` writes to `app.token_hash`, next to `app.account_id` and its policy on `person`. A transaction with only that scope sees one link and its club; everything after it runs in `withClub`. The code needs no policy, because the join link's token comes with it.
 
-**The confirming transaction,** in this order: `lockNames`, the link `FOR UPDATE`, the request by code and link, `already_member`, then `addMember` or the names, then the other requests of that address in the club go, last a single-use link.
+**The confirming transaction,** in this order: `lockNames`, the link `FOR UPDATE`, the request by code and link, `already_member`, then `addMember` or the names, then the other requests of that address in the club go (with approval, the admins' mails are queued if none of them was confirmed), last a single-use link.
 
 **Purge,** hourly on the owner connection, club by club as `purgeParticipantAbsences`: expired links, unconfirmed requests after 24 hours, waiting ones after 30 days.
 
@@ -162,7 +165,7 @@ No new problem code. The code travels in the body, so the API path has one secre
 | `join_request` without names (address, hash, role, times) | meta | 24 hours, at most one hour longer |
 | `join_request.first_name`, `last_name` | personal, in clear | until the answer, at most 30 days |
 | `join_request` with names, other columns | meta | as the names |
-| Mail of kind `join`: address, club name | meta | 7 days after the last attempt, as every mail |
+| Mail of kind `join`, to the person or to the admins: the recipient's address, club name | meta | 7 days after the last attempt, as every mail |
 | Log detail: ids, role, settings | meta | with the log |
 
 ## Migrations
@@ -175,14 +178,13 @@ No new problem code. The code travels in the body, so the API path has one secre
 
 ## Not in this record
 
-- A mail to the admins when a request waits.
 - Joining as a coach who is already on the list without a login: that makes a second person. The help says to use «Einladen» for them, and the admin sees the double in the request.
 - A link for participants or parents: they have no login.
 
 ## Residual risks
 
 - A link without approval lets in everybody who gets hold of it, until somebody deletes it. Each join is in the log.
-- A link holder can make the server send up to 60 mails an hour with the club's name to addresses of their choice. The mail has no text of theirs.
+- A link holder can make the server send up to 60 mails an hour with the club's name to addresses of their choice. The mail has no text of theirs. With mailboxes of their own they can also cause one mail per waiting request to every admin.
 - Somebody who deletes their account keeps a request that waits in another club, for at most 30 days.
 
 ## Rejected

@@ -1,6 +1,6 @@
 # ADR 0029: Recurring regular coaches, group closures and planned participant absences
 
-Status: accepted (2026-12-30, stealth phase: Noah's standing approval of 2026-12-23) · Date: 2026-12-30 · Deciders: the maintainers · Builds on: [ADR 0001](0001-object-model.md), [ADR 0020](0020-encryption-schema.md) · Reviews needed: privacy, security, reliability (in the final v1 review)
+Status: accepted (2026-12-30, decision 4 amended 2026-12-31, stealth phase: Noah's standing approval of 2026-12-23) · Date: 2026-12-30 · Deciders: the maintainers · Builds on: [ADR 0001](0001-object-model.md), [ADR 0020](0020-encryption-schema.md) · Reviews needed: privacy, security, reliability (in the final v1 review)
 
 ## Context
 
@@ -44,7 +44,12 @@ Status: accepted (2026-12-30, stealth phase: Noah's standing approval of 2026-12
 
 ### 4. Coach overview
 
-Web only, for head coaches: dates as rows, coaches as columns, from `GET /plan` and `GET /people`. Assigning uses `PUT /coach-slots/{id}/assignee` with its conflict check. No new route.
+Web only, for head coaches, from `GET /plan` and `GET /people`. Days are rows. Two views:
+
+- **«Nach Gruppe»**, the default: groups as columns. A cell names the coaches of the group session and shows «Offen» for each open slot. One column per coach left most cells empty.
+- **«Nach Person»**: coaches as columns.
+
+Assigning uses `PUT /coach-slots/{id}/assignee` with its conflict check. No new route.
 
 ## Consequences
 

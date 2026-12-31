@@ -293,7 +293,7 @@ paths:
       summary: Join the club, or ask to
       description: |
         Public (ADR 0030). `code` from the mail proves the mailbox; only now is anything created. It uses up the code, and a link for single use.
-        Without approval the person joins with the link's role: an address without a confirmed login gets `inviteUrl`, the one-time link to set a password (`acceptInvite`; also sent by mail), an account with a password gets a notice mail and logs in as usual. With approval the request waits for a club_admin (`listJoinRequests`), at most 30 days.
+        Without approval the person joins with the link's role: an address without a confirmed login gets `inviteUrl`, the one-time link to set a password (`acceptInvite`; also sent by mail), an account with a password gets a notice mail and logs in as usual. With approval the request waits for a club_admin (`listJoinRequests`), at most 30 days, and the club_admins get a mail without the person's name or address.
         409 `already_member` when the address belongs to someone in the club already; nothing is used up. 404 `invite_invalid` for a code that is unknown, used or older than 24 hours, and as `getJoinLink`. 429 as `startJoin`.
       security: []
       requestBody:

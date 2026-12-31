@@ -34,6 +34,7 @@ Pull request 2a adds it to `pnpm api:bundle` with its routes. `/auth/prelogin` a
 - `GET /club/reseal` serves both the one-time encryption (plaintext without ciphertext) and rotation (ciphertext of an old epoch); when a `PUT` leaves no ciphertext of an old epoch, the server deletes that epoch's wraps (never on a `GET`, which support sessions may make). Plaintext goes only to a club_admin's own session with a key, never to a support session; bodies are never logged; `token` is a row version, never a hash of the value. The client opens every ciphertext it built before it writes it, because the server cannot check the `ad` and `<m+3>` drops the plaintext on a non-null check only.
 - `privacy_acceptance_required` is enforced only while the platform setting `privacyVersion` is set; ADR 0008 decision 4. The setting and the gate come with 2b, the agreement screen with pull requests 3 to 5, and the setting is set only once every client at the minimum version shows that screen.
 - `Me` (v2) carries `accountId`, required, always the account id (a follow-up to 2a, found in pull request 5): `Me.id` is the person id once a club is chosen, and key setup and unlock bind `account_id` (§4.1, §6.2). `Me` comes with every login, so clients need no extra call. v1 is unchanged.
+- `Person` (v2) carries `accountId` for club_admin callers only (2026-12-31), so the key page can list who has a key. The server only names the account behind a person, as it does in `todo`; a client takes state and fingerprint from the verified roster only, never from the server.
 - New problem codes, added to `Problem` in `core.yaml` by the pull request that first answers them: `key_missing`, `key_exists`, `unlock_exists`, `last_fallback`, `roster_stale`, `wraps_incomplete`, `key_epoch_stale`, `key_setup_required`, `id_taken` (a client-chosen id already used, decision 6), `password_upgrade_required` (only on `PUT /account/key`, to a logged-in caller), `privacy_acceptance_required`, `privacy_version_stale`. Stale attendance lists reuse `list_stale`.
 
 ### 2. Changes to `api/v2/auth.yaml` (pull request 2b, contract first)
@@ -125,7 +126,7 @@ Every new column, with `COMMENT ON COLUMN … IS 'class: <class>'`:
 | `person.js_number_bidx` | structure | keyed hash: equality within the club only (§5.1), never decrypts |
 | `attendance_group.present_count` | structure | a count per group activity (threat model §7) |
 | `attendance_group.id`, `setting.id`, `packet_getu_element_list_item.id`; with decision for Noah 1 (b) also `attendance_leader.id`, `js_course_function.id` | structure | row ids for the `ad` |
-| API only: `Me.accountId` | meta | the account id, as `account_key.account_id` |
+| API only: `Me.accountId`, `Person.accountId` | meta | the account id, as `account_key.account_id` |
 | API only (pull request 7): client-chosen `id` on creates, `rowId`, `courseFunctionId`, `leaderFunctions[].personId`, `presentCount`, `jsNumberBidx` | structure | the row ids, count and blind index above under API names |
 | API only (before the contract release): `AttendancePeriod.entries[].rowId`, `Einsatz.leaderFunctions[].rowId` | structure | row ids for the `ad` |
 | API only (before the contract release): `AttendancePeriod.entries[].presentCt`, `Einsatz.leaderFunctions[].functionCt` | personal | `attendance_group.present_ct`, `attendance_leader.function_ct` |

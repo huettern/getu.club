@@ -360,7 +360,7 @@ paths:
       operationId: listPeople
       tags: [people]
       summary: List people
-      description: Role coach. Sorted by name. Admin callers also get `email`, `emailState`, `loginState`, `inviteExpiresAt` and `lastLoginAt` on every person.
+      description: Role coach. Sorted by name. Admin callers also get `accountId`, `email`, `emailState`, `loginState`, `inviteExpiresAt` and `lastLoginAt` on every person.
       responses:
         '200':
           description: All people.
@@ -2658,6 +2658,7 @@ components:
         jsNumberCt: { $ref: 'crypto.yaml#/components/schemas/NullableSealed', description: 'Null as `jsNumber` for callers without `js_coach`.', x-data-class: js }
         coachFunction: { $ref: '#/components/schemas/CoachFunction' }
         coachFunctionCt: { $ref: 'crypto.yaml#/components/schemas/NullableSealed', x-data-class: personal }
+        accountId: { type: [string, 'null'], format: uuid, description: 'club_admin callers only. The account of the person, null without one. It only links the person to a roster entry; key state and fingerprint come from the verified roster (ADR 0020 decision 1).', x-data-class: meta }
         email: { type: [string, 'null'], description: Admin callers only. }
         emailState: { type: string, x-extensible-enum: [verified, suggested, missing], description: 'club_admin callers only. `suggested` = entered by a club_admin, not yet confirmed; only a verified e-mail logs in.' }
         loginState:
