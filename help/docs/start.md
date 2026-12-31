@@ -30,7 +30,7 @@ Mit «Ansicht wechseln» benutzt du die App mit einer anderen Rolle oder als ein
 - **Hauptleitung** kann zur Rolle Leitung wechseln.
 - **Admins** können zu Leitung, Hauptleitung und J+S-Coach wechseln. Sie können auch als eine Person aus dem eigenen Verein handeln, die ein Login hat. Andere Admins sind nicht wählbar.
 
-1. Öffne «Optionen» (am Telefon unter «Mehr») und tippe auf «Ansicht wechseln».
+1. Öffne «Optionen» (am Telefon unter «Mehr»). Im Browser tippst du unter «Mein Konto» bei «Ansicht wechseln» auf «Wechseln», in der App auf «Ansicht wechseln».
 2. Wähle eine Rolle. Oder suche bei «Person suchen» einen Namen und tippe darauf.
 3. Oben steht jetzt «Du handelst als …». Was du änderst, wird wirklich gespeichert.
 4. Tippe auf «Beenden», wenn du fertig bist.

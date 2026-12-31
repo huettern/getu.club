@@ -6,13 +6,13 @@ Diese Seiten sehen nur Admins.
 
 ## Name und Logo
 
-Unter «Optionen», «Verein» änderst du den Vereinsnamen und lädst das Logo hoch (PNG oder SVG, höchstens 1 MB).
+Unter «Optionen», «Name, Logo, Protokoll» änderst du den Vereinsnamen und lädst das Logo hoch (PNG oder SVG, höchstens 1 MB).
 
 ## Sitzungen {#sitzungen}
 
 Eine Sitzung ist eine laufende Anmeldung in einem Browser oder einer App. «Alle Sitzungen abmelden» beendet alle ausser deiner eigenen. Das hilft zum Beispiel, wenn jemand sein Telefon verloren hat oder an einem fremden Computer angemeldet blieb.
 
-Klicke unter «Optionen», «Verein» auf «Alle Sitzungen abmelden» und bestätige. Alle müssen sich danach neu anmelden, auch deine eigenen anderen Geräte.
+Klicke unter «Optionen», «Name, Logo, Protokoll» auf «Alle Sitzungen abmelden» und bestätige. Alle müssen sich danach neu anmelden, auch deine eigenen anderen Geräte.
 
 **Ohne diesen Schritt** bleibt ein verlorenes Gerät vorerst angemeldet.
 
@@ -31,7 +31,7 @@ Ist es dein eigenes Gerät? Dein eigenes Login kannst du nicht sperren. Melde di
 
 Das Protokoll zeigt, wer wann was geändert hat. Du brauchst es, wenn etwas plötzlich anders ist und du wissen willst, warum.
 
-1. Öffne «Optionen», «Verein» und schränke die Liste mit «Bereich», «Person», «Von» und «Bis» ein.
+1. Öffne «Optionen», «Name, Logo, Protokoll» und schränke die Liste mit «Bereich», «Person», «Von» und «Bis» ein.
 2. Mit «Als CSV herunterladen» bekommst du die Einträge als Tabelle, zum Beispiel für Excel.
 
 Hat ein Admin [als eine andere Person gehandelt](start.md#handeln-als), stehen beide Namen da: der Admin «als» die Person.
@@ -46,9 +46,9 @@ Wozu der Verein Schlüssel braucht, steht unter [Vereinsschlüssel](schluessel.m
 2. Klicke auf «Vereinsschlüssel einrichten».
 3. Drucke das [Wiederherstellungsblatt des Vereins](schluessel.md#vereinsblatt) aus. Es wird nur einmal angezeigt. Prüfe den Ausdruck, bevor du weiterklickst.
 4. Hole einen [zweiten Admin](schluessel.md#zwei-admins) dazu und gib ihn [frei](schluessel.md#freigabe).
-5. Steht bei [«Daten verschlüsseln»](schluessel.md#daten-verschluesseln) noch etwas offen, klicke auf «Jetzt verschlüsseln».
+5. Steht dort noch «… Einträge verschlüsseln», klicke auf [«Jetzt verschlüsseln»](schluessel.md#daten-verschluesseln).
 
-Neue Mitglieder gibst du später auf derselben Seite unter [«Wartet auf Freigabe»](schluessel.md#freigabe) frei.
+Neue Mitglieder gibst du später auf derselben Seite [frei](schluessel.md#freigabe).
 
 ## Supportzugriff {#supportzugriff}
 

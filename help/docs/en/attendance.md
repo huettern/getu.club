@@ -11,7 +11,7 @@ Here you record who was at training and who led it. All coaches can record and c
 
 ## Recording attendance
 
-1. Open «Anwesenheit» (attendance). The app shows today's training, or the last one that is still open. If «Mit Passwort entsperren» (unlock with password) is shown at the top, [unlock](keys.md#entsperren) first.
+1. Open «Anwesenheit» (attendance). The app shows today's training, or the last one that is still open. If «Dein Schlüssel ist gesperrt. …» (your key is locked) is shown at the top, [unlock](keys.md#entsperren) first.
 2. Another day? Tap «‹» or «›», or tap the date to open the month calendar. Future days are not possible.
 3. In your group, tap every name that is present. «Alle» (all) and «Keine» (none) select everything at once. «abgemeldet» (signed off) or «eventuell» (maybe) under a name means that a coach [signed the person off](training-plan.md#abmelden) beforehand; «Alle» leaves out those signed off.
 4. Check the «Leitung» (coaches). The names come from the training plan. If they are right, tap «Leitung bestätigen» (confirm coaches). Otherwise remove someone with «×» or add someone with «+ Leitung».
@@ -30,7 +30,12 @@ The group then shows, for example, «✓ Erfasst: 8 von 10 da» (recorded: 8 of 
 
 ## What is still open?
 
-The view «Offen» (open) lists every group whose attendance is missing. In the month calendar, a green ✓ means everything is recorded. «2 offen» means two groups are missing.
+The view «Offen» (open) shows, day by day, which groups still lack attendance.
+
+- **There was training:** tap «Erfassen» (record). The day opens.
+- **There was no training:** tap «Kein Training» (no training). This covers all groups listed for that day. «Rückgängig» (undo) takes it back right afterwards.
+
+In the month calendar, a green ✓ means everything is recorded. «2 offen» means two groups are missing.
 
 Under «Verlauf» (history) you see who changed what and when.
 

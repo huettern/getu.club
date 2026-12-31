@@ -11,13 +11,13 @@ Only admins see these pages.
 
 ## Name and logo
 
-Under «Optionen» (options), «Verein» (club), you change the club name and upload the logo (PNG or SVG, 1 MB at most).
+Under «Optionen» (options), «Name, Logo, Protokoll» (name, logo, log), you change the club name and upload the logo (PNG or SVG, 1 MB at most).
 
 ## Sessions {#sitzungen}
 
 A session is a running login in a browser or an app. «Alle Sitzungen abmelden» (end all sessions) ends all of them except your own. This helps, for example, when someone has lost their phone or stayed logged in on someone else's computer.
 
-Under «Optionen», «Verein», click «Alle Sitzungen abmelden» and confirm. Everyone must then log in again, also on your own other devices.
+Under «Optionen», «Name, Logo, Protokoll», click «Alle Sitzungen abmelden» and confirm. Everyone must then log in again, also on your own other devices.
 
 **Without this step** a lost device stays logged in for the time being.
 
@@ -36,7 +36,7 @@ Is it your own device? You cannot block your own login. Log in on another device
 
 The log («Protokoll») shows who changed what and when. You need it when something is suddenly different and you want to know why.
 
-1. Open «Optionen», «Verein» and narrow the list with «Bereich» (area), «Person», «Von» (from) and «Bis» (to).
+1. Open «Optionen», «Name, Logo, Protokoll» and narrow the list with «Bereich» (area), «Person», «Von» (from) and «Bis» (to).
 2. «Als CSV herunterladen» (download as CSV) gives you the entries as a table, for example for Excel.
 
 If an admin [acted as another person](start.md#handeln-als), both names are shown: the admin «als» (as) the person.
@@ -51,9 +51,9 @@ Why the club needs keys is explained under [Club key](keys.md#vereinsschluessel)
 2. Click «Vereinsschlüssel einrichten» (set up club keys).
 3. Print the [club recovery sheet](keys.md#vereinsblatt). It is shown only once. Check the printout before you go on.
 4. Bring in a [second admin](keys.md#zwei-admins) and [release](keys.md#freigabe) them.
-5. If something is still open under [«Daten verschlüsseln»](keys.md#daten-verschluesseln) (encrypt data), click «Jetzt verschlüsseln» (encrypt now).
+5. If it still says «… Einträge verschlüsseln» (encrypt … entries), click [«Jetzt verschlüsseln»](keys.md#daten-verschluesseln) (encrypt now).
 
-Later you release new members on the same page under [«Wartet auf Freigabe»](keys.md#freigabe) (waiting for release).
+Later you [release](keys.md#freigabe) new members on the same page.
 
 ## Support access {#supportzugriff}
 

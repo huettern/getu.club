@@ -17,9 +17,10 @@ Du musst nichts abtippen oder speichern: Dein Login-Passwort öffnet den Schlüs
 
 Das geht im Browser und in den Telefon-Apps.
 
-1. Öffne «Optionen» (am Telefon unter «Mehr») und tippe auf «Passwort ändern».
-2. Gib dein altes Passwort ein und zweimal das neue.
-3. Tippe auf «Passwort ändern».
+1. Öffne «Optionen» (am Telefon unter «Mehr»). Im Browser am Telefon tippst du danach auf «Mein Konto».
+2. Tippe im Browser bei «Passwort» auf «Ändern», in der App auf «Passwort ändern».
+3. Gib dein altes Passwort ein und zweimal das neue.
+4. Tippe auf «Passwort ändern».
 
 Dein Schlüssel und deine Daten bleiben gleich, ab jetzt öffnet das neue Passwort den Schlüssel. Auch dein [Wiederherstellungsblatt](#wiederherstellungsblatt) bleibt gültig. Auf deinen anderen Geräten wirst du abgemeldet. Auf Android schaltet sich dabei [«Mit diesem Gerät entsperren»](#geraet-entsperren) aus. Du kannst es wieder einschalten.
 
@@ -29,10 +30,10 @@ Hast du dein altes Passwort vergessen, nimm den Weg über [«Passwort vergessen?
 
 Entsperren heisst: Du öffnest deinen Schlüssel mit deinem Passwort. Das ist nötig, weil die Web-App den offenen Schlüssel nur im aktuellen Tab behält. Nach dem Neuladen oder in einem neuen Tab ist er wieder gesperrt. Das ist normal.
 
-1. Tippe im Hinweis auf «Mit Passwort entsperren».
+1. Tippe oben in der Zeile «Dein Schlüssel ist gesperrt. …» auf «Entsperren».
 2. Gib dein Login-Passwort ein und tippe auf «Entsperren».
 
-Neu anmelden geht auch.
+Mit «✕» blendest du die Zeile in diesem Tab aus. Neu anmelden geht auch. Unter «Wettkämpfe» und auf der Seite «Schlüssel» gibst du das Passwort direkt auf der Seite ein.
 
 **Ohne Entsperren:** Du kannst vieles weiterhin lesen, aber keine Wettkämpfe.
 
@@ -40,8 +41,8 @@ Neu anmelden geht auch.
 
 Hat dein Verein Vereinsschlüssel und ist dein Schlüssel gesperrt? Dann fragt die App beim Speichern nach dem Entsperren, sobald etwas verschlüsselt werden muss. Das gilt zum Beispiel für Namen, Hinweise und Anwesenheiten.
 
-1. Es erscheint «Entsperre deinen Schlüssel, dann wird gespeichert. Deine Eingaben bleiben erhalten.»
-2. Gib dein Passwort ein und tippe auf «Entsperren». Die App speichert danach von selbst.
+1. Im Browser erscheint «Entsperren und speichern», in den Telefon-Apps «Entsperre deinen Schlüssel, dann wird gespeichert. Deine Eingaben bleiben erhalten.»
+2. Gib dein Passwort ein und tippe im Browser auf «Entsperren und speichern», in der App auf «Entsperren». Danach wird von selbst gespeichert.
 
 Schliesst du das Fenster, wird nichts gespeichert. Deine Eingaben stehen noch da.
 
@@ -95,7 +96,7 @@ Tippe erst auf «Ich habe das Blatt gesichert», wenn du es wirklich hast. Schli
 
 **Blatt verloren?** Solange du dein Passwort kennst, funktioniert alles weiter. Hast du auch das Passwort neu gesetzt, wähle «Ich habe das Blatt nicht mehr». Du bekommst einen neuen Schlüssel und ein neues Blatt. Danach muss dich ein Admin neu [freigeben](#freigabe). Bist du selbst Admin, geht es auch mit dem [Vereinsblatt](#vereinsblatt-benutzen).
 
-Ein neues eigenes Blatt erstellst du im Browser unter «Optionen» (am Telefon unter «Mehr») mit «Neues Blatt erstellen». Dein Schlüssel muss dafür offen sein. Das alte Blatt ist danach wertlos.
+Ein neues eigenes Blatt erstellst du im Browser unter «Optionen», «Mein Konto». Tippe bei «Wiederherstellungsblatt» auf «Neues Blatt erstellen». Steht dort «Zum Anzeigen entsperren», entsperre zuerst deinen Schlüssel. Das alte Blatt ist danach wertlos.
 
 ## Vereinsschlüssel {#vereinsschluessel}
 
@@ -111,15 +112,17 @@ Der Server kann die Schlüssel nicht selbst verteilen, denn er kennt sie nicht. 
 
 Ab hier geht es um die Seite «Optionen», «Schlüssel». Sie ist nur für Admins. Dein eigener Schlüssel muss offen sein.
 
-## Wartet auf Freigabe {#freigabe}
+Zuoberst steht, was zu tun ist, zum Beispiel «2 Dinge zu tun». Das Wichtigste kommt zuerst. Die gleiche Zahl steht im Menü neben «Schlüssel», solange dein Schlüssel offen ist. Steht dort «Alles in Ordnung», musst du nichts tun.
+
+## Personen freigeben {#freigabe}
 
 Mit der Freigabe gibst du jemandem die Vereinsschlüssel, die zu seiner Rolle gehören. Das macht ein Mensch und nicht der Server, damit niemand unbemerkt einen fremden Schlüssel einschleusen kann.
 
-In der Liste stehen Personen mit neuem Schlüssel, mit geänderter Rolle oder solche, die nicht mehr im Verein sind.
+Unter den Dingen zu tun stehen Personen mit neuem Schlüssel, mit geänderter Rolle oder solche, die nicht mehr im Verein sind.
 
 1. Prüfe Name und Rolle.
-2. Vergleiche bei Admins und J+S-Coaches persönlich die Prüfsumme. Das ist eine kurze Zeichenfolge, die bei euch beiden gleich sein muss. Bei dir steht «Prüfsumme des Schlüssels». Die Person öffnet GeTu.club im Browser und findet unter «Optionen» (am Telefon unter «Mehr») «Prüfsumme deines Schlüssels». Ihr Schlüssel muss dafür offen sein. In den Telefon-Apps steht die Prüfsumme noch nicht.
-3. Vergleicht unter Admins auch die Prüfsumme der Mitgliederliste, die unter «Vereinsschlüssel» steht.
+2. Vergleiche bei Admins und J+S-Coaches persönlich die Prüfsumme. Das ist eine kurze Zeichenfolge, die bei euch beiden gleich sein muss. Bei dir steht «Prüfsumme des Schlüssels». Die Person öffnet GeTu.club im Browser und findet unter «Optionen», «Mein Konto» die Zeile «Prüfsumme». Ihr Schlüssel muss dafür offen sein. In den Telefon-Apps steht die Prüfsumme noch nicht.
+3. Vergleicht unter Admins auch die Prüfsumme der Mitgliederliste, die unter «Wer hat einen Schlüssel?» steht.
 4. Stimmt alles, klicke auf «Freigeben». Steht bei einer Person «Ist kein Mitglied mehr», klicke auf «Entfernen».
 
 Stimmt eine Prüfsumme nicht, gib die Person nicht frei und melde es der Plattform über [«Feedback»](feedback.md).
@@ -128,7 +131,8 @@ Stimmt eine Prüfsumme nicht, gib die Person nicht frei und melde es der Plattfo
 
 **Was die Seite sonst noch zeigt:**
 
-- «Die Mitgliederliste ist geprüft»: Alles ist in Ordnung, du musst nichts tun. In dieser Liste steht, wer welche Schlüssel haben darf.
+- «Wer hat einen Schlüssel?»: Hier siehst du pro Person Rolle, Prüfsumme und Stand. «Freigegeben» heisst, sie hat ihre Schlüssel. «Wartet» heisst, du musst sie noch freigeben. Bei «Noch kein Schlüssel» und «Noch nie angemeldet» kannst du noch nichts freigeben.
+- «Mitgliederliste geprüft»: Die App hat die Liste geprüft, in der steht, wer welche Schlüssel haben darf.
 - Dein eigener Name mit «Rollen haben sich geändert»: Stimmen die Rollen, darfst du dich selbst freigeben.
 
 ## Zwei Admins mit Schlüssel {#zwei-admins}
@@ -137,7 +141,7 @@ Ein Verein braucht mindestens zwei Admins mit Schlüssel. Verliert einer seinen 
 
 1. Gib einer zweiten Person die [Rolle Admin](admin-personen.md#rollen).
 2. Sie meldet sich an und sichert ihr Wiederherstellungsblatt.
-3. Gib sie unter [«Wartet auf Freigabe»](#freigabe) frei.
+3. [Gib sie frei](#freigabe).
 
 **Mit nur einem Admin** verschlüsselt die App keine Personendaten und keine J+S-Angaben. Auch Wettkämpfe funktionieren nicht.
 
@@ -145,9 +149,9 @@ Ein Verein braucht mindestens zwei Admins mit Schlüssel. Verliert einer seinen 
 
 Verlässt jemand den Verein, kennt diese Person den alten Vereinsschlüssel noch. Neue Schlüssel sorgen dafür, dass sie damit nichts lesen kann, was ihr danach verschlüsselt. Dasselbe gilt, wenn jemand eine Rolle verliert oder ein [Supportzugriff](admin-verein.md#supportzugriff) endet.
 
-1. Gib zuerst alle unter «Wartet auf Freigabe» frei und klicke bei «Ist kein Mitglied mehr» auf «Entfernen». Die App erstellt dabei meist gleich die neuen Schlüssel.
+1. Gib zuerst alle [frei](#freigabe), die warten, und klicke bei «Ist kein Mitglied mehr» auf «Entfernen». Die App erstellt dabei meist gleich die neuen Schlüssel.
 2. Steht «Neue Schlüssel erstellen» danach noch da, klicke darauf.
-3. Klicke bei [«Daten verschlüsseln»](#daten-verschluesseln) auf «Jetzt verschlüsseln», falls noch etwas offen ist.
+3. Steht dort noch «… Einträge verschlüsseln», klicke auf [«Jetzt verschlüsseln»](#daten-verschluesseln).
 
 **Ohne neue Schlüssel** passt der alte Schlüssel auch auf neue Daten. Was die Person früher gesehen hat, können auch neue Schlüssel nicht zurückholen. War die Person Admin, drucke auch ein [neues Vereinsblatt](#neues-vereinsblatt). Nur das Login zu sperren, erstellt keine neuen Schlüssel.
 
@@ -164,7 +168,7 @@ Dieses Gerät kennt schon einen neueren Vereinsschlüssel, als der Server jetzt 
 
 Das [Blatt des Vereins](#vereinsblatt) passt noch nicht zu allen Vereinsschlüsseln. Es soll im Notfall alles öffnen, darum muss die App den Rest nachtragen.
 
-Klicke auf «Fertigstellen». Das Blatt bleibt dasselbe.
+Klicke bei «Fehlende Schlüssel eintragen» auf «Fertigstellen». Das Blatt bleibt dasselbe.
 
 **Sonst** öffnet das Blatt im Notfall vielleicht nur einen Teil der Daten.
 
@@ -183,8 +187,8 @@ Das geht nur in der Web-App. Du musst Admin sein und als Admin in der Mitglieder
 1. Setze ein neues Passwort über [«Passwort vergessen?»](anmelden.md) und melde dich an.
 2. Tippe auf «Mit dem Blatt entsperren». Hast du dein eigenes Blatt noch, gib es ein. Dann ist alles wieder offen, und du bist fertig.
 3. Sonst wähle «Ich habe das Blatt nicht mehr». Du bekommst einen neuen Schlüssel und ein neues eigenes Blatt. Drucke es aus.
-4. Öffne «Optionen», «Schlüssel». Gib das Vereinsblatt bei «Mit dem Vereinsblatt öffnen» ein und klicke auf «Öffnen».
-5. Gib danach alle frei, die unter [«Wartet auf Freigabe»](#freigabe) stehen.
+4. Öffne «Optionen», «Schlüssel» und klicke unter «Notfall» auf «Schlüssel verloren? Mit dem Vereinsblatt zurückholen». Gib das Vereinsblatt ein und klicke auf «Öffnen».
+5. Gib danach alle [frei](#freigabe), die warten.
 
 Das Vereinsblatt bleibt gültig. Im [Protokoll](admin-verein.md#protokoll) sehen die anderen Admins, dass es benutzt wurde.
 
@@ -194,15 +198,15 @@ Meldet die App, das Blatt sei «von der alten Art»? Dann kann es deinen neuen S
 
 Drucke ein neues Blatt, wenn:
 
-- euer Blatt von der alten Art ist. Unter «Vereinsschlüssel» steht dann: «Euer Vereinsblatt ist von der alten Art».
+- euer Blatt veraltet ist. Unter den Dingen zu tun steht dann «Neues Vereinsblatt drucken».
 - ein Admin geht, der das Blatt haben könnte.
 - das Blatt verloren ging. Nochmals anzeigen lässt es sich nicht.
 
 So geht es:
 
-1. Ist euer Blatt von der alten Art, warte, bis alle Admins und alle anderen Mitglieder die neuste Version der Telefon-App haben. Ältere Versionen melden nach dem Wechsel, die Mitgliederliste sei ungültig, und öffnen keine Vereinsschlüssel. Aktualisieren behebt das.
+1. Ist euer Blatt veraltet, warte, bis alle Admins und alle anderen Mitglieder die neuste Version der Telefon-App haben. Ältere Versionen melden nach dem Wechsel, die Mitgliederliste sei ungültig, und öffnen keine Vereinsschlüssel. Aktualisieren behebt das.
 2. Öffne «Optionen», «Schlüssel». Deine Vereinsschlüssel müssen offen sein.
-3. Klicke auf «Neues Vereinsblatt drucken» und bestätige.
+3. Ist euer Blatt veraltet, klicke oben auf «Vereinsblatt drucken». Sonst klicke unter «Notfall» auf «Vereinsblatt verloren?» und dann auf «Neues Vereinsblatt drucken». Bestätige.
 4. Drucke das neue Blatt aus und vernichte das alte. Das alte funktioniert nicht mehr.
 
 Ist die [Treuhand](#treuhand) eingeschaltet, fehlt dieser Knopf. Schalte sie aus, dabei entsteht ein neues Blatt. Danach kannst du sie mit dem neuen Blatt wieder einschalten.
@@ -213,7 +217,7 @@ Ist die [Treuhand](#treuhand) eingeschaltet, fehlt dieser Knopf. Schalte sie aus
 
 Mit der Treuhand legt der Verein seinen Notfallschlüssel verschlüsselt bei der Plattform ab. Das hilft, wenn ihr alle Schlüssel und das Blatt verliert. Dafür **kann die Plattform damit alle Daten des Vereins lesen**. Sie kann damit auch den neuen Schlüssel eines Admins freigeben.
 
-Die Treuhand ist freiwillig und am Anfang aus. Entscheidet das im Vorstand. Du siehst den Abschnitt nur, wenn die Plattform die Treuhand anbietet.
+Die Treuhand ist freiwillig und am Anfang aus. Entscheidet das im Vorstand. Du findest sie unter «Notfall» bei «Treuhand bei der Plattform», aber nur, wenn die Plattform die Treuhand anbietet.
 
 - **Einschalten:** Gib das Wiederherstellungsblatt des Vereins ein und klicke auf «Treuhand einschalten».
 - **Ausschalten:** Klicke auf «Treuhand ausschalten» und drucke das neue Blatt aus. Das alte ist danach wertlos. Ältere Daten kann die Plattform weiterhin lesen.
@@ -224,7 +228,7 @@ Die Treuhand ist freiwillig und am Anfang aus. Entscheidet das im Vorstand. Du s
 
 Hier verschlüsselst du nachträglich, was noch unverschlüsselt oder mit einem alten Schlüssel gespeichert ist. Das gibt es bei Daten von früher, bei Anwesenheiten von Personen, die noch nicht freigegeben waren, und nach [neuen Schlüsseln](#neue-schluessel).
 
-1. Steht dort «Noch offen», klicke auf «Jetzt verschlüsseln».
+1. Steht unter den Dingen zu tun «… Einträge verschlüsseln», klicke auf «Jetzt verschlüsseln».
 2. Lass den Tab offen, bis es fertig ist.
 
 **Sonst** liegen diese Einträge weiter nur im Klartext oder mit dem alten Schlüssel auf dem Server. Auch danach behält der Server vorerst eine Klartext-Kopie, bis die [Umstellung](verschluesselung.md) fertig ist.

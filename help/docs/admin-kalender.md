@@ -4,14 +4,18 @@
 
 Hauptleitung und Admins tragen hier Ferien, Feiertage und gesperrte Hallen ein, unter «Optionen», «Kalender».
 
-1. Klicke auf «+ Eintrag».
+1. Klicke auf «Eintrag hinzufügen».
 2. Gib die Bezeichnung ein und wähle die Art: Schulferien, Feiertag, Halle gesperrt, Wettkampf oder Anlass.
-3. Wähle Von und Bis.
+3. Wähle «Erster Tag» und «Letzter Tag».
 4. Wähle bei «Gilt für» alle Trainings, ein einzelnes Training, eine Halle oder «Einzelne Gruppen …».
 5. Wähle die «Wirkung»: «Kein Training» oder «Nur Hinweis».
+6. Liegen bei «Kein Training» schon Trainings im Plan, fragt die App, ob sie ausfallen sollen. Wähle «Ja, absagen» oder «Nein, behalten».
+7. Klicke auf «Speichern». Vorher wird nichts gespeichert.
+
+Zum Ändern klickst du in der Liste auf den Eintrag. Dort findest du auch «Eintrag löschen».
 
 !!! warning "Bestehende Termine ändern sich nicht von selbst"
-    Steht der Plan schon, zeigt «Auswirkung auf den Plan» die betroffenen Termine. Klicke auf «Zur Vorschau», prüfe sie und [erzeuge den Plan neu](admin-trainingsplan.md).
+    Hast du «Nein, behalten» gewählt, bleiben die Trainings im Plan. «Auswirkung auf den Plan» zeigt sie unter der Liste. Klicke auf «Zur Vorschau», prüfe sie und [erzeuge den Plan neu](admin-trainingsplan.md).
 
 ## Nur einzelne Gruppen haben frei {#gruppen}
 

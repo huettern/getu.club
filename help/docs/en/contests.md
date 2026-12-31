@@ -7,7 +7,7 @@ hide:
 
 *[Deutsch](../wettkaempfe.md) · [All pages](index.md)*
 
-Under «Wettkämpfe» (contests) your club records scores and sees the ranking. Your [key](keys.md#entsperren) must be unlocked. The club also needs at least [two admins with a key](keys.md#zwei-admins), and an admin must have [released](keys.md#freigabe) you. Check this a few days before the contest.
+Under «Wettkämpfe» (contests) your club records scores and sees the ranking. Your [key](keys.md#entsperren) must be unlocked. If it is locked, you enter your password directly on the page in the browser. The club also needs at least [two admins with a key](keys.md#zwei-admins), and an admin must have [released](keys.md#freigabe) you. Check this a few days before the contest.
 
 Is «Wettkämpfe» missing from the menu? Then this feature is switched off for your club. In a new club it is off at first. Only the platform can switch it on. An admin can ask for it through [«Feedback»](feedback.md).
 

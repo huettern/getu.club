@@ -2,7 +2,7 @@
 
 *[English](en/admin-training-plan.md)*
 
-Das können Hauptleitung und Admins, unter «Optionen», «Trainingsplan». Du legst Hallen, Trainingszeiten und Gruppen fest. Daraus erzeugt die App die einzelnen Termine. Felder speichern, sobald du sie verlässt.
+Das können Hauptleitung und Admins, unter «Optionen», «Trainings». Du legst Hallen, Trainingszeiten und Gruppen fest. Daraus erzeugt die App die einzelnen Termine. Felder speichern, sobald du sie verlässt.
 
 ## 1. Halle anlegen
 

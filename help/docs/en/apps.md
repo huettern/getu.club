@@ -9,7 +9,7 @@ hide:
 
 GeTu.club runs in the browser on computers and phones. There is also an app for Android. An iPhone app is in progress. You log in with the same account everywhere.
 
-The apps are still being tested, and you can take part: in the browser, open «Optionen» (options), then «App», and follow the steps for your phone. You log in with your usual login. If you do not see «App» there, no test is open at the moment.
+The apps are still being tested, and you can take part: in the browser, open «Optionen» (options), «Mein Konto» (my account), tap «App im Test installieren» (install the test app) and follow the steps for your phone. You log in with your usual login. If you do not see «App im Test installieren», no test is open at the moment.
 
 The apps are made for daily training: start page, attendance, training plan, coach planning, your sessions, elements, contests, notifications and feedback.
 

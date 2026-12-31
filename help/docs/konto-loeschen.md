@@ -4,10 +4,11 @@
 
 Du kannst dein Konto selbst löschen. Das gilt sofort, für alle deine Vereine, und lässt sich nicht rückgängig machen.
 
-1. Öffne «Optionen» (am Telefon unter «Mehr») und tippe ganz unten auf «Konto löschen».
-2. Lies, was gelöscht wird und was beim Verein bleibt.
-3. Gib dein Passwort ein.
-4. Tippe auf «Konto endgültig löschen».
+1. Öffne «Optionen» (am Telefon unter «Mehr»). Im Browser am Telefon tippst du danach auf «Mein Konto».
+2. Tippe ganz unten auf «Konto löschen».
+3. Lies, was gelöscht wird und was beim Verein bleibt.
+4. Gib dein Passwort ein.
+5. Tippe auf «Konto endgültig löschen».
 
 Du bekommst zur Bestätigung eine E-Mail. Willst du später wieder mitmachen, kann dich ein Admin neu einladen.
 

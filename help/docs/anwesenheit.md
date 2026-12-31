@@ -6,7 +6,7 @@ Hier hältst du fest, wer im Training war und wer geleitet hat. Alle Leiterinnen
 
 ## Anwesenheit erfassen
 
-1. Öffne «Anwesenheit». Die App zeigt das heutige Training oder das letzte, das noch offen ist. Steht oben «Mit Passwort entsperren», [entsperre](schluessel.md#entsperren) zuerst.
+1. Öffne «Anwesenheit». Die App zeigt das heutige Training oder das letzte, das noch offen ist. Steht oben «Dein Schlüssel ist gesperrt. …», [entsperre](schluessel.md#entsperren) zuerst.
 2. Anderer Tag? Tippe auf «‹» oder «›», oder tippe auf das Datum für den Monatskalender. Zukünftige Tage gehen nicht.
 3. Tippe bei der Gruppe alle Namen an, die da sind. «Alle» und «Keine» wählen alles auf einmal. Bei Namen mit «abgemeldet» oder «eventuell» hat jemand eine [Abmeldung](trainingsplan.md#abmelden) eingetragen; «Alle» lässt Abgemeldete aus.
 4. Prüfe die «Leitung». Die Namen kommen aus dem Trainingsplan. Stimmen sie, tippe auf «Leitung bestätigen». Sonst nimmst du mit «×» jemanden weg oder fügst mit «+ Leitung» jemanden hinzu.
@@ -25,7 +25,12 @@ Danach steht bei der Gruppe zum Beispiel «✓ Erfasst: 8 von 10 da».
 
 ## Was ist noch offen?
 
-Die Ansicht «Offen» listet alle Gruppen, deren Anwesenheit noch fehlt. Im Monatskalender bedeutet ein grünes ✓, dass alles erfasst ist. «2 offen» heisst, dass zwei Gruppen fehlen.
+Die Ansicht «Offen» zeigt pro Tag, bei welchen Gruppen die Anwesenheit noch fehlt.
+
+- **Es war Training:** Tippe auf «Erfassen». Der Tag öffnet sich.
+- **Es war kein Training:** Tippe auf «Kein Training». Das gilt für alle Gruppen, die bei diesem Tag stehen. Mit «Rückgängig» nimmst du es gleich danach zurück.
+
+Im Monatskalender bedeutet ein grünes ✓, dass alles erfasst ist. «2 offen» heisst, dass zwei Gruppen fehlen.
 
 Unter «Verlauf» siehst du, wer wann etwas geändert hat.
 

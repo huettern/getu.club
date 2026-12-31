@@ -4,15 +4,15 @@
 
 Benachrichtigungen kommen in der [Telefon-App](apps.md). Im Browser stellst du sie nur ein. Die Einstellung gilt für beide.
 
-1. Öffne «Optionen» (am Telefon unter «Mehr») und dann «Benachrichtigungen».
-2. Wähle «Ein» oder «Aus» und die Uhrzeit. Jede Änderung wird sofort gespeichert.
+1. Öffne «Optionen» (am Telefon unter «Mehr»). Im Browser findest du «Benachrichtigungen» auf der Seite «Mein Konto», in der App tippst du auf «Benachrichtigungen».
+2. Schalte die Einstellung ein oder aus und wähle die Uhrzeit. Jede Änderung wird sofort gespeichert.
 
-| Einstellung | Für wen | Was sie tut |
+| Einstellung im Browser | Für wen | Was sie tut |
 | --- | --- | --- |
-| «Wenn eine Gruppe keine Leitung hat» | alle Leitenden | meldet am Trainingstag, dass heute noch eine Leitung fehlt |
-| «Erinnerung an offene Anwesenheiten» | Hauptleitung und Admin | erinnert täglich, alle 2 Tage oder wöchentlich an fehlende Anwesenheiten |
+| «Eine Gruppe hat keine Leitung» | alle Leitenden | meldet am Trainingstag, dass heute noch eine Leitung fehlt |
+| «Anwesenheiten sind noch offen» | Hauptleitung und Admin | erinnert täglich, alle 2 Tage oder wöchentlich an fehlende Anwesenheiten |
 
-Die erste Einstellung ist am Anfang eingeschaltet, die zweite ausgeschaltet. Bist du an einem Tag als abwesend eingetragen, meldet die App dir keine fehlende Leitung.
+In den Apps heissen sie «Wenn eine Gruppe keine Leitung hat» und «Erinnerung an offene Anwesenheiten». Die erste Einstellung ist am Anfang eingeschaltet, die zweite ausgeschaltet. Bist du an einem Tag als abwesend eingetragen, meldet die App dir keine fehlende Leitung.
 
 Du bekommst sie nur, solange du in der App angemeldet bist. Meldest du dich ab oder wirst du abgemeldet, kommen auf diesem Gerät keine mehr. Nach dem nächsten Anmelden kommen sie wieder.
 

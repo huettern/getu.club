@@ -7,7 +7,7 @@ hide:
 
 *[Deutsch](../admin-trainingsplan.md) · [All pages](index.md)*
 
-Head coaches and admins can do this under «Optionen» (options), «Trainingsplan» (training plan). You define halls, training times and groups. The app creates the single sessions from them. Fields save as soon as you leave them.
+Head coaches and admins can do this under «Optionen» (options), «Trainings». You define halls, training times and groups. The app creates the single sessions from them. Fields save as soon as you leave them.
 
 ## 1. Create a hall
 

@@ -2,7 +2,7 @@
 
 *[English](en/contests.md)*
 
-Unter «Wettkämpfe» erfasst dein Verein Noten und sieht die Rangliste. Dafür muss dein [Schlüssel](schluessel.md#entsperren) entsperrt sein. Der Verein braucht ausserdem mindestens [zwei Admins mit Schlüssel](schluessel.md#zwei-admins), und ein Admin muss dich [freigegeben](schluessel.md#freigabe) haben. Prüft das ein paar Tage vor dem Wettkampf.
+Unter «Wettkämpfe» erfasst dein Verein Noten und sieht die Rangliste. Dafür muss dein [Schlüssel](schluessel.md#entsperren) entsperrt sein. Ist er gesperrt, gibst du im Browser dein Passwort direkt auf der Seite ein. Der Verein braucht ausserdem mindestens [zwei Admins mit Schlüssel](schluessel.md#zwei-admins), und ein Admin muss dich [freigegeben](schluessel.md#freigabe) haben. Prüft das ein paar Tage vor dem Wettkampf.
 
 Fehlt «Wettkämpfe» im Menü? Dann ist die Funktion für deinen Verein ausgeschaltet. In einem neuen Verein ist das am Anfang so. Einschalten kann sie nur die Plattform. Ein Admin kann über [«Feedback»](feedback.md) danach fragen.
 

@@ -13,7 +13,7 @@ Everyone with a login can create keys for themselves. This works only on the web
 
 ## Creating a key
 
-1. Open «Optionen» (options), then «API-Schlüssel».
+1. Open «Optionen» (options), «Mein Konto» (my account) and click «Verwalten» (manage) next to «API-Schlüssel».
 2. Under «Neuer Schlüssel» (new key), enter a «Name», for example what the key is for.
 3. Under «Gültig für» (valid for), choose 30, 90 or 365 days («Tage»).
 4. For each area, choose what the key may do: «Kein» (none), «Lesen» (read) or «Lesen und Schreiben» (read and write). Give only what the script needs.

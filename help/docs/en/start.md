@@ -37,7 +37,7 @@ With «Ansicht wechseln» (switch view) you use the app with another role or as 
 - **Head coaches** can switch to the role Leitung (coach).
 - **Admins** can switch to Leitung (coach), Hauptleitung (head coach) and J+S-Coach. They can also act as a person of their own club who has a login. Other admins cannot be chosen.
 
-1. Open «Optionen» (options; on the phone under «Mehr», more) and tap «Ansicht wechseln».
+1. Open «Optionen» (options; on the phone under «Mehr», more). In the browser, tap «Wechseln» (switch) next to «Ansicht wechseln» under «Mein Konto» (my account). In the app, tap «Ansicht wechseln».
 2. Choose a role. Or search for a name under «Person suchen» (search person) and tap it.
 3. At the top it now says «Du handelst als …» (you are acting as …). What you change is really saved.
 4. Tap «Beenden» (end) when you are done.

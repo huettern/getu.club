@@ -8,7 +8,7 @@ Alle mit einem Login können für sich Schlüssel erstellen. Das geht nur auf de
 
 ## Schlüssel erstellen
 
-1. Öffne «Optionen», dann «API-Schlüssel».
+1. Öffne «Optionen», «Mein Konto» und klicke bei «API-Schlüssel» auf «Verwalten».
 2. Gib unter «Neuer Schlüssel» einen «Name» ein, zum Beispiel wofür der Schlüssel ist.
 3. Wähle bei «Gültig für» 30, 90 oder 365 Tage.
 4. Wähle bei jedem Bereich, was der Schlüssel darf: «Kein», «Lesen» oder «Lesen und Schreiben». Gib nur, was das Skript braucht.

@@ -18,17 +18,17 @@ The «Trainingsplan» (training plan; on the phone «Plan») shows which group i
 - «–» means no training.
 - «Gerätekonflikt» (apparatus conflict) means more groups need an apparatus than the hall has.
 
-Below the table you find each day with its coaches, absences and notes from the calendar. On the phone you switch between «Tage» (days) and «Tabelle» (table).
+Below the table you find each day with its coaches, absences and notes from the calendar, one row per group. On the phone you switch between «Tage» (days) and «Tabelle» (table).
 
 ## Signing up or signing off
 
-Each training offers «Übernehmen» (take over), «Abgeben» (give up) and «Früher gehen…» (leave early). On the phone, tap the group first. There you also find «Ich bin an diesem Tag abwesend» (I am absent on this day): it gives up all your trainings on that day. The rules are under [Coach planning](coach-planning.md).
+The row of the group offers «Übernehmen» (take over) and «Abgeben» (give up). «Früher gehen…» (leave early) is under «⋯». On the phone, tap the group first. There you also find «Ich bin an diesem Tag abwesend» (I am absent on this day): it gives up all your trainings on that day. The rules are under [Coach planning](coach-planning.md).
 
 ## Signing off gymnasts {#abmelden}
 
 Will someone miss a coming training? Every coach can enter it:
 
-1. Open the day and tap «Turner:in abmelden» (sign off gymnast) in the group.
+1. In the row of the group, click «⋯» and then «Turner:in abmelden» (sign off gymnast). On the phone, tap the group first.
 2. Choose the person and «Abwesend» (absent) or «Eventuell» (maybe).
 3. Choose «Von» (from) and «Bis» (to) and tap «Speichern» (save).
 
@@ -38,10 +38,12 @@ You cannot enter a reason. The app deletes the entry 90 days after the training.
 
 ## Changing a single training (head coaches and admins)
 
-1. Tap «Bearbeiten» (edit) next to the training. On the phone, tap the group, then «Termin bearbeiten» (edit session).
-2. Change the coaches or the apparatus (three at most). «Fällt aus» (cancelled) cancels the training for this group, «Findet statt» (takes place) brings it back.
+1. In the row of the group, click «⋯» and then «Leitung und Geräte ändern» (change coaches and apparatus). On the phone, tap the group, then «Termin bearbeiten» (edit session).
+2. Change the coaches or the apparatus (three at most).
 
-More than one group cancelled? «Training absagen» (cancel training) next to a training covers all its groups, «Ganzen Tag absagen» (cancel the whole day) next to the date covers all trainings of that day. The app notifies nobody: tell the coaches yourself.
+Is the training cancelled for this group? Choose «Gruppe fällt aus» (group cancelled) under «⋯», or on the phone «Fällt aus» (cancelled) under «Termin bearbeiten». «Findet statt» (takes place) brings it back.
+
+More than one group cancelled? Under «⋯», «… absagen» (cancel …) cancels a whole training with all its groups. The button carries the name of the training; on the phone it is called «Training absagen» (cancel training). «Ganzen Tag absagen» (cancel the whole day) next to the date covers all trainings of that day. The app notifies nobody: tell the coaches yourself.
 
 Do you need more people that day? «Offene Stelle hinzufügen» (add open slot) creates another slot that someone can take.
 

@@ -22,9 +22,10 @@ You do not have to type or save anything: your login password opens the key. The
 
 This works in the browser and in the phone apps.
 
-1. Open «Optionen» (options; on the phone under «Mehr», more) and tap «Passwort ändern» (change password).
-2. Enter your old password, and the new one twice.
-3. Tap «Passwort ändern».
+1. Open «Optionen» (options; on the phone under «Mehr», more). In the browser on a phone, then tap «Mein Konto» (my account).
+2. In the browser, tap «Ändern» (change) next to «Passwort». In the app, tap «Passwort ändern» (change password).
+3. Enter your old password, and the new one twice.
+4. Tap «Passwort ändern».
 
 Your key and your data stay the same; from now on the new password opens the key. Your [recovery sheet](#wiederherstellungsblatt) stays valid too. You are logged out on your other devices. On Android this switches off [«Mit diesem Gerät entsperren»](#geraet-entsperren) (unlock with this device). You can switch it on again.
 
@@ -34,10 +35,10 @@ If you forgot your old password, use «Passwort vergessen?» (forgotten password
 
 Unlocking means opening your key with your password. It is needed because the web app keeps the open key only in the current tab. After a reload or in a new tab it is locked again. This is normal.
 
-1. In the notice, tap «Mit Passwort entsperren» (unlock with password).
-2. Enter your login password and tap «Entsperren» (unlock).
+1. In the line «Dein Schlüssel ist gesperrt. …» (your key is locked) at the top, tap «Entsperren» (unlock).
+2. Enter your login password and tap «Entsperren».
 
-Logging in again works too.
+«✕» hides the line in this tab. Logging in again works too. Under «Wettkämpfe» (contests) and on the page «Schlüssel» (keys) you enter the password directly on the page.
 
 **Without unlocking:** you can still read many things, but no contests.
 
@@ -45,8 +46,8 @@ Logging in again works too.
 
 Does your club have club keys, and is your key locked? Then the app asks you to unlock when you save, as soon as something has to be encrypted. This applies to names, tips and attendance, for example.
 
-1. You see «Entsperre deinen Schlüssel, dann wird gespeichert. Deine Eingaben bleiben erhalten.» (unlock your key, then it is saved; what you entered is kept).
-2. Enter your password and tap «Entsperren». The app then saves by itself.
+1. In the browser you see «Entsperren und speichern» (unlock and save). In the phone apps you see «Entsperre deinen Schlüssel, dann wird gespeichert. Deine Eingaben bleiben erhalten.» (unlock your key, then it is saved; what you entered is kept).
+2. Enter your password and tap «Entsperren und speichern» in the browser, or «Entsperren» in the app. It is then saved by itself.
 
 If you close the window, nothing is saved. What you entered is still there.
 
@@ -100,7 +101,7 @@ Tap «Ich habe das Blatt gesichert» (I have saved the sheet) only when you real
 
 **Lost the sheet?** As long as you know your password, everything keeps working. If you have also reset the password, choose «Ich habe das Blatt nicht mehr» (I no longer have the sheet). You get a new key and a new sheet. An admin must then [release](#freigabe) you again. If you are an admin yourself, the [club sheet](#vereinsblatt-benutzen) works too.
 
-You create a new sheet of your own in the browser under «Optionen» (options; on the phone under «Mehr», more) with «Neues Blatt erstellen» (create new sheet). Your key must be open for this. The old sheet is then worthless.
+You create a new sheet of your own in the browser under «Optionen» (options), «Mein Konto» (my account). Next to «Wiederherstellungsblatt» (recovery sheet), tap «Neues Blatt erstellen» (create new sheet). If it says «Zum Anzeigen entsperren» (unlock to show), unlock your key first. The old sheet is then worthless.
 
 ## Club key {#vereinsschluessel}
 
@@ -116,15 +117,17 @@ The server cannot hand out the keys itself, because it does not know them. That 
 
 From here on, this is about the page «Optionen», «Schlüssel» (keys). It is only for admins. Your own key must be open.
 
-## Waiting for release {#freigabe}
+At the top you see what there is to do, for example «2 Dinge zu tun» (2 things to do). The most important one comes first. The same number is shown next to «Schlüssel» in the menu while your key is open. If it says «Alles in Ordnung» (everything is fine), you do not have to do anything.
+
+## Releasing people {#freigabe}
 
 By releasing someone, you give them the club keys that belong to their role. A person does this and not the server, so that nobody can slip in a foreign key unnoticed.
 
-The list «Wartet auf Freigabe» shows people with a new key, with a changed role, or who are no longer in the club.
+The things to do include people with a new key, with a changed role, or who are no longer in the club.
 
 1. Check the name and role.
-2. For admins and J+S coaches, compare the checksum in person. It is a short string of characters that must be the same for both of you. You see «Prüfsumme des Schlüssels» (checksum of the key). They open GeTu.club in the browser and find «Prüfsumme deines Schlüssels» (checksum of your key) under «Optionen» (options; on the phone under «Mehr», more). Their key must be open for this. The phone apps do not show the checksum yet.
-3. Among admins, also compare the checksum of the member list, shown under «Vereinsschlüssel» (club keys).
+2. For admins and J+S coaches, compare the checksum in person. It is a short string of characters that must be the same for both of you. You see «Prüfsumme des Schlüssels» (checksum of the key). They open GeTu.club in the browser and find the row «Prüfsumme» (checksum) under «Optionen», «Mein Konto» (my account). Their key must be open for this. The phone apps do not show the checksum yet.
+3. Among admins, also compare the checksum of the member list, shown under «Wer hat einen Schlüssel?» (who has a key?).
 4. If everything matches, click «Freigeben» (release). For a person marked «Ist kein Mitglied mehr» (is no longer a member), click «Entfernen» (remove).
 
 If a checksum does not match, do not release the person, and tell the platform through [«Feedback»](feedback.md).
@@ -133,7 +136,8 @@ If a checksum does not match, do not release the person, and tell the platform t
 
 **What else the page shows:**
 
-- «Die Mitgliederliste ist geprüft» (the member list has been checked): everything is in order, you do not have to do anything. This list says who may have which keys.
+- «Wer hat einen Schlüssel?» (who has a key?): for each person you see the role, checksum and state. «Freigegeben» (released) means they have their keys. «Wartet» (waiting) means you still have to release them. With «Noch kein Schlüssel» (no key yet) and «Noch nie angemeldet» (never logged in) there is nothing to release yet.
+- «Mitgliederliste geprüft» (member list checked): the app has checked the list that says who may have which keys.
 - Your own name with «Rollen haben sich geändert» (roles have changed): if the roles are right, you may release yourself.
 
 ## Two admins with a key {#zwei-admins}
@@ -142,7 +146,7 @@ A club needs at least two admins with a key. If one loses their key, the other c
 
 1. Give a second person the [role Admin](admin-people.md#rollen).
 2. They log in and save their recovery sheet.
-3. Release them under [«Wartet auf Freigabe»](#freigabe).
+3. [Release them](#freigabe).
 
 **With only one admin** the app encrypts no personal data and no J+S details. Contests do not work either.
 
@@ -150,9 +154,9 @@ A club needs at least two admins with a key. If one loses their key, the other c
 
 Someone who leaves the club still knows the old club key. New keys make sure they cannot use it to read what you encrypt afterwards. The same applies when someone loses a role or a [support access](admin-club.md#supportzugriff) ends.
 
-1. First release everyone under «Wartet auf Freigabe», and click «Entfernen» (remove) for «Ist kein Mitglied mehr» (is no longer a member). The app usually creates the new keys at the same time.
+1. First [release](#freigabe) everyone who is waiting, and click «Entfernen» (remove) for «Ist kein Mitglied mehr» (is no longer a member). The app usually creates the new keys at the same time.
 2. If «Neue Schlüssel erstellen» (create new keys) is still there, click it.
-3. Under [«Daten verschlüsseln»](#daten-verschluesseln) (encrypt data), click «Jetzt verschlüsseln» (encrypt now) if something is still open.
+3. If it still says «… Einträge verschlüsseln» (encrypt … entries), click [«Jetzt verschlüsseln»](#daten-verschluesseln) (encrypt now).
 
 **Without new keys** the old key also fits new data. Even new keys cannot take back what the person saw before. If the person was an admin, also print a [new club sheet](#neues-vereinsblatt). Only blocking a login does not create new keys.
 
@@ -169,7 +173,7 @@ This device already knows a newer club key than the one the server now offers. T
 
 The [club's sheet](#vereinsblatt) does not fit all club keys yet. It should open everything in an emergency, so the app has to add the rest.
 
-Click «Fertigstellen» (finish). The sheet stays the same.
+Next to «Fehlende Schlüssel eintragen» (add missing keys), click «Fertigstellen» (finish). The sheet stays the same.
 
 **Otherwise** the sheet may open only part of the data in an emergency.
 
@@ -188,8 +192,8 @@ This works only in the web app. You must be an admin and be listed as an admin i
 1. Set a new password through [«Passwort vergessen?»](login.md) (forgotten password) and log in.
 2. Tap «Mit dem Blatt entsperren» (unlock with the sheet). If you still have your own sheet, enter it. Everything is then open again and you are done.
 3. Otherwise choose «Ich habe das Blatt nicht mehr» (I no longer have the sheet). You get a new key and a new sheet of your own. Print it.
-4. Open «Optionen», «Schlüssel» (keys). Enter the club sheet under «Mit dem Vereinsblatt öffnen» (open with the club sheet) and click «Öffnen» (open).
-5. Then release everyone listed under [«Wartet auf Freigabe»](#freigabe) (waiting for release).
+4. Open «Optionen», «Schlüssel» (keys). Under «Notfall» (emergency), click «Schlüssel verloren? Mit dem Vereinsblatt zurückholen» (lost your keys? get them back with the club sheet). Enter the club sheet and click «Öffnen» (open).
+5. Then [release](#freigabe) everyone who is waiting.
 
 The club sheet stays valid. In the [log](admin-club.md#protokoll) the other admins see that it was used.
 
@@ -199,15 +203,15 @@ Does the app say the sheet is «von der alten Art» (of the old kind)? Then it c
 
 Print a new sheet when:
 
-- your sheet is of the old kind. Under «Vereinsschlüssel» (club keys) it then says «Euer Vereinsblatt ist von der alten Art» (your club sheet is of the old kind).
+- your sheet is out of date. The things to do then include «Neues Vereinsblatt drucken» (print new club sheet).
 - an admin leaves who may have the sheet.
 - the sheet is lost. It cannot be shown again.
 
 How to do it:
 
-1. If your sheet is of the old kind, wait until all admins and all other members have the newest version of the phone app. After the change, older versions say that the member list is invalid and open no club keys. Updating fixes this.
+1. If your sheet is out of date, wait until all admins and all other members have the newest version of the phone app. After the change, older versions say that the member list is invalid and open no club keys. Updating fixes this.
 2. Open «Optionen», «Schlüssel». Your club keys must be open.
-3. Click «Neues Vereinsblatt drucken» (print new club sheet) and confirm.
+3. If your sheet is out of date, click «Vereinsblatt drucken» (print club sheet) at the top. Otherwise, under «Notfall» (emergency), click «Vereinsblatt verloren?» (lost the club sheet?) and then «Neues Vereinsblatt drucken» (print new club sheet). Confirm.
 4. Print the new sheet and destroy the old one. The old one no longer works.
 
 If [escrow](#treuhand) is on, this button is missing. Turn escrow off; this creates a new sheet. You can then turn it on again with the new sheet.
@@ -218,7 +222,7 @@ If [escrow](#treuhand) is on, this button is missing. Turn escrow off; this crea
 
 With escrow («Treuhand») the club stores its emergency key, encrypted, with the platform. This helps if you lose all keys and the sheet. In return, **the platform can read all of the club's data with it**. It can also use it to release an admin's new key.
 
-Escrow is optional and off at first. Decide this in the committee. You see this section only if the platform offers escrow.
+Escrow is optional and off at first. Decide this in the committee. You find it under «Notfall» (emergency) at «Treuhand bei der Plattform» (escrow with the platform), but only if the platform offers escrow.
 
 - **Turning it on:** enter the club recovery sheet and click «Treuhand einschalten» (turn on escrow).
 - **Turning it off:** click «Treuhand ausschalten» (turn off escrow) and print the new sheet. The old one is then worthless. The platform can still read older data.
@@ -229,7 +233,7 @@ Escrow is optional and off at first. Decide this in the committee. You see this 
 
 Here you encrypt what is still stored unencrypted or with an old key. This applies to data from earlier, attendance saved by people who were not released yet, and data from before [new keys](#neue-schluessel).
 
-1. If it says «Noch offen» (still open), click «Jetzt verschlüsseln» (encrypt now).
+1. If the things to do include «… Einträge verschlüsseln» (encrypt … entries), click «Jetzt verschlüsseln» (encrypt now).
 2. Keep the tab open until it is done.
 
 **Otherwise** these entries stay on the server only in plain text or with the old key. Even afterwards, the server keeps a plain-text copy for now, until the [changeover](encryption.md) is finished.

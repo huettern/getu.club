@@ -23,7 +23,7 @@ hide:
 | Message | What it means | What you can do |
 | --- | --- | --- |
 | «(nicht lesbar)» (not readable) instead of a name | You lack the key for this data. Nothing is lost. | [Unlock](keys.md#entsperren) your key. If that does not help, an admin has to [release](keys.md#freigabe) you. |
-| «Entsperre deinen Schlüssel, dann wird gespeichert. …» (unlock your key, then it is saved) | Your key is locked. Nothing is saved yet. | Enter your password: [When you save](keys.md#beim-speichern). |
+| «Namen speichern wir nur verschlüsselt. …» (we store names only encrypted) or, in the apps, «Entsperre deinen Schlüssel, dann wird gespeichert. …» (unlock your key, then it is saved) | Your key is locked. Nothing is saved yet. | Enter your password: [When you save](keys.md#beim-speichern). |
 | «Ein Admin muss dich noch freigeben. Bis dahin kannst du das nicht speichern.» (an admin still has to release you; until then you cannot save this) | You lack a club key. Nothing was saved. | Ask an admin to [release](keys.md#freigabe) you. |
 | «Der Verein oder die Ansicht hat inzwischen gewechselt. Es wurde nichts gespeichert.» (the club or the view has changed in the meantime; nothing was saved) | While the app waited for the unlock, the club or the view was switched, for example in another tab. | Check which club and which view you are in. Then save again. |
 | «Nicht verfügbar» (not available) | The feature is switched off for your club. | See [Start page](start.md). |

@@ -22,7 +22,7 @@ A person can be both: choose a group for them under «Turner:in in Gruppe» (gym
 
 If the e-mail does not arrive, click «Link kopieren» (copy link) and pass the link on yourself. Only the newest link works. If the person opens the copied link, their address is not confirmed yet. They then get an e-mail and set a new password again when they [confirm](login.md#email-bestaetigen) it. They need their recovery sheet for this.
 
-Once the person has set a password, they may still need you to release the club keys. See [Waiting for release](keys.md#freigabe).
+Once the person has set a password, they may still need you to release the club keys. See [Releasing people](keys.md#freigabe).
 
 ## A join link for several people {#beitrittslinks}
 
@@ -52,7 +52,7 @@ The list under «Beitrittslinks» shows all links that still work. You cannot ch
 
 ### Open requests {#offene-anfragen}
 
-If the link needs approval, the people are listed above the list of people under «Offene Anfragen» (open requests). You do not get an e-mail about it, so check the page yourself.
+If the link needs approval, the people are listed above the list of people under «Offene Anfragen» (open requests). All admins with a confirmed e-mail address get an e-mail about it. You see the name only after you log in.
 
 1. Check the name, e-mail and role. If the person is already in the list, refuse and use «Einladen».
 2. Click «Annehmen» (accept) or «Ablehnen» (refuse).
@@ -61,7 +61,7 @@ If the link needs approval, the people are listed above the list of people under
 - **Refuse:** the request is deleted. The person gets **no** e-mail. Tell them yourself. If the link could be used only once, it is used up.
 - **Do nothing:** the request is deleted after 30 days.
 
-«Annehmen» does not hand over any club keys yet. Once the person has set a password, they may be listed under [«Wartet auf Freigabe»](keys.md#freigabe) (waiting for release). This also applies to people who joined without approval. Their name is stored unencrypted at first, until you [encrypt the data](keys.md#daten-verschluesseln) under «Schlüssel» (keys).
+«Annehmen» does not hand over any club keys yet. Once the person has set a password, you may still have to [release](keys.md#freigabe) them under «Schlüssel» (keys). This also applies to people who joined without approval. Their name is stored unencrypted at first, until you [encrypt the data](keys.md#daten-verschluesseln) there.
 
 ## Roles {#rollen}
 
@@ -80,7 +80,7 @@ J+S-Coach is an additional role that you tick for a person under «Bearbeiten» 
 
 The «Funktion» (function: Leitung, coach, or Hilfsleitung, assistant coach) is not a role. It counts for J+S and pay, starting with the next recorded day.
 
-**With the wrong role** someone is missing pages or sees too much. After a change they may be listed under [«Wartet auf Freigabe»](keys.md#freigabe) (waiting for release).
+**With the wrong role** someone is missing pages or sees too much. After a change you may have to [release](keys.md#freigabe) them again under «Schlüssel» (keys).
 
 ## Acting for someone
 

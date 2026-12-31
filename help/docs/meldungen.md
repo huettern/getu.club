@@ -18,7 +18,7 @@
 | Meldung | Was sie bedeutet | Was du tun kannst |
 | --- | --- | --- |
 | «(nicht lesbar)» statt eines Namens | Dir fehlt der Schlüssel für diese Daten. Es ist nichts verloren. | [Entsperre](schluessel.md#entsperren) deinen Schlüssel. Hilft das nicht, muss dich ein Admin [freigeben](schluessel.md#freigabe). |
-| «Entsperre deinen Schlüssel, dann wird gespeichert. …» | Dein Schlüssel ist gesperrt. Noch ist nichts gespeichert. | Gib dein Passwort ein: [Beim Speichern](schluessel.md#beim-speichern). |
+| «Namen speichern wir nur verschlüsselt. …» oder in den Apps «Entsperre deinen Schlüssel, dann wird gespeichert. …» | Dein Schlüssel ist gesperrt. Noch ist nichts gespeichert. | Gib dein Passwort ein: [Beim Speichern](schluessel.md#beim-speichern). |
 | «Ein Admin muss dich noch freigeben. Bis dahin kannst du das nicht speichern.» | Dir fehlt ein Vereinsschlüssel. Es wurde nichts gespeichert. | Bitte einen Admin, dich [freizugeben](schluessel.md#freigabe). |
 | «Der Verein oder die Ansicht hat inzwischen gewechselt. Es wurde nichts gespeichert.» | Während die App auf das Entsperren gewartet hat, wurde der Verein oder die Ansicht gewechselt, zum Beispiel in einem anderen Tab. | Prüfe, in welchem Verein und in welcher Ansicht du bist. Speichere dann nochmals. |
 | «Nicht verfügbar» | Die Funktion ist für deinen Verein ausgeschaltet. | Siehe [Start](start.md). |

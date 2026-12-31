@@ -13,17 +13,17 @@ Der «Trainingsplan» (am Telefon «Plan») zeigt, welche Gruppe wann an welchem
 - «–» bedeutet: kein Training.
 - «Gerätekonflikt» bedeutet: Mehr Gruppen brauchen ein Gerät, als die Halle hat.
 
-Unter der Tabelle stehen die einzelnen Tage mit der Leitung, Abwesenheiten und Hinweisen aus dem Kalender. Am Telefon wechselst du zwischen «Tage» und «Tabelle».
+Unter der Tabelle stehen die einzelnen Tage mit der Leitung, Abwesenheiten und Hinweisen aus dem Kalender, eine Zeile pro Gruppe. Am Telefon wechselst du zwischen «Tage» und «Tabelle».
 
 ## Dich eintragen oder abmelden
 
-Beim einzelnen Training findest du «Übernehmen», «Abgeben» und «Früher gehen…». Am Telefon tippst du zuerst auf die Gruppe. Dort findest du auch «Ich bin an diesem Tag abwesend»: Damit gibst du alle deine Trainings an diesem Tag ab. Die Regeln stehen unter [Leiterplanung](leiterplanung.md).
+In der Zeile der Gruppe findest du «Übernehmen» und «Abgeben». «Früher gehen…» steht unter «⋯». Am Telefon tippst du zuerst auf die Gruppe. Dort findest du auch «Ich bin an diesem Tag abwesend»: Damit gibst du alle deine Trainings an diesem Tag ab. Die Regeln stehen unter [Leiterplanung](leiterplanung.md).
 
 ## Turner:innen abmelden {#abmelden}
 
 Fehlt jemand an einem kommenden Training? Alle Leiterinnen und Leiter können das eintragen:
 
-1. Öffne den Tag und tippe bei der Gruppe auf «Turner:in abmelden».
+1. Klicke in der Zeile der Gruppe auf «⋯» und dann auf «Turner:in abmelden». Am Telefon tippst du zuerst auf die Gruppe.
 2. Wähle die Person und «Abwesend» oder «Eventuell».
 3. Wähle Von und Bis und tippe auf «Speichern».
 
@@ -33,10 +33,12 @@ Einen Grund kannst du nicht eintragen. 90 Tage nach dem Training löscht die App
 
 ## Ein einzelnes Training ändern (Hauptleitung und Admin)
 
-1. Tippe beim Training auf «Bearbeiten». Am Telefon tippst du auf die Gruppe und dann auf «Termin bearbeiten».
-2. Ändere die Leitung oder die Geräte (höchstens drei). Mit «Fällt aus» sagst du das Training dieser Gruppe ab, mit «Findet statt» holst du es zurück.
+1. Klicke in der Zeile der Gruppe auf «⋯» und dann auf «Leitung und Geräte ändern». Am Telefon tippst du auf die Gruppe und dann auf «Termin bearbeiten».
+2. Ändere die Leitung oder die Geräte (höchstens drei).
 
-Fällt mehr aus? «Training absagen» neben einem Training gilt für alle seine Gruppen, «Ganzen Tag absagen» neben dem Datum für alle Trainings des Tages. Die App benachrichtigt niemanden: Sag den Leiter:innen selbst Bescheid.
+Fällt das Training dieser Gruppe aus, wähle unter «⋯» «Gruppe fällt aus», am Telefon unter «Termin bearbeiten» «Fällt aus». Mit «Findet statt» holst du es zurück.
+
+Fällt mehr aus? Unter «⋯» sagst du mit «… absagen» ein ganzes Training mit allen Gruppen ab. Auf dem Knopf steht der Name des Trainings, am Telefon heisst er «Training absagen». «Ganzen Tag absagen» neben dem Datum gilt für alle Trainings des Tages. Die App benachrichtigt niemanden: Sag den Leiter:innen selbst Bescheid.
 
 Brauchst du an diesem Tag mehr Leute? Mit «Offene Stelle hinzufügen» entsteht ein weiterer Platz, den jemand übernehmen kann.
 

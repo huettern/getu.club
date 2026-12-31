@@ -17,7 +17,7 @@ Eine Person kann beides sein: Wähle bei ihr unter «Turner:in in Gruppe» eine 
 
 Kommt die E-Mail nicht an, klicke auf «Link kopieren» und gib den Link selbst weiter. Es gilt immer nur der neuste Link. Öffnet die Person den kopierten Link, ist ihre Adresse noch nicht bestätigt. Sie bekommt dann eine E-Mail und setzt beim [Bestätigen](anmelden.md#email-bestaetigen) nochmals ein neues Passwort. Dafür braucht sie ihr Wiederherstellungsblatt.
 
-Hat die Person ihr Passwort gesetzt, braucht sie vielleicht noch deine Freigabe für die Vereinsschlüssel. Siehe [Wartet auf Freigabe](schluessel.md#freigabe).
+Hat die Person ihr Passwort gesetzt, braucht sie vielleicht noch deine Freigabe für die Vereinsschlüssel. Siehe [Personen freigeben](schluessel.md#freigabe).
 
 ## Beitrittslink für mehrere Leute {#beitrittslinks}
 
@@ -47,7 +47,7 @@ Die Liste unter «Beitrittslinks» zeigt alle Links, die noch gelten. Ändern ka
 
 ### Offene Anfragen {#offene-anfragen}
 
-Braucht der Link eine Freigabe, stehen die Leute über der Liste der Personen unter «Offene Anfragen». Du bekommst dazu keine E-Mail. Schau also selbst nach.
+Braucht der Link eine Freigabe, stehen die Leute über der Liste der Personen unter «Offene Anfragen». Alle Admins mit bestätigter E-Mail-Adresse bekommen dazu eine E-Mail. Den Namen siehst du erst nach dem Anmelden.
 
 1. Prüfe Name, E-Mail und Rolle. Steht die Person schon in der Liste, lehne ab und nimm «Einladen».
 2. Klicke auf «Annehmen» oder «Ablehnen».
@@ -56,7 +56,7 @@ Braucht der Link eine Freigabe, stehen die Leute über der Liste der Personen un
 - **Ablehnen:** Die Anfrage wird gelöscht. Die Person bekommt **keine** E-Mail. Sag es ihr selbst. War der Link nur einmal verwendbar, ist er verbraucht.
 - **Nichts tun:** Nach 30 Tagen wird die Anfrage gelöscht.
 
-Mit «Annehmen» gibst du noch keine Vereinsschlüssel weiter. Hat die Person ihr Passwort gesetzt, steht sie vielleicht unter [«Wartet auf Freigabe»](schluessel.md#freigabe). Das gilt auch für Leute, die ohne Freigabe beigetreten sind. Ihr Name ist zuerst unverschlüsselt gespeichert, bis du unter «Schlüssel» [die Daten verschlüsselst](schluessel.md#daten-verschluesseln).
+Mit «Annehmen» gibst du noch keine Vereinsschlüssel weiter. Hat die Person ihr Passwort gesetzt, musst du sie vielleicht unter «Schlüssel» noch [freigeben](schluessel.md#freigabe). Das gilt auch für Leute, die ohne Freigabe beigetreten sind. Ihr Name ist zuerst unverschlüsselt gespeichert, bis du unter «Schlüssel» [die Daten verschlüsselst](schluessel.md#daten-verschluesseln).
 
 ## Rollen {#rollen}
 
@@ -75,7 +75,7 @@ J+S-Coach ist eine zusätzliche Rolle, die du bei der Person unter «Bearbeiten�
 
 Die «Funktion» (Leitung oder Hilfsleitung) ist keine Rolle. Sie zählt für J+S und die Entschädigung und gilt ab dem nächsten erfassten Tag.
 
-**Mit der falschen Rolle** fehlen jemandem Seiten, oder die Person sieht zu viel. Nach einer Änderung steht sie vielleicht unter [«Wartet auf Freigabe»](schluessel.md#freigabe).
+**Mit der falschen Rolle** fehlen jemandem Seiten, oder die Person sieht zu viel. Nach einer Änderung musst du sie vielleicht unter «Schlüssel» neu [freigeben](schluessel.md#freigabe).
 
 ## Für jemanden handeln
 
