@@ -413,7 +413,7 @@ paths:
       operationId: revokeAllSessions
       tags: [platform]
       summary: Log everybody out, in every club
-      description: Platform admin only (403 otherwise). Deletes every login session except the caller's. Written to the platform log.
+      description: Platform admin only (403 otherwise). Deletes every login session except the caller's, API keys included. Written to the platform log.
       responses:
         '200':
           description: How many sessions were removed.

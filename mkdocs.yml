@@ -44,6 +44,8 @@ nav:
       - Deleting one's own account: adr/0027-account-deletion.md
       - The club recovery sheet releases an admin's new key: adr/0028-club-sheet-release.md
       - Recurring coaches, group closures and planned absences: adr/0029-planning-absences.md
+      - Join links for coaches: adr/0030-join-links.md
+      - API keys with read and write per area: adr/0031-api-keys.md
       - Writing a sport packet: packets.md
   - Data model:
       - Data inventory: privacy/data-inventory.md

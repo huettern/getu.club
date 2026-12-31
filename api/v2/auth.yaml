@@ -230,6 +230,100 @@ paths:
         '409': { $ref: 'core.yaml#/components/responses/Conflict' }
         '429': { $ref: 'core.yaml#/components/responses/TooMany' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /auth/join-links/{token}:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      operationId: getJoinLink
+      tags: [auth]
+      summary: Look up a join link
+      description: Public (ADR 0030). What the page `/beitreten/<token>` shows. An unknown, expired, used or deleted link, a suspended club and a server without mail are all 404 `invite_invalid`.
+      security: []
+      responses:
+        '200':
+          description: Where the link leads.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [clubName, role, approval, expiresAt]
+                properties:
+                  clubName: { type: string, x-data-class: meta }
+                  role: { type: string, x-extensible-enum: [coach, head_coach], x-data-class: meta }
+                  approval: { type: boolean, description: 'True when a club_admin has to approve the request first.', x-data-class: meta }
+                  expiresAt: { type: string, format: date-time, x-data-class: meta }
+        '404': { $ref: 'core.yaml#/components/responses/InviteInvalid' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    post:
+      operationId: startJoin
+      tags: [auth]
+      summary: Ask for the mail that proves the address
+      description: |
+        Public (ADR 0030). 202 with an empty body, whether or not the address has an account or is a member already: the server does not look, every address gets the same mail. Its link `/beitreten/<token>/<code>` works once, for 24 hours and no longer than the join link. Nothing but the address is stored, and nothing in the club or in an account changes.
+        Per address one mail per 60 seconds and five per hour: a request above that answers 202 too and sends nothing. 429 `rate_limited` per client IP (30 requests per 10 minutes, shared with `confirmJoin` and counted apart from `login`) and above 60 requests per club and hour. 404 `invite_invalid` as `getJoinLink`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email: { type: string, minLength: 3, maxLength: 200, x-data-class: meta }
+      responses:
+        '202': { description: Accepted; nothing more is said. }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '404': { $ref: 'core.yaml#/components/responses/InviteInvalid' }
+        '429': { $ref: 'core.yaml#/components/responses/TooMany' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /auth/join-links/{token}/confirm:
+    parameters:
+      - name: token
+        in: path
+        required: true
+        schema: { type: string }
+    post:
+      operationId: confirmJoin
+      tags: [auth]
+      summary: Join the club, or ask to
+      description: |
+        Public (ADR 0030). `code` from the mail proves the mailbox; only now is anything created. It uses up the code, and a link for single use.
+        Without approval the person joins with the link's role: an address without a confirmed login gets `inviteUrl`, the one-time link to set a password (`acceptInvite`; also sent by mail), an account with a password gets a notice mail and logs in as usual. With approval the request waits for a club_admin (`listJoinRequests`), at most 30 days.
+        409 `already_member` when the address belongs to someone in the club already; nothing is used up. 404 `invite_invalid` for a code that is unknown, used or older than 24 hours, and as `getJoinLink`. 429 as `startJoin`.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, firstName, lastName]
+              properties:
+                code: { type: string, minLength: 1, maxLength: 100, x-data-class: meta }
+                firstName: { type: string, minLength: 1, maxLength: 100, description: 'Trimmed. In clear until a club_admin''s client seals it (ADR 0030 decision 6).', x-data-class: personal }
+                lastName: { type: string, minLength: 1, maxLength: 100, description: Trimmed., x-data-class: personal }
+      responses:
+        '200':
+          description: Joined, or waiting for approval.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [state]
+                properties:
+                  state: { type: string, x-extensible-enum: [joined, requested], x-data-class: meta }
+                  inviteUrl: { type: string, description: 'Only with `joined`, for an account that has no confirmed password yet; absent otherwise.', x-data-class: meta }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '404': { $ref: 'core.yaml#/components/responses/InviteInvalid' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        '429': { $ref: 'core.yaml#/components/responses/TooMany' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
   /auth/password-reset:
     post:
       operationId: requestPasswordReset
@@ -287,7 +381,7 @@ paths:
       operationId: logoutAll
       tags: [auth]
       summary: Log out everyone else
-      description: Role club_admin. Deletes every session except the caller's. Written to the audit log.
+      description: Role club_admin. Deletes every session in this club except the caller's, and with them every API key of the club. Written to the audit log.
       responses:
         '200':
           description: Done.
@@ -499,8 +593,86 @@ paths:
         '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
         '409': { $ref: 'core.yaml#/components/responses/Conflict' }
         "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /me/api-keys:
+    get:
+      operationId: listApiKeys
+      tags: [auth]
+      summary: My API keys in this club
+      description: Any logged-in user with a chosen club (ADR 0031). The caller's own keys for that club, expired ones included, newest first. Never the token.
+      responses:
+        '200':
+          description: The keys.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/ApiKey' } }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+    post:
+      operationId: createApiKey
+      tags: [auth]
+      summary: Create an API key
+      description: Any logged-in user with a chosen club (ADR 0031). `token` is only returned here. The rules of a key are in core «API keys». 403 `forbidden` while the session acts with a role or as a person, and in a support session. Written to the audit log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, scopes, validDays]
+              properties:
+                name: { type: string, minLength: 1, maxLength: 60, description: Trimmed. For the owner only., x-data-class: meta }
+                scopes: { type: array, minItems: 1, items: { $ref: '#/components/schemas/ApiKeyScope' }, x-data-class: meta }
+                validDays: { type: integer, minimum: 1, maximum: 365, x-data-class: meta }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [key, token]
+                properties:
+                  key: { $ref: '#/components/schemas/ApiKey' }
+                  token: { type: string, description: 'Shown once; the server keeps only its hash.', x-data-class: meta }
+        '400': { $ref: 'core.yaml#/components/responses/Validation' }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
+  /me/api-keys/{id}:
+    parameters:
+      - { $ref: 'core.yaml#/components/parameters/Id' }
+    delete:
+      operationId: deleteApiKey
+      tags: [auth]
+      summary: Delete an API key
+      description: Any logged-in user with a chosen club, their own keys only (404 otherwise). The key stops working at once. 403 `forbidden` as `createApiKey`. Written to the audit log.
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: 'core.yaml#/components/responses/Unauthenticated' }
+        '403': { $ref: 'core.yaml#/components/responses/Forbidden' }
+        '404': { $ref: 'core.yaml#/components/responses/NotFound' }
+        '409': { $ref: 'core.yaml#/components/responses/Conflict' }
+        "426": { $ref: 'core.yaml#/components/responses/ClientOutdated' }
 components:
   schemas:
+    ApiKeyScope:
+      type: string
+      description: '`<area>:read` allows GET, `<area>:write` everything incl. reading. The areas and their paths are in core «API keys».'
+      x-extensible-enum: ['people:read', 'people:write', 'structure:read', 'structure:write', 'trainingsplan:read', 'trainingsplan:write', 'attendance:read', 'attendance:write', 'pay:read', 'pay:write', 'js:read', 'js:write', 'elements:read', 'elements:write', 'lists:read', 'lists:write']
+    ApiKey:
+      type: object
+      required: [id, name, scopes, createdAt, expiresAt]
+      properties:
+        id: { type: string, format: uuid, x-data-class: meta }
+        name: { type: string, x-data-class: meta }
+        scopes: { type: array, items: { $ref: '#/components/schemas/ApiKeyScope' }, x-data-class: meta }
+        createdAt: { type: string, format: date-time, x-data-class: meta }
+        expiresAt: { type: string, format: date-time, x-data-class: meta }
+        lastUsedAt: { type: [string, 'null'], format: date-time, description: Null while never used., x-data-class: meta }
     Membership:
       type: object
       required: [club, roles, lastOpened]

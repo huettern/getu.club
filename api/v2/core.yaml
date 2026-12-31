@@ -7,7 +7,7 @@ info:
 
     Roles: `coach` < `head_coach` < `club_admin` (administers the club); a higher role includes the lower ones; a session may act with a role ranked below the highest one held (`PUT /me/acting-role`) and is then checked as that role only; a club_admin's session may act as another person of the club (`PUT /me/acting-person`) and is then checked as that person. `js_coach` is an additional role next to them (coach + J+S-Coach, admin + J+S-Coach), set only by a club_admin; it alone, not head_coach or club_admin, reads and writes J+S numbers, runs the NDS import and the J+S export and changes the season (`PUT /settings/season`, also club_admin). `Me.platformAdmin` is an account flag, independent of the club roles: it gates the platform routes (`/backups*`, `GET /admin/status`, `GET /platform/clubs`, `POST /platform/clubs`) and the platform keys of `PATCH /settings`. `/backups*` and `/admin/status` also need a chosen club (409 `club_required`).
 
-    Clubs: an account (one e-mail) can be a member of several clubs. After login the person picks a club (`GET /me/clubs`, `PUT /me/club`); the choice is stored in the session. Every club route answers 409 `club_required` until a club is chosen, and then only ever sees data of that club. Public endpoints (`/auth/*`, `/public/*`, invite pages) never return club data.
+    Clubs: an account (one e-mail) can be a member of several clubs. After login the person picks a club (`GET /me/clubs`, `PUT /me/club`); the choice is stored in the session. Every club route answers 409 `club_required` until a club is chosen, and then only ever sees data of that club. Public endpoints (`/auth/*`, `/public/*`, invite pages) never return club data, except the club's name to whoever holds a join link (`GET /auth/join-links/{token}`).
 
     Version 2 (ADR 0014 decision 11). Its sources are split per module (`api/v2/core.yaml`, `auth.yaml`, `js.yaml`, `platform.yaml`, `packets/getu/openapi.yaml`) and joined into `api/v2/openapi.yaml` by `pnpm api:bundle`; edit the sources, never the bundle. The rules below hold for every operation and keep the contract inside what openapi-generator (Kotlin), swift-openapi-generator and openapi-typescript all generate.
 
@@ -33,6 +33,15 @@ info:
     - `Me.name` is never empty before R3 and always empty after it. A client that has chosen a club, sees an empty `Me.name` and holds none of the club's keys shows its key notice (unlock, set up, or wait for an admin) in place of the club's pages.
     - Requests: the `Ct` alone is the value. A missing `Ct` where a value is required is 400 `validation`; the plaintext properties become optional and are ignored, never stored and never logged. `firstNameCt` and `lastNameCt` stay optional, because a club has no people key until two club_admins have set up theirs; clients then show the e-mail, else «Ohne Namen». A null `coachFunctionCt` means `leiter`.
     - Lists the server sorted by a name come in the order of their other sort keys, then by id; clients sort by the opened name.
+
+    **API keys** (ADR 0031). A person creates keys for scripts in the club they are in (`POST /me/api-keys`) and sends them as `Authorization: Bearer gtk_...`. A request with a Bearer header never uses the cookie: an unknown, malformed or expired key is 401 `unauthenticated`. The key acts as its owner with the roles held at the time of the request, never more, in that one club, and only on `/api/v2`. An operation outside the key's scopes, or not open to keys, is 403 `forbidden`; role, feature, privacy agreement and club status are checked as for the owner. `<area>:read` covers GET, `<area>:write` also every other method:
+    - `people`: `GET`, `POST /people`, `PATCH /people/{id}`, `GET /head-coaches`, `/participants*` without `/absences`. A key creates people only with the roles `coach` and `participant`, and changes no `roles`, `email` or `loginLocked` (403).
+    - `structure`: `/trainings*`, `/training-times*`, `/groups*`, `/facilities*`, `/packets/getu/groups*`.
+    - `trainingsplan`: `/plan*`, `/sessions*`, `/group-sessions*`, `/coach-slots*`, `/calendar*`, `/participants/{id}/absences`.
+    - `attendance`: `/attendance`, `/attendance/calendar`, `/attendance/{date}`.
+    - `pay`: `/pay*`. `js`: `/js/*`, `/people/js-numbers/import`, `/attendance/period`, `/attendance/export*`; without it J+S numbers are null in every answer, as for a person without `js_coach`.
+    - `elements`: the element catalogue, its hints, imports and abbreviations. `lists`: `/packets/getu/element-lists*`.
+    Everything else is closed to keys, `/me*`, `/account*`, `/auth*`, `/club*`, `/contests*`, `/settings*`, `/audit*`, `/feedback*`, invites, join links, `DELETE /people/{id}`, support and platform included. A key cannot read the club's keys: it gets `Ct` values as stored and writes plaintext only, so it follows «Sealed fields» as a client without keys.
 servers:
   - url: /api/v2
 security:
@@ -504,6 +513,128 @@ paths:
                   expiresAt: { type: string, format: date-time }
                   mailQueued: { type: boolean }
         '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /join-links:
+    get:
+      operationId: listJoinLinks
+      tags: [people]
+      summary: Join links that still work
+      description: Role club_admin (ADR 0030). Newest first. The URL is not stored and only returned by `createJoinLink`. An expired link and a used one for single use are no longer listed. No link works while mail is off (`GET /system/mail`).
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/JoinLink' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    post:
+      operationId: createJoinLink
+      tags: [people]
+      summary: Create a join link
+      description: Role club_admin (ADR 0030). Whoever holds the link can use it, so it gives at most the role `head_coach` (400 `validation` for another one). A link cannot be changed, only deleted. Written to the audit log.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [role, validDays, singleUse, approval]
+              properties:
+                role: { type: string, x-extensible-enum: [coach, head_coach], x-data-class: meta }
+                validDays: { type: integer, minimum: 1, maximum: 30, x-data-class: meta }
+                singleUse: { type: boolean, description: 'The first person who confirms their address uses the link up.', x-data-class: meta }
+                approval: { type: boolean, description: 'A club_admin approves each person first.', x-data-class: meta }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [link, url]
+                properties:
+                  link: { $ref: '#/components/schemas/JoinLink' }
+                  url: { type: string, description: 'Shown once; the server keeps only the hash of its token.', x-data-class: meta }
+        '400': { $ref: '#/components/responses/Validation' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /join-links/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    delete:
+      operationId: deleteJoinLink
+      tags: [people]
+      summary: Delete a join link
+      description: Role club_admin (ADR 0030). The link and every mail sent through it stop working at once. Requests that already wait for approval stay. Written to the audit log.
+      responses:
+        '204': { description: Deleted. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /join-requests:
+    get:
+      operationId: listJoinRequests
+      tags: [people]
+      summary: People who wait for approval
+      description: Role club_admin (ADR 0030). Only confirmed addresses, oldest first. A request nobody answers is deleted 30 days after `requestedAt`.
+      responses:
+        '200':
+          description: The open requests.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/JoinRequest' } }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /join-requests/{id}:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    delete:
+      operationId: refuseJoinRequest
+      tags: [people]
+      summary: Refuse a request
+      description: Role club_admin (ADR 0030). Deletes the request; the person gets no mail. Written to the audit log, without name or address.
+      responses:
+        '204': { description: Refused. }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /join-requests/{id}/approve:
+    parameters:
+      - { $ref: '#/components/parameters/Id' }
+    post:
+      operationId: approveJoinRequest
+      tags: [people]
+      summary: Approve a request
+      description: |
+        Role club_admin (ADR 0030). Creates the person with the role of the request and deletes the request. The person gets a mail: the one-time link to set a password, or for an account with a password the notice of the new membership.
+        The server stores the name in clear, as it was typed. A client that holds the club's keys sends it once more through `updatePerson` with `firstNameCt` and `lastNameCt`.
+        409 `already_member` when the address belongs to someone in the club meanwhile; the request stays and can be refused. Written to the audit log.
+      responses:
+        '200':
+          description: The new person.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [personId]
+                properties:
+                  personId: { type: string, format: uuid, x-data-class: structure }
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
@@ -2330,7 +2461,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Forbidden:
-      description: Role missing or not allowed on this object (`forbidden`), or the privacy agreement is not accepted (`privacy_acceptance_required`, `PUT /me/privacy`), or the support grant of the session has ended or expired (`support_inactive`, `api/v2/support.yaml`), or registration is not open (`registration_closed`).
+      description: Role missing or not allowed on this object (`forbidden`), or the privacy agreement is not accepted (`privacy_acceptance_required`, `PUT /me/privacy`), or the support grant of the session has ended or expired (`support_inactive`, `api/v2/support.yaml`), or registration is not open (`registration_closed`), or an API key lacks the scope (`forbidden`).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2340,7 +2471,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     InviteInvalid:
-      description: Invite unknown, expired or used (`invite_invalid`).
+      description: Invite, registration or join link unknown, expired or used (`invite_invalid`).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -2535,6 +2666,26 @@ components:
           description: Admin callers only. `locked` wins over the others; `active` = has a password; `invited` = an unused, unexpired invite exists.
         inviteExpiresAt: { type: [string, 'null'], format: date-time, description: Admin callers only. }
         lastLoginAt: { type: [string, 'null'], format: date-time, description: Admin callers only. }
+    JoinLink:
+      type: object
+      required: [id, role, singleUse, approval, createdAt, expiresAt]
+      properties:
+        id: { type: string, format: uuid, x-data-class: meta }
+        role: { type: string, x-extensible-enum: [coach, head_coach], x-data-class: meta }
+        singleUse: { type: boolean, x-data-class: meta }
+        approval: { type: boolean, x-data-class: meta }
+        createdAt: { type: string, format: date-time, x-data-class: meta }
+        expiresAt: { type: string, format: date-time, x-data-class: meta }
+    JoinRequest:
+      type: object
+      required: [id, firstName, lastName, email, role, requestedAt]
+      properties:
+        id: { type: string, format: uuid, x-data-class: meta }
+        firstName: { type: string, description: 'As the person typed it, in clear: they have no club key (ADR 0030 decision 6).', x-data-class: personal }
+        lastName: { type: string, x-data-class: personal }
+        email: { type: string, description: 'Confirmed by the person.', x-data-class: meta }
+        role: { type: string, x-extensible-enum: [coach, head_coach], x-data-class: meta }
+        requestedAt: { type: string, format: date-time, description: When the person confirmed the address., x-data-class: meta }
     Participant:
       type: object
       description: A person with the role `participant`.

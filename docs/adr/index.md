@@ -33,3 +33,5 @@ One record per component or cross-cutting decision. A record is proposed, accept
 | [0027](0027-account-deletion.md) | Deleting one's own account (accepted) |
 | [0028](0028-club-sheet-release.md) | The club recovery sheet releases an admin's new key (accepted) |
 | [0029](0029-planning-absences.md) | Recurring regular coaches, closures for single groups, planned participant absences (accepted) |
+| [0030](0030-join-links.md) | Join links for coaches: time limit, single use, approval (accepted) |
+| [0031](0031-api-keys.md) | API keys with read and write per area (accepted) |
