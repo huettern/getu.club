@@ -55,6 +55,13 @@ export function joinRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   /** Runs once more when another transaction created the account of this address meanwhile; the second run finds it. */
   const retried = <T>(fn: () => Promise<T>) => fn().catch((e) => { if (e.code !== "23505") throw e; return fn(); });
 
+  /** Mails every club_admin who can log in that somebody waits, without the applicant's name or address (ADR 0030). */
+  const tellAdmins = async (c: Q, club: string) => {
+    const admins = (await c.query("SELECT a.email FROM person p JOIN account a ON a.id = p.account_id WHERE 'club_admin' = ANY(p.roles) AND a.password_hash IS NOT NULL AND a.email_verified_at IS NOT NULL AND NOT a.login_locked")).rows;
+    for (const { email } of admins)
+      await queueMail(c, linkMail({ kind: "join", to: email, subject: "GeTu.club: Anfrage wartet auf Freigabe", intro: `Jemand möchte «${club}» auf GeTu.club beitreten und wartet auf die Freigabe.`, button: "Anfrage ansehen", link: `${cfg.publicUrl}/admin/personen`, outro: "Den Namen siehst du nach dem Anmelden. Ohne Antwort wird die Anfrage nach 30 Tagen gelöscht." }));
+  };
+
   const token = { type: "object", properties: { token: { type: "string" } } };
 
   api.get("/auth/join-links/:token", { schema: { params: token } }, async (req) => {
@@ -102,7 +109,9 @@ export function joinRoutes(api: FastifyInstance, db: Db, cfg: Config) {
         await audit(c, { id: m.personId }, "people", "person.join", { personId: m.personId, role: r.role, joinLinkId: link.id });
         out = { state: "joined", ...(m.url && { inviteUrl: m.url }) };
       }
-      await c.query("DELETE FROM join_request WHERE email = $1 AND (id <> $2 OR $3)", [r.email, r.id, !l.approval]);
+      const gone = (await c.query("DELETE FROM join_request WHERE email = $1 AND (id <> $2 OR $3) RETURNING confirmed_at", [r.email, r.id, !l.approval])).rows;
+      // A request that replaces a waiting one is no news to the admins.
+      if (l.approval && !gone.some((g) => g.confirmed_at)) await tellAdmins(c, link.clubName);
       if (l.singleUse) await c.query("DELETE FROM join_link WHERE id = $1", [link.id]);
       return out;
     }));

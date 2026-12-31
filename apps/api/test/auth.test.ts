@@ -134,6 +134,13 @@ describe("people and logins", () => {
     expect(c.statusCode).toBe(201);
     const p = c.json();
     expect(p).toMatchObject({ name: "Neu", email: "neu@getu.test", emailState: "suggested", loginState: "none", inviteExpiresAt: null, lastLoginAt: null, roles: ["coach"] });
+    expect(p).not.toHaveProperty("accountId"); // v1
+    const v2 = await as(s.app, "lea", "v2");
+    const acc = (await s.db.query("SELECT account_id FROM person WHERE id = $1", [p.id])).rows[0].account_id;
+    expect((await v2("GET", "/people")).json().find((x: any) => x.id === p.id).accountId).toBe(acc);
+    expect((await v2("PATCH", `/people/${p.id}`, { roles: ["coach"] })).json().accountId).toBe(acc);
+    expect((await v2("POST", "/people", { firstName: "Ohne", lastName: "Konto", roles: ["coach"] })).json().accountId).toBeNull();
+    expect((await (await as(s.app, "marco", "v2"))("GET", "/people")).json()[0]).not.toHaveProperty("accountId");
     expect((await lea("POST", "/people", { name: "Dup", roles: ["coach"], email: " NEU@getu.test " })).json().code).toBe("email_taken");
 
     const inv = (await lea("POST", `/people/${p.id}/invite`)).json();

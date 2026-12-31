@@ -177,6 +177,40 @@ describe("a join link", () => {
     expect(log).not.toMatch(/@example|Zyxwvu|Rolf/);
   });
 
+  it("mails every admin who can log in once when a request starts to wait, without name or address", async () => {
+    const admin = (name: string, o: object = {}) => addLogin(s.db, { name, email: `${name}@example.test`, verified: true, roles: "{coach,club_admin}", ...o });
+    await admin("second");
+    await admin("locked", { locked: true });
+    await admin("unverified", { verified: false });
+    await admin("nopw", { pw: false });
+    await admin("head", { roles: "{coach,head_coach}" });
+    const sent = async () => (await s.db.query("SELECT to_addr, text_body, html_body, subject FROM mail_outbox WHERE subject = 'GeTu.club: Anfrage wartet auf Freigabe' ORDER BY to_addr")).rows;
+    const to = async () => (await sent()).map((m) => m.to_addr);
+    const both = ["lea@getu.test", "second@example.test"];
+
+    const open = await create();
+    await confirm(open.token, await start(open.token, "direct@example.test"));
+    const { token } = await create({ approval: true });
+    const first = await start(token, "nora@example.test");
+    expect(await to()).toEqual([]); // nothing without approval, nothing for a typed address
+    await confirm(token, first);
+    expect(await to()).toEqual(both);
+    for (const m of await sent()) {
+      expect(m.text_body).toContain(`${s.cfg.publicUrl}/admin/personen`);
+      expect(m.subject + m.text_body + m.html_body).not.toMatch(/Nora|Zyxwvu|nora@/);
+    }
+
+    setNow(new Date(+NOW + 120_000));
+    await confirm(token, await start(token, "nora@example.test"));
+    expect(await to()).toEqual(both); // replaces the waiting request
+    const [request] = (await lea("GET", "/join-requests")).json();
+    await lea("DELETE", `/join-requests/${request.id}`);
+    setNow(new Date(+NOW + 240_000));
+    await confirm(token, await start(token, "nora@example.test"));
+    setNow(NOW);
+    expect(await to()).toEqual(both.flatMap((a) => [a, a]));
+  });
+
   it("shows another club's admin nothing", async () => {
     const { id, token } = await create({ approval: true });
     await confirm(token, await start(token, "w@example.test"));

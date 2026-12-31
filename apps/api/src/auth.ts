@@ -605,17 +605,17 @@ export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
 
   const isAdmin = (u: User) => u.roles.includes("club_admin");
   // Admin view of a person; `where` is SQL over p.
-  const ADMIN_SQL = (where: string) => `SELECT p.id, p.name, p.first_name AS "firstName", p.last_name AS "lastName", p.roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId", p.js_number AS "jsNumber", p.coach_function AS "coachFunction"${ctCols("p.first_name_ct", "p.last_name_ct", "p.js_number_ct", "p.coach_function_ct")}, a.email,
+  const ADMIN_SQL = (where: string) => `SELECT p.id, p.name, p.first_name AS "firstName", p.last_name AS "lastName", p.roles, p.section, a.password_hash IS NOT NULL AS "hasLogin", p.account_id AS "accountId", (SELECT group_id FROM participation WHERE person_id = p.id) AS "gymnastGroupId", p.js_number AS "jsNumber", p.coach_function AS "coachFunction"${ctCols("p.first_name_ct", "p.last_name_ct", "p.js_number_ct", "p.coach_function_ct")}, a.email,
     CASE WHEN a.email IS NULL THEN 'missing' WHEN a.email_verified_at IS NOT NULL THEN 'verified' ELSE 'suggested' END AS "emailState",
     CASE WHEN a.login_locked THEN 'locked' WHEN a.password_hash IS NOT NULL THEN 'active' WHEN i.exp IS NOT NULL THEN 'invited' ELSE 'none' END AS "loginState",
     i.exp AS "inviteExpiresAt", a.last_login_at AS "lastLoginAt"
     FROM person p LEFT JOIN account a ON a.id = p.account_id LEFT JOIN (SELECT person_id, max(expires_at) AS exp FROM invite WHERE used_at IS NULL AND expires_at > now() AND purpose <> 'verify_email' GROUP BY person_id) i ON i.person_id = p.id WHERE ${where}`;
   // The J+S number is for J+S coaches only: null for everybody else. Roles are in their v1 spelling.
-  const wire = (u: User) => <T extends { jsNumber: string | null; jsNumberCt?: string | null; roles: string[]; section: string; gymnastGroupId: string | null; firstName: string; lastName: string }>(r: T) => {
-    const { firstName, lastName, ...base } = r; // The name parts exist only in v2.
+  const wire = (u: User) => <T extends { jsNumber: string | null; jsNumberCt?: string | null; roles: string[]; section: string; gymnastGroupId: string | null; firstName: string; lastName: string; accountId?: string | null }>(r: T) => {
+    const { firstName, lastName, accountId, ...base } = r; // The name parts and the account id exist only in v2.
     const w = { ...base, roles: rolesToV1(r.roles), ...(isJs(u) ? {} : { jsNumber: null, ...(isV2() && { jsNumberCt: null }) }) };
     if (!isV2()) return w;
-    const { section, gymnastGroupId, ...rest } = { ...w, firstName, lastName }; // v2 has no section and lists a participant's groups.
+    const { section, gymnastGroupId, ...rest } = { ...w, firstName, lastName, ...(accountId !== undefined && { accountId }) }; // v2 has no section and lists a participant's groups.
     return { ...rest, groupIds: gymnastGroupId ? [gymnastGroupId] : [] };
   };
   const adminPerson = async (q: Q, id: string, u: User) => {
