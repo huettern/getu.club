@@ -265,7 +265,7 @@ function RemoveDialog({ club, m, onClose }: { club: PlatformClub; m: PlatformMem
         <li>Das Konto bleibt, solange die Person in einem anderen Verein Mitglied ist; sonst wird es gelöscht.</li>
         <li>Was die Person im Verein erfasst hat (Anwesenheit, Hinweise, Protokoll), bleibt mit dem Namen stehen.</li>
         <li>Ist die Person Turner:in einer Gruppe, bleibt dieser Eintrag; nur das Login geht weg.</li>
-        <li>Hält die Person noch Einsätze im Trainingsplan, geht das nicht: Zuerst abgeben oder umteilen (der Verein sieht sie unter «Optionen › Trainingsplan»).</li>
+        <li>Hält die Person noch Einsätze im Trainingsplan, geht das nicht: Zuerst abgeben oder umteilen (der Verein sieht sie unter «Optionen › Trainings»).</li>
       </ul>
       {error && <p role="alert" className="error">{error}</p>}
       <div className="seg"><button type="button" className="btn" onClick={onClose}>Abbrechen</button><button type="button" className="btn danger" onClick={remove}>Entfernen</button></div>
@@ -343,7 +343,7 @@ export function PlatformSettingsTab() {
     <div className="cards">
       <form className="card" onSubmit={rename}>
         <h2>Name und Logo</h2>
-        <p className="muted">Die Vereinsadmins können beides auch selbst ändern («Optionen › Verein»).</p>
+        <p className="muted">Die Vereinsadmins können beides auch selbst ändern («Optionen › Name, Logo, Protokoll»).</p>
         <div className="fields">
           <label>Name<input value={name} onChange={(e) => setName(e.target.value)} maxLength={100} required /></label>
           <label>Kürzel<input value={club.slug} disabled /></label>

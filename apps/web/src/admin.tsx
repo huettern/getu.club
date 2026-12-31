@@ -1,10 +1,8 @@
 import { ReactNode, useEffect, useMemo, useReducer, useRef, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, useLocation, useOutletContext, useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient, UseQueryResult } from '@tanstack/react-query'
-import { api, Day, Feature, ApiError, ResourceCode, Group, GroupPlan, Facility, Me, PlanMode, PlanPreview, PlanSummary, Recurrence, RegularRule, Training, TrainingTime } from './api'
+import { api, Day, ApiError, ResourceCode, Group, GroupPlan, Facility, PlanMode, PlanPreview, PlanSummary, Recurrence, RegularRule, Training, TrainingTime } from './api'
 import { errText, Frozen, Live, queued, queueSave, Run, useAct } from './act'
-import { Fade } from './Fade'
-import { SUPPORT_PK } from './crypto/keys'
 import { keyState } from './crypto/store'
 import { addDays, formatDate, formatDay, mondayOf, seasonEnd, today, weekdayShort } from './dates'
 import { abbr, DNAME, hallSummary, lastHeld, nextClashes, nextSet, previewOccurrences, RESOURCE_CODES } from './planTable'
@@ -16,9 +14,6 @@ import { Segmented } from './Segmented'
 import { Sheet } from './Sheet'
 import { Gdot } from './Gdot'
 import { contrastRatio, GROUP_KEYS, groupColor } from './groupColor'
-import { hasFeature } from './club'
-import { hasAppTest, useAppLinks } from './AppTest'
-import { ownKeys } from './apiScopes'
 import { generateLabel } from './gymnasts'
 import { WithHelp } from './Help'
 
@@ -26,70 +21,6 @@ const CODES = RESOURCE_CODES
 /** Shows an apparatus code (Gerät) with its full name as a tooltip. */
 const Abbr = ({ c }: { c: string }) => <abbr title={DNAME.get(c as ResourceCode) ?? c}>{abbr(c as ResourceCode)}</abbr>
 const dayOptions: [string, string][] = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'].map((n, i) => [String(i + 1), n])
-
-// The shell of «Optionen»: one's own account tabs for everyone, and below them the admin tabs, which depend on the role.
-
-type Tab = { to: string; label: string; admin: boolean; feature?: Feature; js?: boolean }
-const GROUPS: { label: string; tabs: Tab[] }[] = [
-  { label: 'Training', tabs: [
-    { to: 'trainingsplan', label: 'Trainingsplan', admin: false, feature: 'trainingsplan' },
-    { to: 'kalender', label: 'Kalender', admin: false, feature: 'trainingsplan' },
-    { to: 'gruppen', label: 'Gruppen', admin: false },
-  ] },
-  { label: 'Personen', tabs: [
-    { to: 'turnerinnen', label: 'Turner:innen', admin: false },
-    { to: 'personen', label: 'Personen und Logins', admin: true },
-  ] },
-  { label: 'Verein', tabs: [
-    { to: 'js', label: 'J+S', admin: false, feature: 'attendance', js: true },
-    { to: 'entschaedigung', label: 'Entschädigung', admin: true, feature: 'attendance' },
-    { to: 'verein', label: 'Verein', admin: true },
-    { to: 'schluessel', label: 'Schlüssel', admin: true },
-    { to: 'support', label: 'Supportzugriff', admin: true },
-    { to: 'elemente', label: 'Elemente-Verwaltung', admin: true, feature: 'elements' },
-  ] },
-]
-
-export function Admin() {
-  const me = useOutletContext<Me>()
-  const { pathname } = useLocation()
-  const nav = useRef<HTMLElement>(null)
-  const appLinks = useAppLinks()
-  // On a phone the tab row scrolls sideways, so the active tab is kept in view.
-  useEffect(() => { nav.current?.querySelector('.active')?.scrollIntoView({ inline: 'center', block: 'nearest' }) }, [pathname])
-  const isAdmin = me.roles.includes('club_admin')
-  const manager = isAdmin || me.roles.includes('head_coach')
-  const js = me.roles.includes('js_coach') // A J+S coach (Jugend und Sport) without an admin role sees only the J+S tab.
-  const groups = GROUPS.map((g) => ({ label: g.label, tabs: g.tabs.filter((t) => (t.js ? js : manager && (isAdmin || !t.admin)) && (!t.feature || hasFeature(me, t.feature)) && !(t.to === 'schluessel' && keyState().support) && !(t.to === 'support' && !SUPPORT_PK)) })).filter((g) => g.tabs.length)
-  const tabs = groups.flatMap((g) => g.tabs)
-  const [, section, current] = pathname.split('/')
-  // An admin without the role may still open /admin/js, which then shows «Nur für J+S-Coaches» (only for J+S coaches).
-  if (section === 'admin' && (!tabs.length || (current && !tabs.some((t) => t.to === current) && !(current === 'js' && isAdmin)))) return <Navigate to={tabs.length ? `/admin/${tabs[0].to}` : '/optionen'} replace />
-  return (
-    <>
-      <h1>Optionen</h1>
-      <div className="admin-shell">
-        <nav ref={nav} className="tabs" aria-label="Optionen">
-          <div className="tgroup" role="group" aria-label="Mein Konto">
-            <span className="tglabel" aria-hidden="true">Mein Konto</span>
-            <NavLink to="/optionen" end className="tab">Allgemein</NavLink>
-            {hasAppTest(appLinks.data) && !keyState().support && <NavLink to="/optionen/app" className="tab">App</NavLink>}
-            {hasFeature(me, 'trainingsplan') && !keyState().support && <NavLink to="/benachrichtigungen" className="tab">Benachrichtigungen</NavLink>}
-            {ownKeys(me) && <NavLink to="/optionen/api-schluessel" className="tab">API-Schlüssel</NavLink>}
-          </div>
-          {groups.length > 0 && <h2 className="tsection">Admin</h2>}
-          {groups.map((g) => (
-            <div key={g.label} className="tgroup" role="group" aria-label={g.label}>
-              <span className="tglabel" aria-hidden="true">{g.label}</span>
-              {g.tabs.map((t) => <NavLink key={t.to} to={`/admin/${t.to}`} className="tab">{t.label}</NavLink>)}
-            </div>
-          ))}
-        </nav>
-        <div className="admin-main"><Outlet context={me} /></div>
-      </div>
-    </>
-  )
-}
 
 // Fields that save as the user edits them.
 
