@@ -29,7 +29,7 @@ export function PlatformClubPage() {
         <span className="tile" aria-hidden="true">{initials(c.name)}</span>
         <div>
           <h1>{c.name} {c.status === 'active' ? <span className="chip">Aktiv</span> : <span className="chip locked">Gesperrt</span>}</h1>
-          <p className="muted">Kürzel {c.slug} · {c.memberCount} Mitglieder · Erstellt am {numericDate(c.createdAt)}</p>
+          <p className="muted">Kürzel {c.slug} · {c.memberCount} {c.memberCount === 1 ? 'Mitglied' : 'Mitglieder'} · Erstellt am {numericDate(c.createdAt)}</p>
         </div>
       </header>
       <SubNav label="Verein" tabs={[['mitglieder', 'Mitglieder'], ['funktionen', 'Funktionen'], ['einstellungen', 'Einstellungen']]}><Outlet context={c} /></SubNav>
@@ -373,7 +373,7 @@ export function PlatformSettingsTab() {
         <dl className="kv">
           <dt>Erstellt</dt><dd>{numericDate(club.createdAt)}</dd>
           <dt>Vereinsadmins</dt><dd>{club.admins.map((a) => a.name + (a.pending ? ' (Einladung offen)' : '')).join(', ') || '–'}</dd>
-          <dt>Daten</dt><dd>{club.memberCount} Mitglieder mit Login</dd>
+          <dt>Daten</dt><dd>{club.memberCount} {club.memberCount === 1 ? 'Mitglied' : 'Mitglieder'} mit Login</dd>
           <dt>Letzte Anmeldung</dt><dd>{club.lastLoginAt ? stamp(club.lastLoginAt) : '–'}</dd>
         </dl>
         <Link className="link" to={`/plattform/system/protokoll?verein=${club.id}`}>Plattform-Protokoll zu diesem Verein</Link>

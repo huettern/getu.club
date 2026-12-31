@@ -10,3 +10,11 @@ test('filters by e-mail or club name, keeps accounts without a club when nothing
   expect(usersFilter(all, 'LEA').map((x) => x.email)).toEqual(['lea@example.org'])
   expect(usersFilter(all, 'muster').map((x) => x.email)).toEqual(['max@example.org'])
 })
+
+test('the filters: platform admins, never logged in, without a club, together with the search', () => {
+  const all = [{ ...u('admin@example.org', 'TV Beispiel'), platformAdmin: true }, { ...u('neu@example.org', 'TV Beispiel'), login: 'never' as const }, u('solo@example.org')]
+  expect(usersFilter(all, '', 'admin').map((x) => x.email)).toEqual(['admin@example.org'])
+  expect(usersFilter(all, '', 'never').map((x) => x.email)).toEqual(['neu@example.org'])
+  expect(usersFilter(all, '', 'noclub').map((x) => x.email)).toEqual(['solo@example.org'])
+  expect(usersFilter(all, 'beispiel', 'noclub')).toEqual([])
+})

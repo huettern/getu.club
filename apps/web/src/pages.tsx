@@ -1,17 +1,18 @@
 import { WithHelp } from './Help'
-import { useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Absence, api, Day, Me } from './api'
-import { LABELS, NO_ANSWER, deadlineToday, leadsOn, nextAnswer, rangeError, rangeMessage } from './availability'
-import { Item } from './Board'
+import { LABELS, dayNote, deadlineToday, ledGroups, monthPage, nextAnswer, planChunks, rangeError, rangeMessage, rangeSentence, rangeSlots, releaseQuestion, untilWarning } from './availability'
 import { hasFeature } from './club'
 import { MeineEinsaetze } from './MeineEinsaetze'
 import { hasEnded } from './leiterplanung'
-import { addDays, canRelease, releaseDeadline, formatDay, groupByDate, mondayOf, today, trainingDates, formatHeading } from './dates'
+import { addDays, canRelease, releaseDeadline, formatDay, mondayOf, today, trainingDates, formatHeading } from './dates'
 import { Fade } from './Fade'
-import { Live, useAct } from './act'
-import { DayToggle, LeaderUntil, SessionCard } from './TrainingCard'
+import { Live, Run, useAct } from './act'
+import { DayTable, DayToggle, LeaderUntil, More } from './TrainingCard'
+import { isManager } from './contestUi'
+import { MONTH_NAMES } from './pay'
 import { PhonePlan, usePhone } from './phone'
 import { Gdot } from './Gdot'
 import { abbr, DNAME, buildTable, calendarText, filterDays, tableRange } from './planTable'
@@ -122,6 +123,7 @@ function DesktopPlan({ me }: { me: Me }) {
           <section key={d.date} className="day">
             <div className="dayhead">
               <h2>{formatHeading(d.date)}</h2>
+              {d.sessions.length > 0 && <span className="muted">{[...new Set(d.sessions.map((x) => x.facility.name))].join(', ')}, {d.sessions.reduce((n, x) => n + x.groups.length, 0)} Gruppen</span>}
               <DayToggle date={d.date} sessions={table.data?.find((x) => x.date === d.date)?.sessions ?? []} me={me} run={run} />
               {(['A', 'E'] as const).map((k) => {
                 const names = d.absences.filter((a) => a.kind === k).map((a) => a.person.name)
@@ -129,12 +131,16 @@ function DesktopPlan({ me }: { me: Me }) {
               })}
             </div>
             {d.calendar.map((c) => <p key={c.id ?? c.label} className="note">{calendarText(c)}</p>)}
-            {d.clashes.map((c, i) => (
-              <p key={i} role="alert" className="clash">
-                Gerätekonflikt: {c.from}–{c.to} · {c.facility.name} · {dname.get(c.resource) ?? abbr(c.resource)}: {c.groups.map((g) => g.group).join(' und ')}, die Halle hat nur {c.capacity}
-              </p>
-            ))}
-            <div className="grid">{d.sessions.map((x) => <SessionCard key={x.id} s={x} me={me} run={run} absences={d.participantAbsences} />)}</div>
+            {d.clashes.length > 0 && (
+              <div role="alert" className="clash clashbox">
+                <div>
+                  <b>{d.clashes.length} {d.clashes.length === 1 ? 'Gerätekonflikt' : 'Gerätekonflikte'}</b>
+                  {d.clashes.map((c, i) => <div key={i}>{c.from}–{c.to}, {new Set(d.sessions.map((x) => x.facility.id)).size > 1 && `${c.facility.name}, `}{dname.get(c.resource) ?? abbr(c.resource)}: {c.groups.map((g) => g.group).join(' und ')}</div>)}
+                </div>
+                {isManager(me) && <Link className="btn" to="/admin/trainingsplan">Reihenfolge ändern</Link>}
+              </div>
+            )}
+            {d.sessions.length > 0 && <DayTable day={d} me={me} run={run} />}
           </section>
         ))}
       </div>
@@ -145,11 +151,32 @@ function DesktopPlan({ me }: { me: Me }) {
 
 export function Mine() {
   const me = useMe()
+  const [params] = useSearchParams()
+  const stats = hasFeature(me, 'attendance')
+  const view = stats && params.get('ansicht') === 'statistik' ? 'statistik' : 'planen'
+  return (
+    <>
+      <WithHelp id="meine-einsaetze"><h1>Meine Einsätze</h1></WithHelp>
+      {stats && (
+        <nav className="tabs htabs" aria-label="Meine Einsätze">
+          {([['planen', 'Planen', ''], ['statistik', 'Statistik', '?ansicht=statistik']] as const).map(([v, label, search]) => (
+            <Link key={v} className={'tab' + (view === v ? ' active' : '')} aria-current={view === v ? 'page' : undefined} to={{ search }}>{label}</Link>
+          ))}
+        </nav>
+      )}
+      {view === 'statistik' ? <MeineEinsaetze /> : <Planning me={me} />}
+    </>
+  )
+}
+
+function Planning({ me }: { me: Me }) {
   const { msg, run } = useAct()
   const from = today()
-  const [shown, setShown] = useState(8)
-  const [range, setRange] = useState({ from: '', to: '' })
-  // Pages of 62 days, which take two plan calls because the plan takes at most 31 days each. The next page loads on «Weitere Tage laden» (load more days), up to about ten months.
+  const [months, setMonths] = useState(1)
+  const [holidays, setHolidays] = useState(false)
+  // Slots given up on this screen, by date: after a reload the plan no longer says who held them.
+  const [released, setReleased] = useState<Record<string, string[]>>({})
+  // Pages of 62 days, which take two plan calls because the plan takes at most 31 days each, up to about ten months.
   const plan = useInfiniteQuery({
     queryKey: ['mine', from],
     initialPageParam: from,
@@ -157,10 +184,12 @@ export function Mine() {
     getNextPageParam: (_l, _a, last) => (addDays(last, 62) > addDays(from, 300) ? undefined : addDays(last, 62)),
   })
   const all = plan.data?.pages.flat()
-  const dates = trainingDates(all ?? [], shown)
+  const { shown: dates, next } = monthPage(trainingDates(all ?? [], Infinity), months)
+  // A shown month is complete once a later one is loaded, or nothing more can be.
+  const { hasNextPage, isFetching, isError, fetchNextPage } = plan
+  useEffect(() => { if (!next && hasNextPage && !isFetching && !isError) fetchNextPage() }, [next, hasNextPage, isFetching, isError, fetchNextPage])
   const last = dates[dates.length - 1]
-  const more = trainingDates(all ?? [], shown + 1).length > shown || plan.hasNextPage
-  const absences = useQuery({ queryKey: ['absences', from, last], queryFn: () => api.absences(from, last, true), enabled: !!last })
+  const absences = useQuery({ queryKey: ['absences', from, last], queryFn: () => api.absences(from, last, true), enabled: !!last, placeholderData: (p) => p })
   const mine = (all ?? []).filter((d) => d.date <= addDays(from, 60)).flatMap((d) =>
     d.sessions.filter((x) => x.status === 'planned').flatMap((x) =>
       x.groups.filter((g) => g.status === 'planned').flatMap((g) => g.slots.filter((s) => s.person?.id === me.id && !hasEnded(x.date, x.endTime)).map((s) => ({ s, t: x, g }))),
@@ -168,76 +197,109 @@ export function Mine() {
   )
   const heads = useQuery({ queryKey: ['head-coaches'], queryFn: api.headCoaches }).data ?? []
   const kind = (date: string) => absences.data?.find((a) => a.date === date)?.kind
-  const set = (date: string, k: Absence['kind'] | null) =>
+  const set = (date: string, k: Absence['kind'] | null, led: string[]) => {
+    if (k === 'A' && led.length && !window.confirm(releaseQuestion(led))) return
     run(
       async () => {
         if (!k) return void (await api.clearAbsence(date))
-        return (await api.setAbsence(date, k)).releasedSlots
+        const n = (await api.setAbsence(date, k)).releasedSlots
+        if (n) setReleased((r) => ({ ...r, [date]: led }))
+        return n
       },
       (n) => (k === 'A' ? `Abwesend gesetzt. ${n} Trainings freigegeben.` : 'Gespeichert.'),
     )
-  const rangeProblem = rangeError(range.from, range.to)
-  const loadMore = () => {
-    setShown(shown + 8)
-    if (trainingDates(all ?? [], shown + 8).length < shown + 8 && plan.hasNextPage) plan.fetchNextPage()
   }
   return (
     <>
-      <WithHelp id="meine-einsaetze"><h1>Meine Einsätze</h1></WithHelp>
       <h2>Meine nächsten Trainings</h2>
       {plan.isError && <p role="alert" className="error">Der Plan konnte nicht geladen werden.</p>}
       {plan.isLoading && <p role="status" className="muted">Lädt …</p>}
       {all && mine.length === 0 && <p>Du hast in den nächsten 60 Tagen keine Trainings.</p>}
-      {groupByDate(mine, (x) => x.t.date).map(([date, items]) => (
-        <section key={date} className="day">
-          <h2>{formatHeading(date)}</h2>
-          <div className="list">
-            {items.map(({ s, t, g }) => {
-              const ok = canRelease(t.date, t.startTime)
-              return (
-                <Item
-                  key={s.id}
-                  title={g.group.name}
-                  lines={[`${t.training.name} · ${t.startTime}–${t.endTime}${g.resources.length ? ' · ' + g.resources.map(abbr).join(' ') : ''}`, <>{ok ? <>Abgeben möglich bis {releaseDeadline(t.date, t.startTime)}{deadlineToday(t.date, t.startTime, from) && <b className="until"> · {deadlineToday(t.date, t.startTime, from)}</b>}</> : <>Abgeben nicht mehr möglich. Melde dich bei der Hauptleitung{heads.map((h, i) => <span key={h.id}>{i ? ', ' : ': '}{h.email ? <a href={`mailto:${h.email}`}>{h.name}</a> : h.name}</span>)}.</>} <LeaderUntil x={s} s={t} me={me} run={run} ended={false} /></>]}
-                  action={ok && <button data-write className="btn take" aria-label={`Abgeben, ${g.group.name}, ${formatDay(t.date)}`} onClick={() => run(() => api.release(s.id), 'Abgegeben.')}>Abgeben</button>}
-                />
-              )
-            })}
-          </div>
-        </section>
-      ))}
-      <h2>Meine Verfügbarkeit</h2>
-      <section className="card stack range" aria-label="Zeitraum abwesend">
-        <strong>Zeitraum abwesend (von–bis)</strong>
-        <div className="row">
-          <label>Von <input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></label>
-          <label>Bis <input type="date" value={range.to} min={range.from} onChange={(e) => setRange({ ...range, to: e.target.value })} /></label>
-          <button data-write type="button" className="btn" disabled={!!rangeProblem} onClick={() => run(() => api.setAbsences(range.from, range.to, 'A'), (r) => rangeMessage(r.days, r.releasedSlots))}>Abwesend setzen</button>
+      {mine.length > 0 && (
+        <div className="list mt">
+          {mine.map(({ s, t, g }) => {
+            const ok = canRelease(t.date, t.startTime)
+            const early = untilWarning(s.until, t.endTime)
+            const due = ok && deadlineToday(t.date, t.startTime, from)
+            const what = `${g.group.name}, ${formatDay(t.date)}`
+            return (
+              <div key={s.id} className="mtr">
+                <span className="t">
+                  <strong>{formatDay(t.date)}, {g.group.name}</strong>
+                  <span className="muted">{t.startTime}–{t.endTime}, {t.facility.name}</span>
+                  {early && <b className="until">{early}</b>}
+                  {due && <b className="until">{due}</b>}
+                  {!ok && <span className="muted">Abgeben nicht mehr möglich. Melde dich bei der Hauptleitung{heads.map((h, i) => <span key={h.id}>{i ? ', ' : ': '}{h.email ? <a href={`mailto:${h.email}`}>{h.name}</a> : h.name}</span>)}.</span>}
+                </span>
+                <span className="subs">{g.resources.map((c) => <Apparatus key={c} code={c} />)}</span>
+                <More label={`Früher gehen oder abgeben, ${what}`} head={<><h2>{g.group.name}</h2><span className="muted">{formatDay(t.date)}{ok && ` · Abgeben möglich bis ${releaseDeadline(t.date, t.startTime)}`}</span></>}>
+                  {(close) => (
+                    <>
+                      <LeaderUntil x={s} s={t} me={me} run={run} ended={false} />
+                      {ok && <button data-write type="button" className="btn" aria-label={`Abgeben, ${what}`} onClick={() => run(() => api.release(s.id), 'Abgegeben.').then(close)}>Abgeben</button>}
+                    </>
+                  )}
+                </More>
+              </div>
+            )
+          })}
         </div>
-        {rangeProblem && range.from && range.to && <small role="alert" className="error">{rangeProblem}</small>}
-        <small className="muted">Deine Trainings in diesem Zeitraum werden freigegeben.</small>
-      </section>
-      {all && dates.length === 0 && <p className="muted">Keine Trainingstage in den nächsten 60 Tagen.</p>}
-      {dates.map((date) => {
-        const k = kind(date)
-        const day = all?.find((d) => d.date === date)
-        const leads = leadsOn(day, me.id)
-        return (
-          <div key={date} className="card abs">
-            <strong>{formatDay(date)}{day?.calendar.map((c) => <small key={c.id ?? c.label} className="muted block">{calendarText(c)}</small>)}</strong>
-            <div className="seg" role="group" aria-label={`Verfügbarkeit ${formatDay(date)}`}>
-              {(['A', 'E', 'P'] as const).map((x) => <button data-write key={x} className="btn" aria-pressed={k === x} onClick={() => set(date, nextAnswer(k, x))}>{LABELS[x]}</button>)}
-            </div>
-            <span className="st">
-              {leads && <span className="tag">eingeteilt</span>}
-              {k ? <button data-write type="button" className="link" onClick={() => set(date, null)}>zurücksetzen</button> : !leads && <span className="muted">{NO_ANSWER}</span>}
-            </span>
-          </div>
-        )
-      })}
-      {more && <p><button type="button" className="btn" disabled={plan.isFetchingNextPage} onClick={loadMore}>Weitere Tage laden</button></p>}
-      {hasFeature(me, 'attendance') && <MeineEinsaetze />}
+      )}
+      {mine.length > 0 && <p className="muted">Abgeben geht bis 48 Stunden vorher. Danach melde dich bei der Hauptleitung.</p>}
+      <div className="row">
+        <h2>Wann kannst du?</h2>
+        <button data-write type="button" className="btn" aria-expanded={holidays} onClick={() => setHolidays(!holidays)}>Ferien eintragen</button>
+      </div>
+      {all && dates.length === 0 && !hasNextPage && <p className="muted">Keine Trainingstage.</p>}
+      {(holidays || dates.length > 0) && (
+        <div className="list av">
+          {holidays && <Holidays me={me} run={run} onClose={() => setHolidays(false)} />}
+          {dates.map((date) => {
+            const k = kind(date)
+            const day = all?.find((d) => d.date === date)
+            const led = ledGroups(day, me.id)
+            const note = dayNote(released[date] ?? [], led)
+            return (
+              <div key={date} className="avr">
+                <strong>{formatDay(date)}{day?.calendar.map((c) => <small key={c.id ?? c.label} className="muted block">{calendarText(c)}</small>)}</strong>
+                <span className={!led.length && released[date] ? 'warnw' : 'muted'}>{note}</span>
+                <div className="segm" role="group" aria-label={`Verfügbarkeit ${formatDay(date)}`}>
+                  {(['P', 'E', 'A'] as const).map((x) => <button data-write key={x} type="button" aria-pressed={k === x} onClick={() => set(date, nextAnswer(k, x), led)}>{LABELS[x]}</button>)}
+                </div>
+              </div>
+            )
+          })}
+          {next && <div className="avr"><button type="button" className="link" onClick={() => setMonths(months + 1)}>{MONTH_NAMES[Number(next.slice(5)) - 1]} anzeigen</button></div>}
+        </div>
+      )}
       <Live msg={msg} />
     </>
+  )
+}
+
+function Holidays({ me, run, onClose }: { me: Me; run: Run; onClose: () => void }) {
+  const [range, setRange] = useState({ from: '', to: '' })
+  const chunks = planChunks(range.from, range.to)
+  const plan = useQuery({ queryKey: ['plan-range', range.from, range.to], queryFn: async () => (await Promise.all(chunks.map(([a, b]) => api.plan(a, b)))).flat(), enabled: chunks.length > 0 })
+  const slots = chunks.length > 0 && plan.data ? rangeSlots(plan.data, me.id, today()) : null
+  const problem = rangeError(range.from, range.to)
+  const n = slots?.trainings
+  return (
+    <div className="hol">
+      <strong>Ferien eintragen</strong>
+      <div className="row range">
+        <label>Erster Tag <input type="date" value={range.from} onChange={(e) => setRange({ ...range, from: e.target.value })} /></label>
+        <label>Letzter Tag <input type="date" value={range.to} min={range.from} onChange={(e) => setRange({ ...range, to: e.target.value })} /></label>
+      </div>
+      {problem && range.from && range.to && <small role="alert" className="error">{problem}</small>}
+      <p role="status">{slots ? rangeSentence(slots) : 'Deine Trainings in diesem Zeitraum werden freigegeben.'}</p>
+      <div className="row range">
+        <button data-write type="button" className="btn primary" disabled={!!problem || plan.isFetching}
+          onClick={() => run(async () => { const r = await api.setAbsences(range.from, range.to, 'A'); onClose(); return r }, (r) => rangeMessage(r.days, r.releasedSlots))}>
+          {n ? `${n} ${n === 1 ? 'Tag' : 'Tage'} abwesend` : 'Abwesend setzen'}
+        </button>
+        <button type="button" className="btn" onClick={onClose}>Abbrechen</button>
+      </div>
+    </div>
   )
 }

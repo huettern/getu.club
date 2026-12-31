@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import type { AttendanceGroup } from './api'
-import { absenceNote, allButton, dayEdits, entryKey, saveBar, dayFor, hasEdits, openLabel, saveSummary, groupStatus, relTime, logSentence, addMonths, attendanceDiff, changeCount, dayState, monthGrid, monthLabel, needsRecording, durationFor, durationLabel, fahrtRows, leaderStatus, presentIds, defaultDate, nearestTraining, openDays } from './attendance'
+import type { AttendanceDay, AttendanceGroup, CalendarEntry } from './api'
+import { absenceNote, allButton, dayEdits, entryKey, saveBar, dayFor, hasEdits, openLabel, saveSummary, groupStatus, relTime, logSentence, addMonths, attendanceDiff, changeCount, dayState, monthGrid, monthLabel, needsRecording, durationFor, durationLabel, fahrtRows, leaderStatus, presentIds, defaultDate, nearestTraining, openDays, calendarWindows, closedEntry, missingGroups, noTrainingEntries, openNote, undoEntries } from './attendance'
 
 const grp = (id: string, ms: [string, boolean, boolean?][], empty = false, leaders: string[] = [], prefilled = false, openSlots = 0, startTime: string | null = '18:00') =>
   ({ group: { id, name: id }, empty, startTime, leaders: leaders.map((l) => ({ id: l, name: l, function: 'leiter' })), leadersPrefilled: prefilled, openSlots, members: ms.map(([id, present, moved]) => ({ id, name: id, present, moved })) }) as AttendanceGroup
@@ -238,4 +238,44 @@ test('absenceNote: counts per answer, the hint about «Alle» only with somebody
   expect(absenceNote(announced)).toBe('1 abgemeldet, 1 eventuell. «Alle» lässt Abgemeldete aus.')
   expect(absenceNote([announced[2]])).toBe('1 eventuell.')
   expect(absenceNote([announced[0]])).toBe('')
+})
+
+const item = (group: string, sessionId: string, startTime = '18:00') => ({ date: '2026-12-21', group: { id: group, name: group.toUpperCase() }, training: { id: 't', name: 'T' }, sessionId, startTime })
+const holiday = { id: 'h', from: '2026-12-21', to: '2027-01-03', label: 'Weihnachtsferien', noTraining: true, trainingId: null, facilityId: null, kind: 'holiday' } as unknown as CalendarEntry
+const calDay = (planned: number, open: number) => ({ date: '2026-12-18', planned, open, recorded: planned - open })
+
+test('the open line: missing groups, then the holiday or the recorded ones', () => {
+  expect(missingGroups([item('a', '1'), item('b', '2')])).toBe('A, B')
+  expect(missingGroups([item('a', '1'), item('a', '2', '20:00')])).toBe('A 18:00, A 20:00')
+  expect(openNote(holiday, calDay(5, 5))).toBe('Liegt in den Weihnachtsferien')
+  expect(openNote({ ...holiday, label: 'Berchtoldstag' }, undefined)).toBe('Berchtoldstag')
+  expect(openNote(undefined, calDay(5, 1))).toBe('4 andere Gruppen sind erfasst')
+  expect(openNote(undefined, calDay(2, 1))).toBe('1 andere Gruppe ist erfasst')
+  expect(openNote(undefined, calDay(2, 2))).toBe('')
+  expect(openNote(undefined, undefined)).toBe('')
+})
+
+test('a «Kein Training» entry counts only when it covers the day and every listed group', () => {
+  const items = [item('a', '1'), item('b', '2')]
+  expect(closedEntry([holiday], '2026-12-21', items)).toBe(holiday)
+  expect(closedEntry([holiday], '2026-12-20', items)).toBeUndefined()
+  expect(closedEntry([{ ...holiday, noTraining: false }], '2026-12-21', items)).toBeUndefined()
+  expect(closedEntry([{ ...holiday, groupIds: ['a'] }], '2026-12-21', items)).toBeUndefined()
+  expect(closedEntry([{ ...holiday, trainingId: 'x' }], '2026-12-21', items)).toBeUndefined()
+  expect(closedEntry([{ ...holiday, facilityId: 'f' }], '2026-12-21', items)).toBeUndefined()
+})
+
+test('calendar ranges hold at most 62 days', () => {
+  expect(calendarWindows(['2026-03-03', '2026-01-01', '2026-03-04'])).toEqual([['2026-01-01', '2026-03-03'], ['2026-03-04', '2026-03-04']])
+  expect(calendarWindows([])).toEqual([])
+})
+
+test('«Kein Training» writes only the listed groups, never one recorded meanwhile; the undo names the stored rows', () => {
+  const card = (group: string, sessionId: string, o: object = {}) => ({ group: { id: group }, sessionId, readOnly: false, recordedAt: null, recordedBy: null, ...o }) as unknown as AttendanceDay['groups'][number]
+  const listed = [item('a', '1')]
+  expect(noTrainingEntries({ groups: [card('a', '1'), card('b', '2')] }, listed)).toEqual([{ groupId: 'a', sessionId: '1', added: [], removed: [], empty: true }])
+  expect(noTrainingEntries({ groups: [card('a', '1', { recordedAt: '2026-12-21T19:00:00Z' })] }, listed)).toBeNull()
+  expect(noTrainingEntries({ groups: [card('a', '1', { readOnly: true })] }, listed)).toBeNull()
+  expect(noTrainingEntries({ groups: [card('b', '2')] }, listed)).toBeNull()
+  expect(undoEntries({ groups: [card('a', '1', { rowId: 'r', recordedAt: 'x' })] }, [{ groupId: 'a', sessionId: '1' }])).toEqual([{ groupId: 'a', sessionId: '1', added: [], removed: [], presentCount: 0, rowId: 'r', recordedAt: 'x' }])
 })

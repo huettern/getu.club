@@ -48,7 +48,8 @@ export const yearOptions = (now: string): [string, string][] => [0, 1, 2, 3, 4].
 export const seasonLine = (s: Season, now: string) => {
   const x = seasonOf(s, now)
   const day = (d: string) => formatShort(d).slice(0, -5)
-  return `Endet am Tag davor: ${day(x.to)}. Aktuelle Saison ${x.label} · ${formatShort(x.from)} – ${formatShort(x.to)}.`
+  // An abbreviated month («13. Feb.») already ends the sentence.
+  return `Endet am Tag davor: ${day(x.to).replace(/\.$/, '')}. Aktuelle Saison ${x.label} · ${formatShort(x.from)} – ${formatShort(x.to)}.`
 }
 
 /** Formats an amount in CHF with the Swiss apostrophe as thousands separator, e.g. 3'000.00. The API's CSV keeps plain numbers, so this is for display only. */

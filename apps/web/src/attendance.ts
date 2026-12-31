@@ -1,5 +1,6 @@
 // Attendance logic for one day. The Android copy, apps/android/app/src/main/java/ch/getu/app/logic/Attendance.kt, has the same test cases.
-import type { AttendanceDay, AttendanceGroup, AttendanceKind, AttendanceLogEntry, CalendarDay, Tasks } from './api'
+import type { AttendanceDay, AttendanceGroup, AttendanceKind, AttendanceLogEntry, CalendarDay, CalendarEntry, Tasks } from './api'
+import { addDays } from './dates'
 
 export type GroupDiff = { groupId: string; sessionId?: string; added: string[]; removed: string[]; leaders?: string[]; empty?: boolean; skipped?: boolean }
 
@@ -190,6 +191,53 @@ export const openDays = (entries: Tasks['attendance'], onlyMine: boolean): OpenD
   }
   return days
 }
+
+type OpenItem = Tasks['attendance'][number]
+
+/** The names of a day's missing groups; a group listed twice is told apart by its start time. */
+export const missingGroups = (items: OpenItem[]) =>
+  items.map((e) => (items.filter((o) => o.group.name === e.group.name).length > 1 ? `${e.group.name} ${e.startTime}` : e.group.name)).join(', ')
+
+/** The «Kein Training» calendar entry that covers the day and every listed group; an entry limited to a facility cannot be matched, the list does not name it. */
+export const closedEntry = (entries: CalendarEntry[], date: string, items: OpenItem[]) =>
+  entries.find((c) => c.noTraining && c.from <= date && date <= c.to && !c.facilityId
+    && items.every((e) => (!c.trainingId || c.trainingId === e.training.id) && (!c.groupIds?.length || c.groupIds.includes(e.group.id))))
+
+/** The line under the missing groups: the holiday, else how many of the day's groups are recorded, else nothing. */
+export const openNote = (closed: CalendarEntry | undefined, d: CalendarDay | undefined) => {
+  if (closed) return /ferien$/i.test(closed.label) ? `Liegt in den ${closed.label}` : closed.label
+  const n = d ? d.planned - d.open : 0
+  return n <= 0 ? '' : n === 1 ? '1 andere Gruppe ist erfasst' : `${n} andere Gruppen sind erfasst`
+}
+
+/** `GET /attendance/calendar` takes at most 62 days: the fewest such ranges that hold all `dates`. */
+export const calendarWindows = (dates: string[]) => {
+  const out: [string, string][] = []
+  for (const d of [...dates].sort()) {
+    const last = out.at(-1)
+    if (last && d <= addDays(last[0], 61)) last[1] = d
+    else out.push([d, d])
+  }
+  return out
+}
+
+type Stored = AttendanceGroup & { rowId?: string | null }
+
+/** «Kein Training» for exactly the listed groups, from the day as just read; null when one of them was recorded meanwhile, is gone or cannot be written. */
+export const noTrainingEntries = (day: Pick<AttendanceDay, 'groups'>, items: Pick<OpenItem, 'sessionId' | 'group'>[]) => {
+  const free = items.every((e) => {
+    const g = day.groups.find((x) => x.group.id === e.group.id && x.sessionId === e.sessionId)
+    return g && !g.readOnly && !g.recordedAt && !g.recordedBy
+  })
+  return free ? items.map((e) => ({ groupId: e.group.id, sessionId: e.sessionId, added: [] as string[], removed: [] as string[], empty: true })) : null
+}
+
+/** «Rückgängig»: `presentCount: 0` with the stored row as the save answered it makes a group open again; the server refuses it (409 `list_stale`) once somebody saved after us. */
+export const undoEntries = (answer: Pick<AttendanceDay, 'groups'>, sent: { groupId: string; sessionId: string }[]) =>
+  sent.map(({ groupId, sessionId }) => {
+    const g = answer.groups.find((x) => x.group.id === groupId && x.sessionId === sessionId) as Stored
+    return { groupId, sessionId, added: [] as string[], removed: [] as string[], presentCount: 0, rowId: g.rowId!, recordedAt: g.recordedAt }
+  })
 
 /** The save bar: nothing without edits or a result; the retry button only while edits are still there. */
 export const saveBar = (s: { edited: boolean; busy: boolean; saved: boolean; error: string }, summary: string) =>

@@ -1,15 +1,18 @@
-import { useState } from 'react'
+import { ReactNode, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { api, CoachSlot, Day, ResourceCode, GroupSession, Me, Session, SessionBase } from './api'
 import { untilError, untilWarning } from './availability'
 import { formatDay, canRelease } from './dates'
 import { dayToggle, hasEnded } from './leiterplanung'
 import { Run, Frozen } from './act'
+import { keyState } from './crypto/store'
 import { isManager } from './contestUi'
-import { abbr, DNAME, RESOURCE_CODES } from './planTable'
+import { DNAME, RESOURCE_CODES } from './planTable'
+import { Apparatus } from './icons'
+import { Sheet } from './Sheet'
 import { Gdot } from './Gdot'
 import { Select } from './Select'
-import { Absences } from './ParticipantAbsences'
+import { Absences, Report } from './ParticipantAbsences'
 
 /**
  * The early leave of a leader: the warning «Leitung nur bis 19:15» (with «Ersatz suchen» (find a replacement) for the holder) and the field to set or clear it.
@@ -43,10 +46,10 @@ export function LeaderUntil({ x, s, me, run, ended }: { x: CoachSlot; s: Session
 }
 
 /** Head coach or club admin: cancel or restore a whole training. */
-export function SessionToggle({ s, me, run }: { s: Session; me: Me; run: Run }) {
+export function SessionToggle({ s, me, run, named }: { s: Session; me: Me; run: Run; named?: boolean }) {
   if (!isManager(me) || hasEnded(s.date, s.endTime)) return null
   const cancelled = s.status === 'cancelled'
-  const label = cancelled ? 'Findet statt' : 'Training absagen'
+  const label = cancelled ? 'Findet statt' : `${named ? s.training.name : 'Training'} absagen`
   return (
     <button data-write type="button" className="btn" aria-label={`${label}, ${s.training.name}, ${formatDay(s.date)}`}
       onClick={() => (cancelled || window.confirm(`${s.training.name} am ${formatDay(s.date)} fällt dann aus.`)) && run(() => api.patchSession(s.id, { status: cancelled ? 'planned' : 'cancelled' }), 'Gespeichert.', `session ${s.id}`)}>
@@ -71,61 +74,96 @@ export function DayToggle({ date, sessions, me, run }: { date: string; sessions:
   )
 }
 
-/** One session (training on a date) with a block per group underneath. */
-export function SessionCard({ s, me, run, absences }: { s: Session; me: Me; run: Run; absences: Day['participantAbsences'] }) {
-  const cancelled = s.status === 'cancelled'
+/** The «⋯» button of a row: a popover on the desktop, a bottom sheet on a phone. Everything in it writes, so support sessions hide it. */
+export function More({ label, head, children }: { label: string; head: ReactNode; children: (close: () => void) => ReactNode }) {
+  const [at, setAt] = useState<HTMLElement | null>(null)
+  const close = () => setAt(null)
   return (
-    <article className="card training">
-      <header className="thead">
-        <h3>
-          <span className="sq" aria-hidden="true" />
-          <span className={cancelled ? 'struck' : ''}>{s.training.name}</span>
-          {cancelled && <span className="tag">Fällt aus</span>}
-        </h3>
-        <p className={cancelled ? 'struck' : ''}>{s.startTime}–{s.endTime} · {s.facility.name}</p>
-        <SessionToggle s={s} me={me} run={run} />
-      </header>
-      {s.groups.map((g) => <GroupCard key={g.id} s={s} g={g} me={me} run={run} absences={absences} />)}
-    </article>
+    <>
+      <button data-write type="button" className="more-btn" aria-label={label} aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), setAt(e.currentTarget))}>⋯</button>
+      {at && <Sheet modal anchor={at} label={label} head={head} onClose={close}>{children(close)}</Sheet>}
+    </>
   )
 }
 
-function GroupCard({ s, g, me, run, absences }: { s: Session; g: GroupSession; me: Me; run: Run; absences: Day['participantAbsences'] }) {
+/** One day of the plan: a row per group session, by time and then training. */
+export function DayTable({ day, me, run }: { day: Day; me: Me; run: Run }) {
+  const sessions = [...day.sessions].sort((a, b) => a.startTime.localeCompare(b.startTime) || a.training.name.localeCompare(b.training.name, 'de', { numeric: true }))
+  return (
+    <div className="list daytbl">
+      <table>
+        <thead><tr>{['Zeit', 'Gruppe', 'Geräte', 'Leitung'].map((h) => <th key={h} scope="col">{h}</th>)}<th scope="col"><span className="sr">Aktionen</span></th></tr></thead>
+        <tbody>{sessions.flatMap((s) => s.groups.map((g) => <GroupRow key={g.id} s={s} g={g} me={me} run={run} absences={day.participantAbsences} />))}</tbody>
+      </table>
+    </div>
+  )
+}
+
+function GroupRow({ s, g, me, run, absences }: { s: Session; g: GroupSession; me: Me; run: Run; absences: Day['participantAbsences'] }) {
+  const [sheet, setSheet] = useState<'edit' | 'report' | null>(null)
   const cancelled = s.status === 'cancelled' || g.status === 'cancelled'
   const ended = hasEnded(s.date, s.endTime) // No actions once the session has taken place.
+  const releasable = canRelease(s.date, s.startTime)
+  const manager = isManager(me)
+  const report = !keyState().support && me.roles.some((r) => r === 'coach' || r === 'head_coach' || r === 'club_admin')
+  const own = g.slots.some((x) => x.person?.id === me.id)
   const what = `${g.group.name}, ${formatDay(s.date)}`
+  const struck = cancelled ? 'struck' : ''
   return (
-    <section className="group">
-      <div className="row">
-        <h4>
-          <Gdot color={g.group.color} />
-          <span className={cancelled ? 'struck' : ''}>{g.group.name} · {g.group.level}</span>
-          {g.status === 'cancelled' && <span className="tag">Fällt aus</span>}
-        </h4>
-        {g.resources.length > 0 && <span className="disc">{g.resources.map(abbr).join(' · ')}</span>}
-      </div>
-      <ul className="slots">
-        {g.slots.map((x) => (
-          <li key={x.id}>
-            {x.person ? <span className={'chip' + (x.person.id === me.id ? ' me' : '')}>{x.person.name}{x.person.id === me.id && ' (Du)'}</span> : <span className="chip open">Offen</span>}
-            {!cancelled && !ended && !x.person && (
-              <button data-write className="btn primary" aria-label={`Übernehmen, ${what}`} onClick={() => run(() => api.claim(x.id), 'Übernommen.', x.id)}>Übernehmen</button>
+    <tr>
+      <td className={struck}>{s.startTime}–{s.endTime}</td>
+      <th scope="row">
+        <Gdot color={g.group.color} /><span className={struck}>{g.group.name}</span> {cancelled && <span className="tag">Fällt aus</span>}
+        <small className="muted block">{s.training.name}, {g.group.level}</small>
+        <Absences compact s={s} g={g} me={me} absences={absences} />
+      </th>
+      <td><span className="subs">{g.resources.map((c) => <Apparatus key={c} code={c} />)}</span></td>
+      <td>
+        {g.slots.map((x) => {
+          const mine = x.person?.id === me.id
+          const early = untilWarning(x.until, s.endTime)
+          return (
+            <div key={x.id} className="lrow">
+              {x.person ? <span className={mine ? 'me' : ''}>{x.person.name}{mine && ' (Du)'}</span> : <span className="warnw">Offen</span>}
+              {early && <b className="until">{early}</b>}
+              {!cancelled && !ended && !x.person && <button data-write type="button" className="btn primary" aria-label={`Übernehmen, ${what}`} onClick={() => run(() => api.claim(x.id), 'Übernommen.', x.id)}>Übernehmen</button>}
+              {!cancelled && !ended && mine && releasable && <button data-write type="button" className="btn" aria-label={`Abgeben, ${what}`} onClick={() => run(() => api.release(x.id), 'Abgegeben.')}>Abgeben</button>}
+              {!cancelled && !ended && mine && !releasable && <small className="block">Abgeben nicht mehr möglich. Melde dich bei der Hauptleitung.</small>}
+            </div>
+          )
+        })}
+      </td>
+      <td>
+        {!ended && (manager || report || own) && (
+          <More label={`Mehr zu ${what}`} head={<><h2>{g.group.name}</h2><span className="muted">{formatDay(s.date)}</span></>}>
+            {(close) => (
+              <>
+                {manager && <button data-write type="button" className="btn" onClick={() => (close(), setSheet('edit'))}>Leitung und Geräte ändern</button>}
+                {report && <button data-write type="button" className="btn" onClick={() => (close(), setSheet('report'))}>Turner:in abmelden</button>}
+                {!cancelled && g.slots.map((x) => <LeaderUntil key={x.id} x={x} s={s} me={me} run={run} ended={ended} />)}
+                {manager && s.status !== 'cancelled' && (
+                  <button data-write type="button" className={'btn' + (cancelled ? '' : ' danger')} aria-label={`${cancelled ? 'Findet statt' : 'Gruppe fällt aus'}, ${what}`}
+                    onClick={() => run(() => api.patchGroupSession(g.id, { status: g.status === 'cancelled' ? 'planned' : 'cancelled' }), 'Gespeichert.').then(close)}>
+                    {cancelled ? 'Findet statt' : 'Gruppe fällt aus'}
+                  </button>
+                )}
+                <SessionToggle named s={s} me={me} run={run} />
+              </>
             )}
-            {!cancelled && !ended && x.person?.id === me.id && !canRelease(s.date, s.startTime) && <small>Abgeben nicht mehr möglich. Melde dich bei der Hauptleitung.</small>}
-            {!cancelled && !ended && x.person?.id === me.id && canRelease(s.date, s.startTime) && (
-              <button data-write className="btn" aria-label={`Abgeben, ${what}`} onClick={() => run(() => api.release(x.id), 'Abgegeben.')}>Abgeben</button>
-            )}
-            {!cancelled && <LeaderUntil x={x} s={s} me={me} run={run} ended={ended} />}
-          </li>
-        ))}
-      </ul>
-      <Absences s={s} g={g} me={me} absences={absences} />
-      {me.roles.some((r) => r === 'head_coach' || r === 'club_admin') && !ended && <Edit g={g} run={run} />}
-    </section>
+          </More>
+        )}
+        {sheet === 'edit' && (
+          <Sheet modal label={`Leitung und Geräte ändern, ${what}`} head={<><h2>Leitung und Geräte ändern</h2><span className="muted">{what}</span></>} onClose={() => setSheet(null)}>
+            <EditForm g={g} run={run} />
+          </Sheet>
+        )}
+        {sheet === 'report' && <Report date={s.date} groupId={g.group.id} groupName={g.group.name} first={{ personId: '', kind: 'A' }} onClose={() => setSheet(null)} />}
+      </td>
+    </tr>
   )
 }
 
-/** The edit form of one group session, shared by the desktop card and the phone sheet. */
+/** The edit form of one group session, shared by the desktop and the phone sheet. */
 export function EditForm({ g, run }: { g: GroupSession; run: Run }) {
   const people = useQuery({ queryKey: ['people'], queryFn: api.people })
   const coaches = people.data?.filter((p) => p.roles.includes('coach')) ?? []
@@ -153,14 +191,5 @@ export function EditForm({ g, run }: { g: GroupSession; run: Run }) {
         ))}
       </fieldset>
     </div></Frozen>
-  )
-}
-
-function Edit({ g, run }: { g: GroupSession; run: Run }) {
-  return (
-    <details className="edit">
-      <summary>Bearbeiten</summary>
-      <EditForm g={g} run={run} />
-    </details>
   )
 }

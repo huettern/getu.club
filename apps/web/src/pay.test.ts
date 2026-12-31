@@ -31,6 +31,7 @@ test('period: segments, titles and the days to ask for', () => {
   expect(validRange('2025-01-01', '2026-02-05')).toBe(false) // 400 days is too long for a range.
   expect(validRange('2025-01-01', '2026-02-03')).toBe(true)
   expect(seasonLine(DEFAULT_SEASON, now)).toBe('Endet am Tag davor: 31. Juli. Aktuelle Saison 2026/27 · 1. Aug. 2026 – 31. Juli 2027.')
+  expect(seasonLine({ startMonth: 2, startDay: 14 }, now)).toMatch(/^Endet am Tag davor: 13\. Feb\. Aktuelle/)
 })
 
 test('money with the Swiss apostrophe and the formula line', () => {

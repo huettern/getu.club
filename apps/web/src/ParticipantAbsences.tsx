@@ -1,5 +1,5 @@
 // Planned absences of the gymnasts of one group on a training day (ADR 0029): a hint for coaches, never attendance.
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, Day, GroupSession, Me, ParticipantAbsenceKind, SessionBase } from './api'
 import { errText } from './act'
@@ -14,11 +14,30 @@ import { Sheet } from './Sheet'
 const WORD: Record<ParticipantAbsenceKind, string> = { A: 'Abwesend', E: 'Eventuell' }
 type Answer = ParticipantAbsenceKind | 'K'
 
-export function Absences({ s, g, me, absences }: { s: SessionBase; g: GroupSession; me: Me; absences: Day['participantAbsences'] }) {
+/** `compact` is the line under a group in the desktop day table, where «Turner:in abmelden» sits in the row menu. */
+export function Absences({ s, g, me, absences, compact }: { s: SessionBase; g: GroupSession; me: Me; absences: Day['participantAbsences']; compact?: boolean }) {
   const [open, setOpen] = useState<{ personId: string; kind: Answer } | null>(null)
   const list = (absences ?? []).filter((a) => a.groupId === g.group.id)
   const may = !keyState().support && !hasEnded(s.date, s.endTime) && me.roles.some((r) => r === 'coach' || r === 'head_coach' || r === 'club_admin')
-  if (!may && !list.length) return null
+  if ((compact || !may) && !list.length) return null
+  const report = open && <Report date={s.date} groupId={g.group.id} groupName={g.group.name} first={open} onClose={() => setOpen(null)} />
+  if (compact) {
+    return (
+      <div className="abl">
+        {(['A', 'E'] as const).map((k) => {
+          const of = list.filter((a) => a.kind === k)
+          return of.length > 0 && (
+            <span key={k}>
+              {k === 'A' ? 'Abgemeldet' : 'Eventuell'}: {of.map((a, i) => (
+                <Fragment key={a.person.id}>{i > 0 && ', '}{may ? <button type="button" className="link" onClick={() => setOpen({ personId: a.person.id, kind: k })}>{a.person.name}</button> : a.person.name}</Fragment>
+              ))}.{' '}
+            </span>
+          )
+        })}
+        {report}
+      </div>
+    )
+  }
   return (
     <div className="pabs">
       {list.length > 0 && <p className="lab">Abmeldungen</p>}
@@ -29,12 +48,12 @@ export function Absences({ s, g, me, absences }: { s: SessionBase; g: GroupSessi
         })}
         {may && <button type="button" className="link" aria-label={`Turner:in abmelden, ${g.group.name}, ${formatDay(s.date)}`} onClick={() => setOpen({ personId: '', kind: 'A' })}>Turner:in abmelden</button>}
       </div>
-      {open && <Report date={s.date} groupId={g.group.id} groupName={g.group.name} first={open} onClose={() => setOpen(null)} />}
+      {report}
     </div>
   )
 }
 
-function Report({ date, groupId, groupName, first, onClose }: { date: string; groupId: string; groupName: string; first: { personId: string; kind: Answer }; onClose: () => void }) {
+export function Report({ date, groupId, groupName, first, onClose }: { date: string; groupId: string; groupName: string; first: { personId: string; kind: Answer }; onClose: () => void }) {
   const qc = useQueryClient()
   const people = useQuery({ queryKey: ['participants'], queryFn: api.participants })
   const [personId, setPerson] = useState(first.personId)

@@ -77,7 +77,7 @@ export function Jahresrangliste() {
         <>
           {closed.length === 0 ? (
             <>
-              {season.data && <Select label="Saison" hideLabel value={String(x!.year)} options={seasonOptions(season.data, now).map(([value, label]) => ({ value, label: `Saison ${label}` }))} onChange={setYear} />}
+              {season.data && <div className="ct-row"><Select label="Saison" hideLabel value={String(x!.year)} options={seasonOptions(season.data, now).map(([value, label]) => ({ value, label: `Saison ${label}` }))} onChange={setYear} /></div>}
               <section className="card ct-empty">
                 <h2>Noch kein abgeschlossener Wettkampf in dieser Saison</h2>
                 <p>Sobald ein Wettkampf abgeschlossen ist, stehen seine Resultate hier. Frühere Wettkämpfe kannst du jederzeit nachtragen.</p>

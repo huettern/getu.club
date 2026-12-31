@@ -1,14 +1,11 @@
 // Availability and early-leave logic. The Android copy, apps/android/app/src/main/java/ch/getu/app/logic/Availability.kt, has the same test cases.
 import type { Absence, Day } from './api'
-import { deadlineWall } from './dates'
+import { addDays, deadlineWall, formatDay } from './dates'
 
-export const LABELS: Record<Absence['kind'], string> = { A: 'Abwesend', E: 'Eventuell', P: 'Anwesend' }
+export const LABELS: Record<Absence['kind'], string> = { A: 'Abwesend', E: 'Eventuell', P: 'Da' }
 
 /** The answer a tap on `tapped` sets: tapping the selected one again clears it (null). */
 export const nextAnswer = (current: Absence['kind'] | undefined, tapped: Absence['kind']): Absence['kind'] | null => (current === tapped ? null : tapped)
-
-/** Shown when a date has no answer; it is no default selection. */
-export const NO_ANSWER = 'keine Angabe'
 
 /** Returns why a date range cannot be sent (the API allows at most 366 days), or null when it can. */
 export const rangeError = (from: string, to: string) => {
@@ -32,6 +29,43 @@ export const deadlineToday = (date: string, start: string, now: string) => {
   return d.slice(0, 10) === now ? `heute bis ${d.slice(11)}` : null
 }
 
-/** True when `meId` holds a slot in a planned group session of the day. The availability list shows it as «eingeteilt» (assigned), read only. */
-export const leadsOn = (day: Day | undefined, meId: string) =>
-  !!day?.sessions.some((s) => s.status === 'planned' && s.groups.some((g) => g.status === 'planned' && g.slots.some((x) => x.person?.id === meId)))
+/** The groups `meId` leads in a planned group session of the day, by name. */
+export const ledGroups = (day: Day | undefined, meId: string) =>
+  [...new Set(day?.sessions.flatMap((s) => (s.status === 'planned' ? s.groups.filter((g) => g.status === 'planned' && g.slots.some((x) => x.person?.id === meId)).map((g) => g.group.name) : [])))]
+
+/** Asked before «Abwesend» gives up a slot. */
+export const releaseQuestion = (names: string[]) => `Du leitest ${names.join(', ')}. ${names.length === 1 ? 'Der Platz wird' : 'Die Plätze werden'} frei.`
+
+/** The line of a day in the availability list. `released` are the groups given up just now, which only the screen that did it knows. */
+export const dayNote = (released: string[], led: string[]) =>
+  led.length ? `Du leitest ${led.join(', ')}` : released.length ? `${released.join(', ')} ${released.length === 1 ? 'ist' : 'sind'} wieder offen` : 'Kein Einsatz'
+
+/** The longest range whose freed slots are counted from the plan. */
+export const COUNT_DAYS = 62
+
+/** The range as `GET /plan` calls of at most 31 days, or none when it is too long to count. */
+export const planChunks = (from: string, to: string): [string, string][] => {
+  if (rangeError(from, to) || to > addDays(from, COUNT_DAYS - 1)) return []
+  const out: [string, string][] = []
+  for (let a = from; a <= to; a = addDays(a, 31)) out.push([a, addDays(a, 30) < to ? addDays(a, 30) : to])
+  return out
+}
+
+/** The training days of the range from `today` on, and the slots «Abwesend» would free on them. */
+export const rangeSlots = (days: Day[], meId: string, today: string) => {
+  const ahead = days.filter((d) => d.date >= today && d.sessions.some((s) => s.status === 'planned'))
+  return { trainings: ahead.length, freed: ahead.flatMap((d) => ledGroups(d, meId).map((name) => ({ name, date: d.date }))) }
+}
+
+export const rangeSentence = ({ trainings, freed }: ReturnType<typeof rangeSlots>) => {
+  const head = `${trainings} ${trainings === 1 ? 'Training' : 'Trainings'}.`
+  if (!freed.length) return head
+  const list = freed.map((f) => `${f.name} am ${formatDay(f.date).slice(4)}`).join(', ')
+  return `${head} ${list} ${freed.length === 1 ? 'wird frei und erscheint' : 'werden frei und erscheinen'} in der Leiterplanung.`
+}
+
+/** The first `months` calendar months of the training days, and the month after them that is already loaded. */
+export const monthPage = (dates: string[], months: number) => {
+  const all = [...new Set(dates.map((d) => d.slice(0, 7)))]
+  return { shown: dates.filter((d) => all.indexOf(d.slice(0, 7)) < months), next: all[months] as string | undefined }
+}

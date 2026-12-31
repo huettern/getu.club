@@ -1,10 +1,10 @@
 import { keyState } from './crypto/store'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, AttendanceDay, AttendanceKind, Me } from './api'
-import { ABSENCE_WORD, absenceNote, addMonths, allButton, attendanceDiff, dayEdits, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, entryKey, presentKey, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveBar, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN } from './attendance'
-import { errText, Frozen } from './act'
+import { useQueries, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, ApiError, AttendanceDay, AttendanceKind, Me, Tasks } from './api'
+import { ABSENCE_WORD, absenceNote, addMonths, allButton, attendanceDiff, dayEdits, dayFor, dayState, defaultDate, hasEdits, durationFor, durationLabel, entryKey, presentKey, fahrtRows, groupStatus, KINDS, leaderStatus, logSentence, monthGrid, monthLabel, nearestTraining, needsRecording, openDays, openLabel, presentIds, relTime, saveBar, saveSummary, TRAININGSTAG_MIN, WETTKAMPF_MIN, calendarWindows, closedEntry, missingGroups, noTrainingEntries, openNote, undoEntries } from './attendance'
+import { errText, Frozen, toastText } from './act'
 import { useLeaveGuard } from './useLeaveGuard'
 import { untilWarning } from './availability'
 import { addDays, formatDate, formatDay, today, formatHeading, zurich } from './dates'
@@ -34,10 +34,15 @@ export function Attendance() {
   useEffect(() => { if (!open && !asked && date) setParams((p) => { p.set('date', date); return p }, { replace: true }) }, [open, asked, date, setParams])
   // Local edits must survive refetches, so the query never refreshes by itself.
   const q = useQuery({ queryKey: ['attendance', date], queryFn: () => api.attendance(date), staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, enabled: !!date && !open })
+  const openCount = useQuery({ queryKey: ['tasks', 'catchUp'], queryFn: () => api.tasks(true) }).data?.attendance.length
+  const tab = (on: boolean) => ({ className: 'tab' + (on ? ' active' : ''), 'aria-current': on ? ('page' as const) : undefined })
   return (
     <div className="att">
       <WithHelp id="anwesenheit"><h1>Anwesenheit</h1></WithHelp>
-      <Segmented hideLabel label="Ansicht" value={open ? 'open' : 'cal'} onChange={(v) => setParams(v === 'open' ? { view: 'open' } : {})} options={[{ value: 'cal', label: 'Kalender' }, { value: 'open', label: 'Offen' }]} />
+      <nav className="tabs htabs" aria-label="Anwesenheit">
+        <Link {...tab(!open)} to={{ search: '' }}>Erfassen</Link>
+        <Link {...tab(open)} to={{ search: '?view=open' }}>Offen{!!openCount && <span className="nbadge">{openCount}</span>}</Link>
+      </nav>
       {open && <OpenList onPick={(d, group) => setParams({ date: d, group })} />}
       {!open && (q.isLoading || !date) && <p className="muted" role="status">Lädt …</p>}
       {!open && q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
@@ -374,27 +379,90 @@ function Month({ date, max, onlyMine, onPick }: { date: string; max: string; onl
   )
 }
 
-/** Open groups since the start of the J+S (Jugend und Sport) course or season, newest day first. A tap opens that day with the group in view. */
+const STALE = 'Inzwischen hat jemand anderes erfasst. Die Liste ist neu geladen.'
+type Toast = { text: string; error?: boolean; undo?: { date: string; groups: ReturnType<typeof undoEntries> } }
+
+/** Open groups since the start of the J+S (Jugend und Sport) course or season, newest day first. «Erfassen» opens that day with the first missing group in view. */
 function OpenList({ onPick }: { onPick: (date: string, groupId: string) => void }) {
+  const qc = useQueryClient()
   const q = useQuery({ queryKey: ['tasks', 'catchUp'], queryFn: () => api.tasks(true) })
   const all = q.data?.attendance ?? []
   const [mine, setMine] = useState<boolean | null>(null) // null means own groups when there are any, as on the calendar.
   const onlyMine = mine ?? all.some((e) => e.mine)
   const days = openDays(all, onlyMine)
+  const count = days.reduce((n, d) => n + d.items.length, 0)
+  // Both only explain a line: a club without the «trainingsplan» feature has no calendar.
+  const entries = useQuery({ queryKey: ['calendar'], queryFn: api.calendar, retry: false }).data ?? []
+  const counted = useQueries({ queries: calendarWindows(days.map((d) => d.date)).map(([from, to]) => ({ queryKey: ['attendance-calendar', from, to], queryFn: () => api.attendanceCalendar(from, to) })) })
+  const by = new Map(counted.flatMap((c) => c.data?.days ?? []).map((d) => [d.date, d]))
+  const [busy, setBusy] = useState(false)
+  const [toast, setToast] = useState<Toast | null>(null)
+
+  const write = async (save: () => Promise<Toast>) => {
+    setBusy(true)
+    setToast(null)
+    try {
+      setToast(await save())
+    } catch (e) {
+      // Never retried by itself: the reload shows what the other person recorded.
+      setToast({ text: e instanceof ApiError && e.code === 'list_stale' ? STALE : toastText(e), error: true })
+    } finally {
+      await qc.invalidateQueries()
+      setBusy(false)
+    }
+  }
+  const noTraining = (date: string, items: Tasks['attendance']) =>
+    write(async () => {
+      // The day is read first: the entries need it, and a group recorded since the list loaded must not be overwritten.
+      const groups = noTrainingEntries(await api.attendance(date), items)
+      if (!groups) return { text: STALE, error: true }
+      const answer = await api.saveAttendance(date, { groups })
+      return { text: `${formatDay(date)}: «Kein Training» erfasst.`, undo: { date, groups: undoEntries(answer, groups) } }
+    })
+  const undo = ({ date, groups }: NonNullable<Toast['undo']>) =>
+    write(async () => {
+      await api.saveAttendance(date, { groups })
+      return { text: 'Rückgängig gemacht.' }
+    })
+  const message = toast?.text && (
+    <>
+      {toast.text}{' '}
+      {toast.undo && <button data-write type="button" className="link" disabled={busy} onClick={() => undo(toast.undo!)}>Rückgängig</button>}{' '}
+      <button type="button" className="link" onClick={() => setToast(null)}>Schliessen</button>
+    </>
+  )
+
   return (
-    <section aria-label="Offene Trainings">
+    <section aria-label="Offene Trainings" className="att">
       {q.isLoading && <p className="muted" role="status">Lädt …</p>}
       {q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
+      {count > 0 && <p><strong>{count} {count === 1 ? 'Gruppe' : 'Gruppen'} an {days.length} {days.length === 1 ? 'Tag' : 'Tagen'}</strong> {count === 1 ? 'ist' : 'sind'} noch nicht erfasst.</p>}
       {all.some((e) => e.mine) && all.some((e) => !e.mine) && (
-        <Segmented hideLabel label="Gruppen" value={onlyMine ? 'mine' : 'all'} onChange={(v) => setMine(v === 'mine')} options={[{ value: 'all', label: 'Alle Gruppen' }, { value: 'mine', label: 'Nur meine Gruppen' }]} />
+        <Segmented hideLabel label="Gruppen" value={onlyMine ? 'mine' : 'all'} onChange={(v) => setMine(v === 'mine')} options={[{ value: 'all', label: 'Alle Gruppen' }, { value: 'mine', label: 'Meine Gruppen' }]} />
       )}
       {q.data && !days.length && <p role="status">Alles erfasst.</p>}
-      {days.map((d) => (
-        <div className="card" key={d.date}>
-          <h2>{formatHeading(d.date)}</h2>
-          {d.items.map((e) => <button key={e.sessionId} type="button" className="link" onClick={() => onPick(d.date, e.group.id)}>{e.group.name} · {e.training.name} · {e.startTime}</button>)}
-        </div>
-      ))}
+      {days.length > 0 && (
+        <ul className="list openl">
+          {days.map((d) => {
+            const closed = closedEntry(entries, d.date, d.items)
+            const note = openNote(closed, by.get(d.date))
+            const day = formatDay(d.date)
+            return (
+              <li key={d.date}>
+                <strong>{day}</strong>
+                <span>{missingGroups(d.items)}{note && <small className="muted block">{note}</small>}</span>
+                <span className="acts">
+                  <button data-write type="button" className={closed ? 'btn' : 'link'} disabled={busy} aria-label={`Kein Training, ${day}`} onClick={() => noTraining(d.date, d.items)}>Kein Training</button>
+                  <button type="button" className={closed ? 'link' : 'btn'} aria-label={`Erfassen, ${day}`} onClick={() => onPick(d.date, d.items[0].group.id)}>Erfassen</button>
+                </span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {days.length > 0 && <p className="muted">«Kein Training» erfasst alle fehlenden Gruppen des Tages. Danach kannst du es noch rückgängig machen.</p>}
+      <p role="status" className="toast">{toast?.error ? '' : message}</p>
+      <p role="alert" className="toast error">{toast?.error ? message : ''}</p>
     </section>
   )
 }
