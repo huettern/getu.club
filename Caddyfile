@@ -6,11 +6,11 @@
 		trusted_proxies static {$TRUSTED_PROXY}
 		client_ip_headers Cf-Connecting-Ip
 	}
-	# The error log of a failed proxied request would otherwise carry invite and device tokens in the URI and the Referer.
+	# The error log of a failed proxied request would otherwise carry invite, registration, join link and device tokens in the URI and the Referer.
 	log default {
 		format filter {
 			wrap json
-			request>uri regexp "/(invites|devices)/[^/?]+" "/$1/:token"
+			request>uri regexp "/(invites|registrations|join-links|devices)/[^/?]+" "/$1/:token"
 			request>headers>Referer delete
 		}
 	}
