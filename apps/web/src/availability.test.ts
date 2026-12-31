@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { Day } from './api'
-import { dayNote, deadlineToday, LABELS, ledGroups, monthPage, nextAnswer, planChunks, rangeError, rangeMessage, rangeSentence, rangeSlots, releaseQuestion, untilError, untilWarning } from './availability'
+import { dayNote, deadlineToday, LABELS, ledGroups, monthPage, nextAnswer, planChunks, rangeError, rangeMessage, freedText, rangeSentence, rangeSlots, releaseQuestion, untilError, untilWarning } from './availability'
 
 test('tapping the selected answer clears it, another one sets it, none selected sets the tapped one', () => {
   expect(nextAnswer('A', 'A')).toBeNull()
@@ -18,6 +18,7 @@ test('range needs both dates, not backwards, at most 366 days', () => {
 
 test('range message counts days and released slots', () => {
   expect(rangeMessage(1, 1)).toBe('Abwesend gesetzt für 1 Tag. 1 Training freigegeben.')
+  expect(freedText(2)).toBe('2 Trainings freigegeben.')
   expect(rangeMessage(14, 0)).toBe('Abwesend gesetzt für 14 Tage. 0 Trainings freigegeben.')
 })
 

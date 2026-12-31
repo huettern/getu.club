@@ -5,6 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api, Day, GroupSession, Me, Session } from './api'
 import { addDays, canRelease, formatDay, formatWeek, isoWeek, mondayOf, releaseDeadline, today, formatHeading } from './dates'
 import { Live, Run, useAct } from './act'
+import { freedText } from './availability'
 import { DayToggle, EditForm, LeaderUntil, SessionToggle } from './TrainingCard'
 import { Sheet } from './Sheet'
 import { Gdot } from './Gdot'
@@ -109,7 +110,7 @@ function GroupSheet({ d, s, g, me, run, dname, onClose, onEdit }: { d: Day; s: S
           data-write
           type="button"
           className="link"
-          onClick={() => window.confirm('Alle deine Trainings an diesem Tag werden freigegeben.') && act(async () => (await api.setAbsence(s.date, 'A')).releasedSlots, (n) => `Abwesend gesetzt. ${n} Trainings freigegeben.`)}
+          onClick={() => window.confirm('Alle deine Trainings an diesem Tag werden freigegeben.') && act(async () => (await api.setAbsence(s.date, 'A')).releasedSlots, (n) => `Abwesend gesetzt. ${freedText(n)}`)}
         >
           Ich bin an diesem Tag abwesend
         </button>

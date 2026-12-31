@@ -41,7 +41,7 @@ You cannot enter a reason. The app deletes the entry 90 days after the training.
 1. In the row of the group, click «⋯» and then «Leitung und Geräte ändern» (change coaches and apparatus). On the phone, tap the group, then «Termin bearbeiten» (edit session).
 2. Change the coaches or the apparatus (three at most).
 
-Is the training cancelled for this group? Choose «Gruppe fällt aus» (group cancelled) under «⋯», or on the phone «Fällt aus» (cancelled) under «Termin bearbeiten». «Findet statt» (takes place) brings it back.
+Is the training cancelled for this group? Choose «Gruppe fällt aus» (group cancelled) under «⋯», or on the phone «Gruppe fällt aus» under «Termin bearbeiten». «Findet statt» (takes place) brings it back.
 
 More than one group cancelled? Under «⋯», «… absagen» (cancel …) cancels a whole training with all its groups. The button carries the name of the training; on the phone it is called «Training absagen» (cancel training). «Ganzen Tag absagen» (cancel the whole day) next to the date covers all trainings of that day. The app notifies nobody: tell the coaches yourself.
 

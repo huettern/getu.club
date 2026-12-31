@@ -36,7 +36,7 @@ Einen Grund kannst du nicht eintragen. 90 Tage nach dem Training löscht die App
 1. Klicke in der Zeile der Gruppe auf «⋯» und dann auf «Leitung und Geräte ändern». Am Telefon tippst du auf die Gruppe und dann auf «Termin bearbeiten».
 2. Ändere die Leitung oder die Geräte (höchstens drei).
 
-Fällt das Training dieser Gruppe aus, wähle unter «⋯» «Gruppe fällt aus», am Telefon unter «Termin bearbeiten» «Fällt aus». Mit «Findet statt» holst du es zurück.
+Fällt das Training dieser Gruppe aus, wähle unter «⋯» «Gruppe fällt aus», am Telefon unter «Termin bearbeiten» ebenfalls «Gruppe fällt aus». Mit «Findet statt» holst du es zurück.
 
 Fällt mehr aus? Unter «⋯» sagst du mit «… absagen» ein ganzes Training mit allen Gruppen ab. Auf dem Knopf steht der Name des Trainings, am Telefon heisst er «Training absagen». «Ganzen Tag absagen» neben dem Datum gilt für alle Trainings des Tages. Die App benachrichtigt niemanden: Sag den Leiter:innen selbst Bescheid.
 

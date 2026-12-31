@@ -179,7 +179,7 @@ export function EditForm({ g, run }: { g: GroupSession; run: Run }) {
       ))}
       <button data-write className="btn" onClick={() => run(() => api.addSlot(g.id))}>Offene Stelle hinzufügen</button>
       <button data-write className="btn" onClick={() => run(() => api.patchGroupSession(g.id, { status: g.status === 'cancelled' ? 'planned' : 'cancelled' }))}>
-        {g.status === 'cancelled' ? 'Findet statt' : 'Fällt aus'}
+        {g.status === 'cancelled' ? 'Findet statt' : 'Gruppe fällt aus'}
       </button>
       <fieldset>
         <legend>Disziplinen (höchstens 3)</legend>

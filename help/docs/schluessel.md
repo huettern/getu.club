@@ -192,7 +192,7 @@ Das geht nur in der Web-App. Du musst Admin sein und als Admin in der Mitglieder
 
 Das Vereinsblatt bleibt gültig. Im [Protokoll](admin-verein.md#protokoll) sehen die anderen Admins, dass es benutzt wurde.
 
-Meldet die App, das Blatt sei «von der alten Art»? Dann kann es deinen neuen Schlüssel nicht freigeben. Lass dich von einem anderen Admin freigeben.
+Meldet die App, das Blatt sei «veraltet»? Dann kann es deinen neuen Schlüssel nicht freigeben. Lass dich von einem anderen Admin freigeben.
 
 ### Neues Vereinsblatt drucken {#neues-vereinsblatt}
 
@@ -206,7 +206,7 @@ So geht es:
 
 1. Ist euer Blatt veraltet, warte, bis alle Admins und alle anderen Mitglieder die neuste Version der Telefon-App haben. Ältere Versionen melden nach dem Wechsel, die Mitgliederliste sei ungültig, und öffnen keine Vereinsschlüssel. Aktualisieren behebt das.
 2. Öffne «Optionen», «Schlüssel». Deine Vereinsschlüssel müssen offen sein.
-3. Ist euer Blatt veraltet, klicke oben auf «Vereinsblatt drucken». Sonst klicke unter «Notfall» auf «Vereinsblatt verloren?» und dann auf «Neues Vereinsblatt drucken». Bestätige.
+3. Ist euer Blatt veraltet, klicke oben auf «Neues Vereinsblatt drucken». Sonst klicke unter «Notfall» auf «Vereinsblatt verloren?» und dann auf «Neues Vereinsblatt drucken». Bestätige.
 4. Drucke das neue Blatt aus und vernichte das alte. Das alte funktioniert nicht mehr.
 
 Ist die [Treuhand](#treuhand) eingeschaltet, fehlt dieser Knopf. Schalte sie aus, dabei entsteht ein neues Blatt. Danach kannst du sie mit dem neuen Blatt wieder einschalten.

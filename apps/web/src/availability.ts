@@ -14,8 +14,9 @@ export const rangeError = (from: string, to: string) => {
   return (Date.parse(to) - Date.parse(from)) / 864e5 >= 366 ? 'Höchstens 366 Tage.' : null
 }
 
-export const rangeMessage = (days: number, released: number) =>
-  `Abwesend gesetzt für ${days} ${days === 1 ? 'Tag' : 'Tage'}. ${released} ${released === 1 ? 'Training' : 'Trainings'} freigegeben.`
+export const freedText = (n: number) => `${n} ${n === 1 ? 'Training' : 'Trainings'} freigegeben.`
+
+export const rangeMessage = (days: number, freed: number) => `Abwesend gesetzt für ${days} ${days === 1 ? 'Tag' : 'Tage'}. ${freedText(freed)}`
 
 /** Label «Leitung nur bis 19:15» (leadership only until 19:15), shown when the leader leaves before the session ends. */
 export const untilWarning = (until: string | null | undefined, endTime: string) => (until && until < endTime ? `Leitung nur bis ${until}` : null)

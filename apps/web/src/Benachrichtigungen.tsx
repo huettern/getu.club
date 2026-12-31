@@ -25,7 +25,7 @@ export function Notifications({ app }: { app?: boolean }) {
         {q.isLoading && <p className="muted" role="status">Lädt …</p>}
         {q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
         {q.data && <Form first={q.data} manager={me.roles.includes('head_coach') || me.roles.includes('club_admin')} />}
-        <p className="muted">Sie kommen in der Android-App an.{app && <> Noch keine App? <Link to="/optionen/app">App im Test installieren</Link></>}</p>
+        <p className="muted">Sie kommen in der App auf dem Handy an.{app && <> Noch keine App? <Link to="/optionen/app">App im Test installieren</Link></>}</p>
       </div>
     </section>
   )

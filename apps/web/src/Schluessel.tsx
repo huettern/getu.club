@@ -54,7 +54,7 @@ export function AdminKeys() {
       const own: Record<string, string> = {
         bad_sheet: 'Das Blatt stimmt nicht oder gehört nicht zum Verein.',
         not_listed: 'Dein Konto steht nicht als Admin in der Mitgliederliste. Das Vereinsblatt hilft nur Admins, die dort stehen.',
-        old_sheet: 'Dieses Vereinsblatt ist von der alten Art und kann deinen neuen Schlüssel nicht freigeben. Lass dich von einem anderen Admin freigeben.',
+        old_sheet: 'Dieses Vereinsblatt ist veraltet und kann deinen neuen Schlüssel nicht freigeben. Lass dich von einem anderen Admin freigeben.',
         read_only: 'Dieses Gerät kennt einen neueren Schlüssel. Klicke zuerst auf «Schlüssel erneuern» und gib dann das Vereinsblatt nochmals ein.',
         bad_member_key: 'Der Schlüssel dieser Person ist nicht gültig. Gib ihn nicht frei.',
         sheet_void: 'Ein anderer Admin hat den Wiederherstellungsschlüssel des Vereins schon ersetzt. Dein Blatt von eben ist ungültig. Nimm das neue Blatt des anderen Admins.',
@@ -94,7 +94,7 @@ export function AdminKeys() {
         title: 'Neues Vereinsblatt drucken', help: 'vereinsblatt',
         text: escrowOnNow ? 'Euer Blatt ist veraltet. Es könnte im Notfall keinen neuen Admin freigeben. Schalte unten die Treuhand aus, dabei entsteht ein neues Blatt. Danach kannst du sie wieder einschalten.'
           : phone ? 'Euer Blatt ist veraltet. Am Computer geht das Drucken einfacher.' : 'Euer Blatt ist veraltet. Es könnte im Notfall keinen neuen Admin freigeben.',
-        action: !escrowOnNow && button('Vereinsblatt drucken', () => confirm('Haben alle die neuste App? Ältere Versionen öffnen danach keine Schlüssel.\n\nDas alte Vereinsblatt funktioniert danach nicht mehr.') && run(() => replaceRecoveryKey(me)), { 'data-write': true }),
+        action: !escrowOnNow && button('Neues Vereinsblatt drucken', () => confirm('Haben alle die neuste App? Ältere Versionen öffnen danach keine Schlüssel.\n\nDas alte Vereinsblatt funktioniert danach nicht mehr.') && run(() => replaceRecoveryKey(me)), { 'data-write': true }),
       }
       case 'todo': {
         const { todo } = t

@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useOutletContext, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { Absence, api, Day, Me } from './api'
-import { LABELS, dayNote, deadlineToday, ledGroups, monthPage, nextAnswer, planChunks, rangeError, rangeMessage, rangeSentence, rangeSlots, releaseQuestion, untilWarning } from './availability'
+import { LABELS, dayNote, deadlineToday, ledGroups, monthPage, nextAnswer, planChunks, rangeError, rangeMessage, rangeSentence, rangeSlots, freedText, releaseQuestion, untilWarning } from './availability'
 import { hasFeature } from './club'
 import { MeineEinsaetze } from './MeineEinsaetze'
 import { hasEnded } from './leiterplanung'
@@ -206,7 +206,7 @@ function Planning({ me }: { me: Me }) {
         if (n) setReleased((r) => ({ ...r, [date]: led }))
         return n
       },
-      (n) => (k === 'A' ? `Abwesend gesetzt. ${n} Trainings freigegeben.` : 'Gespeichert.'),
+      (n) => (k === 'A' ? `Abwesend gesetzt. ${freedText(n ?? 0)}` : 'Gespeichert.'),
     )
   }
   return (

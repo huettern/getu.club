@@ -197,7 +197,7 @@ This works only in the web app. You must be an admin and be listed as an admin i
 
 The club sheet stays valid. In the [log](admin-club.md#protokoll) the other admins see that it was used.
 
-Does the app say the sheet is «von der alten Art» (of the old kind)? Then it cannot release your new key. Ask another admin to release you.
+Does the app say the sheet is «veraltet» (out of date)? Then it cannot release your new key. Ask another admin to release you.
 
 ### Printing a new club sheet {#neues-vereinsblatt}
 
@@ -211,7 +211,7 @@ How to do it:
 
 1. If your sheet is out of date, wait until all admins and all other members have the newest version of the phone app. After the change, older versions say that the member list is invalid and open no club keys. Updating fixes this.
 2. Open «Optionen», «Schlüssel». Your club keys must be open.
-3. If your sheet is out of date, click «Vereinsblatt drucken» (print club sheet) at the top. Otherwise, under «Notfall» (emergency), click «Vereinsblatt verloren?» (lost the club sheet?) and then «Neues Vereinsblatt drucken» (print new club sheet). Confirm.
+3. If your sheet is out of date, click «Neues Vereinsblatt drucken» (print new club sheet) at the top. Otherwise, under «Notfall» (emergency), click «Vereinsblatt verloren?» (lost the club sheet?) and then «Neues Vereinsblatt drucken» (print new club sheet). Confirm.
 4. Print the new sheet and destroy the old one. The old one no longer works.
 
 If [escrow](#treuhand) is on, this button is missing. Turn escrow off; this creates a new sheet. You can then turn it on again with the new sheet.
