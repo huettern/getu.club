@@ -460,7 +460,7 @@ function OpenList({ onPick }: { onPick: (date: string, groupId: string) => void 
           })}
         </ul>
       )}
-      {days.length > 0 && <p className="muted">«Kein Training» erfasst alle fehlenden Gruppen des Tages. Danach kannst du es noch rückgängig machen.</p>}
+      {days.length > 0 && <p className="muted">«Kein Training» gilt für die Gruppen in der Zeile. Danach kannst du es noch rückgängig machen.</p>}
       <p role="status" className="toast">{toast?.error ? '' : message}</p>
       <p role="alert" className="toast error">{toast?.error ? message : ''}</p>
     </section>
