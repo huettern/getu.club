@@ -17,7 +17,7 @@ export const LEGAL = {
 }
 export const LegalLink = ({ to, children }: { to: string; children: string }) => <a href={to} target="_blank" rel="noopener">{children}<span className="sr"> (öffnet in neuem Tab)</span></a>
 
-const Page = ({ title, children }: { title: string; children: React.ReactNode }) => (
+export const Page = ({ title, children }: { title: string; children: React.ReactNode }) => (
   <Shell footer={false}>
     <div className="auth-form">
       <h1>{title}</h1>

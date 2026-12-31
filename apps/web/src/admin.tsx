@@ -19,6 +19,7 @@ import { Gdot } from './Gdot'
 import { contrastRatio, GROUP_KEYS, groupColor } from './groupColor'
 import { hasFeature } from './club'
 import { hasAppTest, useAppLinks } from './AppTest'
+import { ownKeys } from './apiScopes'
 import { generateLabel } from './gymnasts'
 import { WithHelp } from './Help'
 
@@ -75,6 +76,7 @@ export function Admin() {
             <NavLink to="/optionen" end className="tab">Allgemein</NavLink>
             {hasAppTest(appLinks.data) && !keyState().support && <NavLink to="/optionen/app" className="tab">App</NavLink>}
             {hasFeature(me, 'trainingsplan') && !keyState().support && <NavLink to="/benachrichtigungen" className="tab">Benachrichtigungen</NavLink>}
+            {ownKeys(me) && <NavLink to="/optionen/api-schluessel" className="tab">API-Schlüssel</NavLink>}
           </div>
           {groups.length > 0 && <h2 className="tsection">Admin</h2>}
           {groups.map((g) => (

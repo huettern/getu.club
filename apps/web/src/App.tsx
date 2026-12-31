@@ -4,6 +4,8 @@ import { Link, Navigate, Outlet, Route, Routes, useLocation, useOutletContext } 
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ACTING_ENDED, ActingEnded, api, ApiError, CLIENT_OUTDATED, endActing, Feature, Me, PRIVACY_REQUIRED, SESSION_ENDED } from './api'
 import { Register, RegisterForm } from './register'
+import { Join, JoinConfirm } from './join'
+import { ApiKeys } from './ApiKeys'
 import { PrivacyGate } from './privacy'
 import { AccountDeleted, DeleteAccount } from './deleteAccount'
 import { ChangePassword } from './changePassword'
@@ -314,6 +316,8 @@ export function App() {
         <Route path="/einladung/:token" element={<Invite />} />
         <Route path="/registrieren" element={<Register />} />
         <Route path="/registrieren/:token" element={<RegisterForm />} />
+        <Route path="/beitreten/:token" element={<Join />} />
+        <Route path="/beitreten/:token/:code" element={<JoinConfirm />} />
         <Route path="/konto-geloescht" element={<AccountDeleted />} />
         <Route path="/verein" element={<ClubPage />} />
         <Route path="/build-pruefen" element={<VerifyBuild />} />
@@ -348,6 +352,7 @@ export function App() {
           <Route element={<Admin />}>
             <Route path="/optionen" element={<Options />} />
             <Route path="/optionen/app" element={<AppTest />} />
+            <Route path="/optionen/api-schluessel" element={<ApiKeys />} />
             <Route element={<Gate f="trainingsplan" />}><Route path="/benachrichtigungen" element={<Notifications />} /></Route>
             <Route path="/admin">
               <Route index element={<Navigate to="trainingsplan" replace />} />

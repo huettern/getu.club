@@ -82,6 +82,16 @@ const CASES: [string, object, string][] = [
   ['mail.invite_queued', { personId: 'p' }, 'Einladung an «Lea» in die Warteschlange gestellt'],
   ['mail.reset_queued', { personId: 'p' }, 'Passwort-Link an «Lea» in die Warteschlange gestellt'],
   ['mail.member_queued', { personId: 'p' }, 'Hinweis auf die Mitgliedschaft an «Lea» in die Warteschlange gestellt'],
+  ['join_link.create', { linkId: 'l', role: 'coach', singleUse: true, approval: false }, 'Beitrittslink für Leitung erstellt, einmalig, ohne Freigabe'],
+  ['join_link.create', { linkId: 'l', role: 'head_coach', singleUse: false, approval: true }, 'Beitrittslink für Hauptleitung erstellt'],
+  ['join_link.delete', { linkId: 'l' }, 'Beitrittslink gelöscht'],
+  ['person.join', { personId: 'p', linkId: 'l' }, 'Über einen Beitrittslink beigetreten'],
+  ['join_request.approve', { requestId: 'r', personId: 'p' }, 'Beitrittsanfrage von «Lea» angenommen'],
+  ['join_request.refuse', { requestId: 'r' }, 'Beitrittsanfrage abgelehnt'],
+  ['api_key.create', { apiKeyId: 'k', scopes: ['attendance:read', 'people:write'] }, 'API-Schlüssel erstellt (Anwesenheit: Lesen, Personen und Turner:innen: Lesen und Schreiben)'],
+  ['api_key.delete', { apiKeyId: 'k' }, 'API-Schlüssel gelöscht'],
+  ['api_key.write', { apiKeyId: 'k', method: 'PUT', route: '/attendance/:date' }, 'Anwesenheit gespeichert'],
+  ['mail.failed', { mailId: 'm', kind: 'join', attempts: 2 }, 'E-Mail (Beitritt) konnte nach 2 Versuchen nicht gesendet werden'],
   ['email.confirmed', {}, 'E-Mail-Adresse bestätigt'],
   ['password_reset.requested', { personId: 'p' }, '«Passwort vergessen» angefordert, Link gesendet'],
   ['elements.import', { created: 3, changed: 1, withdrawn: 0, restored: 0 }, 'Elemente importiert: 3 neu, 1 geändert, 0 zurückgezogen, 0 wiederhergestellt'],
@@ -116,6 +126,8 @@ test('a missing count is left out of the sentence', () => {
 
 test('person column: acting, platform, system, deleted', () => {
   expect(auditPerson({ personId: 'p', detail: { actingPersonId: 'q' } }, names)).toBe('Lea als Kevin')
+  expect(auditPerson({ personId: 'p', detail: { apiKeyId: 'k' } }, names)).toBe('Lea (API-Schlüssel)')
+  expect(auditPerson({ personId: 'p', action: 'api_key.create', detail: { apiKeyId: 'k' } }, names)).toBe('Lea')
   expect(auditPerson({ personId: null, detail: { by: 'platform' } }, names)).toBe('Plattform')
   expect(auditPerson({ personId: null, detail: { by: 'system' } }, names)).toBe('System')
   expect(auditPerson({ personId: null, detail: {} }, names)).toBe('Gelöschte Person')

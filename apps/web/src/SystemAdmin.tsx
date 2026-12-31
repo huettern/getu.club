@@ -219,7 +219,7 @@ export function AdminSystem() {
         <section className="card">
           <WithHelp id="sitzungen"><h2>Sitzungen</h2></WithHelp>
           <p className="muted">Meldet alle anderen Personen dieses Vereins ab. Deine eigene Sitzung bleibt bestehen.</p>
-          <div data-write className="seg"><button type="button" className="btn danger" onClick={() => confirm('Alle anderen Personen abmelden? Deine eigene Sitzung bleibt bestehen.') && run(api.logoutAll, (r) => `${r.removed} Sitzungen abgemeldet.`)}>Alle Sitzungen abmelden</button></div>
+          <div data-write className="seg"><button type="button" className="btn danger" onClick={() => confirm('Alle anderen Personen abmelden? Deine eigene Sitzung bleibt bestehen. Alle API-Schlüssel des Vereins werden ungültig, auch deine.') && run(api.logoutAll, (r) => `${r.removed} Sitzungen abgemeldet.`)}>Alle Sitzungen abmelden</button></div>
         </section>
         {s && (
           <SettingsCard s={s} patch={(b) => api.patchSettings({ usernameLoginUntil: s.usernameLoginUntil, ...b })} title="Verein" hint="Der Name erscheint oben in der App und auf Ausdrucken."

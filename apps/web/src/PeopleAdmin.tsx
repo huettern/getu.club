@@ -13,6 +13,7 @@ import { FUNCTION_LABEL, inviteLine, LOGIN_LABEL, loginState, nameBody, noLast, 
 import { Segmented } from './Segmented'
 import { WithHelp } from './Help'
 import { stamp } from './dates'
+import { JoinLinks, JoinRequests } from './JoinAdmin'
 
 const ROLE_OPTIONS = Object.keys(ROLE_LABEL) as UiRole[]
 
@@ -198,6 +199,7 @@ export function AdminPeople() {
       <div className="row"><h2>Leiterinnen und Leiter</h2><button data-write className="btn" onClick={() => setOpen('new')} disabled={open === 'new'}>+ Person</button></div>
       <p className="muted">Nur Leiterinnen und Leiter erhalten ein Login. Eine Person ohne Login kann trotzdem als Stammleitung eingeteilt werden. Angemeldet wird mit der E-Mail-Adresse, sie muss eindeutig sein. Eine Person kann auch Turner:in sein: Wähle beim Bearbeiten eine Gruppe unter «Turner:in in Gruppe». «Rolle» bestimmt, was jemand in der App darf; «Funktion» (Leitung oder Hilfsleitung) zählt für J+S und die Entschädigung.</p>
       {err && <p role="alert" className="error">{err}</p>}
+      <JoinRequests />
       {people.isError && <p role="alert" className="error">Die Personen konnten nicht geladen werden.</p>}
       {people.isLoading && <p role="status" className="muted">Lädt …</p>}
       <div className="scroll" tabIndex={0}>
@@ -232,6 +234,7 @@ export function AdminPeople() {
         </table>
       </div>
       <p className="muted">Mindestens ein Admin muss aktiv bleiben; das eigene Login lässt sich nicht sperren.</p>
+      <JoinLinks mail={mail} />
       <WithHelp id="rollen"><h2>Rollen</h2></WithHelp>
       <div className="scroll" tabIndex={0}>
         <table className="plan">

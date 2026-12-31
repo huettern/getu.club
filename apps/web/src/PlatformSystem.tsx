@@ -50,7 +50,7 @@ export function PlatformSystem() {
             </SettingsCard>
             <SettingsCard hidden={tab !== 'sicherheit'} s={s} patch={api.patchPlatformSettings} title="Anmelden und Sicherheit" hint="Gilt für alle Konten, in allen Vereinen."
               parse={(f) => ({ sessionDays: num(f, 'sessionDays'), maxFailedLogins: num(f, 'maxFailedLogins'), lockMinutes: num(f, 'lockMinutes'), passwordMinLength: num(f, 'passwordMinLength'), inviteDays: num(f, 'inviteDays') })}
-              extra={<button type="button" className="btn danger" onClick={() => confirm('Alle anderen Personen in allen Vereinen abmelden? Deine eigene Sitzung bleibt bestehen.') && run(api.revokeAllSessions, (r) => `${r.removed} Sitzungen abgemeldet.`)}>Alle abmelden, alle Vereine</button>}>
+              extra={<button type="button" className="btn danger" onClick={() => confirm('Alle anderen Personen in allen Vereinen abmelden? Deine eigene Sitzung bleibt bestehen. Alle API-Schlüssel werden ungültig, auch deine.') && run(api.revokeAllSessions, (r) => `${r.removed} Sitzungen abgemeldet.`)}>Alle abmelden, alle Vereine</button>}>
               {(s) => (
                 <div className="fields roomy">
                   <Num name="sessionDays" label="Sitzung läuft ab nach (Tage)" value={s.sessionDays} min={1} max={365} />

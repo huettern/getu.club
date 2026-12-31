@@ -13,13 +13,13 @@ export const FEATURE_TEXT: Record<Feature, string> = {
 }
 export const needsText = (f: Feature) => (NEEDS[f] ? `Braucht ${FEATURE_LABEL[NEEDS[f]!]}.` : '')
 
-/** The one-time link of an invite that was not mailed. It is shown once, with a copy button. */
-export function CopyLink({ url }: { url: string }) {
+/** A secret the server shows only once (an invite link, a join link, an API key), with a copy button. */
+export function CopyLink({ url, label = 'Einmal-Link', button = 'Link kopieren' }: { url: string; label?: string; button?: string }) {
   const [done, setDone] = useState(false)
   return (
     <div className="copylink">
-      <input readOnly value={url} aria-label="Einmal-Link" onFocus={(e) => e.currentTarget.select()} />
-      <button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(url).then(() => setDone(true), () => {})}>{done ? 'Kopiert' : 'Link kopieren'}</button>
+      <input readOnly value={url} aria-label={label} onFocus={(e) => e.currentTarget.select()} />
+      <button type="button" className="btn" onClick={() => navigator.clipboard?.writeText(url).then(() => setDone(true), () => {})}>{done ? 'Kopiert' : button}</button>
     </div>
   )
 }

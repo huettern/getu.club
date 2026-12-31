@@ -1,6 +1,7 @@
 // The sentences of the change log («Protokoll»): the server stores ids, codes, counts and dates only (table in docs/adr/0012-server-written-text.md).
 import type { AuditEntry } from './api'
 import { ROLE_LABEL, uiRole } from './people'
+import { scopeText } from './apiScopes'
 
 /** Display names by id, from the lists this tab has opened. */
 export type AuditNames = Record<'people' | 'trainings' | 'groups' | 'halls', Map<string, string>>
@@ -18,7 +19,7 @@ const SETTINGS: Record<string, string> = {
   resetMinutes: 'Link «Passwort vergessen» gültig (Minuten)', passwordResetEnabled: '«Passwort vergessen?» anbieten', usernameLoginUntil: 'Anmeldung mit Benutzername bis',
 }
 const RATES: Record<string, string> = { leiter: 'Leitung', hilfsleiter: 'Hilfsleitung', fahrt: 'Fahrt' }
-const MAIL_KINDS: Record<string, string> = { invite: 'Einladung', reset: 'Passwort-Link', verify_email: 'E-Mail-Bestätigung', member_added: 'Hinweis auf die Mitgliedschaft', feedback: 'Rückmeldung', test: 'Test-E-Mail' }
+const MAIL_KINDS: Record<string, string> = { invite: 'Einladung', reset: 'Passwort-Link', verify_email: 'E-Mail-Bestätigung', member_added: 'Hinweis auf die Mitgliedschaft', feedback: 'Rückmeldung', test: 'Test-E-Mail', join: 'Beitritt' }
 const WEEKDAYS = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag']
 const MONTHS = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember']
 
@@ -37,11 +38,13 @@ const roleNames = (roles: unknown) => {
 }
 
 /** The «Person» column: who did it, and for whom while acting as somebody else. */
-export const auditPerson = (e: Pick<AuditEntry, 'personId' | 'detail'>, n: AuditNames) => {
+export const auditPerson = (e: Pick<AuditEntry, 'personId' | 'detail'> & { action?: string }, n: AuditNames) => {
   const d = e.detail ?? {}
   if (d.by === 'platform') return 'Plattform'
   if (d.by === 'system') return 'System'
   const who = (e.personId && n.people.get(e.personId)) || 'Gelöschte Person'
+  // Creating and deleting a key name its id too, but a login did that.
+  if (d.apiKeyId && e.action !== 'api_key.create' && e.action !== 'api_key.delete') return `${who} (API-Schlüssel)`
   return d.actingPersonId ? `${who} als ${n.people.get(d.actingPersonId as string) ?? 'gelöschte Person'}` : who
 }
 
@@ -62,6 +65,12 @@ export const auditSentence = (e: Pick<AuditEntry, 'action' | 'detail'>, n: Audit
   const range = () => `${dmy(d.from)} bis ${dmy(d.to)}`
   const calendar = () => `Kalendereintrag ${range()}`
   const listKind = () => (d.kind === 'routine' ? 'Übung' : 'Liste')
+  const change = () => {
+    const r = String(d.route ?? '')
+    return r.includes('absences') ? 'Abwesenheit geändert' : r.includes('hints') ? 'Hinweis geändert' : r.includes('element-lists') ? 'Liste geändert'
+      : r.startsWith('/contests') ? 'Wettkampf geändert' : r.startsWith('/attendance') ? 'Anwesenheit gespeichert' : `${d.method ?? ''} ${r}`
+  }
+  const linkFor = () => (d.role ? ` für ${label(ROLE_LABEL, d.role)}` : '')
   switch (e.action) {
     case 'session.create': return `Termin ${T()} ${dmy(d.date)} angelegt`
     case 'session.update': return changed(`Termin ${T()} ${dmy(d.date)}`)
@@ -113,11 +122,14 @@ export const auditSentence = (e: Pick<AuditEntry, 'action' | 'detail'>, n: Audit
     case 'sessions.logout_all': return `Alle anderen Sitzungen abgemeldet${counted(d.removed, (c) => ` (${c})`)}`
     case 'acting.start': return `Handelt als ${P(d.actingPersonId)}`
     case 'acting.end': return `Ansicht als ${P(d.actingPersonId)} beendet`
-    case 'acting.write': {
-      const r = String(d.route ?? '')
-      return r.includes('absences') ? 'Abwesenheit geändert' : r.includes('hints') ? 'Hinweis geändert' : r.includes('element-lists') ? 'Liste geändert'
-        : r.startsWith('/contests') ? 'Wettkampf geändert' : r.startsWith('/attendance') ? 'Anwesenheit gespeichert' : `${d.method ?? ''} ${r}`
-    }
+    case 'acting.write': case 'api_key.write': return change()
+    case 'api_key.create': return `API-Schlüssel erstellt${list(d.scopes).length ? ` (${scopeText(list(d.scopes))})` : ''}`
+    case 'api_key.delete': return 'API-Schlüssel gelöscht'
+    case 'join_link.create': return `Beitrittslink${linkFor()} erstellt${d.singleUse ? ', einmalig' : ''}${d.approval === false ? ', ohne Freigabe' : ''}`
+    case 'join_link.delete': return `Beitrittslink${linkFor()} gelöscht`
+    case 'person.join': return 'Über einen Beitrittslink beigetreten'
+    case 'join_request.approve': return d.personId ? `Beitrittsanfrage von ${P()} angenommen` : 'Beitrittsanfrage angenommen'
+    case 'join_request.refuse': return 'Beitrittsanfrage abgelehnt'
     case 'auth.lockout': return `Login von ${P()}${counted(d.failures, (c) => ` nach ${c} Fehlversuchen`)}${counted(d.lockMinutes, (c) => ` für ${c} Minuten`)} gesperrt`
     case 'mail.failed': return `E-Mail (${label(MAIL_KINDS, d.kind)}) konnte${counted(d.attempts, (c) => ` nach ${c} Versuchen`)} nicht gesendet werden`
     case 'mail.verify_queued': return `E-Mail-Bestätigung an ${P()} in die Warteschlange gestellt`

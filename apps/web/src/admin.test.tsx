@@ -25,7 +25,7 @@ const tabs = (me: Me) => {
   const nav = shell(me).match(/<nav[\s\S]*?<\/nav>/)![0]
   return [...nav.matchAll(/href="\/([^"]+)"/g)].map((m) => m[1].replace('admin/', ''))
 }
-const OWN = ['optionen', 'benachrichtigungen']
+const OWN = ['optionen', 'benachrichtigungen', 'optionen/api-schluessel']
 
 describe('«Optionen» tabs', () => {
   it('a plain coach gets the own tabs and no admin section', () => {
@@ -39,7 +39,8 @@ describe('«Optionen» tabs', () => {
   })
   it('an acting session keeps the page, explained, without password or deletion', () => {
     const me = person(['coach'], { actingBy: { name: 'Alex' } })
-    expect(tabs(me)).toEqual(OWN)
+    expect(tabs(me)).toEqual(['optionen', 'benachrichtigungen'])
+    expect(tabs(person(['head_coach'], { actingRole: 'coach' }))).not.toContain('optionen/api-schluessel')
     const html = shell(me)
     expect(html).toContain('nur Kim selbst')
     expect(html).not.toContain('passwort-aendern')
