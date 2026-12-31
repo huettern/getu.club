@@ -119,6 +119,14 @@ import ch.getu.app.logic.saveRequest
 import ch.getu.app.logic.formatDay
 import ch.getu.app.logic.formatHeading
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.CoroutineScope
+import androidx.compose.material3.SnackbarResult
+import ch.getu.api.models.SaveAttendanceRequest
+import ch.getu.app.logic.noTrainingDiff
+import ch.getu.app.logic.undoEntries
+import ch.getu.app.logic.openNote
+import ch.getu.app.logic.closedEntry
+import ch.getu.api.models.CalendarEntry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.update
@@ -130,6 +138,7 @@ import java.time.format.DateTimeFormatter
 import java.util.UUID
 
 private const val STALE = "Jemand anderes hat diese Anwesenheit inzwischen gespeichert."
+private fun saveError(e: Exception) = if (e is ApiError && e.code == "list_stale") STALE else if (e is ApiError) errText(e) else if (e is ch.getu.app.crypto.ReadOnlyScope) e.text else "Speichern nicht möglich."
 private val COACH_ROLES = setOf(ch.getu.app.logic.Role.coach, ch.getu.app.logic.Role.head_coach, ch.getu.app.logic.Role.club_admin)
 private val ZURICH = ZoneId.of("Europe/Zurich")
 private fun time(at: OffsetDateTime) = at.atZoneSameInstant(ZURICH).format(DateTimeFormatter.ofPattern("HH:mm"))
@@ -220,6 +229,28 @@ class AnwesendViewModel : ViewModel() {
     /** A Fahrt (trip) belongs to a Wettkampf (competition): another Tätigkeit (activity) clears it. */
     fun setKind(k: String) = edit { it.copy(kind = k, duration = durationFor(k, it.duration), drivers = if (k == AttendanceKind.Wettkampf) it.drivers else emptySet()) }
 
+    /** Records the gaps of one open line as «Kein Training / niemand da», sealed like any save; returns what [undoNoTraining] sends. */
+    suspend fun noTraining(date: LocalDate, gaps: List<TasksAttendanceInner>): List<SaveAttendanceRequestGroupsInner> {
+        val body = GetuApp.keys.unlocking {
+            val a = GetuApp.keys.openDay(api.call { api.attendance.getAttendance(date, perSession = true) }, owners(api, GetuApp.keys))
+            val diff = noTrainingDiff(a.groups, gaps) ?: throw ApiError(409, "list_stale")
+            saveGroups(a.groups, presentIds(a.groups), diff, { null }) { f, row, v ->
+                try { GetuApp.keys.seal(f, row, v) } catch (e: ch.getu.app.crypto.NotReleased) { null }
+            }
+        }
+        val day = api.call { api.attendance.saveAttendance(date, SaveAttendanceRequest(groups = body), perSession = true) }
+        reloadIfShown(date)
+        return undoEntries(body, day.groups)
+    }
+
+    suspend fun undoNoTraining(date: LocalDate, entries: List<SaveAttendanceRequestGroupsInner>) {
+        api.call { api.attendance.saveAttendance(date, SaveAttendanceRequest(groups = entries), perSession = true) }
+        reloadIfShown(date)
+    }
+
+    // The calendar tab keeps its day; unsaved marks stay, and their save then answers `list_stale`.
+    private fun reloadIfShown(date: LocalDate) = state.value.let { if (it.loaded?.date == date && !it.edits) load(date.toString()) }
+
     /** The snackbar text, or null when the save failed (the reason is in `state.error`). Saves everything changed in one request. */
     suspend fun save(meId: UUID): String? {
         val s = state.value
@@ -256,7 +287,7 @@ class AnwesendViewModel : ViewModel() {
             if (e is kotlinx.coroutines.CancellationException) throw e
             // Same guard as the success path: an answer for another day must not show its error here.
             val stale = e is ApiError && e.code == "list_stale"
-            val text = if (stale) STALE else if (e is ApiError) errText(e) else if (e is ch.getu.app.crypto.ReadOnlyScope) e.text else "Speichern nicht möglich."
+            val text = saveError(e)
             state.update { cur -> if (cur.loading || cur.loaded?.date != l.date) cur.copy(busy = false) else cur.copy(busy = false, stale = stale, error = text) }
             null
         }
@@ -375,7 +406,7 @@ fun AnwesendScreen(me: Me, snack: SnackbarHostState, wantedDate: String? = null,
         AppBar("Anwesenheit")
         GSegmented(listOf("Kalender", "Offen"), if (open) 1 else 0, { open = it == 1 }, Modifier.padding(horizontal = Tok.space4, vertical = Tok.space2))
         val l = st.loaded
-        if (open) OpenList(Modifier.weight(1f)) { d, g -> focus = g.toString(); open = false; pickDay(d) }
+        if (open) OpenList(Modifier.weight(1f), vm, snack, scope) { d, g -> focus = g.toString(); open = false; pickDay(d) }
         else if (l == null) Column(Modifier.weight(1f).padding(Tok.space4), verticalArrangement = Arrangement.spacedBy(Tok.space4)) {
             if (st.loadError) { ErrorText("Die Anwesenheit konnte nicht geladen werden."); GButton("Nochmals versuchen", { vm.load(date) }) }
             else Muted("Lädt …")
@@ -408,14 +439,49 @@ private fun SaveBar(saving: Boolean, loading: Boolean, error: String, stale: Boo
     }
 }
 
-/** The open groups since the start of the J+S (Jugend+Sport, youth sport) course, as the server decides, newest first; a tap opens that date's day. Loaded on each visit, so a recorded group is gone. */
+/** The open groups since the start of the J+S (Jugend+Sport, youth sport) course, as the server decides, one line per day, newest first. Loaded on each visit and after «Kein Training», so a recorded group is gone. */
 @Composable
-private fun OpenList(modifier: Modifier, onPick: (String, UUID) -> Unit) {
+private fun OpenList(modifier: Modifier, vm: AnwesendViewModel, snack: SnackbarHostState, scope: CoroutineScope, onPick: (String, UUID) -> Unit) {
     var gaps by remember { mutableStateOf<List<TasksAttendanceInner>?>(null) }
+    var others by remember { mutableStateOf<Map<String, Int>>(emptyMap()) } // Recorded entries per date (`planned` minus `open`).
+    var entries by remember { mutableStateOf<List<CalendarEntry>>(emptyList()) } // The «Kein Training» entries over the open days, labels opened.
     var failed by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var version by remember { mutableStateOf(0) }
     var picked by rememberSaveable { mutableStateOf<Boolean?>(null) } // null means «Nur meine Gruppen» (only my groups), the default when any entry is mine.
-    LaunchedEffect(Unit) {
-        try { gaps = GetuApp.api.call { GetuApp.api.attendance.getMyTasks(perSession = true, catchUp = true) }.attendance } catch (e: ApiError) { failed = true }
+    LaunchedEffect(version) {
+        val api = GetuApp.api
+        val list = try { api.call { api.attendance.getMyTasks(perSession = true, catchUp = true) }.attendance } catch (e: ApiError) { failed = true; return@LaunchedEffect }
+        failed = false
+        gaps = list
+        if (list.isEmpty()) return@LaunchedEffect
+        val from = list.minOf { it.date }
+        val to = list.maxOf { it.date }
+        // The two notes are extras: without them the lines still work.
+        try {
+            others = generateSequence(from) { it.plusDays(62) }.takeWhile { it <= to }.toList()
+                .flatMap { d -> api.call { api.attendance.getAttendanceCalendar(d, minOf(d.plusDays(61), to), perSession = true) }.days }
+                .associate { it.date.toString() to it.planned - it.open }
+            owners(api, GetuApp.keys)
+            entries = api.call { api.rules.listCalendar(from, to) }.filter { it.noTraining }
+                .map { it.copy(label = GetuApp.keys.shown(Fields.CALENDAR_LABEL, it.id, it.labelCt, it.label)) }
+        } catch (e: ApiError) { }
+    }
+    fun noTraining(date: String, list: List<TasksAttendanceInner>) = scope.launch {
+        busy = true
+        val day = LocalDate.parse(date)
+        // Each write runs in the ViewModel's scope: rotation must not cancel it half way.
+        suspend fun write(block: suspend () -> String): String = try { vm.viewModelScope.async { block() }.await() } catch (e: Exception) {
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            saveError(e)
+        } finally { version++ }
+        var undo: List<SaveAttendanceRequestGroupsInner>? = null
+        val text = write { undo = vm.noTraining(day, list); "Kein Training: ${list.map { it.group.name }.distinct().joinToString(", ")}" }
+        busy = false
+        snack.currentSnackbarData?.dismiss()
+        val answer = snack.showSnackbar(text, undo?.let { "Rückgängig" }, duration = SnackbarDuration.Long)
+        val entries = undo ?: return@launch
+        if (answer == SnackbarResult.ActionPerformed) snack.showSnackbar(write { vm.undoNoTraining(day, entries); "Rückgängig gemacht." })
     }
     Column(modifier.verticalScroll(rememberScrollState()).padding(Tok.space4), Arrangement.spacedBy(Tok.space2)) {
         val all = gaps
@@ -428,16 +494,20 @@ private fun OpenList(modifier: Modifier, onPick: (String, UUID) -> Unit) {
             val days = groupGaps(all, onlyMine)
             if (days.isEmpty()) Text("Alles erfasst.", style = MaterialTheme.typography.bodyLarge)
             days.forEach { (d, list) ->
-                Text(formatHeading(d), Modifier.padding(top = Tok.space2), color = Tok.inkMuted, style = MaterialTheme.typography.labelLarge)
+                val names = list.map { it.group.name }.distinct().joinToString(", ")
+                val holiday = closedEntry(entries, LocalDate.parse(d), list)
                 GCard(Modifier.border(2.dp, Tok.amber, MaterialTheme.shapes.large)) {
-                    list.forEachIndexed { i, t ->
-                        if (i > 0) HorizontalDivider(color = Tok.line)
-                        Column(Modifier.fillMaxWidth().clickable(role = Role.Button) { onPick(d, t.group.id) }.semantics { contentDescription = "Anwesenheit ${formatDay(d)} · ${t.group.name}" }.heightIn(min = 72.dp).padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.Center) {
-                            Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2), verticalAlignment = Alignment.CenterVertically) {
-                                Text(t.group.name, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
-                                if (t.mine == true) Text("Deine", color = Tok.inkMuted, style = MaterialTheme.typography.labelSmall)
-                            }
-                            Text("${t.training.name}${t.startTime?.let { " · $it" }.orEmpty()} · nicht erfasst", color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                    Column(Modifier.fillMaxWidth().padding(horizontal = Tok.space4, vertical = Tok.space2), Arrangement.spacedBy(Tok.space1)) {
+                        Text(formatHeading(d), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.SemiBold))
+                        Text(names, style = MaterialTheme.typography.bodyLarge)
+                        openNote(holiday, others[d] ?: 0)?.let { Muted(it) }
+                        Row(horizontalArrangement = Arrangement.spacedBy(Tok.space2)) {
+                            val record = Modifier.semantics { contentDescription = "Anwesenheit ${formatDay(d)} · $names" }
+                            val none = Modifier.semantics { contentDescription = "Kein Training ${formatDay(d)} · $names" }
+                            if (holiday == null) GButton("Erfassen", { onPick(d, list.first().group.id) }, modifier = record)
+                            else GTextButton("Erfassen", { onPick(d, list.first().group.id) }, record)
+                            if (holiday != null) GButton("Kein Training", { noTraining(d, list) }, enabled = !busy, modifier = none)
+                            else GTextButton("Kein Training", { noTraining(d, list) }, none, enabled = !busy)
                         }
                     }
                 }

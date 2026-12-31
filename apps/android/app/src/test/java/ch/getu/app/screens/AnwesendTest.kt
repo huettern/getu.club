@@ -222,9 +222,37 @@ class AnwesendTest : ScreenTest() {
         tap("Alle Gruppen")
         waitFor("Gruppe B", substring = true)
         assertEquals(true, server.sent("GET", "/me/tasks").any { it.url.queryParameter("catchUp") == "true" })
-        compose.onNode(hasContentDescription("Gruppe A", substring = true) and hasClickAction()).performClick()
+        compose.onNode(hasContentDescription("Anwesenheit ", substring = true) and hasContentDescription("Gruppe A", substring = true) and hasClickAction()).performClick()
         waitFor("Jasmin Probe")
         compose.waitUntil(10_000) { server.sent("GET", "/attendance").any { it.url.queryParameter("date") == "2026-11-20" } }
+    }
+
+    @Test fun keinTrainingOnAnOpenLineRecordsItsGroupsAsEmptyAndUndoes() {
+        val date = "2026-11-20"
+        server.onFixture("PUT", "/attendance/$date", "GET_attendance")
+        tab("Anwesenheit")
+        waitFor("Jasmin Probe")
+        tab("Offen")
+        tap("Kein Training")
+        waitFor("Kein Training: Gruppe A")
+        val sent = bodyOf(server.sent("PUT", "/attendance/$date").single())
+        assertEquals(setOf("groups"), sent.keys)
+        assertTrue(sent["groups"].toString().contains("\"empty\":true"))
+        tap("Rückgängig")
+        waitFor("Rückgängig gemacht.")
+        val undo = bodyOf(server.sent("PUT", "/attendance/$date").last())["groups"].toString()
+        assertTrue(undo.contains("\"presentCount\":0") && !undo.contains("\"empty\""))
+    }
+
+    @Test fun keinTrainingDoesNotOverwriteADayRecordedMeanwhile() {
+        val date = "2026-11-20"
+        server.onDay(date, dates(javaClass.classLoader!!.getResource("api/GET_attendance.json")!!.readText()).replace("\"recordedAt\": null", "\"recordedAt\": \"2026-11-20T20:00:00Z\""))
+        tab("Anwesenheit")
+        waitFor("Jasmin Probe")
+        tab("Offen")
+        tap("Kein Training")
+        waitFor("Jemand anderes hat diese Anwesenheit inzwischen gespeichert.")
+        assertTrue(server.sent("PUT", "/attendance/$date").isEmpty())
     }
 
     @Test fun staleSaveOffersReloadAndKeepsTheEdits() {

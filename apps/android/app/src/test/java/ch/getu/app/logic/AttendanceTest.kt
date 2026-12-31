@@ -9,6 +9,9 @@ import ch.getu.api.models.AttendanceDayGroupsInnerMembersInner
 import ch.getu.api.models.AttendanceCalendarDaysInner
 import ch.getu.api.models.AttendanceLeader
 import ch.getu.api.models.TrainingRef
+import ch.getu.api.models.CalendarEntry
+import ch.getu.api.models.TasksAttendanceInner
+import java.time.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -314,5 +317,27 @@ class AttendanceTest {
         assertEquals("1 abgemeldet, 1 eventuell. «Alle» lässt Abgemeldete aus.", absenceNote(announced))
         assertEquals("1 eventuell.", absenceNote(listOf(announced[2])))
         assertEquals("", absenceNote(listOf(announced[0])))
+    }
+
+    private val holiday = CalendarEntry(UUID(0, 1), LocalDate.parse("2026-12-21"), LocalDate.parse("2027-01-02"), "Weihnachtsferien", true, "holiday")
+    private fun gap(group: Long) = TasksAttendanceInner(date = LocalDate.parse("2026-12-21"), group = PersonRef(UUID(1, group), "G"), training = PersonRef(UUID(2, 1), "T"))
+
+    @Test fun openNoteTheHolidayElseTheRecordedOthers() {
+        assertEquals("Liegt in den Weihnachtsferien", openNote(holiday, 0))
+        assertEquals("Berchtoldstag", openNote(holiday.copy(label = "Berchtoldstag"), 0))
+        assertEquals("4 andere Gruppen sind erfasst", openNote(null, 4))
+        assertEquals("1 andere Gruppe ist erfasst", openNote(null, 1))
+        assertEquals(null, openNote(null, 0))
+    }
+
+    @Test fun aKeinTrainingEntryCountsOnlyWhenItCoversTheDayAndEveryListedGroup() {
+        val items = listOf(gap(1), gap(2))
+        val day = LocalDate.parse("2026-12-21")
+        assertEquals(holiday, closedEntry(listOf(holiday), day, items))
+        assertEquals(null, closedEntry(listOf(holiday), day.minusDays(1), items))
+        assertEquals(null, closedEntry(listOf(holiday.copy(noTraining = false)), day, items))
+        assertEquals(null, closedEntry(listOf(holiday.copy(groupIds = listOf(UUID(1, 1)))), day, items))
+        assertEquals(null, closedEntry(listOf(holiday.copy(trainingId = UUID(2, 9))), day, items))
+        assertEquals(null, closedEntry(listOf(holiday.copy(facilityId = UUID(3, 1))), day, items))
     }
 }

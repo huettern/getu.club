@@ -45,6 +45,10 @@ import ch.getu.app.logic.rangeMessage
 import ch.getu.app.logic.untilWarning
 import ch.getu.app.logic.deadlineToday
 import ch.getu.app.logic.leadsOn
+import ch.getu.app.logic.ANSWERS
+import ch.getu.app.logic.dayLine
+import ch.getu.app.logic.giveUpQuestion
+import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.text.font.FontWeight
@@ -62,6 +66,8 @@ class MeineViewModel : ViewModel() {
     val state = MutableStateFlow(State())
     /** How many training days «Meine Verfügbarkeit» lists; «Weitere Tage laden» raises it. */
     var count = 8
+    /** The groups «Abwesend» gave up per date, named before the call: the server only counts them. Forgotten when the page is read anew. */
+    val freed = mutableMapOf<String, List<String>>()
 
     suspend fun more() { count += 8; reload() }
 
@@ -85,7 +91,7 @@ class MeineViewModel : ViewModel() {
 @Composable
 fun MeineScreen(me: Me, snack: SnackbarHostState, onBack: () -> Unit, vm: MeineViewModel = viewModel()) {
     val st by vm.state.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { vm.reload() }
+    LaunchedEffect(Unit) { vm.freed.clear(); vm.reload() }
     val scope = rememberCoroutineScope()
     val api = GetuApp.api
     val dates = trainingDates(st.days.orEmpty(), vm.count)
@@ -103,17 +109,20 @@ fun MeineScreen(me: Me, snack: SnackbarHostState, onBack: () -> Unit, vm: MeineV
             rangeError(rangeFrom, rangeTo) ?: api.call { api.absences.setMyAbsences(SetMyAbsencesRequest(LocalDate.parse(rangeFrom), LocalDate.parse(rangeTo), AbsenceKind.A)) }.let { rangeMessage(it.days, it.releasedSlots) }
         }
     }
+    var givingUp by rememberSaveable { mutableStateOf<String?>(null) } // The date whose «Abwesend» waits for a yes.
+    fun leads(date: String) = leadsOn(st.days.orEmpty().find { it.date.toString() == date }, me.id)
     fun set(date: String, k: String?) = scope.launch {
+        val led = leads(date)
         act(snack, vm::reload) {
             if (k == null) { api.call { api.absences.clearMyAbsence(LocalDate.parse(date)) }; "Gespeichert." }
             else api.call { api.absences.setMyAbsence(LocalDate.parse(date), SetMyAbsenceRequest(k)) }.releasedSlots
-                .let { if (k == AbsenceKind.A) "Abwesend gesetzt. $it Trainings freigegeben." else "Gespeichert." }
+                .let { if (k == AbsenceKind.A) { if (it > 0) vm.freed[date] = led; "Abwesend gesetzt. $it Trainings freigegeben." } else "Gespeichert." }
         }
     }
 
     Column(Modifier.fillMaxSize()) {
         AppBar("Meine Einsätze", onBack)
-        PullToRefreshBox(st.refreshing, { scope.launch { vm.reload() } }, Modifier.fillMaxSize()) {
+        PullToRefreshBox(st.refreshing, { scope.launch { vm.freed.clear(); vm.reload() } }, Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(Tok.space4), Arrangement.spacedBy(Tok.space4)) {
                 Text("Meine nächsten Trainings", style = MaterialTheme.typography.titleMedium)
                 if (st.error) ErrorText("Deine Trainings konnten nicht geladen werden.")
@@ -150,14 +159,18 @@ fun MeineScreen(me: Me, snack: SnackbarHostState, onBack: () -> Unit, vm: MeineV
                 dates.forEach { date ->
                     val kind = st.absences.find { it.date.toString() == date }?.kind
                     val day = st.days.orEmpty().find { it.date.toString() == date }
-                    val leads = leadsOn(day, me.id)
+                    val leads = leads(date)
                     GCard {
                         Column(Modifier.padding(Tok.space4).semantics { contentDescription = "Verfügbarkeit ${formatDay(date)}" }, Arrangement.spacedBy(Tok.space2)) {
                             Text(formatDay(date), style = MaterialTheme.typography.bodyLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold))
                             day?.calendar?.forEach { Muted(it.text) }
-                            GSegmented(listOf("Abwesend", "Eventuell", "Anwesend"), listOf(AbsenceKind.A, AbsenceKind.E, AbsenceKind.P).indexOf(kind), { set(date, nextAnswer(kind, listOf(AbsenceKind.A, AbsenceKind.E, AbsenceKind.P)[it])) })
-                            if (leads) Pill("eingeteilt", fg = Tok.petrol)
-                            if (kind == null && !leads) Muted("keine Angabe")
+                            val freed = if (kind == AbsenceKind.A) vm.freed[date].orEmpty() else emptyList()
+                            if (leads.isEmpty() && freed.isNotEmpty()) Text(dayLine(leads, freed), color = Tok.amber, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.SemiBold))
+                            else Muted(dayLine(leads, freed))
+                            GSegmented(ANSWERS.map { it.second }, ANSWERS.indexOfFirst { it.first == kind }, {
+                                val next = nextAnswer(kind, ANSWERS[it].first)
+                                if (next == AbsenceKind.A && leads.isNotEmpty()) givingUp = date else set(date, next)
+                            })
                         }
                     }
                 }
@@ -172,6 +185,14 @@ fun MeineScreen(me: Me, snack: SnackbarHostState, onBack: () -> Unit, vm: MeineV
                     }
                 }
                 if (ch.getu.app.logic.isOn(me.club?.features.orEmpty(), ch.getu.app.logic.Feature.attendance)) MeineEinsaetzeSection()
+                givingUp?.let { date ->
+                    AlertDialog(
+                        { givingUp = null }, title = { Text("Abwesend am ${formatDay(date)}?") }, text = { Text(giveUpQuestion(leads(date))) },
+                        confirmButton = { GTextButton("Abwesend", { givingUp = null; set(date, AbsenceKind.A) }) },
+                        dismissButton = { GTextButton("Abbrechen", { givingUp = null }) },
+                        containerColor = Tok.surfaceRaised,
+                    )
+                }
                 if (picking.isNotEmpty()) GDatePicker(if (picking == "from") rangeFrom else rangeTo, { d -> if (picking == "from") { rangeFrom = d; if (rangeTo < d) rangeTo = d } else rangeTo = d }, { picking = "" })
             }
         }

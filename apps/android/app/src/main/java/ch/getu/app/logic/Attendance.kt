@@ -1,5 +1,8 @@
 package ch.getu.app.logic
 
+import ch.getu.api.models.TasksAttendanceInner
+import ch.getu.api.models.CalendarEntry
+import java.time.LocalDate
 import ch.getu.api.models.AttendanceDayGroupsInner
 import ch.getu.api.models.AttendanceDayGroupsInnerMembersInner
 import ch.getu.api.models.AttendanceDayLogInner
@@ -290,4 +293,34 @@ fun absenceNote(members: List<AttendanceDayGroupsInnerMembersInner>): String {
     val parts = listOf(AbsenceKind.A, AbsenceKind.E).mapNotNull { k -> count(k).takeIf { it > 0 }?.let { "$it ${absenceWord(k)}" } }
     if (parts.isEmpty()) return ""
     return parts.joinToString(", ") + "." + if (count(AbsenceKind.A) > 0) " «Alle» lässt Abgemeldete aus." else ""
+}
+
+/**
+ * «Kein Training» on an open line: each of the line's gaps as empty, judged on the freshly read day.
+ * Null when one of them is gone or recorded meanwhile: nothing must be written then.
+ */
+fun noTrainingDiff(loaded: List<AttendanceDayGroupsInner>, gaps: List<TasksAttendanceInner>): List<GroupDiff>? = gaps.map { t ->
+    val g = loaded.find { it.group.id == t.group.id && it.sessionId == t.sessionId }
+    if (g == null || g.readOnly == true || g.recordedAt != null || g.members.any { it.present }) return null
+    GroupDiff(g.group.id, emptyList(), emptyList(), empty = true, sessionId = g.sessionId)
+}
+
+/** «Rückgängig»: the entries just sent as not recorded again, with the row and time the save answered. */
+fun undoEntries(sent: List<SaveAttendanceRequestGroupsInner>, answer: List<AttendanceDayGroupsInner>) = sent.map { e ->
+    val g = answer.first { it.group.id == e.groupId && it.sessionId == e.sessionId }
+    SaveAttendanceRequestGroupsInner(groupId = e.groupId, sessionId = e.sessionId, added = emptyList(), removed = emptyList(), rowId = g.rowId, presentCount = 0, recordedAt = g.recordedAt)
+}
+
+/** The «Kein Training» entry that covers the day and every listed group; an entry limited to a facility cannot be matched, the list does not name it. Mirrors `closedEntry` of apps/web/src/attendance.ts. */
+fun closedEntry(entries: List<CalendarEntry>, date: LocalDate, items: List<TasksAttendanceInner>) = entries.find { c ->
+    c.noTraining && date >= c.from && date <= c.to && c.facilityId == null &&
+        items.all { (c.trainingId == null || c.trainingId == it.training.id) && (c.groupIds.isNullOrEmpty() || it.group.id in c.groupIds.orEmpty()) }
+}
+
+/** Under the groups of an open line: the holiday, else how many other entries are recorded. */
+fun openNote(closed: CalendarEntry?, others: Int) = when {
+    closed != null -> if (closed.label.endsWith("ferien", ignoreCase = true)) "Liegt in den ${closed.label}" else closed.label
+    others <= 0 -> null
+    others == 1 -> "1 andere Gruppe ist erfasst"
+    else -> "$others andere Gruppen sind erfasst"
 }

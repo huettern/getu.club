@@ -45,10 +45,22 @@ class AvailabilityTest {
         }
         val p = ch.getu.app.logic.TrainingStatus.planned
         val c = ch.getu.app.logic.TrainingStatus.cancelled
-        assertEquals(true, leadsOn(day(p, p, me), me))
-        assertEquals(false, leadsOn(day(p, p, java.util.UUID(0, 9)), me))
-        assertEquals(false, leadsOn(day(c, p, me), me))
-        assertEquals(false, leadsOn(day(p, c, me), me))
-        assertEquals(false, leadsOn(null, me))
+        assertEquals(listOf("G"), leadsOn(day(p, p, me), me))
+        assertEquals(emptyList<String>(), leadsOn(day(p, p, java.util.UUID(0, 9)), me))
+        assertEquals(emptyList<String>(), leadsOn(day(c, p, me), me))
+        assertEquals(emptyList<String>(), leadsOn(day(p, c, me), me))
+        assertEquals(emptyList<String>(), leadsOn(null, me))
+    }
+
+    @Test fun answersAreDaEventuellAbwesend() {
+        assertEquals(listOf(P to "Da", E to "Eventuell", A to "Abwesend"), ANSWERS)
+    }
+
+    @Test fun givingUpASlotAsksAndThenSaysItIsOpen() {
+        assertEquals("Du leitest Tu 1. Der Platz wird frei.", giveUpQuestion(listOf("Tu 1")))
+        assertEquals("Du leitest Tu 1, Tu 2. Die Plätze werden frei.", giveUpQuestion(listOf("Tu 1", "Tu 2")))
+        assertEquals("Du leitest Tu 1", dayLine(listOf("Tu 1"), emptyList()))
+        assertEquals("Tu 1 ist wieder offen", dayLine(emptyList(), listOf("Tu 1")))
+        assertEquals("Kein Einsatz", dayLine(emptyList(), emptyList()))
     }
 }
