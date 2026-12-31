@@ -380,7 +380,7 @@ describe("a support session", () => {
     }
     expect(await snapshot()).toEqual(before);
     // only the routes without a session at all (public, or a platform token; they read no club data) leave no row
-    expect(unlogged).toEqual(["GET /auth/invites/{token}", "GET /auth/registrations/{token}", "GET /feedback-export", "GET /feedback-export/{id}/screenshot", "GET /healthz", "GET /public/login-page"]);
+    expect(unlogged).toEqual(["GET /auth/invites/{token}", "GET /auth/join-links/{token}", "GET /auth/registrations/{token}", "GET /feedback-export", "GET /feedback-export/{id}/screenshot", "GET /healthz", "GET /public/login-page"]);
     await verify("club_support_access_log", "access");
     await p.call("DELETE", "/support/session");
   });

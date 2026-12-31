@@ -42,7 +42,7 @@ export const accountClubs = async (db: Db, id: string) => (await membershipsOf(d
  * Puts an address into the open club (`c` is a transaction in that club) as a person with `roles`: on its existing account (409 `already_member` when it is in the club already) or on a new one.
  * An account without a password gets an invite (`url`; mailed when `send` is not false and mail is on), one with a password a notice mail. Audits with `by`.
  */
-export async function addMember(c: PoolClient, o: { email: string; name?: string; firstName?: string; lastName?: string; roles: readonly string[]; known: Known | null; club: string; publicUrl: string; send?: boolean; by: "platform"; intro: string }) {
+export async function addMember(c: PoolClient, o: { email: string; name?: string; firstName?: string; lastName?: string; roles: readonly string[]; known: Pick<Known, "id" | "pw" | "unverified"> | null; club: string; publicUrl: string; send?: boolean; by: "platform" | "system"; intro: string }) {
   // Name parts (v2), or one name that a database trigger splits (v1 and the CLI).
   const accountId = o.known?.id ?? (await c.query("INSERT INTO account (email) VALUES ($1) RETURNING id", [o.email])).rows[0].id;
   let personId: string;

@@ -128,7 +128,7 @@ describe("cookie and health", () => {
 
 describe("without a session", () => {
   it.each([["v1", "../../../api/openapi.yaml"], ["v2", "../../../api/v2/openapi.yaml"]])("every path of the %s contract answers 401, except the public ones", async (v, file) => {
-    const PUBLIC = new Set(["GET /healthz", "POST /auth/session", "POST /auth/prelogin", "GET /auth/invites/{token}", "POST /auth/invites/{token}", "POST /auth/password-reset", "GET /public/login-page", "POST /auth/registrations", "GET /auth/registrations/{token}", "POST /auth/registrations/{token}"]);
+    const PUBLIC = new Set(["GET /healthz", "POST /auth/session", "POST /auth/prelogin", "GET /auth/invites/{token}", "POST /auth/invites/{token}", "POST /auth/password-reset", "GET /public/login-page", "POST /auth/registrations", "GET /auth/registrations/{token}", "POST /auth/registrations/{token}", "GET /auth/join-links/{token}", "POST /auth/join-links/{token}", "POST /auth/join-links/{token}/confirm"]);
     const NOT_YET_SERVED = new Set<string>();
     const calls: [string, string][] = [];
     let path = "";

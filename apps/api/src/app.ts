@@ -1,6 +1,7 @@
 import cookie from "@fastify/cookie";
 import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
+import { apiKeyRoutes } from "./apiKeys.js";
 import { attendanceRoutes } from "./attendance.js";
 import { audit } from "./audit.js";
 import { reminderRoutes } from "./reminders.js";
@@ -18,6 +19,7 @@ import { elementRoutes } from "./elements.js";
 import { gymnastRoutes } from "./gymnasts.js";
 import { HttpError } from "./errors.js";
 import { guardFeatures } from "./features.js";
+import { joinRoutes } from "./join.js";
 import { jsRoutes } from "./js.js";
 import { ndsRoutes } from "./nds.js";
 import { planRoutes } from "./planning.js";
@@ -53,9 +55,9 @@ const TITLES: Record<string, string> = { feature_off: "Feature switched off", cl
 export const logReq = (req: any) => ({
   method: req.method,
   // Unmatched routes have no pattern, so strip the query and the token segments by hand.
-  // shortcut: only the first /invites, /registrations or /devices segment is stripped and malformed separators such as `;` are not, upgrade when a route puts a secret elsewhere in its path.
+  // shortcut: only the first /invites, /registrations, /join-links or /devices segment is stripped and malformed separators such as `;` are not, upgrade when a route puts a secret elsewhere in its path.
   // A new route with a secret in its path must be added to this regex.
-  url: req.routeOptions?.url ?? String(req.url).split("?")[0].replace(/\/(invites|registrations|devices)\/[^/]+/, "/$1/:token"),
+  url: req.routeOptions?.url ?? String(req.url).split("?")[0].replace(/\/(invites|registrations|join-links|devices)\/[^/]+/, "/$1/:token"),
   version: req.headers?.["accept-version"],
   host: req.host,
   remoteAddress: req.ip,
@@ -76,14 +78,15 @@ export function guardPool(pool: pg.Pool) {
   pool.on("connect", (c) => c.on("error", log));
 }
 
-/** Every change made while acting as a person gets a log line (ADR 0025): the route's own, else this one (route and ids), without the body. A line that cannot be written turns the answer into 500. */
+/** Every change made while acting as a person or with an API key gets a log line (ADR 0025 and 0031): the route's own, else this one (route and ids), without the body. A line that cannot be written turns the answer into 500. */
 function actingHook(app: FastifyInstance, db: Db) {
   app.addHook("onSend", async (req, reply, payload) => {
     const u = req.user;
     const route = (req.routeOptions.url ?? "").replace(/^\/api\/v2/, "");
-    if (!u?.actor || u.actor.logged || req.method === "GET" || req.method === "HEAD" || reply.statusCode < 200 || reply.statusCode >= 300 || route.endsWith("/preview")) return payload;
+    const by = u?.actor ?? u?.apiKey;
+    if (!u || !by || by.logged || req.method === "GET" || req.method === "HEAD" || reply.statusCode < 200 || reply.statusCode >= 300 || route.endsWith("/preview")) return payload;
     try {
-      await tx(db, (c) => audit(c, u, "auth", "acting.write", { method: req.method, route, params: req.params ?? {} }), { clubId: u.clubId! });
+      await tx(db, (c) => audit(c, u, "auth", u.actor ? "acting.write" : "api_key.write", { method: req.method, route, params: req.params ?? {} }), { clubId: u.clubId! });
     } catch (e) {
       req.log.error(e);
       reply.status(500).removeHeader("content-type");
@@ -141,7 +144,7 @@ export function buildApp(db: Db, cfg: Config) {
           return { status: "ok", env: cfg.appEnv, version: cfg.version };
         });
         authRoutes(api, db, cfg);
-        if (isV2Api(api)) { cryptoRoutes(api, db, cfg); supportRoutes(api, db, cfg); }
+        if (isV2Api(api)) { cryptoRoutes(api, db, cfg); supportRoutes(api, db, cfg); apiKeyRoutes(api, db); joinRoutes(api, db, cfg); }
         systemRoutes(api, db, cfg);
         platformRoutes(api, db, cfg);
         scheduleRoutes(api, db);

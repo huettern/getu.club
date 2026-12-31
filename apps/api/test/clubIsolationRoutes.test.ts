@@ -47,17 +47,19 @@ const EXEMPT: Record<string, string> = {
   "GET /me/preferences": "the caller's own settings",
   "PUT /me/preferences": "the caller's own settings",
   "POST /me/devices": "the caller's own push token",
+  ...Object.fromEntries(["GET /me/api-keys", "POST /me/api-keys", "DELETE /me/api-keys/{id}"].map((k) => [k, "the caller's own keys, named by account and club (apiKeys.test.ts)"])),
+  ...Object.fromEntries(["GET /auth/join-links/{token}", "POST /auth/join-links/{token}", "POST /auth/join-links/{token}/confirm"].map((k) => [k, "public, the token is the credential (join.test.ts)"])),
   "DELETE /me/devices/{token}": "removes only the caller's own token",
 };
 
 /** Exemptions of routes that exist in v2 only. */
-const V2_ONLY = /^(GET \/platform\/(users|feedback\/)|\w+ \/(account|me\/privacy|auth\/registrations))/;
+const V2_ONLY = /^(GET \/platform\/(users|feedback\/)|\w+ \/(account|me\/privacy|me\/api-keys|auth\/registrations|auth\/join-links))/;
 
 /** First path segment -> id of B's row. `{id}` is B's row of that resource; routes below it use the same id. */
 const RESOURCE: Record<string, string> = {
   people: "person", gymnasts: "gymnast", feedback: "feedback", sessions: "session", "group-sessions": "groupSession", "coach-slots": "slot",
   halls: "hall", trainings: "training", "training-times": "time", groups: "group", calendar: "calendar", elements: "element",
-  "element-hints": "hint", "element-lists": "list", pay: "person", js: "course", club: "grant", contests: "contest",
+  "element-hints": "hint", "element-lists": "list", pay: "person", js: "course", club: "grant", contests: "contest", "join-links": "joinLink", "join-requests": "joinRequest",
 };
 const PARAM: Record<string, () => string> = { date: () => "2026-11-13", sha256: () => String(ids.sha), token: () => "x", name: () => "x" };
 
@@ -204,6 +206,8 @@ beforeAll(async () => {
   await ins("club_support_access_log", { seq: 1, grant_id: ids.grant, account_id: acc, at: "2026-11-13T10:00:00Z", entry: MARK, hash: h32 }, "seq");
   await ins("club_log_anchor", { log: "grant", seq: 1, hash: h32 }, "log");
   await ins("club_escrow", { sealed_crk: Buffer.from("01", "hex"), signer_account_id: acc, sig: Buffer.alloc(64) }, "club_id");
+  ids.joinLink = await ins("join_link", { token_hash: "bmark-join", role: "coach", single_use: false, approval: true, expires_at: "2099-01-01" });
+  ids.joinRequest = await ins("join_request", { link_id: ids.joinLink, code_hash: "x", email: "join@b.test", role: "coach", first_name: MARK, last_name: MARK, confirmed_at: "2026-11-13T10:00:00Z" });
   await ins("mail_outbox", { kind: "invite", to_addr: "b@b.test", subject: `${MARK} mail`, text_body: "x", html_body: "x" });
   ids.feedback = await ins("feedback", { person_id: ids.person, kind: "bug", text: `${MARK} feedback`, env: "test", screenshot: Buffer.from("shot"), screenshot_type: "image/png" });
   const one = async (sql: string) => (await s.db.query(sql)).rows[0].id;

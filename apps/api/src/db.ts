@@ -16,12 +16,12 @@ export const logErr = (e: any) => {
   return { type: e?.constructor?.name, name, code, table, constraint, column, routine, message: db ? undefined : e?.message, stack: db ? String(stack).split("\n").filter((l) => /^\s+at /.test(l)).join("\n") : stack };
 };
 
-/** What a request may see: its club (club tables) and, for the club list, its account's own person rows. An empty scope shows nothing. `v2` marks a request to `/api/v2`, whose answers use the stored codes and role names. */
-export type Scope = { clubId?: string; accountId?: string; v2?: boolean };
+/** What a request may see: its club (club tables) and, for the club list, its account's own person rows, plus the one join link of `tokenHash`. An empty scope shows nothing. `v2` marks a request to `/api/v2`, whose answers use the stored codes and role names. */
+export type Scope = { clubId?: string; accountId?: string; tokenHash?: string; v2?: boolean };
 /** One mutable scope per request (created in app.ts); the auth hook fills in the club. */
 export const requestScope = new AsyncLocalStorage<Scope>();
 
-const setScope = (c: pg.PoolClient, s: Scope) => c.query("SELECT set_config('app.club_id', $1, true), set_config('app.account_id', $2, true)", [s.clubId ?? "", s.accountId ?? ""]);
+const setScope = (c: pg.PoolClient, s: Scope) => c.query("SELECT set_config('app.club_id', $1, true), set_config('app.account_id', $2, true), set_config('app.token_hash', $3, true)", [s.clubId ?? "", s.accountId ?? "", s.tokenHash ?? ""]);
 
 /** A transaction. SET LOCAL dies with it, so a pooled connection never keeps a club. `s` defaults to the request's scope. */
 export async function tx<T>(pool: Db, fn: (c: pg.PoolClient) => Promise<T>, s: Scope | undefined = requestScope.getStore()): Promise<T> {

@@ -8,7 +8,7 @@ import { requestScope, tx, withAccount, withClub, type Db, type Q } from "./db.j
 import { HttpError } from "./errors.js";
 import { getSodium, hashAuthKey, hashPassword, isAuthKeyHash, KDF, newToken, passwordProblem, sha256, verifyAuthKey, verifyPassword } from "./password.js";
 import { accountName, insertClub } from "./clubs.js";
-import { FEATURES } from "./features.js";
+import { FEATURES, keyArea } from "./features.js";
 import { CLUB, invitePerson, LEADER_ROLES, lockNames, namePart, removePerson, roleText, sharedAccount, taken, updatePerson, when } from "./people.js";
 import { isV2Api } from "./edge.js";
 import { bidxProp, ctCols, ctProp, idTaken, sealedBody, sealedPerson } from "./sealed.js";
@@ -17,7 +17,7 @@ import { getClientMinimums, getSettings, type Settings } from "./settings.js";
 import { supportGate, withOwnLog, type Support } from "./support.js";
 
 /** `id` is the person in the chosen club; while no club is chosen (`clubId` null) it is the account id and `roles` is empty. */
-export type User = { id: string; accountId: string; name: string; username: string | null; email: string | null; emailVerified: boolean; roles: string[]; section: string; platformAdmin: boolean; clubId: string | null; /** The role this session acts with (ADR 0022); `roles` is then `[actingRole]`, `[coach, js_coach]` for `js_coach`. */ actingRole?: string | null; /** The real person while this session acts as another one (ADR 0025); `id`, `name`, `roles` and `section` are then the other's. `logged`: `audit` has written a line of this request. */ actor?: { id: string; name: string; logged?: boolean } };
+export type User = { id: string; accountId: string; name: string; username: string | null; email: string | null; emailVerified: boolean; roles: string[]; section: string; platformAdmin: boolean; clubId: string | null; /** The role this session acts with (ADR 0022); `roles` is then `[actingRole]`, `[coach, js_coach]` for `js_coach`. */ actingRole?: string | null; /** The real person while this session acts as another one (ADR 0025); `id`, `name`, `roles` and `section` are then the other's. `logged`: `audit` has written a line of this request. */ actor?: { id: string; name: string; logged?: boolean }; /** The API key of this request (ADR 0031). `logged` as for `actor`. */ apiKey?: { id: string; logged?: boolean } };
 declare module "fastify" {
   interface FastifyRequest {
     user?: User;
@@ -91,20 +91,39 @@ const userOf = (a: Omit<User, "id" | "name" | "roles" | "section" | "clubId">, m
   m ? { ...a, id: m.personId, name: m.name, roles: m.roles, section: m.section, clubId: m.clubId, actingRole: null }
     : { ...a, id: a.accountId, name: (ms.find((x) => x.clubId === last) ?? ms[0])?.name ?? a.email ?? a.username ?? "", roles: [], section: "Tu", clubId: null };
 
+/** Rights stay with people (ADR 0031): a key creates only coaches and participants and changes no role, address or login lock. Runs before the schema check, so the body may be anything. */
+const changesRights = (req: FastifyRequest) => {
+  const b = req.body as { roles?: unknown; email?: unknown; loginLocked?: unknown } | null | undefined;
+  if (req.method === "POST" && req.routeOptions.url === "/api/v2/people") return !Array.isArray(b?.roles) || !b.roles.every((r) => r === "coach" || r === "participant");
+  return req.method === "PATCH" && req.routeOptions.url === "/api/v2/people/:id" && (b?.roles !== undefined || b?.email !== undefined || b?.loginLocked !== undefined);
+};
+
 /**
- * preValidation: needs a session; with `role`, that role or a higher one (coach < head_coach < club_admin), or "platform" for a platform admin.
+ * preValidation: needs a session or an API key; with `role`, that role or a higher one (coach < head_coach < club_admin), or "platform" for a platform admin.
  * A club route (default) needs the session's chosen club (409 club_required otherwise) and runs its queries in that club; `club: false` is for routes that work before a club is chosen, "optional" uses the club when there is one.
  */
 export const auth = (db: Db, role?: string, club: boolean | "optional" = true) => async (req: FastifyRequest) => {
-  const token = req.cookies[COOKIE];
-  const row = token ? (await db.query(`SELECT ${ACCOUNT}, s.club_id AS "clubId", s.acting_role AS "actingRole", s.acting_person_id AS "actingPersonId", s.acting_until <= now() AS "actingOver", s.support_grant_id AS "supportGrantId", c.status AS "clubStatus", c.features, c.packets,
+  // A Bearer header makes it a key request (ADR 0031): never a fallback to the cookie, and a key's row has a prefix no cookie hash can have.
+  const bearer = req.headers.authorization?.startsWith("Bearer ") ? req.headers.authorization.slice(7) : undefined;
+  const token = bearer ?? req.cookies[COOKIE];
+  const tokenHash = bearer !== undefined ? `api:${sha256(bearer)}` : token && sha256(token);
+  const row = tokenHash ? (await db.query(`SELECT ${ACCOUNT}, s.club_id AS "clubId", s.acting_role AS "actingRole", s.acting_person_id AS "actingPersonId", s.acting_until <= now() AS "actingOver", s.support_grant_id AS "supportGrantId", s.key_id AS "keyId", s.key_scopes AS "keyScopes", c.status AS "clubStatus", c.features, c.packets,
     pv.v AS "privacyVersion", EXISTS (SELECT 1 FROM privacy_acceptance x WHERE x.account_id = a.id AND x.version = pv.v) AS "privacyAccepted"
     FROM login_session s JOIN account a ON a.id = s.account_id LEFT JOIN club c ON c.id = s.club_id
-    LEFT JOIN LATERAL (SELECT value #>> '{}' AS v FROM platform_setting WHERE key = 'privacyVersion') pv ON true WHERE s.token_hash = $1 AND s.expires_at > now()`, [sha256(token)])).rows[0] : undefined;
+    LEFT JOIN LATERAL (SELECT value #>> '{}' AS v FROM platform_setting WHERE key = 'privacyVersion') pv ON true WHERE s.token_hash = $1 AND s.expires_at > now() AND (s.key_id IS NULL OR NOT a.login_locked)`, [tokenHash])).rows[0] : undefined;
   if (!row) throw new HttpError(401, "unauthenticated");
-  const { clubStatus, features, packets, privacyVersion, privacyAccepted, actingRole, actingPersonId, actingOver, ...s } = row;
+  const { clubStatus, features, packets, privacyVersion, privacyAccepted, actingRole, actingPersonId, actingOver, keyId, keyScopes, ...s } = row;
   if (s.supportGrantId) await supportGate(req, db, s, club);
   const url = req.routeOptions.url ?? "";
+  const reading = req.method === "GET" || req.method === "HEAD";
+  const scoped = (area: string) => keyScopes.includes(`${area}:write`) || (reading && keyScopes.includes(`${area}:read`));
+  if (keyId) {
+    const area = url.startsWith("/api/v2/") ? keyArea(`${reading ? "GET" : req.method} ${url.slice("/api/v2".length).replace(/:(\w+)/g, "{$1}")}`) : null;
+    if (!area || !scoped(area) || changesRights(req)) throw new HttpError(403, "forbidden");
+    s.platformAdmin = false;
+    s.apiKey = { id: keyId };
+    await db.query("UPDATE login_session SET key_last_used_at = now() WHERE token_hash = $1", [tokenHash]);
+  }
   if (privacyVersion && !privacyAccepted && url.startsWith("/api/v2/") && !PRIVACY_OPEN.test(url)) throw new HttpError(403, "privacy_acceptance_required");
   const own = OWN.test(`${req.method} ${url}`);
   const actingAs: string | null = own ? null : actingPersonId;
@@ -138,6 +157,8 @@ export const auth = (db: Db, role?: string, club: boolean | "optional" = true) =
     const acting = !own && actingRole && (actingRole === "js_coach" ? p.roles.includes("club_admin") : RANK[actingRole] < top(p.roles)) ? actingRole : null;
     req.user = { ...s, ...p, actingRole: acting, ...(acting ? { roles: withRole(acting) } : {}) };
   }
+  // Without the `js` scope the existing rules answer no J+S (Jugend+Sport) numbers.
+  if (keyId && !scoped("js")) req.user!.roles = req.user!.roles.filter((r) => r !== "js_coach");
   if (role === "platform" ? !req.user!.platformAdmin : role === "js_coach" ? !isJs(req.user!) : role && top(req.user!.roles) < RANK[role]) throw new HttpError(403, "forbidden");
 };
 
@@ -165,6 +186,23 @@ export const ipKey = (ip: string) => {
   const groups = tail === undefined ? h : [...h, ...Array<string>(8 - h.length - t.length).fill("0"), ...t];
   return groups.slice(0, 4).map((g) => parseInt(g, 16).toString(16)).join(":");
 };
+
+const WINDOW = 600_000;
+/** preValidation that lets one client IP make 30 requests in 10 minutes; every limiter counts apart. */
+export function ipLimiter() {
+  // shortcut: per-IP counters live in this process (one API instance, reset on restart), upgrade to a shared store with more than one instance.
+  const hits = new Map<string, number[]>();
+  return async (req: FastifyRequest) => {
+    const now = Date.now();
+    if (hits.size > 1000) for (const [k, v] of hits) if (v[v.length - 1] < now - WINDOW) hits.delete(k);
+    // `prelogin` counts apart: one login is both calls, and a gym shares one address.
+    const key = ipKey(req.ip) + (req.routeOptions.url?.endsWith("/auth/prelogin") ? " prelogin" : "");
+    const h = (hits.get(key) ?? []).filter((t) => t > now - WINDOW);
+    h.push(now);
+    hits.set(key, h);
+    if (h.length > 30) throw new HttpError(429, "rate_limited", undefined, { retryAfter: Math.ceil((h[0] + WINDOW - now) / 1000) });
+  };
+}
 
 /** Queues the mail whose link proves that the account's owner reads this address; it replaces the account's earlier one. Runs in the club's scope. */
 async function sendVerifyLink(c: Q, publicUrl: string, by: { id: string }, accountId: string, email: string, why: string) {
@@ -229,19 +267,7 @@ export const auditLockout = async (db: Db, login: string, failures: number, st: 
 
 export function authRoutes(api: FastifyInstance, db: Db, cfg: Config) {
   const v2 = isV2Api(api);
-  // shortcut: per-IP counters live in this process (one API instance, reset on restart), upgrade to a shared store with more than one instance.
-  const hits = new Map<string, number[]>();
-  const WINDOW = 600_000;
-  const ipLimit = async (req: FastifyRequest) => {
-    const now = Date.now();
-    if (hits.size > 1000) for (const [k, v] of hits) if (v[v.length - 1] < now - WINDOW) hits.delete(k);
-    // `prelogin` counts apart: one login is both calls, and a gym shares one address.
-    const key = ipKey(req.ip) + (req.routeOptions.url?.endsWith("/auth/prelogin") ? " prelogin" : "");
-    const h = (hits.get(key) ?? []).filter((t) => t > now - WINDOW);
-    h.push(now);
-    hits.set(key, h);
-    if (h.length > 30) throw new HttpError(429, "rate_limited", undefined, { retryAfter: Math.ceil((h[0] + WINDOW - now) / 1000) });
-  };
+  const ipLimit = ipLimiter();
 
   // Starts a session for an account that may log in. The club is chosen right away when there is exactly one. Returns false (no cookie) for a locked login or an account without a coach role.
   const startSession = async (c: Q, a: { accountId: string; loginLocked: boolean; platformAdmin: boolean }, ms: Membership[], st: Settings, reply: FastifyReply) => {

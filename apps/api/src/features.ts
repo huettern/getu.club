@@ -62,10 +62,28 @@ export const FEATURE_OF_V2: Record<string, Feature | "core"> = {
   "PUT /participants/{id}/absences": "trainingsplan", "DELETE /participants/{id}/absences": "trainingsplan",
   "PUT /js/courses/{id}/functions/{personId}": "attendance", "DELETE /js/courses/{id}/functions/{personId}": "attendance",
   "GET /js/course-people": "attendance", "GET /attendance/period": "attendance", "GET /pay/leaders": "attendance", "POST /js/people/numbers": "attendance",
-  "GET /app-links": "core", "PUT /me/acting-role": "core", "DELETE /me/acting-role": "core", "GET /me/acting-options": "core", "PUT /me/acting-person": "core", "DELETE /me/acting-person": "core",
+  "GET /app-links": "core",
+  ...Object.fromEntries(["GET /me/api-keys", "POST /me/api-keys", "DELETE /me/api-keys/{id}", "GET /auth/join-links/{token}", "POST /auth/join-links/{token}", "POST /auth/join-links/{token}/confirm", "GET /join-links", "POST /join-links", "DELETE /join-links/{id}", "GET /join-requests", "POST /join-requests/{id}/approve", "DELETE /join-requests/{id}"].map((k) => [k, "core" as const])), "PUT /me/acting-role": "core", "DELETE /me/acting-role": "core", "GET /me/acting-options": "core", "PUT /me/acting-person": "core", "DELETE /me/acting-person": "core",
   ...Object.fromEntries(["POST /auth/registrations", "GET /auth/registrations/{token}", "POST /auth/registrations/{token}", "POST /auth/prelogin", "GET /account/key", "POST /account/deletion", "PUT /account/key", "PUT /account/password", "PUT /account/unlocks", "DELETE /account/unlocks/{id}", "GET /club/keys", "PUT /club/keys", "GET /club/reseal", "PUT /club/reseal", "GET /club/roster", "POST /club/roster", "PUT /club/escrow", "DELETE /club/escrow", "GET /me/privacy", "PUT /me/privacy", "GET /club/grants", "POST /club/grants", "DELETE /club/grants/{id}", "GET /club/support-log", "GET /support/grants", "GET /support/session", "POST /support/session", "DELETE /support/session"].map((k) => [k, "core" as const])),
   ...Object.fromEntries(["GET /contests", "POST /contests", "GET /contests/{id}", "PATCH /contests/{id}", "DELETE /contests/{id}", "PUT /contests/{id}/entries", "PATCH /contests/{id}/entries", "PUT /contests/{id}/entries/{personId}/scores/{discipline}", "DELETE /contests/{id}/entries/{personId}/scores/{discipline}"].map((k) => [k, "contests" as const])),
   "GET /platform/users": "core", "GET /platform/feedback/{id}/screenshot": "core", "GET /packets/getu/groups": "core", "PUT /packets/getu/groups/{id}": "core",
+};
+
+/** The areas an API key can be given, each as `:read` or `:write` (ADR 0031). */
+export const KEY_AREAS = ["people", "structure", "trainingsplan", "attendance", "pay", "js", "elements", "lists"] as const;
+/** The core routes a key can reach for `people`; every other core route outside `structure` is closed. */
+const KEY_PEOPLE = new Set(["GET /people", "POST /people", "PATCH /people/{id}", "GET /head-coaches", "GET /participants", "POST /participants", "PATCH /participants/{id}"]);
+
+/** The area a key needs for a route of api/v2 ("METHOD /path" as in `FEATURE_OF_V2`), or null when keys cannot reach it: closed unless listed here. */
+export const keyArea = (route: string): (typeof KEY_AREAS)[number] | null => {
+  const f = FEATURE_OF_V2[route];
+  const path = route.slice(route.indexOf(" ") + 1);
+  if (!f || /^\/me(\/|$)/.test(path)) return null;
+  if (/^\/pay\b/.test(path)) return "pay";
+  if (/^\/(js|people\/js-numbers|attendance\/(period|export))\b/.test(path)) return "js";
+  if (f !== "core") return f === "contests" ? null : f;
+  if (KEY_PEOPLE.has(route)) return "people";
+  return /^\/(trainings|training-times|groups|facilities|packets\/getu\/groups)\b/.test(path) ? "structure" : null;
 };
 
 /** preValidation after `auth`: 403 `feature_off` when the club of the request lacks the packet. */

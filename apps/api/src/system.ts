@@ -152,7 +152,7 @@ export function systemRoutes(api: FastifyInstance, db: Db, cfg: Config) {
       env: cfg.appEnv, version: cfg.version, buildDate: cfg.buildDate, publicUrl: cfg.publicUrl,
       database: { reachable: mig !== null, migration: mig?.n ?? null },
       lastBackup: (await one("SELECT value FROM platform_setting WHERE key = 'lastBackup'"))?.value ?? null,
-      sessions: Number((await one("SELECT count(*) AS n FROM login_session WHERE expires_at > now()"))?.n ?? 0),
+      sessions: Number((await one("SELECT count(*) AS n FROM login_session WHERE expires_at > now() AND key_id IS NULL"))?.n ?? 0),
     };
   });
 

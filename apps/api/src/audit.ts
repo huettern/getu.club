@@ -3,16 +3,17 @@ import type { Q } from "./db.js";
 export type Area = "plan" | "calendar" | "people" | "system" | "auth" | "mail" | "elements" | "settings" | "pay";
 
 /** A user as `req.user` is one (`actor` is the real person while the session acts as that user, ADR 0025), or who acted without a person row. */
-type Who = { id: string; actor?: { id: string; logged?: boolean } } | "platform" | "system";
+type Who = { id: string; actor?: { id: string; logged?: boolean }; apiKey?: { id: string; logged?: boolean } } | "platform" | "system";
 
 /**
  * Appends to the change log. Pass the transaction `c` of the change itself, so both commit or neither. `detail` holds ids, codes, counts, dates and field names, never a name, address, amount or free text:
- * the client builds the sentence (table in ADR 0012). While acting, the row is the actor's and `detail.actingPersonId` the person acted for; without a person, `detail.by` says who.
+ * the client builds the sentence (table in ADR 0012). While acting, the row is the actor's and `detail.actingPersonId` the person acted for; a change by an API key has `detail.apiKeyId`; without a person, `detail.by` says who.
  */
 export const audit = (c: Q, who: Who, area: Area, action: string, detail: object = {}) => {
   const u = typeof who === "string" ? undefined : who;
   if (u?.actor) u.actor.logged = true; // Tells the `acting.write` hook of `app.ts` that this request has its line.
-  return c.query("INSERT INTO audit_log (person_id, area, action, detail) VALUES ($1, $2, $3, $4)", [u ? (u.actor ?? u).id : null, area, action, !u ? { ...detail, by: who } : u.actor ? { ...detail, actingPersonId: u.id } : detail]);
+  if (u?.apiKey) u.apiKey.logged = true; // The same for the `api_key.write` hook.
+  return c.query("INSERT INTO audit_log (person_id, area, action, detail) VALUES ($1, $2, $3, $4)", [u ? (u.actor ?? u).id : null, area, action, !u ? { ...detail, by: who } : u.actor ? { ...detail, actingPersonId: u.id } : u.apiKey ? { ...detail, apiKeyId: u.apiKey.id } : detail]);
 };
 
 export type PlatformArea = "clubs" | "members" | "features" | "admins" | "system" | "backup";

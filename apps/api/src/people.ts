@@ -8,8 +8,8 @@ import { newToken, sha256 } from "./password.js";
 import { getSettings } from "./settings.js";
 
 // The people logic shared by the club admin (auth.ts) and the platform admin (platform.ts). Every function runs in the club's scope (`c` is a transaction in that club) and audits with `by`:
-// `by` is a user, or "platform" (a platform admin or the command line), so the club's log shows who acted without a person row.
-type By = { id: string } | "platform";
+// `by` is a user, or "platform" (a platform admin or the command line) or "system" (a join link, ADR 0030), so the club's log shows who acted without a person row.
+type By = { id: string } | "platform" | "system";
 
 export const CLUB = "nullif(current_setting('app.club_id', true), '')::uuid"; // The request's club, for rows that need it without a column default.
 export const when = (d: Date | string) => new Date(d).toLocaleString("de-CH", { timeZone: "Europe/Zurich", dateStyle: "short", timeStyle: "short" });
@@ -149,7 +149,7 @@ export async function invitePerson(c: Q, publicUrl: string, id: string, o: { by:
   const p = (await c.query("SELECT p.account_id, a.email, COALESCE(a.password_hash IS NOT NULL, false) AS pw FROM person p LEFT JOIN account a ON a.id = p.account_id WHERE p.id = $1 FOR UPDATE OF p", [id])).rows[0];
   if (!p) throw new HttpError(404, "not_found");
   if (!p.email) throw new HttpError(400, "validation");
-  const byClub = o.by !== "platform";
+  const byClub = typeof o.by !== "string"; // Only a club admin gets to see the returned link.
   if (byClub && (await sharedAccount(c, p.account_id))) throw new HttpError(409, "account_shared"); // «Passwort vergessen» mails only the owner.
   const purpose = p.pw ? "reset" : "invite";
   // A person with a password gets a reset: the old password stops working at once.
