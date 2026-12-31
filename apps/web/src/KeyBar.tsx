@@ -98,15 +98,9 @@ export function UnlockForm({ me, submitLabel = 'Entsperren' }: { me: Me; submitL
   )
 }
 
-/**
- * The account's own key on «Optionen» (and in the platform area's «Konto» menu), for every role: the fingerprint of the signing key (from the unlocked key and not from the server, so an admin can compare it
- * in person before approving) and a new recovery sheet.
- */
-export function OwnKey({ me }: { me: Me }) {
-  const { acct } = useKeyState()
+export function useNewSheet(me: Me) {
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  if (!acct) return null
   const sheet = async () => {
     if (!confirm('Neues Wiederherstellungsblatt erstellen? Das alte Blatt funktioniert danach nicht mehr.')) return
     setBusy(true)
@@ -118,6 +112,14 @@ export function OwnKey({ me }: { me: Me }) {
     }
     setBusy(false)
   }
+  return { busy, err, sheet }
+}
+
+/** The account's own key in the platform area's «Konto» menu: the fingerprint of the signing key (from the unlocked key and not from the server, so an admin can compare it in person before approving) and a new recovery sheet. */
+export function OwnKey({ me }: { me: Me }) {
+  const { acct } = useKeyState()
+  const { busy, err, sheet } = useNewSheet(me)
+  if (!acct) return null
   return (
     <>
       <p className="muted sm">Prüfsumme deines Schlüssels: <code>{fingerprint(acct.sPk)}</code></p>
@@ -240,7 +242,7 @@ export function SheetPrint() {
             <p>Beim Abtippen sind Gross- und Kleinschreibung, Leerzeichen und Striche egal. Die letzten zwei Zeichen sind die Prüfsumme.</p>
           </>
         ) : (
-          <p role="status">Das Blatt wird nur einmal angezeigt. Ein neues eigenes Blatt erstellst du unter «Optionen › Allgemein». Admins drucken ein neues Vereinsblatt unter «Optionen › Schlüssel».</p>
+          <p role="status">Das Blatt wird nur einmal angezeigt. Ein neues eigenes Blatt erstellst du unter «Optionen › Mein Konto». Admins drucken ein neues Vereinsblatt unter «Optionen › Schlüssel».</p>
         )}
       </article>
     </div>

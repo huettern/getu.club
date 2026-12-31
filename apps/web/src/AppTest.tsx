@@ -20,7 +20,7 @@ export function platforms(links: AppLinks, userAgent: string, touchPoints: numbe
 
 const Ext = ({ href, children }: { href: string; children: string }) => <a className="btn" href={href} target="_blank" rel="noreferrer">{children}</a>
 
-/** «Optionen › App»: how to become a tester of the phone apps. */
+/** «Optionen › Mein Konto › App»: how to become a tester of the phone apps. */
 export function AppTest() {
   const { data: links, isError } = useAppLinks()
   if (keyState().support) return <Navigate to="/optionen" replace />

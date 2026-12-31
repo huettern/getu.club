@@ -17,7 +17,8 @@ import { Icon } from './icons'
 import { EmailBanner, EmailStep, Forgot } from './email'
 import { needsEmailStep, readDismissal } from './emailStep'
 import { today } from './dates'
-import { Admin, AdminCalendar, AdminPlan } from './admin'
+import { AdminCalendar, AdminPlan } from './admin'
+import { OptionenShell } from './OptionenShell'
 import { AdminElements } from './ElementAdmin'
 import { AdminSystem } from './SystemAdmin'
 import { AdminGroups, AdminGymnasts } from './GymnastAdmin'
@@ -27,7 +28,6 @@ import { AdminJs } from './JsAdmin'
 import { Mine, Plan } from './pages'
 import { Board } from './Board'
 import { Attendance } from './Anwesenheit'
-import { Notifications } from './Benachrichtigungen'
 import { Start } from './Start'
 import { Wettkaempfe } from './Wettkaempfe'
 import { WettkampfPage } from './Wettkampf'
@@ -38,7 +38,7 @@ import { ElementeLists, ElementListEditor } from './ElementLists'
 import { ElementPrint } from './ElementPrint'
 import { ElementPage } from './Element'
 import { Account, FeedbackLink, ICONS, RailLink, useFeedback } from './shell'
-import { Options } from './Optionen'
+import { Options, ToNotifications } from './Optionen'
 import { AppTest } from './AppTest'
 import { Live } from './act'
 import { ActingBar } from './ActingBar'
@@ -55,7 +55,7 @@ import { PlatformClubPage, PlatformFeatures, PlatformMembers, PlatformSettingsTa
 import { PlatformSystem } from './PlatformSystem'
 import { PlatformUsers } from './PlatformUsers'
 
-/** The pages under «Optionen», which share one shell (`Admin` in admin.tsx). */
+/** The pages under «Optionen», which share one shell (OptionenShell.tsx). */
 const inOptions = (path: string) => /^\/(optionen|benachrichtigungen|admin)(\/|$)/.test(path)
 
 const MoreItem = ({ to, icon, label, sub, close }: { to: string; icon: ReactNode; label: string; sub?: string; close: () => void }) => (
@@ -161,7 +161,7 @@ function Layout() {
   // The switcher shows for the held roles of this club, so it stays while acting with fewer.
   const canAct = !sup && !!clubs.data?.find((c) => c.club.id === me.data!.club?.id)?.roles.some((r) => r === 'club_admin' || r === 'head_coach')
   // Account and key pages stay reachable without the club keys.
-  const locked = !sup && me.data.name === '' && !!me.data.club && !held && !['/email-hinterlegen', '/wiederherstellungsblatt', '/optionen', '/optionen/app', '/benachrichtigungen', '/admin/schluessel', '/admin/support'].includes(path)
+  const locked = !sup && me.data.name === '' && !!me.data.club && !held && !['/email-hinterlegen', '/wiederherstellungsblatt', '/optionen', '/optionen/konto', '/optionen/app', '/benachrichtigungen', '/admin/schluessel', '/admin/support'].includes(path)
   const openSwitch = canAct ? () => setPicker('page') : undefined
   const pick = (to: Target) => (setPicker(undefined), switchView(to))
   return (
@@ -349,11 +349,12 @@ export function App() {
               <Route path="/elemente/uebungen/:id" element={<ElementListEditor />} />
             </Route>
           </Route>
-          <Route element={<Admin />}>
+          <Route element={<OptionenShell />}>
             <Route path="/optionen" element={<Options />} />
+            <Route path="/optionen/konto" element={<Options />} />
             <Route path="/optionen/app" element={<AppTest />} />
             <Route path="/optionen/api-schluessel" element={<ApiKeys />} />
-            <Route element={<Gate f="trainingsplan" />}><Route path="/benachrichtigungen" element={<Notifications />} /></Route>
+            <Route path="/benachrichtigungen" element={<ToNotifications />} />
             <Route path="/admin">
               <Route index element={<Navigate to="trainingsplan" replace />} />
               <Route path="trainingsplan" element={<AdminPlan />} />
