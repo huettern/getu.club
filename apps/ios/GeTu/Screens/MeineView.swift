@@ -57,8 +57,8 @@ struct MeineView: View {
     @State private var model: MeineModel
     @Environment(\.openURL) private var openURL
     @Environment(\.dynamicTypeSize) private var dts
-    /// The day «Abwesend» was tapped on, while the question about releasing its trainings is open.
-    @State private var absentOn: String?
+    /// The day «Abwesend» was tapped on and the groups led there, while the question about releasing them is open.
+    @State private var absentOn: (date: String, groups: [String])?
     init(app: AppModel, model: MeineModel = MeineModel()) { self.app = app; _model = State(initialValue: model) }
 
     var body: some View {
@@ -102,10 +102,10 @@ struct MeineView: View {
                 if m.rangeFrom < d { m.rangeFrom = d; m.rangeTo = max(m.rangeTo, d) }
                 Task { await m.reload() }
             }
-            .alert("Ich bin an diesem Tag abwesend", isPresented: Binding(get: { absentOn != nil }, set: { if !$0 { absentOn = nil } }), presenting: absentOn) { d in
-                Button("Abwesend setzen") { set(d, V.A) }
+            .alert("Ich bin an diesem Tag abwesend", isPresented: Binding(get: { absentOn != nil }, set: { if !$0 { absentOn = nil } }), presenting: absentOn) { x in
+                Button("Abwesend setzen") { set(x.date, V.A, led: x.groups) }
                 Button("Abbrechen", role: .cancel) {}
-            } message: { _ in Text("Alle deine Trainings an diesem Tag werden freigegeben.") }
+            } message: { x in Text(releaseQuestion(x.groups)) }
             .navigationTitle("Meine Einsätze").lightBar()
             .task { if m.days == nil && !m.error { await m.reload() } }
         }
@@ -133,7 +133,7 @@ struct MeineView: View {
     private func availability(_ date: String, _ meId: String) -> some View {
         let kind = model.absences.first { $0.date == date }?.kind
         let day = model.days?.first { $0.date == date }
-        let leads = leadsOn(day, meId)
+        let led = ledGroups(day, meId), leads = !led.isEmpty
         return GCard {
             VStack(alignment: .leading, spacing: Tok.space2) {
                 Text(formatDay(date)).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
@@ -141,11 +141,11 @@ struct MeineView: View {
                 // Side by side the words break at accessibility sizes.
                 let segments = dts.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 1)) : AnyLayout(HStackLayout(spacing: 0))
                 segments {
-                    ForEach([(V.A, "Abwesend"), (V.E, "Eventuell"), (V.P, "Anwesend")], id: \.1) { k, label in
+                    ForEach([(V.P, "Da"), (V.E, "Eventuell"), (V.A, "Abwesend")], id: \.1) { k, label in
                         // A tap gesture on every segment: tapping the selected one clears it, which the system segmented picker cannot do.
                         Text(label).tok("label").foregroundStyle(Tok.ink).frame(maxWidth: .infinity, minHeight: 44)
                             .background(kind == k ? Tok.petrolSoft : Tok.surfaceRaised).contentShape(Rectangle())
-                            .onTapGesture { let next = nextAnswer(kind, k); if next == V.A && leads { absentOn = date } else { set(date, next) } }
+                            .onTapGesture { let next = nextAnswer(kind, k); if next == V.A && leads { absentOn = (date, led) } else { set(date, next) } }
                             .accessibilityElement(children: .ignore).accessibilityLabel(label).accessibilityAddTraits(kind == k ? [.isButton, .isSelected] : .isButton)
                     }
                 }
@@ -188,10 +188,11 @@ struct MeineView: View {
         }
     }
 
-    private func set(_ date: String, _ k: AbsenceKind?) {
+    private func set(_ date: String, _ k: AbsenceKind?, led: [String] = []) {
         run {
             guard let k else { _ = try await Api.call { try await Api.client.clearMyAbsence(path: .init(date: date)).noContent }; return "Gespeichert." }
             let n = try await Api.call { try await Api.client.setMyAbsence(path: .init(date: date), body: .json(.init(kind: k))).ok.body.json.value2.releasedSlots }
+            if n > 0 && !led.isEmpty { return reopenedText(led) }
             return k == V.A ? "Abwesend gesetzt. \(n) Trainings freigegeben." : "Gespeichert."
         }
     }

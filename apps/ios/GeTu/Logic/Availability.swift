@@ -23,7 +23,19 @@ func deadlineToday(_ date: String, _ start: String, _ now: String) -> String? {
     return l.prefix(10) == now ? "heute bis \(l.dropFirst(11).prefix(5))" : nil
 }
 
-/// True when `meId` holds a slot in a planned group session of the day (shown as «eingeteilt» in the availability list; no write).
-func leadsOn(_ day: Day?, _ meId: String) -> Bool {
-    day?.sessions.contains { $0.status == V.planned && $0.groups.contains { $0.status == V.planned && $0.holds(meId) } } == true
+/// The names of the planned group sessions of the day in which `meId` holds a slot, in plan order and each once.
+func ledGroups(_ day: Day?, _ meId: String) -> [String] {
+    var names: [String] = []
+    for s in day?.sessions ?? [] where s.status == V.planned {
+        for g in s.groups where g.status == V.planned && g.holds(meId) && !names.contains(g.group.name) { names.append(g.group.name) }
+    }
+    return names
 }
+
+/// The question before «Abwesend» gives up a slot.
+func releaseQuestion(_ names: [String]) -> String {
+    "Du leitest \(names.joined(separator: ", ")). \(names.count == 1 ? "Der Platz wird" : "Die Plätze werden") frei."
+}
+
+/// The note after those slots were given up.
+func reopenedText(_ names: [String]) -> String { "\(names.joined(separator: ", ")) \(names.count == 1 ? "ist" : "sind") wieder offen" }

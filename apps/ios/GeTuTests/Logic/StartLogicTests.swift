@@ -35,6 +35,34 @@ final class StartLogicTests: XCTestCase {
         XCTAssertEqual(["2026-11-17"], groupGaps(gaps, true).map(\.0))
     }
 
+    func testTheLineOfAnOpenDay() {
+        func day(_ planned: Int, _ open: Int) -> CalDay { CalDay(date: "2026-11-17", planned: planned, open: open, recorded: planned - open) }
+        XCTAssertEqual("Liegt in den Weihnachtsferien", openNote("Weihnachtsferien", day(5, 5)))
+        XCTAssertEqual("Berchtoldstag", openNote("Berchtoldstag", nil))
+        XCTAssertEqual("4 andere Gruppen sind erfasst", openNote(nil, day(5, 1)))
+        XCTAssertEqual("1 andere Gruppe ist erfasst", openNote(nil, day(2, 1)))
+        XCTAssertNil(openNote(nil, day(2, 2)))
+        XCTAssertNil(openNote(nil, nil))
+        let w = dateWindows(["2026-03-05", "2026-01-01", "2026-03-03", "2026-03-04"])
+        XCTAssertEqual(["2026-01-01", "2026-03-04"], w.map(\.from))
+        XCTAssertEqual(["2026-03-03", "2026-05-04"], w.map(\.to))
+    }
+
+    func testHolidayLabelNeedsAKeinTrainingEntryForAllListedGroups() {
+        let list = [1, 2].map { Gap(mine: nil, date: "2026-12-21", sessionId: u($0), startTime: "18:00", group: mkPerson(u($0), "G"), training: mkPerson(u(7), "Do")) }
+        func label(noTraining: Bool = true, trainingId: String? = nil, facilityId: String? = nil, groups: [String] = []) -> String? {
+            let c = Day.calendarPayloadPayload(id: u(9), label: "Ferien", noTraining: noTraining, trainingId: trainingId, facilityId: facilityId, groups: groups.map { .init(id: $0, name: "G") })
+            return holidayLabel(mkDay("2026-12-21", [], calendar: [c]), list)
+        }
+        XCTAssertEqual("Ferien", label())
+        XCTAssertEqual("Ferien", label(trainingId: u(7)))
+        XCTAssertNil(holidayLabel(mkDay("2026-12-20", []), list))
+        XCTAssertNil(label(noTraining: false))
+        XCTAssertNil(label(groups: [u(1)]))
+        XCTAssertNil(label(trainingId: u(8)))
+        XCTAssertNil(label(facilityId: u(3)))
+    }
+
     func testGapLineShowsTheStartTime() {
         let t = Gap(mine: nil, date: "2026-11-17", sessionId: u(9), startTime: "18:30", group: mkPerson(u(1), "G"), training: mkPerson(u(7), "Do"))
         XCTAssertEqual("Do · 18:30 · nicht erfasst", gapLine(t))

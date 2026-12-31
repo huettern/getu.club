@@ -29,6 +29,33 @@ func groupGaps(_ gaps: [Gap], _ onlyMine: Bool) -> [(String, [Gap])] {
         .map { d, l in (d, l.filter { $0.mine == true } + l.filter { $0.mine != true }) }
 }
 
+/// The note of a day in the open list: the holiday that covers it, else how many other groups are recorded; nil for neither.
+/// Same texts as `openNote` in `apps/web/src/attendance.ts`.
+func openNote(_ holiday: String?, _ d: CalDay?) -> String? {
+    if let holiday { return holiday.lowercased().hasSuffix("ferien") ? "Liegt in den \(holiday)" : holiday }
+    guard let d, d.planned > d.open else { return nil }
+    let n = d.planned - d.open
+    return n == 1 ? "1 andere Gruppe ist erfasst" : "\(n) andere Gruppen sind erfasst"
+}
+
+/// The label of the «Kein Training» calendar entry of the day that covers every listed group; an entry limited to a facility cannot be matched, the list does not name it.
+/// Same rule as `closedEntry` in `apps/web/src/attendance.ts`.
+func holidayLabel(_ day: Day?, _ list: [Gap]) -> String? {
+    for c in day?.calendar ?? [] where c.noTraining && c.facilityId == nil {
+        let limited: [String] = (c.groups ?? []).map { $0.id }
+        if list.allSatisfy({ (c.trainingId == nil || c.trainingId == $0.training.id) && (limited.isEmpty || limited.contains($0.group.id)) }) { return c.label }
+    }
+    return nil
+}
+
+/// Ranges of at most 62 days (the limit of `/plan` and `/attendance/calendar`) that hold all `dates`.
+func dateWindows(_ dates: [String]) -> [(from: String, to: String)] {
+    dates.sorted().reduce(into: []) { out, d in
+        if let last = out.last, d <= last.to { return }
+        out.append((d, addDays(d, 61)))
+    }
+}
+
 /// The Leitung of a group: names (yours as «Du») and the number of open slots.
 struct CoachParts: Equatable { var names: [String]; var open: Int }
 

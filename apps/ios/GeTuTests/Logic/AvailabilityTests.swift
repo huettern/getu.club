@@ -25,15 +25,23 @@ final class AvailabilityTests: XCTestCase {
         XCTAssertNil(deadlineToday("2026-11-29", "18:00", "2026-11-28"))
     }
 
-    func testLeadsOnAssignedInAPlannedGroupSessionOfTheDay() {
+    func testLedGroupsAssignedInAPlannedGroupSessionOfTheDay() {
         let me = u(1)
         func day(_ st: TrainingStatus, _ gst: TrainingStatus, _ id: String) -> Day {
             mkDay("2026-11-09", [mkSession(7, [mkGroup(3, [], slots: [mkSlot(4, 2, person: mkPerson(id, "p")), mkSlot(5, 2)], status: gst)], status: st)])
         }
-        XCTAssertTrue(leadsOn(day(V.planned, V.planned, me), me))
-        XCTAssertFalse(leadsOn(day(V.planned, V.planned, u(9)), me))
-        XCTAssertFalse(leadsOn(day(V.cancelled, V.planned, me), me))
-        XCTAssertFalse(leadsOn(day(V.planned, V.cancelled, me), me))
-        XCTAssertFalse(leadsOn(nil, me))
+        let name = day(V.planned, V.planned, me).sessions[0].groups[0].group.name
+        XCTAssertEqual([name], ledGroups(day(V.planned, V.planned, me), me))
+        XCTAssertEqual([], ledGroups(day(V.planned, V.planned, u(9)), me))
+        XCTAssertEqual([], ledGroups(day(V.cancelled, V.planned, me), me))
+        XCTAssertEqual([], ledGroups(day(V.planned, V.cancelled, me), me))
+        XCTAssertEqual([], ledGroups(nil, me))
+    }
+
+    func testTheWarningBeforeAndTheNoteAfterGivingASlotUp() {
+        XCTAssertEqual("Du leitest Tu 1. Der Platz wird frei.", releaseQuestion(["Tu 1"]))
+        XCTAssertEqual("Du leitest Tu 1, Tu 2. Die Plätze werden frei.", releaseQuestion(["Tu 1", "Tu 2"]))
+        XCTAssertEqual("Tu 1 ist wieder offen", reopenedText(["Tu 1"]))
+        XCTAssertEqual("Tu 1, Tu 2 sind wieder offen", reopenedText(["Tu 1", "Tu 2"]))
     }
 }

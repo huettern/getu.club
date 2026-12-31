@@ -48,6 +48,11 @@ final class AnwesendModel {
     /// nil: the list has not loaded; a failed load leaves it nil too.
     var tasks: [Gap]?
     var tasksError = false
+    /// Per date of the open list: how much is recorded and what the calendar says; only decorates the lines.
+    var openDays: [String: CalDay] = [:]
+    var planned: [String: Day] = [:]
+    /// A «Kein Training» of the open list is being saved.
+    var marking = false
     /// nil: «Nur meine Gruppen» when the caller has groups among the open ones.
     var openMine: Bool?
     var showCal = false
@@ -192,7 +197,50 @@ final class AnwesendModel {
     /// The open list; a failure keeps an older list and otherwise shows the error box with retry.
     func loadTasks() async {
         tasksError = false
-        if let r = try? await Api.call({ try await Api.client.getMyTasks(query: .init(perSession: true, catchUp: true)).ok.body.json }) { let o = await owners(); if !Task.isCancelled { tasks = r.attendance.map { named($0, o) } } } else if !Task.isCancelled { tasksError = tasks == nil }
+        guard let r = try? await Api.call({ try await Api.client.getMyTasks(query: .init(perSession: true, catchUp: true)).ok.body.json }) else {
+            if !Task.isCancelled { tasksError = tasks == nil }
+            return
+        }
+        let o = await owners()
+        guard !Task.isCancelled else { return }
+        tasks = r.attendance.map { named($0, o) }
+        var cal: [CalDay] = [], plan: [Day] = []
+        for w in dateWindows(r.attendance.map(\.date)) {
+            cal += (try? await Api.call { try await Api.client.getAttendanceCalendar(query: .init(from: w.from, to: w.to, perSession: true)).ok.body.json })?.days ?? []
+            plan += (try? await planDays(w.from, w.to, o)) ?? []
+        }
+        guard !Task.isCancelled else { return }
+        openDays = Dictionary(cal.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
+        planned = Dictionary(plan.map { ($0.date, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    /// «Kein Training» in the open list: records exactly `list` as empty and returns the entries that take it back.
+    /// Throws `list_stale` when the day, read first, no longer has all of them open.
+    func noTraining(_ date: String, _ list: [Gap]) async throws -> [GroupItem] {
+        // As in `save`: who no admin has released yet still records attendance.
+        do { _ = try await KeyModel.current?.beforeSeal([2]) } catch let e as ApiError where e.code == "keys_not_released" {}
+        let day = try await Api.call { try await Api.client.getAttendance(query: .init(date: date, perSession: true)).ok.body.json }
+        let diff = try list.map { t in
+            guard let g = day.groups.first(where: { $0.group.id == t.group.id && $0.sessionId == t.sessionId }), g.recordedAt == nil, g.readOnly != true
+            else { throw ApiError(status: 409, code: "list_stale") }
+            return GroupDiff(groupId: g.group.id, sessionId: g.sessionId, added: [], removed: [], empty: true)
+        }
+        let body = Operations.saveAttendance.Input.Body.jsonPayload(groups: try sealedGroups(day, diff, KeyModel.current))
+        let saved = try await Api.call { try await Api.client.saveAttendance(path: .init(date: date), query: .init(perSession: true), body: .json(body)).ok.body.json }
+        await reloadShown(date)
+        return diff.compactMap { d in
+            saved.groups.first { entryKey($0) == d.key }.map { GroupItem(groupId: d.groupId, sessionId: d.sessionId, added: [], removed: [], rowId: $0.rowId, presentCount: 0, recordedAt: $0.recordedAt) }
+        }
+    }
+
+    func undoNoTraining(_ date: String, _ entries: [GroupItem]) async throws {
+        _ = try await Api.call { try await Api.client.saveAttendance(path: .init(date: date), query: .init(perSession: true), body: .json(.init(groups: entries))).ok }
+        await reloadShown(date)
+    }
+
+    /// The day view must not keep showing what the open list just changed; unsaved marks stay.
+    private func reloadShown(_ day: String) async {
+        if loaded?.date == day && date == day { await fetch(day, keep: true) } else { version += 1 }
     }
     func setLeaders(_ g: AttGroup, _ ids: [String]) { edit { leaders[entryKey(g)] = ids } }
     func flipDriver(_ id: String) { edit { if drivers.contains(id) { drivers.remove(id) } else { drivers.insert(id) } } }
@@ -456,29 +504,50 @@ struct AnwesendView: View {
                 Picker("Anzeige", selection: Binding(get: { mine ? 1 : 0 }, set: { m.openMine = $0 == 1 })) { Text("Alle Gruppen").tag(0); Text("Nur meine Gruppen").tag(1) }.pickerStyle(.segmented)
             }
             if days.isEmpty { Muted("Alles erfasst.").accessibilityIdentifier("anwesend.offen.leer") }
-            ForEach(days, id: \.0) { d, list in
-                Text(formatHeading(d)).tok("label").foregroundStyle(Tok.inkMuted)
-                GCard(edge: Tok.amber, edgeWidth: 2) {
-                    ForEach(Array(list.enumerated()), id: \.offset) { i, t in
-                        if i > 0 { Divider().overlay(Tok.line) }
-                        Button { app.openAttendance(date: d, group: t.group.id) } label: {
-                            VStack(alignment: .leading, spacing: 0) {
-                                HStack(spacing: Tok.space2) {
-                                    Text(t.group.name).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
-                                    if t.mine == true { Text("Deine").tok("caption").foregroundStyle(Tok.inkMuted) }
-                                }
-                                Text(gapLine(t)).tok("label").fontWeight(.semibold).foregroundStyle(Tok.amber)
-                            }
-                            .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading).padding(.horizontal, Tok.space4).padding(.vertical, Tok.space2).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain).accessibilityLabel("Anwesenheit \(formatDay(d)) · \(t.group.name)\(t.startTime.map { " · " + $0 } ?? "")")
-                    }
-                }
-            }
+            ForEach(days, id: \.0) { openDay(m, $0, $1) }
         } else if m.tasksError {
             ErrorBox("Die offenen Gruppen konnten nicht geladen werden.")
             GButton("Nochmals versuchen") { Task { await m.loadTasks() } }
         } else { Muted("Lädt …") }
+    }
+
+    /// One day of the open list: the missing groups and what is known about the day, with «Erfassen» and «Kein Training».
+    private func openDay(_ m: AnwesendModel, _ date: String, _ list: [Gap]) -> some View {
+        let names = list.map(\.group.name).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }.joined(separator: ", ")
+        let holiday = holidayLabel(m.planned[date], list)
+        return GCard(edge: Tok.amber, edgeWidth: 2) {
+            VStack(alignment: .leading, spacing: Tok.space2) {
+                Text(formatHeading(date)).tok("label").foregroundStyle(Tok.inkMuted)
+                Text(names).tok("body").fontWeight(.semibold).foregroundStyle(Tok.ink)
+                if let note = openNote(holiday, m.openDays[date]) { Muted(note) }
+                GButton("Erfassen", primary: holiday == nil) { app.openAttendance(date: date, group: list[0].group.id) }
+                    .accessibilityLabel("Erfassen, \(formatDay(date)), \(names)")
+                GButton("Kein Training", primary: holiday != nil) { noTraining(m, date, list) }.disabled(m.marking)
+                    .accessibilityLabel("Kein Training, \(formatDay(date)), \(names)")
+            }
+            .padding(Tok.space4)
+        }
+    }
+
+    private func noTraining(_ m: AnwesendModel, _ date: String, _ list: [Gap]) {
+        let who = [app.me?.id, app.me?.actingRole]
+        // Somebody else recorded meanwhile: the list is loaded again and nothing is retried.
+        let failed = { (e: Error) in app.show((e as? ApiError)?.code == "list_stale" ? "Inzwischen hat jemand anderes erfasst. Die Liste ist neu geladen." : errText(e)) }
+        m.marking = true
+        Task {
+            do {
+                let entries = try await m.noTraining(date, list)
+                app.show("\(formatDay(date)): «Kein Training» erfasst.", undo: {
+                    guard who == [app.me?.id, app.me?.actingRole] else { return }
+                    Task {
+                        do { try await m.undoNoTraining(date, entries); app.show("Rückgängig gemacht.") } catch { failed(error) }
+                        await m.loadTasks()
+                    }
+                })
+            } catch { failed(error) }
+            await m.loadTasks()
+            m.marking = false
+        }
     }
 
     private func groupCard(_ g: AttGroup, _ model: AnwesendModel, overline: String?, names: [String: String]) -> some View {

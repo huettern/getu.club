@@ -143,6 +143,35 @@ final class SessionTests: XCTestCase {
         XCTAssertFalse(m.stale); XCTAssertEqual(m.error, ""); XCTAssertEqual(m.kind, V.Lagertag); XCTAssertTrue(m.edits)
     }
 
+    /// «Kein Training» of the open list: only the listed group is sent, without day fields; a recorded one sends nothing; the undo names the stored row.
+    func testNoTrainingRecordsTheListedGroupAndTakesItBack() async throws {
+        let group = { (n: Int, extra: String) in #"{"group":{"id":"\#(u(n))","name":"G\#(n)","level":"","training":{"id":"\#(u(9))","name":"T"}},"sessionId":"\#(u(8))","startTime":"18:00","endTime":"20:00","mine":false,"recordedBy":null,"empty":false,"leaders":[],"leadersPrefilled":false,"openSlots":0,"members":[],\#(extra)}"# }
+        let day = { (row: String) in #"{"date":"2027-03-19","kind":"Training","durationMin":null,"recorded":false,"drivers":[],"log":[],"groups":[\#(group(5, row)),\#(group(6, #""recordedAt":null"#))]}"# }
+        let open = day(#""recordedAt":null"#), recorded = day(#""rowId":"\#(u(40))","recordedAt":"2027-03-19T19:00:00.123Z""#)
+        let gap = Gap(mine: nil, date: "2027-03-19", sessionId: u(8), startTime: "18:00", group: mkPerson(u(5), "G5"), training: mkPerson(u(9), "T"))
+        nonisolated(unsafe) var sent: [String] = []
+        StubURLProtocol.handler = { @Sendable method, _, body in
+            if method != "PUT" { return .init(body: Data(open.utf8)) }
+            sent.append(String(decoding: body, as: UTF8.self))
+            return .init(body: Data(recorded.utf8))
+        }
+        let m = AnwesendModel()
+        let undo = try await m.noTraining("2027-03-19", [gap])
+        try await m.undoNoTraining("2027-03-19", undo)
+        let bodies = try sent.map { try XCTUnwrap(JSONSerialization.jsonObject(with: Data($0.utf8)) as? [String: Any]) }
+        XCTAssertEqual(2, bodies.count)
+        XCTAssertEqual([["groups"], ["groups"]], bodies.map { Array($0.keys) })
+        let entries = bodies.compactMap { ($0["groups"] as? [[String: Any]])?.first }
+        XCTAssertEqual(bodies.map { ($0["groups"] as? [Any])?.count }, [1, 1])
+        XCTAssertEqual(true, entries[0]["empty"] as? Bool); XCTAssertNil(entries[0]["presentCount"])
+        XCTAssertEqual(0, entries[1]["presentCount"] as? Int); XCTAssertNil(entries[1]["empty"])
+        XCTAssertEqual(u(40), entries[1]["rowId"] as? String)
+        XCTAssertEqual("2027-03-19T19:00:00.123Z", entries[1]["recordedAt"] as? String)
+
+        StubURLProtocol.handler = { @Sendable method, _, _ in method == "PUT" ? .init(status: 500) : .init(body: Data(recorded.utf8)) }
+        do { _ = try await m.noTraining("2027-03-19", [gap]); XCTFail("a recorded group must not be overwritten") } catch let e as ApiError { XCTAssertEqual("list_stale", e.code) }
+    }
+
     private func typeGrade(_ app: AppModel) -> ContestModel {
         let m = app.contests.model(u(70))
         m.contest = CContest(id: u(70), date: "2027-03-20", status: V.live, disciplines: ["RE"], entries: [
