@@ -35,3 +35,4 @@ One record per component or cross-cutting decision. A record is proposed, accept
 | [0029](0029-planning-absences.md) | Recurring regular coaches, closures for single groups, planned participant absences (accepted) |
 | [0030](0030-join-links.md) | Join links for coaches: time limit, single use, approval (accepted) |
 | [0031](0031-api-keys.md) | API keys with read and write per area (accepted) |
+| [0032](0032-calendar-feeds.md) | Subscribed calendars, ICS (accepted) |

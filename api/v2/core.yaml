@@ -1674,10 +1674,11 @@ paths:
       operationId: listCalendar
       tags: [rules]
       summary: Calendar entries
-      description: Role coach (read only; every write stays with head_coach and club_admin). Entries that overlap `from`..`to`, sorted by start date. Coaches resolve the calendar labels of the plan from here.
+      description: Role coach (read only; every write stays with head_coach and club_admin). Entries that overlap `from`..`to`, sorted by start date. Coaches resolve the calendar labels of the plan from here. Entries of a subscribed calendar that were hidden are left out; `hidden=true` includes them and needs head_coach or club_admin (403 otherwise).
       parameters:
         - { name: from, in: query, required: true, schema: { type: string, format: date } }
         - { name: to, in: query, required: true, schema: { type: string, format: date } }
+        - { name: hidden, in: query, required: false, schema: { type: boolean }, description: 'Include hidden entries (head_coach or club_admin).' }
       responses:
         '200':
           description: The entries.
@@ -1754,12 +1755,60 @@ paths:
         '401': { $ref: '#/components/responses/Unauthenticated' }
         '403': { $ref: '#/components/responses/Forbidden' }
         "426": { $ref: '#/components/responses/ClientOutdated' }
-  /calendar/{id}:
-    patch:
-      operationId: patchCalendarEntry
+  /calendar/feeds:
+    get:
+      operationId: listCalendarFeeds
       tags: [rules]
-      summary: Change a calendar entry
-      description: "Role head_coach or club_admin. `trainingId` and `facilityId` are always replaced: absent or null clears the scope. At most one of them may be set (400 otherwise). `groupIds` replaces the groups; absent, they stay, unless `trainingId` or `facilityId` is set, which clears them. The other fields are optional."
+      summary: Subscribed calendars
+      description: Role head_coach or club_admin, because a link can be a secret address. Sorted by name.
+      responses:
+        '200':
+          description: The feeds.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: '#/components/schemas/CalendarFeed' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    post:
+      operationId: createCalendarFeed
+      tags: [rules]
+      summary: Subscribe to a calendar
+      description: 'Role head_coach or club_admin. The link is fetched and its events are imported before the answer; when that fails nothing is stored. A failure of the source is 400 with the code `feed_<error>`: `feed_not_allowed`, `feed_unreachable`, `feed_http_status`, `feed_too_large`, `feed_not_ics`, `feed_empty` or `feed_too_many`. At most 20 feeds per club (409 `feed_limit`).'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [name, url]
+              properties:
+                id: { type: string, format: uuid, description: 'Client-chosen id of the new feed.', x-data-class: structure }
+                name: { type: string, minLength: 1, maxLength: 100, x-data-class: meta }
+                url: { type: string, minLength: 1, maxLength: 2000, description: 'An `https` or `webcal` link on port 443 to a public address, without user name and password.', x-data-class: meta }
+                kind: { $ref: '#/components/schemas/CalendarKind' }
+                noTraining: { type: boolean, description: 'Effect of new entries; false on create when absent.', x-data-class: structure }
+                reviewNew: { type: boolean, description: 'New entries start hidden; false on create when absent.', x-data-class: structure }
+      responses:
+        '201':
+          description: The new feed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarFeed' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /calendar/feeds/{id}:
+    patch:
+      operationId: patchCalendarFeed
+      tags: [rules]
+      summary: Change a subscribed calendar
+      description: 'Role head_coach or club_admin. A changed `url` is fetched first, with the errors of `POST`, and nothing changes when it fails. New defaults (`kind`, `noTraining`, `reviewNew`) count for entries created from then on.'
       parameters:
         - { $ref: '#/components/parameters/Id' }
       requestBody:
@@ -1770,6 +1819,72 @@ paths:
               type: object
               additionalProperties: false
               properties:
+                name: { type: string, minLength: 1, maxLength: 100, x-data-class: meta }
+                url: { type: string, minLength: 1, maxLength: 2000, description: 'An `https` or `webcal` link on port 443 to a public address, without user name and password.', x-data-class: meta }
+                kind: { $ref: '#/components/schemas/CalendarKind' }
+                noTraining: { type: boolean, description: 'Effect of new entries; false on create when absent.', x-data-class: structure }
+                reviewNew: { type: boolean, description: 'New entries start hidden; false on create when absent.', x-data-class: structure }
+      responses:
+        '200':
+          description: The updated feed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarFeed' }
+        '400': { $ref: '#/components/responses/Validation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+    delete:
+      operationId: deleteCalendarFeed
+      tags: [rules]
+      summary: Remove a subscribed calendar
+      description: 'Role head_coach or club_admin. `entries=keep` turns the visible entries into entries made by hand and removes the hidden ones; `entries=delete` removes all of them. There is no default: ask the user.'
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+        - { name: entries, in: query, required: true, schema: { type: string, x-extensible-enum: [keep, delete] } }
+      responses:
+        '204': { description: Removed. }
+        '400': { $ref: '#/components/responses/Validation' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /calendar/feeds/{id}/sync:
+    post:
+      operationId: syncCalendarFeed
+      tags: [rules]
+      summary: Update a subscribed calendar now
+      description: 'Role head_coach or club_admin. A failed fetch is no HTTP error here: no entry changes and the reason is in `lastError`. The server also updates every feed about once an hour.'
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      responses:
+        '200':
+          description: The feed after the sync.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CalendarFeed' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '401': { $ref: '#/components/responses/Unauthenticated' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        "426": { $ref: '#/components/responses/ClientOutdated' }
+  /calendar/{id}:
+    patch:
+      operationId: patchCalendarEntry
+      tags: [rules]
+      summary: Change a calendar entry
+      description: "Role head_coach or club_admin. `trainingId` and `facilityId` are always replaced: absent or null clears the scope. At most one of them may be set (400 otherwise). `groupIds` replaces the groups; absent, they stay, unless `trainingId` or `facilityId` is set, which clears them. The other fields are optional. `hidden` hides or shows an entry of a subscribed calendar (400 `validation` on an entry made by hand). An entry that differs from `feedLabel`, `feedFrom` or `feedTo` keeps that part through every sync; a PATCH with these values goes back to following the source. A `feedGone` entry without a change of its own is removed by the next sync."
+      parameters:
+        - { $ref: '#/components/parameters/Id' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                hidden: { type: boolean, x-data-class: structure }
                 from: { type: string, format: date }
                 to: { type: string, format: date }
                 label: { type: string, minLength: 1 }
@@ -1795,7 +1910,7 @@ paths:
       operationId: deleteCalendarEntry
       tags: [rules]
       summary: Delete a calendar entry
-      description: Role head_coach or club_admin.
+      description: Role head_coach or club_admin. An entry of a subscribed calendar is remembered as deleted, so that no sync brings it back.
       parameters:
         - { $ref: '#/components/parameters/Id' }
       responses:
@@ -3117,6 +3232,28 @@ components:
           description: A `noTraining` entry with a facility suppresses every expected session in that facility.
         groupIds: { type: array, items: { type: string, format: uuid }, description: 'Optional, always sent by the server. The groups the entry is limited to; empty: no limit to groups. A `noTraining` entry with groups skips only their group sessions.', x-data-class: structure }
         kind: { $ref: '#/components/schemas/CalendarKind' }
+        feedId: { type: [string, 'null'], format: uuid, description: 'Optional, always sent by the server. The subscribed calendar the entry comes from; null: made by hand.', x-data-class: structure }
+        feedLabel: { type: [string, 'null'], description: 'Optional, always sent by the server. The label of the last import; null for an entry made by hand.', x-data-class: club_words }
+        feedFrom: { type: [string, 'null'], format: date, description: 'Optional, always sent by the server. The first day of the last import; null for an entry made by hand.', x-data-class: structure }
+        feedTo: { type: [string, 'null'], format: date, description: 'Optional, always sent by the server. The last day of the last import; null for an entry made by hand.', x-data-class: structure }
+        feedGone: { type: boolean, description: 'Optional, always sent by the server. The event is gone from the source; the entry stays because it was changed here.', x-data-class: structure }
+        hidden: { type: boolean, description: 'Optional, always sent by the server. A hidden entry counts nowhere: not in the plan, the preview or the affected sessions.', x-data-class: structure }
+    CalendarFeed:
+      type: object
+      required: [id, name, url, kind, noTraining, reviewNew, entryCount, hiddenCount, changedCount]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string, x-data-class: meta }
+        url: { type: string, x-data-class: meta }
+        kind: { $ref: '#/components/schemas/CalendarKind' }
+        noTraining: { type: boolean }
+        reviewNew: { type: boolean }
+        lastCheckedAt: { type: [string, 'null'], format: date-time }
+        lastSyncedAt: { type: [string, 'null'], format: date-time, description: The last good sync. }
+        lastError: { type: [string, 'null'], description: 'Why the last sync failed, null after a good one: `not_allowed`, `unreachable`, `http_status`, `too_large`, `not_ics`, `empty` or `too_many`.' }
+        entryCount: { type: integer, description: 'Entries of the feed, hidden and past ones included.' }
+        hiddenCount: { type: integer }
+        changedCount: { type: integer, description: 'Entries whose label or days differ from the import.' }
     CalendarKind:
       type: string
       x-extensible-enum: [school_holidays, public_holiday, facility_closed, competition, event]

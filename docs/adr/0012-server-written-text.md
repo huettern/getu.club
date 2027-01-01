@@ -51,6 +51,7 @@ Keys marked + are new; the others are written today. `fields` is the list of cha
 | `group.update` | `groupId`, `fields`+ | Gruppe «G» geändert: Stufe |
 | `group.regular_coaches` | `groupId`, `count`+ | Stammleitung von Gruppe «G» geändert (2 Einträge) |
 | `calendar.create`, `calendar.update`, `calendar.delete` | `entryId`, `from`+, `to`+ (after the change; of the deleted entry), `fields`+ on update | Kalendereintrag 01.02.2027 bis 14.02.2027 angelegt / geändert: Bezeichnung / entfernt |
+| `calendar_feed.create`, `calendar_feed.update`, `calendar_feed.delete`, `calendar_feed.sync` | `feedId`, `fields`+ on update, `entries` (`keep`, `delete`) on delete; never the link or the name | Kalender abonniert / Kalender-Abo geändert: Link / Kalender-Abo entfernt, Einträge behalten / Abonnierter Kalender aktualisiert |
 | `person.create` | `personId`, `roles`+ | Person «P» angelegt (Hauptleitung, J+S-Coach) |
 | `person.update` | `personId`, `fields`+, `roles`+ and `loginLocked`+ when changed | Person «P» geändert: Name, E-Mail, Rolle (Leitung), Login gesperrt |
 | `person.delete` | `personId`+ | Person «P» entfernt while the row stays; else Eine Person entfernt |

@@ -46,6 +46,7 @@ nav:
       - Recurring coaches, group closures and planned absences: adr/0029-planning-absences.md
       - Join links for coaches: adr/0030-join-links.md
       - API keys with read and write per area: adr/0031-api-keys.md
+      - Subscribed calendars (ICS): adr/0032-calendar-feeds.md
       - Writing a sport packet: packets.md
   - Data model:
       - Data inventory: privacy/data-inventory.md

@@ -1,6 +1,6 @@
 # Data inventory: every stored field today, its class and its fate
 
-Date: 2026-12-31 · Source: getu migrations `001`–`060` (`054` and `055`: ADR 0026 and 0027; `059` and `060`: ADR 0030 and 0031), plus the on-device storage of the phone key work (section «On the device») · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
+Date: 2027-01-01 · Source: getu migrations `001`–`061` (`054` and `055`: ADR 0026 and 0027; `059` and `060`: ADR 0030 and 0031), plus the on-device storage of the phone key work (section «On the device») · Classes: `meta`, `structure`, `club_words`, `personal`, `js` (crypto spec §3). "Fate" is what the v2 baseline (ADR 0001) does with it. Personal data of minors is marked **(M)**.
 
 ## Platform (global, no club_id)
 
@@ -79,6 +79,10 @@ The club keys the person holds (`clubKeys`, Android; `KeyModel`, iOS) stay in me
 | absence (person_id, date, kind) | coach availability | structure | keep (same caveat) |
 | participant_absence (person_id, date, kind) (`058`) | a participant announced as absent or maybe absent on a date, by member id, no reason; a hint, never attendance (ADR 0029) **(M)** | structure | keep 90 days after the date; listed in the threat model §7 |
 | calendar_entry_group (entry_id, group_id) (`058`) | groups a calendar entry is limited to | structure | keep |
+| *(new)* calendar_feed (`061`): `name`, `url` | a subscribed calendar (ADR 0032): its name and link. The link can be a secret address: only head_coach and club_admin read it, not support sessions, and it goes into no log | meta | new; stored in plaintext because the server fetches it; deleted when the feed is removed, and with the club |
+| *(new)* calendar_feed (`061`) settings and state; calendar_feed_skip (`feed_id`, `feed_key`) | `kind`, `no_training`, `review_new` (structure); `last_checked_at`, `last_synced_at`, `last_error` (a fixed code) (meta); the keys of deleted entries | structure / meta | new; deleted with the feed and with the club |
+| *(new)* calendar_entry.feed_id, feed_key, feed_from, feed_to, feed_gone, hidden (`061`); audit_log actions `calendar_feed.create`, `.update`, `.delete`, `.sync` (area `calendar`: ids, field names, `entries` `keep` or `delete`) | the link of an entry to its source event (`feed_key` is the event's UID, which the source chose) | structure | new; as the entry |
+| *(new)* calendar_entry.feed_label (`061`) | the label of the last import, published by the source | club_words | new; plaintext, because the server writes it (ADR 0032 decision 6, open for the contract release); as the entry |
 | attendance_day.kind, duration_min, saved_by/at | day type | structure | kind moves to activity; keep |
 | attendance_group (date, group, session_id, recorded_by/at, empty) | recorded or not; `empty` = no training / nobody there | structure | keep (server needs it for reminders) |
 | attendance_group.skipped (`040`) | «nicht erfasst»: training took place, who was present not recorded; set only while the group has no attendance rows, cleared by `empty` | structure | keep (flag on date and group, like `empty`) |
