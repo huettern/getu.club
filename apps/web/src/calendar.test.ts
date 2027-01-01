@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import type { CalendarEntry, Day } from './api'
-import { defaultNoTraining, filterEntries, planChunks, rangeLabel, scopeBody, scopeValue, targets } from './calendar'
+import { defaultNoTraining, FEED_ERRORS, feedErrorText, filterEntries, filterSource, isChanged, planChunks, rangeLabel, scopeBody, scopeValue, targets } from './calendar'
 
 test('scope encoding round-trips and clears the other id', () => {
   for (const v of ['all', 't:1', 'h:2']) expect(scopeValue(scopeBody(v))).toBe(v)
@@ -26,6 +26,28 @@ test('holidays default to no training, other kinds keep their effect', () => {
   expect(defaultNoTraining('school_holidays')).toBe(true)
   expect(defaultNoTraining('public_holiday')).toBe(true)
   expect(defaultNoTraining('event')).toBe(false)
+})
+
+test('source filter: all, by hand, one feed', () => {
+  const l = [{ feedId: null }, {}, { feedId: 'a' }, { feedId: 'b' }] as CalendarEntry[]
+  expect(filterSource(l, '')).toHaveLength(4)
+  expect(filterSource(l, 'manual')).toHaveLength(2)
+  expect(filterSource(l, 'b')).toEqual([{ feedId: 'b' }])
+})
+
+test('changed: label or a day differs from the import, never without a feed', () => {
+  const e = { feedId: 'a', label: 'Hallenputz', from: '2027-03-03', to: '2027-03-04', feedLabel: 'Hallenputz', feedFrom: '2027-03-03', feedTo: '2027-03-04' }
+  expect(isChanged(e)).toBe(false)
+  expect(isChanged({ ...e, label: 'Hallenputz ' })).toBe(false)
+  expect(isChanged({ ...e, label: 'Putztag' })).toBe(true)
+  expect(isChanged({ ...e, from: '2027-03-02' })).toBe(true)
+  expect(isChanged({ ...e, to: '2027-03-05' })).toBe(true)
+  expect(isChanged({ ...e, feedId: null, label: 'Putztag' })).toBe(false)
+})
+
+test('every feed error has a sentence, an unknown code a general one', () => {
+  for (const code of ['not_allowed', 'unreachable', 'http_status', 'too_large', 'not_ics', 'empty', 'too_many']) expect(feedErrorText(code)).toBe(FEED_ERRORS[code])
+  expect(feedErrorText('new_code')).toBe('Der Kalender konnte nicht gelesen werden.')
 })
 
 const now = new Date('2027-02-09T12:00:00Z')

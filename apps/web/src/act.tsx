@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { ApiError } from './api'
+import { FEED_ERRORS } from './calendar'
 import { keyState } from './crypto/store'
 
 const TEXT: Record<string, string> = {
@@ -29,6 +30,8 @@ const TEXT: Record<string, string> = {
   acting_ended: 'Die Ansicht ist beendet. Das wurde nicht gespeichert.',
   time_exists: 'Dieses Training hat an diesem Wochentag schon eine Zeit mit diesem Beginn.',
   mail_failed: 'Der Mailserver hat die Nachricht nicht angenommen. Prüfe die Mail-Einstellungen.',
+  feed_limit: 'Mehr als 20 abonnierte Kalender sind nicht möglich.',
+  ...Object.fromEntries(Object.entries(FEED_ERRORS).map(([code, text]) => [`feed_${code}`, text])),
   unknown: 'Das hat nicht geklappt. Versuche es nochmals.',
   // The rest are not server codes but the messages of errors thrown in this tab before anything is sent.
   keys_locked: 'Dein Schlüssel ist gesperrt. Entsperre ihn und versuche es nochmals.',

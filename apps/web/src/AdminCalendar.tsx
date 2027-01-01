@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { Affected, api, CalendarEntry, CalendarKind, Training } from './api'
+import { Affected, api, CalendarEntry, CalendarFeed, CalendarKind, Training } from './api'
 import { errText, Frozen, Live, useAct } from './act'
-import { defaultNoTraining, filterEntries, KINDS, Period, planChunks, rangeLabel, scopeBody, scopeValue, Target, targets } from './calendar'
+import { defaultNoTraining, filterEntries, filterSource, isChanged, KINDS, Period, planChunks, rangeLabel, scopeBody, scopeValue, Target, targets } from './calendar'
+import { CalendarFeeds } from './CalendarFeeds'
 import { formatDate, formatDay, today } from './dates'
 import { Gdot } from './Gdot'
 import { WithHelp } from './Help'
@@ -16,6 +17,7 @@ const PERIODS: [Period, string][] = [['upcoming', 'Ab heute'], ['past', 'Vergang
 const kindName = new Map(KINDS)
 
 type Draft = Omit<CalendarEntry, 'id'>
+const hideText = (e: Pick<CalendarEntry, 'hidden'>) => (e.hidden ? 'Einblenden' : 'Ausblenden')
 const blank = (): Draft => ({ label: '', kind: 'event', from: today(), to: today(), noTraining: false, trainingId: null, facilityId: null, groupIds: [] })
 const groupNames = (e: Pick<Draft, 'groupIds'>, trainings: Training[]) => `Gruppen: ${trainings.flatMap((t) => t.groups).filter((g) => e.groupIds?.includes(g.id)).map((g) => g.name).join(', ')}`
 
@@ -46,10 +48,13 @@ function Scope({ d, scopes, trainings, onChange }: { d: Draft; scopes: [string, 
 }
 
 /** Nothing is stored before «Speichern»; `onSave` gets the sessions to cancel, empty when nothing was asked or the answer is no. */
-function EntryForm({ entry, scopes, trainings, busy, onSave, onDelete, onClose }: { entry?: CalendarEntry; scopes: [string, string][]; trainings: Training[]; busy: boolean; onSave: (d: Draft, cancel: Target[]) => void; onDelete: () => void; onClose: () => void }) {
-  const [d, setD] = useState<Draft>(() => entry ?? blank())
+function EntryForm({ entry, feed, scopes, trainings, busy, onSave, onHide, onDelete, onClose }: { entry?: CalendarEntry; feed?: CalendarFeed; scopes: [string, string][]; trainings: Training[]; busy: boolean; onSave: (d: Draft, cancel: Target[], opened: Draft) => void; onHide: () => void; onDelete: () => void; onClose: () => void }) {
+  const [opened] = useState<Draft>(() => entry ?? blank())
+  const [d, setD] = useState<Draft>(opened)
   const set = (x: Partial<Draft>) => setD((old) => ({ ...old, ...x }))
-  const chunks = d.noTraining && d.from && d.to ? planChunks(d.from, d.to) : []
+  const [taken, setTaken] = useState(false) // «Original übernehmen» was used and nothing is saved yet.
+  // A hidden entry counts nowhere, so no training has to give way to it.
+  const chunks = d.noTraining && !entry?.hidden && d.from && d.to ? planChunks(d.from, d.to) : []
   const plan = useQuery({
     queryKey: ['plan-range', chunks],
     queryFn: async () => (await Promise.all(chunks.map(([a, b]) => api.plan(a, b)))).flat(),
@@ -64,7 +69,21 @@ function EntryForm({ entry, scopes, trainings, busy, onSave, onDelete, onClose }
   const led = new Set(found.filter((t) => t.led).map((t) => t.date)).size
   const ready = !!d.label.trim() && !!d.from && d.from <= d.to && !(chunks.length && plan.isLoading) && (!found.length || answered)
   return (
-    <form className="cal-form" onSubmit={(e) => (e.preventDefault(), ready && !busy && onSave(d, found.length && answer.cancel ? found : []))}>
+    <form className="cal-form" onSubmit={(e) => (e.preventDefault(), ready && !busy && onSave(d, found.length && answer.cancel ? found : [], opened))}>
+      {entry?.feedId && (
+        <div className="cal-source">
+          <p>Aus dem abonnierten Kalender{feed && ` «${feed.name}»`}. Was du hier änderst, bleibt beim Aktualisieren erhalten.</p>
+          {entry.hidden && <p>Ausgeblendet: Der Eintrag zählt weder im Plan noch in den Apps.</p>}
+          {entry.feedGone && <p>Im abonnierten Kalender gibt es diesen Eintrag nicht mehr.</p>}
+          {isChanged(entry) && (
+            <p>
+              Im Original: {entry.feedLabel}, {rangeLabel(entry.feedFrom ?? entry.from, entry.feedTo ?? entry.to)}{' '}
+              <Frozen><button type="button" className="link" onClick={() => (set({ label: entry.feedLabel ?? entry.label, from: entry.feedFrom ?? entry.from, to: entry.feedTo ?? entry.to }), setTaken(true))}>Original übernehmen</button></Frozen>
+            </p>
+          )}
+          <p role="status" className="note">{taken ? 'Original eingesetzt. Noch nicht gespeichert.' : ''}</p>
+        </div>
+      )}
       <Frozen>
         <div className="cal-fields">
           <label>Bezeichnung<input autoFocus value={d.label} onChange={(e) => set({ label: e.target.value })} /></label>
@@ -87,7 +106,12 @@ function EntryForm({ entry, scopes, trainings, busy, onSave, onDelete, onClose }
       <div className="row start">
         <button data-write type="submit" className="btn primary" disabled={!ready || busy}>Speichern</button>
         <button type="button" className="btn" onClick={onClose}>Abbrechen</button>
-        {entry && <button data-write type="button" className="link cal-del" onClick={onDelete}>Eintrag löschen</button>}
+        {entry && (
+          <span className="cal-del">
+            {entry.feedId && <button data-write type="button" className="link" onClick={onHide}>{hideText(entry)}</button>}
+            <button data-write type="button" className="link" onClick={onDelete}>Eintrag löschen</button>
+          </span>
+        )}
       </div>
     </form>
   )
@@ -101,7 +125,12 @@ export function AdminCalendar() {
   const [open, setOpen] = useState<string | null>(null) // An entry id, or 'new'.
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState('')
-  const entries = useQuery({ queryKey: ['calendar'], queryFn: api.calendar })
+  const [chosenSource, setSource] = useState('')
+  const [showHidden, setShowHidden] = useState(false)
+  const filters = useRef<HTMLDivElement>(null)
+  // Its own key: `['calendar']` is the list without hidden entries, which coaches read too.
+  const entries = useQuery({ queryKey: ['calendar-all'], queryFn: api.calendarAll })
+  const feeds = useQuery({ queryKey: ['calendar-feeds'], queryFn: api.calendarFeeds })
   const affected = useQuery({ queryKey: ['calendar-affected'], queryFn: api.affected })
   const trainings = useQuery({ queryKey: ['trainings'], queryFn: api.trainings })
   const halls = useQuery({ queryKey: ['halls'], queryFn: api.facilities })
@@ -114,18 +143,27 @@ export function AdminCalendar() {
   ]
   const scopesFor = (e?: CalendarEntry) => (!e || scopeValue(e) === 'groups' || scopes.some(([k]) => k === scopeValue(e)) ? scopes : [...scopes, [scopeValue(e), 'Archiviert'] as [string, string]])
   const scopeText = (e: CalendarEntry) => (scopeValue(e) === 'groups' ? groupNames(e, trainings.data) : new Map(scopesFor(e)).get(scopeValue(e)))
-  const rows = filterEntries(entries.data, period, kind, today())
+  const feedOf = new Map((feeds.data ?? []).map((x) => [x.id, x]))
+  const source = chosenSource === 'manual' || feedOf.has(chosenSource) ? chosenSource : '' // A removed feed leaves the filter.
+  const matching = filterSource(filterEntries(entries.data, period, kind, today()), source)
+  const hidden = matching.filter((e) => e.hidden).length
+  const rows = showHidden ? matching : matching.filter((e) => !e.hidden)
+  const sourceName = (e: CalendarEntry) => (e.feedId ? feedOf.get(e.feedId)?.name ?? 'Abonniert' : 'Manuell')
+  const fromFeed = rows.some((e) => e.feedId)
   const entry = entries.data.find((e) => e.id === open)
   const list: Affected[] = affected.data ?? []
   const show = (id: string | null) => (setFailed(''), setOpen(id))
 
-  const save = (d: Draft, cancel: Target[]) => run(async () => {
+  const save = (d: Draft, cancel: Target[], opened: Draft) => run(async () => {
     setBusy(true)
     setFailed('')
     try {
       // Every PATCH states its scope, or the server widens it.
       const body = { label: d.label.trim(), kind: d.kind, from: d.from, to: d.to, noTraining: d.noTraining, ...scopeBody(scopeValue(d), d.groupIds) }
-      await (entry ? api.patchCalendar(entry.id, body) : api.createCalendar(body))
+      // Only what was changed in the form: a sync may have moved the entry since it was opened, and old values would count as changed here.
+      const { label, from, to, ...rest } = body
+      const edit = { ...rest, ...(label !== opened.label.trim() && { label }), ...((from !== opened.from || to !== opened.to) && { from, to }) }
+      await (entry ? api.patchCalendar(entry.id, edit) : api.createCalendar(body))
       setOpen(null) // The entry is stored: a second «Speichern» must not create it again.
       let done = 0
       try {
@@ -143,29 +181,50 @@ export function AdminCalendar() {
       setBusy(false)
     }
   }, (m) => m, 'calendar save')
-  const remove = (e: CalendarEntry) => confirm(`Eintrag «${e.label}» entfernen?`) && run(async () => (await api.deleteCalendar(e.id), setOpen(null)), 'Entfernt.')
+  const remove = (e: CalendarEntry) =>
+    confirm(e.feedId ? `Eintrag «${e.label}» löschen? Er kommt beim nächsten Aktualisieren nicht zurück. «Ausblenden» kannst du dagegen jederzeit rückgängig machen.` : `Eintrag «${e.label}» entfernen?`) &&
+    run(async () => (await api.deleteCalendar(e.id), setOpen(null)), 'Entfernt.')
+  // A PATCH states its scope, or the server widens it.
+  const hide = (e: CalendarEntry) => run(async () => {
+    await api.patchCalendar(e.id, { hidden: !e.hidden, ...scopeBody(scopeValue(e), e.groupIds) })
+    // The row and its button leave the list, so the focus needs another place.
+    if (!e.hidden && !showHidden && !open) filters.current?.focus({ preventScroll: true })
+  }, e.hidden ? 'Eingeblendet.' : 'Ausgeblendet.', 'calendar hide ' + e.id)
 
   const title = entry ? `${entry.label} bearbeiten` : 'Eintrag hinzufügen'
-  const form = (open === 'new' || entry) && <EntryForm key={open} entry={entry} scopes={scopesFor(entry)} trainings={trainings.data} busy={busy} onSave={save} onDelete={() => entry && remove(entry)} onClose={() => show(null)} />
+  const form = (open === 'new' || entry) && <EntryForm key={open} entry={entry} feed={feedOf.get(entry?.feedId ?? '')} scopes={scopesFor(entry)} trainings={trainings.data} busy={busy} onSave={save} onHide={() => entry && hide(entry)} onDelete={() => entry && remove(entry)} onClose={() => show(null)} />
   return (
     <section>
       <div className="row"><WithHelp id="kalender"><h2>Kalender</h2></WithHelp><button data-write type="button" className="btn primary" onClick={() => show('new')}>Eintrag hinzufügen</button></div>
       <p className="muted">Ferien, Feiertage, gesperrte Hallen und Anlässe</p>
-      <div className="filters">
+      <CalendarFeeds feeds={feeds.data} failed={feeds.isError} run={run} />
+      <div className="filters" ref={filters} tabIndex={-1}>
         <Segmented label="Zeitraum" value={period} onChange={(v) => setPeriod(v as Period)} options={opts(PERIODS)} />
         <Select label="Art" value={kind} onChange={(v) => setKind(v as CalendarKind | '')} options={[{ value: '', label: 'Alle Arten' }, ...opts(KINDS)]} />
+        {feedOf.size > 0 && <Select label="Quelle" value={source} onChange={setSource} options={[{ value: '', label: 'Alle Quellen' }, { value: 'manual', label: 'Manuell' }, ...(feeds.data ?? []).map((x) => ({ value: x.id, label: x.name }))]} />}
+        {hidden > 0 && <label className="check"><input type="checkbox" role="switch" className="onoff" checked={showHidden} onChange={(e) => setShowHidden(e.target.checked)} />Ausgeblendete zeigen ({hidden})</label>}
       </div>
       {rows.length > 0 && (
         <div className="scroll">
           <table className="plan cal-list">
-            <thead><tr><th scope="col">Eintrag</th><th scope="col">Wann</th><th scope="col">Gilt für</th><th scope="col">Wirkung</th></tr></thead>
+            <thead><tr><th scope="col">Eintrag</th><th scope="col">Wann</th><th scope="col">Gilt für</th><th scope="col">Wirkung</th><th scope="col">Quelle</th>{fromFeed && <th scope="col">Aktion</th>}</tr></thead>
             <tbody>
               {rows.map((e) => (
-                <tr key={e.id}>
-                  <th scope="row"><button type="button" className="link" aria-expanded={open === e.id} onClick={() => show(e.id)}>{e.label}</button><small className="muted">{kindName.get(e.kind)}</small></th>
+                <tr key={e.id} className={e.hidden ? 'muted' : undefined}>
+                  <th scope="row">
+                    <button type="button" className="link" aria-expanded={open === e.id} onClick={() => show(e.id)}>{e.label}</button>
+                    <small className="muted">
+                      {kindName.get(e.kind)}
+                      {isChanged(e) && <span className="tag">angepasst</span>}
+                      {e.feedGone && <span className="tag">im Original entfernt</span>}
+                      {e.hidden && <span className="tag">ausgeblendet</span>}
+                    </small>
+                  </th>
                   <td>{rangeLabel(e.from, e.to)}</td>
                   <td>{scopeText(e)}</td>
                   <td>{e.noTraining ? 'Kein Training' : 'Nur Hinweis'}</td>
+                  <td><span className="phn">Quelle: </span>{sourceName(e)}</td>
+                  {fromFeed && <td>{e.feedId && <button data-write type="button" className="link" aria-label={`${e.label}, ${rangeLabel(e.from, e.to)} ${hideText(e).toLowerCase()}`} onClick={() => hide(e)}>{hideText(e)}</button>}</td>}
                 </tr>
               ))}
             </tbody>

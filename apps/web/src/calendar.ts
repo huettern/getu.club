@@ -17,6 +17,25 @@ export const scopeBody = (v: string, groupIds: string[] = []) => ({ trainingId: 
 export const filterEntries = (list: CalendarEntry[], period: Period, kind: CalendarKind | '', today: string) =>
   list.filter((e) => (period === 'all' || (period === 'past' ? e.to < today : e.to >= today)) && (!kind || e.kind === kind))
 
+/** `source` is `''` for all, `manual` for entries made by hand, else a feed id. */
+export const filterSource = (list: CalendarEntry[], source: string) => list.filter((e) => !source || (source === 'manual' ? !e.feedId : e.feedId === source))
+
+/** Label or days differ from the last import, so the next sync leaves them alone (docs/adr/0032-calendar-feeds.md §2). */
+export const isChanged = (e: Pick<CalendarEntry, 'feedId' | 'feedLabel' | 'feedFrom' | 'feedTo' | 'label' | 'from' | 'to'>) =>
+  !!e.feedId && (e.label.trim() !== (e.feedLabel ?? e.label).trim() || e.from !== (e.feedFrom ?? e.from) || e.to !== (e.feedTo ?? e.to))
+
+/** Why a link could not be read: `lastError` of a feed, and the problem code `feed_<error>` of adding or changing one. */
+export const FEED_ERRORS: Record<string, string> = {
+  not_allowed: 'Dieser Link ist nicht erlaubt. Er muss mit https:// oder webcal:// beginnen, öffentlich erreichbar sein und darf keinen Benutzernamen enthalten.',
+  unreachable: 'Die Adresse ist nicht erreichbar. Prüfe den Link oder versuche es später nochmals.',
+  http_status: 'Der Server hinter dem Link hat den Kalender nicht herausgegeben. Prüfe, ob der Link noch stimmt.',
+  too_large: 'Die Kalenderdatei ist grösser als 5 MB.',
+  not_ics: 'Unter diesem Link liegt kein Kalender im ICS-Format.',
+  empty: 'Die Datei enthält keinen lesbaren Termin.',
+  too_many: 'Der Kalender hat mehr als 2000 Einträge.',
+}
+export const feedErrorText = (code: string) => FEED_ERRORS[code] ?? 'Der Kalender konnte nicht gelesen werden.'
+
 /** «8. bis 19. Feb. 2027»: the month and year of the first day are left out where the last day has the same. */
 export const rangeLabel = (from: string, to: string) => {
   const [a, b] = [formatShort(from), formatShort(to)]

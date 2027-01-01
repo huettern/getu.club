@@ -10,6 +10,7 @@ const FIELDS: Record<string, string> = {
   name: 'Name', color: 'Farbe', pos: 'Reihenfolge', archived: 'Archiv', resources: 'Geräte', weekday: 'Tag', startTime: 'Beginn', endTime: 'Ende', hallId: 'Halle', facilityId: 'Halle',
   level: 'Stufe', coachesNeeded: 'Leiter benötigt', rotation: 'Rotation', perSession: 'Geräte pro Training', trainingId: 'Training', from: 'Von', to: 'Bis', label: 'Bezeichnung',
   noTraining: 'Wirkung', kind: 'Art', status: 'Status', disciplines: 'Geräte', email: 'E-Mail', roles: 'Rolle', loginLocked: 'Login-Sperre',
+  hidden: 'Ausgeblendet', url: 'Link', reviewNew: 'Neue Einträge ausblenden',
   firstName: 'Vorname', lastName: 'Nachname', coachFunction: 'Funktion', jsNumber: 'J+S-Nummer',
 }
 const SETTINGS: Record<string, string> = {
@@ -94,6 +95,10 @@ export const auditSentence = (e: Pick<AuditEntry, 'action' | 'detail'>, n: Audit
     case 'calendar.create': return `${calendar()} angelegt`
     case 'calendar.update': return changed(calendar())
     case 'calendar.delete': return `${calendar()} entfernt`
+    case 'calendar_feed.create': return 'Kalender abonniert'
+    case 'calendar_feed.update': return changed('Kalender-Abo')
+    case 'calendar_feed.delete': return `Kalender-Abo entfernt${d.entries === 'keep' ? ', Einträge behalten' : d.entries === 'delete' ? ', Einträge gelöscht' : ''}`
+    case 'calendar_feed.sync': return 'Abonnierter Kalender aktualisiert'
     case 'person.create': return `Person ${P()} angelegt${roleNames(d.roles) && ` (${roleNames(d.roles)})`}`
     case 'person.update': return changed(`Person ${P()}`)
     case 'person.delete': return n.people.has(d.personId) ? `Person ${P()} entfernt` : 'Eine Person entfernt'

@@ -138,8 +138,13 @@ export type BoardEntry = { slot: CoachSlot; session: SessionBase; groupSession: 
 export type Absence = { date: string; kind: 'A' | 'E' | 'P' }
 export type HeadCoach = { id: string; name: string; email: string | null }
 export type CalendarKind = 'school_holidays' | 'public_holiday' | 'facility_closed' | 'competition' | 'event'
-export type CalendarEntry = { id: string; from: string; to: string; label: string; noTraining: boolean; trainingId: string | null; facilityId: string | null; groupIds?: string[]; kind: CalendarKind }
+export type CalendarEntry = { id: string; from: string; to: string; label: string; noTraining: boolean; trainingId: string | null; facilityId: string | null; groupIds?: string[]; kind: CalendarKind
+  // Set on an entry from a subscribed calendar (docs/adr/0032-calendar-feeds.md): the feed, the values of its last import and what was done with it here.
+  feedId?: string | null; feedLabel?: string | null; feedFrom?: string | null; feedTo?: string | null; feedGone?: boolean; hidden?: boolean }
 export type CalendarBody = Partial<Omit<CalendarEntry, 'id'>>
+/** A subscribed ICS calendar; `lastSyncedAt` is the last good sync and `lastError` a code, see `FEED_ERRORS` in `calendar.ts`. */
+export type CalendarFeed = { id: string; name: string; url: string; kind: CalendarKind; noTraining: boolean; reviewNew: boolean; lastCheckedAt?: string | null; lastSyncedAt?: string | null; lastError?: string | null; entryCount: number; hiddenCount: number; changedCount: number }
+export type CalendarFeedBody = Pick<CalendarFeed, 'name' | 'url' | 'kind' | 'noTraining' | 'reviewNew'>
 export type Affected = { date: string; training: { id: string; name: string }; entry: { id: string; label: string }; groups?: PersonRef[] }
 
 export type FacilityRef = { id: string; name: string }
@@ -653,6 +658,13 @@ export const api = {
   createFacility: async (body: { name: string }) => read(req<Facility>('POST', '/facilities', await seal(body, (d, k, b) => d.createFacility(k, b))), (d, k, r) => d.openFacility(k, r)),
   patchFacility: async (id: string, body: Partial<Pick<Facility, 'name' | 'resources'>>) => read(req<Facility>('PATCH', `/facilities/${id}`, await seal(body, (d, k, b) => d.sealFacility(k, id, b))), (d, k, r) => d.openFacility(k, r)),
   calendar: () => read(req<CalendarEntry[]>('GET', '/calendar?from=2000-01-01&to=2100-12-31'), (d, k, r) => d.openCalendars(k, r)),
+  /** With the hidden entries, for the administration only: coaches get 403 for `hidden=true`. */
+  calendarAll: () => read(req<CalendarEntry[]>('GET', '/calendar?from=2000-01-01&to=2100-12-31&hidden=true'), (d, k, r) => d.openCalendars(k, r)),
+  calendarFeeds: () => req<CalendarFeed[]>('GET', '/calendar/feeds'),
+  createCalendarFeed: (body: CalendarFeedBody) => req<CalendarFeed>('POST', '/calendar/feeds', body),
+  patchCalendarFeed: (id: string, body: CalendarFeedBody) => req<CalendarFeed>('PATCH', `/calendar/feeds/${id}`, body),
+  deleteCalendarFeed: (id: string, entries: 'keep' | 'delete') => req<void>('DELETE', `/calendar/feeds/${id}?entries=${entries}`),
+  syncCalendarFeed: (id: string) => req<CalendarFeed>('POST', `/calendar/feeds/${id}/sync`),
   createCalendar: async (body: CalendarBody & Pick<CalendarEntry, 'from' | 'to' | 'label'>) => read(req<CalendarEntry>('POST', '/calendar', await seal(body, (d, k, b) => d.createCalendar(k, b))), (d, k, r) => d.openCalendar(k, r)),
   patchCalendar: async (id: string, body: CalendarBody & Pick<CalendarEntry, 'trainingId' | 'facilityId'>) => read(req<CalendarEntry>('PATCH', `/calendar/${id}`, await seal(body, (d, k, b) => d.sealCalendar(k, id, b))), (d, k, r) => d.openCalendar(k, r)),
   deleteCalendar: (id: string) => req<void>('DELETE', `/calendar/${id}`),

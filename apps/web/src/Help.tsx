@@ -41,6 +41,7 @@ export const TOPICS = {
   leiterplanung: whole('leiterplanung', 'Leiterplanung', 'Hier übernimmst du offene Trainings und gibst deine ab.'),
   'meine-einsaetze': whole('leiterplanung', 'Meine Einsätze', 'Deine nächsten Trainings, deine Verfügbarkeit und deine bisherigen Einsätze.'),
   kalender: whole('admin-kalender', 'Kalender', 'Ferien, Feiertage, Hallensperrungen und Anlässe, die der Plan berücksichtigt.'),
+  abonnieren: t('admin-kalender', 'Abonnierte Kalender', 'Die App liest einen veröffentlichten Kalender (ICS) stündlich. Was du hier änderst oder ausblendest, bleibt.'),
   turnerinnen: whole('admin-turnerinnen', 'Turner:innen und Gruppen', 'Turner:innen hinzufügen und ihren Gruppen zuteilen.'),
   'wieder-oeffnen': t('wettkaempfe', 'Wieder öffnen', 'Öffnet einen abgeschlossenen Wettkampf wieder. Er verschwindet aus der Jahresrangliste, bis du ihn erneut abschliesst.'),
 }
