@@ -113,7 +113,7 @@ export function scheduleRoutes(api: FastifyInstance, db: Db) {
       `SELECT d::date::text AS date, c.id, c.label, c.no_training AS "noTraining", c.training_id AS "trainingId", c.facility_id AS "hallId",
          (SELECT COALESCE(json_agg(json_build_object('id', g.id, 'name', g.name) ORDER BY g.pos, g.name), '[]') FROM calendar_entry_group cg JOIN training_group g ON g.id = cg.group_id WHERE cg.entry_id = c.id) AS groups
        FROM calendar_entry c, generate_series(greatest(c.from_date, $1::date), least(c.to_date, $2::date), interval '1 day') d
-       WHERE c.from_date <= $2 AND c.to_date >= $1 ORDER BY d, c.from_date, c.label`,
+       WHERE NOT c.hidden AND c.from_date <= $2 AND c.to_date >= $1 ORDER BY d, c.from_date, c.label`,
       [from, to],
     )).rows;
     const absences = (await db.query(`SELECT a.date::text AS date, a.kind, json_build_object('id', p.id, 'name', p.name) AS person FROM absence a JOIN person p ON p.id = a.person_id WHERE a.date BETWEEN $1 AND $2 AND a.kind <> 'P' ORDER BY p.name`, [from, to])).rows;

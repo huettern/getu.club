@@ -4,6 +4,7 @@ import { backupRecipients, startBackupTimer } from "./backup.js";
 import { purgePlatformAudit } from "./audit.js";
 import { purgeDeletedClubs } from "./clubs.js";
 import { purgeClosedAcceptances } from "./crypto.js";
+import { startCalendarFeedWorker } from "./calendarFeeds.js";
 import { assertPreloginSecret, purgeRegistrations } from "./auth.js";
 import { purgeFeedback, sealStoredFeedback } from "./feedback.js";
 import { purgeJoins } from "./join.js";
@@ -84,6 +85,7 @@ setInterval(() => purgePlatformAudit(pool, new Date()).catch((e) => console.erro
 // The support logs keep 2 years (spec §9), also on the owner connection; the end of an expired grant is written on the app connection every minute.
 setInterval(() => pruneLogs(pool, new Date()).catch((e) => console.error("support log prune:", logErr(e))), 3600_000).unref();
 startGrantWorker(appPool);
+startCalendarFeedWorker(appPool);
 const fcm = process.env.FCM_SERVICE_ACCOUNT_FILE ? fcmTransport(process.env.FCM_SERVICE_ACCOUNT_FILE) : null;
 const apns = process.env.APNS_KEY_FILE ? apnsTransport({ keyFile: process.env.APNS_KEY_FILE, keyId: process.env.APNS_KEY_ID ?? "", teamId: process.env.APNS_TEAM_ID ?? "", topic: process.env.APNS_TOPIC ?? "", sandbox: process.env.APNS_SANDBOX === "true" }) : null;
 if (!fcm) console.log("FCM_SERVICE_ACCOUNT_FILE is not set: Android reminders are not sent.");

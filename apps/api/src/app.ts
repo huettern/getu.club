@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from "fastify";
 import type pg from "pg";
 import { apiKeyRoutes } from "./apiKeys.js";
 import { attendanceRoutes } from "./attendance.js";
+import { calendarFeedRoutes } from "./calendarFeeds.js";
 import { audit } from "./audit.js";
 import { reminderRoutes } from "./reminders.js";
 import { authRoutes } from "./auth.js";
@@ -49,7 +50,7 @@ export type Config = {
   mailEnabled: boolean; smtpHost: string; smtpPort: number; smtpUser: string; smtpPassword: string; mailFrom: string;
 };
 
-const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", key_missing: "No account key", key_exists: "Account key exists", password_upgrade_required: "Password upgrade required", unlock_exists: "Unlock method exists", last_fallback: "Last fallback unlock", roster_stale: "Roster changed meanwhile", wraps_incomplete: "Key wraps incomplete", key_epoch_stale: "Key epoch stale", privacy_version_stale: "Privacy version stale", privacy_acceptance_required: "Privacy agreement not accepted", account_shared: "Account belongs to other clubs", js_place_missing: "Course has no place", support_inactive: "Support access ended", contest_not_live: "Contest is not live", acting_ended: "Acting has ended", registration_closed: "Registration is closed", grades_exist: "Grades would be deleted" };
+const TITLES: Record<string, string> = { feature_off: "Feature switched off", club_suspended: "Club suspended", unauthenticated: "Not logged in", forbidden: "Forbidden", not_found: "Not found", validation: "Invalid input", preview_stale: "Preview is stale", discipline_clash: "Discipline clash", login_locked: "Too many failed logins", rate_limited: "Too many requests", mass_withdrawal: "Mass withdrawal", list_stale: "List changed meanwhile", club_required: "No club chosen", client_outdated: "Client outdated", key_missing: "No account key", key_exists: "Account key exists", password_upgrade_required: "Password upgrade required", unlock_exists: "Unlock method exists", last_fallback: "Last fallback unlock", roster_stale: "Roster changed meanwhile", wraps_incomplete: "Key wraps incomplete", key_epoch_stale: "Key epoch stale", privacy_version_stale: "Privacy version stale", privacy_acceptance_required: "Privacy agreement not accepted", account_shared: "Account belongs to other clubs", js_place_missing: "Course has no place", support_inactive: "Support access ended", contest_not_live: "Contest is not live", acting_ended: "Acting has ended", registration_closed: "Registration is closed", grades_exist: "Grades would be deleted", feed_limit: "Too many subscribed calendars", feed_not_allowed: "Link not allowed", feed_unreachable: "Link not reachable", feed_http_status: "The source answered with an error", feed_too_large: "File too large", feed_not_ics: "Not a calendar file", feed_empty: "Calendar without events", feed_too_many: "Too many events" };
 
 /** Request log fields as Fastify's default, but with the route pattern instead of the URL, because invite, reset, registration and device tokens sit in paths. */
 export const logReq = (req: any) => ({
@@ -144,7 +145,7 @@ export function buildApp(db: Db, cfg: Config) {
           return { status: "ok", env: cfg.appEnv, version: cfg.version };
         });
         authRoutes(api, db, cfg);
-        if (isV2Api(api)) { cryptoRoutes(api, db, cfg); supportRoutes(api, db, cfg); apiKeyRoutes(api, db); joinRoutes(api, db, cfg); }
+        if (isV2Api(api)) { cryptoRoutes(api, db, cfg); supportRoutes(api, db, cfg); apiKeyRoutes(api, db); joinRoutes(api, db, cfg); calendarFeedRoutes(api, db); }
         systemRoutes(api, db, cfg);
         platformRoutes(api, db, cfg);
         scheduleRoutes(api, db);

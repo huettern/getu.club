@@ -122,6 +122,7 @@ const V2_BODY: Record<string, (i: Record<string, string | number>) => unknown> =
   "POST /trainings/{id}/times": (i) => ({ weekday: 3, startTime: "18:00", endTime: "19:00", facilityId: i.hall }),
   "PATCH /groups/{id}": () => ({ name: `${MARK} hacked` }),
   "PATCH /calendar/{id}": () => ({ label: `${MARK} hacked` }),
+  "PATCH /calendar/feeds/{id}": () => ({ name: `${MARK} hacked` }),
   "POST /sessions": (i) => ({ trainingId: i.training, date: "2026-12-02", startTime: "18:00", endTime: "19:00", facilityId: i.hall }),
   "POST /packets/getu/element-lists": (i) => ({ kind: "list", name: "x", apparatus: "BO", category: null, items: [{ elementId: i.element, note: null }], people: [i.gymnast], groups: [i.group] }),
   "PUT /packets/getu/element-lists/{id}": () => ({ kind: "list", name: `${MARK} hacked`, apparatus: "BO", category: null, items: [], people: [], groups: [], updatedAt: "2026-11-13T10:00:00Z" }),
@@ -166,6 +167,8 @@ beforeAll(async () => {
   await ins("absence", { person_id: ids.person, date: "2026-11-13", kind: "A" }, "date");
   ids.calendar = await ins("calendar_entry", { from_date: "2026-11-13", to_date: "2026-11-13", label: `${MARK} Termin` });
   await ins("calendar_entry_group", { entry_id: ids.calendar, group_id: ids.group }, "group_id");
+  ids.feed = await ins("calendar_feed", { name: `${MARK} Büro`, url: "https://example.org/BMARK.ics", kind: "event", no_training: false, review_new: false });
+  await ins("calendar_feed_skip", { feed_id: ids.feed, feed_key: `${MARK} key` }, "feed_id");
   await ins("attendance_day", { date: "2026-11-13", kind: "Training", saved_by: ids.person }, "date");
   await ins("attendance_leader", { date: "2026-11-13", group_id: ids.group, person_id: ids.person }, "date");
   ids.course = await ins("js_course", { name: `${MARK} Kurs`, date_from: "2026-08-01", date_to: "2027-07-31" });
@@ -260,12 +263,13 @@ describe.each(VERSIONS)("club isolation over every route of the %s contract", (v
         if (PARAM[name] && !(name === "sha256")) return PARAM[name]();
         if (name === "sha256") { withB = true; return String(ids.sha); }
         const seg = path.split("/");
+        if (seg[1] === "calendar" && seg[2] === "feeds") { withB = true; return String(ids.feed); }
         const r = v === "v2" ? (seg[1] === "packets" ? V2_PACKET[seg[3]] : V2_RESOURCE[seg[1]]) ?? RESOURCE[seg[1]] : RESOURCE[seg[1]];
         if (!r) throw new Error(`no B id for ${key}: add its resource to RESOURCE`);
         withB = true;
         return String(ids[r]);
       });
-      const query = key === "DELETE /participants/{id}/absences" ? "?from=2026-11-13&to=2026-11-13" : /^GET \/(pay|me\/einsaetze)/.test(key) && key !== "GET /pay/rates" ? "?from=2026-11-01&to=2026-11-13" : ["GET /plan", "GET /attendance/calendar"].includes(key) ? "?from=2026-11-13&to=2026-11-13" : key.includes("/calendar/affected") ? "" : /^GET \/attendance\/export/.test(key) ? "?format=nds&from=2026-11-13&to=2026-11-13" : key.startsWith("GET /attendance/export") ? "?format=nds&from=2026-11-13&to=2026-11-13" : /^(GET \/attendance|GET \/coach-slots)$/.test(key) ? (path === "/attendance" ? "?date=2026-11-13" : "?state=open") : "";
+      const query = key === "DELETE /participants/{id}/absences" ? "?from=2026-11-13&to=2026-11-13" : /^GET \/(pay|me\/einsaetze)/.test(key) && key !== "GET /pay/rates" ? "?from=2026-11-01&to=2026-11-13" : ["GET /plan", "GET /attendance/calendar"].includes(key) ? "?from=2026-11-13&to=2026-11-13" : key.includes("/calendar/affected") ? "" : key === "DELETE /calendar/feeds/{id}" ? "?entries=delete" : /^GET \/attendance\/export/.test(key) ? "?format=nds&from=2026-11-13&to=2026-11-13" : key.startsWith("GET /attendance/export") ? "?format=nds&from=2026-11-13&to=2026-11-13" : /^(GET \/attendance|GET \/coach-slots)$/.test(key) ? (path === "/attendance" ? "?date=2026-11-13" : "?state=open") : "";
       const body = bodyOf(key)?.(ids);
       const res = await lea(method as any, url + query, method === "GET" || method === "DELETE" ? undefined : (body ?? {}));
       const text = res.body;

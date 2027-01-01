@@ -130,7 +130,7 @@ export async function supportGate(req: FastifyRequest, db: Db, s: { accountId: s
   const g = s.clubId ? await grantRow(db, s.supportGrantId) : undefined;
   const sp: Support = req.support = { grantId: s.supportGrantId, clubId: s.clubId ?? "", accountId: s.accountId, name: await accountName(db, s.accountId), active: isActive(g), scopes: g?.scopes ?? [] };
   const key = `${req.method === "HEAD" ? "GET" : req.method} ${url.replace(/^\/api\/v2/, "")}`;
-  if (!s.platformAdmin || !s.clubId || !url.startsWith("/api/v2/") || key === "GET /club/reseal" || (club !== true && !OPEN.has(key))) throw forbidden(); // v1 has no support session
+  if (!s.platformAdmin || !s.clubId || !url.startsWith("/api/v2/") || key === "GET /club/reseal" || key === "GET /calendar/feeds" || (club !== true && !OPEN.has(key))) throw forbidden(); // v1 has no support session
   if (req.method !== "GET" && req.method !== "HEAD" && !OPEN.has(key)) throw forbidden();
   if (!sp.active) {
     if (club === true) throw new HttpError(403, "support_inactive");

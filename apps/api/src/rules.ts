@@ -6,6 +6,7 @@ import { tx, type Db, type Q } from "./db.js";
 import { HttpError } from "./errors.js";
 import { courseClash } from "./jsScope.js";
 import { patchRow } from "./schedule.js";
+import { lockFeedOfEntry } from "./calendarFeeds.js";
 import { isV2Api } from "./edge.js";
 import type { Recurrence } from "./plan.js";
 import { fromV1, groupToWire, isV2, mapKeys, RESOURCES, toV1 } from "./codes.js";
@@ -76,7 +77,7 @@ const hallById = async (q: Q, id: string) => {
   return hallV1(h);
 };
 
-const calSql = () => `SELECT id, from_date::text AS "from", to_date::text AS "to", label${ctCols("label_ct")}, no_training AS "noTraining", training_id AS "trainingId", facility_id AS "hallId", kind${isV2() ? `, ARRAY(SELECT g.group_id FROM calendar_entry_group g WHERE g.club_id = calendar_entry.club_id AND g.entry_id = calendar_entry.id ORDER BY g.group_id) AS "groupIds"` : ""} FROM calendar_entry`;
+const calSql = () => `SELECT id, from_date::text AS "from", to_date::text AS "to", label${ctCols("label_ct")}, no_training AS "noTraining", training_id AS "trainingId", facility_id AS "hallId", kind${isV2() ? `, feed_id AS "feedId", feed_label AS "feedLabel", feed_from::text AS "feedFrom", feed_to::text AS "feedTo", feed_gone AS "feedGone", hidden` : ""}${isV2() ? `, ARRAY(SELECT g.group_id FROM calendar_entry_group g WHERE g.club_id = calendar_entry.club_id AND g.entry_id = calendar_entry.id ORDER BY g.group_id) AS "groupIds"` : ""} FROM calendar_entry`;
 
 const exists = async (q: Q, table: string, id: string) => {
   if (!(await q.query(`SELECT 1 FROM ${table} WHERE id = $1`, [id])).rowCount) throw new HttpError(404, "not_found");
@@ -287,12 +288,16 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
   });
 
   const calProps = { from: date, to: date, label: str, ...(v2 && { labelCt: ctProp }), noTraining: { type: "boolean" }, trainingId: { type: ["string", "null"], format: "uuid" }, hallId: { type: ["string", "null"], format: "uuid" }, kind: { type: "string", enum: ["school_holidays", "public_holiday", "hall_closed", "competition", "event"] }, ...(v2 && { groupIds: { type: "array", uniqueItems: true, items: uuid } }) };
-  const calCols = { from: "from_date", to: "to_date", label: "label", labelCt: "label_ct", noTraining: "no_training", trainingId: "training_id", hallId: "facility_id", kind: "kind" };
+  const calCols = { from: "from_date", to: "to_date", label: "label", labelCt: "label_ct", noTraining: "no_training", trainingId: "training_id", hallId: "facility_id", kind: "kind", hidden: "hidden" };
   const calById = async (id: string) => (await db.query(`${calSql()} WHERE id = $1`, [id])).rows[0];
 
-  api.get("/calendar", { ...coach, schema: { querystring: { type: "object", required: ["from", "to"], properties: { from: date, to: date } } } }, async (req) => {
-    const q = req.query as { from: string; to: string };
-    return (await db.query(`${calSql()} WHERE from_date <= $2 AND to_date >= $1 ORDER BY from_date, label`, [q.from, q.to])).rows;
+  // A string enum, not a boolean, for the same reason as `catchUp` in apps/api/src/reminders.ts.
+  api.get("/calendar", { ...coach, schema: { querystring: { type: "object", required: ["from", "to"], properties: { from: date, to: date, ...(v2 && { hidden: { type: "string", enum: ["true", "false"] } }) } } } }, async (req) => {
+    const q = req.query as { from: string; to: string; hidden?: string };
+    // Hidden entries of a subscribed calendar show to those who manage it only (ADR 0032); v1 never shows them.
+    const hidden = v2 && q.hidden === "true";
+    if (hidden && !req.user!.roles.some((r) => r === "head_coach" || r === "club_admin")) throw new HttpError(403, "forbidden");
+    return (await db.query(`${calSql()} WHERE from_date <= $2 AND to_date >= $1${hidden ? "" : " AND NOT hidden"} ORDER BY from_date, label`, [q.from, q.to])).rows;
   });
 
   /** Replaces the groups an entry is limited to; refuses an unknown group and a second kind of scope. */
@@ -310,7 +315,7 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
       // An entry limited to groups affects a session only through a planned, unedited group session of those groups.
       `SELECT x.date::text AS date, json_build_object('id', t.id, 'name', t.name) AS training, json_build_object('id', c.id, 'label', c.label) AS entry${isV2() ? `, COALESCE(a.groups, '[]') AS groups` : ""}
        FROM session x JOIN training t ON t.id = x.training_id
-       JOIN calendar_entry c ON c.no_training AND x.date BETWEEN c.from_date AND c.to_date
+       JOIN calendar_entry c ON c.no_training AND NOT c.hidden AND x.date BETWEEN c.from_date AND c.to_date
        LEFT JOIN LATERAL (SELECT json_agg(json_build_object('id', g.id, 'name', g.name) ORDER BY g.pos, g.name) AS groups FROM group_session gs
          JOIN calendar_entry_group cg ON cg.group_id = gs.group_id AND cg.entry_id = c.id JOIN training_group g ON g.id = gs.group_id
          WHERE gs.session_id = x.id AND gs.status = 'planned' AND NOT gs.edited) a ON true
@@ -334,11 +339,14 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
     return calById(id);
   });
 
-  api.patch("/calendar/:id", { ...head, schema: body(calProps, ["trainingId", "hallId"]) }, async (req) => {
+  api.patch("/calendar/:id", { ...head, schema: body({ ...calProps, ...(v2 && { hidden: { type: "boolean" } }) }, ["trainingId", "hallId"]) }, async (req) => {
     const { id } = req.params as { id: string };
     await tx(db, async (c) => {
       await sealedBody(c, req.body as object, [["label", "labelCt", "calendar_entry.label"]]);
-      const { groupIds, ...b } = req.body as { groupIds?: string[]; trainingId?: string | null; hallId?: string | null };
+      const { groupIds, ...b } = req.body as { groupIds?: string[]; trainingId?: string | null; hallId?: string | null; hidden?: boolean };
+      await lockFeedOfEntry(c, id);
+      // Only an entry of a subscribed calendar can be hidden: one made by hand is deleted instead.
+      if (b.hidden !== undefined && (await c.query("SELECT 1 FROM calendar_entry WHERE id = $1 AND feed_id IS NULL", [id])).rowCount) throw new HttpError(400, "validation");
       await patchRow(c, "calendar_entry", id, b, calCols);
       // Without `groupIds` the groups stay, unless the entry gets another scope.
       if (groupIds || b.trainingId || b.hallId) await setGroups(c, id, groupIds ?? []);
@@ -351,8 +359,12 @@ export function rulesRoutes(api: FastifyInstance, db: Db) {
   api.delete("/calendar/:id", head, async (req, reply) => {
     const id = (req.params as { id: string }).id;
     await tx(db, async (c) => {
-      const gone = (await c.query('DELETE FROM calendar_entry WHERE id = $1 RETURNING from_date::text AS "from", to_date::text AS "to"', [id])).rows[0];
-      if (!gone) throw new HttpError(404, "not_found");
+      await lockFeedOfEntry(c, id);
+      const row = (await c.query('DELETE FROM calendar_entry WHERE id = $1 RETURNING from_date::text AS "from", to_date::text AS "to", feed_id, feed_key', [id])).rows[0];
+      if (!row) throw new HttpError(404, "not_found");
+      const { feed_id, feed_key, ...gone } = row;
+      // Remembered, so that no sync brings it back.
+      if (feed_id) await c.query("INSERT INTO calendar_feed_skip (feed_id, feed_key) VALUES ($1, $2) ON CONFLICT DO NOTHING", [feed_id, feed_key]);
       await audit(c, req.user!, "calendar", "calendar.delete", { entryId: id, ...gone });
     });
     return reply.status(204).send();
