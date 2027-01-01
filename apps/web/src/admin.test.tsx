@@ -87,6 +87,15 @@ describe('«Optionen › App»', () => {
     expect(shown(android)).toBe(true)
     expect(shown(ios)).toBe(true)
   })
+  it('has its own entry between «Benachrichtigungen» and «Ansicht»', () => {
+    const qc = new QueryClient()
+    qc.setQueryData(['app-links'], ios)
+    const html = renderToStaticMarkup(<QueryClientProvider client={qc}><MemoryRouter><Routes><Route element={<Outlet context={person(['coach'], { platformAdmin: true })} />}><Route path="*" element={<Options />} /></Route></Routes></MemoryRouter></QueryClientProvider>)
+    expect(html.split('href="/optionen/app"')).toHaveLength(2)
+    const at = ['>Benachrichtigungen</h2>', '>App</h2>', '>Ansicht</h2>'].map((h) => html.indexOf(h))
+    expect(at[0]).toBeGreaterThan(-1)
+    expect(at).toEqual([...at].sort((a, b) => a - b))
+  })
   it('offers nothing in support mode, even with links still cached', () => {
     setKeyState({ support: { clubName: 'TV Musterdorf' } as never })
     try {

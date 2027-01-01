@@ -1,5 +1,5 @@
 import { ReactNode, useEffect, useRef, useState } from 'react'
-import { Link, useLocation, useOutletContext } from 'react-router-dom'
+import { useLocation, useOutletContext } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { api, Me, Preferences } from './api'
 import { errText } from './act'
@@ -8,8 +8,8 @@ import { opts, Select } from './Select'
 const HOURS = Array.from({ length: 24 }, (_, h) => [String(h), `${String(h).padStart(2, '0')}:00`] as const)
 const EVERY = [['1', 'Täglich'], ['2', 'Alle 2 Tage'], ['7', 'Wöchentlich']] as const
 
-/** The part of «Mein Konto» that sets the notifications of the phone app; `app` offers the page to install its test. */
-export function Notifications({ app }: { app?: boolean }) {
+/** The part of «Mein Konto» that sets the notifications of the phone app. */
+export function Notifications() {
   const me = useOutletContext<Me>()
   const { hash } = useLocation()
   const box = useRef<HTMLElement>(null)
@@ -25,7 +25,7 @@ export function Notifications({ app }: { app?: boolean }) {
         {q.isLoading && <p className="muted" role="status">Lädt …</p>}
         {q.isError && <p className="error" role="alert">{errText(q.error)}</p>}
         {q.data && <Form first={q.data} manager={me.roles.includes('head_coach') || me.roles.includes('club_admin')} />}
-        <p className="muted">Sie kommen in der App auf dem Handy an.{app && <> Noch keine App? <Link to="/optionen/app">App im Test installieren</Link></>}</p>
+        <p className="muted">Sie kommen in der App auf dem Handy an.</p>
       </div>
     </section>
   )

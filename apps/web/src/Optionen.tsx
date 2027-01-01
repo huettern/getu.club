@@ -67,16 +67,24 @@ export function Options() {
         </section>
       )}
 
-      {notify && <Notifications app={app} />}
+      {notify && <Notifications />}
 
-      {(openSwitch || plat || (app && !notify)) && (
+      {app && (
+        <section>
+          <h2>App</h2>
+          <div className="card orows">
+            <Row title="App fürs Telefon"><Link className="btn" to="/optionen/app">App im Test installieren</Link></Row>
+          </div>
+        </section>
+      )}
+
+      {(openSwitch || plat) && (
         <section>
           <h2>Ansicht</h2>
           <div className="card orows">
             {/* Safari does not focus a clicked button, and the switcher returns the focus to where it was. */}
             {openSwitch && <Row title="Ansicht wechseln" sub="Die App als andere Rolle oder Person benutzen"><button type="button" className="btn" aria-haspopup="dialog" onClick={(e) => (e.currentTarget.focus(), openSwitch())}>Wechseln</button></Row>}
             {plat && <Row title="Plattform-Verwaltung" sub="Alle Vereine, Konten und Sicherungen"><Link data-write className="btn" to="/plattform">Öffnen</Link></Row>}
-            {app && !notify && <Row title="App fürs Telefon"><Link className="btn" to="/optionen/app">App im Test installieren</Link></Row>}
           </div>
         </section>
       )}
